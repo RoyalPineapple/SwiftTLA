@@ -21,7 +21,8 @@ struct CollectionWrite {
         let assignment: Int
     }
 
-    let site: Site
+    /// Every eligible write, in step order. Each one targets a different variable.
+    let sites: [Site]
     let unusedBindings: Set<BinderID>
 
     /// `usesSwiftStorage` tells whether a set or dictionary type is stored in Swift's own `Set` or `Dictionary`.
@@ -59,8 +60,8 @@ struct CollectionWrite {
             }
             for id in read { readers[id, default: 0] += 1 }
         }
-        var found: Site?
-        for (index, step) in steps.enumerated() where found == nil {
+        var sites: [Site] = []
+        for (index, step) in steps.enumerated() {
             guard case .write(let slot, let rhs, _) = step else { continue }
             var value = rhs, evaluation = index
             if case .boundValue(let id) = rhs.operation, let definition = definitions[id] {
@@ -71,16 +72,16 @@ struct CollectionWrite {
             guard let base = value.children.first, base.operation == .stateVariable(slot) else { continue }
             switch (value.operation, base.resultType) {
             case (.tupleAppend, .array):
-                found = Site(target: slot, mutation: .append, element: value.children[1], key: nil,
-                    evaluation: evaluation, assignment: index)
+                sites.append(Site(target: slot, mutation: .append, element: value.children[1], key: nil,
+                    evaluation: evaluation, assignment: index))
             case (.union, .set(let member)), (.setDifference, .set(let member)):
                 // `inserting` and `removing` lower to a union or difference with a one-member literal.
                 guard usesSwiftStorage(base.resultType), value.resultType == base.resultType,
                       value.children.count == 2, case .setLiteral = value.children[1].operation,
                       value.children[1].children.count == 1,
                       value.children[1].children[0].resultType == member else { continue }
-                found = Site(target: slot, mutation: value.operation == .union ? .insert : .remove,
-                    element: value.children[1].children[0], key: nil, evaluation: evaluation, assignment: index)
+                sites.append(Site(target: slot, mutation: value.operation == .union ? .insert : .remove,
+                    element: value.children[1].children[0], key: nil, evaluation: evaluation, assignment: index))
             case (.except, .dictionary(let keyType, let valueType)):
                 // The control-location map and array-backed dictionaries keep their whole-value update.
                 let plainIntegers = keyType == .int && valueType == .int
@@ -88,13 +89,13 @@ struct CollectionWrite {
                       plainIntegers || (usesSwiftStorage(base.resultType)
                         && value.children[1].resultType == keyType && value.children[2].resultType == valueType)
                 else { continue }
-                found = Site(target: slot, mutation: .update, element: value.children[2], key: value.children[1],
-                    evaluation: evaluation, assignment: index)
+                sites.append(Site(target: slot, mutation: .update, element: value.children[2], key: value.children[1],
+                    evaluation: evaluation, assignment: index))
             default: continue
             }
         }
-        guard let found else { return nil }
-        site = found
+        guard !sites.isEmpty else { return nil }
+        self.sites = sites
         unusedBindings = Set(definitions.keys.filter { readers[$0] == nil })
     }
 }
@@ -103,26 +104,39 @@ extension NativeSwiftEmitter {
     mutating func collectionCommit(
         _ write: CollectionWrite, steps: [CompactStep], action: CompiledAction, configurationParameters: String
     ) throws -> DeclSyntax {
-        let site = write.site
-        let collection = site.target
-        let empty: String
-        let mutation: String
-        switch site.mutation {
-        case .append:
-            empty = "[]"
-            mutation = "_buffer.append(_element)"
-        case .insert:
-            // A member already present leaves the set equal to the whole-value union.
-            empty = "[]"
-            mutation = "_buffer.insert(_element)"
-        case .remove:
-            // A member already absent leaves the set equal to the whole-value difference.
-            empty = "[]"
-            mutation = "_buffer.remove(_element)"
-        case .update:
-            empty = "[:]"
-            // Like `functionUpdated`, an absent key leaves the dictionary unchanged.
-            mutation = "if let _index = _buffer.index(forKey: _key) { _buffer.values[_index] = _element }"
+        var evaluations: [Int: CollectionWrite.Site] = [:]
+        var assignments = Set<Int>()
+        var empties: [VariableID: String] = [:]
+        var buffers: [VariableID: String] = [:]
+        var takes: [String] = []
+        var mutations: [String] = []
+        for site in write.sites {
+            evaluations[site.evaluation] = site
+            assignments.insert(site.assignment)
+            let suffix = site.target.ordinal
+            let buffer = "_buffer\(suffix)"
+            let element = "_element\(suffix)"
+            buffers[site.target] = buffer
+            let current = try stateValue(site.target)
+            takes.append("var \(buffer) = \(current)")
+            switch site.mutation {
+            case .append:
+                empties[site.target] = "[]"
+                mutations.append("\(buffer).append(\(element))")
+            case .insert:
+                // A member already present leaves the set equal to the whole-value union.
+                empties[site.target] = "[]"
+                mutations.append("\(buffer).insert(\(element))")
+            case .remove:
+                // A member already absent leaves the set equal to the whole-value difference.
+                empties[site.target] = "[]"
+                mutations.append("\(buffer).remove(\(element))")
+            case .update:
+                // Like `functionUpdated`, an absent key leaves the dictionary unchanged.
+                empties[site.target] = "[:]"
+                mutations.append(
+                    "if let _index = \(buffer).index(forKey: _key\(suffix)) { \(buffer).values[_index] = \(element) }")
+            }
         }
         var prefix: [String] = []
         var operands: [(name: String, type: String)] = []
@@ -133,15 +147,16 @@ extension NativeSwiftEmitter {
             prefix.append("let \(name): \(type) = \(operand.source)")
         }
         for (index, step) in steps.enumerated() {
-            if index == site.evaluation {
+            if let site = evaluations[index] {
                 // EXCEPT evaluates its replacement before the key, even when the key is absent.
                 switch step {
                 case .binding, .write: break
                 default: throw unsupported("collection operand outside an assignment")
                 }
-                try stage("_element", site.element, compactOperand(site.element))
-                if let key = site.key { try stage("_key", key, compactOperand(key)) }
-            } else if index != site.assignment {
+                let suffix = site.target.ordinal
+                try stage("_element\(suffix)", site.element, compactOperand(site.element))
+                if let key = site.key { try stage("_key\(suffix)", key, compactOperand(key)) }
+            } else if !assignments.contains(index) {
                 switch step {
                 case .predicate(let predicate, _):
                     if predicate.booleanConstant != true {
@@ -160,8 +175,9 @@ extension NativeSwiftEmitter {
                 }
             }
         }
-        let release = try executionState { $0 == collection ? empty : try stateValue($0) }
-        let result = try executionState { $0 == collection ? "_buffer" : try (values[$0] ?? stateValue($0)) }
+        // Every buffer leaves the state before any is changed, so each is uniquely held when it is written.
+        let release = try executionState { try (empties[$0] ?? stateValue($0)) }
+        let result = try executionState { try (buffers[$0] ?? values[$0] ?? stateValue($0)) }
         func tuple(_ parts: [String]) -> String {
             parts.count == 1 ? parts[0] : "(" + parts.joined(separator: ", ") + ")"
         }
@@ -175,9 +191,9 @@ extension NativeSwiftEmitter {
             }
             func install(_ prepared: \(types), into state: inout Snapshot) {
                 let \(names) = prepared
-                var _buffer = \(try stateValue(collection))
+                \(takes.joined(separator: "\n"))
                 state = \(release)
-                \(mutation)
+                \(mutations.joined(separator: "\n"))
                 state = \(result)
             }
             guard let prepared = try prepare(state) else { return false }

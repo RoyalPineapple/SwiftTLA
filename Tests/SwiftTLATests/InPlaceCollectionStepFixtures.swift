@@ -97,3 +97,54 @@ enum InPlaceDictionarySteps {
         }
     }
 }
+
+/// Two collection writes in one step, with a scalar write beside them.
+@TLAModel
+enum InPlacePairedSteps {
+    struct State {
+        var members: Set<Int>
+        var counts: [Int: Int]
+        var log: [Int]
+        var cursor: Int
+        var stride: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case record
+        case retire
+        case recordSum
+        case rewind
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "InPlacePairedSteps") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                members: .value(Set<Int>()),
+                counts: .value([0: 0, 1: 0, 2: 0]),
+                log: .value([Int]([0])),
+                cursor: .oneOf(IntRange(0, through: 2)),
+                stride: .oneOf(SetExpr<Int>.literal(1, 9223372036854775807)))
+
+            Do(Action.record) {
+                Guard(state.cursor < 6)
+                Assign(state.members, to: state.members.inserting(state.cursor))
+                Assign(state.counts, to: state.counts.updating(state.cursor, to: state.cursor + 1))
+                Assign(state.cursor, to: state.cursor + 1)
+            }
+            Do(Action.retire) {
+                Guard(state.members.contains(state.cursor))
+                Assign(state.members, to: state.members.removing(state.cursor))
+                Assign(state.log, to: state.log.appending(state.cursor))
+            }
+            // The sum is evaluated first, the division second; either can fail.
+            Do(Action.recordSum) {
+                Assign(state.members, to: state.members.inserting(state.cursor + state.stride))
+                Assign(state.counts, to: state.counts.updating(state.cursor, to: 1 / state.cursor))
+            }
+            Do(Action.rewind) {
+                Guard(state.cursor > 0)
+                Assign(state.cursor, to: state.cursor - 1)
+            }
+        }
+    }
+}
