@@ -13,6 +13,15 @@
 
 - Turn on the commit hook in each clone: `git config core.hooksPath .githooks`. It runs SwiftLint on `Sources/` with CI's configuration and baseline, and rejects a commit that adds a violation.
 
+## Working Rules
+
+- One pull request at a time for each area of the code. Turn auto-merge off before you change a pull request's base branch: a base without required checks merges at once.
+- Read the real code before you model it or list it as work. A model of a runtime component is checked line by line against that component before it is wired in.
+- Before merging a change to lowering, the Swift emitter or the TLA+ renderer, run `scripts/local-tlc-compare.sh` on several cases and state the cases and results in the pull request.
+- A bug found in generated Swift or generated TLA+ stops other work until the compiler is fixed, with a test that fails first. Do not edit a generated file or reshape a model to avoid it.
+- A background run with a time limit must stop its whole process tree, not only the parent.
+- A deletion must not lose a row of the seed table (`scripts/seeds.py`).
+
 ## Typed Boundaries
 
 Treat string-keyed and otherwise untyped data as a guarded boundary.
