@@ -16,6 +16,8 @@ struct ChoiceScopeTests {
             Issue.record("The direct conditional no longer reaches the conditional action constructor")
             return
         }
+        // UNCONFIRMED: the failure line below was read from the removed renderer; the resolved
+        // program may spell the branch condition differently.
         let rendered = try compilation.renderResolvedProgram()
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         let failure = try #require(rendered.tlaBundle.root.tla.split(separator: "\n").first {

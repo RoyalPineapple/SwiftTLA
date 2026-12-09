@@ -492,6 +492,7 @@ struct AlgorithmPlusCalRendererTests {
 
         #expect(module.contains("CONSTANTS N"))
         #expect(module.contains("TLC"))
+        // UNCONFIRMED: `Seed` is not used by the behaviour; the resolved program may not write it.
         #expect(module.contains("Seed == 2"))
         #expect(module.contains("(*--algorithm Context {"))
         #expect(module.contains("Bounded == (count <= 2)"))

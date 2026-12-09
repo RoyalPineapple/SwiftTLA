@@ -246,7 +246,12 @@ extension CompiledSpecification {
     /// `CompiledModel` reads the model's Swift types from its source. A specification built at
     /// run time has no source, so a test names the finite domains its state and processes use.
     func renderResolvedProgram(registering domains: [any FiniteTLAValueDomain.Type] = []) throws -> RenderedSpecification {
-        let metadata = SourceTypeMetadata(enums: domains.map { registeredDomain($0) })
+        try renderResolvedProgram(sourceEnums: domains.map { registeredDomain($0) })
+    }
+
+    /// The same export for a specification parsed from source text with these enum declarations.
+    func renderResolvedProgram(sourceEnums: [SourceEnum]) throws -> RenderedSpecification {
+        let metadata = SourceTypeMetadata(enums: sourceEnums)
         return try CompiledProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: self)).render(validation: nil)
     }
 }
