@@ -50,12 +50,11 @@ source model → resolution and type checking → resolved program
                                                └→ TLA+ module + configuration → rendered bundle
 ```
 
-The syntax parser (`SpecParser`) is meant to define what a `#spec` source
-model means. Today there are two producers of a source model: `#spec` expands
-to runtime result-builder calls, and `@TLAModel` parses the same closure with
-the syntax parser. Their agreement is checked at run time only for some
-shapes. Where they differ, treat the parser's reading as the intended meaning
-and the difference as a defect.
+The syntax parser (`SpecParser`) defines what a `#spec` source model means.
+It is the producer of the source model: `@TLAModel` and `CompiledModel` parse
+the closure from source. `#spec` also expands to runtime result-builder
+calls, but the value they build is not a product input and is not kept in
+agreement with the parser.
 
 Source names serve authoring and diagnostics. Private identities and slots
 serve execution. Rendered names serve TLA+, PlusCal, and TLC.

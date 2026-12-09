@@ -17,54 +17,6 @@ extension _AuthoredModelState {
 }
 
 extension TLASpec {
-  /// Checks typed field initializers emitted by the standalone `#spec` builder.
-  @_documentation(visibility: internal)
-  public func _checkingOrderedIntInitializers(
-    _ expected: [_OrderedIntSourceComponent], fieldTypes: [Any.Type]
-  ) -> TLASpec {
-    guard fieldTypes.allSatisfy({ $0 == Int.self }) else { return self }
-    var checked = self
-    guard expected.allSatisfy({ row in
-      guard case .variable(let root, let initialization) = row else { return false }
-      let fields = variables.filter { $0.name.utf8.elementsEqual(root.utf8) }
-      return fields.count == 1 && fields[0].initialization == initialization.normalized
-    }) else {
-      checked.diagnostics.append(.init(
-        message: "The expanded #spec changed an ordered Int initializer.",
-        source: name,
-        expected: "the authored field initializer, read identities, and operand order",
-        actual: "the runtime builder returned different field initialization",
-        nextSafeAction: "Report this #spec builder translation failure."
-      ))
-      return checked
-    }
-    return checked
-  }
-
-  /// Checks the real builder output against the structural witness emitted by `#spec`.
-  public func _checkingOrderedIntSource(
-    algorithm name: String, components: [_OrderedIntSourceComponent], fieldTypes: [Any.Type] = []
-  ) -> TLASpec {
-    guard fieldTypes.allSatisfy({ $0 == Int.self }) else { return self }
-    var checked = self
-    guard sourceAlgorithms.count == 1,
-      sourceAlgorithms[0].model.name == name,
-      sourceAlgorithms[0].model.matchesOrderedIntSource(components)
-    else {
-      checked.diagnostics.append(.init(
-        message: "The expanded #spec changed an ordered Int algorithm.",
-        source: name,
-        expected: "the authored initial values, labels, targets, reads, and assignment order",
-        actual: "the runtime Algorithm builder produced a different source model",
-        nextSafeAction: "Report this #spec builder translation failure."
-      ))
-      return checked
-    }
-    checked.sourceSpecDefaultDeadlockWitness = true
-    checked.orderedIntSourceComponents = components
-    return checked
-  }
-
   public init(
     _ name: String,
     @SpecBuilder _ builder: () -> [SpecComponent]
@@ -309,8 +261,6 @@ extension TLASpec {
     lowered.initialInvariantSelections = initialInvariantSelections
     lowered.algorithmPhase = .lowered
     lowered.orderedIntActionNames = orderedIntActionNames
-    lowered.sourceSpecDefaultDeadlockWitness = sourceSpecDefaultDeadlockWitness
-    lowered.orderedIntSourceComponents = orderedIntSourceComponents
     return lowered
   }
 

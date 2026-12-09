@@ -53,8 +53,11 @@ style.
 
 ## Compiler outcomes
 
-`try Model.spec.compile()` returns the compiled specification used by formal
-rendering and bounded checking. `makeMachine()` evaluates generated initialization
+`try CompiledModel(contentsOf: sourceURL, declarationNamed: "Model")`, from
+`SwiftTLANativeCompiler`, returns the compiled specification used by formal
+rendering and bounded checking. The `spec` declaration is what the compiler reads
+from source; its run-time value is not what the generated machine or the exported
+TLA+ come from. `makeMachine()` evaluates generated initialization
 and constructs typed state without compiling `Self.spec`. A `CompilationDiagnostic`
 names a failed compilation stage and the next safe action.
 Use bounded exploration before you make a broader behavior claim.

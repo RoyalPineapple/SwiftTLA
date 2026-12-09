@@ -123,12 +123,13 @@ The replacement and deletion requirements in `DSLDesign.md` remain part of compl
 
 This section records the assurance design and, for each part, what exists now.
 
-The syntax parser (`SpecParser` in `SwiftTLANativeCompiler`) is meant to hold
-the meaning of `#spec`. Today `#spec` expands to runtime result-builder calls,
-and `@TLAModel` parses the same closure with the syntax parser, so two code
-paths produce a source model; see the [vocabulary](Vocabulary.md#compiler-path).
-The two paths build differently shaped specifications for models with sets,
-enums or records (`FrontEndAgreementTests` records this as a known issue).
+The syntax parser (`SpecParser` in `SwiftTLANativeCompiler`) holds the meaning
+of `#spec`. `@TLAModel` and `CompiledModel` read the closure from source with
+that parser, and the generated machine, the validation scenarios and the
+exported TLA+ all come from that reading; see the
+[vocabulary](Vocabulary.md#compiler-path). `#spec` still expands to runtime
+result-builder calls, but no product output is derived from the value they
+build, and nothing keeps that value in agreement with the parser.
 
 The in-repository validation pipeline is the release gate, by owner decision;
 it replaces the external `SwiftTLA-ValidationEvidence` admission repository.

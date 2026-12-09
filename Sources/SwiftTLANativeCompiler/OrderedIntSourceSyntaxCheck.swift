@@ -8,7 +8,7 @@ package enum OrderedIntSourceSyntaxCheck {
     private typealias Component = _OrderedIntSourceComponent
 
     // Compare the same algorithm body for a binding-inferred name and an inline literal name.
-    private static func algorithm(in item: CodeBlockItemSyntax, expanded: Bool = false)
+    private static func algorithm(in item: CodeBlockItemSyntax)
         -> (name: String, call: FunctionCallExprSyntax)? {
         if var call = item.item.as(FunctionCallExprSyntax.self),
            call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Algorithm",
@@ -20,15 +20,9 @@ package enum OrderedIntSourceSyntaxCheck {
         guard let variable = item.item.as(VariableDeclSyntax.self), variable.bindingSpecifier.text == "let",
               variable.bindings.count == 1, let binding = variable.bindings.first,
               let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
-              var call = binding.initializer?.value.as(FunctionCallExprSyntax.self),
+              let call = binding.initializer?.value.as(FunctionCallExprSyntax.self),
               call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Algorithm"
         else { return nil }
-        if expanded {
-            guard let first = call.arguments.first, first.label?.text == "_name",
-                  let identity = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-                  identity.utf8.elementsEqual(name.utf8) else { return nil }
-            call.arguments = LabeledExprListSyntax(call.arguments.dropFirst())
-        }
         return (name, call)
     }
 
@@ -214,134 +208,7 @@ package enum OrderedIntSourceSyntaxCheck {
         return sum.overflow ? nil : (.value(.int(sum.partialValue)), false)
     }
 
-    package static func verifyRewrite(_ source: ClosureExprSyntax, rewritten: ClosureExprSyntax,
-                                      header: SpecTypeHeader? = nil) throws {
-        guard source.statements.count == rewritten.statements.count else { throw drift("specification") }
-        guard let receiver = try header?.stateReceiver(in: source) else { return }
-        let checkedInitializers = try Set(initialInputs(in: source, header: header).compactMap { field, input in
-            readInitializer(input, state: header?.state, isAvailable: { _ in true }) == nil ? nil : field
-        })
-        let bindings = Set(source.statements.compactMap { algorithm(in: $0).map { Array($0.name.utf8) } })
-        for (original, expanded) in zip(source.statements, rewritten.statements) {
-            if let originalBinding = original.item.as(VariableDeclSyntax.self)?.bindings.first,
-               originalBinding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName == receiver,
-               let call = originalBinding.initializer?.value.as(FunctionCallExprSyntax.self),
-               call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "initially" {
-                guard let outputBinding = expanded.item.as(VariableDeclSyntax.self)?.bindings.first,
-                      sameTokens(originalBinding.pattern, outputBinding.pattern),
-                      let outputCall = outputBinding.initializer?.value.as(FunctionCallExprSyntax.self),
-                      sameTokens(call.calledExpression, outputCall.calledExpression),
-                      call.arguments.count == outputCall.arguments.count else { throw drift(receiver) }
-                for (input, output) in zip(call.arguments, outputCall.arguments) {
-                    guard input.label?.sourceIdentifierName == output.label?.sourceIdentifierName else { throw drift(receiver) }
-                    if let label = input.label?.sourceIdentifierName,
-                       label == "in" || checkedInitializers.contains(label) {
-                        guard sameTokens(input, output) else { throw drift(receiver) }
-                    }
-                }
-            }
-            if let reference = original.item.as(DeclReferenceExprSyntax.self),
-               bindings.contains(Array(reference.baseName.sourceIdentifierName.utf8)) {
-                guard sameTokens(original, expanded) else { throw drift(reference.baseName.sourceIdentifierName) }
-            }
-            guard let (name, call) = algorithm(in: original),
-                  components(of: call, receiver: receiver, action: header?.actions, enums: nil) != nil else { continue }
-            guard let output = algorithm(in: expanded, expanded: true),
-                  output.name.utf8.elementsEqual(name.utf8) else { throw drift(name) }
-            var restored = output.call
-            if call.arguments.isEmpty, call.leftParen == nil, call.rightParen == nil,
-               restored.arguments.isEmpty {
-                restored.leftParen = nil
-                restored.rightParen = nil
-            }
-            guard sameTokens(call, restored) else { throw drift(name) }
-        }
-    }
-
-    package static func checkingBuilderOutput(_ source: ClosureExprSyntax, built: ExprSyntax,
-                                              header: SpecTypeHeader? = nil) throws -> ExprSyntax {
-        guard let header, let state = header.state, let receiver = try header.stateReceiver(in: source) else { return built }
-        let initialInputs = try initialInputs(in: source, header: header)
-        var initializerFields: Set<String> = []
-        let initializers = initialInputs.keys.sorted().compactMap { field -> Component? in
-            var readFields: Set<String> = []
-            guard let expected = initialInputs[field].flatMap({
-                readInitializer($0, state: state) { readFields.insert($0); return true }
-            }) else { return nil }
-            initializerFields.formUnion(readFields)
-            initializerFields.insert(field)
-            return .variable(root: field, initialization: expected)
-        }
-        var result = built
-        if !initializers.isEmpty {
-            let rows = try initializers.map(render).joined(separator: ", ")
-            let types = initializerFields.sorted().map { "Swift.type(of: \\" + state + ".`" + $0 + "`).valueType" }
-            result = "\(result)._checkingOrderedIntInitializers([\(raw: rows)], fieldTypes: [\(raw: types.joined(separator: ", "))])"
-        }
-        for item in source.statements {
-            guard let (name, call) = algorithm(in: item),
-                  let witness = components(of: call, receiver: receiver, action: header.actions, enums: nil) else { continue }
-            let steps = try witness.steps.map(render).joined(separator: ", ")
-            let types = witness.fields.sorted().map { "Swift.type(of: \\" + state + ".`" + $0 + "`).valueType" }
-            result = "\(result)._checkingOrderedIntSource(algorithm: \(literal: name), components: [\(raw: steps)], fieldTypes: [\(raw: types.joined(separator: ", "))])"
-        }
-        return result
-    }
-
-    private static func render(_ component: Component) throws -> String {
-        switch component {
-        case .variable(let root, let initialization):
-            let value: String
-            switch initialization {
-            case .value(.int(let number)): value = ".value(.int(\(number)))"
-            case .expression(let expression): value = ".expression(\(try render(expression)))"
-            case .memberOf(let expression): value = ".memberOf(\(try render(expression)))"
-            default: throw drift(root)
-            }
-            return ".variable(root: \(String(reflecting: root)), initialization: \(value))"
-        case .step(let label, let assignments):
-            let identifiers = label.split(separator: ".", omittingEmptySubsequences: false)
-            guard identifiers.count == 2 else { throw drift(label) }
-            let qualifiedLabel = identifiers.map { "`\($0)`" }.joined(separator: ".")
-            let writes = try assignments.map { assignment in
-                "(root: \(String(reflecting: assignment.root)), value: \(try render(assignment.value)))"
-            }.joined(separator: ", ")
-            return ".step(label: \(qualifiedLabel).rawValue, assignments: [\(writes)])"
-        }
-    }
-
-    private static func render(_ expression: StateExpr) throws -> String {
-        switch expression {
-        case .value(.int(let number)): return ".value(.int(\(number)))"
-        case .variable(let root): return ".variable(\(String(reflecting: root)))"
-        case .add(let lhs, let rhs): return ".add(\(try render(lhs)), \(try render(rhs)))"
-        case .equal(let lhs, let rhs): return ".equal(\(try render(lhs)), \(try render(rhs)))"
-        case .integerRange(let lhs, let rhs): return ".integerRange(\(try render(lhs)), \(try render(rhs)))"
-        case .setLiteral(let members):
-            return ".setLiteral([\(try members.map(render).joined(separator: ", "))])"
-        case .ifThenElse(let condition, let yes, let no):
-            return ".ifThenElse(\(try render(condition)), \(try render(yes)), \(try render(no)))"
-        default: throw drift("ordered Int expression")
-        }
-    }
-
-    private static func sameTokens(_ lhs: some SyntaxProtocol, _ rhs: some SyntaxProtocol) -> Bool {
-        let first = Array(lhs.tokens(viewMode: .sourceAccurate))
-        let second = Array(rhs.tokens(viewMode: .sourceAccurate))
-        return first.count == second.count && zip(first, second).allSatisfy { left, right in
-            left.tokenKind == right.tokenKind && left.text.utf8.elementsEqual(right.text.utf8)
-        }
-    }
-
-    private static func drift(_ name: String) -> CompilationDiagnostic {
-        CompilationDiagnostic(code: .unsupportedGeneratedValueShape,
-            stage: .validation, path: "algorithms.\(name).macroRewrite",
-            expected: "the same ordered Int algorithm with only bound identity arguments added",
-            actual: "the expanded #spec changes an identity, initializer, step, or assignment",
-            nextSafeAction: "Report this #spec expansion failure.")
-    }
-
-    private static func components(of call: FunctionCallExprSyntax, receiver: String, action: String?, enums: [SourceEnum]?)
+    private static func components(of call: FunctionCallExprSyntax, receiver: String, action: String?, enums: [SourceEnum])
         -> (steps: [Component], fields: Set<String>)? {
         guard call.arguments.allSatisfy({ $0.label?.text == "label" }), let body = call.trailingClosure,
               body.signature == nil, !body.statements.isEmpty else { return nil }
@@ -362,11 +229,7 @@ package enum OrderedIntSourceSyntaxCheck {
             let owner = label.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName
             guard let owner = label.base == nil ? action : owner else { return nil }
             let member = label.declName.baseName.sourceIdentifierName
-            let identity: String
-            if let enums {
-                guard case .string(let raw) = enums.first(where: { $0.typeName == owner })?.value(named: member) else { return nil }
-                identity = raw
-            } else { identity = owner + "." + member }
+            guard case .string(let identity) = enums.first(where: { $0.typeName == owner })?.value(named: member) else { return nil }
             var writes: [(root: String, value: StateExpr)] = []
             if StateCopySyntax.matches(step) {
                 guard step.arguments.map({ $0.label?.text }) == [nil, "in"],

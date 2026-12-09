@@ -3,8 +3,7 @@ import Testing
 @testable import SwiftTLA
 @testable import SwiftTLANativeCompiler
 
-// Shared inputs for tests that compare the two DSL front ends: the runtime result
-// builders that `#spec` expands to, and the syntax parser that `@TLAModel` runs.
+// Shared input for tests that read a specification closure through the syntax parser that `@TLAModel` runs.
 
 /// Reads one specification closure through the syntax parser used by `@TLAModel`.
 /// Each entry of `stringEnums` stands in for a nested Swift enum whose raw values equal its case names.

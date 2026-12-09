@@ -275,8 +275,8 @@ package struct AlgorithmModel: Sendable {
     }
 }
 
-/// The structural source witness emitted by `#spec` for straight-line Int algorithms.
-public enum _OrderedIntSourceComponent: Sendable {
+/// The structural witness the compiler reads from authored syntax for straight-line Int algorithms.
+package enum _OrderedIntSourceComponent: Sendable {
     case variable(root: String, initialization: VariableInitialization)
     case step(label: String, assignments: [(root: String, value: StateExpr)])
 }
