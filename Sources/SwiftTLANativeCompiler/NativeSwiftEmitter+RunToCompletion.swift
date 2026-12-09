@@ -89,9 +89,11 @@ extension NativeSwiftEmitter {
         var node = action.body
         while case .and(let first, _) = node { node = first }
         guard case .guard_(let entry) = node, entry.operation == .equal, entry.children.count == 2,
-              entry.children[0].operation == .stateVariable(counter),
-              case .controlLocation(let location) = entry.children[1].operation else { return nil }
-        return location
+              entry.children[0].operation == .stateVariable(counter) else { return nil }
+        switch entry.children[1].operation {
+        case .controlLocation(let location), .value(.controlLocation(let location)): return location
+        default: return nil
+        }
     }
 
     /// Every action is disabled away from its own control location, so the action in the plan is
