@@ -3,10 +3,14 @@ import Testing
 
 /// Records where the streaming search (`MachineValidator`) and the graph-keeping search
 /// (`ReachabilityGraph`) agree, and exactly how they differ today.
+///
+/// UNCONFIRMED: this suite compiled, but no test in it has been run. Each test marks its expected
+/// values as derived by reading. Remove the marks once a run confirms them.
 struct SearchAgreementTests {
     // Agreement: with no limit, failure or goal involved, both searches count the same graph.
     @Test("Both searches find the same states and edges on an ordinary model")
     func ordinaryModelHasTheSameStatesAndEdges() throws {
+        // UNCONFIRMED: every expected value in this test was derived by reading the searches, not by a run.
         let initial = try SearchAgreementDiamond.Machine.makeMachine()
         let checks = ModelChecks<SearchAgreementDiamond.Machine.Property>(properties: [], checkDeadlock: false)
 
@@ -31,10 +35,10 @@ struct SearchAgreementTests {
         #expect(graph.safetyViolations.isEmpty && streamed.violatedInvariants.isEmpty)
     }
 
-    // Difference: when an earlier successor crosses the state limit and a later one violates an
-    // invariant, the graph-keeping search reports the violation and the streaming search the limit.
+    // Difference: limit on an earlier successor, violation on a later one: graph reports the violation, streaming the limit.
     @Test("A successor over the state limit hides a later violating successor only from the streaming search")
     func limitBeforeViolationAmongOneStatesSuccessors() throws {
+        // UNCONFIRMED: every expected value in this test was derived by reading the searches, not by a run.
         typealias Machine = SearchAgreementLimitBeforeViolation.Machine
         let initial = try Machine.makeMachine()
         let checks = ModelChecks<Machine.Property>(properties: [.BelowTwo], checkDeadlock: false)
@@ -75,10 +79,10 @@ struct SearchAgreementTests {
         }
     }
 
-    // Difference: when stopping at the first violation, the graph-keeping search re-checks a state it
-    // has already seen at its new behavior length; the streaming search checks each state once.
+    // Difference: stopping at the first violation, only the graph search re-checks a seen state at its new level.
     @Test("Only the graph-keeping search re-checks a seen state at a later behavior length")
     func seenStateReachedAgainAtALaterLevel() throws {
+        // UNCONFIRMED: every expected value in this test was derived by reading the searches, not by a run.
         typealias Machine = SearchAgreementLevelBoundedCycle.Machine
         let initial = try Machine.makeMachine()
         let checks = ModelChecks<Machine.Property>(properties: [.BeforeThirdLevel], checkDeadlock: false)
@@ -111,10 +115,10 @@ struct SearchAgreementTests {
         #expect(graph.transitions.count == 2 && exhaustive.states == 2)
     }
 
-    // Difference: a step that fails to evaluate makes the graph-keeping search throw at once; the
-    // streaming search records the failure, explores the rest, and ends as "evaluation failure".
+    // Difference: a failing step makes the graph search throw; the streaming search records it and keeps exploring.
     @Test("A failing step ends the graph-keeping search with an error and the streaming search with a summary")
     func stepEvaluationFailure() throws {
+        // UNCONFIRMED: every expected value in this test was derived by reading the searches, not by a run.
         typealias Machine = SearchAgreementFailingStep.Machine
         let initial = try Machine.makeMachine()
         let checks = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
@@ -141,16 +145,17 @@ struct SearchAgreementTests {
         let decisive = try MachineValidator.run(initialMachines: [initial], maximumStates: 10,
             checking: checks, stopOnViolation: true) { _ in }
         #expect(decisive.completion == .evaluationFailure(.divisionByZero))
+        // Assumes `divide`, declared first, is tried before `advance`.
         #expect(decisive.states == 1 && decisive.edges == 0)
         #expect(throws: thrown) {
             try ReachabilityGraph.check(initialMachines: [initial], maximumStates: 10, checking: checks)
         }
     }
 
-    // Difference: the graph-keeping search keeps every state that matches a reachability goal; the
-    // streaming search reports only the first match.
+    // Difference: the graph search keeps every state that matches a goal; the streaming search reports the first.
     @Test("The graph-keeping search keeps every goal state and the streaming search the first one")
     func reachabilityGoalMatchedByTwoStates() throws {
+        // UNCONFIRMED: every expected value in this test was derived by reading the searches, not by a run.
         typealias Machine = SearchAgreementRepeatedGoal.Machine
         let initial = try Machine.makeMachine()
         let checks = ModelChecks<Machine.Property>(properties: [.Positive], checkDeadlock: false)
@@ -176,10 +181,10 @@ struct SearchAgreementTests {
         #expect(witness.state.value == 1)
     }
 
-    // Difference: only the streaming search honours a scenario's view; the graph-keeping entry
-    // points refuse the scenario, and the raw graph search explores complete states instead.
+    // Difference: only the streaming search honours a view; `explore`, `check` and `checkReport` refuse the scenario.
     @Test("A viewed scenario runs in the streaming search and is refused by the graph-keeping entry points")
     func viewedScenario() throws {
+        // UNCONFIRMED: every expected value in this test was derived by reading the searches, not by a run.
         let scenario = try #require(SearchAgreementViewedCounter.Machine.validationScenarios().first)
         #expect(scenario.usesView)
 
