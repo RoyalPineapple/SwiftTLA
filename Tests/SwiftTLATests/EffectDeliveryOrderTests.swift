@@ -79,7 +79,7 @@ struct EffectDeliveryOrderTests {
         try await Task.detached { try await respond(.reply) }.value
 
         #expect(session.log.commands == begun + [.close])
-        #expect(session.log.records.allSatisfy(\.onMainThread))
+        #expect(session.log.records.allSatisfy { $0.onMainThread })
     }
 
     @Test("a step sent from another executor runs on the main actor")

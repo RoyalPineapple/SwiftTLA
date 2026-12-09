@@ -30,9 +30,9 @@ struct StateDeclarationNamesTests {
             }
             """#, declarationNamed: "InitialBindingModel")
         }
-        _ = try compile(reading: "first").renderResolvedProgram()
+        _ = try compile(reading: "first").render()
         for field in ["copy", "last"] {
-            #expect(throws: (any Error).self) { try compile(reading: field).renderResolvedProgram() }
+            #expect(throws: (any Error).self) { try compile(reading: field).render() }
         }
     }
 
