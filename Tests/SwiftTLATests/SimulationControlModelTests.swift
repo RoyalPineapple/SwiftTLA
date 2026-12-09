@@ -31,4 +31,67 @@ struct SimulationControlModelTests {
         #expect(early.contains(.violation))
         print("SimulationControl: \(traceCount) traces, depth \(maximumDepth), \(graph.transitions.count) states")
     }
+
+    /// Sends the steps to a fresh control machine for two walks of at most two steps.
+    private func replay(_ steps: [SimulationControl.Action]) throws -> SimulationControl.State {
+        var machine = try SimulationControl.Machine.makeMachine(configuration: .init(traceCount: 2, maximumDepth: 2))
+        for step in steps { try machine.send(step) }
+        return machine.state
+    }
+
+    // The sequences below are the steps the simulator sends, written out by reading
+    // MachineSimulation.swift: UNCONFIRMED until the tests run.
+    @Test("The steps the simulator sends for a run that returns are a behaviour of the model")
+    func returningRunsAreBehaviours() throws {
+        let admitted: [SimulationControl.Action] = [.admitInitial, .finishAdmission]
+
+        let inconclusive = try replay(admitted + [.startTrace, .step, .step, .reachMaximumDepth, .finishInconclusive,
+            .continueRun, .startTrace, .step, .deadEnd, .finishInconclusive, .returnResult])
+        #expect(inconclusive.outcome == .returned && inconclusive.result == .deadEnd && inconclusive.tracesDone == 2)
+
+        let initialViolation = try replay([.admitInitial, .initialViolation, .returnResult])
+        #expect(initialViolation.outcome == .returned && initialViolation.result == .violation
+            && initialViolation.tracesDone == 0)
+
+        let violation = try replay(admitted + [.startTrace, .step, .successorViolation, .returnResult])
+        #expect(violation.outcome == .returned && violation.result == .violation && violation.tracesDone == 1)
+
+        let deadlock = try replay(admitted + [.startTrace, .deadlock, .returnResult])
+        #expect(deadlock.outcome == .returned && deadlock.result == .deadlock && deadlock.tracesDone == 1)
+
+        let temporal = try replay(admitted + [.startTrace, .step, .deadEnd, .temporalViolation, .returnResult])
+        #expect(temporal.outcome == .returned && temporal.result == .temporalViolation && temporal.tracesDone == 1)
+    }
+
+    @Test("The steps the simulator sends for a run that throws are a behaviour of the model")
+    func throwingRunsAreBehaviours() throws {
+        let admitted: [SimulationControl.Action] = [.admitInitial, .finishAdmission]
+        #expect(try replay([.noInitialStates]).outcome == .noInitialStates)
+        #expect(try replay([.initialFailure]).outcome == .failed)
+        #expect(try replay([.admitInitial, .initialFailure]).outcome == .failed)
+        #expect(try replay([.initialViolation, .reportFailure]).outcome == .failed)
+        #expect(try replay(admitted + [.startTrace, .walkFailure]).outcome == .failed)
+        #expect(try replay(admitted + [.startTrace, .step, .walkFailure]).outcome == .failed)
+        #expect(try replay(admitted + [.startTrace, .step, .step, .reachMaximumDepth, .finishFailure]).outcome == .failed)
+        #expect(try replay(admitted + [.startTrace, .deadEnd, .finishInconclusive, .reportFailure]).outcome == .failed)
+    }
+
+    @Test("A step out of order is refused")
+    func stepsOutOfOrderAreRefused() throws {
+        let admitted: [SimulationControl.Action] = [.admitInitial, .finishAdmission]
+        // A walk never takes more steps than the maximum depth.
+        #expect(throws: (any Error).self) { _ = try replay(admitted + [.startTrace, .step, .step, .step]) }
+        // A finding ends the run: no walk follows it.
+        #expect(throws: (any Error).self) {
+            _ = try replay(admitted + [.startTrace, .successorViolation, .continueRun])
+        }
+        // An inconclusive walk is not returned while walks remain.
+        #expect(throws: (any Error).self) {
+            _ = try replay(admitted + [.startTrace, .deadEnd, .finishInconclusive, .returnResult])
+        }
+        // No walk starts when no initial state is eligible.
+        #expect(throws: (any Error).self) { _ = try replay([.finishAdmission]) }
+        // Nothing follows the end of the run.
+        #expect(throws: (any Error).self) { _ = try replay([.noInitialStates, .admitInitial]) }
+    }
 }
