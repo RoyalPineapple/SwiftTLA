@@ -58,7 +58,7 @@ struct AlgorithmBuilderTests {
         }
         let compilation = try specification.compile()
         if enabled && disabledAlternative {
-            #expect(try !compilation.render().intrinsicInvariantNames.isEmpty)
+            #expect(try !compilation.renderResolvedProgram().intrinsicInvariantNames.isEmpty)
         }
     }
 
@@ -94,7 +94,7 @@ struct AlgorithmBuilderTests {
             }
             Eventually("Progress", value == 1)
         }
-        let rendered = try source.compile().render()
+        let rendered = try source.compile().renderResolvedProgram()
         for text in [rendered.tlaBundle.tla, try rendered.plusCalBundle().root.tla] {
             #expect(text.components(separatedBy: "Progress == <>(value = 1)").count == 2)
         }
@@ -116,7 +116,7 @@ struct AlgorithmBuilderTests {
 
         #expect(specialized.algorithmPhase == .lowered)
         #expect(specialized.authoredPlusCalAlgorithmPlan?.name == "SpecializedAlgorithm")
-        let rendered = try specialized.compile().render().plusCalBundle().root.tla
+        let rendered = try specialized.compile().renderResolvedProgram().plusCalBundle().root.tla
         #expect(rendered.components(separatedBy: "(*--algorithm SpecializedAlgorithm").count == 2)
     }
 
@@ -290,7 +290,7 @@ struct AlgorithmBuilderTests {
             algorithm
         }
             .compile()
-            .render().tlaBundle
+            .renderResolvedProgram().tlaBundle
             .tla
         #expect(module.contains("advance(_process) =="))
         #expect(module.contains("__swift_tla_binder_") == false)
@@ -573,7 +573,7 @@ struct AlgorithmBuilderTests {
             FormalDefinition("Marker", parameters: [], body: .value(.string("procedure.work.enter")))
             Variable(output, 0)
             algorithm
-        }.compile().render().tlaBundle.tla
+        }.compile().renderResolvedProgram().tlaBundle.tla
         #expect(rendered.contains("Marker == \"procedure.work.enter\""))
         #expect(rendered.contains("pc' = \"enter\""))
         #expect(!rendered.contains("pc' = \"procedure.work.enter\""))
@@ -745,8 +745,8 @@ struct AlgorithmBuilderTests {
 
         let spec = try loweredSourceSpecification(algorithm)
         _ = try spec.compile()
-        #expect(try spec.compile().render().tlaBundle.tla.contains("({\"first\", \"second\"} \\cup {\"other\"})"))
-        #expect(try spec.compile().render().tlaBundle.tla.contains("__pcal_initial_process =") == false)
+        #expect(try spec.compile().renderResolvedProgram().tlaBundle.tla.contains("({\"first\", \"second\"} \\cup {\"other\"})"))
+        #expect(try spec.compile().renderResolvedProgram().tlaBundle.tla.contains("__pcal_initial_process =") == false)
     }
 
     @Test("a begin-style algorithm keeps a scalar program counter")
@@ -799,8 +799,8 @@ struct AlgorithmBuilderTests {
         #expect(try TLASpec(algorithm.model.name) {
             Variable(value, 0)
             algorithm
-        }.compile().render().plusCalBundle().root.tla.contains("--fair algorithm FairSequential"))
-        #expect(try spec.compile().render().tlaBundle.tla.contains("WF_<<value, pc>>(Next)"))
+        }.compile().renderResolvedProgram().plusCalBundle().root.tla.contains("--fair algorithm FairSequential"))
+        #expect(try spec.compile().renderResolvedProgram().tlaBundle.tla.contains("WF_<<value, pc>>(Next)"))
     }
 
     @Test("sequential Algorithm fairness rejects process and empty bodies")
@@ -1026,7 +1026,7 @@ struct AlgorithmBuilderTests {
         }.compile()
         guard mayComplete else { return }
         let rendered = try compilation
-            .render().plusCalBundle()
+            .renderResolvedProgram().plusCalBundle()
             .root.tla
         let guardRange = try #require(rendered.range(of: "when (__atomic_0 > 0);"))
         let assignmentRange = try #require(rendered.range(of: "value := __atomic_0;"))
@@ -1051,7 +1051,7 @@ struct AlgorithmBuilderTests {
             algorithm
         }.compile()
         let rendered = try compilation
-            .render().plusCalBundle()
+            .renderResolvedProgram().plusCalBundle()
             .root.tla
         #expect(rendered.contains("first := __atomic_0 || second := __atomic_1;"))
     }
@@ -1113,7 +1113,7 @@ struct AlgorithmBuilderTests {
             algorithm
         }
             .compile()
-            .render().plusCalBundle()
+            .renderResolvedProgram().plusCalBundle()
             .root.tla
         #expect(rendered.components(separatedBy: "common := __atomic_0").count == 3)
         #expect(rendered.contains("common := __atomic_0 || first := __atomic_"))
@@ -1236,7 +1236,7 @@ struct AlgorithmBuilderTests {
         }.loweredSourceModel()
         #expect(spec.variables.map(\.name) == ["value"])
         #expect(spec.actions.map(\.name) == ["pcalProcess1"])
-        let rendered = try spec.compile().render().tlaBundle.tla
+        let rendered = try spec.compile().renderResolvedProgram().tlaBundle.tla
         #expect(rendered.contains("VARIABLES pc") == false)
 
         _ = try spec.compile()
@@ -1346,7 +1346,7 @@ struct AlgorithmBuilderTests {
         let renderedPlusCal = try TLASpec(algorithm.model.name) {
             Variable(Var<Int>("value"), 0)
             algorithm
-        }.compile().render().plusCalBundle().root.tla
+        }.compile().renderResolvedProgram().plusCalBundle().root.tla
         #expect(renderedPlusCal.contains("same(") && renderedPlusCal.contains(" == ("))
 
         let spec = TLASpec("FormalOperators") {
@@ -1354,7 +1354,7 @@ struct AlgorithmBuilderTests {
             algorithm
         }
         #expect(try spec.loweredSourceModel().formalOperatorDefinitions == lowered.formalOperatorDefinitions)
-        let rendered = try spec.compile().render().tlaBundle.tla
+        let rendered = try spec.compile().renderResolvedProgram().tlaBundle.tla
         #expect(rendered.components(separatedBy: "same(").count == 2)
     }
 
@@ -1374,7 +1374,7 @@ struct AlgorithmBuilderTests {
         let plusCal = try TLASpec(algorithm.model.name) {
             Variable(count, 0)
             algorithm
-        }.compile().render().plusCalBundle().root.tla
+        }.compile().renderResolvedProgram().plusCalBundle().root.tla
         #expect(plusCal.components(separatedBy: "\n").contains {
             $0.contains("fair process (") && $0.hasSuffix(" = 10)")
         })
@@ -1416,7 +1416,7 @@ struct AlgorithmBuilderTests {
         }.loweredSourceModel()
         #expect(spec.invariants.map(\.name) == ["__pcal_assert_0", "__pcal_assert_1"])
         #expect(spec.fairness == [.weakFairnessEachActionGroup(["choose"])])
-        let rendered = try spec.compile().render().tlaBundle.tla
+        let rendered = try spec.compile().renderResolvedProgram().tlaBundle.tla
         #expect(rendered.contains("(\\A _process \\in {\"first\", \"second\"}: WF_<<count, selected, pc>>(choose(_process)))"))
 
         _ = try spec.compile()
@@ -1440,7 +1440,7 @@ struct AlgorithmBuilderTests {
             algorithm
         }.loweredSourceModel()
         let compilation = try spec.compile()
-        #expect(try compilation.render().tlaBundle.tla.contains("\\in 1..3"))
+        #expect(try compilation.renderResolvedProgram().tlaBundle.tla.contains("\\in 1..3"))
     }
 
     @Test("lowered process actions retain their generated parameter type")

@@ -302,19 +302,6 @@ extension TLASpec {
 extension CompiledModuleMetadata {
   func authoredPlusCalModule(
     algorithm plusCalAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan,
-    declarationOrder: AuthoredPlusCalDeclarationOrder,
-    layout: CompiledLayout,
-    declarations: RenderedModule,
-    parameterNames: [String] = []
-  ) throws -> AuthoredPlusCalModule {
-    let declarationSections = authoredPlusCalDeclarationSections(order: declarationOrder, declarations: declarations)
-    return try authoredPlusCalModule(algorithm: plusCalAlgorithm, layout: layout, declarations: declarations,
-      prelude: declarationSections.prelude, define: declarationSections.define,
-      postTranslation: declarationSections.postTranslation, parameterNames: parameterNames)
-  }
-
-  func authoredPlusCalModule(
-    algorithm plusCalAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan,
     layout: CompiledLayout, declarations: RenderedModule,
     prelude: [String], define: [String], postTranslation: [String],
     parameterNames: [String] = [], requiredModules: Set<StandardModule> = []
@@ -367,20 +354,6 @@ extension CompiledModuleMetadata {
     return modules
   }
 
-  private func authoredPlusCalDeclarationSections(
-    order: AuthoredPlusCalDeclarationOrder,
-    declarations: RenderedModule
-  ) -> AuthoredPlusCalDeclarationSections {
-    func text(_ declaration: AuthoredPlusCalDeclarationOrder.Reference) -> String {
-      switch declaration {
-      case .definition(let index): return declarations.definitions[index]
-      case .instance(let index): return declarations.instances[index]
-      }
-    }
-    return .init(prelude: order.prelude.map(text), define: order.define.map(text),
-                 postTranslation: order.postTranslation.map(text))
-  }
-
   private func authoredPlusCalSymmetry(layout: CompiledLayout, parameterNames: [String]) throws -> [String] {
     let names = Dictionary(uniqueKeysWithValues: zip(layout.parameters.map(\.reference), parameterNames))
     return try symmetrySets.map { symmetry in
@@ -392,12 +365,6 @@ extension CompiledModuleMetadata {
       return "Symm\(symmetry.variableName) == \(permutations)"
     }
   }
-}
-
-private struct AuthoredPlusCalDeclarationSections {
-  let prelude: [String]
-  let define: [String]
-  let postTranslation: [String]
 }
 
 /// Declaration identities in each legal PlusCal phase, resolved before rendering.

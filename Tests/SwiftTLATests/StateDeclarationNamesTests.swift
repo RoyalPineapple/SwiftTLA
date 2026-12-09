@@ -102,7 +102,7 @@ struct StateDeclarationNamesTests {
             var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "BoundStateNames", program: program))
             let native = try emitter.machineMembers().map(\.description).joined(separator: "\n")
             #expect(native.contains(".init(swiftName: \"\(name)\", formalName: \"\(formalName)\")"))
-            let output = try compiled.render().tlaBundle.tla
+            let output = try compiled.renderResolvedProgram().tlaBundle.tla
             #expect(output.contains("VARIABLES \(formalName), \(sibling)\n"))
             let initialAssignment = "  /\\ \(formalName) = " + #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>"#
             #expect(output.split(separator: "\n").contains(Substring(initialAssignment)))
@@ -125,7 +125,7 @@ struct StateDeclarationNamesTests {
         let specification = SpecParser.parseSpecClosure(named: "BoundStateNames", source)
         try #require(specification.diagnostics.isEmpty)
         let compiled = try specification.compile()
-        #expect(try compiled.render().tlaBundle.tla.contains("[name |-> \"Spec__2\", value |-> "))
+        #expect(try compiled.renderResolvedProgram().tlaBundle.tla.contains("[name |-> \"Spec__2\", value |-> "))
     }
 
     @Test("authored PlusCal uses the same formal state names as direct TLA", arguments: ["Spec", "Len", "Cardinality", "Int", "Nat", "PrintT", "RandomSubset"])
@@ -169,7 +169,7 @@ struct StateDeclarationNamesTests {
         let specification = SpecParser.parseSpecClosure(named: "BoundStateNames", source)
         try #require(specification.diagnostics.isEmpty)
         let compiled = try specification.compile()
-        let output = try compiled.render().tlaBundle.tla
+        let output = try compiled.renderResolvedProgram().tlaBundle.tla
         #expect(output.contains("VARIABLES vars, count\n"))
         #expect(!output.split(separator: "\n").contains { $0.hasPrefix("vars ==") })
         #expect(output.contains("[][Next]_<<vars, count>>"))
@@ -301,8 +301,8 @@ struct StateDeclarationNamesTests {
         let first = try compile("Count")
         let second = try compile("Number of visits")
         #expect(first.identity == second.identity)
-        #expect(try first.render().tlaBundle.tla == second.render().tlaBundle.tla)
-        #expect(try !second.render().tlaBundle.tla.contains("Number of visits"))
+        #expect(try first.renderResolvedProgram().tlaBundle.tla == second.renderResolvedProgram().tlaBundle.tla)
+        #expect(try !second.renderResolvedProgram().tlaBundle.tla.contains("Number of visits"))
         #expect(first.description.variables.map(\.name) == second.description.variables.map(\.name))
         #expect(first.description.variables.first?.displayName == "Count")
         #expect(second.description.variables.first?.displayName == "Number of visits")

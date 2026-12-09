@@ -13,7 +13,7 @@ struct TLCPropertyCheckTests {
         .conditional(.equal(.variable("x"), .int(1)),
           then: .always(.equal(.variable("x"), .int(1))),
           else: .eventually(.equal(.variable("x"), .int(2)))))])
-    let rendered = try spec.compile().render()
+    let rendered = try spec.compile().renderResolvedProgram()
     let fixture = try Fixture(check: .property("Conditional"), renderedOverride: rendered)
     let trace = try TLCTraceParser().parseCounterexample(numberedInitialStateTrace(), states: fixture.swiftRun.graph.states.values)
     let comparison = try fixture.capture(processAdapter: .init(executor:
@@ -36,7 +36,7 @@ struct TLCPropertyCheckTests {
       Variable(x)
       Invariant("Positive") { x > 0 }
       AlwaysEventually("Progress", x == 1)
-    }.compile().render()
+    }.compile().renderResolvedProgram()
     let fixture = try Fixture(renderedOverride: rendered)
     let deadlock = try TLCTraceParser().parseCounterexample(numberedInitialStateTrace(), states: fixture.swiftRun.graph.states.values)
     let native = try NativeModelRun(rendered: rendered, graph: fixture.swiftRun,
@@ -80,7 +80,7 @@ struct TLCPropertyCheckTests {
       Variable(x)
       Invariant("Positive") { x > 0 }
       AlwaysEventually("Progress", x == 1)
-    }.compile().render()
+    }.compile().renderResolvedProgram()
     let fixture = try Fixture(renderedOverride: rendered)
     let deadlock = try TLCTraceParser().parseCounterexample(numberedInitialStateTrace(), states: fixture.swiftRun.graph.states.values)
     let native = try NativeModelRun(rendered: rendered, graph: fixture.swiftRun,
@@ -165,7 +165,7 @@ struct TLCPropertyCheckTests {
     let rendered = try TLASpec("TemporalFixture") {
       Variable(x)
       Reachable("Target") { x == (reached ? 1 : 2) }
-    }.compile().render()
+    }.compile().renderResolvedProgram()
     let fixture = try Fixture(check: .property("Target"), renderedOverride: rendered)
     let witness = try TLCTraceParser().parseCounterexample(numberedInitialStateTrace(),
       states: fixture.swiftRun.graph.states.values)
@@ -186,7 +186,7 @@ struct TLCPropertyCheckTests {
     let rendered = try TLASpec("TemporalFixture") {
       Variable(x)
       Reachable("Target") { x == 2 }
-    }.compile().render()
+    }.compile().renderResolvedProgram()
     let fixture = try Fixture(check: .property("Target"), renderedOverride: rendered)
     #expect(throws: EvidenceFormatError.invalidField(record: "Target", field: "reachability witness endpoint")) {
       try fixture.capture(processAdapter: .init(executor: PropertyExecutor(
@@ -220,7 +220,7 @@ struct TLCPropertyCheckTests {
       Variable(x)
       Invariant("Positive") { x > 0 }
       Invariant("IsTwo") { x == 2 }
-    }.compile().render()
+    }.compile().renderResolvedProgram()
     let fixture = try Fixture(renderedOverride: rendered)
     let deadlock = try TLCTraceParser().parseCounterexample(numberedInitialStateTrace(),
       states: fixture.swiftRun.graph.states.values)
@@ -317,7 +317,7 @@ struct TLCPropertyCheckTests {
       Variable(x)
       Invariant("Safe") { x >= 0 }
       Eventually("Progress", x == 1)
-    }.compile().render()
+    }.compile().renderResolvedProgram()
     let configuration = "CONSTANT N = 4\nSPECIFICATION LiveSpec\n"
     let reference = TLAModuleBundle.external(root: .init(name: "Original", tla: "original module bytes", cfg: configuration))
     let selected = try rendered.referenceBundle(checking: [name], checkDeadlock: false, declarations: configuration, in: reference)
@@ -860,7 +860,7 @@ struct TLCPropertyCheckTests {
           default: Eventually(name, x == 2)
           }
         }
-      }.compile().render()
+      }.compile().renderResolvedProgram()
       let graphBundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
       try Data(graphBundle.tla.utf8).write(to: module)
       completeGraphCase = try FiniteGraphCase(

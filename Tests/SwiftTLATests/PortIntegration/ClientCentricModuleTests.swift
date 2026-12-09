@@ -24,8 +24,8 @@ struct ClientCentricModuleTests {
     }
 
     let compilation = try consumer.compile()
-    #expect(try compilation.render().tlaBundle.imports.map(\.name) == ["Folds", "Functions", "Util", "ClientCentric"])
-    #expect(try compilation.render().tlaBundle.tla.contains("CC == INSTANCE ClientCentric WITH Keys <- {\"k\"}, Values <- {\"none\"}"))
+    #expect(try compilation.renderResolvedProgram().tlaBundle.imports.map(\.name) == ["Folds", "Functions", "Util", "ClientCentric"])
+    #expect(try compilation.renderResolvedProgram().tlaBundle.tla.contains("CC == INSTANCE ClientCentric WITH Keys <- {\"k\"}, Values <- {\"none\"}"))
   }
 
   @Test("a selected injective function can concatenate as a TLA sequence")

@@ -22,7 +22,7 @@ struct RefinementExportTests {
             Variable(value, 0)
             Action("stay") { value.stays }
         }
-        let direct = try abstract.compile().render().tlaBundle
+        let direct = try abstract.compile().renderResolvedProgram().tlaBundle
         #expect(abstract.constants.first?.name == constantName)
         let definition = try #require(direct.tla.split(separator: "\n").first { $0.hasSuffix(" == -2") })
         let limitDefinition = definition.prefix { !$0.isWhitespace }

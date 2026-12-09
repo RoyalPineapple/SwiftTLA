@@ -5,7 +5,7 @@ import Testing
 struct KVsnapCorpusRenderingTests {
     @Test("KVsnap compiled bundles preserve module closure and properties")
     func compiledBundlesPreserveModuleClosureAndProperties() throws {
-        let rendered = try syntaxSpecification(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift").render()
+        let rendered = try compiledFixture(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift").render()
         let starts = rendered.actions.filter { $0.emittedBaseName == "START" }
         #expect(starts.count == 3)
         #expect(Set(starts.map(\.arguments)) == [[.constant("t1")], [.constant("t2")], [.constant("t3")]])

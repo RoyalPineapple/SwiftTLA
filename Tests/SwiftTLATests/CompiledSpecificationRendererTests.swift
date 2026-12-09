@@ -109,7 +109,7 @@ struct CompiledSpecificationRendererTests {
             .init(name: "CanAlsoAdvance", body: .enabledAction("advance_step"))
         ])
         let compilation = try spec.compile()
-        let rendered = try compilation.render().tlaBundle.tla
+        let rendered = try compilation.renderResolvedProgram().tlaBundle.tla
         #expect(rendered.contains("advance_step =="))
         #expect(rendered.contains("advance_step__2 =="))
         #expect(rendered.contains("CanAdvance == ENABLED advance_step\n"))
@@ -130,7 +130,7 @@ struct CompiledSpecificationRendererTests {
             #expect(varied.layout.actions.map(\.declaration.name) == names)
             if names.count > 1 { #expect(!formalNames.contains("Next")) }
             do {
-                let output = try varied.render().tlaBundle.tla
+                let output = try varied.renderResolvedProgram().tlaBundle.tla
                 let actionName = try #require(varied.layout.actions.first?.renderedName)
                 #expect(output.contains("CanAdvance == ENABLED \(actionName)\n"))
             } catch {
@@ -147,7 +147,7 @@ struct CompiledSpecificationRendererTests {
             var varied = spec
             varied.fairness = [fairness]
             let compilation = try varied.compile()
-            let module = try compilation.render().tlaBundle.tla
+            let module = try compilation.renderResolvedProgram().tlaBundle.tla
             let prefix = "Spec ==\n  /\\ Init\n  /\\ [][Next]_count\n"
             let parts = module.components(separatedBy: prefix)
             try #require(parts.count == 2)
@@ -168,7 +168,7 @@ struct CompiledSpecificationRendererTests {
             .init(name: "ready", body: .unchanged(.named("count")))
         ], invariants: [.init(name: "CanAdvance", body: .enabledAction("advance"))],
             constraints: [.init(.enabledAction("ready"))]).compile()
-        let rendered = try compilation.render().tlaBundle.tla
+        let rendered = try compilation.renderResolvedProgram().tlaBundle.tla
         let ready = try #require(rendered.range(of: "ready =="))
         let advance = try #require(rendered.range(of: "advance =="))
         let invariant = try #require(rendered.range(of: "CanAdvance =="))
@@ -191,7 +191,7 @@ struct CompiledSpecificationRendererTests {
         let binding = try #require(compilation.semantics.behavior.actions.first?.bindings.first)
         let parameter = try #require(compilation.bindings.binderName(binding.binder))
         let action = "(\\E \(parameter) \\in {1, 2}: advance(\(parameter)))"
-        let rendered = try compilation.render().tlaBundle.tla
+        let rendered = try compilation.renderResolvedProgram().tlaBundle.tla
         #expect(rendered.contains("CanAdvance == ENABLED \(action)"))
         #expect(rendered.contains("WF_count(\(action))"))
         #expect(rendered.contains("SF_count(\(action))"))
@@ -215,7 +215,7 @@ struct CompiledSpecificationRendererTests {
             formalOperatorDefinitions: [.init(name: "Check", parameters: [], body: body)]).compile()
         let name = try #require(compiled.bindings.binders.values.first)
         #expect(name != "d1")
-        #expect(try compiled.render().tlaBundle.tla.contains("(\(name) = d1)"))
+        #expect(try compiled.renderResolvedProgram().tlaBundle.tla.contains("(\(name) = d1)"))
     }
 
     @Test("Model values in nested literals are declared and assigned once", arguments: [
@@ -228,7 +228,7 @@ struct CompiledSpecificationRendererTests {
     func declaresNestedModelValues(value: TLAValue) throws {
         let rendered = try TLASpec(name: "ModelValues", variables: [
             .init(name: "value", initial: value)
-        ], actions: [], invariants: []).compile().render()
+        ], actions: [], invariants: []).compile().renderResolvedProgram()
         #expect(rendered.tlaBundle.tla.components(separatedBy: "CONSTANTS d1\n").count == 2)
         #expect(rendered.tlaBundle.cfg.components(separatedBy: "CONSTANT d1 = d1\n").count == 2)
         #expect(try rendered.tlaBundle(checking: [], checkDeadlock: false).cfg.contains("CONSTANT d1 = d1\n"))
@@ -396,7 +396,7 @@ struct CompiledSpecificationRendererTests {
             .init(name: "pick", body: .assign(.named("result"),
                 .choose(.setLiteral([.int(1)]), "candidate", .bool(false))))
         ], invariants: [])
-        let emitted = try specification.compile().render()
+        let emitted = try specification.compile().renderResolvedProgram()
         #expect(emitted.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
         #expect(emitted.tlaBundle.tla.contains("pick == (IF "))
         #expect(emitted.tlaBundle.tla.contains("__SwiftTLAChoiceFailure0 =="))
@@ -418,7 +418,7 @@ struct CompiledSpecificationRendererTests {
         ], actions: [
             .init(name: "advance", body: .assign(.named("result"), .int(1)))
         ], invariants: [])
-        let emitted = try specification.compile().render()
+        let emitted = try specification.compile().renderResolvedProgram()
         #expect(emitted.intrinsicInvariantNames.isEmpty)
         #expect(!emitted.tlaBundle.tla.contains("__SwiftTLAAnyEvaluationFailure"))
     }
@@ -517,7 +517,7 @@ struct CompiledSpecificationRendererTests {
         let specification = TLASpec(name: "SiblingOperators", variables: [], actions: [], invariants: [
             .init(name: "Check", body: .and(local, local))
         ])
-        let rendered = try specification.compile().render().tlaBundle.tla
+        let rendered = try specification.compile().renderResolvedProgram().tlaBundle.tla
         #expect(rendered.contains("Check == (IF (LET item == TRUE\nIN item) THEN (LET item == TRUE\nIN item) ELSE FALSE)"))
     }
 
@@ -594,7 +594,7 @@ struct CompiledSpecificationRendererTests {
             importConfigurations: [.init(moduleName: "Missing", replacements: [])]
         )
         #expect(throws: CompilationDiagnostic.self) {
-            try invalid.compile().render().tlaBundle
+            try invalid.compile().renderResolvedProgram().tlaBundle
         }
     }
 
@@ -605,7 +605,7 @@ struct CompiledSpecificationRendererTests {
         let right = TLASpec(name: "Right", variables: [], actions: [], invariants: [], imports: [support])
         let root = TLASpec(name: "Root", variables: [], actions: [], invariants: [], imports: [left, right])
 
-        let bundle = try root.compile().render().tlaBundle
+        let bundle = try root.compile().renderResolvedProgram().tlaBundle
 
         #expect(bundle.files.map(\.name) == ["Support", "Left", "Right", "Root"])
         #expect(Set(bundle.files.map(\.name)).count == bundle.files.count)
@@ -632,8 +632,8 @@ struct CompiledSpecificationRendererTests {
         }
         let compilation = try specification.compile()
 
-        let bundle = try compilation.render().plusCalBundle()
-        let directBundle = try compilation.render().tlaBundle
+        let bundle = try compilation.renderResolvedProgram().plusCalBundle()
+        let directBundle = try compilation.renderResolvedProgram().tlaBundle
         #expect(bundle.root.tla.contains("--algorithm Authored"))
         #expect(bundle.root.cfg == directBundle.root.cfg)
         #expect(bundle.imports.map(\.name) == ["Support"])
@@ -652,7 +652,7 @@ struct CompiledSpecificationRendererTests {
         ).compile()
 
         #expect(throws: CompilationDiagnostic.self) {
-            try compilation.render().plusCalBundle()
+            try compilation.renderResolvedProgram().plusCalBundle()
         }
     }
 

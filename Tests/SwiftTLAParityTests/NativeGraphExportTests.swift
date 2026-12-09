@@ -77,11 +77,10 @@ struct NativeGraphExportTests {
     @Test("positive reachability requires matching native result coverage")
     func rejectsUnreportedReachability() throws {
         let native = try ReachabilityGraph(initialMachines: CyclicExportModel.Machine.initialMachines(), maximumStates: 2)
-        let original = try syntaxSpecification(CyclicExportModel.self, in: "NativeGraphExportFixtures.swift")
-        let exported = try NativeModelRun(native, rendered: original.render())
+        let exported = try NativeModelRun(native, rendered: compiledFixture(CyclicExportModel.self, in: "NativeGraphExportFixtures.swift").render())
         var specification = try syntaxSource(CyclicExportModel.self, in: "NativeGraphExportFixtures.swift")
         specification.reachabilityProperties = [.init(name: "ReachGoal", body: .value(.bool(true)))]
-        let rendered = try specification.compile().render()
+        let rendered = try specification.compile().renderResolvedProgram()
         #expect(throws: EvidenceFormatError.invalidField(record: rendered.tlaBundle.root.name,
             field: "native check coverage")) {
             try NativeModelRun(rendered: rendered, graph: exported.graph, checks: exported.checks)
@@ -91,11 +90,10 @@ struct NativeGraphExportTests {
     @Test("native lasso export retains named transitions and their rendered names")
     func retainsNamedCycleTransitions() throws {
         let native = try ReachabilityGraph(initialMachines: CyclicExportModel.Machine.initialMachines(), maximumStates: 2)
-        let compilation = try syntaxSpecification(CyclicExportModel.self, in: "NativeGraphExportFixtures.swift")
         let namedCase = try fixtureCase(testReferencePin(), renderedActions: [
             RenderedAction(sourceName: "advance", arguments: [], renderedName: "ConcreteAdvance")
         ])
-        let exported = try NativeModelRun(native, rendered: compilation.render(), for: namedCase)
+        let exported = try NativeModelRun(native, rendered: compiledFixture(CyclicExportModel.self, in: "NativeGraphExportFixtures.swift").render(), for: namedCase)
         let trace = try counterexample(exported.checks.properties["ReachesTwo"])
         let start = try #require(trace.cycleStartIndex)
         #expect(trace.steps[start].state == trace.steps.last?.state)
@@ -105,8 +103,7 @@ struct NativeGraphExportTests {
 
     @Test("native export retains every property verdict when safety and temporal checks fail together")
     func retainsAllNativeChecks() throws {
-        let compilation = try syntaxSpecification(FailingExportModel.self, in: "NativeGraphExportFixtures.swift")
-        let rendered = try compilation.render()
+        let rendered = try compiledFixture(FailingExportModel.self, in: "NativeGraphExportFixtures.swift").render()
         for initial in try FailingExportModel.Machine.initialMachines() {
             let native = try ReachabilityGraph(initialMachines: [initial], maximumStates: 3)
             let exported = try NativeModelRun(native, rendered: rendered, checkingDeadlock: true)
@@ -142,9 +139,8 @@ struct NativeGraphExportTests {
     @Test("export requires the native temporal results to cover the resolved declarations")
     func rejectsMismatchedDeclarations() throws {
         let native = try ReachabilityGraph(initialMachines: CyclicExportModel.Machine.initialMachines(), maximumStates: 2)
-        let other = try syntaxSpecification(FailingExportModel.self, in: "NativeGraphExportFixtures.swift")
         #expect(throws: EvidenceFormatError.self) {
-            try NativeModelRun(native, rendered: other.render())
+            try NativeModelRun(native, rendered: compiledFixture(FailingExportModel.self, in: "NativeGraphExportFixtures.swift").render())
         }
     }
 
