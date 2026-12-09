@@ -67,7 +67,7 @@ struct ConfiguredWideIntegerOutcomeTests {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: syntaxSpecification(ConditionalArithmeticModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")))
         let bindings = program.expressionOutlining.definitions.flatMap(\.bindings)
         #expect(bindings.contains { $0.value.operation == .add && $0.uses.count == 2 })
-        try retainConfiguredOutput(compiled.renderResolvedProgram())
+        try retainConfiguredOutput(compiled.render())
     }
 
     private func retainConfiguredOutput(_ rendered: RenderedSpecification) throws {
