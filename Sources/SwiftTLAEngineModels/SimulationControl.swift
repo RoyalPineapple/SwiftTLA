@@ -7,7 +7,11 @@ import SwiftTLAMacros
 ///
 /// The model owns order and termination only. Which successor was picked, whether a check failed
 /// and whether an evaluation threw are answers the driver supplies by choosing the action.
-/// Argument errors thrown before the first initial state is examined are outside the model.
+/// The two argument checks (trace count and depth limit) are the model's assumptions; a run that
+/// fails them never starts. Every later `throw` is one of the failure actions.
+///
+/// A walk counts as done when it has a result, before that result is reported. `depth` counts
+/// completed steps, so a failure while a step is being taken is sent before the step.
 @TLAModel
 enum SimulationControl {
     enum Phase: String, CaseIterable, Sendable { case admitting, ready, walking, finishing, reporting, done }
@@ -153,6 +157,19 @@ enum SimulationControl {
         }
         Invariant("noInitialStatesMeansNoneEligible") {
             state.outcome != .noInitialStates || (!state.eligible && state.tracesDone == 0)
+        }
+        Invariant("nextWalkFollowsOnlyAnInconclusiveOne") {
+            state.phase != .ready || state.result == .none || state.result == .maximumDepth || state.result == .deadEnd
+        }
+        Invariant("finishingHasStopReason") {
+            state.phase != .finishing || state.result == .maximumDepth || state.result == .deadEnd
+        }
+        Invariant("stopBeforeTheLimitIsBelowTheLimit") {
+            (state.result != .deadEnd && state.result != .deadlock && state.result != .violation)
+                || state.depth < config.maximumDepth
+        }
+        Invariant("reportFollowsAWalkOrAnInitialViolation") {
+            state.phase != .reporting || state.tracesDone > 0 || (state.result == .violation && state.depth == 0)
         }
     }
 }

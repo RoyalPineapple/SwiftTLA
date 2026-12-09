@@ -20,6 +20,13 @@ struct SimulationControlModelTests {
         #expect(Set(states.map(\.outcome)) == Set(SimulationControl.Outcome.allCases))
         let returned = Set(states.filter { $0.outcome == .returned }.map(\.result))
         #expect(returned == Set(SimulationControl.TraceResult.allCases).subtracting([.none]))
+        // Every action is taken somewhere: no step of the model is dead.
+        let taken = Set(graph.transitions.values.flatMap { edges in edges.map { $0.action } })
+        #expect(taken == Set(SimulationControl.Machine.Action.allCases))
+        // A run that returns an inconclusive result ran every walk; a finding may end it sooner.
+        let early = Set(states.filter { $0.outcome == .returned && $0.tracesDone < traceCount }.map(\.result))
+        #expect(early.isDisjoint(with: [.maximumDepth, .deadEnd]))
+        #expect(early.contains(.violation))
         print("SimulationControl: \(traceCount) traces, depth \(maximumDepth), \(graph.transitions.count) states")
     }
 }
