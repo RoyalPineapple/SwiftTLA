@@ -42,19 +42,15 @@ struct ReferenceSemanticsDifferentialTests {
         }
     }
 
-    /// A known product defect, kept visible. The emitter writes `x0 <= Int.max` as
-    /// `guard (state.state.x0 <= 9223372036854775807) else { return }`, and Swift reports the
-    /// `else` as "will never be executed", which is an error when warnings are errors. The
-    /// generator avoids such comparisons until the emitter is fixed. This expectation starts
-    /// failing when the model compiles, which is the signal to remove the known-issue mark.
+    /// Swift decides `x <= 9223372036854775807` at compile time and reports the dead branch,
+    /// which is an error when warnings are errors. The emitter writes the bound through an
+    /// opaque function instead.
     @Test("A model that compares a field with Int.max compiles without warnings")
     func boundaryComparisonCompilesWithoutWarnings() throws {
         let source = referenceSemanticsObserverPrelude + boundaryComparisonModel
             + "\n\n@main\nstruct ReferenceSemanticsObserver {\n    static func main() {}\n}\n"
         let result = try runExternalGeneratedConsumer(source)
-        withKnownIssue("the emitted guard is decided by Swift at compile time") {
-            #expect(result.status == 0, "\(result.output)")
-        }
+        #expect(result.status == 0, "\(result.output)")
     }
 
     private func compare(_ models: [ReferenceSemanticsCorpusFile.Model], with output: String) {

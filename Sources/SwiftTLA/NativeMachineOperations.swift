@@ -173,6 +173,10 @@ public func _nativeIntAdd(_ lhs: Int, _ rhs: Int) throws -> Int {
 @_documentation(visibility: internal)
 public func _nativeIntMinimum() -> Int { Int.min }
 
+/// Keep the maximum integer opaque, so Swift does not decide a generated comparison with it at compile time.
+@_documentation(visibility: internal)
+public func _nativeIntMaximum() -> Int { Int.max }
+
 /// Keep generated collection mutation in library scope, away from caller overloads.
 @_documentation(visibility: internal)
 public func _appendNativeOutcome<Outcome: Sendable>(_ outcomes: inout [Outcome], _ outcome: Outcome) {

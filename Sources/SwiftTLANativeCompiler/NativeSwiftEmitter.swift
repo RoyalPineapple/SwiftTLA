@@ -1279,6 +1279,16 @@ struct NativeSwiftEmitter {
         func binary(_ operation: String) throws -> String {
             "(\(try emit(0)) \(operation) \(try emit(1)))"
         }
+        /// Swift decides an ordering against the literal `Int.max` at compile time and reports the
+        /// dead branch, so that operand is written through an opaque function.
+        func ordering(_ operation: String) throws -> String {
+            func operand(_ index: Int) throws -> String {
+                if case .value(.integer(let value)) = node.children[index].operation, value == Int.max,
+                   childType(index) == .int { return "SwiftTLA._nativeIntMaximum()" }
+                return try emit(index)
+            }
+            return "(\(try operand(0)) \(operation) \(try operand(1)))"
+        }
         func nominalEquality(negated: Bool) throws -> String? {
             guard containsSourceNominal(childType(0)) || containsSourceNominal(childType(1)) else { return nil }
             let forward = try crossOrdering(childType(0), childType(1))
@@ -1387,10 +1397,10 @@ struct NativeSwiftEmitter {
         case .notEqual:
             if let structural = try nominalEquality(negated: true) { return structural }
             return try binary("!=")
-        case .lessThan: return try binary("<")
-        case .lessOrEqual: return try binary("<=")
-        case .greaterThan: return try binary(">")
-        case .greaterOrEqual: return try binary(">=")
+        case .lessThan: return try ordering("<")
+        case .lessOrEqual: return try ordering("<=")
+        case .greaterThan: return try ordering(">")
+        case .greaterOrEqual: return try ordering(">=")
         default: throw unsupported("scalarExpression operation")
         }
     }
