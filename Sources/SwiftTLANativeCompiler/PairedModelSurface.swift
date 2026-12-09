@@ -1,0 +1,106 @@
+import SwiftSyntax
+import SwiftTLA
+import SwiftTLACompilerSupport
+
+/// The Swift names a pair's generated members need from its two models.
+package struct PairedModelSurface: Sendable {
+    /// The name of the generated machine that the checker walks: every step of both models and every delivery.
+    static let interleavingName = "Interleaving"
+    /// The name of the generated effects family that routes each unwired request to its model's receiver.
+    static let requestsName = "Requests"
+
+    struct Field: Sendable {
+        /// The field's name in the model's authored State.
+        let name: String
+        /// The combined model's variable.
+        let variable: String
+        let isString: Bool
+    }
+
+    struct Step: Sendable {
+        /// The Swift name of the model's action case.
+        let caseName: String
+        /// The combined model's step.
+        let step: String
+        /// The action's arguments in order. A label is `_` for an unlabeled argument.
+        let payload: [(label: String, isString: Bool)]
+    }
+
+    struct Member: Sendable {
+        let role: String
+        let typeName: String
+        let stateType: String
+        let hasEffects: Bool
+        /// The number of cases of the model's action type. A case without a Do step has no step in the pair.
+        let actionCaseCount: Int
+        let fields: [Field]
+        let steps: [Step]
+    }
+
+    let first: Member
+    let second: Member
+    /// The delivery and discard steps, in the order the generated session tries them.
+    let deliverySteps: [String]
+    /// The combined model's two queue variables.
+    let queues: [String]
+
+    var members: [Member] { [first, second] }
+    var hasEffects: Bool { members.contains(where: \.hasEffects) }
+
+    /// The argument labels of each combined step, as its model's action case declares them.
+    var payloadLabels: [String: [String]] {
+        Dictionary(uniqueKeysWithValues: members.flatMap(\.steps).filter { !$0.payload.isEmpty }.map {
+            ($0.step, $0.payload.map(\.label))
+        })
+    }
+}
+
+extension PairedModelSource.Reading {
+    func surface(of combined: TLASpec) throws -> PairedModelSurface {
+        let own = try [first, second].map(Self.member)
+        let memberSteps = Set(own.flatMap(\.steps).map(\.step))
+        return PairedModelSurface(first: own[0], second: own[1],
+            deliverySteps: combined.sourceAtomicSteps.map(\.model.label.name).filter { !memberSteps.contains($0) },
+            queues: [machines.first.role, machines.second.role].map(PairedMachines.queueName))
+    }
+
+    private static func member(_ member: PairedModelSource.Member) throws -> PairedModelSurface.Member {
+        let model = member.model
+        guard let header = model.source.header, let state = header.state, let actions = header.actions,
+              let actionDeclaration = model.members.compactMap({ $0.decl.as(EnumDeclSyntax.self) })
+                .first(where: { $0.name.text == actions }) else {
+            throw SourceParseDiagnostic(
+                message: "'\(member.typeName)' must register its State and its actions: #spec(State.self, actions: Action.self, …).",
+                source: model.source.closure)
+        }
+        var payloadLabels: [String: [String]] = [:]
+        for element in actionDeclaration.memberBlock.members.compactMap({ $0.decl.as(EnumCaseDeclSyntax.self) }).flatMap(\.elements) {
+            payloadLabels[element.name.sourceIdentifierName] = element.parameterClause?.parameters.map {
+                $0.firstName?.sourceIdentifierName ?? "_"
+            } ?? []
+        }
+        var caseNames = model.parser.authoredActionNames.mapValues { String($0.split(separator: ".").last ?? "") }
+        for declared in model.sourceMetadata.enums where declared.typeName == actions || declared.typeName == actions + ".Label" {
+            for entry in declared.cases {
+                if case .string(let label) = entry.value, caseNames[label] == nil { caseNames[label] = entry.name }
+            }
+        }
+        let steps = try member.specification.sourceAtomicSteps.map { step -> PairedModelSurface.Step in
+            let label = step.model.label.name
+            guard let caseName = caseNames[label], let labels = payloadLabels[caseName], labels.count == step.bindings.count else {
+                throw SourceParseDiagnostic(
+                    message: "Step '\(label)' of '\(member.typeName)' needs an action case with one argument for each "
+                        + "value its Do step takes.",
+                    source: model.source.closure)
+            }
+            return .init(caseName: caseName, step: PairedMachines.stepName(role: member.handle, label: label),
+                payload: zip(labels, step.bindings).map { ($0, $1.generatedSwiftType == "String") })
+        }
+        return .init(role: member.handle, typeName: member.typeName, stateType: state, hasEffects: model.source.effects != nil,
+            actionCaseCount: payloadLabels.count,
+            fields: member.specification.variables.map {
+                .init(name: $0.name, variable: PairedMachines.variableName(role: member.handle, field: $0.name),
+                    isString: $0.resolvedValueType == .string)
+            }, steps: steps)
+    }
+}

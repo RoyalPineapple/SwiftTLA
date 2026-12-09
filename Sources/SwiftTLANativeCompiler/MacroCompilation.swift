@@ -21,10 +21,15 @@ package final class MacroCompilation: Sendable {
     let authoredHeader: SpecTypeHeader?
     let effectsType: String?
     let typeName: String
-    /// The model is a pair of machines. Its generated surface is the pair's, not a single model's.
-    package let isPair: Bool
+    /// Set when the model is a pair of machines. Its generated surface is the pair's, not a single model's.
+    let pair: PairedModelSurface?
+    package var isPair: Bool { pair != nil }
     let namespace: Bool
-    var machineTypeName: String { namespace && !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) ? typeName + ".Machine" : typeName }
+    var machineTypeName: String {
+        namespace && !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) ? typeName + "." + machineName : typeName
+    }
+    /// A pair's `Machine` is the machine the application runs. The checked machine has its own name.
+    var machineName: String { pair == nil ? "Machine" : PairedModelSurface.interleavingName }
     let api: GeneratedMachineAPI
     package let program: CompiledProgram
     package func containsSourceNominal(_ type: CompiledValueType) -> Bool {
@@ -72,8 +77,8 @@ package final class MacroCompilation: Sendable {
         authoredSwiftStringFields: [CompiledValueType: Set<String>] = [:], authoredSwiftSetFields: [CompiledValueType: Set<String>] = [:],
         isParameterlessRefinementTarget: Bool = false, branchLocations: [Int: String] = [:], effectsType: String? = nil,
         authoredHeader: SpecTypeHeader? = nil, preferredStart: [(String, CompiledValue, CompiledValueType)]? = nil,
-        publicActionArguments: [String: String] = [:], isPair: Bool = false) throws {
-        self.isPair = isPair
+        publicActionArguments: [String: String] = [:], pair: PairedModelSurface? = nil) throws {
+        self.pair = pair
         self.publicActionArguments = publicActionArguments
         self.authoredStorageRecords = authoredStorageRecords
         self.authoredSwiftStringFields = authoredSwiftStringFields
@@ -103,7 +108,6 @@ package enum SwiftNativeCompiler {
     }
 
     package static func members(for compilation: MacroCompilation, sharedTypes: NativeTypeDeclarations? = nil) throws -> [DeclSyntax] {
-        if compilation.isPair { return [] }
         var emitter = NativeSwiftEmitter(model: compilation, sharedTypes: sharedTypes)
         if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
             return try emitter.assumptionMembers()
@@ -119,6 +123,12 @@ package enum SwiftNativeCompiler {
                 """)
         }
         guard compilation.namespace else { return members + declarations }
+        if let pair = compilation.pair {
+            let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): SwiftTLA.GeneratedModelMachine") {
+                for member in members { member }
+            }
+            return try [DeclSyntax(machine)] + emitter.pairedMembers(pair)
+        }
         let owner = compilation.typeName
         var aliases: [DeclSyntax] = []
         if let header = compilation.authoredHeader {

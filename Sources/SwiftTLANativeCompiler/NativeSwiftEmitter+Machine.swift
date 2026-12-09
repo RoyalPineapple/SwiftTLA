@@ -97,8 +97,10 @@ extension NativeSwiftEmitter {
             }
             """)
         }
+        // A pair's report also names the messages that wait in each queue.
+        let waitingMessages = try model.pair.map { try waitingMessageReport($0) } ?? ""
         declarations += try nativeDeclarations("""
-        public func describeForReport(_ snapshot: Snapshot) -> \(nativeStringType) { snapshot.state._nativeReportFields }
+        public func describeForReport(_ snapshot: Snapshot) -> \(nativeStringType) { snapshot.state._nativeReportFields\(waitingMessages) }
         public func hasSameConfiguration(as other: Self) -> \(nativeBoolType) {
             \(configurationComparison)
         }
@@ -149,7 +151,8 @@ extension NativeSwiftEmitter {
     mutating func machineMembers(nested: Bool = false) throws -> [DeclSyntax] {
         var declarations = try machineBody(nested: nested)
         if !nested {
-            declarations += actorMembers()
+            // A pair has no actor: the application runs the pair on the main actor through its session.
+            if !model.isPair { declarations += actorMembers() }
             if !program.layout.controlLocations.isEmpty {
                 declarations += try nativeDeclarations("""
                 @_documentation(visibility: internal)
@@ -242,23 +245,27 @@ extension NativeSwiftEmitter {
                 try Self._effectObservations(in: snapshot).map(\(effects).describe)
             }
 
-            private static func _effectObservations(in snapshot: Snapshot) throws -> [SwiftTLA.TransitionEffectObservation] {
+            \(model.isPair ? "" : "private ")static func _effectObservations(in snapshot: Snapshot) throws -> [SwiftTLA.TransitionEffectObservation] {
                 try snapshot.\(variable(slot.id)).map { item in
                     SwiftTLA.TransitionEffectObservation(signature: \(signature).formalString, arguments: try \(arguments).map { argument in
                         try .init(tag: \(values[0]), integer: \(values[1]), string: \(values[2]).formalString, boolean: \(values[3]))
                     })
                 }
             }
-
-            @MainActor public func connect(
-                _ makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> \(effects).Receiver
-            ) -> SwiftTLA.TransitionEffectSession<Self, Action, \(effects)> {
-                .connect(machine: self, performing: { machine, action in
-                    try machine.send(action)
-                    return try Self._effectObservations(in: machine._execution).map(\(effects).prepare)
-                }, receiving: makeReceiver)
-            }
             """)
+            // A pair connects through its own machine, which also runs the waiting deliveries.
+            if !model.isPair {
+                declarations += try nativeDeclarations("""
+                @MainActor public func connect(
+                    _ makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> \(effects).Receiver
+                ) -> SwiftTLA.TransitionEffectSession<Self, Action, \(effects)> {
+                    .connect(machine: self, performing: { machine, action in
+                        try machine.send(action)
+                        return try Self._effectObservations(in: machine._execution).map(\(effects).prepare)
+                    }, receiving: makeReceiver)
+                }
+                """)
+            }
         }
         if model.supportsPublicActions {
             declarations.append("public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>")
