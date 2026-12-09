@@ -55,6 +55,8 @@ let package = Package(
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], swiftSettings: settings),
+        // Models of the engine's own state machines. The current version generates the next version's machines from them.
+        .target(name: "SwiftTLAEngineModels", dependencies: ["SwiftTLA", "SwiftTLAMacros"], swiftSettings: settings),
         // Expands a model source file to plain Swift, the way the compiler plugin does.
         .executableTarget(name: "swifttla-generate", dependencies: [
             "SwiftTLAModelExpansion", "SwiftTLA",
@@ -122,7 +124,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
         .testTarget(name: "SwiftTLATests", dependencies: [
             "SwiftTLA",
             "SwiftTLAMacros",
-            "SwiftTLAModelExpansion",
+            "SwiftTLAModelExpansion", "SwiftTLAEngineModels",
             "SwiftTLANativeCompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity",
