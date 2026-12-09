@@ -200,6 +200,10 @@ jobs:
           # A filter or skip list that matches nothing must not pass.
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' .build/test-diagnostics/swift-test.log
 
+      - name: Require the committed engine machines to be what the current compiler generates
+        if: matrix.suite == 'ordinary'
+        run: scripts/generate-engine-machines.sh --check
+
       - name: Compare camera requests with pinned TLC for both effects declarations
         if: matrix.suite == 'ordinary'
         env:

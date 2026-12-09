@@ -59,7 +59,13 @@ let file = Parser.parse(source: source)
 guard !file.hasError else { fail("\(input) does not parse") }
 let context = BasicMacroExpansionContext(
     sourceFiles: [file: .init(moduleName: "SwiftTLA", fullFilePath: inputURL.lastPathComponent)])
-let expanded = file.expand(macroSpecs: macros, contextGenerator: { _ in context }, indentationWidth: .spaces(4))
+// Each macro sees the declarations that enclose it, as it does in the compiler.
+let expanded = file.expand(
+    macroSpecs: macros,
+    contextGenerator: { node in
+        BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
+    },
+    indentationWidth: .spaces(4))
 let errors = context.diagnostics.filter { $0.diagMessage.severity == .error }
 guard errors.isEmpty else {
     fail(errors.map { "\(inputURL.lastPathComponent): \($0.message)" }.joined(separator: "\n"))
