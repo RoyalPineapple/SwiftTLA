@@ -133,6 +133,11 @@ jobs:
           swift --version
           swift test -j 3 --filter 'copiesUseTheWorkingState|hourRangePreservesBounds' 2>&1 | tee "$RUNNER_TEMP/portable-spec.log"
           grep -Eq 'Test run with 2 tests .*passed' "$RUNNER_TEMP/portable-spec.log"
+      # The unit tests compile the consumer products against their own build of SwiftTLA.
+      # This step is the one clean build of a consumer from outside, through SwiftPM.
+      - name: Build and run an external consumer through SwiftPM
+        working-directory: Tests/Fixtures/ExternalConsumerContracts
+        run: swift run -j 3 GeneratedTypedSurface
 
   swift-test-suites:
     needs: changes
