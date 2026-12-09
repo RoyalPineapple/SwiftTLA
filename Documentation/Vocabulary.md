@@ -4,7 +4,7 @@ SwiftTLA uses one term for each compiler concept.
 
 | Term | Meaning |
 | --- | --- |
-| source model | Typed declarations produced from `#spec` source, by the syntax parser or (today, also) by the runtime result builders. |
+| source model | Typed declarations that the syntax parser produces from `#spec` source. |
 | declaration | One authored variable, action, property, import, procedure, or definition. |
 | parse | Convert accepted SwiftSyntax into source declarations. |
 | bind | Resolve a lexical name to a declaration identity. |
