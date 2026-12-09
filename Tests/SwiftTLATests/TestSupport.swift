@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import SwiftTLANativeCompiler
 import Foundation
 @testable import SwiftTLA
@@ -228,4 +229,11 @@ func syntaxSpecification<Model>(_ model: Model.Type, in path: String, relativeTo
 /// machine was compiled from, not the runtime value of `Model.spec`.
 func syntaxSource<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> TLASpec {
     try compiledFixture(model, in: path, relativeTo: testFile).parsedSpecification
+}
+
+extension CompiledSpecification {
+    /// Renders a runtime-built specification through the resolved program, as `CompiledModel` does.
+    func renderResolvedProgram() throws -> RenderedSpecification {
+        try CompiledProgram(inputs: SourceTypeResolver().resolve(in: self)).render(validation: nil)
+    }
 }

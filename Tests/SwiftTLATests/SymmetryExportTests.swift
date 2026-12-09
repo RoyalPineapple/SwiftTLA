@@ -10,7 +10,7 @@ struct SymmetryExportTests {
             Variable(counter, 0)
         }
 
-        let bundle = try spec.compile().render().tlaBundle
+        let bundle = try spec.compile().renderResolvedProgram().tlaBundle
         #expect(!bundle.tla.contains("Permutations("))
         #expect(!bundle.cfg.contains("SYMMETRY"))
     }
@@ -21,7 +21,7 @@ struct SymmetryExportTests {
             Symmetry("Members", Set([1, 2]))
         }
 
-        let rendered = try spec.compile().render()
+        let rendered = try spec.compile().renderResolvedProgram()
         let bundle = rendered.tlaBundle
         #expect(bundle.tla.contains("SymmMembers == Permutations({1, 2})"))
         #expect(!bundle.cfg.contains("SYMMETRY"))

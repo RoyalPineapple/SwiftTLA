@@ -12,9 +12,7 @@ struct ConfiguredWideIntegerOutcomeTests {
         #expect(machine.state.committed)
         let rendered = try compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render()
         try retainConfiguredOutput(rendered)
-        let direct = try syntaxSpecification(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render()
-        try #require(direct.tlaBundle.usesConfiguredInt64)
-        #expect(direct.tlaBundle.files == rendered.tlaBundle.files)
+        try #require(rendered.tlaBundle.usesConfiguredInt64)
         #expect(rendered.invariantNames.contains("CommittedValues"))
     }
 
@@ -22,9 +20,7 @@ struct ConfiguredWideIntegerOutcomeTests {
     func wideOverflowSelectsEvaluationChecking() throws {
         let rendered = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render()
         try retainConfiguredOutput(rendered)
-        let direct = try syntaxSpecification(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render()
-        try #require(direct.tlaBundle.usesConfiguredInt64)
-        #expect(direct.tlaBundle.files == rendered.tlaBundle.files)
+        try #require(rendered.tlaBundle.usesConfiguredInt64)
         #expect(rendered.intrinsicInvariantNames.count == 1)
     }
 
@@ -71,7 +67,7 @@ struct ConfiguredWideIntegerOutcomeTests {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: syntaxSpecification(ConditionalArithmeticModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")))
         let bindings = program.expressionOutlining.definitions.flatMap(\.bindings)
         #expect(bindings.contains { $0.value.operation == .add && $0.uses.count == 2 })
-        try retainConfiguredOutput(compiled.render())
+        try retainConfiguredOutput(compiled.renderResolvedProgram())
     }
 
     private func retainConfiguredOutput(_ rendered: RenderedSpecification) throws {

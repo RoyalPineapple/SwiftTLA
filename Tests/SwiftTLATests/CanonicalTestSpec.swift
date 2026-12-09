@@ -7,7 +7,7 @@ func loweredSourceSpecification(_ algorithm: Algorithm) throws -> TLASpec {
 func renderedSourceAlgorithmPlusCal(_ algorithm: Algorithm) throws -> String {
     try TLASpec(algorithm.model.name) { algorithm }
         .compile()
-        .render().plusCalBundle()
+        .renderResolvedProgram().plusCalBundle()
         .root
         .tla
 }

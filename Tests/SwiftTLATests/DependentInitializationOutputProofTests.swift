@@ -55,7 +55,7 @@ struct DependentInitializationOutputProofTests {
         })
         try #require(native.description.contains("SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)"))
         let fallibleTLA = try fallibleProgram.renderModule().renderedModuleSource
-        #expect(try fallible.compile().render().tlaBundle.root.tla == fallibleTLA)
+        #expect(try fallible.compile().renderResolvedProgram().tlaBundle.root.tla == fallibleTLA)
         #expect(fallibleTLA.split(separator: "\n").contains { $0.hasPrefix("__SwiftTLAInitialFailureEvents == ") })
         if !fallibleTLA.contains("__SwiftTLAInitialOverflowFailure\(choiceID.ordinal)(") {
             Issue.record("Fallible memberOf domain lost its TLA initial failure relation")
@@ -102,7 +102,7 @@ struct DependentInitializationOutputProofTests {
                 typeName: "DependentInitializationOutputProofModel", program: program))
             _ = try emitter.machineMembers()
             let tla = try program.renderModule().renderedModuleSource
-            #expect(try specification.compile().render().tlaBundle.root.tla == tla)
+            #expect(try specification.compile().renderResolvedProgram().tlaBundle.root.tla == tla)
             if !tla.contains("__SwiftTLAInitialOverflowFailure\(choice.ordinal)(") {
                 Issue.record("Fallible Int initialization lost its TLA failure relation: \(label)")
             }

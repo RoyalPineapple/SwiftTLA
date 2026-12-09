@@ -34,7 +34,7 @@ struct SymbolicActionExportTests {
         #expect(fairness.contains("\\A \(member) \\in 1..\(limit)"))
         #expect(fairness.contains("(\\E \(other) \\in 1..\(member): select(\(member), \(other)))"))
         #expect(!module.renderedModuleSource.contains("select__"))
-        #expect(throws: CompilationDiagnostic.self) { try compilation.render() }
+        #expect(throws: CompilationDiagnostic.self) { try compilation.renderResolvedProgram() }
 
         let limitKey = try #require(TLAStateProjection.Token(validating: "limit"))
         let config = try TLAStateProjection(validating: [.init(token: limitKey, value: .int(2))])

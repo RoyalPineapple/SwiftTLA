@@ -174,14 +174,14 @@ struct PublishedPortCompilerTests {
       #expect(try compiledValue(permutations, formalOperators: util) == .set([
         .tuple([.int(1), .int(2)]), .tuple([.int(2), .int(1)])
       ]))
-      #expect(try KeyValueStoreUtil.module.compile().render().tlaBundle.tla.contains(
+      #expect(try KeyValueStoreUtil.module.compile().renderResolvedProgram().tlaBundle.tla.contains(
         "ReduceSet(op(_, _),"
       ))
     }
 
     @Test("the bundled KeyValueStore Util module preserves its upstream imports")
     func bundledUtilModulePreservesImports() throws {
-        let bundle = try KeyValueStoreUtil.module.compile().render().tlaBundle
+        let bundle = try KeyValueStoreUtil.module.compile().renderResolvedProgram().tlaBundle
         #expect(bundle.imports.map(\.name) == ["Folds", "Functions"])
     }
 }

@@ -53,8 +53,8 @@ style.
 
 ## Compiler outcomes
 
-`try Model.spec.compile()` returns the compiled specification used by formal
-rendering and bounded checking. `makeMachine()` evaluates generated initialization
+`try Model.spec.compile()` returns the compiled specification: the formal core
+before native type resolution. `makeMachine()` evaluates generated initialization
 and constructs typed state without compiling `Self.spec`. A `CompilationDiagnostic`
 names a failed compilation stage and the next safe action.
 Use bounded exploration before you make a broader behavior claim.
