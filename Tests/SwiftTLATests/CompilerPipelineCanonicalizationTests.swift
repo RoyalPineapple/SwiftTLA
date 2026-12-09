@@ -470,9 +470,8 @@ struct CompilerPipelineCanonicalizationTests {
         let scopedStarts = compilation.layout.controlLocations.filter { $0.sourceName == "start" }
         #expect(Set(scopedStarts.map(\.formalName)).count == scopedStarts.count)
         let tla = try source.renderedAsImportedModule().tla
-        // UNCONFIRMED: this PlusCal export resolves the runtime-built specification with no
-        // registered Swift types, so a process over `CompilerPipelineNode` may not resolve.
-        let plusCal = try compilation.renderResolvedProgram().plusCalBundle().root.tla
+        // UNCONFIRMED: the process domain is registered by hand; `CompiledModel` reads it from source.
+        let plusCal = try compilation.renderResolvedProgram(registering: [CompilerPipelineNode.self]).plusCalBundle().root.tla
         for location in scopedStarts {
             #expect(tla.contains("\"\(location.formalName)\""))
             #expect(plusCal.contains("\(location.formalName):"))

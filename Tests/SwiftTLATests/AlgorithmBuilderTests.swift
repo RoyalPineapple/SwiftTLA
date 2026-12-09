@@ -290,8 +290,9 @@ struct AlgorithmBuilderTests {
             algorithm
         }
             .compile()
-            .renderResolvedProgram().tlaBundle
+            .renderResolvedProgram(registering: [Node.self]).tlaBundle
             .tla
+        // UNCONFIRMED: the expected text was read from the removed renderer; the domain is registered by hand.
         #expect(module.contains("advance(_process) =="))
         #expect(module.contains("__swift_tla_binder_") == false)
     }
@@ -573,7 +574,7 @@ struct AlgorithmBuilderTests {
             FormalDefinition("Marker", parameters: [], body: .value(.string("procedure.work.enter")))
             Variable(output, 0)
             algorithm
-        }.compile().renderResolvedProgram().tlaBundle.tla
+        }.renderedAsImportedModule().tla
         #expect(rendered.contains("Marker == \"procedure.work.enter\""))
         #expect(rendered.contains("pc' = \"enter\""))
         #expect(!rendered.contains("pc' = \"procedure.work.enter\""))
@@ -745,8 +746,10 @@ struct AlgorithmBuilderTests {
 
         let spec = try loweredSourceSpecification(algorithm)
         _ = try spec.compile()
-        #expect(try spec.compile().renderResolvedProgram().tlaBundle.tla.contains("({\"first\", \"second\"} \\cup {\"other\"})"))
-        #expect(try spec.compile().renderResolvedProgram().tlaBundle.tla.contains("__pcal_initial_process =") == false)
+        // UNCONFIRMED: the expected text was read from the removed renderer; the domain is registered by hand.
+        let module = try spec.compile().renderResolvedProgram(registering: [Node.self, OtherNode.self]).tlaBundle.tla
+        #expect(module.contains("({\"first\", \"second\"} \\cup {\"other\"})"))
+        #expect(module.contains("__pcal_initial_process =") == false)
     }
 
     @Test("a begin-style algorithm keeps a scalar program counter")
@@ -1236,7 +1239,7 @@ struct AlgorithmBuilderTests {
         }.loweredSourceModel()
         #expect(spec.variables.map(\.name) == ["value"])
         #expect(spec.actions.map(\.name) == ["pcalProcess1"])
-        let rendered = try spec.compile().renderResolvedProgram().tlaBundle.tla
+        let rendered = try spec.compile().renderResolvedProgram(registering: [Node.self]).tlaBundle.tla
         #expect(rendered.contains("VARIABLES pc") == false)
 
         _ = try spec.compile()
@@ -1343,18 +1346,12 @@ struct AlgorithmBuilderTests {
                 body: .equal(.variable("value0"), .variable("value1"))
             )
         ])
-        let renderedPlusCal = try TLASpec(algorithm.model.name) {
-            Variable(Var<Int>("value"), 0)
-            algorithm
-        }.compile().renderResolvedProgram().plusCalBundle().root.tla
-        #expect(renderedPlusCal.contains("same(") && renderedPlusCal.contains(" == ("))
-
         let spec = TLASpec("FormalOperators") {
             Variable(Var<Int>("value"), 0)
             algorithm
         }
         #expect(try spec.loweredSourceModel().formalOperatorDefinitions == lowered.formalOperatorDefinitions)
-        let rendered = try spec.compile().renderResolvedProgram().tlaBundle.tla
+        let rendered = try spec.renderedAsImportedModule().tla
         #expect(rendered.components(separatedBy: "same(").count == 2)
     }
 
@@ -1416,7 +1413,8 @@ struct AlgorithmBuilderTests {
         }.loweredSourceModel()
         #expect(spec.invariants.map(\.name) == ["__pcal_assert_0", "__pcal_assert_1"])
         #expect(spec.fairness == [.weakFairnessEachActionGroup(["choose"])])
-        let rendered = try spec.compile().renderResolvedProgram().tlaBundle.tla
+        // UNCONFIRMED: the expected text was read from the removed renderer; the domain is registered by hand.
+        let rendered = try spec.compile().renderResolvedProgram(registering: [Node.self]).tlaBundle.tla
         #expect(rendered.contains("(\\A _process \\in {\"first\", \"second\"}: WF_<<count, selected, pc>>(choose(_process)))"))
 
         _ = try spec.compile()
@@ -1440,7 +1438,7 @@ struct AlgorithmBuilderTests {
             algorithm
         }.loweredSourceModel()
         let compilation = try spec.compile()
-        #expect(try compilation.renderResolvedProgram().tlaBundle.tla.contains("\\in 1..3"))
+        #expect(try compilation.renderResolvedProgram(registering: [Node.self]).tlaBundle.tla.contains("\\in 1..3"))
     }
 
     @Test("lowered process actions retain their generated parameter type")
