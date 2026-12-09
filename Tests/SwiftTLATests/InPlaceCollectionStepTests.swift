@@ -115,6 +115,46 @@ private struct PlainSetSteps: Equatable {
     }
 }
 
+private struct PlainDictionarySteps: Equatable {
+    var flags: [Bool: Int]
+    var rows: [Int: Bool]
+    var cursor: Int
+    var stride: Int
+
+    init(_ state: InPlaceDictionarySteps.State) {
+        flags = Dictionary(uniqueKeysWithValues: state.flags.map { ($0.key, $0.value) })
+        rows = Dictionary(uniqueKeysWithValues: state.rows.map { ($0.key, $0.value) })
+        cursor = state.cursor
+        stride = state.stride
+    }
+
+    func applying(_ action: InPlaceDictionarySteps.Action) -> ExpectedStep<Self> {
+        var next = self
+        switch action {
+        case .mark:
+            guard cursor < 5 else { return .disabled }
+            next.flags[cursor > 2] = cursor
+            next.cursor = cursor + 1
+        case .markSum:
+            switch sum(cursor, stride) {
+            case .success(let total): next.flags[cursor > 1] = total
+            case .failure(let reason): return .failure(reason)
+            }
+        case .toggle:
+            if rows[cursor] != nil { next.rows[cursor] = cursor > 0 }
+        case .probe:
+            switch sum(cursor, stride) {
+            case .success(let total): if rows[cursor] != nil { next.rows[cursor] = total > 3 }
+            case .failure(let reason): return .failure(reason)
+            }
+        case .rewind:
+            guard cursor > 0 else { return .disabled }
+            next.cursor = cursor - 1
+        }
+        return .next(next)
+    }
+}
+
 /// The names of the actions whose generated step is an in-place commit.
 private func inPlaceActions<Model>(_ model: Model.Type) throws -> Set<String> {
     let compilation = try syntaxSpecification(model, in: "InPlaceCollectionStepFixtures.swift")
@@ -135,5 +175,15 @@ struct InPlaceCollectionStepTests {
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
         try witness.check(from: Machine.initialMachines(), steps: 200)
         #expect(try inPlaceActions(InPlaceSetSteps.self) == ["insert", "remove", "removePresent", "insertSum"])
+    }
+
+    @Test("a key update on a dictionary without Int keys or values steps like plain Swift")
+    func dictionarySteps() throws {
+        typealias Machine = InPlaceDictionarySteps.Machine
+        let witness = StepWitness<Machine, PlainDictionarySteps>(
+            actions: InPlaceDictionarySteps.Action.allCases, plain: PlainDictionarySteps.init,
+            expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
+        try witness.check(from: Machine.initialMachines(), steps: 200)
+        #expect(try inPlaceActions(InPlaceDictionarySteps.self) == ["mark", "markSum", "toggle", "probe"])
     }
 }

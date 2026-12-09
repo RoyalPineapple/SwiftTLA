@@ -81,7 +81,13 @@ struct CollectionWrite {
                       value.children[1].children[0].resultType == member else { continue }
                 found = Site(target: slot, mutation: value.operation == .union ? .insert : .remove,
                     element: value.children[1].children[0], key: nil, evaluation: evaluation, assignment: index)
-            case (.except, .dictionary(.int, .int)):
+            case (.except, .dictionary(let keyType, let valueType)):
+                // The control-location map and array-backed dictionaries keep their whole-value update.
+                let plainIntegers = keyType == .int && valueType == .int
+                guard value.children.count == 3, valueType != .controlLocation,
+                      plainIntegers || (usesSwiftStorage(base.resultType)
+                        && value.children[1].resultType == keyType && value.children[2].resultType == valueType)
+                else { continue }
                 found = Site(target: slot, mutation: .update, element: value.children[2], key: value.children[1],
                     evaluation: evaluation, assignment: index)
             default: continue
@@ -115,7 +121,8 @@ extension NativeSwiftEmitter {
             mutation = "_buffer.remove(_element)"
         case .update:
             empty = "[:]"
-            mutation = "if _buffer[_key] != nil { _buffer[_key] = _element }"
+            // Like `functionUpdated`, an absent key leaves the dictionary unchanged.
+            mutation = "if let _index = _buffer.index(forKey: _key) { _buffer.values[_index] = _element }"
         }
         var prefix: [String] = []
         var operands: [(name: String, type: String)] = []
