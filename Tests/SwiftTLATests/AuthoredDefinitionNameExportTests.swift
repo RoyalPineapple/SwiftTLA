@@ -24,7 +24,8 @@ struct AuthoredDefinitionNameExportTests {
         // UNCONFIRMED
         #expect(program.authoredFunctionNames == [ResolvedFunctionID(ordinal: 0): "Increment"])
         let function = try #require(program.functions.first)
-        let parameter = try #require(program.binderNames[#require(function.parameters.first?.binder)])
+        let binder = try #require(function.parameters.first?.binder)
+        let parameter = try #require(program.binderNames[binder])
         let source = try program.renderModule().renderedModuleSource
         // UNCONFIRMED: the three lines below are the generated-name lines with the name replaced.
         #expect(source.contains("RECURSIVE Increment(_)"))
