@@ -222,41 +222,6 @@ struct ChoiceEvaluationFailureTests {
         Attachment.record(Array(cfg.utf8), named: "\(module.name).cfg")
     }
 
-    @Test("Fallible choice over state-held sequences uses the first lexicographic failure")
-    func stateDependentSequenceCandidateOrder() throws {
-        enum Step: String, CaseIterable { case pick, replace }
-        let members = Var<Set<[Int]>>("members")
-        let replacement = Var<Set<[Int]>>("replacement")
-        let divisor = Var<Int>("divisor")
-        let modulus = Var<Int>("modulus")
-        let result = Var<Int>("result")
-        let spec = TLASpec("FallibleSequenceOrder") {
-            Variable(members, Set<[Int]>([[1], [1, 0]]))
-            Variable(replacement, Set<[Int]>([[2], [1, 0]]))
-            Variable(divisor, 0)
-            Variable(modulus, -1)
-            Variable(result, 0)
-            Do(Step.replace) { Assign(members, to: replacement) }
-            Do(Step.pick) {
-                With(members) { candidate in
-                    Assign(result, to: If(candidate.count == 1, then: 1 / divisor, else: 1 % modulus))
-                }
-            }
-        }
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
-        let runtime = CompiledRuntime(program: program)
-        let start = try #require(try runtime.initialStates().first)
-        let pick = try #require(program.layout.actions.first { $0.declaration.name == "pick" })
-        let replace = try #require(program.layout.actions.first { $0.declaration.name == "replace" })
-        #expect(throws: EvalError.divisionByZero) { try runtime.successors(for: pick.id, from: start) }
-        let next = try #require(try runtime.successors(for: replace.id, from: start).first)
-        #expect(throws: EvalError.negativeModuloDivisor(-1)) { try runtime.successors(for: pick.id, from: next.state) }
-        let products = try SwiftNativeCompiler.artifacts(for: MacroCompilation(typeName: "FallibleSequenceOrder", program: program))
-        let cfg = try products.tla.configuration.render(usesSymmetryReduction: false)
-        Attachment.record(Array(products.tla.renderedModuleSource.utf8), named: "FallibleSequenceOrder.tla")
-        Attachment.record(Array(cfg.utf8), named: "FallibleSequenceOrder.cfg")
-    }
-
     @Test("A failing sole candidate is reported by both generated checking paths")
     func soleCandidateFailure() throws {
         let machine = try SingleCandidateDivisionFailureModel.Machine.makeMachine()

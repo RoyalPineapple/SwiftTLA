@@ -18,7 +18,6 @@ SwiftTLA uses one term for each compiler concept.
 | slot | A private compiled-runtime position for one compiled variable. |
 | compiled value | A private semantic value used by compiler expressions and formal-core operations. |
 | formal value | A value in TLA+ or PlusCal. |
-| compiled runtime | The existing formal-core interpreter used by compiler and parity fixtures. Generated machines do not use it. |
 | machine | The generated typed Swift state machine. |
 | model parameter | A typed, immutable declaration whose value belongs to a configuration, not mutable state. |
 | configuration | Typed parameter bindings for one execution, exploration, or export. Configurations share the generated State and Action types. |

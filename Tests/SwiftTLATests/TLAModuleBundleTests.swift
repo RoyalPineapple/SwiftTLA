@@ -249,11 +249,7 @@ struct TLAModuleBundleTests {
         Do(TestControlLabel.keep) { Assign(rotatedState, to: rotatedState.expr) }
       }
     }
-    let compilation = try configured.compile()
-    let initial = try firstCompiledState(in: compilation)
-    #expect(try renderedValue(named: "rotated", in: initial, compilation: compilation) == .function([
-      .int(0): .int(1), .int(1): .int(2), .int(2): .int(3)
-    ]))
+    _ = try configured.compile()
 
     let corpus = Var<ZeroBasedSequence<Int>>("corpus", .init())
     let consumer = TLASpec("UsesZSequences") {
@@ -274,9 +270,6 @@ struct TLAModuleBundleTests {
     #expect(importedModule.tla.contains("Rotation("))
     #expect(importedModule.tla.contains("VARIABLES") == false)
     #expect(importedModule.tla.contains("Spec ==") == false)
-    let exploration = try ModelChecker(compilation: consumer.compile(), configuration: .init(maximumStateLimit: 100_000, symmetryReduction: .disabled)).explore()
-    #expect(exploration.isComplete)
-    #expect(exploration.safetyViolations.map { $0.diagnostic?.kind } == [.deadlock])
   }
 
   @Test("an imported module keeps its source boundary while receiving a typed TLC replacement")
@@ -324,14 +317,7 @@ struct TLAModuleBundleTests {
       Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2))
       Variable(corpus, in: ZSequences.sequences(over: Set<Int>([0, 1])))
     }
-    let compilation = try initialized.compile()
-    #expect(try CompiledRuntime(compilation: compilation).initialStates().count == 7)
-
-    let member = Var<Int>("member", 0)
-    let ordinarySet = TLASpec("OrdinarySetDomain") {
-      Variable(member, in: Set([0, 1]))
-    }
-    #expect(try CompiledRuntime(compilation: ordinarySet.compile()).initialStates().count == 2)
+    _ = try initialized.compile()
   }
 
   @Test("an import retains source identity while allocating legal file and dependency names", arguments: [
@@ -362,9 +348,6 @@ struct TLAModuleBundleTests {
     #expect(try #require(bundle.imports.first).tla.hasPrefix("---- MODULE \(expected) ----\n"))
     #expect(bundle.imports.first?.tla.contains("Twice(") == true)
     try bundle.validateDeclaredClosure()
-    let exploration = try ModelChecker(compilation: consumer.compile(), configuration: .init(maximumStateLimit: 100_000, symmetryReduction: .disabled)).explore()
-    #expect(exploration.isComplete)
-    #expect(exploration.safetyViolations.map { $0.diagnostic?.kind } == [.deadlock])
   }
 
   @Test("a named instance retains source identity and a distinct emitted namespace", arguments: [
@@ -398,12 +381,6 @@ struct TLAModuleBundleTests {
     #expect(bundle.imports.map(\.name) == ["InstanceArithmetic"])
     let importedModule = try #require(bundle.imports.first)
     #expect(importedModule.tla.contains("Twice(value) =="))
-
-    let outcome = try ModelChecker(compilation: try consumer.compile(), configuration: try .init(maximumStateLimit: 100_000, symmetryReduction: .disabled)).check()
-    guard case .ok = outcome else {
-      Issue.record("The checker did not resolve the qualified module operator.")
-      return
-    }
   }
 
   @Test("an instance keeps recursive calls and allocated exports inside its namespace", arguments: [
@@ -447,64 +424,6 @@ struct TLAModuleBundleTests {
     let bundle = try compilation.render().tlaBundle
     #expect(bundle.root.tla.contains("\(formalName)("))
     #expect(try #require(bundle.imports.first).tla.contains("RECURSIVE \(exportedName)("))
-    let outcome = try ModelChecker(compilation: try consumer.compile(), configuration: try .init(maximumStateLimit: 100_000, symmetryReduction: .disabled)).check()
-    guard case .ok = outcome else {
-      Issue.record("The checker did not resolve recursive instance calls.")
-      return
-    }
-  }
-
-  @Test("imported function parameters do not capture caller variables")
-  func moduleArgumentsAvoidFunctionParameters() throws {
-    let arithmetic = TLASpec("CaptureArithmetic") {
-      Parameter("Base", kind: .variable)
-      DefineRecursive("AddBase", params: ["number"]) {
-        StateExpr.add(.variable("number"), .variable("Base"))
-      }
-    }
-    let value = Var<Int>("number", 10)
-    let consumer = TLASpec("CallerFunctionScope") {
-      let math = Instance("Math", of: arithmetic, with: [ModuleArgument("Base", value: value.stateExpr)])
-      math
-      Variable(value, 10)
-      Action("Stay") { value.stays }
-      Invariant("CallerAndParameterAreDistinct") { math.call("AddBase", StateExpr.value(.int(1))) == 11 }
-    }
-    let compilation = try consumer.compile()
-    let outcome = try ModelChecker(compilation: compilation,
-      configuration: try .init(maximumStateLimit: 10, symmetryReduction: .disabled)).check()
-    guard case .ok = outcome else {
-      Issue.record("The function parameter captured the caller variable: \(outcome)")
-      return
-    }
-  }
-
-  @Test("module arguments preserve references to the caller's parameter names")
-  func moduleArgumentsAreSimultaneous() throws {
-    let arithmetic = TLASpec("ArgumentArithmetic") {
-      Parameter("First", kind: .variable)
-      Parameter("Second", kind: .variable)
-      DefineRecursive("Difference", params: []) {
-        StateExpr.subtract(.variable("First"), .variable("Second"))
-      }
-    }
-    let value = Var<Int>("Second", 10)
-    let consumer = TLASpec("CallerArgumentScope") {
-      let math = Instance("Math", of: arithmetic, with: [
-        ModuleArgument("First", value: value.stateExpr), ModuleArgument("Second", value: 7)
-      ])
-      math
-      Variable(value, 10)
-      Action("Stay") { value.stays }
-      Invariant("DifferenceIsThree") { math.call("Difference") == 3 }
-    }
-    let compilation = try consumer.compile()
-    let outcome = try ModelChecker(compilation: compilation,
-      configuration: try .init(maximumStateLimit: 10, symmetryReduction: .disabled)).check()
-    guard case .ok = outcome else {
-      Issue.record("Module argument substitution changed a caller reference: \(outcome)")
-      return
-    }
   }
 
   @Test("an instance applies its declared module parameters")
@@ -529,11 +448,6 @@ struct TLAModuleBundleTests {
     let importedModule = try #require(bundle.imports.first)
     #expect(importedModule.tla.contains("CONSTANTS Base"))
     #expect(importedModule.tla.contains("ASSUME Base") == false)
-    let outcome = try ModelChecker(compilation: try consumer.compile(), configuration: try .init(maximumStateLimit: 100_000, symmetryReduction: .disabled)).check()
-    guard case .ok = outcome else {
-      Issue.record("The checker did not apply the module argument.")
-      return
-    }
   }
 
   @Test("an instance can bind a state-level module parameter")
@@ -558,11 +472,6 @@ struct TLAModuleBundleTests {
 
     #expect(try consumer.compile().render().tlaBundle.tla.contains("Math == INSTANCE VariableParameterizedArithmetic WITH Base <- value"))
     #expect(try consumer.compile().render().tlaBundle.imports[0].tla.contains("VARIABLES Base"))
-    let outcome = try ModelChecker(compilation: try consumer.compile(), configuration: try .init(maximumStateLimit: 100_000, symmetryReduction: .disabled)).check()
-    guard case .ok = outcome else {
-      Issue.record("The checker did not substitute the state parameter.")
-      return
-    }
   }
 
 }

@@ -309,17 +309,6 @@ struct FormalOperatorTests {
     #expect(!["Len", "Spec"].contains(formalName))
     #expect(rendered.contains("\(formalName)("))
     #expect(rendered.split(separator: "\n").filter { $0.hasPrefix("Spec ==") }.count == 1)
-    let initial = try firstCompiledState(in: compilation)
-    let successor = try #require(try compiledSuccessors(named: "advance", arguments: [], in: compilation, from: initial).first)
-    #expect(try renderedValue(named: "counter", in: successor, compilation: compilation) == .int(2))
-    let exploration = try ModelChecker(compilation: compilation, configuration: .init(maximumStateLimit: 10, symmetryReduction: .disabled)).explore()
-    #expect(exploration.isComplete)
-    #expect(exploration.graph.states.count == 2)
-    #expect(exploration.safetyViolations.map { $0.diagnostic?.kind } == [.invariantViolated])
-    #expect(exploration.outcome.diagnostic?.subject == "bounded")
-    let boundary = try #require(exploration.outcome.diagnostic?.state)
-    #expect(try value("counter", in: boundary) == .int(4))
-    #expect(try exploration.outcome.diagnostic?.trace.map { try value("counter", in: $0.state) } == [.int(0), .int(2), .int(4)])
   }
 
   @Test("imported and instance-qualified formal calls retain exported operator names",
@@ -398,13 +387,6 @@ struct FormalOperatorTests {
         "An imported operator alias must not be captured by a distinct local declaration")
       #expect(bundle.root.tla.contains("\(formalName)("))
       #expect(try #require(bundle.imports.first).tla.contains("\(exportedName)("))
-      let initial = try firstCompiledState(in: compilation)
-      let successor = try #require(try compiledSuccessors(named: "advance", arguments: [], in: compilation, from: initial).first)
-      #expect(try renderedValue(named: "counter", in: successor, compilation: compilation) == .int(2))
-      let exploration = try ModelChecker(compilation: compilation, configuration: .init(maximumStateLimit: 10, symmetryReduction: .disabled)).explore()
-      #expect(exploration.isComplete)
-      #expect(exploration.graph.states.count == 2)
-      #expect(exploration.safetyViolations.isEmpty)
     }
   }
 

@@ -198,12 +198,5 @@ import SwiftSyntax
         let graph = try ReachabilityGraph(
             initialMachines: SavedStepValueModel.Machine.initialMachines(), maximumStates: 4)
         #expect(graph.safetyViolations.isEmpty)
-
-        let compilation = try syntaxSpecification(SavedStepValueModel.self, in: "OrderedStepFixtures.swift")
-        let initial = try firstCompiledState(in: compilation)
-        let next = try #require(try compiledSuccessors(
-            named: "advance", arguments: [], in: compilation, from: initial).first)
-        #expect(try renderedValue(named: "count", in: next, compilation: compilation) == .int(4))
-        #expect(try renderedValue(named: "copied", in: next, compilation: compilation) == .int(3))
     }
 }

@@ -49,18 +49,4 @@ import UpstreamParity
     #expect(summary.initialStates + summary.edges == 104_697)
     #expect(summary.violatedInvariants.isEmpty)
   }
-
-  @Test("Multi-choose is Cartesian product")
-  func multiChooseProduct() throws {
-    let action = ActionExpr.existsAction("first", .setLiteral([.int(1), .int(2)]),
-      .existsAction("second", .setLiteral([.int(10), .int(20)]),
-        .and(.assign(.named("x"), .variable("first")), .assign(.named("y"), .variable("second")))))
-    let states = try compiledActionProjections(action, from: [("x", .int(0)), ("y", .int(0))])
-    let expected = try [
-      projection([("x", .int(1)), ("y", .int(10))]), projection([("x", .int(1)), ("y", .int(20))]),
-      projection([("x", .int(2)), ("y", .int(10))]), projection([("x", .int(2)), ("y", .int(20))])
-    ]
-    #expect(states.count == 4)
-    #expect(Set(states) == Set(expected))
-  }
 }
