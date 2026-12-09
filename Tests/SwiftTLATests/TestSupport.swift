@@ -28,22 +28,29 @@ func withSerializedExternalPackageBuild<Value>(_ body: () throws -> Value) rethr
     return try body()
 }
 
+/// The products of the external consumer package that need the strict settings its manifest gives them.
+private let strictExternalConsumers: Set<String> = ["GeneratedTypedSurface"]
+private let compilerExternalConsumers: Set<String> = ["ConfiguredPopulationConsumer"]
+
+/// Compiles one product of the external consumer package against this test run's own build of SwiftTLA.
+/// The clean build of that package from outside, through SwiftPM, runs once in CI's portable job.
+private func compileExternalConsumer(_ product: String, run: Bool) throws -> (status: Int32, output: String) {
+    let directory = externalConsumerPackage.appendingPathComponent("Sources/\(product)")
+    let inputs = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        .filter { $0.pathExtension == "swift" }.sorted { $0.path < $1.path }
+    return try compileAgainstTestProducts(
+        // Each product is top-level code, as SwiftPM compiles an executable target without `@main`.
+        inputs: inputs, moduleName: product, parseAsLibrary: false,
+        strict: strictExternalConsumers.contains(product),
+        usingCompiler: compilerExternalConsumers.contains(product), packageInternal: false, run: run)
+}
+
 func buildExternalConsumer(_ product: String) throws -> (status: Int32, output: String) {
-    try executeExternalConsumer([
-        "build",
-        "--package-path", externalConsumerPackage.path,
-        "--product", product,
-        "-j", "1"
-    ])
+    try compileExternalConsumer(product, run: false)
 }
 
 func runExternalConsumer(_ product: String) throws -> (status: Int32, output: String) {
-    try executeExternalConsumer([
-        "run",
-        "--package-path", externalConsumerPackage.path,
-        "-j", "1",
-        product
-    ])
+    try compileExternalConsumer(product, run: true)
 }
 
 #if os(macOS)
@@ -51,6 +58,22 @@ private final class ExternalConsumerBundleAnchor: NSObject {}
 #endif
 
 func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = false, usingCompiler: Bool = false) throws -> (status: Int32, output: String) {
+    let fm = FileManager.default
+    let directory = (externalConsumerScratch ?? fm.temporaryDirectory)
+        .appendingPathComponent("generated-consumer-source-\(UUID().uuidString)")
+    try fm.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: directory) }
+    let input = directory.appendingPathComponent("GeneratedConsumer.swift")
+    try source.write(to: input, atomically: true, encoding: .utf8)
+    return try compileAgainstTestProducts(
+        inputs: [input], moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
+        usingCompiler: usingCompiler, packageInternal: packageInternal, run: true)
+}
+
+private func compileAgainstTestProducts(
+    inputs: [URL], moduleName: String, parseAsLibrary: Bool, strict: Bool,
+    usingCompiler: Bool, packageInternal: Bool, run: Bool
+) throws -> (status: Int32, output: String) {
     try withSerializedExternalPackageBuild {
         let fm = FileManager.default
         #if os(macOS)
@@ -79,8 +102,6 @@ func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = fals
             .appendingPathComponent("generated-consumer-\(UUID().uuidString)")
         try fm.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: directory) }
-        let input = directory.appendingPathComponent("GeneratedConsumer.swift")
-        try source.write(to: input, atomically: true, encoding: .utf8)
         let executable = directory.appendingPathComponent("observer")
         var driver = [ProcessInfo.processInfo.environment["SWIFT_EXEC"] ?? "swiftc"]
         #if os(macOS)
@@ -126,13 +147,13 @@ func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = fals
         } else {
             driver += ["-package-name", "ExternalConsumer"]
         }
+        if parseAsLibrary { driver += ["-parse-as-library"] }
+        if strict { driver += ["-warnings-as-errors", "-enable-experimental-feature", "StrictConcurrency"] }
         let build = try runExternalConsumerProcess(driver + [
-            "-parse-as-library", "-swift-version", "5",
-            "-warnings-as-errors", "-enable-experimental-feature", "StrictConcurrency",
-            "-module-name", "GeneratedConsumer", "-I", modules.path,
-            "-load-plugin-executable", plugin.path + "#SwiftTLAPlugin", "-o", executable.path, input.path,
-        ] + linkInputs.map(\.path) + linkerFlags)
-        guard build.status == 0 else { return build }
+            "-swift-version", "5", "-module-name", moduleName, "-I", modules.path,
+            "-load-plugin-executable", plugin.path + "#SwiftTLAPlugin", "-o", executable.path,
+        ] + inputs.map(\.path) + linkInputs.map(\.path) + linkerFlags)
+        guard build.status == 0, run else { return build }
         return try runExternalConsumerProcess([executable.path])
     }
 }
@@ -186,19 +207,6 @@ private var externalConsumerScratch: URL? {
 
 private let externalConsumerPackage = packageRoot()
     .appendingPathComponent("Tests/Fixtures/ExternalConsumerContracts")
-
-private func executeExternalConsumer(
-    _ arguments: [String]
-) throws -> (status: Int32, output: String) {
-    try withSerializedExternalPackageBuild {
-        var arguments = arguments
-        if let scratch = externalConsumerScratch {
-            // Nested package builds share the wrapper's isolation and cleanup.
-            arguments.insert(contentsOf: ["--scratch-path", scratch.appendingPathComponent("external-consumer").path], at: 1)
-        }
-        return try runExternalConsumerProcess(["swift"] + arguments)
-    }
-}
 
 private func runExternalConsumerProcess(_ command: [String]) throws -> (status: Int32, output: String) {
     let output = Pipe()

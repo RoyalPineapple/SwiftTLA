@@ -204,29 +204,19 @@ extension NativeSwiftEmitter {
         collections: Set<ActionID>
     ) throws {
         let api = model.api
-        var collectionActions: [(name: String, action: CompiledAction)] = []
+        var routesCommits = false
         for apiAction in api.actions {
             let action = program[apiAction.compiledAction]
             let usesCommit = collections.contains(action.id)
-            if usesCommit { collectionActions.append((apiAction.swiftIdentifier, action)) }
+            routesCommits = routesCommits || usesCommit
             declarations.append(try successorFunction(action, api: apiAction, configurationParameters: appendedParameters,
                 configurationArguments: appendedArguments, usesCollectionCommit: usesCommit))
         }
-        declarations += try dispatchDeclarations(configurationArguments: appendedArguments)
+        declarations += try dispatchDeclarations(configurationArguments: appendedArguments, collections: collections)
         if !api.actions.isEmpty {
-            let routes = collectionActions.map { route in
-                """
-                if case .\(route.name) = action {
-                    guard try Self._commit\(route.action.id.ordinal)(&_execution\(appendedArguments)) else {
-                        throw GeneratedMachineError.noMatchingSuccessor
-                    }
-                    return
-                }
-                """
-            }
             let entry = DeclSyntax(stringLiteral: """
             public mutating func send(_ action: Action) throws {
-                \(routes.joined(separator: "\n"))
+                \(routesCommits ? "if try _commitSelected(action) { return }" : "")
                 try _applySelected(action)
             }
             """)
@@ -1258,7 +1248,10 @@ extension NativeSwiftEmitter {
         let guards = action.guardOutlining.flatMap { $0.calls.isEmpty ? nil : NativeCheckingGuards($0) }
         if let steps = compactSteps(for: action, body: action.body) {
             let api = model.api.actions.first { $0.compiledAction == action.id }
-            if api != nil, action.bindings.isEmpty, !convertsAuthoredStorage, let site = CollectionWrite(steps) {
+            if api != nil, !convertsAuthoredStorage,
+               let site = CollectionWrite(steps, usesSwiftStorage: {
+                   nativeSetIdentity(for: $0) == nil && nativeDictionaryIdentities(for: $0) == nil
+               }) {
                 let helper = try collectionCommit(site, steps: steps, action: action,
                     configurationParameters: configurationParameters)
                 return (helper, true)
@@ -1322,8 +1315,11 @@ extension NativeSwiftEmitter {
                 arguments.append("\(name): \(name)")
             }
             let evaluation = collectionActions.contains(action.id) ? """
+                \(loops)
                 var candidate = state
-                return try _commit\(action.id.ordinal)(&candidate\(configurationArguments))
+                if try _commit\(action.id.ordinal)(&candidate\(arguments.map { ", " + $0 }.joined())\(configurationArguments)) { return true }
+                \(closing)
+                return false
                 """ : """
                 \(loops)
                 var enabled = false
@@ -1363,10 +1359,11 @@ extension NativeSwiftEmitter {
             try visit(candidate)
         }
         """
+        let commitArguments = (arguments.isEmpty ? "" : ", " + arguments) + configurationArguments
         let body = usesCollectionCommit ? """
         var candidate = state
         do {
-            guard try Self._commit\(action.id.ordinal)(&candidate\(configurationArguments)) else { return [] }
+            guard try Self._commit\(action.id.ordinal)(&candidate\(commitArguments)) else { return [] }
         } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
             return [failure]
         }
@@ -1391,7 +1388,7 @@ extension NativeSwiftEmitter {
         """)
     }
 
-    mutating func dispatchDeclarations(configurationArguments: String) throws -> [DeclSyntax] {
+    mutating func dispatchDeclarations(configurationArguments: String, collections: Set<ActionID>) throws -> [DeclSyntax] {
         guard !model.api.actions.isEmpty else {
             return try nativeDeclarations("""
             public func actionCandidates() throws -> [Action] { [] }
@@ -1410,6 +1407,7 @@ extension NativeSwiftEmitter {
         defer { expressionFragments = nil }
         var domainDeclarations: [DeclSyntax] = []
         var visitorCases: [String] = []
+        var commitCases: [String] = []
         var formalCases: [String] = []
         var candidateEnumeration: [String] = []
         for api in model.api.actions {
@@ -1418,6 +1416,7 @@ extension NativeSwiftEmitter {
             var pattern: [String] = []
             var invocation: [String] = []
             var visitorValidations: [String] = []
+            var commitValidations: [String] = []
             var actionArguments: [String] = []
             var formalArguments: [String] = []
             var loops = ""
@@ -1457,6 +1456,7 @@ extension NativeSwiftEmitter {
                         }
                     }
                     visitorValidations.append("guard \(membership) else { return [] }")
+                    commitValidations.append("guard \(membership) else { throw GeneratedMachineError.noMatchingSuccessor }")
                     invocation.append("\(name): \(name)")
                     loops += "for \(name) in \(domain) {\n"
                     closing += "}\n"
@@ -1477,6 +1477,17 @@ extension NativeSwiftEmitter {
                 \(visitorValidations.joined(separator: "\n"))
                 return try Self._visitSuccessors\(action.id.ordinal)(from: _execution\(invocation.isEmpty ? "" : ", " + invocation.joined(separator: ", "))\(configurationArguments), checking: &context, visit)
             """)
+            if collections.contains(action.id) {
+                // A value outside the action's domain has no successor, as on the visitor.
+                commitCases.append("""
+                case \(label):
+                    \(commitValidations.joined(separator: "\n"))
+                    guard try Self._commit\(action.id.ordinal)(&_execution\(invocation.map { ", " + $0 }.joined())\(configurationArguments)) else {
+                        throw GeneratedMachineError.noMatchingSuccessor
+                    }
+                    return true
+                """)
+            }
             let actionValue = ".\(api.swiftIdentifier)" + (actionArguments.isEmpty ? "" : "(\(actionArguments.joined(separator: ", ")))")
             candidateEnumeration.append("do {\n" + loops + "try visit(\(actionValue))\n" + closing + "}\n")
         }
@@ -1485,6 +1496,14 @@ extension NativeSwiftEmitter {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         """ : ""
+        let commitRouter = commitCases.isEmpty ? "" : """
+        private mutating func _commitSelected(_ action: Action) throws -> \(nativeBoolType) {
+            switch action {
+                \(commitCases.joined(separator: "\n"))
+                \(commitCases.count == model.api.actions.count ? "" : "default: return false")
+            }
+        }
+        """
         let declarations = try fragments.declarations("""
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) {
@@ -1621,6 +1640,7 @@ extension NativeSwiftEmitter {
             let next = try _sendOutcome(for: action).selected(missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
             _execution = next
         }
+        \(commitRouter)
         """)
         return declarations + domainDeclarations
     }

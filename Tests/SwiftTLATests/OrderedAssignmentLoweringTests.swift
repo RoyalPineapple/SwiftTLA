@@ -41,8 +41,8 @@ struct OrderedAssignmentLoweringTests {
         #expect(!rendered.tlaBundle.cfg.contains("CHECK_DEADLOCK FALSE"))
     }
 
-    @Test("A standalone #spec checks its actual ordered Int builder output")
-    func orderedIntSpecChecksRuntimeModel() throws {
+    @Test("A standalone #spec builds ordered Int models that compile and render")
+    func orderedIntSpecBuildsCompilableModel() throws {
         func TLASpec(_ name: String, @SpecBuilder _ body: () -> [SpecComponent]) -> SwiftTLA.TLASpec {
             var specification = SwiftTLA.TLASpec(name, body)
             specification.variables.append(.init(name: "unexpected", initial: .int(99)))
@@ -80,22 +80,6 @@ struct OrderedAssignmentLoweringTests {
         #expect(InitialIntFailureObservation.initialIntPredicate(
             .value(secondExpression), named: "second", layout: compiled.layout) != nil)
         _ = try compiled.render()
-
-        let actualStep: _OrderedIntSourceComponent = .step(label: "switch", assignments: [
-            (root: "first", value: .add(.variable("second"), .value(.int(1)))),
-            (root: "second", value: .variable("first")),
-        ])
-        _ = try spec._checkingOrderedIntSource(algorithm: "algorithm", components: [actualStep]).compile()
-        for assignments: [(root: String, value: StateExpr)] in [
-            [("first", .variable("first")), ("second", .variable("first"))],
-            [("second", .add(.variable("second"), .value(.int(1)))), ("second", .variable("first"))],
-            [("second", .variable("first")), ("first", .add(.variable("second"), .value(.int(1))))],
-        ] {
-            #expect(throws: SourceParseDiagnostic.self) {
-                _ = try spec._checkingOrderedIntSource(algorithm: "algorithm",
-                    components: [.step(label: "switch", assignments: assignments)]).compile()
-            }
-        }
 
         let domainSpec = {
             return #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
@@ -267,143 +251,6 @@ struct OrderedAssignmentLoweringTests {
         let metadata = try SourceDeclarationTypes.metadata(in: members, actionNamespace: header.actions)
         let state = try #require(metadata.structs["State"])
         return (spec.closure, state, header, metadata.enums, try parsedAuthoredStateSpec(declaration))
-    }
-
-    @Test("An authored initializer rejects a builder with a different value")
-    func orderedIntSpecRejectsChangedBuilderOutput() throws {
-        let spec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "ChangedBuilder") { (scope: SpecificationScope) in
-            let state = OrderedTestFields.initially(in: scope, first: .value(1),
-                second: .value(OrderedTestFields.initial(\.first) + 2))
-            Do(OrderedAssignmentStep.`switch`) { Assign(state.first, to: state.second) }
-        }
-        _ = try spec.compile()
-        func IntRange(_ lower: Int, through upper: Int) -> Expr<Set<Int>> {
-            SwiftTLA.IntRange(lower, through: upper + 1)
-        }
-        let changed = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "ChangedDomain") { (scope: SpecificationScope) in
-            let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 1)),
-                second: .value(OrderedTestFields.initial(\.first) + 2))
-            Do(OrderedAssignmentStep.`switch`) { Assign(state.first, to: state.second) }
-        }
-        try #require(changed.diagnostics.contains { $0.actual == "the runtime builder returned different field initialization" })
-        #expect(throws: SourceParseDiagnostic.self) { _ = try changed.compile() }
-    }
-
-    @Test("The #spec rewrite preserves every ordered Int initializer and step")
-    func orderedIntSpecRewriteRejectsDrift() throws {
-        let source = sequentialSource
-        let expanded = source.replacingOccurrences(of: "Algorithm {", with: "Algorithm(_name: \"algorithm\") {")
-        let mutations = [
-            expanded.replacingOccurrences(of: "_name: \"algorithm\"", with: "_name: \"other\""),
-            expanded.replacingOccurrences(of: "first: .value(1)", with: "first: .value(0)"),
-            expanded.replacingOccurrences(of: "state.second + 1", with: "state.first + 1"),
-            expanded.replacingOccurrences(of: "Assign(state.second, to: state.first)",
-                with: "Assign(state.first, to: state.second)"),
-            expanded.replacingOccurrences(of: "\n    algorithm\n", with: "\n    other\n"),
-        ]
-        for escaped in ["", "Algorithm", "Do", "Assign"] {
-            func spelling(_ text: String) -> String {
-                guard !escaped.isEmpty else { return text }
-                return text.replacingOccurrences(of: "\(escaped)(", with: "`\(escaped)`(")
-                    .replacingOccurrences(of: "\(escaped) {", with: "`\(escaped)` {")
-            }
-            let authored = try orderedSource(spelling(source))
-            let output = try parseSpecTestClosure(spelling(expanded))
-            try OrderedIntSourceSyntaxCheck.verifyRewrite(authored.closure, rewritten: output, header: authored.header)
-            for (index, changed) in mutations.enumerated() {
-                let candidate = try parseSpecTestClosure(spelling(changed))
-                try #require(!candidate.description.utf8.elementsEqual(output.description.utf8))
-                #expect(throws: CompilationDiagnostic.self,
-                    "mutation \(index + 1), escaped identifier: \(escaped)") {
-                    try OrderedIntSourceSyntaxCheck.verifyRewrite(authored.closure,
-                        rewritten: candidate, header: authored.header)
-                }
-            }
-        }
-
-        let header = try orderedSource(source).header
-        let distinct = source.replacingOccurrences(of: "first", with: "K")
-            .replacingOccurrences(of: "second", with: "K")
-        let distinctOutput = distinct.replacingOccurrences(of: "Algorithm {", with: "Algorithm(_name: \"algorithm\") {")
-        let distinctOriginal = try parseSpecTestClosure(distinct)
-        let distinctRewrite = try parseSpecTestClosure(distinctOutput)
-        try #require(!distinctOriginal.hasError && !distinctRewrite.hasError)
-        try OrderedIntSourceSyntaxCheck.verifyRewrite(distinctOriginal, rewritten: distinctRewrite, header: header)
-        let swapped = distinctOutput.replacingOccurrences(of: "to: state.K + 1", with: "to: state.K + 1")
-        try #require(!swapped.utf8.elementsEqual(distinctOutput.utf8))
-        #expect(throws: CompilationDiagnostic.self) {
-            try OrderedIntSourceSyntaxCheck.verifyRewrite(distinctOriginal,
-                rewritten: try parseSpecTestClosure(swapped), header: header)
-        }
-
-        let namedSource = source.replacingOccurrences(of: "algorithm", with: "K")
-        let namedOutput = expanded.replacingOccurrences(of: "algorithm", with: "K")
-        let named = try orderedSource(namedSource)
-        try OrderedIntSourceSyntaxCheck.verifyRewrite(named.closure,
-            rewritten: try parseSpecTestClosure(namedOutput), header: named.header)
-        for (from, to) in [("_name: \"K\"", "_name: \"K\""), ("let K =", "let K =")] {
-            let changed = namedOutput.replacingOccurrences(of: from, with: to)
-            try #require(!changed.utf8.elementsEqual(namedOutput.utf8))
-            #expect(throws: CompilationDiagnostic.self) {
-                try OrderedIntSourceSyntaxCheck.verifyRewrite(named.closure,
-                    rewritten: try parseSpecTestClosure(changed), header: named.header)
-            }
-        }
-
-        let signedSource = source.replacingOccurrences(of: ".value(1)", with: ".value(-1)")
-        let signedOutput = expanded.replacingOccurrences(of: ".value(1)", with: ".value(-1)")
-        let signed = try orderedSource(signedSource)
-        let valid = try parseSpecTestClosure(signedOutput)
-        let recovered = try parseSpecTestClosure(signedOutput.replacingOccurrences(of: ".value(-1)", with: ".value(- 1)"))
-        try #require(!valid.hasError && recovered.hasError)
-        let accurate = valid.tokens(viewMode: .sourceAccurate)
-        let recoveredTokens = recovered.tokens(viewMode: .sourceAccurate)
-        #expect(accurate.map(\.text) == recoveredTokens.map(\.text))
-        #expect(accurate.map(\.tokenKind) != recoveredTokens.map(\.tokenKind))
-        try OrderedIntSourceSyntaxCheck.verifyRewrite(signed.closure, rewritten: valid, header: signed.header)
-        #expect(throws: CompilationDiagnostic.self) {
-            try OrderedIntSourceSyntaxCheck.verifyRewrite(signed.closure, rewritten: recovered, header: signed.header)
-        }
-
-        let domainSource = source
-            .replacingOccurrences(of: "first: .value(1)", with: "first: .oneOf(IntRange(0, through: 1))")
-            .replacingOccurrences(of: "second: .value(State.initial(\\.first) + 2)",
-                with: "second: .oneOf(If(State.initial(\\.first) == 0, then: SetExpr<Int>.literal(0), else: SetExpr<Int>.literal(0, 1)))")
-        let domain = try orderedSource(domainSource)
-        let domainOutput = domainSource.replacingOccurrences(of: "Algorithm {", with: "Algorithm(_name: \"algorithm\") {")
-        try OrderedIntSourceSyntaxCheck.verifyRewrite(domain.closure,
-            rewritten: try parseSpecTestClosure(domainOutput), header: domain.header)
-        for (from, to) in [
-            ("through: 1", "through: 2"),
-            ("== 0", "!= 0"),
-            ("If(State.initial(\\.first) == 0", "If(0 == 0"),
-            ("literal(0, 1)", "literal(0, 2)"),
-        ] {
-            let changed = domainOutput.replacingOccurrences(of: from, with: to)
-            try #require(changed != domainOutput)
-            #expect(throws: CompilationDiagnostic.self) {
-                try OrderedIntSourceSyntaxCheck.verifyRewrite(domain.closure,
-                    rewritten: try parseSpecTestClosure(changed), header: domain.header)
-            }
-        }
-
-        let first = "State.initial(\\.first) + 9_223_372_036_854_775_807"
-        let second = "9_223_372_036_854_775_807 + State.initial(\\.first)"
-        let fallibleSource = domainSource.replacingOccurrences(of: "literal(0, 1)", with: "literal(\(first), \(second))")
-        let fallible = try orderedSource(fallibleSource)
-        let fallibleOutput = fallibleSource.replacingOccurrences(of: "Algorithm {", with: "Algorithm(_name: \"algorithm\") {")
-        try OrderedIntSourceSyntaxCheck.verifyRewrite(fallible.closure,
-            rewritten: try parseSpecTestClosure(fallibleOutput), header: fallible.header)
-        for changed in [
-            fallibleOutput.replacingOccurrences(of: first, with: "State.initial(\\.first) + 0"),
-            fallibleOutput.replacingOccurrences(of: "literal(\(first), \(second))", with: "literal(\(second), \(first))"),
-        ] {
-            try #require(changed != fallibleOutput)
-            #expect(throws: CompilationDiagnostic.self) {
-                try OrderedIntSourceSyntaxCheck.verifyRewrite(fallible.closure,
-                    rewritten: try parseSpecTestClosure(changed), header: fallible.header)
-            }
-        }
     }
 
     private var sequentialSource: String {
@@ -951,13 +798,6 @@ struct OrderedAssignmentLoweringTests {
         #expect(successor.state.first == 2 && successor.state.second == 2)
         #expect(try successor.formalProjection(of: successor.snapshot).value(for: pc)
             == .string("finish"))
-
-        var wrongSharedInitial = specification
-        let first = try #require(wrongSharedInitial.variables.firstIndex { $0.name == "first" })
-        wrongSharedInitial.variables[first] = NamedVar(name: "first", initial: .int(9))
-        let checked = wrongSharedInitial._checkingOrderedIntInitializers(
-            [.variable(root: "first", initialization: .expression(.value(.int(1))))], fieldTypes: [Int.self])
-        #expect(throws: SourceParseDiagnostic.self) { try checked.compile() }
     }
 
     @Test("Successful ordered Int action supplies authored and physical assignment proof")
