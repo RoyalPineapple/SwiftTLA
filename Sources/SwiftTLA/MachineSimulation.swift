@@ -33,7 +33,40 @@ public enum MachineSimulator {
     ) throws -> NativeSimulationResult<Machine> {
         guard traceCount > 0 else { throw ExplorationError.invalidSimulationTraceCount(traceCount) }
         guard maximumDepth > 0 else { throw ExplorationError.invalidSimulationDepth(maximumDepth) }
-        guard let first = initialMachines.first else { throw ExplorationError.noInitialStates }
+        // Order and termination belong to the generated control machine: admission, how many walks
+        // run, how deep one goes, and how a walk and the run end. A step taken out of order throws.
+        // The sampling, the checks and the traces stay here.
+        var control = try SimulationControl.Machine.makeMachine(
+            configuration: .init(traceCount: traceCount, maximumDepth: maximumDepth))
+        do {
+            return try runControlled(initialMachines: initialMachines, maximumDepth: maximumDepth,
+                traceCount: traceCount, checking: checking, behavior: behavior, fairness: fairness,
+                onTrace: onTrace, control: &control, using: &generator)
+        } catch {
+            // A throw is a step too: the failure action of the phase it interrupts. A run that
+            // found no initial state has already ended.
+            switch control.state.phase {
+            case .admitting: try control.send(.initialFailure)
+            case .walking: try control.send(.walkFailure)
+            case .finishing: try control.send(.finishFailure)
+            case .reporting: try control.send(.reportFailure)
+            case .ready, .done: break
+            }
+            throw error
+        }
+    }
+
+    private static func runControlled<Machine: StateMachine, Generator: RandomNumberGenerator>(
+        initialMachines: [Machine], maximumDepth: Int, traceCount: Int,
+        checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
+        onTrace: ((NativeSimulationResult<Machine>) throws -> Void)?,
+        control: inout SimulationControl.Machine, using generator: inout Generator
+    ) throws -> NativeSimulationResult<Machine> {
+        guard let first = initialMachines.first else {
+            try control.send(.noInitialStates)
+            throw ExplorationError.noInitialStates
+        }
         let selectedFairness = behavior == .specification ? try (fairness ?? first.fairnessConditions()) : []
         let temporal = Set(try first.temporalProperties(checking: checking.properties).keys)
         if let unsupported = checking.properties.subtracting(Machine.invariantProperties).subtracting(temporal)
@@ -52,22 +85,38 @@ public enum MachineSimulator {
                 let result: NativeSimulationResult<Machine> = .counterexample(.init(
                     violations: failures, trace: [(nil, machine.snapshot)], checking: checking,
                     configurationSource: first))
+                try control.send(.initialViolation)
                 try onTrace?(result)
+                try control.send(.returnResult)
                 return result
             }
-            if try machine.satisfiesStateConstraint() { eligibleInitial.append(machine) }
+            if try machine.satisfiesStateConstraint() {
+                try control.send(.admitInitial)
+                eligibleInitial.append(machine)
+            }
         }
-        guard !eligibleInitial.isEmpty else { throw ExplorationError.noInitialStates }
+        guard !eligibleInitial.isEmpty else {
+            try control.send(.noInitialStates)
+            throw ExplorationError.noInitialStates
+        }
+        try control.send(.finishAdmission)
 
         var result = try runTrace(initialMachines: eligibleInitial, first: first, maximumDepth: maximumDepth,
-            checking: checking, behavior: behavior, fairness: selectedFairness, using: &generator)
+            checking: checking, behavior: behavior, fairness: selectedFairness,
+            control: &control, using: &generator)
         try onTrace?(result)
         for _ in 1..<traceCount {
-            if case .inconclusive = result {} else { return result }
+            if case .inconclusive = result {} else {
+                try control.send(.returnResult)
+                return result
+            }
+            try control.send(.continueRun)
             result = try runTrace(initialMachines: eligibleInitial, first: first, maximumDepth: maximumDepth,
-                checking: checking, behavior: behavior, fairness: selectedFairness, using: &generator)
+                checking: checking, behavior: behavior, fairness: selectedFairness,
+                control: &control, using: &generator)
             try onTrace?(result)
         }
+        try control.send(.returnResult)
         return result
     }
 
@@ -75,8 +124,9 @@ public enum MachineSimulator {
         initialMachines: [Machine], first: Machine, maximumDepth: Int, checking: ModelChecks<Machine.Property>,
         behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-        using generator: inout Generator
+        control: inout SimulationControl.Machine, using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
+        try control.send(.startTrace)
         var context = CheckingContext(registers: try first.initialCheckingRegisters())
         try context.advanceLevel()
         var machine = initialMachines[Int.random(in: 0..<initialMachines.count, using: &generator)]
@@ -123,7 +173,10 @@ public enum MachineSimulator {
                     }
                     hasRawSuccessor = hasRawSuccessor || found
                 }
-                if let witness { return .counterexample(witness) }
+                if let witness {
+                    try control.send(.successorViolation)
+                    return .counterexample(witness)
+                }
                 if !eligible.isEmpty {
                     selected = (action, eligible)
                     break
@@ -131,38 +184,48 @@ public enum MachineSimulator {
             }
             guard let selected else {
                 if checking.checkDeadlock && !hasRawSuccessor {
+                    try control.send(.deadlock)
                     return .counterexample(.init(violations: [.deadlock], trace: trace, checking: checking,
                         configurationSource: first))
                 }
+                try control.send(.deadEnd)
                 return try finishTrace(trace, reason: .deadEnd, first: first,
                     checking: checking, behavior: behavior, fairness: fairness,
-                    machines: traceMachines, contexts: traceContexts)
+                    machines: traceMachines, contexts: traceContexts, control: &control)
             }
             machine = selected.successors[Int.random(in: 0..<selected.successors.count, using: &generator)]
             trace.append((selected.action, machine.snapshot))
             try context.advanceLevel()
             traceMachines.append(machine)
             traceContexts.append(context)
+            try control.send(.step)
         }
+        try control.send(.reachMaximumDepth)
         return try finishTrace(trace, reason: .maximumDepth, first: first,
             checking: checking, behavior: behavior, fairness: fairness,
-            machines: traceMachines, contexts: traceContexts)
+            machines: traceMachines, contexts: traceContexts, control: &control)
     }
 
     private static func finishTrace<Machine: StateMachine>(
         _ trace: [(action: Machine.Action?, state: Machine.Snapshot)], reason: SimulationStopReason,
         first: Machine, checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-        machines: [Machine], contexts: [CheckingContext<Machine.CheckingRegisters>]
+        machines: [Machine], contexts: [CheckingContext<Machine.CheckingRegisters>],
+        control: inout SimulationControl.Machine
     ) throws -> NativeSimulationResult<Machine> {
         let selected = try first.temporalProperties(checking: checking.properties)
-        guard !selected.isEmpty else { return .inconclusive(trace: trace, reason: reason) }
+        guard !selected.isEmpty else {
+            try control.send(.finishInconclusive)
+            return .inconclusive(trace: trace, reason: reason)
+        }
         guard behavior == .specification else {
+            try control.send(.finishInconclusive)
             return .inconclusive(trace: trace, reason: reason)
         }
         let enabledness = try fairness.isEmpty ? nil : fairEnabledness(
             machines: machines, contexts: contexts, fairness: fairness, first: first)
         if !fairness.isEmpty && enabledness == nil {
+            try control.send(.finishInconclusive)
             return .inconclusive(trace: trace, reason: reason)
         }
         var transitions = Dictionary(uniqueKeysWithValues: Set(trace.map(\.state)).map {
@@ -186,9 +249,11 @@ public enum MachineSimulator {
             }
             if result.status == .violated {
                 guard let witness = result.witness else { throw ExplorationError.configurationMismatch }
+                try control.send(.temporalViolation)
                 return .temporalCounterexample(property: property, witness: witness, trace: trace)
             }
         }
+        try control.send(.finishInconclusive)
         return .inconclusive(trace: trace, reason: reason)
     }
 
