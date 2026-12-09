@@ -134,10 +134,14 @@ package enum TLASpecVerifier {
         compile: (TLASpec) throws -> (CompiledSpecification, Evidence)) throws -> (model: MacroCompilation, evidence: Evidence) {
         if let pair = try PairedModelSource.read(in: declaration, modules: modules) {
             // A pair is one ordinary model built from its two models and their wires.
-            let (compilation, evidence) = try compile(try pair.machines.combined())
+            let combined = try pair.machines.combined()
+            let (compilation, evidence) = try compile(combined)
             let resolver = SourceTypeResolver(metadata: SourceTypeMetadata(enums: pair.enums))
+            let surface = try pair.surface(of: combined)
             return (try MacroCompilation(typeName: pair.machines.name, namespace: true,
-                program: try CompiledProgram(inputs: resolver.resolve(in: compilation)), isPair: true), evidence)
+                program: try CompiledProgram(inputs: resolver.resolve(in: compilation)),
+                payloadLabels: surface.payloadLabels,
+                effectsType: surface.hasEffects ? PairedModelSurface.requestsName : nil, pair: surface), evidence)
         }
         let read = try parsedModel(declaration, modules: modules, armLocation: armLocation)
         let typeName = read.typeName, memberList = read.members, source = read.source
