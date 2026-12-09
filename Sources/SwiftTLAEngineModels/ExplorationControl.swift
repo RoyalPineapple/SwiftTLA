@@ -26,6 +26,8 @@ enum ExplorationControl {
         var level: Int = 0
         /// A source has been taken and its successors are being visited.
         var visiting: Bool = false
+        /// An evaluation failure was recorded and the run went on. It decides how an exhausted run ends.
+        var failureRecorded: Bool = false
     }
 
     enum Action: String, CaseIterable, Sendable {
@@ -33,17 +35,21 @@ enum ExplorationControl {
         case finishAdmission, noInitialStates
         case startLayer, takeSource, discoverSuccessor, successorOverBudget
         case successorViolation, successorReachability, successorEvaluationFailure
-        case finishSource, exhaust
+        case recordEvaluationFailure, finishSource, exhaust, exhaustAfterFailure
     }
 
-    /// The state budget of the checked instance. The driver's budget is a run-time value.
-    static let budget = 3
+    /// The most states a run may insert. A check instance binds a small value; the driver binds its own.
+    struct Configuration: Sendable {
+        let budget: Int
+    }
 
-    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-        Do(Action.admitInitial, when: state.phase == .admitting && state.discovered < 3) {
+    static let spec: TLASpec = #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
+        Assume(config.budget > 0)
+
+        Do(Action.admitInitial, when: state.phase == .admitting && state.discovered < config.budget) {
             state.discovered += 1
         }
-        Do(Action.initialOverBudget, when: state.phase == .admitting && state.discovered == 3) {
+        Do(Action.initialOverBudget, when: state.phase == .admitting && state.discovered == config.budget) {
             state.phase.set(.done)
             state.outcome.set(.stateLimit)
         }
@@ -76,10 +82,10 @@ enum ExplorationControl {
             state.head += 1
             state.visiting.set(true)
         }
-        Do(Action.discoverSuccessor, when: state.phase == .expanding && state.visiting && state.discovered < 3) {
+        Do(Action.discoverSuccessor, when: state.phase == .expanding && state.visiting && state.discovered < config.budget) {
             state.discovered += 1
         }
-        Do(Action.successorOverBudget, when: state.phase == .expanding && state.visiting && state.discovered == 3) {
+        Do(Action.successorOverBudget, when: state.phase == .expanding && state.visiting && state.discovered == config.budget) {
             state.phase.set(.done)
             state.outcome.set(.stateLimit)
             state.visiting.set(false)
@@ -99,18 +105,27 @@ enum ExplorationControl {
             state.outcome.set(.evaluationFailure)
             state.visiting.set(false)
         }
+        Do(Action.recordEvaluationFailure, when: state.phase != .done && !state.failureRecorded) {
+            state.failureRecorded.set(true)
+        }
         Do(Action.finishSource, when: state.phase == .expanding && state.visiting) {
             state.visiting.set(false)
         }
-        Do(Action.exhaust, when: state.phase == .expanding && !state.visiting && state.head == state.discovered) {
+        Do(Action.exhaust, when: state.phase == .expanding && !state.visiting && state.head == state.discovered
+            && !state.failureRecorded) {
             state.phase.set(.done)
             state.outcome.set(.exhausted)
+        }
+        Do(Action.exhaustAfterFailure, when: state.phase == .expanding && !state.visiting
+            && state.head == state.discovered && state.failureRecorded) {
+            state.phase.set(.done)
+            state.outcome.set(.evaluationFailure)
         }
 
         Invariant("ordered") {
             state.head <= state.layerEnd
             state.layerEnd <= state.discovered
-            state.discovered <= 3
+            state.discovered <= config.budget
         }
         Invariant("doneHasOutcome") {
             (state.phase == .done) == (state.outcome != .running)
@@ -120,6 +135,9 @@ enum ExplorationControl {
         }
         Invariant("exhaustedMeansNothingPending") {
             state.outcome != .exhausted || state.head == state.discovered
+        }
+        Invariant("exhaustedMeansNoRecordedFailure") {
+            state.outcome != .exhausted || !state.failureRecorded
         }
         Invariant("visitingOnlyWhileExpanding") {
             !state.visiting || state.phase == .expanding
