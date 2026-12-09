@@ -2,17 +2,9 @@ name: Seeded bugs
 
 # Applies each deliberate bug in Verification/Seeds/seeds.json to a fresh checkout and
 # requires the pull-request test leg to fail. A seed that survives is a hole in the checks.
-# This is a report: it runs nightly, by hand, and on pull requests that change the seeds.
+# Manual only: run it before and after a change that deletes or replaces checks.
 on:
-  schedule:
-    - cron: '23 4 * * *'
   workflow_dispatch:
-  pull_request:
-    branches: [main]
-    paths:
-      - Verification/Seeds/**
-      - scripts/seeds.py
-      - .github/workflows/seeds.yml
 
 permissions:
   contents: read

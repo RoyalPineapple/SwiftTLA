@@ -9,8 +9,7 @@ still pass, the checks have a hole, and it has a name.
 - `python3 scripts/seeds.py check` verifies that. `run ID` applies one seed,
   runs the pull-request test leg, restores the file, and reports whether the
   tests failed and which ones. `report DIR` turns result files into a table.
-- `.github/workflows/seeds.yml` runs every seed nightly on `main`, on demand,
-  and on pull requests that change the seeds.
+- `.github/workflows/seeds.yml` runs every seed when it is started by hand.
 
 `expect_layer` names the layer that must catch the seed. Today only `tests` is
 run. `expect_test`, when set, narrows the run to one test; when empty, the whole

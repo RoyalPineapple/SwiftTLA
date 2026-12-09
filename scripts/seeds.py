@@ -37,7 +37,8 @@ TEST_COMMAND = [
     "-Xswiftc", "-assert-config", "-Xswiftc", "Debug",
     "-Xswiftc", "-warnings-as-errors", "-j", "3", "--no-parallel",
 ]
-WHOLE_LEG = ["--skip", "UpstreamParityTests|ScenarioValidationTests"]
+# The product's test target, which is what the automatic check runs.
+WHOLE_LEG = ["--filter", "SwiftTLATests"]
 RESULTS = ROOT / ".build" / "seeds"
 # The pull-request test leg takes about 50 minutes in CI.
 TIMEOUT_SECONDS = 90 * 60
