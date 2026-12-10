@@ -7,14 +7,14 @@ Open this folder’s `Package.swift` in Xcode and run one of the macOS apps. The
 Each windowed example is its own small [Tuist](https://tuist.dev) project under `Apps/`, in one workspace:
 Sort Visualizer, Sorted Merge, Bluetooth Browser and Camera. A project compiles this package's own SwiftUI
 sources and links this package's library, so there is one copy of the code. The generated Xcode projects
-are not committed.
+are not committed. The Tuist version is pinned in `Apps/mise.toml`; with [mise](https://mise.jdx.dev),
+`mise install` in that folder gets it.
 
 ```sh
 cd Apps
 tuist generate
 ```
 
-The Tuist version is pinned in `Apps/mise.toml`; with [mise](https://mise.jdx.dev), `mise install` there gets it.
 That opens the workspace in Xcode. Choose an app's scheme and run it. The first time, Xcode asks you to
 trust the SwiftTLA macros: choose "Trust & Enable". To build from a terminal:
 
