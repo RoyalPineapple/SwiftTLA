@@ -96,7 +96,7 @@ Do(Action.append) {
 - A larger input is run, not checked. The tests compare it with plain Swift; nothing explores its states.
 - The checked inputs use three distinct values. The properties compare values only, so they do not depend on which integers appear, but no proof of that is given here.
 - These tests do not run TLC. The TLA+ export exists so that TLC can check the same runs; that comparison is run separately.
-- No test measures speed.
+- No test measures speed. One test gives the merge of two lists of 200,000 values a time limit that only a step whose cost grows with the lists can miss.
 - An unsorted input breaks the assumption. The session reports it and does not run; the properties say nothing about such an input.
 
 ## Watch four sorts run
@@ -134,3 +134,5 @@ The tests are in the main package, which builds the same directory as its target
 ## Run the hardware-independent checks
 
 From this directory, run `../../scripts/local-validation.sh xcode-test ApplePlatformExamplesTests`. The package exercises generated actions, rejected sends, discovery retries, cancellation, callback identity and the sorted merge. The physical-device walkthroughs above require a camera or a connectable Bluetooth peripheral.
+
+Each app's machine is also tested with the configuration the app uses. The checks make small machines, for example a camera with two recording attempts. The camera app counts attempts up to `Int.max`, and the merge window offers lists of 200,000 values. Each library makes the app's machine in one place: `CameraWorkflow.Machine.live()`, the `live()` machines of `BluetoothLink.Central` and `BluetoothLink.Device`, and `MergeSession.load`. [LiveConfigurationSessionTests](Tests/ApplePlatformExamplesTests/LiveConfigurationSessionTests.swift) runs a whole session of each app on that machine, with every action the app sends, inside a time limit.

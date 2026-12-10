@@ -174,13 +174,4 @@ struct ArgumentDomainMembershipTests {
         let records = try compiledFixture(Model.self, in: fixtures).executionReport
         #expect(records.actions.allSatisfy { $0.argumentChecksEnumeratingDomain.isEmpty })
     }
-
-    @Test("the camera example's argument checks build no domain")
-    func cameraExampleChecksNoDomainByEnumeration() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let source = root.appendingPathComponent("Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift")
-        let report = try CompiledModel(contentsOf: source, declarationNamed: "CameraWorkflow").executionReport
-        #expect(report.actions.contains { $0.name == "saveCompleted" })
-        #expect(report.actions.allSatisfy { $0.argumentChecksEnumeratingDomain.isEmpty })
-    }
 }

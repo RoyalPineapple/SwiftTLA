@@ -25,7 +25,7 @@ public final class Device: NSObject, ObservableObject, Identifiable, @preconcurr
     init(peripheral: CBPeripheral, central: CBCentralManager, requestLink: @escaping @MainActor @Sendable (CBPeripheral) -> Void) throws {
         id = peripheral.identifier
         self.peripheral = peripheral
-        session = try BluetoothLink.Device.Machine.makeMachine().connect { _ in
+        session = try BluetoothLink.Device.Machine.live().connect { _ in
             PeripheralDriver(central: central, peripheral: peripheral, link: requestLink)
         }
         super.init()

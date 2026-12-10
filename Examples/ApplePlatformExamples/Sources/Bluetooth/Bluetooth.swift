@@ -58,7 +58,7 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
     }
 
     public static func open() throws -> Bluetooth {
-        try Bluetooth(machine: BluetoothLink.Central.Machine.makeMachine())
+        try Bluetooth(machine: BluetoothLink.Central.Machine.live())
     }
 
     public var phase: BluetoothLink.Central.Phase { session.machine.state.phase }

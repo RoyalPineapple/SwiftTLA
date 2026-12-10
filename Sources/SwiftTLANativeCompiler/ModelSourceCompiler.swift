@@ -255,6 +255,15 @@ public struct CompiledModel: Sendable {
     /// How the generated machine runs each action, with the argument checks that build a whole domain.
     package var executionReport: MachineExecutionReport { SwiftNativeCompiler.executionReport(for: compilation) }
 
+    /// The arguments whose check on `send` builds the whole domain before it looks for the value, each written
+    /// `action.argument`, in declaration order. Such a check takes time and memory in proportion to the domain.
+    /// A model that an application runs with a large configuration should have none.
+    public var argumentChecksEnumeratingDomain: [String] {
+        executionReport.actions.flatMap { action in
+            action.argumentChecksEnumeratingDomain.map { "\(action.name).\($0)" }
+        }
+    }
+
     public init<D: DeclGroupSyntax & NamedDeclSyntax>(declaration: D, fileName: String = "<source>", modules: [String: TLASpec] = [:]) throws {
         if TLASpecVerifier.storedInstanceBinding(in: declaration) != nil {
             throw CompiledValueType.diagnostic(declaration.name.text, TLASpecVerifier.storedInstanceMessage)

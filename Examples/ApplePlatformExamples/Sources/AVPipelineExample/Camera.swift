@@ -11,7 +11,7 @@ final class Camera {
     init() throws {
         let media = try CameraMedia()
         self.media = media
-        workflow = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: .max, mediaLimit: .max))
+        workflow = try CameraWorkflow.Machine.live()
             .connect { send in CameraDriver(media: media, send: send) }
     }
 
