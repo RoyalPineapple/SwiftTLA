@@ -30,8 +30,8 @@ struct CanonicalBinaryStateTests {
         var representative = CanonicalBinaryState.Encoder()
         var key = CanonicalBinaryState.Encoder()
         try representative.encode(full, tupleView: [1, 0, 1], key: &key)
-        #expect(try key.bytes == CanonicalBinaryState.encode(state([("View", .tuple([b, a, b]))]), viewed: true))
-        #expect(try representative.bytes == CanonicalBinaryState.encode(full))
+        #expect(try Data(key.bytes) == CanonicalBinaryState.encode(state([("View", .tuple([b, a, b]))]), viewed: true))
+        #expect(try Data(representative.bytes) == CanonicalBinaryState.encode(full))
         #expect(throws: CanonicalBinaryState.CodingError.malformed) {
             try representative.encode(full, tupleView: [2], key: &key)
         }
@@ -53,7 +53,7 @@ struct CanonicalBinaryStateTests {
         var encoder = CanonicalBinaryState.Encoder()
         try encoder.encode(state([("x", .tuple([.string("a longer value"), .bool(true)]))]))
         try encoder.encode(projection)
-        #expect(encoder.bytes == expected)
+        #expect(Data(encoder.bytes) == expected)
 
         let nested = Data([
             0x53, 0x54, 0x4c, 0x41, 0x53, 0x56, 0x30, 0x31,
@@ -174,6 +174,14 @@ struct CanonicalBinaryStateTests {
         #expect(walked && !materialized)
         #expect(key.bytes == view.bytes)
         #expect(full.bytes == reference.bytes)
+        var complete = CanonicalBinaryState.Encoder()
+        try complete.encode(visit: { try machine._visitFormalProjection(of: machine.snapshot, into: &$0) },
+            projection: {
+                materialized = true
+                return projection
+            })
+        #expect(!materialized)
+        #expect(complete.bytes == reference.bytes)
     }
 
     @Test("tuple capture reports the same nested paths and first conversion failure as formal projection")
@@ -212,6 +220,9 @@ struct CanonicalBinaryStateTests {
                 try full.encode(tupleView: [0], key: &key, visit: { try visit(&$0, duplicate: duplicate) },
                     projection: projection)
             }
+            #expect(throws: diagnostic) {
+                try full.encode(visit: { try visit(&$0, duplicate: duplicate) }, projection: projection)
+            }
         }
     }
 
@@ -233,6 +244,9 @@ struct CanonicalBinaryStateTests {
         try reference.encode(projection, tupleView: [0, 0], key: &view)
         #expect(key.bytes == view.bytes)
         #expect(full.bytes == reference.bytes)
+        var complete = CanonicalBinaryState.Encoder()
+        try complete.encode(visit: visit, projection: { projection })
+        #expect(try Data(complete.bytes) == CanonicalBinaryState.encode(projection))
     }
 
     private func state(_ bindings: [(String, TLAValue)]) throws -> TLAStateProjection {

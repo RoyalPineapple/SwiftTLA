@@ -387,16 +387,22 @@ extension NativeSwiftEmitter {
             hashing = hash(value, "value", into: "hasher")
         } else if cases.isEmpty {
             let publicFields = includingPublicState ? snapshotPublicFields() : []
-            let stateFields = publicFields.map { "state." + member($0.name) + ($0.formal ? ".tlaValue" : "") }
-            let stateComparisons = stateFields.isEmpty
+            let stateComparisons = publicFields.isEmpty
                 ? (includingPublicState ? ["lhs.state == rhs.state"] : [])
-                : stateFields.map { "lhs.\($0) == rhs.\($0)" }
+                : publicFields.map {
+                    let path = "state." + member($0.name)
+                    return $0.formal ? AuthoredIdentityMembers.formalEquality("lhs." + path, "rhs." + path)
+                        : "lhs.\(path) == rhs.\(path)"
+                }
             let comparisons = stateComparisons + fields.map {
                 equal($0.type, "lhs." + member($0.name), "rhs." + member($0.name))
             }
             equality = (comparisons.map { "guard \($0) else { return false }" } + ["return true"]).joined(separator: "\n")
-            let stateHashes = stateFields.isEmpty ? (includingPublicState ? ["hasher.combine(state)"] : [])
-                : stateFields.map { "hasher.combine(\($0))" }
+            let stateHashes = publicFields.isEmpty ? (includingPublicState ? ["hasher.combine(state)"] : [])
+                : publicFields.map {
+                    let path = "state." + member($0.name)
+                    return $0.formal ? AuthoredIdentityMembers.formalHash(path) : "hasher.combine(\(path))"
+                }
             hashing = (stateHashes + fields.map { hash($0.type, "self." + member($0.name), into: "hasher") })
                 .joined(separator: "\n")
         } else {
@@ -1415,12 +1421,9 @@ extension NativeSwiftEmitter {
         let recordSingle = "yields?.append(.init(arm: \(origin), retained: true))"
         let emit = single ? recordSingle + "\ntry visit(updates.applying(to: state))" : """
         let candidate = \(convertsAuthoredStorage ? "try " : "")updates.applying(to: state)
-        let retained = !emitted.contains(candidate)
+        let retained = emitted.insert(candidate).inserted
         yields?.append(.init(arm: \(origin), retained: retained))
-        if retained {
-            emitted.append(candidate)
-            try visit(candidate)
-        }
+        if retained { try visit(candidate) }
         """
         let commitArguments = (arguments.isEmpty ? "" : ", " + arguments) + configurationArguments
         let body = usesCollectionCommit ? """
@@ -1436,7 +1439,7 @@ extension NativeSwiftEmitter {
         try visit(candidate)
         return []
         """ : """
-        \(single ? "" : "var emitted: [Snapshot] = []")
+        \(single ? "" : "var emitted = SwiftTLA._NativeMachineOperations.CandidateSet<Snapshot>()")
         var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil
         defer { if let yields { context?._appendBranchYields(yields) } }
         return try _visitUpdates\(action.id.ordinal)(from: state\(arguments.isEmpty ? "" : ", " + arguments)\(configurationArguments), checking: &context) { updates in

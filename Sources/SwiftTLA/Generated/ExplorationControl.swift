@@ -81,12 +81,12 @@ enum ExplorationControl {
         }
 
         public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return lhs.`phase`.tlaValue == rhs.`phase`.tlaValue && lhs.`outcome`.tlaValue == rhs.`outcome`.tlaValue && lhs.`discovered` == rhs.`discovered` && lhs.`head` == rhs.`head` && lhs.`layerEnd` == rhs.`layerEnd` && lhs.`level` == rhs.`level` && lhs.`visiting` == rhs.`visiting` && lhs.`failureRecorded` == rhs.`failureRecorded`
+            return SwiftTLA._formalValuesEqual(lhs.`phase`, rhs.`phase`) && SwiftTLA._formalValuesEqual(lhs.`outcome`, rhs.`outcome`) && lhs.`discovered` == rhs.`discovered` && lhs.`head` == rhs.`head` && lhs.`layerEnd` == rhs.`layerEnd` && lhs.`level` == rhs.`level` && lhs.`visiting` == rhs.`visiting` && lhs.`failureRecorded` == rhs.`failureRecorded`
         }
 
         public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(self.`phase`.tlaValue)
-            hasher.combine(self.`outcome`.tlaValue)
+            SwiftTLA._combineFormalHash(self.`phase`, into: &hasher)
+            SwiftTLA._combineFormalHash(self.`outcome`, into: &hasher)
             hasher.combine(self.`discovered`)
             hasher.combine(self.`head`)
             hasher.combine(self.`layerEnd`)

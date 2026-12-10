@@ -43,9 +43,34 @@ extension OneOf: Equatable where First: Equatable, Second: Equatable {}
 extension OneOf: Hashable where First: Hashable, Second: Hashable {}
 extension OneOf: FormalRecordValue where First: FormalRecordValue, Second: FormalRecordValue {}
 
+extension OneOf {
+    public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
+        switch (lhs, rhs) {
+        case (.first(let left), .first(let right)): return First._formallyEqual(left, right)
+        case (.second(let left), .second(let right)): return Second._formallyEqual(left, right)
+        default:
+            // A model's alternatives never share a formal value, so this is false there. Elsewhere
+            // only values whose canonical inputs hash alike can be equal, and their formal values decide.
+            var left = Hasher()
+            var right = Hasher()
+            _formalHash(lhs, into: &left)
+            _formalHash(rhs, into: &right)
+            return left.finalize() == right.finalize() && lhs.tlaValue == rhs.tlaValue
+        }
+    }
+
+    /// The input of the payload alone: equal formal values in different alternatives hash alike.
+    public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+        switch value {
+        case .first(let payload): First._formalHash(payload, into: &hasher)
+        case .second(let payload): Second._formalHash(payload, into: &hasher)
+        }
+    }
+}
+
 extension OneOf: _NativeSetIdentity, FormalCollectionElement {
-    public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs.tlaValue == rhs.tlaValue }
-    public static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value.tlaValue) }
+    public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { _formallyEqual(lhs, rhs) }
+    public static func hash(_ value: Self, into hasher: inout Hasher) { _formalHash(value, into: &hasher) }
 }
 
 extension TypedExpression {

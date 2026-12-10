@@ -136,6 +136,20 @@ where KeyIdentity.IdentifiedValue: TLAValueType, ValueIdentity.IdentifiedValue: 
         .function(reduce(into: [:]) { $0[$1.key.tlaValue] = $1.value.tlaValue })
     }
 
+    /// Keys are distinct under the key identity, so equal counts and matching entries are function equality.
+    public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
+
+    public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+        var unordered = 0
+        for (key, entry) in value.storage {
+            var entryHasher = Hasher()
+            Key._formalHash(key.value, into: &entryHasher)
+            Value._formalHash(entry, into: &entryHasher)
+            unordered ^= entryHasher.finalize()
+        }
+        _FormalHash.function(count: value.count, unordered: unordered, into: &hasher)
+    }
+
     public init?(formalValue: TLAValue) {
         guard case .function(let entries) = formalValue else { return nil }
         self.init()

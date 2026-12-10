@@ -28,11 +28,12 @@ package enum AuthoredIdentityMembers {
 
     package static func record(fields: [String], formalFields: Set<String>) -> [DeclSyntax] {
         guard !formalFields.isEmpty else { return [] }
-        let paths = fields.map { name in
-            "`\(name)`" + (formalFields.contains(name) ? ".tlaValue" : "")
-        }
-        let equality = paths.map { "lhs.\($0) == rhs.\($0)" }.joined(separator: " && ")
-        let hashing = paths.map { "hasher.combine(self.\($0))" }.joined(separator: "\n")
+        let equality = fields.map { name in
+            formalFields.contains(name) ? formalEquality("lhs.`\(name)`", "rhs.`\(name)`") : "lhs.`\(name)` == rhs.`\(name)`"
+        }.joined(separator: " && ")
+        let hashing = fields.map { name in
+            formalFields.contains(name) ? formalHash("self.`\(name)`") : "hasher.combine(self.`\(name)`)"
+        }.joined(separator: "\n")
         return members(equality: "return " + equality, hashing: hashing)
     }
 
@@ -48,14 +49,14 @@ package enum AuthoredIdentityMembers {
             let name = item.name.sourceIdentifierName
             let count = item.parameterClause?.parameters.count ?? 0
             let pairs = (0..<count).map { index in
-                let formal = formalPayloads[name]?.contains(index) == true ? ".tlaValue" : ""
-                return "_lhs\(index)\(formal) == _rhs\(index)\(formal)"
+                formalPayloads[name]?.contains(index) == true
+                    ? formalEquality("_lhs\(index)", "_rhs\(index)") : "_lhs\(index) == _rhs\(index)"
             }
             equal.append("case (\(pattern(name, count, "_lhs")), \(pattern(name, count, "_rhs"))):"
                 + " return " + (pairs.isEmpty ? "true" : pairs.joined(separator: " && ")))
             let fields = (0..<count).map { index in
-                let formal = formalPayloads[name]?.contains(index) == true ? ".tlaValue" : ""
-                return "hasher.combine(_value\(index)\(formal))"
+                formalPayloads[name]?.contains(index) == true
+                    ? formalHash("_value\(index)") : "hasher.combine(_value\(index))"
             }
             hash.append("case \(pattern(name, count, "_value")):\nhasher.combine(\(ordinal))\n"
                 + fields.joined(separator: "\n"))
@@ -63,6 +64,15 @@ package enum AuthoredIdentityMembers {
         if cases.count > 1 { equal.append("default: return false") }
         return members(equality: "switch (lhs, rhs) {\n" + equal.joined(separator: "\n") + "\n}",
                        hashing: "switch self {\n" + hash.joined(separator: "\n") + "\n}")
+    }
+
+    /// A value whose type holds source nominals is compared by its formal identity, not by Swift `==`.
+    package static func formalEquality(_ lhs: String, _ rhs: String) -> String {
+        "SwiftTLA._formalValuesEqual(\(lhs), \(rhs))"
+    }
+
+    package static func formalHash(_ value: String) -> String {
+        "SwiftTLA._combineFormalHash(\(value), into: &hasher)"
     }
 
     private static func members(equality: String, hashing: String) -> [DeclSyntax] {

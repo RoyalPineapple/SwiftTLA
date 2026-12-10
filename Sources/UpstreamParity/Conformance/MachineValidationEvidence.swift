@@ -137,7 +137,7 @@ package enum MachineValidationEvidence {
         }
 
         func encode(_ snapshot: Scenario.Machine.Snapshot, observation: MachineValidationObservation<Scenario.Machine>,
-                    sampled: Bool = false) throws -> Data? {
+                    sampled: Bool = false) throws -> [UInt8]? {
             guard let level = observation.checkingLevel else { throw ExplorationError.configurationMismatch }
             let start = sampled ? DispatchTime.now().uptimeNanoseconds : 0
             var projectionTime: UInt64 = 0
@@ -164,16 +164,29 @@ package enum MachineValidationEvidence {
                     throw error
                 }
             }
+            if !scenario.usesView, observation.identity == nil {
+                // Without a VIEW the identity is the complete state: write it from the typed fields.
+                try stateKeyEncoder.encode(visit: { try machine._visitFormalProjection(of: snapshot, into: &$0) },
+                    projection: {
+                        let full = try scenario.formalIdentityProjection(of: snapshot, using: machine, atLevel: level)
+                        if sampled { projectionTime = DispatchTime.now().uptimeNanoseconds - start }
+                        return full
+                    })
+                return nil
+            }
             let key: TLAStateProjection
             if case .evaluated(let evaluated) = observation.identity { key = evaluated }
             else { key = try scenario.formalIdentityProjection(of: snapshot, using: machine, atLevel: level) }
             if sampled { projectionTime = DispatchTime.now().uptimeNanoseconds - start }
             try stateKeyEncoder.encode(key, viewed: scenario.usesView)
             guard scenario.usesView else { return nil }
-            let beforeFull = sampled ? DispatchTime.now().uptimeNanoseconds : 0
-            let full = try machine.formalProjection(of: snapshot)
-            if sampled { projectionTime += DispatchTime.now().uptimeNanoseconds - beforeFull }
-            try representativeEncoder.encode(full)
+            try representativeEncoder.encode(visit: { try machine._visitFormalProjection(of: snapshot, into: &$0) },
+                projection: {
+                    let beforeFull = sampled ? DispatchTime.now().uptimeNanoseconds : 0
+                    let full = try machine.formalProjection(of: snapshot)
+                    if sampled { projectionTime += DispatchTime.now().uptimeNanoseconds - beforeFull }
+                    return full
+                })
             return representativeEncoder.bytes
         }
 

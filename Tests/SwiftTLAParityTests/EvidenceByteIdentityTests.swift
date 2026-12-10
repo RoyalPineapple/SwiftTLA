@@ -1,0 +1,93 @@
+import Crypto
+import Foundation
+import PortTestScope
+import SwiftTLA
+import Testing
+import UpstreamPorts
+@testable import UpstreamParity
+
+/// The comparison with TLC reads `machine.bin.gz`. Its decompressed bytes are a wire contract:
+/// each expectation is the length and SHA-256 of the payload the writer produced before the
+/// evidence path was made cheaper. The gzip container may differ in block boundaries, so the
+/// compressed file is compared after decompression.
+@Suite(PublishedPortsScope())
+struct EvidenceByteIdentityTests {
+    private struct Expected: Sendable {
+        let count: Int
+        let sha256: String
+    }
+
+    private func payloads<Scenario: ModelValidationScenario>(
+        _ scenario: Scenario, caseID: String, maximumStates: Int,
+        checking: ModelChecks<Scenario.Property>? = nil
+    ) throws -> (plain: Data, unpacked: Data) {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var outputs: [Data] = []
+        for name in ["machine.bin", "machine.bin.gz"] {
+            let output = directory.appendingPathComponent(name)
+            _ = try MachineValidationEvidence.write(scenario: scenario,
+                initialMachines: scenario.initialMachines(), caseID: caseID,
+                maximumStates: maximumStates, stopOnViolation: false, checking: checking, to: output)
+            outputs.append(try Data(contentsOf: output))
+        }
+        let gzip = Process()
+        gzip.executableURL = URL(fileURLWithPath: "/usr/bin/gzip")
+        gzip.arguments = ["-d", "-c", directory.appendingPathComponent("machine.bin.gz").path]
+        let pipe = Pipe()
+        gzip.standardOutput = pipe
+        try gzip.run()
+        let unpacked = pipe.fileHandleForReading.readDataToEndOfFile()
+        gzip.waitUntilExit()
+        #expect(gzip.terminationStatus == 0)
+        return (outputs[0], unpacked)
+    }
+
+    private func check(_ bytes: (plain: Data, unpacked: Data), _ expected: Expected) {
+        let digest = SHA256.hash(data: bytes.plain).map { String(format: "%02x", $0) }.joined()
+        #expect(bytes.plain.count == expected.count && digest == expected.sha256,
+                "payload is \(bytes.plain.count) bytes with SHA-256 \(digest)")
+        #expect(bytes.unpacked == bytes.plain)
+    }
+
+    @Test("evidence for a model without a VIEW keeps its exact bytes")
+    func completeStateEvidence() throws {
+        let scenario = try ConfiguredCounter.Machine.validationScenarios()[0]
+        check(try payloads(scenario, caseID: "counter-0", maximumStates: 100),
+              Expected(count: 771, sha256: "d90aa5a1acf2e36fbf87e05ca5e90b4747372d604ed3b74b4c2e691be80cdad5"))
+    }
+
+    @Test("evidence with a reachability witness and a deadlock keeps its exact bytes")
+    func deadlockEvidence() throws {
+        let scenario = try ConfiguredCounter.Machine.validationScenarios()[1]
+        check(try payloads(scenario, caseID: "counter-1", maximumStates: 100),
+              Expected(count: 1_045, sha256: "31bdf276054b5b7d4e7c15f3c330c97b197e02f4a483ccea557e5daff1e258af"))
+    }
+
+    @Test("evidence with an evaluated VIEW keeps its exact bytes")
+    func evaluatedViewEvidence() throws {
+        let scenario = try #require(ReachabilityExportModel.Machine.validationScenarios().first)
+        check(try payloads(scenario, caseID: "level-view", maximumStates: 4),
+              Expected(count: 598, sha256: "fc102d8bf54700811fe7fc201fee06f7d260d42f024f1ef048dfc0be40304e95"))
+    }
+
+    @Test("evidence with an evaluation failure keeps its exact bytes")
+    func evaluationFailureEvidence() throws {
+        let scenario = try #require(RecordedOverflowModel.Machine.validationScenarios().first)
+        check(try payloads(scenario, caseID: "recorded-overflow", maximumStates: 2),
+              Expected(count: 264, sha256: "5b3f7555f056aeb5c6925bd38d9beaa80bda392e98b6e8a093f1df2b5ad9d53d"))
+    }
+
+    @Test("evidence with a tuple VIEW over typed fields keeps its exact bytes")
+    func tupleViewEvidence() throws {
+        check(try payloads(try NanoBlockchainChecks.small, caseID: "nano-small", maximumStates: 1_000_000),
+              Expected(count: 8_681_352, sha256: "ab208ece769e2a8ad03f904517dcdd77cfc8b777a4ad2b4856d1a078cfd0f6e7"))
+    }
+
+    @Test("evidence for typed fields without a VIEW keeps its exact bytes")
+    func typedCompleteStateEvidence() throws {
+        check(try payloads(try InternalMemoryChecks.upstream, caseID: "internal-memory", maximumStates: 1_000_000),
+              Expected(count: 1_695_196, sha256: "531d964d31fb303071e5285dff9cd0c3da0d0ffa815119db979226cad5fbf2e5"))
+    }
+}
