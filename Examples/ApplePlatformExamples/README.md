@@ -1,4 +1,4 @@
-# A camera, a Bluetooth browser and a sorted merge
+# A camera, a Bluetooth browser, a sorted merge and a sort visualizer
 
 Open this folder’s `Package.swift` in Xcode and run one of the macOS apps. The examples use the local SwiftTLA package. macOS will ask for camera or Bluetooth access when the corresponding app uses the device.
 
@@ -98,6 +98,38 @@ Do(Action.append) {
 - These tests do not run TLC. The TLA+ export exists so that TLC can check the same runs; that comparison is run separately.
 - No test measures speed.
 - An unsorted input breaks the assumption. The session reports it and does not run; the properties say nothing about such an input.
+
+## Watch four sorts run
+
+Run **sort-visualizer**. The window draws an array as bars and sorts it with bubble sort, insertion sort, selection sort or merge sort. **Step** makes one move. **Play** makes moves on a timer. **Run to End** calls `runToCompletion(maximumSteps:)`. **Shuffle** makes a new input of 8 to 96 values.
+
+Every move is a step of a generated machine. [SortModels.swift](Sources/SortAlgorithms/SortModels.swift) holds one SwiftTLA model for each algorithm. A [run](Sources/SortAlgorithms/SortRuns.swift) owns the machine generated from one model and changes the array only with `send`. It holds no array of its own. After a move it builds a [frame](Sources/SortAlgorithms/SortFrame.swift) from the machine's state and the actions it sent: the array, the positions compared and written, the settled positions, and for merge sort the two runs and the row of merged values. The [window](Sources/SortVisualizer/SortVisualizerApp.swift) draws the frame.
+
+A model writes the array only in a step with no condition, so the generated machine writes in place. A step that compares only moves cursors and selects the next step. One move in the window is therefore one to three machine steps:
+
+- **Bubble sort.** `compare` and the `swap` it selects are one move.
+- **Insertion sort.** `compare` and the `slide` it selects are one move.
+- **Selection sort.** Each `scan` that compares a pair is one move. The `scan` that ends a pass and the `place` it selects are one move.
+- **Merge sort.** `startMerge` is one move. `compare` and the `takeLeft` or `takeRight` it selects are one move. `copyBack` and the `copyOne` it selects are one move for each value copied; the first one also takes the `compare` that found both runs empty.
+- **All four.** The step that finds the loop over and the `finish` it selects are part of the last move.
+
+The counter shows machine steps, not moves.
+
+### What was checked
+
+Each model states that its cursors stay in range, that the array stays a rearrangement of the input, that the part it has finished stays sorted, that the array is sorted at the end, and that the run ends. The merge model states the rearrangement differently: while a merged run is copied back, the array holds some merged values twice. Its invariant `itemsArePermutationOfInputOutsideTheCopyBack` excludes the states where `copied > low && copied < high`. The line under the caption names the properties of the selected algorithm.
+
+The tests are in the main package, which builds the same directory as its target `SortAlgorithmsExampleModel`:
+
+- [ArraySortingAlgorithmTests](../../Tests/SwiftTLATests/ArraySortingAlgorithmTests.swift) check every array of at most four values taken from 0, 1 and 2 against every property of each model: 121 inputs for each algorithm. They compare `runToCompletion` with `sorted()` on fixed inputs and on 200 inputs of up to 33 values from a fixed seed. Where the pinned TLC is installed, TLC checks the exported TLA+ of one input for each algorithm and must find the same number of states.
+- [SortMoveFrameTests](../../Tests/SwiftTLATests/SortMoveFrameTests.swift) step each run to its end on fixed inputs and on inputs from a fixed seed, including one of 96 values. The last frame must be finished and hold `input.sorted()`. Every frame must hold a rearrangement of the input, except a merge frame in a state the invariant above excludes. Every compared, written and settled position must be inside the array. The machine steps must equal the steps `runToCompletion` reports for a new machine. Four tests compare the frames of one short input with frames written by hand.
+
+### What the check does not cover
+
+- An input longer than four values is run, not checked. The tests compare its result with plain Swift; nothing explores its states. The window's inputs have 8 to 96 values.
+- The checked inputs use three distinct values.
+- The window has no automated test. Hosted CI builds it. The colours, the timer and the controls were checked by eye.
+- No test measures speed.
 
 ## Run the hardware-independent checks
 
