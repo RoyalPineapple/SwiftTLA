@@ -92,10 +92,11 @@ public enum MachineValidationEvent<Machine: StateMachine>: Sendable {
     case evaluationFailure(source: Int, action: Machine.Action, reason: NativeMachineEvaluationError)
 }
 
-/// Formal identity of an observed VIEW. Field positions use the complete projection's
-/// canonical field order and the VIEW's declared tuple order.
+/// Formal identity of an observed VIEW: its evaluated value, which writes its own formal projection,
+/// or the positions of the state variables it is a tuple of. Field positions use the complete
+/// projection's canonical field order and the VIEW's declared tuple order.
 public enum ValidationCaptureIdentity: Sendable {
-    case evaluated(TLAStateProjection)
+    case evaluated(any _NativeFormalValue)
     case tupleFields([Int])
 }
 

@@ -44,6 +44,7 @@ extension NativeSwiftEmitter {
         var viewRuns: [String] = []
         var captures: [String] = []
         var viewProjections: [String] = []
+        var viewDeclarations: [String] = []
         var postconditionCases: [String] = []
         for (index, view) in program.behavior.validationViews {
             let previousCheckingLevelName = checkingLevelName
@@ -64,10 +65,22 @@ extension NativeSwiftEmitter {
             let project: String
             if view.operation == .tupleLiteral, case .tuple(let types) = view.resultType,
                types == view.children.map(\.resultType), slots.count == types.count {
-                project = "{ _ in .tupleFields(\(slots)) }"
+                viewDeclarations.append("private static let __swifttlaViewSlots\(index): [\(nativeIntType)] = \(slots)")
+                project = "{ _ in .tupleFields(Self.__swifttlaViewSlots\(index)) }"
             } else {
-                let value = try formalValue("identity", type: view.resultType)
-                project = "{ identity in .evaluated(try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: \"View\")!, value: \(value))])) }"
+                // The evaluated VIEW writes its formal value through the same typed walk as a state.
+                let valueType = try swiftType(view.resultType)
+                var sink = "__SwiftTLAProjectionSink"
+                while valueType.contains(sink) { sink += "_" }
+                viewDeclarations.append("""
+                private struct __SwiftTLAViewValue\(index): SwiftTLA._NativeFormalValue {
+                    let value: \(valueType)
+                    func _visitFormalValue<\(sink): SwiftTLA._NativeProjectionSink>(into sink: inout \(sink)) throws {
+                        try \(try formalVisit(view.resultType))(value, &sink)
+                    }
+                }
+                """)
+                project = "{ identity in .evaluated(__SwiftTLAViewValue\(index)(value: identity)) }"
             }
             captures.append("""
             case \(index):
@@ -253,6 +266,7 @@ extension NativeSwiftEmitter {
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
             \(peerAPI)
+            \(viewDeclarations.joined(separator: "\n"))
             public var selectedViewOperator: \(nativeStringType)? { selectedView.map { "__SwiftTLAView" + \(nativeStringType)($0) } }
             public var usesView: \(nativeBoolType) { selectedView != nil }
 

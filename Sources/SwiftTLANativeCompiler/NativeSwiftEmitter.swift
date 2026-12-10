@@ -53,6 +53,7 @@ struct NativeSwiftEmitter {
         var pendingOperators: [ResolvedFunctionID] = []
         var inputs: [ResolvedFunctionID: OperatorInputs] = [:]
         var projections: [CompiledValueType: String] = [:]
+        var formalVisits: [CompiledValueType: String] = [:]
         var outlines: [Int: String] = [:]
         var usesDepth = false
         var comparators: [ComparedTypes: String] = [:]
@@ -110,6 +111,34 @@ struct NativeSwiftEmitter {
             shared.projections[type] = project
         }
         return "try \(receiver ?? model.machineTypeName).\(project)(\(value))"
+    }
+
+    /// The generated formal visit of one type, shared by the state walk and VIEW values.
+    /// `body` reads `value` and writes to `out`; it may request visits of component types first.
+    func sharedFormalVisit(_ type: CompiledValueType, body: () throws -> String) throws -> String {
+        if let prior = shared.formalVisits[type] { return "\(model.machineTypeName).\(prior)" }
+        let content = try body()
+        let input = try swiftType(type)
+        var sink = "__SwiftTLAProjectionSink"
+        while input.contains(sink) { sink += "_" }
+        let name = "_nativeFormalVisit\(shared.declarations.count)"
+        shared.formalVisits[type] = name
+        shared.declarations.append("""
+        private static func \(name)<\(sink): SwiftTLA._NativeProjectionSink>(_ value: \(input), _ out: inout \(sink)) throws {
+        \(content)
+        }
+        """)
+        return "\(model.machineTypeName).\(name)"
+    }
+
+    /// A private static constant of the machine, shared by every use of the same initializer.
+    func sharedConstant(_ prefix: String, type: String, value: String) -> String {
+        let signature = "let: \(type) = \(value)"
+        if let name = shared.names[signature] { return "\(model.machineTypeName).\(name)" }
+        let name = "\(prefix)\(shared.declarations.count)"
+        shared.names[signature] = name
+        shared.declarations.append("private static let \(name): \(type) = \(value)")
+        return "\(model.machineTypeName).\(name)"
     }
 
     func sharedComparator(_ left: CompiledValueType, _ right: CompiledValueType) -> String? {

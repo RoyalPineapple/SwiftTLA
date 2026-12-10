@@ -174,11 +174,18 @@ package enum MachineValidationEvidence {
                     })
                 return nil
             }
-            let key: TLAStateProjection
-            if case .evaluated(let evaluated) = observation.identity { key = evaluated }
-            else { key = try scenario.formalIdentityProjection(of: snapshot, using: machine, atLevel: level) }
-            if sampled { projectionTime = DispatchTime.now().uptimeNanoseconds - start }
-            try stateKeyEncoder.encode(key, viewed: scenario.usesView)
+            if case .evaluated(let value) = observation.identity {
+                // An evaluated VIEW writes its key from its typed value; its projection re-evaluates it.
+                try stateKeyEncoder.encode(view: value, projection: {
+                    let key = try scenario.formalIdentityProjection(of: snapshot, using: machine, atLevel: level)
+                    if sampled { projectionTime = DispatchTime.now().uptimeNanoseconds - start }
+                    return key
+                })
+            } else {
+                let key = try scenario.formalIdentityProjection(of: snapshot, using: machine, atLevel: level)
+                if sampled { projectionTime = DispatchTime.now().uptimeNanoseconds - start }
+                try stateKeyEncoder.encode(key, viewed: scenario.usesView)
+            }
             guard scenario.usesView else { return nil }
             try representativeEncoder.encode(visit: { try machine._visitFormalProjection(of: snapshot, into: &$0) },
                 projection: {
