@@ -109,7 +109,7 @@ struct LocalOperatorNameExportTests {
         let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module))
         for text in [module.renderedModuleSource, plusCal] {
             #expect(text.contains(
-                "\nRECURSIVE Outer(_), Inner(_, _)\nOuter(input) == Inner(1, input)\nInner(n, input) == (n + input)\n"))
+                "\nRECURSIVE Outer(_)\nOuter(input) == (LET Inner(n) == (n + input) IN Inner(1))\n"))
             #expect(!text.contains("resolvedFunction"))
         }
     }
