@@ -2598,6 +2598,34 @@ extension CompiledProgram {
         return renderer
     }
 
+    /// The names that the module declares at its top level before any resolved function is named.
+    private var declaredNames: Set<String> {
+        var reserved = Set(layout.declarations.filter { $0.kind != .variable }.map(\.name))
+            .union(layout.variables.map(\.formalName)).union(layout.properties.map(\.formalName))
+        reserved.formUnion(moduleMetadata.constants.map(\.name))
+        reserved.formUnion(layout.parameters.map { $0.reference.name })
+        reserved.formUnion(layout.moduleInstances.map(\.namespace))
+        reserved.formUnion(refinements.map(\.name))
+        reserved.formUnion(generatedRefinements.map(\.name))
+        reserved.formUnion(generatedRefinements.map(\.instanceName))
+        reserved.formUnion(["Init", "Next", "Spec", "vars", "StateConstraint", "ActionConstraint", "Terminating"])
+        return reserved
+    }
+
+    /// Every name that the export declares or binds, apart from the names of resolved functions.
+    /// A local operator's name was unique only in its LET; as a top-level definition it must meet none of these.
+    /// Names that the export generates start with an underscore, which a function name never does.
+    private var occupiedNames: Set<String> {
+        let modules = moduleImports.names(for: moduleMetadata.imports, rootName: moduleName, namespace: false,
+            configured: !formalModuleReplacements.isEmpty, reserving: [])
+        return declaredNames.union(binderNames.values).union(layout.actions.map(\.renderedName))
+            .union(exportedModelValueNames).union(moduleMetadata.modelValueSymbols.values)
+            .union(behavior.fairnessProfiles.map(\.operatorName))
+            .union(moduleMetadata.symmetrySets.map { "Symm\($0.variableName)" })
+            .union(behavior.validationScenarios.compactMap(\.postconditionName))
+            .union(modules.values).union([moduleName, layout.specificationName])
+    }
+
     /// How the export writes the resolved functions.
     struct ExportedFunctions {
         /// The author's name of a function. A function without an entry has a generated name.
@@ -2608,16 +2636,22 @@ extension CompiledProgram {
 
     /// The exported name of each function, decided once for every module rendered from this program.
     ///
-    /// Several instances of one definition are written as one definition under the author's name when the
-    /// text of every instance is the same. All such definitions are merged at once, so that instances which
-    /// call each other compare equal; a definition whose instances differ is taken out and the rest is
-    /// compared again. The text is rendered without the options that differ between the root module, the
-    /// PlusCal module and a refinement mapping. Those options do not change a value, so instances that are
-    /// equal here define the same operator in each of those modules. A definition whose instances differ
-    /// keeps a generated name for each instance.
+    /// Several functions with one author's name (instances of one definition, or of local operators that
+    /// have the same name) are written as one definition under that name when the text of every one is the
+    /// same. All such names are merged at once, so that functions which call each other compare equal; a name
+    /// whose functions differ is taken out and the rest is compared again. The text is rendered without the
+    /// options that differ between the root module, the PlusCal module and a refinement mapping. Those
+    /// options do not change a value, so functions that are equal here define the same operator in each of
+    /// those modules. Functions that share a name and differ in text keep a generated name each.
     var exportedFunctions: ExportedFunctions {
         var instances: [String: [ResolvedFunctionID]] = [:]
         for (id, name) in authoredFunctionNames { instances[name, default: []].append(id) }
+        if !localFunctionNames.isEmpty {
+            let occupied = occupiedNames
+            for (id, name) in localFunctionNames where !occupied.contains(name) {
+                instances[name, default: []].append(id)
+            }
+        }
         var result = ExportedFunctions()
         for (name, ids) in instances where ids.count == 1 { result.names[ids[0]] = name }
         var merged = instances.filter { $0.value.count > 1 }.mapValues { $0.sorted { $0.ordinal < $1.ordinal } }
@@ -2698,15 +2732,7 @@ extension CompiledProgram {
         var replacements = formalModuleReplacements.map { $0.configuration(moduleNames: moduleNames) }
             + moduleImports.replacements(for: metadata.imports, moduleNames: moduleNames)
         let modelValues = exportedModelValueNames
-        var reserved = Set(layout.declarations.filter { $0.kind != .variable }.map(\.name))
-            .union(layout.variables.map(\.formalName)).union(layout.properties.map(\.formalName))
-        reserved.formUnion(metadata.constants.map(\.name))
-        reserved.formUnion(layout.parameters.map { $0.reference.name })
-        reserved.formUnion(layout.moduleInstances.map(\.namespace))
-        reserved.formUnion(refinements.map(\.name))
-        reserved.formUnion(generatedRefinements.map(\.name))
-        reserved.formUnion(generatedRefinements.map(\.instanceName))
-        reserved.formUnion(["Init", "Next", "Spec", "vars", "StateConstraint", "ActionConstraint", "Terminating"])
+        var reserved = declaredNames
         for value in modelValues.subtracting(metadata.modelValueNames).sorted() where reserved.contains(value) {
             guard metadata.constants.contains(where: { $0.name == value && $0.value == .constant(value) }) else {
                 throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,
