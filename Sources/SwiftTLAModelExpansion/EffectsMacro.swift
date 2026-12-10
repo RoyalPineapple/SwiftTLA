@@ -116,7 +116,7 @@ extension EffectsExpansion {
         let requestDeclaration = isProtocol ? "private enum Request: Sendable { \(cases.joined(separator: "\n")) }" : ""
         var dispatch = isProtocol ? "switch request { \(deliveries.joined(separator: "\n")) }" : "delegate(request)"
         // A session calls a request on its own actor. A main-actor protocol needs a session on the main actor.
-        if onMainActor { dispatch = "Swift.MainActor.assumeIsolated { \(dispatch) }" }
+        if onMainActor { dispatch = "_Concurrency.MainActor.assumeIsolated { \(dispatch) }" }
         return [DeclSyntax(stringLiteral: """
         \(access)struct \(name)Requests: SwiftTLA.TransitionEffects {
             \(access)init() {}
