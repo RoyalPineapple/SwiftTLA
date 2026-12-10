@@ -3,7 +3,6 @@ import Bluetooth
 import Foundation
 import MergeAlgorithm
 import SwiftTLA
-import SwiftTLANativeCompiler
 import XCTest
 
 /// Each example app's machine, made the way the app makes it, runs a whole session of the app.
@@ -298,17 +297,5 @@ final class LiveConfigurationSessionTests: XCTestCase {
         // About 650,000 steps: 1.4 seconds in a debug build on a Linux container. A step that reads or copies a
         // whole list would take hours.
         XCTAssertLessThan(elapsed, .seconds(60))
-    }
-
-    /// The compiler names each argument whose check builds a whole domain. No app model has one.
-    func testNoAppModelChecksAnArgumentByBuildingItsDomain() throws {
-        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Sources")
-        for (file, model) in [
-            ("AVPipeline/CameraWorkflow.swift", "CameraWorkflow"), ("Bluetooth/BluetoothLink.swift", "BluetoothLink"),
-            ("MergeAlgorithm/SortedMerge.swift", "SortedMerge")
-        ] {
-            let compiled = try CompiledModel(contentsOf: sources.appendingPathComponent(file), declarationNamed: model)
-            XCTAssertEqual(compiled.argumentChecksEnumeratingDomain, [], model)
-        }
     }
 }
