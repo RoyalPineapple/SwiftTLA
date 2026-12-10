@@ -329,6 +329,10 @@ public indirect enum StateExpr: Hashable, Sendable {
     case tupleConcatenate(StateExpr, StateExpr)
     case tupleRemoving(StateExpr, StateExpr)
     case tuplePrefix(StateExpr, StateExpr)
+    /// The sequence with the element at a one-based index replaced. The index must be in range.
+    case tupleReplacing(StateExpr, StateExpr, StateExpr)
+    /// The sequence with the elements at two one-based indices exchanged. Both indices must be in range.
+    case tupleSwapping(StateExpr, StateExpr, StateExpr)
     case sequenceSelect(StateExpr, String, StateExpr)
 
     case recordLiteral(StateRecordExpression)
@@ -384,6 +388,19 @@ extension StateExpr {
                 value,
                 .functionApply(function, .variable(binder))
             )
+        )
+    }
+
+    /// The function without `key`: `[entry \in DOMAIN function \ {key} |-> function[entry]]`.
+    package static func functionRemovingKey(_ function: StateExpr, key: StateExpr) -> StateExpr {
+        let binder = Self.freshBoundName(
+            "__typedFunctionRemovalEntry",
+            avoiding: function.freeVariableNames.union(key.freeVariableNames)
+        )
+        return .functionLiteral(
+            .setDifference(.domain(function), .setLiteral([key])),
+            binder,
+            .functionApply(function, .variable(binder))
         )
     }
 }

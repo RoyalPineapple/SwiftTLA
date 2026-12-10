@@ -215,7 +215,7 @@ internal struct AlgorithmPlusCalRenderer {
         switch value {
         case .root(let variable):
             return try formalRenderer.variableName(variable)
-        case .function(let base, let key):
+        case .function(let base, let key), .element(let base, let key):
             return "\(try lvalue(base))[\(try expression(key))]"
         case .field(let base, let name): return "\(try lvalue(base)).\(name)"
         }

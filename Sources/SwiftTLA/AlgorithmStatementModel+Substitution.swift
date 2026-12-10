@@ -34,6 +34,8 @@ extension AlgorithmStatementModel {
                 value
             case .function(let base, let key):
                 .function(base: target(base), key: expression(key))
+            case .element(let base, let index):
+                .element(base: target(base), index: expression(index))
             case .field(let base, let name): .field(target(base), name)
             }
         }
@@ -144,6 +146,8 @@ extension AlgorithmStatementModel {
                 return substitutedRoot(targetRoot).map(AlgorithmLValueModel.root)
             case .function(let base, let key):
                 return target(base).map { .function(base: $0, key: expression(key)) }
+            case .element(let base, let index):
+                return target(base).map { .element(base: $0, index: expression(index)) }
             case .field(let base, let name): return target(base).map { .field($0, name) }
             }
         }

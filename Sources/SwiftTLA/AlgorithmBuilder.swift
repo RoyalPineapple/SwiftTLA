@@ -1482,6 +1482,19 @@ extension AssignmentTarget {
 }
 
 extension AssignmentTarget where Value: FormalSequenceValue {
+    /// The element at a one-based index, as a location a step can write.
+    ///
+    /// A write to an index outside `1...count` fails the same way a read does. It never leaves the sequence unchanged.
+    public subscript(_ index: some TypedExpression<Int>) -> AlgorithmLValue<Value.Element> {
+        let base = algorithmLValue
+        return AlgorithmLValue(model: .element(base: base.model, index: index.stateExpr), sourceIssue: base.sourceIssue)
+    }
+
+    /// Exchanges the elements at two one-based indices in one step. Both indices must be in `1...count`.
+    public func swapAt(_ first: some TypedExpression<Int>, _ second: some TypedExpression<Int>) -> StepStatement {
+        set(Expr<Value>(.tupleSwapping(stateExpr, first.stateExpr, second.stateExpr)))
+    }
+
     public func append(_ element: some TypedExpression<Value.Element>) -> StepStatement {
         set(appending(element))
     }
@@ -1506,6 +1519,34 @@ extension AssignmentTarget where Value: FormalSetValue {
     where Other.Element == Value.Element {
         set(union(other))
     }
+}
+
+extension AssignmentTarget where Value: FormalDictionaryValue {
+    /// Maps `key` to `value`, adding the key if it is absent.
+    public func updateValue(
+        _ value: some TypedExpression<Value.Value>, forKey key: some TypedExpression<Value.Key>
+    ) -> StepStatement {
+        set(updatingValue(value, forKey: key))
+    }
+
+    /// Removes `key`. An absent key leaves the dictionary unchanged.
+    public func removeValue(forKey key: some TypedExpression<Value.Key>) -> StepStatement {
+        set(removingValue(forKey: key))
+    }
+
+    public func updateValue(_ value: Value.Value, forKey key: some TypedExpression<Value.Key>) -> StepStatement {
+        set(updatingValue(value, forKey: key))
+    }
+
+    public func updateValue(_ value: some TypedExpression<Value.Value>, forKey key: Value.Key) -> StepStatement {
+        set(updatingValue(value, forKey: key))
+    }
+
+    public func updateValue(_ value: Value.Value, forKey key: Value.Key) -> StepStatement {
+        set(updatingValue(value, forKey: key))
+    }
+
+    public func removeValue(forKey key: Value.Key) -> StepStatement { set(removingValue(forKey: key)) }
 }
 
 extension AssignmentTarget where Value: _GeneratedRecordValue {

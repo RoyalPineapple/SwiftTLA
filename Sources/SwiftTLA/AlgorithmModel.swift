@@ -447,12 +447,15 @@ internal struct CompiledAuthoredPlusCalAssignment: Sendable {
 internal indirect enum CompiledAuthoredPlusCalLValue: Sendable {
     case root(VariableID)
     case function(base: CompiledAuthoredPlusCalLValue, key: CompiledExpression)
+    /// One element of a sequence, at a one-based index.
+    case element(base: CompiledAuthoredPlusCalLValue, index: CompiledExpression)
     case field(CompiledAuthoredPlusCalLValue, String)
 
     var expression: CompiledExpression {
         switch self {
         case .root(let root): .stateVariable(root)
         case .function(let base, let key): .init(operation: .functionApply, children: [base.expression, key])
+        case .element(let base, let index): .init(operation: .tupleDynamicAccess, children: [base.expression, index])
         case .field(let base, let name): .recordAccess(base.expression, name)
         }
     }
@@ -461,6 +464,7 @@ internal indirect enum CompiledAuthoredPlusCalLValue: Sendable {
         switch self {
         case .root: self
         case .function(let base, _): .function(base: base.resolvingRead(expression.children[0]), key: expression.children[1])
+        case .element(let base, _): .element(base: base.resolvingRead(expression.children[0]), index: expression.children[1])
         case .field(let base, let name): .field(base.resolvingRead(expression.children[0]), name)
         }
     }
@@ -696,12 +700,14 @@ package struct AlgorithmLabelModel: Sendable, Hashable {
 package indirect enum AlgorithmLValueModel: Sendable, Equatable {
     case root(String)
     case function(base: AlgorithmLValueModel, key: StateExpr)
+    /// One element of a sequence, at a one-based index that must be in range.
+    case element(base: AlgorithmLValueModel, index: StateExpr)
     case field(AlgorithmLValueModel, String)
 
     package var root: String {
         switch self {
         case .root(let root): return root
-        case .function(let base, _), .field(let base, _): return base.root
+        case .function(let base, _), .element(let base, _), .field(let base, _): return base.root
         }
     }
 
@@ -709,6 +715,7 @@ package indirect enum AlgorithmLValueModel: Sendable, Equatable {
         switch self {
         case .root(let root): .variable(root)
         case .function(let base, let key): .functionApply(base.expression, key)
+        case .element(let base, let index): .tupleDynamicAccess(base.expression, index)
         case .field(let base, let name): .recordAccess(base.expression, name)
         }
     }
@@ -717,6 +724,7 @@ package indirect enum AlgorithmLValueModel: Sendable, Equatable {
         switch self {
         case .root: value
         case .function(let base, let key): base.assigning(.except(base.expression, key, value))
+        case .element(let base, let index): base.assigning(.tupleReplacing(base.expression, index, value))
         case .field(let base, let name): base.assigning(.except(base.expression, .value(.string(name)), value))
         }
     }

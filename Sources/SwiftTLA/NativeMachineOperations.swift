@@ -745,6 +745,35 @@ public enum _NativeMachineOperations: Sendable {
         return result
     }
 
+    /// A one-based index a sequence of `count` elements can read or write. Any other index is an error.
+    @inlinable
+    public static func checkSequenceIndex(_ index: Int, count: Int) throws {
+        guard index >= 1, index <= count else {
+            throw NativeMachineEvaluationError.indexOutOfBounds(index: index, count: count)
+        }
+    }
+
+    /// Replaces the element at a one-based index. An index outside the sequence is an error, as it is for a read.
+    public static func sequenceReplacing<Element: Sendable>(
+        _ sequence: [Element], at index: Int, with value: Element
+    ) throws -> [Element] {
+        try checkSequenceIndex(index, count: sequence.count)
+        var result = sequence
+        result[index - 1] = value
+        return result
+    }
+
+    /// Exchanges the elements at two one-based indices. The first index is checked before the second.
+    public static func sequenceSwapping<Element: Sendable>(
+        _ sequence: [Element], at first: Int, and second: Int
+    ) throws -> [Element] {
+        try checkSequenceIndex(first, count: sequence.count)
+        try checkSequenceIndex(second, count: sequence.count)
+        var result = sequence
+        result.swapAt(first - 1, second - 1)
+        return result
+    }
+
     public static func sequencePrefix<Element: Sendable>(_ sequence: [Element], length: Int) throws -> [Element] {
         guard length <= sequence.count else {
             throw NativeMachineEvaluationError.indexOutOfBounds(index: length, count: sequence.count)
@@ -804,6 +833,35 @@ public enum _NativeMachineOperations: Sendable {
         guard function[key] != nil else { return function }
         var updated = function
         updated[key] = value
+        return updated
+    }
+
+    /// Whether `key` is in the function's domain.
+    @inlinable
+    public static func functionDomain<Function: _NativeFunctionStorage & Sendable>(
+        _ function: Function, contains key: Function.Key
+    ) -> Bool {
+        function[key] != nil
+    }
+
+    /// The function that maps `key` to `value`, whether or not `key` was in its domain.
+    @inlinable
+    public static func functionInserting<Function: _NativeFunctionStorage & Sendable>(
+        _ function: Function, key: Function.Key, value: Function.Value
+    ) -> Function {
+        var updated = function
+        updated.updateValue(value, forKey: key)
+        return updated
+    }
+
+    /// The function without `key` in its domain. An absent key leaves it unchanged.
+    @inlinable
+    public static func functionRemoving<Function: _NativeFunctionStorage & Sendable>(
+        _ function: Function, key: Function.Key
+    ) -> Function {
+        guard function[key] != nil else { return function }
+        var updated = function
+        updated[key] = nil
         return updated
     }
 
