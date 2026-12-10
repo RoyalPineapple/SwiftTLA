@@ -246,5 +246,5 @@ extension NativeSwiftEmitter {
 }
 
 private extension String {
-    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
+    var lowercasedFirst: String { prefix(1).lowercased() + String(dropFirst()) }
 }

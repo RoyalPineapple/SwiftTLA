@@ -75,7 +75,7 @@ package struct PairedMachines: Sendable {
 
     /// The combined model's name for one state field of a member: `central` + `phase` is `centralPhase`.
     package static func variableName(role: String, field: String) -> String {
-        role + field.prefix(1).uppercased() + field.dropFirst()
+        role + field.prefix(1).uppercased() + String(field.dropFirst())
     }
 
     /// The combined model's name for one step of a member.
