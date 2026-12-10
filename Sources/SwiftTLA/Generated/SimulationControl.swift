@@ -757,6 +757,30 @@ enum SimulationControl {
             try _emit(updates)
             return []
         }
+        private static func _commit0(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // admitInitial
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Phase = state.state.phase
+            let _recordRight: Phase = Phase.`admitting`
+            let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                    }
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_2 = true
+            updates._value_eligible_3 = ___atomic_0_2
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
+        }
         private static func _visitUpdates1(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
             // initialViolation
@@ -782,6 +806,32 @@ enum SimulationControl {
             try _emit(updates)
             return []
         }
+        private static func _commit1(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // initialViolation
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Phase = state.state.phase
+            let _recordRight: Phase = Phase.`admitting`
+            let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                    }
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_3 = Phase.`reporting`
+            let ___atomic_1_4 = TraceResult.`violation`
+            updates._value_phase_0 = ___atomic_0_3
+            updates._value_result_2 = ___atomic_1_4
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
+        }
         private static func _visitUpdates2(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
             // initialFailure
@@ -806,6 +856,32 @@ enum SimulationControl {
             }
             try _emit(updates)
             return []
+        }
+        private static func _commit2(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // initialFailure
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Phase = state.state.phase
+            let _recordRight: Phase = Phase.`admitting`
+            let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                    }
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_5 = Phase.`done`
+            let ___atomic_1_6 = Outcome.`failed`
+            updates._value_outcome_1 = ___atomic_1_6
+            updates._value_phase_0 = ___atomic_0_5
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
         }
         private static func _visitUpdates3(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
@@ -842,6 +918,43 @@ enum SimulationControl {
             }
             try _emit(updates)
             return []
+        }
+        private static func _commit3(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // finishAdmission
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate0()
+                            }, { try _predicate1()
+                            })
+                    }
+                    func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        let _recordLeft: Phase = state.state.phase
+                        let _recordRight: Phase = Phase.`admitting`
+                        let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                    return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                }
+                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                            }())
+                    }
+                    func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return state.state.eligible
+                    }
+                    return try _predicate2()
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_7 = Phase.`ready`
+            updates._value_phase_0 = ___atomic_0_7
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
         }
         private static func _visitUpdates4(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
@@ -885,6 +998,49 @@ enum SimulationControl {
             try _emit(updates)
             return []
         }
+        private static func _commit4(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // noInitialStates
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    func _predicate5() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate3()
+                            }, { try _predicate4()
+                            })
+                    }
+                    func _predicate3() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        let _recordLeft: Phase = state.state.phase
+                        let _recordRight: Phase = Phase.`admitting`
+                        let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                    return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                }
+                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                            }())
+                    }
+                    func _predicate4() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanNot { try _predicate6()
+                        }
+                    }
+                    func _predicate6() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return state.state.eligible
+                    }
+                    return try _predicate5()
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_8 = Phase.`done`
+            let ___atomic_1_9 = Outcome.`noInitialStates`
+            updates._value_outcome_1 = ___atomic_1_9
+            updates._value_phase_0 = ___atomic_0_8
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
+        }
         private static func _visitUpdates5(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
             // startTrace
@@ -911,6 +1067,34 @@ enum SimulationControl {
             }
             try _emit(updates)
             return []
+        }
+        private static func _commit5(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // startTrace
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Phase = state.state.phase
+            let _recordRight: Phase = Phase.`ready`
+            let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                    }
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_10 = Phase.`walking`
+            let ___atomic_1_11 = TraceResult.`none`
+            let ___atomic_2_12 = 0
+            updates._value_depth_5 = ___atomic_2_12
+            updates._value_phase_0 = ___atomic_0_10
+            updates._value_result_2 = ___atomic_1_11
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
         }
         private static func _visitUpdates6(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
@@ -952,6 +1136,48 @@ enum SimulationControl {
             }
             try _emit(updates)
             return []
+        }
+        private static func _commit6(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // step
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    func _predicate9() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate7()
+                            }, { try _predicate8()
+                            })
+                    }
+                    func _predicate7() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        let _recordLeft: Phase = state.state.phase
+                        let _recordRight: Phase = Phase.`walking`
+                        let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                    return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                }
+                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                            }())
+                    }
+                    func _predicate8() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (state.state.depth < configuration.`maximumDepth`)
+                    }
+                    return try _predicate9()
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_13 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.depth
+                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                return _arithmetic2
+                }())
+            updates._value_depth_5 = ___atomic_0_13
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
         }
         private static func _visitUpdates7(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
@@ -998,6 +1224,52 @@ enum SimulationControl {
             try _emit(updates)
             return []
         }
+        private static func _commit7(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // successorViolation
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    func _predicate12() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate10()
+                            }, { try _predicate11()
+                            })
+                    }
+                    func _predicate10() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        let _recordLeft: Phase = state.state.phase
+                        let _recordRight: Phase = Phase.`walking`
+                        let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                    return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                }
+                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                            }())
+                    }
+                    func _predicate11() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (state.state.depth < configuration.`maximumDepth`)
+                    }
+                    return try _predicate12()
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_14 = Phase.`reporting`
+            let ___atomic_1_15 = TraceResult.`violation`
+            let ___atomic_2_16 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.tracesDone
+                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                return _arithmetic2
+                }())
+            updates._value_phase_0 = ___atomic_0_14
+            updates._value_result_2 = ___atomic_1_15
+            updates._value_tracesDone_4 = ___atomic_2_16
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
+        }
         private static func _visitUpdates8(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
             // deadlock
@@ -1043,6 +1315,52 @@ enum SimulationControl {
             try _emit(updates)
             return []
         }
+        private static func _commit8(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // deadlock
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    func _predicate15() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate13()
+                            }, { try _predicate14()
+                            })
+                    }
+                    func _predicate13() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        let _recordLeft: Phase = state.state.phase
+                        let _recordRight: Phase = Phase.`walking`
+                        let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                    return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                }
+                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                            }())
+                    }
+                    func _predicate14() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (state.state.depth < configuration.`maximumDepth`)
+                    }
+                    return try _predicate15()
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_17 = Phase.`reporting`
+            let ___atomic_1_18 = TraceResult.`deadlock`
+            let ___atomic_2_19 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.tracesDone
+                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                return _arithmetic2
+                }())
+            updates._value_phase_0 = ___atomic_0_17
+            updates._value_result_2 = ___atomic_1_18
+            updates._value_tracesDone_4 = ___atomic_2_19
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
+        }
         private static func _visitUpdates9(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
             // deadEnd
@@ -1080,6 +1398,45 @@ enum SimulationControl {
             }
             try _emit(updates)
             return []
+        }
+        private static func _commit9(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // deadEnd
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    func _predicate18() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate16()
+                            }, { try _predicate17()
+                            })
+                    }
+                    func _predicate16() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        let _recordLeft: Phase = state.state.phase
+                        let _recordRight: Phase = Phase.`walking`
+                        let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                    return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                }
+                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                            }())
+                    }
+                    func _predicate17() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (state.state.depth < configuration.`maximumDepth`)
+                    }
+                    return try _predicate18()
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_20 = Phase.`finishing`
+            let ___atomic_1_21 = TraceResult.`deadEnd`
+            updates._value_phase_0 = ___atomic_0_20
+            updates._value_result_2 = ___atomic_1_21
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
         }
         private static func _visitUpdates10(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
@@ -1119,6 +1476,45 @@ enum SimulationControl {
             try _emit(updates)
             return []
         }
+        private static func _commit10(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // reachMaximumDepth
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    func _predicate21() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate19()
+                            }, { try _predicate20()
+                            })
+                    }
+                    func _predicate19() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        let _recordLeft: Phase = state.state.phase
+                        let _recordRight: Phase = Phase.`walking`
+                        let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                    return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                }
+                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                            }())
+                    }
+                    func _predicate20() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (state.state.depth == configuration.`maximumDepth`)
+                    }
+                    return try _predicate21()
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_22 = Phase.`finishing`
+            let ___atomic_1_23 = TraceResult.`maximumDepth`
+            updates._value_phase_0 = ___atomic_0_22
+            updates._value_result_2 = ___atomic_1_23
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
+        }
         private static func _visitUpdates11(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
             // walkFailure
@@ -1157,6 +1553,45 @@ enum SimulationControl {
             try _emit(updates)
             return []
         }
+        private static func _commit11(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // walkFailure
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    func _predicate24() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate22()
+                            }, { try _predicate23()
+                            })
+                    }
+                    func _predicate22() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        let _recordLeft: Phase = state.state.phase
+                        let _recordRight: Phase = Phase.`walking`
+                        let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                    return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                }
+                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                            }())
+                    }
+                    func _predicate23() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (state.state.depth < configuration.`maximumDepth`)
+                    }
+                    return try _predicate24()
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_24 = Phase.`done`
+            let ___atomic_1_25 = Outcome.`failed`
+            updates._value_outcome_1 = ___atomic_1_25
+            updates._value_phase_0 = ___atomic_0_24
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
+        }
         private static func _visitUpdates12(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
             // finishInconclusive
@@ -1186,6 +1621,37 @@ enum SimulationControl {
             }
             try _emit(updates)
             return []
+        }
+        private static func _commit12(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // finishInconclusive
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Phase = state.state.phase
+            let _recordRight: Phase = Phase.`finishing`
+            let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                    }
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_26 = Phase.`reporting`
+            let ___atomic_1_27 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.tracesDone
+                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                return _arithmetic2
+                }())
+            updates._value_phase_0 = ___atomic_0_26
+            updates._value_tracesDone_4 = ___atomic_1_27
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
         }
         private static func _visitUpdates13(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
@@ -1219,6 +1685,39 @@ enum SimulationControl {
             try _emit(updates)
             return []
         }
+        private static func _commit13(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // temporalViolation
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Phase = state.state.phase
+            let _recordRight: Phase = Phase.`finishing`
+            let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                    }
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_28 = Phase.`reporting`
+            let ___atomic_1_29 = TraceResult.`temporalViolation`
+            let ___atomic_2_30 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.tracesDone
+                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                return _arithmetic2
+                }())
+            updates._value_phase_0 = ___atomic_0_28
+            updates._value_result_2 = ___atomic_1_29
+            updates._value_tracesDone_4 = ___atomic_2_30
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
+        }
         private static func _visitUpdates14(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
             // finishFailure
@@ -1244,6 +1743,32 @@ enum SimulationControl {
             try _emit(updates)
             return []
         }
+        private static func _commit14(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // finishFailure
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Phase = state.state.phase
+            let _recordRight: Phase = Phase.`finishing`
+            let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                    }
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_31 = Phase.`done`
+            let ___atomic_1_32 = Outcome.`failed`
+            updates._value_outcome_1 = ___atomic_1_32
+            updates._value_phase_0 = ___atomic_0_31
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
+        }
         private static func _visitUpdates15(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
             // reportFailure
@@ -1268,6 +1793,32 @@ enum SimulationControl {
             }
             try _emit(updates)
             return []
+        }
+        private static func _commit15(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // reportFailure
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Phase = state.state.phase
+            let _recordRight: Phase = Phase.`reporting`
+            let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                    }
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_33 = Phase.`done`
+            let ___atomic_1_34 = Outcome.`failed`
+            updates._value_outcome_1 = ___atomic_1_34
+            updates._value_phase_0 = ___atomic_0_33
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
         }
         private static func _visitUpdates16(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
@@ -1334,6 +1885,73 @@ enum SimulationControl {
             }
             try _emit(updates)
             return []
+        }
+        private static func _commit16(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // continueRun
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    func _predicate27() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate25()
+                            }, { try _predicate26()
+                            })
+                    }
+                    func _predicate25() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate28()
+                            }, { try _predicate29()
+                            })
+                    }
+                    func _predicate28() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        let _recordLeft: Phase = state.state.phase
+                        let _recordRight: Phase = Phase.`reporting`
+                        let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                    return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                }
+                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                            }())
+                    }
+                    func _predicate29() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (state.state.tracesDone < configuration.`traceCount`)
+                    }
+                    func _predicate26() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanOr({ try _predicate30()
+                            }, { try _predicate31()
+                            })
+                    }
+                    func _predicate30() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        let _recordLeft: TraceResult = state.state.result
+                        let _recordRight: TraceResult = TraceResult.`maximumDepth`
+                        let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                    return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                                }
+                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                            }())
+                    }
+                    func _predicate31() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        let _recordLeft: TraceResult = state.state.result
+                        let _recordRight: TraceResult = TraceResult.`deadEnd`
+                        let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                    return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                                }
+                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                            }())
+                    }
+                    return try _predicate27()
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_35 = Phase.`ready`
+            updates._value_phase_0 = ___atomic_0_35
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
         }
         private static func _visitUpdates17(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
@@ -1402,6 +2020,75 @@ enum SimulationControl {
             }
             try _emit(updates)
             return []
+        }
+        private static func _commit17(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // returnResult
+            func prepare(_ state: Snapshot) throws -> _Updates? {
+            var updates = _Updates()
+            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    func _predicate34() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate32()
+                            }, { try _predicate33()
+                            })
+                    }
+                    func _predicate32() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        let _recordLeft: Phase = state.state.phase
+                        let _recordRight: Phase = Phase.`reporting`
+                        let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                    return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                }
+                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                            }())
+                    }
+                    func _predicate33() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanOr({ try _predicate35()
+                            }, { try _predicate36()
+                            })
+                    }
+                    func _predicate35() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (state.state.tracesDone == configuration.`traceCount`)
+                    }
+                    func _predicate36() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate37()
+                            }, { try _predicate38()
+                            })
+                    }
+                    func _predicate37() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        let _recordLeft: TraceResult = state.state.result
+                        let _recordRight: TraceResult = TraceResult.`maximumDepth`
+                        let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                    return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                                }
+                        return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                            }())
+                    }
+                    func _predicate38() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        let _recordLeft: TraceResult = state.state.result
+                        let _recordRight: TraceResult = TraceResult.`deadEnd`
+                        let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                    return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                                }
+                        return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                            }())
+                    }
+                    return try _predicate34()
+                }()) else {
+                return nil
+            }
+            let ___atomic_0_36 = Phase.`done`
+            let ___atomic_1_37 = Outcome.`returned`
+            updates._value_outcome_1 = ___atomic_1_37
+            updates._value_phase_0 = ___atomic_0_36
+            return updates
+            }
+            guard let updates = try prepare(state) else {
+                return false
+            }
+            state = updates.applying(to: state)
+            return true
         }
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
@@ -1965,8 +2652,123 @@ enum SimulationControl {
             let next = try _sendOutcome(for: action).selected(missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
             _execution = next
         }
-        public mutating func send(_ action: Action) throws {
+        private mutating func _commitSelected(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch action {
+                case .admitInitial:
 
+            guard try Self._commit0(&_execution, configuration: configuration) else {
+                throw GeneratedMachineError.noMatchingSuccessor
+            }
+            return true
+            case .initialViolation:
+
+                guard try Self._commit1(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .initialFailure:
+
+                guard try Self._commit2(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .finishAdmission:
+
+                guard try Self._commit3(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .noInitialStates:
+
+                guard try Self._commit4(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .startTrace:
+
+                guard try Self._commit5(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .step:
+
+                guard try Self._commit6(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .successorViolation:
+
+                guard try Self._commit7(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .deadlock:
+
+                guard try Self._commit8(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .deadEnd:
+
+                guard try Self._commit9(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .reachMaximumDepth:
+
+                guard try Self._commit10(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .walkFailure:
+
+                guard try Self._commit11(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .finishInconclusive:
+
+                guard try Self._commit12(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .temporalViolation:
+
+                guard try Self._commit13(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .finishFailure:
+
+                guard try Self._commit14(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .reportFailure:
+
+                guard try Self._commit15(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .continueRun:
+
+                guard try Self._commit16(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+            case .returnResult:
+
+                guard try Self._commit17(&_execution, configuration: configuration) else {
+                    throw GeneratedMachineError.noMatchingSuccessor
+                }
+                return true
+
+            }
+        }
+        public mutating func send(_ action: Action) throws {
+            if try _commitSelected(action) {
+                return
+            }
             try _applySelected(action)
         }
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
