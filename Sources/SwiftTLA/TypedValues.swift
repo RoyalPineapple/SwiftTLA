@@ -497,11 +497,11 @@ public struct Pair<First: TLAValueType, Second: TLAValueType>: TLAValueType, Has
   public var tlaValue: TLAValue { .tuple([first.tlaValue, second.tlaValue]) }
   public static var defaultValue: Self { Self() }
 
-  public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
+  @inlinable public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
     First._formallyEqual(lhs.first, rhs.first) && Second._formallyEqual(lhs.second, rhs.second)
   }
 
-  public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+  @inlinable public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
     _FormalHash.tuple(count: 2, into: &hasher)
     First._formalHash(value.first, into: &hasher)
     Second._formalHash(value.second, into: &hasher)
@@ -529,11 +529,11 @@ extension Pair: FormalTupleValue {}
 
 extension Pair: _NativeSetIdentity, FormalCollectionElement
 where First: FormalCollectionElement, Second: FormalCollectionElement {
-  public static func equal(_ lhs: Self, _ rhs: Self) -> Bool {
+  @inlinable public static func equal(_ lhs: Self, _ rhs: Self) -> Bool {
     First.equal(lhs.first, rhs.first) && Second.equal(lhs.second, rhs.second)
   }
 
-  public static func hash(_ value: Self, into hasher: inout Hasher) {
+  @inlinable public static func hash(_ value: Self, into hasher: inout Hasher) {
     First.hash(value.first, into: &hasher)
     Second.hash(value.second, into: &hasher)
   }
@@ -571,12 +571,12 @@ public struct Triple<First: TLAValueType, Second: TLAValueType, Third: TLAValueT
   public var tlaValue: TLAValue { .tuple([first.tlaValue, second.tlaValue, third.tlaValue]) }
   public static var defaultValue: Self { Self() }
 
-  public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
+  @inlinable public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
     First._formallyEqual(lhs.first, rhs.first) && Second._formallyEqual(lhs.second, rhs.second)
       && Third._formallyEqual(lhs.third, rhs.third)
   }
 
-  public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+  @inlinable public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
     _FormalHash.tuple(count: 3, into: &hasher)
     First._formalHash(value.first, into: &hasher)
     Second._formalHash(value.second, into: &hasher)
@@ -654,13 +654,13 @@ public struct Quintuple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
     .tuple([first.tlaValue, second.tlaValue, third.tlaValue, fourth.tlaValue, fifth.tlaValue])
   }
 
-  public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
+  @inlinable public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
     First._formallyEqual(lhs.first, rhs.first) && Second._formallyEqual(lhs.second, rhs.second)
       && Third._formallyEqual(lhs.third, rhs.third) && Fourth._formallyEqual(lhs.fourth, rhs.fourth)
       && Fifth._formallyEqual(lhs.fifth, rhs.fifth)
   }
 
-  public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+  @inlinable public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
     _FormalHash.tuple(count: 5, into: &hasher)
     First._formalHash(value.first, into: &hasher)
     Second._formalHash(value.second, into: &hasher)

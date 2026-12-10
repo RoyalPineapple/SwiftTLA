@@ -1,3 +1,5 @@
+import SwiftTLA
+
 package func nativeRecordValueMembers(fields: [String], access: String) -> String {
     let defaults = fields.map { "\($0): Self._formalRecordDefault(for: \\Self.`\($0)`)" }.joined(separator: ", ")
     let shapes = fields.map { ".init(name: \(String(reflecting: $0)), shape: Self._formalRecordShape(for: \\Self.`\($0)`))" }.joined(separator: ", ")
@@ -16,10 +18,12 @@ package func nativeRecordValueMembers(fields: [String], access: String) -> Strin
     }.joined(separator: "\n")
     // Formal identity field by field, through each field type's own formal identity.
     let equalities = fields.map { "SwiftTLA._formalValuesEqual(lhs.`\($0)`, rhs.`\($0)`)" }
+    // The field names are fixed, so their word is computed here, by the same function the formal
+    // value's hash uses at run time, and emitted as a literal.
     let formalOrder = fields.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
-    let hashes = ["SwiftTLA._FormalHash.record(fieldCount: \(fields.count), into: &hasher)"] + formalOrder.flatMap {
-        ["SwiftTLA._FormalHash.fieldName(\(String(reflecting: $0)), into: &hasher)",
-         "SwiftTLA._combineFormalHash(value.`\($0)`, into: &hasher)"]
+    let namesWord = "0x" + String(SwiftTLA._FormalHash.recordNamesWord(formalOrder), radix: 16)
+    let hashes = ["SwiftTLA._FormalHash.record(namesWord: \(namesWord), into: &hasher)"] + formalOrder.map {
+        "SwiftTLA._combineFormalHash(value.`\($0)`, into: &hasher)"
     }
     return """
     \(access)static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {

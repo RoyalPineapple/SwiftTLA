@@ -7,12 +7,12 @@ public typealias FormalString = _NativeString
 @_documentation(visibility: internal)
 public struct _NativeString: FormalCollectionElement, Hashable, Sendable, Comparable, TLAValueType,
     ExpressibleByStringLiteral, ExpressibleByStringInterpolation, CustomStringConvertible {
-    private let value: String
+    @usableFromInline let value: String
 
     public init(sourceString value: String) {
         self.value = value.precomposedStringWithCanonicalMapping
     }
-    public init(formalString value: String) { self.value = value }
+    @inlinable public init(formalString value: String) { self.value = value }
     public init(stringLiteral value: String) { self.init(sourceString: value) }
     public init(stringInterpolation value: String.StringInterpolation) {
         self.init(sourceString: String(stringInterpolation: value))
@@ -24,21 +24,21 @@ public struct _NativeString: FormalCollectionElement, Hashable, Sendable, Compar
     public static var defaultValue: Self { Self(formalString: "") }
     public static var formalValueShape: FormalValueShape { .string }
     public var tlaValue: TLAValue { .string(value) }
-    public var formalString: String { value }
+    @inlinable public var formalString: String { value }
     public var description: String { value }
 
-    public static func == (lhs: Self, rhs: Self) -> Bool {
+    @inlinable public static func == (lhs: Self, rhs: Self) -> Bool {
         FormalStringIdentity.equal(lhs.value, rhs.value)
     }
-    public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
-    public static func hash(_ value: Self, into hasher: inout Hasher) { value.hash(into: &hasher) }
-    public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+    @inlinable public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
+    @inlinable public static func hash(_ value: Self, into hasher: inout Hasher) { value.hash(into: &hasher) }
+    @inlinable public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
         _FormalHash.string(value.value, into: &hasher)
     }
-    public static func < (lhs: Self, rhs: Self) -> Bool {
+    @inlinable public static func < (lhs: Self, rhs: Self) -> Bool {
         FormalStringIdentity.less(lhs.value, rhs.value)
     }
-    public func hash(into hasher: inout Hasher) {
+    @inlinable public func hash(into hasher: inout Hasher) {
         FormalStringIdentity.hash(value, into: &hasher)
     }
 }
