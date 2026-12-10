@@ -236,4 +236,58 @@ struct FormalIdentityAgreementTests {
             Case<[OneOf<Int, Int>]>([.first(1)], [.second(1), .first(1)], false),
         ])
     }
+
+    @Test("model values hash their precomputed formal input, alike across types with the same constant")
+    func modelValues() {
+        checkElements([
+            Case(ModelValue.first, .first, true), Case(ModelValue.first, .second, false),
+            Case(ModelValue.second, .shared, false),
+        ])
+        checkElements([Case(OtherModelValue.shared, .shared, true), Case(OtherModelValue.shared, .other, false)])
+        #expect(Self.formalHash(ModelValue.shared) == Self.formalHash(OtherModelValue.shared))
+        #expect(Self.formalHash(ModelValue.shared) == Self.canonicalHash(.constant("s")))
+        #expect(Self.formalHash(ModelValue.shared) != Self.canonicalHash(.string("s")))
+        checkElements([
+            Case<FormalSet<ModelValue>>([.first, .shared], [.shared, .first], true),
+            Case<FormalSet<ModelValue>>([.first], [.shared], false),
+        ])
+        checkElements([
+            Case<FormalDictionary<ModelValue, OneOf<ModelValue, Int>>>([.first: .first(.shared), .shared: .second(1)],
+                                                                      [.shared: .second(1), .first: .first(.shared)], true),
+            Case<FormalDictionary<ModelValue, OneOf<ModelValue, Int>>>([.first: .first(.shared)], [.first: .first(.second)], false),
+        ])
+    }
+
+    @Test("a finite enum without a declared identity compares cases by formal value, including two cases with one value")
+    func finiteEnumFormalEquality() {
+        checkFormal([
+            Case(Mode.on, .alsoOn, true), Case(Mode.alsoOn, .on, true), Case(Mode.on, .off, false),
+            Case(Mode.off, .off, true), Case(Mode.count, .count, true), Case(Mode.count, .on, false),
+        ])
+        #expect(Self.formalHash(Mode.count) == Self.formalHash(2))
+    }
+
+    @Test("records of different Swift types with equal formal values hash alike, whatever their declaration order")
+    func recordsAcrossTypes() {
+        let declared = Self.signature
+        let reordered = SignatureInOtherOrder(signedWith: "prv1", data: "h1")
+        #expect(declared.tlaValue == reordered.tlaValue)
+        #expect(Self.formalHash(declared) == Self.formalHash(reordered))
+        checkElements([Case(reordered, SignatureInOtherOrder(signedWith: "prv1", data: "h1"), true),
+                       Case(reordered, SignatureInOtherOrder(signedWith: "prv2", data: "h1"), false)])
+    }
+
+    /// The words are a fixed function of the bytes, so a word the compiler emits matches the one
+    /// computed at run time. The expected values were computed independently (FNV-1a 64 then the
+    /// MurmurHash3 finalizer, in Python).
+    @Test("string and record-name words are fixed functions of UTF-8 bytes")
+    func seedlessWords() {
+        #expect(_FormalHash.stringWord("") == 0xefd0_1f60_ba99_2926)
+        #expect(_FormalHash.stringWord("a") == 0x82a2_a958_a9be_ce5b)
+        #expect(_FormalHash.stringWord("NoHashVal") == 0x1f23_fe03_6a6b_5d0e)
+        #expect(_FormalHash.stringWord("\u{e9}") == 0x9d55_ccb9_ba86_763b)
+        #expect(_FormalHash.stringWord("e\u{301}") == 0x5b2b_2844_a45b_76da)
+        #expect(_FormalHash.recordNamesWord([String]()) == 0x7bd3_144f_29c0_cc9e)
+        #expect(_FormalHash.recordNamesWord(["data", "signedWith"]) == 0x7e28_7ef8_d950_0349)
+    }
 }

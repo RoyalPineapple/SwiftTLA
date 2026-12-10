@@ -26,3 +26,39 @@ struct CoarseHolder: Hashable, Sendable, FormalCollectionElement {
     let coarse: Coarse
     let count: Int
 }
+
+/// Model values whose formal values are TLA+ constants. `shared` has the same formal value as
+/// `OtherModelValue.shared`.
+@_TLAFiniteEnum
+enum ModelValue: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    case first = "a", second = "NoHashVal", shared = "s"
+    var tlaValue: TLAValue { .constant(rawValue) }
+}
+
+@_TLAFiniteEnum
+enum OtherModelValue: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    case other = "o", shared = "s"
+    var tlaValue: TLAValue { .constant(rawValue) }
+}
+
+/// A finite enum without a declared identity whose cases `on` and `alsoOn` are one formal value,
+/// and whose `count` case is not a string.
+@_TLAFiniteEnum
+enum Mode: Int, CaseIterable, FiniteTLAValueDomain {
+    case on, alsoOn, off, count
+    var tlaValue: TLAValue {
+        switch self {
+        case .on, .alsoOn: .string("on")
+        case .off: .string("off")
+        case .count: .int(2)
+        }
+    }
+}
+
+/// The formal value of `SignedBlockAlternativesModel.Signature` from a type that declares its
+/// fields in the other order.
+@_TLARecordValue
+struct SignatureInOtherOrder: Hashable, Sendable, FormalCollectionElement {
+    let signedWith: FormalString
+    let data: FormalString
+}

@@ -9,25 +9,35 @@ private struct SeenIdentities<Identity: Hashable> {
         let id: Int
     }
 
+    /// One probe of the table: the identity's hash and either its state ID or the free slot
+    /// where the probe stopped. Inserting an absent identity places it in that slot without
+    /// probing again, unless the table has grown or the slot was taken since.
+    struct Lookup {
+        let hash: Int
+        let id: Int?
+        fileprivate let slot: Int
+        fileprivate let tableSize: Int
+    }
+
     private var entries = Array(repeating: Entry(hash: 0, id: -1), count: 16_384)
     private var pages: [[Identity]] = []
     private(set) var count = 0
 
-    func id(for identity: Identity, hash: Int) -> Int? {
+    func lookup(_ identity: Identity, hash: Int) -> Lookup {
         let mask = entries.count - 1
         var slot = hash & mask
         while true {
             let entry = entries[slot]
-            if entry.id < 0 { return nil }
+            if entry.id < 0 { return Lookup(hash: hash, id: nil, slot: slot, tableSize: entries.count) }
             if entry.hash == hash && pages[entry.id / Self.pageSize][entry.id % Self.pageSize] == identity {
-                return entry.id
+                return Lookup(hash: hash, id: entry.id, slot: slot, tableSize: entries.count)
             }
             slot = (slot + 1) & mask
         }
     }
 
-    mutating func insert(_ identity: Identity, hash: Int) -> Int {
-        if count >= entries.count - entries.count / 4 { grow() }
+    /// `lookup` must be the absent result of probing for `identity`.
+    mutating func insert(_ identity: Identity, at lookup: Lookup) -> Int {
         let id = count
         if pages.isEmpty || pages[pages.count - 1].count == Self.pageSize {
             var page: [Identity] = []
@@ -36,7 +46,14 @@ private struct SeenIdentities<Identity: Hashable> {
         }
         pages[pages.count - 1].append(identity)
         count += 1
-        place(hash: hash, id: id)
+        if count > entries.count - entries.count / 4 {
+            grow()
+            place(hash: lookup.hash, id: id)
+        } else if lookup.tableSize == entries.count && entries[lookup.slot].id < 0 {
+            entries[lookup.slot] = Entry(hash: lookup.hash, id: id)
+        } else {
+            place(hash: lookup.hash, id: id)
+        }
         return id
     }
 
@@ -375,15 +392,15 @@ public enum MachineValidator {
             return result
         }
 
-        func stateID(_ value: Identity) -> (Int, Int?) {
+        func stateID(_ value: Identity) -> SeenIdentities<Identity>.Lookup {
             let started = DispatchTime.now().uptimeNanoseconds
             let hash = value.hashValue
             let hashed = DispatchTime.now().uptimeNanoseconds
-            let result = seen.id(for: value, hash: hash)
+            let result = seen.lookup(value, hash: hash)
             let finished = DispatchTime.now().uptimeNanoseconds
             seenHashNanoseconds += hashed - started
             seenProbeNanoseconds += finished - hashed
-            return (hash, result)
+            return result
         }
 
         func checkInvariants(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?, identity: Identity? = nil) throws -> Bool {
@@ -415,15 +432,16 @@ public enum MachineValidator {
             return found
         }
 
-        func insertDiscovered(_ machine: Machine, snapshot: Machine.Snapshot, identity value: Identity, hash: Int,
-            level: Int, initial: Bool, predecessor: Int?, action: Machine.Action?) throws -> Int {
+        func insertDiscovered(_ machine: Machine, snapshot: Machine.Snapshot, identity value: Identity,
+                              lookup: SeenIdentities<Identity>.Lookup, level: Int, initial: Bool,
+                              predecessor: Int?, action: Machine.Action?) throws -> Int {
             guard control.state.discovered < maximumStates else {
                 try control.send(initial ? .initialOverBudget : .successorOverBudget)
                 throw ExplorationError.stateLimitExceeded(maximumStates)
             }
             try control.send(initial ? .admitInitial : .discoverSuccessor)
             let insertStarted = DispatchTime.now().uptimeNanoseconds
-            let id = seen.insert(value, hash: hash)
+            let id = seen.insert(value, at: lookup)
             seenInsertNanoseconds += DispatchTime.now().uptimeNanoseconds - insertStarted
             pending.append((id, machine))
             for scope in fairness.indices { fairnessEnabledness[scope].append(false) }
@@ -442,7 +460,7 @@ public enum MachineValidator {
                 let snapshot = machine.snapshot
                 let value = admitted ? try identity(machine, 1) : nil
                 let lookup = value.map(stateID)
-                if !admitted || lookup?.1 == nil {
+                if !admitted || lookup?.id == nil {
                     let reached = try checkReachability(machine, atLevel: 1, predecessor: nil, action: nil, identity: value)
                     let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil, identity: value)
                     if failed && stopOnViolation {
@@ -454,8 +472,8 @@ public enum MachineValidator {
                         return summary(.decisiveReachability)
                     }
                 }
-                if admitted, let value, let (hash, existing) = lookup, existing == nil {
-                    _ = try insertDiscovered(machine, snapshot: snapshot, identity: value, hash: hash,
+                if admitted, let value, let lookup, lookup.id == nil {
+                    _ = try insertDiscovered(machine, snapshot: snapshot, identity: value, lookup: lookup,
                         level: 1, initial: true, predecessor: nil, action: nil)
                 }
                 continue
@@ -473,9 +491,9 @@ public enum MachineValidator {
             guard try constraintHolds(machine) else { continue }
             let snapshot = machine.snapshot
             let value = try identity(machine, 1)
-            let (hash, existing) = stateID(value)
-            if existing == nil {
-                _ = try insertDiscovered(machine, snapshot: snapshot, identity: value, hash: hash,
+            let lookup = stateID(value)
+            if lookup.id == nil {
+                _ = try insertDiscovered(machine, snapshot: snapshot, identity: value, lookup: lookup,
                     level: 1, initial: true, predecessor: nil, action: nil)
             }
         }
@@ -501,12 +519,14 @@ public enum MachineValidator {
                 var processingNanoseconds: UInt64 = 0
                 var decision: MachineValidationSummary<Machine.Property>.Completion?
                 var stateEvaluationFailed = false
-                func inspect(_ action: Machine.Action, _ successor: Machine, permitted: Bool) throws -> Bool {
+                // `configurationChecked`: the caller already compared this successor's configuration.
+                func inspect(_ action: Machine.Action, _ successor: Machine, permitted: Bool,
+                             configurationChecked: Bool) throws -> Bool {
                     let processingStartedAt = DispatchTime.now().uptimeNanoseconds
                     defer {
                         processingNanoseconds += DispatchTime.now().uptimeNanoseconds - processingStartedAt
                     }
-                    guard sameConfiguration(successor) else {
+                    guard configurationChecked || sameConfiguration(successor) else {
                         throw ExplorationError.configurationMismatch
                     }
                     if fairnessFailure == nil {
@@ -541,8 +561,8 @@ public enum MachineValidator {
                     }
                     let snapshot = successor.snapshot
                     let value = try identity(successor, successorLevel)
-                    let (hash, existing) = stateID(value)
-                    if let target = existing {
+                    let lookup = stateID(value)
+                    if let target = lookup.id {
                         edgeCount += 1
                         try emitEvent(.edge(source: source, action: action, target: target))
                         return true
@@ -560,7 +580,7 @@ public enum MachineValidator {
                     if !usesView {
                         if try !constraintHolds(successor) { return true }
                     }
-                    let target = try insertDiscovered(successor, snapshot: snapshot, identity: value, hash: hash,
+                    let target = try insertDiscovered(successor, snapshot: snapshot, identity: value, lookup: lookup,
                         level: successorLevel, initial: false, predecessor: source, action: action)
                     edgeCount += 1
                     try emitEvent(.edge(source: source, action: action, target: target))
@@ -624,7 +644,9 @@ public enum MachineValidator {
                             let constraintDuration = DispatchTime.now().uptimeNanoseconds - constraintStartedAt
                             constraintNanoseconds += constraintDuration
                             processingNanoseconds += constraintDuration
-                            if try !inspect(action, successor, permitted: permitted) { break outcomeLoop }
+                            if try !inspect(action, successor, permitted: permitted, configurationChecked: true) {
+                                break outcomeLoop
+                            }
                         case .failure(let reason):
                             if try !evaluationFailure(action, reason) { break outcomeLoop }
                         }
@@ -632,8 +654,11 @@ public enum MachineValidator {
                 } else {
                     do {
                         hasSuccessor = try visitOutcomes({ action, successor in
-                            do { return try inspect(action, successor, permitted: true) }
-                            catch { throw ValidationVisitorFailure(reason: error) }
+                            do {
+                                return try inspect(action, successor, permitted: true, configurationChecked: false)
+                            } catch {
+                                throw ValidationVisitorFailure(reason: error)
+                            }
                         }, onEvaluationFailure: evaluationFailure)
                     } catch let failure as ValidationVisitorFailure {
                         throw failure.reason

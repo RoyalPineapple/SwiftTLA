@@ -35,59 +35,63 @@ public struct _NativeDictionary<KeyIdentity: _NativeSetIdentity, ValueIdentity: 
     public typealias KeySet = _NativeSet<KeyIdentity>
     public typealias Element = (key: Key, value: Value)
 
-    private typealias StoredKey = _NativeIdentityKey<KeyIdentity>
-    private var storage: [StoredKey: Value]
+    @usableFromInline typealias StoredKey = _NativeIdentityKey<KeyIdentity>
+    @usableFromInline var storage: [StoredKey: Value]
 
-    public init() { storage = [:] }
-    public init<S: Sequence>(uniqueKeysWithValues entries: S) where S.Element == (Key, Value) {
+    // `@inlinable` so a generated model's module specialises lookups and updates for its key and
+    // value types (see `_NativeSet`).
+    @inlinable public init() { storage = [:] }
+    @inlinable public init<S: Sequence>(uniqueKeysWithValues entries: S) where S.Element == (Key, Value) {
         storage = Dictionary(uniqueKeysWithValues: entries.map { (StoredKey(value: $0.0), $0.1) })
     }
-    public init(dictionaryLiteral elements: (Key, Value)...) {
+    @inlinable public init(dictionaryLiteral elements: (Key, Value)...) {
         storage = [:]
         for (key, value) in elements { updateValue(value, forKey: key) }
     }
-    public var count: Int { storage.count }
-    public var isEmpty: Bool { storage.isEmpty }
-    public var keys: _NativeSet<KeyIdentity> { _NativeSet(storage.keys.map(\.value)) }
-    public var values: [Value] { Array(storage.values) }
-    public subscript(key: Key) -> Value? {
+    @inlinable public var count: Int { storage.count }
+    @inlinable public var isEmpty: Bool { storage.isEmpty }
+    @inlinable public var keys: _NativeSet<KeyIdentity> { _NativeSet(storage.keys.map(\.value)) }
+    @inlinable public var values: [Value] { Array(storage.values) }
+    @inlinable public subscript(key: Key) -> Value? {
         get { storage[StoredKey(value: key)] }
         set { storage[StoredKey(value: key)] = newValue }
     }
-    @discardableResult
+    @inlinable @discardableResult
     public mutating func updateValue(_ value: Value, forKey key: Key) -> Value? {
         storage.updateValue(value, forKey: StoredKey(value: key))
     }
-    @discardableResult
+    @inlinable @discardableResult
     public mutating func removeValue(forKey key: Key) -> Value? {
         storage.removeValue(forKey: StoredKey(value: key))
     }
     public struct Iterator: IteratorProtocol, Sequence, Sendable {
-        private var base: Dictionary<StoredKey, Value>.Iterator
+        @usableFromInline var base: Dictionary<StoredKey, Value>.Iterator
 
-        fileprivate init(_ dictionary: _NativeDictionary) {
+        @inlinable init(_ dictionary: _NativeDictionary) {
             base = dictionary.storage.makeIterator()
         }
 
-        public mutating func next() -> _NativeDictionary.Element? {
+        @inlinable public mutating func next() -> _NativeDictionary.Element? {
             guard let entry = base.next() else { return nil }
             return (entry.key.value, entry.value)
         }
     }
 
-    public func makeIterator() -> Iterator { Iterator(self) }
+    @inlinable public func makeIterator() -> Iterator { Iterator(self) }
 
-    public static func == (lhs: Self, rhs: Self) -> Bool {
+    @inlinable public static func == (lhs: Self, rhs: Self) -> Bool {
         guard lhs.count == rhs.count else { return false }
         for (key, value) in lhs.storage {
             guard let other = rhs.storage[key], ValueIdentity.equal(value, other) else { return false }
         }
         return true
     }
-    public func hash(into hasher: inout Hasher) {
+    @inlinable public func hash(into hasher: inout Hasher) {
+        // Every `Hasher()` in a process starts in the same state, so a copy of one is a fresh hasher.
+        let fresh = Hasher()
         var unordered = 0
         for (key, value) in storage {
-            var entryHasher = Hasher()
+            var entryHasher = fresh
             KeyIdentity.hash(key.value, into: &entryHasher)
             ValueIdentity.hash(value, into: &entryHasher)
             unordered ^= entryHasher.finalize()
@@ -100,6 +104,7 @@ public struct _NativeDictionary<KeyIdentity: _NativeSetIdentity, ValueIdentity: 
 extension _NativeDictionary {
     /// The same entries under this dictionary's key identity, or nil when two
     /// source keys are one key under it.
+    @inlinable
     init?<SourceKey, SourceValue>(relabeling source: _NativeDictionary<SourceKey, SourceValue>)
     where SourceKey.IdentifiedValue == Key, SourceValue.IdentifiedValue == Value {
         self.init()
@@ -110,8 +115,8 @@ extension _NativeDictionary {
 
 extension _NativeDictionary: _NativeSetIdentity, FormalCollectionElement
 where KeyIdentity: FormalCollectionElement, ValueIdentity: FormalCollectionElement {
-    public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
-    public static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value) }
+    @inlinable public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
+    @inlinable public static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value) }
 }
 
 extension _NativeDictionary: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible
@@ -137,12 +142,13 @@ where KeyIdentity.IdentifiedValue: TLAValueType, ValueIdentity.IdentifiedValue: 
     }
 
     /// Keys are distinct under the key identity, so equal counts and matching entries are function equality.
-    public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
+    @inlinable public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
 
-    public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+    @inlinable public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+        let fresh = Hasher()
         var unordered = 0
         for (key, entry) in value.storage {
-            var entryHasher = Hasher()
+            var entryHasher = fresh
             Key._formalHash(key.value, into: &entryHasher)
             Value._formalHash(entry, into: &entryHasher)
             unordered ^= entryHasher.finalize()

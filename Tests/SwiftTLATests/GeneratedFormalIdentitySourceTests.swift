@@ -13,7 +13,9 @@ struct GeneratedFormalIdentitySourceTests {
             .filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
-    @Test("a record compares fields in declaration order and hashes them in formal name order")
+    /// The names word is the seedless word of the field names in formal name order, computed
+    /// independently (FNV-1a 64 then the MurmurHash3 finalizer, in Python).
+    @Test("a record compares fields in declaration order and hashes its names word, then fields in formal name order")
     func recordIdentity() throws {
         let members = nativeRecordValueMembers(fields: ["zeta", "alpha"], access: "package ")
         let identity = try #require(members.components(separatedBy: "static func _formalRecordFieldName").first)
@@ -22,10 +24,8 @@ struct GeneratedFormalIdentitySourceTests {
                 SwiftTLA._formalValuesEqual(lhs.`zeta`, rhs.`zeta`) && SwiftTLA._formalValuesEqual(lhs.`alpha`, rhs.`alpha`)
             }
             package static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-                SwiftTLA._FormalHash.record(fieldCount: 2, into: &hasher)
-                SwiftTLA._FormalHash.fieldName("alpha", into: &hasher)
+                SwiftTLA._FormalHash.record(namesWord: 0xd11cd6c797eb4ac2, into: &hasher)
                 SwiftTLA._combineFormalHash(value.`alpha`, into: &hasher)
-                SwiftTLA._FormalHash.fieldName("zeta", into: &hasher)
                 SwiftTLA._combineFormalHash(value.`zeta`, into: &hasher)
             }
             package static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType { _formallyEqual(lhs, rhs) }
@@ -40,7 +40,7 @@ struct GeneratedFormalIdentitySourceTests {
         let members = nativeRecordValueMembers(fields: [], access: "")
         let identity = try #require(members.components(separatedBy: "static func _formalRecordFieldName").first)
         #expect(identity.contains("-> SwiftTLA.TLAValue.BooleanLiteralType {\n    true\n}"))
-        #expect(identity.contains("SwiftTLA._FormalHash.record(fieldCount: 0, into: &hasher)\n}"))
+        #expect(identity.contains("SwiftTLA._FormalHash.record(namesWord: 0x7bd3144f29c0cc9e, into: &hasher)\n}"))
         #expect(!identity.contains("tlaValue"))
     }
 
