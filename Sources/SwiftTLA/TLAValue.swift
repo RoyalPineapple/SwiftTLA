@@ -2,7 +2,8 @@ import Foundation
 
 enum FormalStringIdentity {
     static func equal(_ lhs: String, _ rhs: String) -> Bool {
-        lhs.utf8.elementsEqual(rhs.utf8)
+        // A native string knows its UTF-8 length, so names of different lengths differ without a byte walk.
+        lhs.utf8.count == rhs.utf8.count && lhs.utf8.elementsEqual(rhs.utf8)
     }
 
     static func less(_ lhs: String, _ rhs: String) -> Bool {

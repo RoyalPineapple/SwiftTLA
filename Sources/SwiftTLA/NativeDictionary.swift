@@ -97,6 +97,17 @@ public struct _NativeDictionary<KeyIdentity: _NativeSetIdentity, ValueIdentity: 
     }
 }
 
+extension _NativeDictionary {
+    /// The same entries under this dictionary's key identity, or nil when two
+    /// source keys are one key under it.
+    init?<SourceKey, SourceValue>(relabeling source: _NativeDictionary<SourceKey, SourceValue>)
+    where SourceKey.IdentifiedValue == Key, SourceValue.IdentifiedValue == Value {
+        self.init()
+        storage.reserveCapacity(source.count)
+        for (key, value) in source where updateValue(value, forKey: key) != nil { return nil }
+    }
+}
+
 extension _NativeDictionary: _NativeSetIdentity, FormalCollectionElement
 where KeyIdentity: FormalCollectionElement, ValueIdentity: FormalCollectionElement {
     public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
