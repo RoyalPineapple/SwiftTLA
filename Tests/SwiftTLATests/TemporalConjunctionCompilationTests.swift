@@ -15,7 +15,7 @@ struct TemporalConjunctionCompilationTests {
             .all([.alwaysEventually(.equal(.variable("value"), .int(1)))])
         ]))]
         let compilation = try spec.compile()
-        let tla = try compilation.render().tlaBundle.tla
+        let tla = try compilation.productExport().tlaBundle.tla
         #expect(tla.contains("Recurring == ([]<>(value = 0) /\\ ([]<>(value = 1)))"))
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let property = try #require(program.behavior.temporalProperties.first)
@@ -33,7 +33,7 @@ struct TemporalConjunctionCompilationTests {
         var spec = canonicalTestSpec(variables: [("value", .value(.int(0)))], actions: [])
         spec.temporalProperties = [.init(name: "Empty", expr: .all([]))]
         let compilation = try spec.compile()
-        #expect(try compilation.render().tlaBundle.tla.contains("Empty == TRUE"))
+        #expect(try compilation.productExport().tlaBundle.tla.contains("Empty == TRUE"))
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "Empty", program: program))
         let generated = try emitter.propertyDeclarations(configurationParameters: "").map(\.description).joined(separator: "\n")

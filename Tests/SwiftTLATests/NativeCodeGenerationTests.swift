@@ -230,7 +230,7 @@ struct NativeCodeGenerationTests {
         #expect(access.resultType == .int)
         try access.operation.apply(to: &values, operandCount: 1)
         #expect(values == [.integer(0)])
-        let bundle = try compilation.render().tlaBundle
+        let bundle = try compilation.productExport().tlaBundle
         let typed = try program.renderModule().renderedModuleSource
         for source in [bundle.tla, typed] {
             if field == "WF_z" {
