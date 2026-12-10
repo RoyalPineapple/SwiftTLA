@@ -206,12 +206,30 @@ struct FormalIdentityAgreementTests {
         ])
     }
 
-    @Test("tuples and sequences compare positions in order")
+    @Test("tuples and sequences compare positions in order, and Swift equality of formal tuples agrees")
     func tuplesAndSequences() {
         checkElements([
             Case(Pair<Int, FormalString>(first: 1, second: "a"), Pair(first: 1, second: "a"), true),
             Case(Pair<Int, FormalString>(first: 1, second: "a"), Pair(first: 1, second: "b"), false),
         ])
+        typealias Three = Triple<Int, OneOf<Int, Int>, FormalString>
+        let triples = [
+            Case(Three(first: 1, second: .first(2), third: "a"), Three(first: 1, second: .second(2), third: "a"), true),
+            Case(Three(first: 1, second: .first(2), third: "a"), Three(first: 1, second: .first(2), third: "b"), false),
+        ]
+        checkFormal(triples)
+        typealias Five = Quintuple<Int, Bool, FormalString, FormalSet<Int>, OneOf<Int, Int>>
+        let quintuples = [
+            Case(Five(first: 1, second: true, third: "a", fourth: [1, 2], fifth: .first(3)),
+                 Five(first: 1, second: true, third: "a", fourth: [2, 1], fifth: .second(3)), true),
+            Case(Five(first: 1, second: true, third: "a", fourth: [1, 2], fifth: .first(3)),
+                 Five(first: 1, second: false, third: "a", fourth: [1, 2], fifth: .first(3)), false),
+        ]
+        checkFormal(quintuples)
+        // Swift equality of the formal tuple types is formal equality for values without a source issue.
+        for item in triples { #expect((item.lhs == item.rhs) == item.equal) }
+        for item in quintuples { #expect((item.lhs == item.rhs) == item.equal) }
+        #expect(Pair<Int, OneOf<Int, Int>>(first: 1, second: .first(2)) == Pair(first: 1, second: .second(2)))
         checkElements([Case<[Int]>([], [], true), Case<[Int]>([1, 2], [1, 2], true), Case<[Int]>([1, 2], [2, 1], false)])
         checkFormal([
             Case<[OneOf<Int, Int>]>([.first(1)], [.second(1)], true),
