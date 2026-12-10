@@ -383,6 +383,8 @@ public enum _NativeMachineOperations: Sendable {
         guard source.sourceIssue == nil else {
             throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: _NativeDictionary<SourceKey, SourceValue>.self))
         }
+        if SourceKey.self == TargetKey.self, SourceValue.self == TargetValue.self,
+           let same = source as? _NativeDictionary<TargetKey, TargetValue> { return same }
         guard let target = _NativeDictionary<TargetKey, TargetValue>(relabeling: source) else {
             throw TLAStateProjectionDiagnostic.invalidValue(
                 path: String(reflecting: _NativeDictionary<TargetKey, TargetValue>.self))
@@ -402,6 +404,7 @@ public enum _NativeMachineOperations: Sendable {
         guard source.sourceIssue == nil else {
             throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: _NativeSet<SourceMember>.self))
         }
+        if SourceMember.self == TargetMember.self, let same = source as? _NativeSet<TargetMember> { return same }
         guard let target = _NativeSet<TargetMember>(relabeling: source) else {
             throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: _NativeSet<TargetMember>.self))
         }

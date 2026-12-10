@@ -111,6 +111,20 @@ struct DirectProjectionTests {
         }
     }
 
+    @Test("same-type state collections project to the value their formal form decodes to")
+    func sameTypeCollectionsMatchTheirFormalForm() throws {
+        typealias Allocation = FormalDictionary<Packet, FormalSet<Packet>>
+        let sources: [Allocation] = [[:], [Self.readyless: []], [Self.readyless: [Self.counted, Self.ready], Self.ready: []]]
+        for source in sources {
+            let projected = try _NativeMachineOperations.checkedProjection(source) as Allocation
+            #expect(projected == Allocation(formalValue: source.tlaValue))
+        }
+        let issue: _NativeDictionary<CollidingMemberIdentity, Int> = [.init(id: 1): 1, .init(id: 2): 2]
+        #expect(throws: TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: type(of: issue)))) {
+            try _NativeMachineOperations.checkedProjection(issue) as _NativeDictionary<CollidingMemberIdentity, Int>
+        }
+    }
+
     // A member reads back from its formal value as `id: 0`. Keeping `id: 7` shows
     // that the value never passed through its untyped form.
     @Test("identity relabeling and same-type projection keep the source Swift values")
@@ -124,7 +138,11 @@ struct DirectProjectionTests {
         #expect(try formalReadBack(values, as: Values.self)[1]?.id == 0)
         #expect(try (_NativeMachineOperations.checkedProjection(values) as Values)[1]?.id == 7)
 
+        let sameType = try _NativeMachineOperations.checkedProjection(values) as _NativeDictionary<Int, CollidingMemberIdentity>
+        #expect(sameType[1]?.id == 7)
+
         let members: _NativeSet<CollidingMemberIdentity> = [member]
+        #expect(try (_NativeMachineOperations.checkedProjection(members) as _NativeSet<CollidingMemberIdentity>).map(\.id) == [7])
         typealias Members = _NativeSet<CollidingMemberRelabeledIdentity>
         #expect(try formalReadBack(members, as: Members.self).map(\.id) == [0])
         #expect(try (_NativeMachineOperations.checkedProjection(members) as Members).map(\.id) == [7])
