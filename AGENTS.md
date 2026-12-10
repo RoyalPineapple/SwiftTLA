@@ -38,6 +38,7 @@ Treat string-keyed and otherwise untyped data as a guarded boundary.
 ## Concurrency
 
 - All public SwiftTLA values and generated APIs must have compiler-checked `Sendable` conformance.
+- One exception: the effect session (`TransitionEffectSession`) is not `Sendable`, and neither is the closure it holds to receive an enum of effects. Both stay on the actor that connected the session.
 - Do not use `@unchecked Sendable` in repository-owned source or tests.
 - SwiftTLA model state is value data only. Do not add arbitrary instance storage to a model declaration.
 

@@ -85,6 +85,12 @@ struct EffectDeliveryModelTests {
 
         // No receiver, or no session: the send is refused and nothing changes.
         #expect(try replay([.refuse]).outcome == .cancelled)
+        // A session closed inside a delivery refuses a nested send; the send in flight keeps its counters and ends.
+        let closedInFlight = try replay([.begin, .issue, .issue, .commit, .deliver, .refuse])
+        #expect(closedInFlight.outcome == .cancelled)
+        #expect(closedInFlight.issued == 2)
+        #expect(closedInFlight.delivered == 1)
+        #expect(try replay([.begin, .issue, .issue, .commit, .deliver, .refuse, .deliver, .finish]).outcome == .delivered)
         let released = try replay([.begin, .commit, .finish, .release, .refuse])
         #expect(released.phase == .released && released.outcome == .cancelled)
     }
@@ -104,9 +110,8 @@ struct EffectDeliveryModelTests {
         #expect(throws: (any Error).self) { _ = try replay([.begin, .commit, .issue]) }
         // No send starts between a commit and the first delivery: no user code runs there.
         #expect(throws: (any Error).self) { _ = try replay([.begin, .issue, .commit, .begin]) }
-        // The session is not released, and refuses no send, while a send is in flight.
+        // The session is not released while a send is in flight.
         #expect(throws: (any Error).self) { _ = try replay([.begin, .release]) }
-        #expect(throws: (any Error).self) { _ = try replay([.begin, .commit, .refuse]) }
         // Nothing but a refusal follows release.
         #expect(throws: (any Error).self) { _ = try replay([.release, .begin]) }
         // The check instance bounds the requests of one step and the nesting.

@@ -261,13 +261,14 @@ extension NativeSwiftEmitter {
             // A pair connects through its own machine, which also runs the waiting deliveries.
             if !model.isPair {
                 declarations += try nativeDeclarations("""
-                @MainActor public func connect(
-                    _ makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> \(effects).Receiver
+                public func connect(
+                    _ makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> \(effects).Receiver,
+                    isolation: isolated any _Concurrency.Actor = #isolation
                 ) -> SwiftTLA.TransitionEffectSession<Self, Action, \(effects)> {
                     .connect(machine: self, performing: { machine, action in
                         try machine.send(action)
                         return try Self._effectObservations(in: machine._execution).map(\(effects).prepare)
-                    }, receiving: makeReceiver)
+                    }, receiving: makeReceiver, isolation: isolation)
                 }
                 """)
             }

@@ -13,7 +13,7 @@
 /// | Statement in `TransitionEffects.swift`                         | Action       |
 /// |----------------------------------------------------------------|--------------|
 /// | `connect`: the closure finds the session released and throws   | `release`, then `refuse` (no session is left to send them) |
-/// | `send`: `guard let receiver else { throw CancellationError() }` | `refuse`     |
+/// | `send`: `guard let receiver else { throw CancellationError() }` (never connected, or after `close()`) | `refuse`     |
 /// | `send`: entry, receiver present                                | `begin`      |
 /// | `var candidate = machine`                                      | (work of `begin`) |
 /// | `try perform(&candidate, action)` throws                       | `rejectStep` |
@@ -36,7 +36,8 @@
 ///
 /// The session cannot be released while a send is in flight: the caller holds it. A send after
 /// release finds no session, and a send that finds no receiver changes nothing, so `refuse` is
-/// one action for both.
+/// one action for both. `close()` removes the receiver and can run inside a step or a delivery, so
+/// `refuse` is possible in every phase; it leaves the counters of the send in flight as they are.
 ///
 /// A suspended send that already delivered a request was delivering; one that delivered none was
 /// in its step. `begin` keeps that true: a send cannot start between a commit and the first
@@ -246,7 +247,8 @@ enum EffectDelivery {
                             state.outerDelivered.set(state.outerDelivered.removing(at: state.outerDelivered.count))
                         }
                     }
-                    Do(Action.refuse, when: state.phase == .idle || state.phase == .released) {
+                    // A closed session refuses a send in any phase: a receiver can close it inside a delivery.
+                    Do(Action.refuse) {
                         state.outcome.set(.cancelled)
                         state.lastIssued.set(0)
                         state.lastDelivered.set(0)
@@ -289,7 +291,7 @@ enum EffectDelivery {
         public typealias Action = EffectDelivery.Action
         public typealias Configuration = EffectDelivery.Configuration
         fileprivate static var _configurationIdentity: String {
-            "0e79cc2dce2b8354186f470659e51854217227911e9e7c8c91cf05093355be48"
+            "0a7fff2f1351d2da264710e25a167d9e580ec4647b890f6d216cbe6f612bb84a"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`maximumRequests`: .init(swiftName: "maximumRequests", formalName: "maximumRequests"),
@@ -340,7 +342,7 @@ enum EffectDelivery {
             }
             public typealias Property = EffectDelivery.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "0e79cc2dce2b8354186f470659e51854217227911e9e7c8c91cf05093355be48"
+                "0a7fff2f1351d2da264710e25a167d9e580ec4647b890f6d216cbe6f612bb84a"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1532,46 +1534,12 @@ enum EffectDelivery {
                                                    _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
             // refuse
             var updates = _Updates()
-            do {
-                guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    func _predicate20() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanOr({ try _predicate18()
-                            }, { try _predicate19()
-                            })
-                    }
-                    func _predicate18() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        let _recordLeft: Phase = state.state.phase
-                        let _recordRight: Phase = Phase.`idle`
-                        let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                    return EffectDelivery.Machine._nativeValueRank3(lhs) < EffectDelivery.Machine._nativeValueRank3(rhs)
-                                }
-                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                            }())
-                    }
-                    func _predicate19() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        let _recordLeft: Phase = state.state.phase
-                        let _recordRight: Phase = Phase.`released`
-                        let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                    return EffectDelivery.Machine._nativeValueRank3(lhs) < EffectDelivery.Machine._nativeValueRank3(rhs)
-                                }
-                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                            }())
-                    }
-                    return try _predicate20()
-                }()) else {
-                return []
-            }
             let ___atomic_0_39 = Outcome.`cancelled`
             let ___atomic_1_40 = 0
             let ___atomic_2_41 = 0
             updates._value_lastDelivered_5 = ___atomic_2_41
             updates._value_lastIssued_4 = ___atomic_1_40
             updates._value_outcome_1 = ___atomic_0_39
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-                return [failure]
-            }
             try _emit(updates)
             return []
         }
@@ -1579,36 +1547,6 @@ enum EffectDelivery {
             // refuse
             func prepare(_ state: Snapshot) throws -> _Updates? {
             var updates = _Updates()
-            guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    func _predicate20() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanOr({ try _predicate18()
-                            }, { try _predicate19()
-                            })
-                    }
-                    func _predicate18() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        let _recordLeft: Phase = state.state.phase
-                        let _recordRight: Phase = Phase.`idle`
-                        let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                    return EffectDelivery.Machine._nativeValueRank3(lhs) < EffectDelivery.Machine._nativeValueRank3(rhs)
-                                }
-                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                            }())
-                    }
-                    func _predicate19() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        let _recordLeft: Phase = state.state.phase
-                        let _recordRight: Phase = Phase.`released`
-                        let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                    return EffectDelivery.Machine._nativeValueRank3(lhs) < EffectDelivery.Machine._nativeValueRank3(rhs)
-                                }
-                        return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                            }())
-                    }
-                    return try _predicate20()
-                }()) else {
-                return nil
-            }
             let ___atomic_0_39 = Outcome.`cancelled`
             let ___atomic_1_40 = 0
             let ___atomic_2_41 = 0
@@ -2076,7 +2014,14 @@ enum EffectDelivery {
             true
         }
         private static func _invariant0(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate23() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate20() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanAnd({
+                        try _predicate18()
+                    }, {
+                        try _predicate19()
+                    })
+            }
+            func _predicate18() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return try SwiftTLA._NativeMachineOperations.booleanAnd({
                         try _predicate21()
                     }, {
@@ -2084,35 +2029,28 @@ enum EffectDelivery {
                     })
             }
             func _predicate21() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                        try _predicate24()
-                    }, {
-                        try _predicate25()
-                    })
-            }
-            func _predicate24() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (state.state.issued <= configuration.`maximumRequests`)
             }
-            func _predicate25() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate22() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return ((state.state.outerIssued.count) <= configuration.`maximumNesting`)
             }
-            func _predicate22() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate19() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return ((state.state.outerIssued.count) == (state.state.outerDelivered.count))
             }
-            return try _predicate23()
+            return try _predicate20()
         }
         private static func _invariant1(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             (state.state.delivered <= state.state.issued)
         }
         private static func _invariant2(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate28() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate25() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return try SwiftTLA._NativeMachineOperations.booleanOr({
-                        try _predicate26()
+                        try _predicate23()
                     }, {
-                        try _predicate27()
+                        try _predicate24()
                     })
             }
-            func _predicate26() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate23() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 let _recordLeft: Phase = state.state.phase
                 let _recordRight: Phase = Phase.`stepping`
@@ -2122,27 +2060,27 @@ enum EffectDelivery {
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
             }
-            func _predicate27() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate24() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (state.state.delivered == 0)
             }
-            return try _predicate28()
+            return try _predicate25()
         }
         private static func _invariant3(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate31() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate28() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return try SwiftTLA._NativeMachineOperations.booleanOr({
+                        try _predicate26()
+                    }, {
+                        try _predicate27()
+                    })
+            }
+            func _predicate26() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanAnd({
                         try _predicate29()
                     }, {
                         try _predicate30()
                     })
             }
             func _predicate29() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                        try _predicate32()
-                    }, {
-                        try _predicate33()
-                    })
-            }
-            func _predicate32() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 let _recordLeft: Phase = state.state.phase
                 let _recordRight: Phase = Phase.`idle`
@@ -2152,7 +2090,7 @@ enum EffectDelivery {
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
             }
-            func _predicate33() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate30() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 let _recordLeft: Phase = state.state.phase
                 let _recordRight: Phase = Phase.`released`
@@ -2162,32 +2100,55 @@ enum EffectDelivery {
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
             }
-            func _predicate30() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate27() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return try SwiftTLA._NativeMachineOperations.booleanAnd({
+                        try _predicate31()
+                    }, {
+                        try _predicate32()
+                    })
+            }
+            func _predicate31() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanAnd({
+                        try _predicate33()
+                    }, {
                         try _predicate34()
-                    }, {
-                        try _predicate35()
                     })
             }
-            func _predicate34() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                        try _predicate36()
-                    }, {
-                        try _predicate37()
-                    })
-            }
-            func _predicate36() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate33() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (state.state.issued == 0)
             }
-            func _predicate37() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate34() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (state.state.delivered == 0)
             }
-            func _predicate35() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate32() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return ((state.state.outerIssued.count) == 0)
             }
-            return try _predicate31()
+            return try _predicate28()
         }
         private static func _invariant4(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate37() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return try SwiftTLA._NativeMachineOperations.booleanOr({
+                        try _predicate35()
+                    }, {
+                        try _predicate36()
+                    })
+            }
+            func _predicate35() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                let _recordLeft: Outcome = state.state.outcome
+                let _recordRight: Outcome = Outcome.`rejected`
+                let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return EffectDelivery.Machine._nativeValueRank4(lhs) < EffectDelivery.Machine._nativeValueRank4(rhs)
+                        }
+                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+                    }())
+            }
+            func _predicate36() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                return (state.state.lastDelivered == 0)
+            }
+            return try _predicate37()
+        }
+        private static func _invariant5(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             func _predicate40() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return try SwiftTLA._NativeMachineOperations.booleanOr({
                         try _predicate38()
@@ -2198,7 +2159,7 @@ enum EffectDelivery {
             func _predicate38() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 let _recordLeft: Outcome = state.state.outcome
-                let _recordRight: Outcome = Outcome.`rejected`
+                let _recordRight: Outcome = Outcome.`delivered`
                 let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
                             return EffectDelivery.Machine._nativeValueRank4(lhs) < EffectDelivery.Machine._nativeValueRank4(rhs)
                         }
@@ -2206,11 +2167,11 @@ enum EffectDelivery {
                     }())
             }
             func _predicate39() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (state.state.lastDelivered == 0)
+                return (state.state.lastDelivered == state.state.lastIssued)
             }
             return try _predicate40()
         }
-        private static func _invariant5(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _invariant6(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             func _predicate43() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return try SwiftTLA._NativeMachineOperations.booleanOr({
                         try _predicate41()
@@ -2221,29 +2182,6 @@ enum EffectDelivery {
             func _predicate41() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 let _recordLeft: Outcome = state.state.outcome
-                let _recordRight: Outcome = Outcome.`delivered`
-                let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return EffectDelivery.Machine._nativeValueRank4(lhs) < EffectDelivery.Machine._nativeValueRank4(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate42() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (state.state.lastDelivered == state.state.lastIssued)
-            }
-            return try _predicate43()
-        }
-        private static func _invariant6(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate46() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanOr({
-                        try _predicate44()
-                    }, {
-                        try _predicate45()
-                    })
-            }
-            func _predicate44() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Outcome = state.state.outcome
                 let _recordRight: Outcome = Outcome.`cancelled`
                 let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
                             return EffectDelivery.Machine._nativeValueRank4(lhs) < EffectDelivery.Machine._nativeValueRank4(rhs)
@@ -2251,30 +2189,30 @@ enum EffectDelivery {
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
             }
-            func _predicate45() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate42() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                        try _predicate47()
+                        try _predicate44()
                     }, {
-                        try _predicate48()
+                        try _predicate45()
                     })
             }
-            func _predicate47() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate44() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (state.state.lastIssued == 0)
             }
-            func _predicate48() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate45() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (state.state.lastDelivered == 0)
             }
-            return try _predicate46()
+            return try _predicate43()
         }
         private static func _invariant7(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate51() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate48() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return try SwiftTLA._NativeMachineOperations.booleanOr({
-                        try _predicate49()
+                        try _predicate46()
                     }, {
-                        try _predicate50()
+                        try _predicate47()
                     })
             }
-            func _predicate49() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate46() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 let _recordLeft: Outcome = state.state.outcome
                 let _recordRight: Outcome = Outcome.`none`
@@ -2284,20 +2222,20 @@ enum EffectDelivery {
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
             }
-            func _predicate50() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate47() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                        try _predicate52()
+                        try _predicate49()
                     }, {
-                        try _predicate53()
+                        try _predicate50()
                     })
             }
-            func _predicate52() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate49() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (state.state.lastIssued == 0)
             }
-            func _predicate53() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            func _predicate50() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (state.state.lastDelivered == 0)
             }
-            return try _predicate51()
+            return try _predicate48()
         }
         public static var invariantProperties: [Property] {
             [.bounded, .deliveredInIssueOrder, .nothingIsDeliveredBeforeTheCommit, .noSendInFlightOwesNothing, .rejectedStepDeliveredNothing, .returnedSendDeliveredEveryRequest, .refusedSendIssuedNothing, .nothingEndedMeansNothingRecorded]
@@ -2349,20 +2287,20 @@ enum EffectDelivery {
         }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    func _predicate56() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate53() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                                try _predicate54()
+                                try _predicate51()
                             }, {
-                                try _predicate55()
+                                try _predicate52()
                             })
                     }
-                    func _predicate54() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate51() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (configuration.`maximumRequests` > 0)
                     }
-                    func _predicate55() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate52() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (configuration.`maximumNesting` >= 0)
                     }
-                    return try _predicate56()
+                    return try _predicate53()
                 }())
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {

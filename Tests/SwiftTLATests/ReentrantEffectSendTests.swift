@@ -52,6 +52,29 @@ struct ReentrantEffectSendTests {
         #expect(try session.state().stage == 1)
     }
 
+    @Test("a session closed inside a delivery delivers the rest of that send and refuses every later send",
+          arguments: EffectReceiverForm.allCases)
+    func closeInsideADeliveryRefusesLaterSends(form: EffectReceiverForm) throws {
+        let session = try form.connect()
+        let send = session.send
+        let close = session.close
+        var nested: [Result<Void, any Error>] = []
+        session.log.onDelivery = { command in
+            guard command == .open(channel: 0) else { return }
+            close()
+            nested.append(Result { try send(.reply) })
+        }
+
+        try session.send(.begin)
+
+        // The send in flight took the receiver before the close, so its other two requests arrive.
+        #expect(session.log.commands == begun)
+        #expect(nested.count == 1)
+        #expect(throws: CancellationError.self) { try nested[0].get() }
+        #expect(throws: CancellationError.self) { try session.send(.reply) }
+        #expect(try session.state().stage == 1)
+    }
+
     // Documents a limit: the outer step copied the machine before the nested send committed.
     @Test("a step that sends before it returns replaces the nested send's commit with its own")
     func sendInsideAStepIsReplacedByTheOuterCommit() throws {
