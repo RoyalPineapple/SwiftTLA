@@ -206,7 +206,9 @@ struct PairedMachineCheckingTests {
         sendable(LendingDesk.Machine.self)
         sendable(LendingDesk.State.self)
         sendable(LendingDesk.Action.self)
-        sendable(LendingDesk.Requests.Receiver.self)
+        // The receiver of an enum of effects is a closure that stays on the session's actor, so the pair's
+        // receiver tuple is not Sendable. A protocol receiver still is.
+        sendable(LendingDesk.Borrower.State.Effects.Receiver.self)
         sendable(LendingDesk.Interleaving.self)
     }
 }

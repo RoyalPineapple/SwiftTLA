@@ -29,7 +29,7 @@ func withSerializedExternalPackageBuild<Value>(_ body: () throws -> Value) rethr
 }
 
 /// The products of the external consumer package that need the strict settings its manifest gives them.
-private let strictExternalConsumers: Set<String> = ["GeneratedTypedSurface"]
+private let strictExternalConsumers: Set<String> = ["GeneratedTypedSurface", "InvalidEffectSessionTransfer"]
 private let compilerExternalConsumers: Set<String> = ["ConfiguredPopulationConsumer"]
 
 /// Compiles one product of the external consumer package against this test run's own build of SwiftTLA.

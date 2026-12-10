@@ -91,7 +91,7 @@ The pair is a normal generated machine, so the app runs *that* machine, not two 
 `BluetoothLink.Machine.connect { … }` returns one `TransitionEffectSession`. The app sends `.central(.poweredOff)` or `.device(.connect)`.
 After each commit, the session runs the waiting delivery steps until both queues are empty. Then it calls the app's receivers for the unwired effects.
 Delivery steps are not in the public `Action`, so the app cannot send or skip one.
-Limit: main actor only. The generated `Actor` (`NativeSwiftEmitter+Actor.swift`) has no effects today, and stays as it is.
+Limit: one actor. The session stays on the actor that connects it, and both models of the pair run there. The generated `Actor` (`NativeSwiftEmitter+Actor.swift`) has no effects today, and stays as it is.
 
 ## 6. The seeded bug
 

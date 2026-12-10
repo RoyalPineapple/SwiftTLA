@@ -20,6 +20,11 @@ let package = Package(
       swiftSettings: [.enableExperimentalFeature("StrictConcurrency"), .unsafeFlags(["-warnings-as-errors"])]
     ),
     .executableTarget(
+      name: "InvalidEffectSessionTransfer",
+      dependencies: generatedMachineDependencies,
+      swiftSettings: [.enableExperimentalFeature("StrictConcurrency"), .unsafeFlags(["-warnings-as-errors"])]
+    ),
+    .executableTarget(
       name: "InvalidActionParameterAPI",
       dependencies: generatedMachineDependencies
     ),

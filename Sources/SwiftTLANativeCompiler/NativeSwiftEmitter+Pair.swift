@@ -122,7 +122,7 @@ extension NativeSwiftEmitter {
                     \(routes { member, prefix in "return \(String(reflecting: prefix)) + (try \(family(member)).describe(own))" })
                     throw SwiftTLA.TransitionEffectError.invalidRequest
                 }
-                public static func prepare(_ row: SwiftTLA.TransitionEffectObservation) throws -> @MainActor @Sendable (Receiver) -> Void {
+                public static func prepare(_ row: SwiftTLA.TransitionEffectObservation) throws -> @Sendable (Receiver) -> Void {
                     \(routes { member, _ in
                         "let request = try \(family(member)).prepare(own)\nreturn { receiver in request(receiver.\(member.role)) }"
                     })
@@ -137,8 +137,9 @@ extension NativeSwiftEmitter {
             ///
             /// One `send` commits the step, runs the waiting deliveries until both queues are empty,
             /// then hands the unwired requests of all those steps to the receivers, in order.
-            @MainActor public func connect(
-                _ makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> \(requests).Receiver
+            public func connect(
+                _ makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> \(requests).Receiver,
+                isolation: isolated any Swift.Actor = #isolation
             ) -> SwiftTLA.TransitionEffectSession<Machine, Action, \(requests)> {
                 .connect(machine: self, performing: { machine, action in
                     var next = machine
@@ -147,7 +148,7 @@ extension NativeSwiftEmitter {
                     let requests = try requested.map(\(requests).prepare)
                     machine = next
                     return requests
-                }, receiving: makeReceiver)
+                }, receiving: makeReceiver, isolation: isolation)
             }
             """
         let member = checked.lowercasedFirst
