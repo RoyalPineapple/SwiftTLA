@@ -351,15 +351,62 @@ public enum _NativeMachineOperations: Sendable {
         return try enumerate()
     }
 
+    /// Converts a value between two Swift representations of one formal type.
+    ///
+    /// A value of the target's own Swift type is returned as it is. Any other
+    /// value is read back from its formal value and must keep that value.
     public static func checkedProjection<Source: TLAValueType, Target: TLAValueType>(
         _ source: Source
     ) throws -> Target {
         guard source.sourceIssue == nil else {
             throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Source.self))
         }
+        if Source.self == Target.self, let same = source as? Target { return same }
         let formal = source.tlaValue
         guard let target = Target(formalValue: formal), target.preservesFormalValue(formal) else {
             throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Target.self))
+        }
+        return target
+    }
+
+    /// Re-labels a native dictionary whose keys and values keep their Swift types
+    /// and change only their declared identity.
+    ///
+    /// Two distinct source keys that the target key identity treats as equal
+    /// are rejected, as the formal read-back rejects them.
+    public static func checkedProjection<SourceKey, SourceValue, TargetKey, TargetValue>(
+        _ source: _NativeDictionary<SourceKey, SourceValue>
+    ) throws -> _NativeDictionary<TargetKey, TargetValue>
+    where SourceKey.IdentifiedValue == TargetKey.IdentifiedValue,
+          SourceValue.IdentifiedValue == TargetValue.IdentifiedValue,
+          SourceKey.IdentifiedValue: TLAValueType, SourceValue.IdentifiedValue: TLAValueType {
+        guard source.sourceIssue == nil else {
+            throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: _NativeDictionary<SourceKey, SourceValue>.self))
+        }
+        if SourceKey.self == TargetKey.self, SourceValue.self == TargetValue.self,
+           let same = source as? _NativeDictionary<TargetKey, TargetValue> { return same }
+        guard let target = _NativeDictionary<TargetKey, TargetValue>(relabeling: source) else {
+            throw TLAStateProjectionDiagnostic.invalidValue(
+                path: String(reflecting: _NativeDictionary<TargetKey, TargetValue>.self))
+        }
+        return target
+    }
+
+    /// Re-labels a native set whose members keep their Swift type and change only
+    /// their declared identity.
+    ///
+    /// Two distinct source members that the target identity treats as equal are
+    /// rejected, as the formal read-back rejects them.
+    public static func checkedProjection<SourceMember, TargetMember>(
+        _ source: _NativeSet<SourceMember>
+    ) throws -> _NativeSet<TargetMember>
+    where SourceMember.IdentifiedValue == TargetMember.IdentifiedValue, SourceMember.IdentifiedValue: TLAValueType {
+        guard source.sourceIssue == nil else {
+            throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: _NativeSet<SourceMember>.self))
+        }
+        if SourceMember.self == TargetMember.self, let same = source as? _NativeSet<TargetMember> { return same }
+        guard let target = _NativeSet<TargetMember>(relabeling: source) else {
+            throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: _NativeSet<TargetMember>.self))
         }
         return target
     }

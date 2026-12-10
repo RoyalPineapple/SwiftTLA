@@ -173,18 +173,19 @@ extension NativeSwiftEmitter {
                     }
                 }
                 """)
-                var values: [String] = []
-                for (offset, query) in refinement.variableMappings.enumerated() {
-                    let type = try swiftType(query.expression.resultType)
-                    let value = try expression(query.expression)
-                    values.append("let value\(offset): \(type) = \(value)")
+                // Every mapped variable reads the one snapshot `state`.
+                let (projections, values) = try projectingStateOnce { emitter in
+                    try refinement.variableMappings.enumerated().map { offset, query in
+                        let type = try emitter.swiftType(query.expression.resultType)
+                        return "let value\(offset): \(type) = \(try emitter.expression(query.expression))"
+                    }
                 }
                 let arguments = abstractModel.api.variables.enumerated().map {
                     "\($0.element.argumentLabel): value\($0.offset)"
                 }.joined(separator: ", ")
                 declarations += try fragments.declarations("""
                 private func _mapRefinement\(index)(_ state: Snapshot) throws -> \(name) {
-                    \(values.joined(separator: "\n"))
+                    \((projections + values).joined(separator: "\n"))
                     return \(name)._mapped(.init(\(arguments))\(hasConfiguration ? ", configuration: \(configuration)" : ""))
                 }
                 """)
@@ -197,14 +198,17 @@ extension NativeSwiftEmitter {
             for (index, refinement) in program.generatedRefinements.enumerated() {
                 let target = refinement.targetModelType
                 let parameters = try generatedRefinementParameters(refinement)
-                let state = try refinement.state.map { binding in
-                    try generatedRefinementArgument(binding, state: "state.")
-                }.joined(separator: ", ")
+                let (projections, arguments) = try projectingStateOnce { emitter in
+                    try refinement.state.map { binding in
+                        try emitter.generatedRefinementArgument(binding, state: "state.")
+                    }
+                }
+                let state = arguments.joined(separator: ", ")
                 let property = propertyCases[refinement.id]!
                 let mapping = "_mapRefinement\(program.refinements.count + index)"
                 declarations += try fragments.declarations("""
                 private func \(mapping)(_ state: Snapshot, configuration abstractConfiguration: \(target).Configuration) throws -> \(target) {
-                    let abstractState = \(target).RefinementState(\(state))
+                    \(projections.map { $0 + "\n" }.joined())let abstractState = \(target).RefinementState(\(state))
                     return \(parameters.isEmpty ? "try " : "")\(target)._machineForRefinement(abstractState, configuration: abstractConfiguration)
                 }
                 """)

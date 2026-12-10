@@ -107,6 +107,16 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     // shortcut: membership scans resolved values; use compiler-keyed buckets if profiling warrants them.
 }
 
+extension _NativeSet {
+    /// The same members under this set's identity, or nil when two source
+    /// members are one member under it.
+    init?<Source>(relabeling source: _NativeSet<Source>) where Source.IdentifiedValue == Element {
+        var seen = Set<_NativeIdentityKey<Identity>>(minimumCapacity: source.count)
+        for member in source where !seen.insert(_NativeIdentityKey(value: member)).inserted { return nil }
+        elements = Array(source)
+    }
+}
+
 extension _NativeSet: _NativeSetIdentity, FormalCollectionElement where Identity: FormalCollectionElement {
     public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
     public static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value) }
