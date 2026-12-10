@@ -11,6 +11,7 @@ extension CompiledProgram {
             if let name = inputs.bindings.operatorName(id) { authoredNames[id] = name }
         }
         self = try ProgramResolver(checked: checked, types: inputs.types, authoredNames: authoredNames,
+            operatorNames: inputs.bindings.operatorNames,
             nextBinder: (inputs.bindings.binders.keys.map(\.ordinal).max() ?? -1) + 1).resolve()
     }
 }
@@ -49,6 +50,13 @@ private final class ProgramResolver {
     let checked: CompiledProgram
     let types: CompiledTypeContext
     let authoredNames: [OperatorID: String]
+    /// The name of every operator of the compilation: top-level, local and imported.
+    let operatorNames: [OperatorID: String]
+    /// The local operators declared in a LET of this module's own text: in a root expression, in one of the
+    /// module's own definitions, or in another such local operator.
+    var localOperators: Set<OperatorID> = []
+    /// The operator that each resolved function is an instance of.
+    var functionOperators: [OperatorID] = []
     var projectionChecks: [ResolvedProjectionPair: Bool] = [:]
     var resolvedExpressions: [CheckedCallSite: CompiledExpression] = [:]
     var functions: [ResolvedFunction?] = []
@@ -57,9 +65,11 @@ private final class ProgramResolver {
     var nextBinder: Int
     var binderNames: [BinderID: String]
 
-    init(checked: CompiledProgram, types: CompiledTypeContext, authoredNames: [OperatorID: String], nextBinder: Int) {
+    init(checked: CompiledProgram, types: CompiledTypeContext, authoredNames: [OperatorID: String],
+         operatorNames: [OperatorID: String], nextBinder: Int) {
         self.nextBinder = nextBinder
         self.authoredNames = authoredNames
+        self.operatorNames = operatorNames
         self.checked = checked
         binderNames = checked.binderNames
         self.types = types
@@ -106,6 +116,7 @@ private final class ProgramResolver {
             projections: projections, variableTypes: checked.variableTypes,
             checkingRegisterTypes: checked.checkingRegisterTypes, bindingTypes: checked.bindingTypes, binderNames: binderNames,
             functions: resolvedFunctions, authoredFunctionNames: authoredFunctionNames(),
+            localFunctionNames: localFunctionNames(),
             authoredAlgorithm: authoredAlgorithm)
         try program.validateInitializationDependencies()
         for register in checked.layout.checkingRegisters {
@@ -137,27 +148,50 @@ private final class ProgramResolver {
         return program
     }
 
-    /// A function keeps its author's name only when the rename cannot change or break the module:
-    /// it is the single instance of a definition owned by this module, and it takes no capture or callback,
+    /// A function can carry its author's name only when the rename cannot change or break the module:
+    /// it is an instance of a definition owned by this module, and it takes no capture or callback,
     /// so its parameters are the author's. In a model with a PlusCal algorithm the name must also stay clear
     /// of the names the PlusCal translator declares. Every other function keeps its generated name.
+    /// Several instances of one definition share the entry; the export decides whether one definition
+    /// can stand for all of them (`CompiledProgram.exportedFunctions`).
     func authoredFunctionNames() -> [ResolvedFunctionID: String] {
         let translated = plusCalTranslationNames()
-        var instances: [OperatorID: Int] = [:]
-        for key in functionIDs.keys { instances[key.operation.declarationID, default: 0] += 1 }
         var names: [ResolvedFunctionID: String] = [:]
-        var owners: [String: Int] = [:]
+        var owners: [String: Set<OperatorID>] = [:]
         for (key, id) in functionIDs {
             guard case .reference(let operation, _) = key.operation,
-                  key.captures.isEmpty, key.callbacks.isEmpty, instances[operation] == 1,
+                  key.captures.isEmpty, key.callbacks.isEmpty,
                   let name = authoredNames[operation],
                   // Generated declarations and locals of the export start with an underscore.
                   isTLADeclarationName(name), !name.hasPrefix("_"),
                   translated.map({ $0.allows(name) }) ?? true else { continue }
             names[id] = name
-            owners[name, default: 0] += 1
+            owners[name, default: []].insert(operation)
         }
-        return names.filter { owners[$0.value] == 1 }
+        return names.filter { owners[$0.value]?.count == 1 }
+    }
+
+    /// The author's name of each function that is an instance of a local operator of this module's own text.
+    /// A local name is only unique in its LET, so it is offered only when every operator of the compilation
+    /// with that name is such a local operator. The function is a top-level definition in the export and
+    /// takes the values it captures as parameters after its own, so the export uses the name only where no
+    /// other declaration or bound name has it, and only if every function with the name has the same text
+    /// (`CompiledProgram.exportedFunctions`).
+    func localFunctionNames() -> [ResolvedFunctionID: String] {
+        let translated = plusCalTranslationNames()
+        var operators: [String: Set<OperatorID>] = [:]
+        for (id, name) in operatorNames { operators[name, default: []].insert(id) }
+        var names: [ResolvedFunctionID: String] = [:]
+        for (key, id) in functionIDs {
+            guard case .reference(let operation, _) = key.operation,
+                  localOperators.contains(operation), key.callbacks.isEmpty,
+                  let name = operatorNames[operation],
+                  operators[name, default: []].isSubset(of: localOperators),
+                  isTLADeclarationName(name), !name.hasPrefix("_"),
+                  translated.map({ $0.allows(name) }) ?? true else { continue }
+            names[id] = name
+        }
+        return names
     }
 
     /// The names that the PlusCal translator declares beside the model's definitions. The compiler does not
@@ -180,6 +214,13 @@ private final class ProgramResolver {
                 nextSafeAction: "Resolve every expression and callback before generating Swift.")
         }
         return value
+    }
+
+    /// Whether a LET found while resolving this function (or a root expression) is the module author's text.
+    private func declaresAuthoredLocals(_ function: ResolvedFunctionID?) -> Bool {
+        guard let function else { return true }
+        let operation = functionOperators[function.ordinal]
+        return authoredNames[operation] != nil || localOperators.contains(operation)
     }
 
     func root(_ checked: CompiledExpression) throws -> CompiledExpression {
@@ -229,6 +270,9 @@ private final class ProgramResolver {
                 }
                 resolvedExpressions[site] = .init(operation: operation, resultType: node.resultType, children: children)
                 continue
+            }
+            if case .letIn(let operators) = node.operation, declaresAuthoredLocals(function) {
+                localOperators.formUnion(operators)
             }
             for type in [node.resultType, node.computationType] where !type.resolved {
                 throw CompiledValueType.unresolvedDiagnostic(type, at: "expression.\(node.operation.diagnosticName)")
@@ -295,6 +339,7 @@ private final class ProgramResolver {
         let id = ResolvedFunctionID(ordinal: functions.count)
         functionIDs[key] = id
         functions.append(nil)
+        functionOperators.append(key.operation.declarationID)
         let parameters = try captureParameters(call)
         functionCaptures.append(parameters)
         let captures = Dictionary(uniqueKeysWithValues: parameters.map { ($0.key, $0.binder) })

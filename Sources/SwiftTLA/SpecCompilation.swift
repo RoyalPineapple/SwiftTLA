@@ -2550,7 +2550,9 @@ extension CompiledProgram {
             actions: behavior.actions, functions: functions, enums: enums, moduleNames: declarations.moduleNames,
             parameterDomains: behavior.parameterDomains, modelValueSymbols: metadata.modelValueSymbols)
         // The declarations were rendered with these names; the helpers and the algorithm must call the same ones.
-        renderer.functionNames = authoredFunctionNames
+        let exported = exportedFunctions
+        renderer.functionNames = exported.names
+        renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
         let constants = metadata.constants.sorted { $0.name < $1.name }.map {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
@@ -2577,6 +2579,12 @@ extension CompiledProgram {
     }
 
     package func renderGeneratedModelValue(_ value: CompiledStateQuery) throws -> String {
+        // A mapping is written into the module that renderModule produced, so it calls the same function names.
+        try expressionRenderer(exportedFunctions).state(value.expression)
+    }
+
+    /// A renderer for one expression of this program, without the options of a whole module.
+    private func expressionRenderer(_ exported: ExportedFunctions) -> CompiledTLARenderer {
         let moduleNames = moduleImports.names(for: moduleMetadata.imports,
             rootName: moduleName, namespace: false, configured: !formalModuleReplacements.isEmpty, reserving: [])
         var renderer = CompiledTLARenderer(moduleName: moduleNames[moduleMetadata.name]!,
@@ -2584,10 +2592,88 @@ extension CompiledProgram {
             layout: layout, bindings: .init(binders: binderNames), operators: .init(),
             actions: behavior.actions, functions: functions, enums: enums, moduleNames: moduleNames,
             parameterDomains: behavior.parameterDomains, modelValueSymbols: moduleMetadata.modelValueSymbols)
-        // A mapping is written into the module that renderModule produced, so it calls the same function names.
-        renderer.functionNames = authoredFunctionNames
+        renderer.functionNames = exported.names
+        renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
-        return try renderer.state(value.expression)
+        return renderer
+    }
+
+    /// The names that the module declares at its top level before any resolved function is named.
+    private var declaredNames: Set<String> {
+        var reserved = Set(layout.declarations.filter { $0.kind != .variable }.map(\.name))
+            .union(layout.variables.map(\.formalName)).union(layout.properties.map(\.formalName))
+        reserved.formUnion(moduleMetadata.constants.map(\.name))
+        reserved.formUnion(layout.parameters.map { $0.reference.name })
+        reserved.formUnion(layout.moduleInstances.map(\.namespace))
+        reserved.formUnion(refinements.map(\.name))
+        reserved.formUnion(generatedRefinements.map(\.name))
+        reserved.formUnion(generatedRefinements.map(\.instanceName))
+        reserved.formUnion(["Init", "Next", "Spec", "vars", "StateConstraint", "ActionConstraint", "Terminating"])
+        return reserved
+    }
+
+    /// Every name that the export declares or binds, apart from the names of resolved functions.
+    /// A local operator's name was unique only in its LET; as a top-level definition it must meet none of these.
+    /// Names that the export generates start with an underscore, which a function name never does.
+    private var occupiedNames: Set<String> {
+        let modules = moduleImports.names(for: moduleMetadata.imports, rootName: moduleName, namespace: false,
+            configured: !formalModuleReplacements.isEmpty, reserving: [])
+        return declaredNames.union(binderNames.values).union(layout.actions.map(\.renderedName))
+            .union(exportedModelValueNames).union(moduleMetadata.modelValueSymbols.values)
+            .union(behavior.fairnessProfiles.map(\.operatorName))
+            .union(moduleMetadata.symmetrySets.map { "Symm\($0.variableName)" })
+            .union(behavior.validationScenarios.compactMap(\.postconditionName))
+            .union(modules.values).union([moduleName, layout.specificationName])
+    }
+
+    /// How the export writes the resolved functions.
+    struct ExportedFunctions {
+        /// The author's name of a function. A function without an entry has a generated name.
+        var names: [ResolvedFunctionID: String] = [:]
+        /// Instances that are called under the shared name and have no definition of their own.
+        var withoutDefinition: Set<ResolvedFunctionID> = []
+    }
+
+    /// The exported name of each function, decided once for every module rendered from this program.
+    ///
+    /// Several functions with one author's name (instances of one definition, or of local operators that
+    /// have the same name) are written as one definition under that name when the text of every one is the
+    /// same. All such names are merged at once, so that functions which call each other compare equal; a name
+    /// whose functions differ is taken out and the rest is compared again. The text is rendered without the
+    /// options that differ between the root module, the PlusCal module and a refinement mapping. Those
+    /// options do not change a value, so functions that are equal here define the same operator in each of
+    /// those modules. Functions that share a name and differ in text keep a generated name each.
+    var exportedFunctions: ExportedFunctions {
+        var instances: [String: [ResolvedFunctionID]] = [:]
+        for (id, name) in authoredFunctionNames { instances[name, default: []].append(id) }
+        if !localFunctionNames.isEmpty {
+            let occupied = occupiedNames
+            for (id, name) in localFunctionNames where !occupied.contains(name) {
+                instances[name, default: []].append(id)
+            }
+        }
+        var result = ExportedFunctions()
+        for (name, ids) in instances where ids.count == 1 { result.names[ids[0]] = name }
+        var merged = instances.filter { $0.value.count > 1 }.mapValues { $0.sorted { $0.ordinal < $1.ordinal } }
+        while !merged.isEmpty {
+            var candidate = result
+            for (name, ids) in merged {
+                for id in ids { candidate.names[id] = name }
+            }
+            let renderer = expressionRenderer(candidate)
+            let differing = merged.filter { _, ids in
+                // An instance that cannot be rendered here keeps its own definition.
+                guard let texts = try? ids.map(renderer.resolvedFunctionDefinition) else { return true }
+                return Set(texts).count != 1
+            }
+            guard !differing.isEmpty else {
+                result = candidate
+                for ids in merged.values { result.withoutDefinition.formUnion(ids.dropFirst()) }
+                break
+            }
+            for name in differing.keys { merged[name] = nil }
+        }
+        return result
     }
 
     /// The functions whose exported definition reads the state variables by name, as the author wrote it.
@@ -2646,15 +2732,7 @@ extension CompiledProgram {
         var replacements = formalModuleReplacements.map { $0.configuration(moduleNames: moduleNames) }
             + moduleImports.replacements(for: metadata.imports, moduleNames: moduleNames)
         let modelValues = exportedModelValueNames
-        var reserved = Set(layout.declarations.filter { $0.kind != .variable }.map(\.name))
-            .union(layout.variables.map(\.formalName)).union(layout.properties.map(\.formalName))
-        reserved.formUnion(metadata.constants.map(\.name))
-        reserved.formUnion(layout.parameters.map { $0.reference.name })
-        reserved.formUnion(layout.moduleInstances.map(\.namespace))
-        reserved.formUnion(refinements.map(\.name))
-        reserved.formUnion(generatedRefinements.map(\.name))
-        reserved.formUnion(generatedRefinements.map(\.instanceName))
-        reserved.formUnion(["Init", "Next", "Spec", "vars", "StateConstraint", "ActionConstraint", "Terminating"])
+        var reserved = declaredNames
         for value in modelValues.subtracting(metadata.modelValueNames).sorted() where reserved.contains(value) {
             guard metadata.constants.contains(where: { $0.name == value && $0.value == .constant(value) }) else {
                 throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,
@@ -2665,7 +2743,8 @@ extension CompiledProgram {
         }
         metadata.modelValueNames = modelValues
         // Generated operators and their locals must not take a name that a resolved function now carries.
-        reserved.formUnion(authoredFunctionNames.values)
+        let exported = exportedFunctions
+        reserved.formUnion(exported.names.values)
         var renderer = CompiledTLARenderer(moduleName: renderedName,
             reservedNames: metadata.modelValueNames.union(metadata.modelValueSymbols.values).union(metadata.constants.map(\.name)),
             layout: layout, bindings: .init(binders: binderNames), operators: .init(),
@@ -2675,7 +2754,8 @@ extension CompiledProgram {
             groupTotalRecordFields: structuralPath.isEmpty && metadata.imports.isEmpty && refinements.isEmpty
                 && formalModuleReplacements.isEmpty && metadata.symmetrySets.isEmpty
                 && requiredStandardModules.union(metadata.extendsModules).isSubset(of: [.integers, .naturals, .finiteSets, .sequences]))
-        renderer.functionNames = authoredFunctionNames
+        renderer.functionNames = exported.names
+        renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
         if structuralPath.isEmpty && allowConfiguredIntegers && isEligibleForConfiguredInt64 {
             let occupied = reserved.union(binderNames.values).union(modelValues)
