@@ -94,6 +94,48 @@ struct EffectSessionOnActorTests {
         #expect(await worker.records.map(\.command) == [1, 2, 2, 3].map { .open(channel: $0) })
     }
 
+    @Test("a new session on another actor continues from a copied machine, and the old session keeps its own")
+    func copiedMachineContinuesOnAnotherActor() async throws {
+        let first = DeliveryWorker()
+        try await first.connectGeneratedMachine()
+        try await first.send(.begin)
+        let machine = try #require(await first.machine)
+
+        let second = DeliveryWorker()
+        try await second.connectGeneratedMachine(continuing: machine)
+        // `reply` is enabled only after `begin`: the new session starts from the copied state.
+        try await second.send(.reply)
+
+        // The receiver of the new session checked that it ran on the second worker.
+        #expect(await second.records == [DeliveryRecord(command: .close, stage: 2, onMainThread: false)])
+        #expect(await second.stage == 2)
+        // The old session saw none of it, and still takes its own `reply`.
+        #expect(await first.records.map(\.command) == begun)
+        #expect(await first.stage == 1)
+        try await first.send(.reply)
+        #expect(await first.records.map(\.command) == begun + [.close])
+        #expect(await second.records.count == 1)
+    }
+
+    @MainActor
+    @Test("a new session on the main actor continues from a machine copied out of another actor")
+    func copiedMachineContinuesOnTheMainActor() async throws {
+        let worker = DeliveryWorker()
+        try await worker.connectGeneratedMachine()
+        try await worker.send(.begin)
+        let machine = try #require(await worker.machine)
+
+        let log = DeliveryLog()
+        let session = machine.connect { _ in { command in log.record(command) } }
+        log.readStage = { session.machine.state.stage }
+        try session.send(.reply)
+
+        // `record` traps when it does not run on the main actor.
+        #expect(log.records == [DeliveryRecord(command: .close, stage: 2, onMainThread: true)])
+        #expect(await worker.records.map(\.command) == begun)
+        #expect(await worker.stage == 1)
+    }
+
     @Test("a session cannot leave its actor, be made without an actor, or be used as a Sendable value")
     func sessionCannotLeaveItsActor() throws {
         let build = try buildExternalConsumer("InvalidEffectSessionTransfer")
