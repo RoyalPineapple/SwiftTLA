@@ -9,7 +9,8 @@ import SwiftTLA
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
 public macro TLAModel(refinementTarget: Bool = false) = #externalMacro(module: "SwiftTLAPlugin", type: "ModelMacro")
 
-@attached(member, names: named(defaultValue), named(finiteValues), named(_formalSetIndex), named(equal), named(hash))
+@attached(member, names: named(defaultValue), named(finiteValues), named(_formalSetIndex), named(equal), named(hash),
+          named(_formalHashInputs), named(_formalHash), named(_formalEqualityClasses), named(_formallyEqual))
 @attached(extension, conformances: FiniteTLAValueDomain)
 public macro _TLAFiniteEnum() = #externalMacro(module: "SwiftTLAPlugin", type: "FiniteEnumMacro")
 

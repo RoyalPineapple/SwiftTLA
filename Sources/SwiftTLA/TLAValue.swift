@@ -1,16 +1,17 @@
 import Foundation
 
+@usableFromInline
 enum FormalStringIdentity {
-    static func equal(_ lhs: String, _ rhs: String) -> Bool {
+    @inlinable static func equal(_ lhs: String, _ rhs: String) -> Bool {
         // A native string knows its UTF-8 length, so names of different lengths differ without a byte walk.
         lhs.utf8.count == rhs.utf8.count && lhs.utf8.elementsEqual(rhs.utf8)
     }
 
-    static func less(_ lhs: String, _ rhs: String) -> Bool {
+    @inlinable static func less(_ lhs: String, _ rhs: String) -> Bool {
         lhs.utf8.lexicographicallyPrecedes(rhs.utf8)
     }
 
-    static func hash(_ value: String, into hasher: inout Hasher) {
+    @inlinable static func hash(_ value: String, into hasher: inout Hasher) {
         // Swift may hash byte-distinct canonical equivalents alike; byte equality resolves that collision.
         hasher.combine(value)
     }

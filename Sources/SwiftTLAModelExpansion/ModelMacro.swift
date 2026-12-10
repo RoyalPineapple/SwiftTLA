@@ -31,13 +31,56 @@ extension FiniteEnumExpansion {
                 $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
             } ?? []
         })
+        let functionNames = Set(enumDeclaration.memberBlock.members.compactMap {
+            $0.decl.as(FunctionDeclSyntax.self)?.name.text
+        })
+        let declaresIdentity = SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause)
+            .contains("FormalCollectionElement")
+        // Static stored properties are unavailable in generic types; the formal identity of such an
+        // enum stays the library's default.
+        let precomputes = enumDeclaration.genericParameterClause == nil && !context.lexicalContext.contains {
+            $0.asProtocol(WithGenericParametersSyntax.self)?.genericParameterClause != nil
+        }
+        let branches = cases.enumerated().map { "case .\($0.element): return \($0.offset)" }.joined(separator: "\n")
         var members: [DeclSyntax] = []
-        if SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause).contains("FormalCollectionElement") {
-            let branches = cases.enumerated().map { "case .\($0.element): return \($0.offset)" }.joined(separator: "\n")
+        if declaresIdentity || precomputes {
+            members.append("private var _formalSetIndex: Swift.Int { switch self { \(raw: branches) } }")
+        }
+        if declaresIdentity {
             members += [
-                "private var _formalSetIndex: Swift.Int { switch self { \(raw: branches) } }",
                 "public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool { lhs._formalSetIndex == rhs._formalSetIndex }",
                 "public static func hash(_ value: Self, into hasher: inout Swift.Hasher) { hasher.combine(value._formalSetIndex) }"
+            ]
+        }
+        // Each case's formal value is fixed, so its canonical hash input (and, without a declared
+        // identity, its formal equality class) is computed once from `tlaValue`, in case order.
+        let allCases = "[\(finiteValues)] as [Self]"
+        if precomputes, !functionNames.contains("_formalHash") {
+            let input = "Self._formalHashInputs[value._formalSetIndex]"
+            members += [
+                """
+                private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
+                    SwiftTLA._FormalHash.inputs(of: \(raw: allCases))
+                """,
+                """
+                public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+                    SwiftTLA._FormalHash.combine(\(raw: input), into: &hasher)
+                }
+                """
+            ]
+        }
+        if precomputes, !declaresIdentity, !functionNames.contains("_formallyEqual") {
+            let classes = "Self._formalEqualityClasses"
+            members += [
+                """
+                private static let _formalEqualityClasses: [Swift.Int] =
+                    SwiftTLA._FormalHash.equalityClasses(of: \(raw: allCases))
+                """,
+                """
+                public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+                    \(raw: classes)[lhs._formalSetIndex] == \(raw: classes)[rhs._formalSetIndex]
+                }
+                """
             ]
         }
         if !memberNames.contains("defaultValue") {

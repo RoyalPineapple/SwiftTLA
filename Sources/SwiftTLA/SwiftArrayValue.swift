@@ -4,11 +4,11 @@ extension Array: TLAValueType, TLAValueConvertible, TypedExpression, StateExprCo
     public var sourceIssue: SourceModelIssue? { lazy.compactMap(\.sourceIssue).first }
     public var tlaValue: TLAValue { .tuple(map(\.tlaValue)) }
 
-    public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
+    @inlinable public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
         lhs.elementsEqual(rhs, by: Element._formallyEqual)
     }
 
-    public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+    @inlinable public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
         _FormalHash.tuple(count: value.count, into: &hasher)
         for element in value { Element._formalHash(element, into: &hasher) }
     }
@@ -24,11 +24,11 @@ extension Array: TLAValueType, TLAValueConvertible, TypedExpression, StateExprCo
 }
 
 extension Array: _NativeSetIdentity, FormalCollectionElement where Element: FormalCollectionElement {
-    public static func equal(_ lhs: Self, _ rhs: Self) -> Bool {
+    @inlinable public static func equal(_ lhs: Self, _ rhs: Self) -> Bool {
         lhs.elementsEqual(rhs, by: Element.equal)
     }
 
-    public static func hash(_ value: Self, into hasher: inout Hasher) {
+    @inlinable public static func hash(_ value: Self, into hasher: inout Hasher) {
         hasher.combine(value.count)
         for element in value { Element.hash(element, into: &hasher) }
     }

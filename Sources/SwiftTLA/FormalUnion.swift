@@ -39,12 +39,33 @@ public enum OneOf<First: TLAValueType, Second: TLAValueType>: TLAValueType, Send
     }
 }
 
-extension OneOf: Equatable where First: Equatable, Second: Equatable {}
-extension OneOf: Hashable where First: Hashable, Second: Hashable {}
+// Written out rather than synthesized so a client module can specialise them: the same case and
+// equal payloads are equal, and the hash feeds the case, then the payload.
+extension OneOf: Equatable where First: Equatable, Second: Equatable {
+    @inlinable public static func == (lhs: Self, rhs: Self) -> Bool {
+        switch (lhs, rhs) {
+        case (.first(let left), .first(let right)): left == right
+        case (.second(let left), .second(let right)): left == right
+        default: false
+        }
+    }
+}
+extension OneOf: Hashable where First: Hashable, Second: Hashable {
+    @inlinable public func hash(into hasher: inout Hasher) {
+        switch self {
+        case .first(let payload):
+            hasher.combine(0 as UInt8)
+            hasher.combine(payload)
+        case .second(let payload):
+            hasher.combine(1 as UInt8)
+            hasher.combine(payload)
+        }
+    }
+}
 extension OneOf: FormalRecordValue where First: FormalRecordValue, Second: FormalRecordValue {}
 
 extension OneOf {
-    public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
+    @inlinable public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
         switch (lhs, rhs) {
         case (.first(let left), .first(let right)): return First._formallyEqual(left, right)
         case (.second(let left), .second(let right)): return Second._formallyEqual(left, right)
@@ -60,7 +81,7 @@ extension OneOf {
     }
 
     /// The input of the payload alone: equal formal values in different alternatives hash alike.
-    public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+    @inlinable public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
         switch value {
         case .first(let payload): First._formalHash(payload, into: &hasher)
         case .second(let payload): Second._formalHash(payload, into: &hasher)
@@ -69,8 +90,8 @@ extension OneOf {
 }
 
 extension OneOf: _NativeSetIdentity, FormalCollectionElement {
-    public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { _formallyEqual(lhs, rhs) }
-    public static func hash(_ value: Self, into hasher: inout Hasher) { _formalHash(value, into: &hasher) }
+    @inlinable public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { _formallyEqual(lhs, rhs) }
+    @inlinable public static func hash(_ value: Self, into hasher: inout Hasher) { _formalHash(value, into: &hasher) }
 }
 
 extension TypedExpression {
