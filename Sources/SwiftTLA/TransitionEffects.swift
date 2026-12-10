@@ -156,6 +156,10 @@ public final class TransitionEffectSession<Machine: Sendable, Action: Sendable, 
     public private(set) var machine: Machine
     private let perform: (inout Machine, Action) throws -> [@MainActor @Sendable (Effects.Receiver) -> Void]
     private var receiver: Effects.Receiver?
+    /// The order of a send belongs to the generated control machine: the step, its commit, each
+    /// delivery and the return, also for a send made while another is in flight. A step taken out
+    /// of order throws. The machine, the step and the requests stay here.
+    @ObservationIgnored private var control: EffectDelivery.Machine?
 
     private init(machine: Machine, performing: @escaping (inout Machine, Action) throws -> [@MainActor @Sendable (Effects.Receiver) -> Void]) {
         self.machine = machine
@@ -175,10 +179,35 @@ public final class TransitionEffectSession<Machine: Sendable, Action: Sendable, 
     }
 
     public func send(_ action: Action) throws {
-        guard let receiver else { throw CancellationError() }
+        guard let receiver else {
+            try advance(.refuse)
+            throw CancellationError()
+        }
+        try advance(.begin)
         var candidate = machine
-        let requests = try perform(&candidate, action)
+        let requests: [@MainActor @Sendable (Effects.Receiver) -> Void]
+        do {
+            requests = try perform(&candidate, action)
+        } catch {
+            try advance(.rejectStep)
+            throw error
+        }
+        for _ in requests { try advance(.issue) }
+        try advance(.commit)
         machine = candidate
-        for request in requests { request(receiver) }
+        for request in requests {
+            try advance(.deliver)
+            request(receiver)
+        }
+        try advance(.finish)
+    }
+
+    /// Sends one step to the control machine. `connect` cannot throw, so the first step makes it.
+    private func advance(_ step: EffectDelivery.Action) throws {
+        if control == nil {
+            control = try EffectDelivery.Machine.makeMachine(
+                configuration: .init(maximumRequests: .max, maximumNesting: .max))
+        }
+        try control?.send(step)
     }
 }

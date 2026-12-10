@@ -40,6 +40,15 @@ public final class MergeSession: ObservableObject {
 
     public init() {}
 
+    /// The lengths the app's Random Lists menu offers for each input. The longest is the largest machine the app builds
+    /// without typing, and `LiveConfigurationSessionTests` runs it.
+    public nonisolated static let randomListLengths = [8, 1_000, 200_000]
+
+    /// One sorted input of `count` values for the Random Lists menu. Values repeat.
+    public nonisolated static func randomList(count: Int, using generator: inout some RandomNumberGenerator) -> [Int] {
+        (0..<count).map { _ in Int.random(in: 0...(2 * count), using: &generator) }.sorted()
+    }
+
     /// The control location of the loaded machine: the one action that can run next.
     public var location: SortedMerge.Action? {
         guard let machine, let enabled = try? machine.enabledActions() else { return nil }

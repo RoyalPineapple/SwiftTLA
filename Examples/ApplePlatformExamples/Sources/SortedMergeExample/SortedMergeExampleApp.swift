@@ -25,7 +25,8 @@ private struct MergeInput {
     }
 
     static func random(count: Int) -> MergeInput {
-        let values = (0..<count).map { _ in Int.random(in: 0...(2 * count)) }.sorted()
+        var generator = SystemRandomNumberGenerator()
+        let values = MergeSession.randomList(count: count, using: &generator)
         return count <= 20
             ? MergeInput(text: values.map(String.init).joined(separator: ", "))
             : MergeInput(text: "", generated: values)
@@ -88,7 +89,7 @@ private struct MergeWindow: View {
                 .disabled(session.status != .running)
             Spacer()
             Menu("Random Lists") {
-                ForEach([8, 1_000, 200_000], id: \.self) { count in
+                ForEach(MergeSession.randomListLengths, id: \.self) { count in
                     Button("\(count) values each") {
                         left = .random(count: count)
                         right = .random(count: count)
