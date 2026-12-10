@@ -14,7 +14,7 @@ import SwiftTLAMacros
 /// | Statement in `TransitionEffects.swift`                         | Action       |
 /// |----------------------------------------------------------------|--------------|
 /// | `connect`: the closure finds the session released and throws   | `release`, then `refuse` (no session is left to send them) |
-/// | `send`: `guard let receiver else { throw CancellationError() }` | `refuse`     |
+/// | `send`: `guard let receiver else { throw CancellationError() }` (never connected, or after `close()`) | `refuse`     |
 /// | `send`: entry, receiver present                                | `begin`      |
 /// | `var candidate = machine`                                      | (work of `begin`) |
 /// | `try perform(&candidate, action)` throws                       | `rejectStep` |
@@ -37,7 +37,8 @@ import SwiftTLAMacros
 ///
 /// The session cannot be released while a send is in flight: the caller holds it. A send after
 /// release finds no session, and a send that finds no receiver changes nothing, so `refuse` is
-/// one action for both.
+/// one action for both. `close()` removes the receiver and can run inside a step or a delivery, so
+/// `refuse` is possible in every phase; it leaves the counters of the send in flight as they are.
 ///
 /// A suspended send that already delivered a request was delivering; one that delivered none was
 /// in its step. `begin` keeps that true: a send cannot start between a commit and the first
@@ -135,7 +136,8 @@ enum EffectDelivery {
                 state.outerDelivered.set(state.outerDelivered.removing(at: state.outerDelivered.count))
             }
         }
-        Do(Action.refuse, when: state.phase == .idle || state.phase == .released) {
+        // A closed session refuses a send in any phase: a receiver can close it inside a delivery.
+        Do(Action.refuse) {
             state.outcome.set(.cancelled)
             state.lastIssued.set(0)
             state.lastDelivered.set(0)
