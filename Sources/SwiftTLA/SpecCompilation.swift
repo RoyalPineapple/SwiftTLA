@@ -2544,11 +2544,13 @@ extension CompiledProgram {
         }
         var metadata = moduleMetadata
         metadata.modelValueNames = exportedModelValueNames
-        let renderer = CompiledTLARenderer(moduleName: declarations.moduleName,
+        var renderer = CompiledTLARenderer(moduleName: declarations.moduleName,
             reservedNames: metadata.modelValueNames.union(metadata.modelValueSymbols.values).union(metadata.constants.map(\.name)),
             layout: layout, bindings: .init(binders: binderNames), operators: .init(),
             actions: behavior.actions, functions: functions, enums: enums, moduleNames: declarations.moduleNames,
             parameterDomains: behavior.parameterDomains, modelValueSymbols: metadata.modelValueSymbols)
+        // The declarations were rendered with these names; the helpers and the algorithm must call the same ones.
+        renderer.functionNames = authoredFunctionNames
         let constants = metadata.constants.sorted { $0.name < $1.name }.map {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
         }
@@ -2576,11 +2578,13 @@ extension CompiledProgram {
     package func renderGeneratedModelValue(_ value: CompiledStateQuery) throws -> String {
         let moduleNames = moduleImports.names(for: moduleMetadata.imports,
             rootName: moduleName, namespace: false, configured: !formalModuleReplacements.isEmpty, reserving: [])
-        let renderer = CompiledTLARenderer(moduleName: moduleNames[moduleMetadata.name]!,
+        var renderer = CompiledTLARenderer(moduleName: moduleNames[moduleMetadata.name]!,
             reservedNames: exportedModelValueNames.union(moduleMetadata.modelValueSymbols.values).union(moduleMetadata.constants.map(\.name)),
             layout: layout, bindings: .init(binders: binderNames), operators: .init(),
             actions: behavior.actions, functions: functions, enums: enums, moduleNames: moduleNames,
             parameterDomains: behavior.parameterDomains, modelValueSymbols: moduleMetadata.modelValueSymbols)
+        // A mapping is written into the module that renderModule produced, so it calls the same function names.
+        renderer.functionNames = authoredFunctionNames
         return try renderer.state(value.expression)
     }
 
@@ -2629,6 +2633,8 @@ extension CompiledProgram {
             }
         }
         metadata.modelValueNames = modelValues
+        // Generated operators and their locals must not take a name that a resolved function now carries.
+        reserved.formUnion(authoredFunctionNames.values)
         var renderer = CompiledTLARenderer(moduleName: renderedName,
             reservedNames: metadata.modelValueNames.union(metadata.modelValueSymbols.values).union(metadata.constants.map(\.name)),
             layout: layout, bindings: .init(binders: binderNames), operators: .init(),
@@ -2638,6 +2644,7 @@ extension CompiledProgram {
             groupTotalRecordFields: structuralPath.isEmpty && metadata.imports.isEmpty && refinements.isEmpty
                 && formalModuleReplacements.isEmpty && metadata.symmetrySets.isEmpty
                 && requiredStandardModules.union(metadata.extendsModules).isSubset(of: [.integers, .naturals, .finiteSets, .sequences]))
+        renderer.functionNames = authoredFunctionNames
         if structuralPath.isEmpty && allowConfiguredIntegers && isEligibleForConfiguredInt64 {
             let occupied = reserved.union(binderNames.values).union(modelValues)
                 .union(layout.actions.map(\.renderedName)).union(moduleNames.values)

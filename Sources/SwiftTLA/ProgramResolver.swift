@@ -2,7 +2,15 @@ extension CompiledProgram {
     package init(inputs: CompiledTypeInputs) throws {
         var checker = try CompiledTypeChecker(inputs: inputs)
         let checked = try checker.checkProgram()
-        self = try ProgramResolver(checked: checked, types: inputs.types,
+        // Only this module's own definitions have a name the author wrote in this module.
+        let operators = inputs.semantics.operators
+        let owned = Array(operators.formalDefinitionIDs.prefix(inputs.moduleMetadata.formalDefinitionCount))
+            + Array(operators.recursiveFunctionIDs.prefix(inputs.moduleMetadata.recursiveFunctionCount))
+        var authoredNames: [OperatorID: String] = [:]
+        for id in owned {
+            if let name = inputs.bindings.operatorName(id) { authoredNames[id] = name }
+        }
+        self = try ProgramResolver(checked: checked, types: inputs.types, authoredNames: authoredNames,
             nextBinder: (inputs.bindings.binders.keys.map(\.ordinal).max() ?? -1) + 1).resolve()
     }
 }
@@ -29,6 +37,7 @@ private struct CheckedCallSite: Hashable {
 private final class ProgramResolver {
     let checked: CompiledProgram
     let types: CompiledTypeContext
+    let authoredNames: [OperatorID: String]
     var projectionChecks: [ResolvedProjectionPair: Bool] = [:]
     var resolvedExpressions: [CheckedCallSite: CompiledExpression] = [:]
     var functions: [ResolvedFunction?] = []
@@ -37,8 +46,9 @@ private final class ProgramResolver {
     var nextBinder: Int
     var binderNames: [BinderID: String]
 
-    init(checked: CompiledProgram, types: CompiledTypeContext, nextBinder: Int) {
+    init(checked: CompiledProgram, types: CompiledTypeContext, authoredNames: [OperatorID: String], nextBinder: Int) {
         self.nextBinder = nextBinder
+        self.authoredNames = authoredNames
         self.checked = checked
         binderNames = checked.binderNames
         self.types = types
@@ -84,7 +94,8 @@ private final class ProgramResolver {
             generatedRefinements: generatedRefinements, enums: checked.enums,
             projections: projections, variableTypes: checked.variableTypes,
             checkingRegisterTypes: checked.checkingRegisterTypes, bindingTypes: checked.bindingTypes, binderNames: binderNames,
-            functions: resolvedFunctions, authoredAlgorithm: authoredAlgorithm)
+            functions: resolvedFunctions, authoredFunctionNames: authoredFunctionNames(),
+            authoredAlgorithm: authoredAlgorithm)
         try program.validateInitializationDependencies()
         for register in checked.layout.checkingRegisters {
             try program.requireImmutableDomain(try require(behavior.checkingRegisterInitializations[register.id]),
@@ -113,6 +124,28 @@ private final class ProgramResolver {
             }
         }
         return program
+    }
+
+    /// A function keeps its author's name only when the rename cannot change or break the module:
+    /// it is the single instance of a definition owned by this module, and it takes no capture or callback,
+    /// so its parameters are the author's. Every other function keeps its generated name.
+    func authoredFunctionNames() -> [ResolvedFunctionID: String] {
+        // shortcut: the PlusCal translation declares names (ProcSet, labels) that the compiler does not reserve.
+        guard checked.authoredAlgorithm == nil else { return [:] }
+        var instances: [OperatorID: Int] = [:]
+        for key in functionIDs.keys { instances[key.operation.declarationID, default: 0] += 1 }
+        var names: [ResolvedFunctionID: String] = [:]
+        var owners: [String: Int] = [:]
+        for (key, id) in functionIDs {
+            guard case .reference(let operation, _) = key.operation,
+                  key.captures.isEmpty, key.callbacks.isEmpty, instances[operation] == 1,
+                  let name = authoredNames[operation],
+                  // Generated declarations and locals of the export start with an underscore.
+                  isTLADeclarationName(name), !name.hasPrefix("_") else { continue }
+            names[id] = name
+            owners[name, default: 0] += 1
+        }
+        return names.filter { owners[$0.value] == 1 }
     }
 
     func require<Value>(_ value: Value?) throws -> Value {
