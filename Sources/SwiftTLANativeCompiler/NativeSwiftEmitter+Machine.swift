@@ -1132,9 +1132,10 @@ extension NativeSwiftEmitter {
                 let arguments = childBindings.map(binder) + [updates, emit]
                 return "try _actionPart\(childID)(\(arguments.joined(separator: ", ")))"
             }
-            // One alternative of a disjunction or existential, as `visitAlternatives` visits it: its
-            // updates are kept until it finishes, the first model failure is kept and thrown after
-            // the last alternative, and any other error stops at once without its updates.
+            // One alternative of a disjunction or existential. Its updates are kept until it finishes,
+            // so an execution limit inside it stops the traversal before any of them is delivered.
+            // A model failure ends only this alternative: the first one is thrown after the last
+            // alternative. A consumer's error comes from `emit`, outside the `do`, and is not caught.
             func alternative(_ visit: String) -> String {
                 """
                 do {

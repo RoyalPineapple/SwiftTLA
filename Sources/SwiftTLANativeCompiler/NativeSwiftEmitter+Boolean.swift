@@ -25,8 +25,8 @@ extension NativeSwiftEmitter {
             case .and, .or:
                 let left = node.children[0]
                 let right = node.children[1]
-                // Swift's `&&` and `||` evaluate the left operand first and the right one only when it
-                // decides the result; an operand's error propagates. That is `booleanAnd` and `booleanOr`.
+                // Swift's `&&` and `||` evaluate the left operand first and the right one only when the
+                // left does not decide the result; an evaluated operand's error propagates.
                 let operation = if case .and = node.operation { "&&" } else { "||" }
                 body = "return try _predicate\(ordinal(for: left))() \(operation) _predicate\(ordinal(for: right))()"
                 pending.append(contentsOf: [right, left])
@@ -34,7 +34,7 @@ extension NativeSwiftEmitter {
                 let condition = node.children[0]
                 let yes = node.children[1]
                 let no = node.children[2]
-                // The condition first, then the selected branch only, as `booleanIf`.
+                // The condition first, then the selected branch only.
                 body = "return try _predicate\(ordinal(for: condition))() ? _predicate\(ordinal(for: yes))() : _predicate\(ordinal(for: no))()"
                 pending.append(contentsOf: [no, yes, condition])
             case .not:
