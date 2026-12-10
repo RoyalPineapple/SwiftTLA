@@ -46,14 +46,4 @@ public enum SortAlgorithm: String, CaseIterable, Identifiable, Sendable {
         case .merge: try MergeSortRun(input: input)
         }
     }
-
-    /// The properties this algorithm's model states, in words.
-    public var statedProperties: String {
-        switch self {
-        case .bubble: BubbleSort.statedProperties
-        case .insertion: InsertionSort.statedProperties
-        case .selection: SelectionSort.statedProperties
-        case .merge: MergeSort.statedProperties
-        }
-    }
 }

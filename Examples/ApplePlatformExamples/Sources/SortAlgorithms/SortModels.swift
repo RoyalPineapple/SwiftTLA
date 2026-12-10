@@ -418,29 +418,6 @@ extension MergeSort.Configuration {
     }
 }
 
-// The properties each model states, in words, for the window. The tests check them on every array of up to four
-// values taken from three values.
-
-extension BubbleSort {
-    public static let statedProperties = "Checked on small inputs: stays a rearrangement of the input · "
-        + "the settled end stays sorted · sorted at the end · finishes"
-}
-
-extension InsertionSort {
-    public static let statedProperties = "Checked on small inputs: stays a rearrangement of the input · "
-        + "the front stays sorted apart from the sliding value · sorted at the end · finishes"
-}
-
-extension SelectionSort {
-    public static let statedProperties = "Checked on small inputs: stays a rearrangement of the input · "
-        + "the settled front stays sorted · sorted at the end · finishes"
-}
-
-extension MergeSort {
-    public static let statedProperties = "Checked on small inputs: is a rearrangement of the input except while a merged run "
-        + "is copied back · the merged row stays sorted · sorted at the end · finishes"
-}
-
 /// One checked run of each sorting model for one input. A run selects every property of its model and
 /// keeps the deadlock check, so a reachable state with no step before the end fails the run.
 public enum ArraySortingChecks {

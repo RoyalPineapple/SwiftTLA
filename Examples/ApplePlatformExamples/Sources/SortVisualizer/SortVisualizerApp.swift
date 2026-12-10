@@ -120,7 +120,6 @@ private struct SortWindow: View {
                     Spacer()
                     Text("\(run.steps) machine steps").monospacedDigit().foregroundStyle(.secondary)
                 }
-                Text(run.algorithm.statedProperties).font(.caption).foregroundStyle(.secondary)
             }
 
             HStack(spacing: 12) {
