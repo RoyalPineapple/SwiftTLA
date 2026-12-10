@@ -4,6 +4,8 @@
 
 [Sorted merge](ApplePlatformExamples/README.md#merge-two-sorted-lists) runs a generated algorithm to completion on two lists a user types. The same machine is checked on every small input and can be stepped one action at a time.
 
+[Sort visualizer](ApplePlatformExamples/README.md#watch-four-sorts-run) draws bubble, insertion, selection and merge sort as moving bars. Each move is one to three steps of a machine generated from a SwiftTLA model. The models are checked on every input of up to four values; the window's larger inputs are run, not checked, and the window has no automated test.
+
 The [upstream port corpus](../Ports/) serves a different purpose. Each port preserves the published model and its action labels for comparison with pinned TLC. The [case registry](../Verification/FiniteGraph/cases.json) identifies the configurations used for comparison.
 
 ## Read a port alongside its trace

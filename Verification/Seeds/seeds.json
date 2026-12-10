@@ -138,5 +138,107 @@
     "expect_layer": "tests",
     "expect_test": "PairedMachineCheckingTests",
     "why": "A wired effect of a pair goes to the application's receiver and never reaches the other machine."
+  },
+  {
+    "id": "bluetooth-central-reset-keeps-connections",
+    "construct": "pair of example machines: coordination effect",
+    "file": "Examples/ApplePlatformExamples/Sources/Bluetooth/BluetoothLink.swift",
+    "find": "state.phase.set(Phase.resetting)\n                    effects.connectionsLost()\n",
+    "replace": "state.phase.set(Phase.resetting)\n",
+    "expect_layer": "example-tests",
+    "expect_test": "ApplePlatformExamplesTests/GeneratedAppleModelTests",
+    "why": "The central resets its radio and does not tell the device that its connections are lost. Each model alone still passes its tests; only the check of the central and a device together fails, with LiveDeviceNeedsRadio violated.",
+    "package": "Examples/ApplePlatformExamples",
+    "expect_only": "ApplePlatformExamplesTests/GeneratedAppleModelTests/testTheCentralAndADeviceTogetherKeepTheirRule"
+  },
+  {
+    "id": "emitter-argument-membership-skips-inner-field",
+    "construct": "argument check decided from the value: record of generator binders",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+ArgumentMembership.swift",
+    "find": "                statements.append(\"guard \\(membership) else { return false }\")\n",
+    "replace": "                if statements.isEmpty { statements.append(\"guard \\(membership) else { return false }\") }\n",
+    "expect_layer": "tests",
+    "expect_test": "ArgumentDomainMembershipTests",
+    "why": "send tests a record argument field by field instead of building the domain. With only the first generator's field tested, a record whose later field is outside that field's domain is accepted, for example a span whose second number is above its first."
+  },
+  {
+    "id": "dictionary-insert-keeps-present-value",
+    "construct": "dictionary key insertion",
+    "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
+    "find": "        updated.updateValue(value, forKey: key)\n        return updated",
+    "replace": "        if updated[key] == nil { updated.updateValue(value, forKey: key) }\n        return updated",
+    "expect_layer": "tests",
+    "expect_test": "DictionaryKeyInsertionAndRemovalTests",
+    "why": "updatingValue(_:forKey:) adds an absent key but does not replace the value of a present one."
+  },
+  {
+    "id": "dictionary-remove-keeps-present-key",
+    "construct": "dictionary key removal",
+    "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
+    "find": "        guard function[key] != nil else { return function }\n        var updated = function\n        updated[key] = nil",
+    "replace": "        guard function[key] == nil else { return function }\n        var updated = function\n        updated[key] = nil",
+    "expect_layer": "tests",
+    "expect_test": "DictionaryKeyInsertionAndRemovalTests",
+    "why": "removingValue(forKey:) removes nothing: a present key stays in the dictionary."
+  },
+  {
+    "id": "dictionary-in-place-insert-keeps-present-value",
+    "construct": "dictionary key insertion committed in place",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+CollectionCommit.swift",
+    "find": "mutations.append(\"\\(buffer).updateValue(\\(element), forKey: _key\\(suffix))\")",
+    "replace": "mutations.append(\"if \\(buffer)[_key\\(suffix)] == nil { \\(buffer)[_key\\(suffix)] = \\(element) }\")",
+    "expect_layer": "tests",
+    "expect_test": "DictionaryKeyInsertionAndRemovalTests",
+    "why": "send inserts an absent key in place but leaves the old value of a present one, so it disagrees with successors."
+  },
+  {
+    "id": "dictionary-in-place-remove-removes-nothing",
+    "construct": "dictionary key removal committed in place",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+CollectionCommit.swift",
+    "find": "mutations.append(\"\\(buffer).removeValue(forKey: \\(element))\")",
+    "replace": "mutations.append(\"if \\(buffer)[\\(element)] == nil { \\(buffer).removeValue(forKey: \\(element)) }\")",
+    "expect_layer": "tests",
+    "expect_test": "DictionaryKeyInsertionAndRemovalTests",
+    "why": "send removes a key in place only when it is absent, so it removes nothing and disagrees with successors."
+  },
+  {
+    "id": "dictionary-removal-keeps-the-whole-domain",
+    "construct": "dictionary key removal",
+    "file": "Sources/SwiftTLA/StateExpr.swift",
+    "find": "            .setDifference(.domain(function), .setLiteral([key])),",
+    "replace": "            .domain(function),",
+    "expect_layer": "tests",
+    "expect_test": "DictionaryKeyInsertionAndRemovalTests",
+    "why": "removingValue(forKey:) lowers to a function over the whole old domain, in the generated machine and in the TLA+ export."
+  },
+  {
+    "id": "array-element-replacement-keeps-old-value",
+    "construct": "array element replacement",
+    "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
+    "find": "        result[index - 1] = value\n        return result",
+    "replace": "        result[index - 1] = sequence[index - 1]\n        return result",
+    "expect_layer": "tests",
+    "expect_test": "InPlaceCollectionStepTests",
+    "why": "The successor list of a step that replaces one array element holds the old element. The step sent to a machine writes the new one, so the two disagree with each other and with plain Swift."
+  },
+  {
+    "id": "array-swap-in-place-copies-one-element",
+    "construct": "array element swap",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+CollectionCommit.swift",
+    "find": "mutations.append(\"\\(buffer).swapAt(_key\\(suffix) - 1, \\(element) - 1)\")",
+    "replace": "mutations.append(\"\\(buffer)[_key\\(suffix) - 1] = \\(buffer)[\\(element) - 1]\")",
+    "expect_layer": "tests",
+    "expect_test": "ArraySortingAlgorithmTests",
+    "why": "The in-place commit of a swap copies the second element over the first and keeps the second. A sort that runs to completion holds a value twice and loses another."
+  },
+  {
+    "id": "array-write-out-of-range-export-is-silent",
+    "construct": "array element write: index outside the array",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "let indices = value.operation == .tupleReplacing ? value.children[1...1] : value.children[1...2]",
+    "replace": "let indices = value.children[1..<1]",
+    "expect_layer": "tests",
+    "expect_test": "ArraySortingAlgorithmTests",
+    "why": "The exported TLA+ states no failure for a write to an index outside the array. TLC leaves the array unchanged there while the generated machine fails."
   }
 ]

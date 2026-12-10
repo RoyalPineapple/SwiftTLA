@@ -46,7 +46,7 @@ private struct CameraView: View {
         VStack(spacing: 0) {
             Group {
                 if let player = camera.media.player {
-                    VideoPlayer(player: player)
+                    MoviePlayer(player: player)
                 } else if let file = camera.media.selection, let photo = NSImage(contentsOf: file) {
                     Image(nsImage: photo).resizable().scaledToFit()
                 } else {
@@ -149,6 +149,25 @@ private struct Thumbnail: View {
                 image = NSImage(cgImage: frame.image, size: .zero)
             }
         }
+    }
+}
+
+/// Plays a recorded movie in AppKit's player view.
+///
+/// SwiftUI's `VideoPlayer` aborts in a SwiftPM executable that is not an app bundle: its generic view
+/// cannot resolve the superclass `AVPlayerView`. Wrapping `AVPlayerView` directly avoids that.
+private struct MoviePlayer: NSViewRepresentable {
+    let player: AVPlayer
+
+    func makeNSView(context: Context) -> AVPlayerView {
+        let view = AVPlayerView()
+        view.controlsStyle = .inline
+        view.player = player
+        return view
+    }
+
+    func updateNSView(_ view: AVPlayerView, context: Context) {
+        if view.player !== player { view.player = player }
     }
 }
 

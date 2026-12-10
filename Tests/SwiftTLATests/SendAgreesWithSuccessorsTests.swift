@@ -1,3 +1,4 @@
+import SortAlgorithmsExampleModel
 import SortedMergeExampleModel
 import Testing
 @testable import SwiftTLA
@@ -196,6 +197,8 @@ private struct PlainScan: Equatable {
     }
 }
 
+private let sortInputs: [[Int]] = [[], [4], [2, 1], [3, 1, 2], [2, 2, 1, 3, 1], [5, 4, 3, 2, 1, 0]]
+
 private let mergeInputs: [(left: [Int], right: [Int])] = [
     ([], []), ([1], []), ([], [2, 2]), ([1, 3, 5], [2, 4, 6]), ([1, 1, 2, 7], [1, 2, 2, 9, 9]), ([-3, 0, 0], [-3, 8])
 ]
@@ -296,6 +299,23 @@ struct SendAgreesWithSuccessorsTests {
             send: { try $0.send($1) }).walk(from: InPlaceDictionarySteps.Machine.initialMachines(), steps: 200))
         add(try stepping(InPlacePairedSteps.Action.allCases, successors: { try $0.successors(for: $1) },
             send: { try $0.send($1) }).walk(from: InPlacePairedSteps.Machine.initialMachines(), steps: 200))
+        // Element writes whose index leaves the array on both sides.
+        add(try stepping(InPlaceArraySteps.Action.allCases, successors: { try $0.successors(for: $1) },
+            send: { try $0.send($1) }).walk(from: InPlaceArraySteps.Machine.initialMachines(), steps: 200))
+        for input in sortInputs {
+            add(try stepping(BubbleSort.Action.allCases, successors: { try $0.successors(for: $1) },
+                send: { try $0.send($1) })
+                .walk(from: BubbleSort.Machine.initialMachines(configuration: .init(input: input)), steps: 80))
+            add(try stepping(InsertionSort.Action.allCases, successors: { try $0.successors(for: $1) },
+                send: { try $0.send($1) })
+                .walk(from: InsertionSort.Machine.initialMachines(configuration: .init(input: input)), steps: 80))
+            add(try stepping(SelectionSort.Action.allCases, successors: { try $0.successors(for: $1) },
+                send: { try $0.send($1) })
+                .walk(from: SelectionSort.Machine.initialMachines(configuration: .init(input: input)), steps: 80))
+            add(try stepping(MergeSort.Action.allCases, successors: { try $0.successors(for: $1) },
+                send: { try $0.send($1) })
+                .walk(from: MergeSort.Machine.initialMachines(configuration: .init(input: input)), steps: 120))
+        }
         // Payloads inside and outside each action's domain.
         var payloads: [InPlacePayloadSteps.Action] = []
         for value in -1...4 { payloads += [.put(value: value), .take(value: value), .putSum(value: value)] }
@@ -327,6 +347,20 @@ struct SendAgreesWithSuccessorsTests {
             for start in try SortedMerge.Machine.initialMachines(configuration: .init(left: left, right: right)) {
                 try merge.check(start)
             }
+        }
+        let bubble = Running<BubbleSort.Machine>(isTerminating: { $0 == .Terminating },
+            run: { try $0.runToCompletion(maximumSteps: $1) })
+        let insertion = Running<InsertionSort.Machine>(isTerminating: { $0 == .Terminating },
+            run: { try $0.runToCompletion(maximumSteps: $1) })
+        let selection = Running<SelectionSort.Machine>(isTerminating: { $0 == .Terminating },
+            run: { try $0.runToCompletion(maximumSteps: $1) })
+        let mergeSort = Running<MergeSort.Machine>(isTerminating: { $0 == .Terminating },
+            run: { try $0.runToCompletion(maximumSteps: $1) })
+        for input in sortInputs {
+            for start in try BubbleSort.Machine.initialMachines(configuration: .init(input: input)) { try bubble.check(start) }
+            for start in try InsertionSort.Machine.initialMachines(configuration: .init(input: input)) { try insertion.check(start) }
+            for start in try SelectionSort.Machine.initialMachines(configuration: .init(input: input)) { try selection.check(start) }
+            for start in try MergeSort.Machine.initialMachines(configuration: .init(input: input)) { try mergeSort.check(start) }
         }
         let doubling = Running<SequentialDoubling.Machine>(isTerminating: { $0 == .Terminating },
             run: { try $0.runToCompletion(maximumSteps: $1) })

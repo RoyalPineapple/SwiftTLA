@@ -252,6 +252,9 @@ public struct CompiledModel: Sendable {
 
     package var program: CompiledProgram { compilation.program }
 
+    /// How the generated machine runs each action, with the argument checks that build a whole domain.
+    package var executionReport: MachineExecutionReport { SwiftNativeCompiler.executionReport(for: compilation) }
+
     public init<D: DeclGroupSyntax & NamedDeclSyntax>(declaration: D, fileName: String = "<source>", modules: [String: TLASpec] = [:]) throws {
         if TLASpecVerifier.storedInstanceBinding(in: declaration) != nil {
             throw CompiledValueType.diagnostic(declaration.name.text, TLASpecVerifier.storedInstanceMessage)

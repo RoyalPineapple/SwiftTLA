@@ -399,6 +399,8 @@ func stateKey(_ expression: StateExpr, environment: [String: String], next: inou
             case .tupleConcatenate(let lhs, let rhs): schedule("tupleConcat", [lhs, rhs], environment: environment)
             case .tupleRemoving(let tuple, let index): schedule("tupleRemove", [tuple, index], environment: environment)
             case .tuplePrefix(let tuple, let length): schedule("tuplePrefix", [tuple, length], environment: environment)
+            case .tupleReplacing(let tuple, let index, let value): schedule("tupleReplace", [tuple, index, value], environment: environment)
+            case .tupleSwapping(let tuple, let first, let second): schedule("tupleSwap", [tuple, first, second], environment: environment)
             case .sequenceSelect(let sequence, let binder, let predicate):
                 tasks.append(.bind(.sequenceSelect, variable: binder, body: predicate, environment: environment))
                 tasks.append(.expression(sequence, environment: environment))

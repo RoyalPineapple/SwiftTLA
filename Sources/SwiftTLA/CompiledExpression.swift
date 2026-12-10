@@ -57,6 +57,8 @@ package enum CompiledOperation: Hashable, Sendable {
     case tupleConcatenate
     case tupleRemoving
     case tuplePrefix
+    case tupleReplacing
+    case tupleSwapping
     case sequenceSelect(BinderID)
     case recordLiteral([String])
     case recordAccess(String)

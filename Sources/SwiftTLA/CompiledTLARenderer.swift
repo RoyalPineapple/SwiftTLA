@@ -1538,6 +1538,22 @@ struct CompiledTLARenderer {
                 return preceding + [.sequenceIndexOutOfBounds(
                     guard_: defined,
                     operands: "<<\(index), Len(\(sequence))>>")]
+            case .tupleReplacing, .tupleSwapping:
+                guard value.children.count == 3 else { return nil }
+                var preceding: [OrderedEvaluationSite] = []
+                for child in value.children {
+                    guard let sites = try collect(child) else { return nil }
+                    preceding += sites
+                }
+                let sequence = try state(value.children[0], stateNames: stateNames)
+                // A replacement checks its one index. A swap checks the first index, then the second.
+                let indices = value.operation == .tupleReplacing ? value.children[1...1] : value.children[1...2]
+                return try preceding + indices.map { child in
+                    let index = try state(child, stateNames: stateNames)
+                    return .sequenceIndexOutOfBounds(
+                        guard_: "(\(index) \\in DOMAIN (\(sequence)))",
+                        operands: "<<\(index), Len(\(sequence))>>")
+                }
             case .tupleHead, .tupleTail:
                 guard value.children.count == 1,
                       let preceding = try collect(value.children[0]) else { return nil }
@@ -2367,6 +2383,8 @@ struct CompiledTLARenderer {
                         .text("} IN (CHOOSE \(member) \\in \(candidates) : (\\A \(other) \\in \(candidates) : \(least))))")])
                 case .add, .subtract, .multiply, .modulo, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .and, .or, .in, .subset, .union, .intersection, .setDifference, .tupleDynamicAccess, .tupleAppend, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .sequenceSelect, .functionApply, .functionSet, .randomSubset, .randomElement, .setSum, .integerRange, .negate, .not, .printT, .printReturning, .cardinality, .powerSet, .sequenceSet, .tupleLength, .tupleHead, .tupleTail, .domain, .sequenceFromSet, .sequenceFromFunction, .ifThenElse, .setFilter, .tupleLiteral, .tupleAccess, .recordLiteral, .recordAccess, .functionLiteral, .except, .caseExpr, .forAll, .exists, .choose, .letValue:
                     try schedule(expression.operation, expression.children)
+                case .tupleReplacing, .tupleSwapping:
+                    try schedule(expression.operation, expression.children)
 
                 }
             }
@@ -2694,6 +2712,13 @@ extension CompiledOperation {
                 .text(" + 1), Len("), .operand(0), .text(")))")]
         case .tuplePrefix:
             parts = [.text("SubSeq("), .operand(0), .text(", 1, "), .operand(1), .text(")")]
+        case .tupleReplacing:
+            parts = [.text("["), .operand(0), .text(" EXCEPT !["), .operand(1), .text("] = "), .operand(2), .text("]")]
+        case .tupleSwapping:
+            // Both new values read the original sequence, so one EXCEPT exchanges the two elements.
+            parts = [.text("["), .operand(0), .text(" EXCEPT !["), .operand(1), .text("] = "), .operand(0),
+                .text("["), .operand(2), .text("], !["), .operand(2), .text("] = "), .operand(0),
+                .text("["), .operand(1), .text("]]")]
         case .sequenceSelect(let binder):
             parts = [.text("SelectSeq("), .operand(0), .text(", LAMBDA \(try binderName(binder)): "),
                 .operand(1), .text(")")]
