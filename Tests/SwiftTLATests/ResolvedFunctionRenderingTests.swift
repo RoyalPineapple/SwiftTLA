@@ -85,7 +85,7 @@ struct ResolvedFunctionRenderingTests {
         ])
         #expect(try renderer.action(#require(program.behavior.actions.first).body) == "count' = __ResolvedCalls_resolvedFunction0(count)")
         let module = try program.renderModule()
-        // UNCONFIRMED: the module export names the only instance of the module's own definition after the author.
+        // The module export names the only instance of the module's own definition after the author.
         #expect(module.renderedModuleSource.contains("advance == count' = Increment(count)"))
         #expect(module.renderedModuleSource.contains("Increment(\(parameter)) == (\(parameter) + 1)"))
         #expect(!module.renderedModuleSource.contains("__ResolvedCalls_resolvedFunction"))

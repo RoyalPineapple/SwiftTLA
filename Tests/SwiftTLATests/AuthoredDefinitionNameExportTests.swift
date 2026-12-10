@@ -4,7 +4,7 @@ import Testing
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
-/// Every expected value in this suite was derived by reading the compiler, not by running it: UNCONFIRMED.
+/// The expected text in this suite is written by hand from the models declared here.
 struct AuthoredDefinitionNameExportTests {
     private func incrementProgram() throws -> CompiledProgram {
         let increment = FormalOperatorDefinition(name: "Increment", parameters: [.value("input", typeName: "Int")],
@@ -19,15 +19,12 @@ struct AuthoredDefinitionNameExportTests {
     @Test("a module's own definition with one resolved instance is exported under the author's name")
     func exportsAuthoredDefinitionName() throws {
         let program = try incrementProgram()
-        // UNCONFIRMED
         #expect(program.functions.count == 1)
-        // UNCONFIRMED
         #expect(program.authoredFunctionNames == [ResolvedFunctionID(ordinal: 0): "Increment"])
         let function = try #require(program.functions.first)
         let binder = try #require(function.parameters.first?.binder)
         let parameter = try #require(program.binderNames[binder])
         let source = try program.renderModule().renderedModuleSource
-        // UNCONFIRMED: the three lines below are the generated-name lines with the name replaced.
         #expect(source.contains("RECURSIVE Increment(_)"))
         #expect(source.contains("Increment(\(parameter)) == (\(parameter) + 1)"))
         #expect(source.contains("advance == count' = Increment(count)"))
@@ -37,7 +34,7 @@ struct AuthoredDefinitionNameExportTests {
     @Test("naming a definition leaves the checked names of the export unchanged")
     func keepsCheckedNames() throws {
         let module = try incrementProgram().renderModule()
-        // UNCONFIRMED: hand-written from the specification above, which declares one action and no property.
+        // The specification above declares one action and no property.
         #expect(module.renderedActions == [RenderedAction(sourceName: "advance", arguments: [], renderedName: "advance")])
         #expect(module.symbolicActions.isEmpty)
         #expect(module.configuration.invariants.isEmpty)
@@ -64,7 +61,7 @@ struct AuthoredDefinitionNameExportTests {
                     domainGuard: .init(operation: .lessThan, resultType: .bool, children: [countRead, limitRead]))
             ])
         renderer.functionNames = [.init(ordinal: 0): "Total"]
-        // UNCONFIRMED: the definition and every call of function 0 use the authored name; function 1 does not.
+        // The definition and every call of function 0 use the authored name; function 1 does not.
         #expect(try renderer.resolvedFunctionDefinitions() == [
             "RECURSIVE Total(_, _), __Mixed_resolvedFunction1(_, _)",
             "Total(__Mixed_state0, __Mixed_state1) == __Mixed_resolvedFunction1(__Mixed_state0, __Mixed_state1)",
