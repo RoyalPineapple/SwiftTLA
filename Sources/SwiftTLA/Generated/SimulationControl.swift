@@ -14,6 +14,37 @@
 enum SimulationControl {
     enum Phase: String, CaseIterable, Sendable { case admitting, ready, walking, finishing, reporting, done 
 
+        private var _formalSetIndex: Swift.Int {
+            switch self {
+            case .admitting:
+                return 0
+            case .ready:
+                return 1
+            case .walking:
+                return 2
+            case .finishing:
+                return 3
+            case .reporting:
+                return 4
+            case .done:
+                return 5
+            }
+        }
+
+        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
+            SwiftTLA._FormalHash.inputs(of: [.admitting, .ready, .walking, .finishing, .reporting, .done] as [Self])
+
+        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
+        }
+
+        private static let _formalEqualityClasses: [Swift.Int] =
+            SwiftTLA._FormalHash.equalityClasses(of: [.admitting, .ready, .walking, .finishing, .reporting, .done] as [Self])
+
+        public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+            Self._formalEqualityClasses[lhs._formalSetIndex] == Self._formalEqualityClasses[rhs._formalSetIndex]
+        }
+
         public static var defaultValue: Self {
             .admitting
         }
@@ -23,6 +54,33 @@ enum SimulationControl {
         }
 }
     enum Outcome: String, CaseIterable, Sendable { case running, returned, failed, noInitialStates 
+
+        private var _formalSetIndex: Swift.Int {
+            switch self {
+            case .running:
+                return 0
+            case .returned:
+                return 1
+            case .failed:
+                return 2
+            case .noInitialStates:
+                return 3
+            }
+        }
+
+        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
+            SwiftTLA._FormalHash.inputs(of: [.running, .returned, .failed, .noInitialStates] as [Self])
+
+        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
+        }
+
+        private static let _formalEqualityClasses: [Swift.Int] =
+            SwiftTLA._FormalHash.equalityClasses(of: [.running, .returned, .failed, .noInitialStates] as [Self])
+
+        public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+            Self._formalEqualityClasses[lhs._formalSetIndex] == Self._formalEqualityClasses[rhs._formalSetIndex]
+        }
 
         public static var defaultValue: Self {
             .running
@@ -35,6 +93,37 @@ enum SimulationControl {
     /// What the trace in hand ends with. A returned run returns the last one.
     enum TraceResult: String, CaseIterable, Sendable {
         case none, maximumDepth, deadEnd, violation, deadlock, temporalViolation
+
+        private var _formalSetIndex: Swift.Int {
+            switch self {
+            case .none:
+                return 0
+            case .maximumDepth:
+                return 1
+            case .deadEnd:
+                return 2
+            case .violation:
+                return 3
+            case .deadlock:
+                return 4
+            case .temporalViolation:
+                return 5
+            }
+        }
+
+        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
+            SwiftTLA._FormalHash.inputs(of: [.none, .maximumDepth, .deadEnd, .violation, .deadlock, .temporalViolation] as [Self])
+
+        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
+        }
+
+        private static let _formalEqualityClasses: [Swift.Int] =
+            SwiftTLA._FormalHash.equalityClasses(of: [.none, .maximumDepth, .deadEnd, .violation, .deadlock, .temporalViolation] as [Self])
+
+        public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+            Self._formalEqualityClasses[lhs._formalSetIndex] == Self._formalEqualityClasses[rhs._formalSetIndex]
+        }
 
         public static var defaultValue: Self {
             .none

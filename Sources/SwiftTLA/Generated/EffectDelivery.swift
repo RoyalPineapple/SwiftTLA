@@ -46,6 +46,33 @@ enum EffectDelivery {
     /// The phase of the innermost send in flight.
     enum Phase: String, CaseIterable, Sendable { case idle, stepping, delivering, released 
 
+        private var _formalSetIndex: Swift.Int {
+            switch self {
+            case .idle:
+                return 0
+            case .stepping:
+                return 1
+            case .delivering:
+                return 2
+            case .released:
+                return 3
+            }
+        }
+
+        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
+            SwiftTLA._FormalHash.inputs(of: [.idle, .stepping, .delivering, .released] as [Self])
+
+        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
+        }
+
+        private static let _formalEqualityClasses: [Swift.Int] =
+            SwiftTLA._FormalHash.equalityClasses(of: [.idle, .stepping, .delivering, .released] as [Self])
+
+        public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+            Self._formalEqualityClasses[lhs._formalSetIndex] == Self._formalEqualityClasses[rhs._formalSetIndex]
+        }
+
         public static var defaultValue: Self {
             .idle
         }
@@ -56,6 +83,33 @@ enum EffectDelivery {
 }
     /// How the send that ended last ended.
     enum Outcome: String, CaseIterable, Sendable { case none, delivered, rejected, cancelled 
+
+        private var _formalSetIndex: Swift.Int {
+            switch self {
+            case .none:
+                return 0
+            case .delivered:
+                return 1
+            case .rejected:
+                return 2
+            case .cancelled:
+                return 3
+            }
+        }
+
+        private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
+            SwiftTLA._FormalHash.inputs(of: [.none, .delivered, .rejected, .cancelled] as [Self])
+
+        public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
+            SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
+        }
+
+        private static let _formalEqualityClasses: [Swift.Int] =
+            SwiftTLA._FormalHash.equalityClasses(of: [.none, .delivered, .rejected, .cancelled] as [Self])
+
+        public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+            Self._formalEqualityClasses[lhs._formalSetIndex] == Self._formalEqualityClasses[rhs._formalSetIndex]
+        }
 
         public static var defaultValue: Self {
             .none
