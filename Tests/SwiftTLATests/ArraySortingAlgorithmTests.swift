@@ -1,21 +1,10 @@
+import SortAlgorithmsExampleModel
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLANativeCompiler
 
-private let fixtures = "ArraySortingAlgorithmFixtures.swift"
-
-/// SplitMix64. One seed gives the same inputs on every platform and in every run.
-private struct SeededGenerator: RandomNumberGenerator {
-    var state: UInt64
-
-    mutating func next() -> UInt64 {
-        state &+= 0x9E37_79B9_7F4A_7C15
-        var mixed = state
-        mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
-        mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
-        return mixed ^ (mixed >> 31)
-    }
-}
+/// The source of the four models: the sort visualizer example, which the root package also builds.
+private let fixtures = "../../Examples/ApplePlatformExamples/Sources/SortAlgorithms/SortModels.swift"
 
 /// Every array over `values` with at most `maximumCount` elements.
 private func arrays(over values: ClosedRange<Int>, maximumCount: Int) -> [[Int]] {

@@ -1,3 +1,4 @@
+import SortAlgorithmsExampleModel
 import SortedMergeExampleModel
 import Testing
 @testable import SwiftTLA
