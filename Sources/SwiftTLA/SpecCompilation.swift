@@ -2554,6 +2554,7 @@ extension CompiledProgram {
         renderer.functionNames = exported.names
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
+        renderer.localDefinitions = localDefinitionPlacement(exported)
         let constants = metadata.constants.sorted { $0.name < $1.name }.map {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
         }
@@ -2757,6 +2758,7 @@ extension CompiledProgram {
         renderer.functionNames = exported.names
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
+        renderer.localDefinitions = localDefinitionPlacement(exported)
         if structuralPath.isEmpty && allowConfiguredIntegers && isEligibleForConfiguredInt64 {
             let occupied = reserved.union(binderNames.values).union(modelValues)
                 .union(layout.actions.map(\.renderedName)).union(moduleNames.values)

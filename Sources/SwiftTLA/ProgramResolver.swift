@@ -55,6 +55,8 @@ private final class ProgramResolver {
     /// The local operators declared in a LET of this module's own text: in a root expression, in one of the
     /// module's own definitions, or in another such local operator.
     var localOperators: Set<OperatorID> = []
+    /// For each such local operator, the functions whose own definition text declares it in a LET.
+    var letDeclaringFunctions: [OperatorID: Set<ResolvedFunctionID>] = [:]
     /// The operator that each resolved function is an instance of.
     var functionOperators: [OperatorID] = []
     var projectionChecks: [ResolvedProjectionPair: Bool] = [:]
@@ -116,7 +118,7 @@ private final class ProgramResolver {
             projections: projections, variableTypes: checked.variableTypes,
             checkingRegisterTypes: checked.checkingRegisterTypes, bindingTypes: checked.bindingTypes, binderNames: binderNames,
             functions: resolvedFunctions, authoredFunctionNames: authoredFunctionNames(),
-            localFunctionNames: localFunctionNames(),
+            localFunctionNames: localFunctionNames(), localFunctionScopes: localFunctionScopes(),
             authoredAlgorithm: authoredAlgorithm)
         try program.validateInitializationDependencies()
         for register in checked.layout.checkingRegisters {
@@ -192,6 +194,16 @@ private final class ProgramResolver {
             names[id] = name
         }
         return names
+    }
+
+    /// Where each function with a local name was declared, and how many of its parameters are captured values.
+    func localFunctionScopes() -> [ResolvedFunctionID: LocalFunctionScope] {
+        var scopes: [ResolvedFunctionID: LocalFunctionScope] = [:]
+        for id in localFunctionNames().keys {
+            scopes[id] = .init(declaringFunctions: letDeclaringFunctions[functionOperators[id.ordinal]] ?? [],
+                capturedParameterCount: functionCaptures[id.ordinal].count)
+        }
+        return scopes
     }
 
     /// The names that the PlusCal translator declares beside the model's definitions. The compiler does not
@@ -273,6 +285,9 @@ private final class ProgramResolver {
             }
             if case .letIn(let operators) = node.operation, declaresAuthoredLocals(function) {
                 localOperators.formUnion(operators)
+                if let function {
+                    for operation in operators { letDeclaringFunctions[operation, default: []].insert(function) }
+                }
             }
             for type in [node.resultType, node.computationType] where !type.resolved {
                 throw CompiledValueType.unresolvedDiagnostic(type, at: "expression.\(node.operation.diagnosticName)")
