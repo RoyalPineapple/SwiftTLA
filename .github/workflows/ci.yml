@@ -321,10 +321,10 @@ jobs:
   apple-client:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 90
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v5
         with:
@@ -337,10 +337,10 @@ jobs:
 
   apple-platform-examples:
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
