@@ -30,6 +30,7 @@ struct GeneratedFormalIdentitySourceTests {
             }
             package static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType { _formallyEqual(lhs, rhs) }
             package static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) { _formalHash(value, into: &hasher) }
+            package static var _formalKind: SwiftTLA._FormalKind { .record(namesWord: 0xd11cd6c797eb4ac2) }
             package
             """))
         #expect(!identity.contains("tlaValue"))

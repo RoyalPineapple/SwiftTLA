@@ -23,6 +23,7 @@ public struct _NativeString: FormalCollectionElement, Hashable, Sendable, Compar
     }
     public static var defaultValue: Self { Self(formalString: "") }
     public static var formalValueShape: FormalValueShape { .string }
+    @inlinable public static var _formalKind: _FormalKind { .string }
     public var tlaValue: TLAValue { .string(value) }
     @inlinable public var formalString: String { value }
     public var description: String { value }

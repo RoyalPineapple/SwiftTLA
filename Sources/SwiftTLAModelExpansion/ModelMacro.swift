@@ -83,6 +83,9 @@ extension FiniteEnumExpansion {
                 """
             ]
         }
+        if !memberNames.contains("_formalKind"), let kind = finiteEnumFormalKind(enumDeclaration) {
+            members.append("public static var _formalKind: SwiftTLA._FormalKind { \(raw: kind) }")
+        }
         if !memberNames.contains("defaultValue") {
             members.append("public static var defaultValue: Self { .\(raw: firstCase) }")
         }
@@ -104,6 +107,24 @@ extension FiniteEnumExpansion {
         ) else { return [] }
         return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.FiniteTLAValueDomain {}")]
     }
+}
+
+/// The kind of a finite enum's formal values, read from its declaration as the model compiler
+/// reads it: `.constant`, `.string` or `.integer` when every case encodes to that case of
+/// `TLAValue`, otherwise nil and the library default.
+func finiteEnumFormalKind(_ declaration: EnumDeclSyntax) -> String? {
+    let members = MemberBlockItemListSyntax([MemberBlockItemSyntax(decl: declaration)])
+    guard let source = try? SourceDeclarationTypes.collectEnumVariables(from: members).first else { return nil }
+    let kinds = Set(source.cases.map { item -> String? in
+        switch item.value {
+        case .constant: ".constant"
+        case .string: ".string"
+        case .int: ".integer"
+        default: nil
+        }
+    })
+    guard kinds.count == 1, let kind = kinds.first else { return nil }
+    return kind
 }
 
 public protocol ValueEnumExpansion: MemberMacro {}

@@ -1585,6 +1585,18 @@ struct NativeSwiftEmitter {
             let source = try expression(function, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
             return "SwiftTLA._NativeMachineOperations.functionDomain(\(source), contains: \(try emit(0)))"
         }
+        // `"name" \in DOMAIN r` for a record or a union of records: each alternative's field names
+        // are fixed, so a switch on the alternative answers without building the set of names.
+        if domain.operation == .domain, let receiver = domain.children.first,
+           receiver.resultType.hasRecordDomain,
+           case .value(.string(let name)) = node.children[0].operation, node.children[0].resultType == .string,
+           expressionValues[domain] == nil, expressionValues[node.children[0]] == nil {
+            let cases = try recordDomainCases(receiver.resultType, pattern: { $0 }) { fields in
+                String(fields.contains { CompiledValue.string($0.name) == .string(name) })
+            }
+            let value = try expression(receiver, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            return "(try { () throws -> \(nativeBoolType) in\nswitch \(value) { \(cases.joined(separator: "\n")) } }())"
+        }
         return "(\(try emit(1)).contains(\(try emit(0))))"
     }
 

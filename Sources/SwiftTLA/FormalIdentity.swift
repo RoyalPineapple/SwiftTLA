@@ -188,7 +188,60 @@ public enum _FormalHash {
     }
 }
 
+/// What a type's formal values can be, decided from the type alone.
+///
+/// `tags` has one bit for each `TLAValue` case (in `_FormalHash` tag order) that a value of the
+/// type may take. For record values, `recordNames` has bit `namesWord & 63` set for the names word
+/// (`_FormalHash.recordNamesWord`) of each field-name list the records may have. A kind may
+/// describe more values than the type has, never fewer: `.any` is right for every type.
+///
+/// Two kinds that cannot describe one formal value are disjoint: no common tag, or records only
+/// and no common names bit. Equal formal values have the same case and, for records, the same
+/// field names, hence the same names word and bit, so values of disjoint kinds are never equal.
+/// Every member is a constant or a bitwise expression of constants, so a specialised caller folds
+/// the test away.
+@_documentation(visibility: internal)
+public struct _FormalKind: Sendable, Equatable {
+    public let tags: UInt8
+    public let recordNames: UInt64
+
+    @inlinable public init(tags: UInt8, recordNames: UInt64) {
+        self.tags = tags
+        self.recordNames = recordNames
+    }
+
+    @inlinable static func tagged(_ tag: UInt8) -> Self { Self(tags: 1 << tag, recordNames: 0) }
+
+    @inlinable public static var any: Self { Self(tags: 0xFF, recordNames: ~0) }
+    @inlinable public static var integer: Self { tagged(_FormalHash.tagInteger) }
+    @inlinable public static var boolean: Self { tagged(_FormalHash.tagBoolean) }
+    @inlinable public static var string: Self { tagged(_FormalHash.tagString) }
+    @inlinable public static var constant: Self { tagged(_FormalHash.tagConstant) }
+    @inlinable public static var set: Self { tagged(_FormalHash.tagSet) }
+    @inlinable public static var function: Self { tagged(_FormalHash.tagFunction) }
+
+    /// Records whose field names, in formal name order, have the word `namesWord`.
+    @inlinable public static func record(namesWord: UInt64) -> Self {
+        Self(tags: 1 << _FormalHash.tagRecord, recordNames: 1 << (namesWord & 63))
+    }
+
+    /// The values of either kind.
+    @inlinable public func union(_ other: Self) -> Self {
+        Self(tags: tags | other.tags, recordNames: recordNames | other.recordNames)
+    }
+
+    /// False when no formal value is described by both kinds.
+    @inlinable public func mayShareValue(with other: Self) -> Bool {
+        let common = tags & other.tags
+        if common == 0 { return false }
+        if common == 1 << _FormalHash.tagRecord { return recordNames & other.recordNames != 0 }
+        return true
+    }
+}
+
 extension TLAValueType {
+    /// A type that does not state its kind may have any formal value.
+    @inlinable public static var _formalKind: _FormalKind { .any }
     @inlinable public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool { lhs.tlaValue == rhs.tlaValue }
     @inlinable public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
         _FormalHash.combine(value.tlaValue, into: &hasher)
@@ -213,11 +266,13 @@ public func _combineFormalHash<Value: TLAValueType>(_ value: Value, into hasher:
 }
 
 extension Int {
+    @inlinable public static var _formalKind: _FormalKind { .integer }
     @inlinable public static func _formallyEqual(_ lhs: Int, _ rhs: Int) -> Bool { lhs == rhs }
     @inlinable public static func _formalHash(_ value: Int, into hasher: inout Hasher) { _FormalHash.integer(value, into: &hasher) }
 }
 
 extension Bool {
+    @inlinable public static var _formalKind: _FormalKind { .boolean }
     @inlinable public static func _formallyEqual(_ lhs: Bool, _ rhs: Bool) -> Bool { lhs == rhs }
     @inlinable public static func _formalHash(_ value: Bool, into hasher: inout Hasher) { _FormalHash.boolean(value, into: &hasher) }
 }

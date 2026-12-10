@@ -125,6 +125,7 @@ where KeyIdentity.IdentifiedValue: TLAValueType, ValueIdentity.IdentifiedValue: 
     public static var formalValueShape: FormalValueShape {
         .function(key: Key.formalValueShape, value: Value.formalValueShape)
     }
+    @inlinable public static var _formalKind: _FormalKind { .function }
 
     public var sourceIssue: SourceModelIssue? {
         for (key, value) in self {
