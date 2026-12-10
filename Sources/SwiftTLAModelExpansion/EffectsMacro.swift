@@ -14,6 +14,7 @@ extension EffectsExpansion {
         let name: String
         let modifiers: DeclModifierListSyntax
         let isProtocol: Bool
+        var onMainActor = false
         var operations: [(name: String, parameters: [(label: String, type: String)])] = []
         if let proto = declaration.as(ProtocolDeclSyntax.self) {
             guard proto.primaryAssociatedTypeClause == nil, proto.genericWhereClause == nil,
@@ -24,6 +25,9 @@ extension EffectsExpansion {
             name = proto.name.sourceIdentifierName
             modifiers = proto.modifiers
             isProtocol = true
+            onMainActor = proto.attributes.contains {
+                ["MainActor", "Swift.MainActor"].contains($0.as(AttributeSyntax.self)?.attributeName.trimmedDescription ?? "")
+            }
             for member in proto.memberBlock.members {
                 guard let method = member.decl.as(FunctionDeclSyntax.self),
                       method.signature.effectSpecifiers == nil, method.modifiers.isEmpty,
@@ -106,11 +110,13 @@ extension EffectsExpansion {
             }
             """)
         }
-        let receiver = isProtocol ? "any \(name)" : "@MainActor @Sendable (\(name)) -> Void"
+        let receiver = isProtocol ? "any \(name)" : "(\(name)) -> Void"
         let receiverParameter = isProtocol ? "Receiver" : "@escaping Receiver"
         let requestType = isProtocol ? "Request" : name
         let requestDeclaration = isProtocol ? "private enum Request: Sendable { \(cases.joined(separator: "\n")) }" : ""
-        let dispatch = isProtocol ? "switch request { \(deliveries.joined(separator: "\n")) }" : "delegate(request)"
+        var dispatch = isProtocol ? "switch request { \(deliveries.joined(separator: "\n")) }" : "delegate(request)"
+        // A session calls a request on its own actor. A main-actor protocol needs a session on the main actor.
+        if onMainActor { dispatch = "_Concurrency.MainActor.assumeIsolated { \(dispatch) }" }
         return [DeclSyntax(stringLiteral: """
         \(access)struct \(name)Requests: SwiftTLA.TransitionEffects {
             \(access)init() {}
@@ -127,7 +133,7 @@ extension EffectsExpansion {
             \(access)static func describe(_ row: SwiftTLA.TransitionEffectObservation) throws -> Swift.String {
                 Swift.String(describing: try decode(row))
             }
-            \(access)static func prepare(_ row: SwiftTLA.TransitionEffectObservation) throws -> @MainActor @Sendable (\(receiverParameter)) -> Void {
+            \(access)static func prepare(_ row: SwiftTLA.TransitionEffectObservation) throws -> @Sendable (\(receiverParameter)) -> Void {
                 let request = try decode(row)
                 return { delegate in \(dispatch) }
             }

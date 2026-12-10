@@ -152,6 +152,8 @@ struct EffectDeliverySession {
     let state: @MainActor () throws -> DeliveryState
     /// Drops the only strong reference to the session.
     let release: @MainActor () -> Void
+    /// Closes the session and keeps it.
+    let close: @MainActor () -> Void
 
     init<Machine: Sendable, Action: Sendable & RawRepresentable, Effects: TransitionEffects>(
         log: DeliveryLog,
@@ -176,6 +178,7 @@ struct EffectDeliverySession {
             return state(session.machine)
         }
         release = { holder.session = nil }
+        close = { holder.session?.close() }
         log.readStage = {
             guard let session = holder.session else { return -1 }
             return state(session.machine).stage

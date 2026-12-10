@@ -4,9 +4,12 @@ import Observation
 public protocol TransitionEffects: Sendable {
     associatedtype Declaration = Self
     init()
-    associatedtype Receiver: Sendable
+    /// What the application hands to a session to receive requests. It stays on the session's actor,
+    /// so it does not have to be `Sendable`.
+    associatedtype Receiver
     static func describe(_ row: TransitionEffectObservation) throws -> String
-    static func prepare(_ row: TransitionEffectObservation) throws -> @MainActor @Sendable (Receiver) -> Void
+    /// One request, ready to deliver. A session calls the result on its own actor.
+    static func prepare(_ row: TransitionEffectObservation) throws -> @Sendable (Receiver) -> Void
 }
 
 public enum TransitionEffectError: Error, Sendable {
@@ -149,31 +152,64 @@ package struct IssuedTransitionEffect: Sendable, Equatable {
     }
 }
 
-/// Holds the committed machine on the same executor used to deliver its requests.
+/// Holds the committed machine on the actor that connected it, and delivers its requests there.
+///
+/// A session is not `Sendable`: it stays on the actor that made it. Only the closure a receiver gets
+/// may be called from anywhere; it runs its action on the session's actor.
+///
+/// A session never moves. To continue on another actor, `close()` it, read `machine` (a `Sendable`
+/// value) and connect a new session there with that machine and a receiver of its own. Do this when
+/// no request waits for a reply: a reply that arrives later throws `CancellationError`.
 @Observable
-@MainActor
 public final class TransitionEffectSession<Machine: Sendable, Action: Sendable, Effects: TransitionEffects> {
+    public typealias Request = @Sendable (Effects.Receiver) -> Void
+    /// An action a receiver sent back, and the caller that waits for its result.
+    private typealias Reply = (action: Action, result: CheckedContinuation<Void, any Error>)
+
     public private(set) var machine: Machine
-    private let perform: (inout Machine, Action) throws -> [@MainActor @Sendable (Effects.Receiver) -> Void]
-    private var receiver: Effects.Receiver?
+    @ObservationIgnored private let perform: (inout Machine, Action) throws -> [Request]
+    @ObservationIgnored private var receiver: Effects.Receiver?
+    @ObservationIgnored private let replies: AsyncStream<Reply>.Continuation
     /// The order of a send belongs to the generated control machine: the step, its commit, each
     /// delivery and the return, also for a send made while another is in flight. A step taken out
     /// of order throws. The machine, the step and the requests stay here.
     @ObservationIgnored private var control: EffectDelivery.Machine?
 
-    private init(machine: Machine, performing: @escaping (inout Machine, Action) throws -> [@MainActor @Sendable (Effects.Receiver) -> Void]) {
+    private init(machine: Machine, performing: @escaping (inout Machine, Action) throws -> [Request],
+                 replies: AsyncStream<Reply>.Continuation) {
         self.machine = machine
         perform = performing
+        self.replies = replies
     }
 
-    public static func connect(machine: Machine,
-        performing: @escaping (inout Machine, Action) throws -> [@MainActor @Sendable (Effects.Receiver) -> Void],
-        receiving makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> Effects.Receiver
+    deinit { replies.finish() }
+
+    /// Connects a machine on the caller's actor. The caller must be on an actor: code with no actor
+    /// does not compile.
+    public static func connect(
+        machine: Machine,
+        performing: @escaping (inout Machine, Action) throws -> [Request],
+        receiving makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> Effects.Receiver,
+        isolation: isolated any Actor = #isolation
     ) -> TransitionEffectSession {
-        let session = TransitionEffectSession(machine: machine, performing: performing)
-        session.receiver = makeReceiver { [weak session] action in
-            guard let session else { throw CancellationError() }
-            try await session.send(action)
+        let (stream, replies) = AsyncStream<Reply>.makeStream()
+        let session = TransitionEffectSession(machine: machine, performing: performing, replies: replies)
+        // The closure is `Sendable` and the session is not, so the closure cannot hold the session.
+        // It hands the action to the task below and waits for the result.
+        session.receiver = makeReceiver { action in
+            try await withCheckedThrowingContinuation { result in
+                if case .terminated = replies.yield((action, result)) { result.resume(throwing: CancellationError()) }
+            }
+        }
+        // This task runs on the session's actor and ends when the session is released.
+        Task { [weak session] in
+            _ = isolation
+            for await reply in stream {
+                reply.result.resume(with: Result {
+                    guard let session else { throw CancellationError() }
+                    try session.send(reply.action)
+                })
+            }
         }
         return session
     }
@@ -185,7 +221,7 @@ public final class TransitionEffectSession<Machine: Sendable, Action: Sendable, 
         }
         try advance(.begin)
         var candidate = machine
-        let requests: [@MainActor @Sendable (Effects.Receiver) -> Void]
+        let requests: [Request]
         do {
             requests = try perform(&candidate, action)
         } catch {
@@ -202,6 +238,14 @@ public final class TransitionEffectSession<Machine: Sendable, Action: Sendable, 
         try advance(.finish)
     }
 
+    /// Ends the session. Every later send throws `CancellationError` and changes nothing, also a
+    /// send through the closure a receiver got. `machine` stays readable.
+    /// A send that is in flight still delivers the rest of its requests.
+    public func close() {
+        receiver = nil
+        replies.finish()
+    }
+
     /// Sends one step to the control machine. `connect` cannot throw, so the first step makes it.
     private func advance(_ step: EffectDelivery.Action) throws {
         if control == nil {
@@ -211,3 +255,6 @@ public final class TransitionEffectSession<Machine: Sendable, Action: Sendable, 
         try control?.send(step)
     }
 }
+
+@available(*, unavailable)
+extension TransitionEffectSession: Sendable {}
