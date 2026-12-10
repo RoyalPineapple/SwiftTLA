@@ -407,6 +407,7 @@ public enum _NativeMachineOperations: Sendable {
     }
 
     /// Keep the first representative of each equivalence class in input order.
+    @inlinable
     public static func distinctMembers<Element: Sendable>(
         _ members: [Element], orderedBy precedes: (Element, Element) -> Bool
     ) -> [Element] {
@@ -827,6 +828,7 @@ public enum _NativeMachineOperations: Sendable {
         throw NativeMachineEvaluationError.noSatisfyingChoice
     }
 
+    @inlinable
     public static func sequenceElements<Element: Sendable>(_ function: [Int: Element]) throws -> [Element] {
         try (0..<function.count).map { offset in
             guard let element = function[offset + 1] else {
@@ -844,18 +846,21 @@ public enum _NativeMachineOperations: Sendable {
         return sequence[index - 1]
     }
 
+    @inlinable
     public static func sequenceAppend<Element: Sendable>(_ sequence: [Element], _ element: Element) -> [Element] {
         var result = sequence
         result.append(element)
         return result
     }
 
+    @inlinable
     public static func sequenceConcatenate<Element: Sendable>(_ left: [Element], _ right: [Element]) -> [Element] {
         var result = left
         result.append(contentsOf: right)
         return result
     }
 
+    @inlinable
     public static func sequenceRemoving<Element: Sendable>(_ sequence: [Element], at index: Int) throws -> [Element] {
         guard index >= 1, index <= sequence.count else {
             throw NativeMachineEvaluationError.indexOutOfBounds(index: index, count: sequence.count)
@@ -874,6 +879,7 @@ public enum _NativeMachineOperations: Sendable {
     }
 
     /// Replaces the element at a one-based index. An index outside the sequence is an error, as it is for a read.
+    @inlinable
     public static func sequenceReplacing<Element: Sendable>(
         _ sequence: [Element], at index: Int, with value: Element
     ) throws -> [Element] {
@@ -884,6 +890,7 @@ public enum _NativeMachineOperations: Sendable {
     }
 
     /// Exchanges the elements at two one-based indices. The first index is checked before the second.
+    @inlinable
     public static func sequenceSwapping<Element: Sendable>(
         _ sequence: [Element], at first: Int, and second: Int
     ) throws -> [Element] {
@@ -894,6 +901,7 @@ public enum _NativeMachineOperations: Sendable {
         return result
     }
 
+    @inlinable
     public static func sequencePrefix<Element: Sendable>(_ sequence: [Element], length: Int) throws -> [Element] {
         guard length <= sequence.count else {
             throw NativeMachineEvaluationError.indexOutOfBounds(index: length, count: sequence.count)
@@ -901,6 +909,7 @@ public enum _NativeMachineOperations: Sendable {
         return Array(sequence.prefix(Swift.max(0, length)))
     }
 
+    @inlinable
     public static func sequenceFunctionValue<Element: Sendable>(at index: Int, in sequence: [Element]) throws -> Element {
         do { return try sequenceElement(sequence, at: index) }
         catch NativeMachineEvaluationError.indexOutOfBounds {
@@ -908,20 +917,24 @@ public enum _NativeMachineOperations: Sendable {
         }
     }
 
+    @inlinable
     public static func sequenceHead<Element: Sendable>(_ sequence: [Element]) throws -> Element {
         guard !sequence.isEmpty else { throw NativeMachineEvaluationError.emptySequence }
         return sequence[sequence.startIndex]
     }
 
+    @inlinable
     public static func sequenceTail<Element: Sendable>(_ sequence: [Element]) throws -> [Element] {
         guard !sequence.isEmpty else { throw NativeMachineEvaluationError.emptySequence }
         return Array(sequence.dropFirst())
     }
 
+    @inlinable
     public static func sequenceDomain<Element: Sendable>(_ sequence: [Element]) -> Set<Int> {
         Set(sequence.indices.map { $0 + 1 })
     }
 
+    @inlinable
     public static func sequenceUpdated<Element: Sendable>(_ sequence: [Element], at index: Int, to value: Element) -> [Element] {
         guard index >= 1, index <= sequence.count else { return sequence }
         var updated = sequence
@@ -929,6 +942,7 @@ public enum _NativeMachineOperations: Sendable {
         return updated
     }
 
+    @inlinable
     public static func functionValue<Function: _NativeFunctionStorage & Sendable>(
         at key: Function.Key, in function: Function
     ) throws -> Function.Value {
@@ -936,10 +950,12 @@ public enum _NativeMachineOperations: Sendable {
         return value
     }
 
+    @inlinable
     public static func functionDomain<Key: Hashable & Sendable, Value: Sendable>(_ function: [Key: Value]) -> Set<Key> {
         Set(function.keys)
     }
 
+    @inlinable
     public static func functionDomain<KeyIdentity: _NativeSetIdentity, ValueIdentity: _NativeSetIdentity>(
         _ function: _NativeDictionary<KeyIdentity, ValueIdentity>
     ) -> _NativeSet<KeyIdentity> {
