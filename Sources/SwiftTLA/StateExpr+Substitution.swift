@@ -143,6 +143,8 @@ extension StateExpr {
         case .tupleConcatenate(let a, let b): return .tupleConcatenate(sub(a), sub(b))
         case .tupleRemoving(let tuple, let index): return .tupleRemoving(sub(tuple), sub(index))
         case .tuplePrefix(let tuple, let length): return .tuplePrefix(sub(tuple), sub(length))
+        case .tupleReplacing(let tuple, let index, let value): return .tupleReplacing(sub(tuple), sub(index), sub(value))
+        case .tupleSwapping(let tuple, let first, let second): return .tupleSwapping(sub(tuple), sub(first), sub(second))
         case .sequenceSelect(let sequence, let binder, let predicate):
             let scoped = underBinder(binder, body: predicate)
             return .sequenceSelect(sub(sequence), scoped.name, scoped.body)
@@ -299,6 +301,8 @@ extension StateExpr {
             case .tupleConcatenate(let a, let b): return .tupleConcatenate(visit(a), visit(b))
             case .tupleRemoving(let tuple, let index): return .tupleRemoving(visit(tuple), visit(index))
             case .tuplePrefix(let tuple, let length): return .tuplePrefix(visit(tuple), visit(length))
+            case .tupleReplacing(let tuple, let index, let value): return .tupleReplacing(visit(tuple), visit(index), visit(value))
+            case .tupleSwapping(let tuple, let first, let second): return .tupleSwapping(visit(tuple), visit(first), visit(second))
             case .sequenceSelect(let sequence, let binder, let predicate):
                 return .sequenceSelect(visit(sequence), binder, visitUnderBindings([binder], predicate))
             case .recordLiteral(let record):

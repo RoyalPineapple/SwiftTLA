@@ -1049,6 +1049,11 @@ struct CompiledLowerer {
                 base: try authoredPlusCalLValue(base, at: "\(path).base", scope: scope),
                 key: try lower(key, at: "\(path).key", scope: scope)
             )
+        case .element(let base, let index):
+            return .element(
+                base: try authoredPlusCalLValue(base, at: "\(path).base", scope: scope),
+                index: try lower(index, at: "\(path).index", scope: scope)
+            )
         }
     }
 
@@ -1594,6 +1599,12 @@ struct CompiledLowerer {
                     schedule([(value, "\(path).value")], at: path, scope: scope, build: { .recordAccess($0[0].expression, name) }, on: &tasks)
                 case .except(let function, let key, let value):
                     schedule([(function, "\(path).function"), (key, "\(path).key"), (value, "\(path).value")], at: path, scope: scope, build: { .except($0[0].expression, $0[1].expression, $0[2].expression) }, on: &tasks)
+                case .tupleReplacing(let sequence, let index, let value):
+                    schedule([(sequence, "\(path).sequence"), (index, "\(path).index"), (value, "\(path).value")], at: path, scope: scope,
+                        build: { .init(operation: .tupleReplacing, children: $0.map(\.expression)) }, on: &tasks)
+                case .tupleSwapping(let sequence, let first, let second):
+                    schedule([(sequence, "\(path).sequence"), (first, "\(path).first"), (second, "\(path).second")], at: path, scope: scope,
+                        build: { .init(operation: .tupleSwapping, children: $0.map(\.expression)) }, on: &tasks)
                 case .caseExpr(let branches, let otherwise):
                     guard branches.isEmpty == false, branches.count.isMultiple(of: 2) else {
                         throw CompilationDiagnostic(

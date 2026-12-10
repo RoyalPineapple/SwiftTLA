@@ -71,7 +71,7 @@ private enum AlgorithmSourceConstruct: Equatable {
             return
         }
         if member.declName.argumentNames == nil, member.base != nil,
-           name == "set" || Self.collectionUpdateExpressions[name] != nil {
+           name == "set" || name == "swapAt" || Self.collectionUpdateExpressions[name] != nil {
             self = .assign
             return
         }
@@ -1614,6 +1614,18 @@ extension ParserSession {
             }
             let targetSyntax: ExprSyntax?
             let valueSyntax: ExprSyntax?
+            if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+               member.declName.baseName.sourceIdentifierName == "swapAt" {
+                // A swap assigns the receiver the sequence with two elements exchanged.
+                guard call.arguments.count == 2, call.arguments.allSatisfy({ $0.label == nil }),
+                      call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+                      let receiver = member.base, case .array = typedFacadeValueType(receiver, scope: scope),
+                      let target = algorithmTarget(receiver, scope: scope),
+                      let first = call.arguments.first.flatMap({ decodeTypedFacadeValue($0.expression, scope: scope) }),
+                      let second = call.arguments.last.flatMap({ decodeTypedFacadeValue($0.expression, scope: scope) })
+                else { return nil }
+                return .set(target: target, value: .tupleSwapping(target.expression, first, second))
+            }
             if let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
                 guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
                 let update = AlgorithmSourceConstruct.collectionUpdateExpressions[member.declName.baseName.sourceIdentifierName]
@@ -2007,6 +2019,12 @@ extension ParserSession {
            let base = algorithmTarget(subscriptCall.calledExpression, scope: scope),
            case .functionApply(_, let key) = decodeTypedFacadeValue(expression, scope: scope) {
             return .function(base: base, key: key)
+        }
+        if let subscriptCall = expression.as(SubscriptCallExprSyntax.self),
+           case .array = typedFacadeValueType(subscriptCall.calledExpression, scope: scope),
+           let base = algorithmTarget(subscriptCall.calledExpression, scope: scope),
+           case .tupleDynamicAccess(_, let index) = decodeTypedFacadeValue(expression, scope: scope) {
+            return .element(base: base, index: index)
         }
         if let reference = expression.as(DeclReferenceExprSyntax.self) {
             if let bound = scope.value(for: reference) {

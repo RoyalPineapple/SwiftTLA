@@ -979,6 +979,8 @@ struct CompiledEvaluator: Sendable {
                     tasks.append(.expression(body, scope))
                 case .integerSet, .stringSet, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .assertView, .negate, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .not, .printT, .printReturning, .setLiteral, .in, .subset, .union, .intersection, .setDifference, .cardinality, .powerSet, .sequenceSet, .unionAll, .integerRange, .tupleLiteral, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleAppend, .tupleHead, .tupleTail, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .recordLiteral, .recordAccess, .domain, .sequenceFromSet, .sequenceFromFunction, .setSum, .functionSet, .randomSubset, .randomElement:
                     schedule(expression.operation, expression.children)
+                case .tupleReplacing, .tupleSwapping:
+                    schedule(expression.operation, expression.children)
 
                 }
             }
@@ -1173,6 +1175,20 @@ extension CompiledOperation {
             let tuple = try sequenceElements(from: popValue(from: &values))
             values.append(.tuple(try nativeOperation {
                 try _NativeMachineOperations.sequencePrefix(tuple, length: length)
+            }))
+        case .tupleReplacing:
+            let replacement = try popValue(from: &values)
+            let index = try integer(popValue(from: &values))
+            let tuple = try sequenceElements(from: popValue(from: &values))
+            values.append(.tuple(try nativeOperation {
+                try _NativeMachineOperations.sequenceReplacing(tuple, at: index, with: replacement)
+            }))
+        case .tupleSwapping:
+            let second = try integer(popValue(from: &values))
+            let first = try integer(popValue(from: &values))
+            let tuple = try sequenceElements(from: popValue(from: &values))
+            values.append(.tuple(try nativeOperation {
+                try _NativeMachineOperations.sequenceSwapping(tuple, at: first, and: second)
             }))
         case .recordLiteral(let fields):
             let fieldValues = try popValues(fields.count, from: &values)

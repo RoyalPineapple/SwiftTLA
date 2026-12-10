@@ -745,6 +745,35 @@ public enum _NativeMachineOperations: Sendable {
         return result
     }
 
+    /// A one-based index a sequence of `count` elements can read or write. Any other index is an error.
+    @inlinable
+    public static func checkSequenceIndex(_ index: Int, count: Int) throws {
+        guard index >= 1, index <= count else {
+            throw NativeMachineEvaluationError.indexOutOfBounds(index: index, count: count)
+        }
+    }
+
+    /// Replaces the element at a one-based index. An index outside the sequence is an error, as it is for a read.
+    public static func sequenceReplacing<Element: Sendable>(
+        _ sequence: [Element], at index: Int, with value: Element
+    ) throws -> [Element] {
+        try checkSequenceIndex(index, count: sequence.count)
+        var result = sequence
+        result[index - 1] = value
+        return result
+    }
+
+    /// Exchanges the elements at two one-based indices. The first index is checked before the second.
+    public static func sequenceSwapping<Element: Sendable>(
+        _ sequence: [Element], at first: Int, and second: Int
+    ) throws -> [Element] {
+        try checkSequenceIndex(first, count: sequence.count)
+        try checkSequenceIndex(second, count: sequence.count)
+        var result = sequence
+        result.swapAt(first - 1, second - 1)
+        return result
+    }
+
     public static func sequencePrefix<Element: Sendable>(_ sequence: [Element], length: Int) throws -> [Element] {
         guard length <= sequence.count else {
             throw NativeMachineEvaluationError.indexOutOfBounds(index: length, count: sequence.count)

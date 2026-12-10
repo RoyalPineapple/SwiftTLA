@@ -378,6 +378,27 @@ of another field. Keep the variable handle declared with `let`.
 
 For a writable sequence, `waiting.append(request)` puts the request at the back of the queue. It lowers to `waiting.set(waiting.appending(request))` at the same point in the step.
 
+For a writable array, `items[index].set(value)` replaces the element at `index`, and `items.swapAt(first, second)` exchanges two elements in one step.
+Indices start at one, like every sequence index in the DSL.
+An index outside `1...items.count` is an evaluation failure, `indexOutOfBounds`, the same failure a read of that index gives. A write never leaves the array unchanged in silence.
+A swap checks its first index before its second. The operands are evaluated first, in source order, so a failing operand is reported before a failing index.
+The exported TLA+ is `[items EXCEPT ![index] = value]` and `[items EXCEPT ![first] = items[second], ![second] = items[first]]`.
+TLC leaves a function unchanged when an `EXCEPT` index is outside its domain, so the export also carries the same failure condition as an indexed read: `index \in DOMAIN items`.
+In a step that has no condition, the generated machine writes the one or two elements in the array's own buffer.
+
+```swift
+Do(Action.swap) {
+    state.items.swapAt(state.cursor, state.cursor + 1)
+    state.cursor += 1
+    Goto(Action.compare)
+}
+Do(Action.copyOne) {
+    state.items[state.copied].set(state.output[state.copied - state.low + 1])
+    state.copied += 1
+    Goto(Action.copyBack)
+}
+```
+
 For writable sets, use `marked.insert(node)` to add a member,
 `frontier.remove(node)` to remove one, and `frontier.formUnion(successors)`
 to add a set of members in one assignment.
@@ -1177,6 +1198,7 @@ struct State { var row: [Int] = [] }
 Use `state.row.isEmpty` to check whether a sequence has zero elements and `state.row.count` for its length.
 Array expressions support append, concatenation, indexed reads, indexed removal,
 selection, head, and folds through the shared sequence operations.
+A step can also replace one element with `row[index].set(value)` or exchange two with `row.swapAt(first, second)`; see [Atomicity and assignment semantics](#atomicity-and-assignment-semantics).
 These operations retain the array type. They do not require a `TupleExpr` value.
 When a TLA+ state value is a heterogeneous fixed-length tuple rather than a
 sequence, `Pair<A, B>`, `Triple<A, B, C>`, and five-position `Quintuple` retain

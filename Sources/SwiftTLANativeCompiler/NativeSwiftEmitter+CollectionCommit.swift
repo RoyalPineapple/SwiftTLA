@@ -67,14 +67,18 @@ struct CollectionWrite {
         case append, insert, remove, update
         /// A dictionary gains or replaces one key, or loses one.
         case insertKey, removeKey
+        /// A sequence element is replaced, or two are exchanged. Each index is checked before any write.
+        case replaceElement, swapElements
     }
 
     /// One assignment whose new collection differs from the old one by a single element.
     struct Site {
         let target: VariableID
         let mutation: Mutation
-        /// The appended, inserted or removed member, the removed key, or the new value of an update or key insert.
+        /// The appended, inserted or removed member, the removed key, the new value of an update or key insert,
+        /// or the second index of a swap.
         let element: CompiledExpression
+        /// The key of a dictionary update, or the index of a replacement and the first index of a swap.
         let key: CompiledExpression?
         /// The step that evaluates the operands, and the step that assigns the collection.
         let evaluation: Int
@@ -117,6 +121,7 @@ struct CollectionWrite {
                      .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
                      .and, .or, .not, .ifThenElse, .recordLiteral, .recordAccess, .except,
                      .functionApply, .tupleAppend, .tupleLength, .tupleHead,
+                     .tupleDynamicAccess, .tupleReplacing, .tupleSwapping,
                      .in, .domain, .setLiteral, .union, .setDifference: break
                 default: return nil
                 }
@@ -146,6 +151,13 @@ struct CollectionWrite {
             case (.tupleAppend, .array):
                 sites.append(Site(target: slot, mutation: .append, element: value.children[1], key: nil,
                     evaluation: evaluation, assignment: index))
+            case (.tupleReplacing, .array(let member)), (.tupleSwapping, .array(let member)):
+                let replaces = value.operation == .tupleReplacing
+                guard value.resultType == base.resultType, value.children.count == 3,
+                      value.children[1].resultType == .int,
+                      value.children[2].resultType == (replaces ? member : .int) else { continue }
+                sites.append(Site(target: slot, mutation: replaces ? .replaceElement : .swapElements,
+                    element: value.children[2], key: value.children[1], evaluation: evaluation, assignment: index))
             case (.union, .set(let member)), (.setDifference, .set(let member)):
                 // `inserting` and `removing` lower to a union or difference with a one-member literal.
                 guard usesSwiftStorage(base.resultType), value.resultType == base.resultType,
@@ -216,6 +228,12 @@ extension NativeSwiftEmitter {
                 // A key already absent leaves the dictionary equal to the whole-value literal.
                 empties[site.target] = "[:]"
                 mutations.append("\(buffer).removeValue(forKey: \(element))")
+            case .replaceElement:
+                empties[site.target] = "[]"
+                mutations.append("\(buffer)[_key\(suffix) - 1] = \(element)")
+            case .swapElements:
+                empties[site.target] = "[]"
+                mutations.append("\(buffer).swapAt(_key\(suffix) - 1, \(element) - 1)")
             }
         }
         var prefix: [String] = []
@@ -234,10 +252,23 @@ extension NativeSwiftEmitter {
                 default: throw unsupported("collection operand outside an assignment")
                 }
                 let suffix = site.target.ordinal
-                // A key insert evaluates its key first: the key is in the literal's domain, the value in its body.
-                if site.mutation == .insertKey, let key = site.key { try stage("_key\(suffix)", key, compactOperand(key)) }
-                try stage("_element\(suffix)", site.element, compactOperand(site.element))
-                if site.mutation != .insertKey, let key = site.key { try stage("_key\(suffix)", key, compactOperand(key)) }
+                switch site.mutation {
+                case .replaceElement, .swapElements:
+                    // The operands evaluate in source order. Then each index is checked, so a step that fails writes nothing.
+                    guard let key = site.key else { throw unsupported("sequence element write without an index") }
+                    try stage("_key\(suffix)", key, compactOperand(key))
+                    try stage("_element\(suffix)", site.element, compactOperand(site.element))
+                    let count = "\(try stateValue(site.target)).count"
+                    let indices = site.mutation == .replaceElement ? ["_key\(suffix)"] : ["_key\(suffix)", "_element\(suffix)"]
+                    prefix += indices.map { "try SwiftTLA._NativeMachineOperations.checkSequenceIndex(\($0), count: \(count))" }
+                case .insertKey:
+                    // A key insert evaluates its key first: the key is in the literal's domain, the value in its body.
+                    if let key = site.key { try stage("_key\(suffix)", key, compactOperand(key)) }
+                    try stage("_element\(suffix)", site.element, compactOperand(site.element))
+                case .append, .insert, .remove, .update, .removeKey:
+                    try stage("_element\(suffix)", site.element, compactOperand(site.element))
+                    if let key = site.key { try stage("_key\(suffix)", key, compactOperand(key)) }
+                }
             } else if !assignments.contains(index) {
                 switch step {
                 case .predicate(let predicate, _):

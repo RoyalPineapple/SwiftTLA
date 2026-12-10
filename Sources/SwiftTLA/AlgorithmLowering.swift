@@ -981,7 +981,7 @@ enum AlgorithmLowerer {
                         next[root] = .except(.variable(root), .variable(processBinding.rawValue), value)
                     case .root:
                         next[root] = value
-                    case .function, .field:
+                    case .function, .element, .field:
                         preconditionFailure("Scheduled assignments must target complete roots")
                     }
                 }
@@ -1169,6 +1169,12 @@ enum AlgorithmLowerer {
                 return .tupleRemoving(rewritten(tuple, localRoots: localRoots), rewritten(index, localRoots: localRoots))
             case .tuplePrefix(let tuple, let length):
                 return .tuplePrefix(rewritten(tuple, localRoots: localRoots), rewritten(length, localRoots: localRoots))
+            case .tupleReplacing(let tuple, let index, let value):
+                return .tupleReplacing(rewritten(tuple, localRoots: localRoots), rewritten(index, localRoots: localRoots),
+                    rewritten(value, localRoots: localRoots))
+            case .tupleSwapping(let tuple, let first, let second):
+                return .tupleSwapping(rewritten(tuple, localRoots: localRoots), rewritten(first, localRoots: localRoots),
+                    rewritten(second, localRoots: localRoots))
             case .sequenceSelect(let sequence, let variable, let predicate):
                 return .sequenceSelect(
                     rewritten(sequence, localRoots: localRoots),

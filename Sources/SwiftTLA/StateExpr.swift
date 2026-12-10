@@ -329,6 +329,10 @@ public indirect enum StateExpr: Hashable, Sendable {
     case tupleConcatenate(StateExpr, StateExpr)
     case tupleRemoving(StateExpr, StateExpr)
     case tuplePrefix(StateExpr, StateExpr)
+    /// The sequence with the element at a one-based index replaced. The index must be in range.
+    case tupleReplacing(StateExpr, StateExpr, StateExpr)
+    /// The sequence with the elements at two one-based indices exchanged. Both indices must be in range.
+    case tupleSwapping(StateExpr, StateExpr, StateExpr)
     case sequenceSelect(StateExpr, String, StateExpr)
 
     case recordLiteral(StateRecordExpression)
