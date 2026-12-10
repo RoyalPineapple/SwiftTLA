@@ -10,9 +10,11 @@ extension CompiledProgram {
         for id in owned {
             if let name = inputs.bindings.operatorName(id) { authoredNames[id] = name }
         }
-        self = try ProgramResolver(checked: checked, types: inputs.types, authoredNames: authoredNames,
-            operatorNames: inputs.bindings.operatorNames,
+        var program = try ProgramResolver(checked: checked, types: inputs.types, authoredNames: authoredNames,
+            operatorNames: inputs.bindings.operatorNames, importedDefinitions: inputs.importedDefinitions(),
             nextBinder: (inputs.bindings.binders.keys.map(\.ordinal).max() ?? -1) + 1).resolve()
+        if !program.importedFunctionDefinitions.isEmpty { program.importedInstances = inputs.importedInstances() }
+        self = program
     }
 }
 
@@ -52,6 +54,8 @@ private final class ProgramResolver {
     let authoredNames: [OperatorID: String]
     /// The name of every operator of the compilation: top-level, local and imported.
     let operatorNames: [OperatorID: String]
+    /// The operators of imported modules, with the text a call by name would mean.
+    let importedDefinitions: [OperatorID: ImportedDefinition]
     /// The local operators declared in a LET of this module's own text: in a root expression, in one of the
     /// module's own definitions, or in another such local operator.
     var localOperators: Set<OperatorID> = []
@@ -68,8 +72,9 @@ private final class ProgramResolver {
     var binderNames: [BinderID: String]
 
     init(checked: CompiledProgram, types: CompiledTypeContext, authoredNames: [OperatorID: String],
-         operatorNames: [OperatorID: String], nextBinder: Int) {
+         operatorNames: [OperatorID: String], importedDefinitions: [OperatorID: ImportedDefinition], nextBinder: Int) {
         self.nextBinder = nextBinder
+        self.importedDefinitions = importedDefinitions
         self.authoredNames = authoredNames
         self.operatorNames = operatorNames
         self.checked = checked
@@ -119,6 +124,7 @@ private final class ProgramResolver {
             checkingRegisterTypes: checked.checkingRegisterTypes, bindingTypes: checked.bindingTypes, binderNames: binderNames,
             functions: resolvedFunctions, authoredFunctionNames: authoredFunctionNames(),
             localFunctionNames: localFunctionNames(), localFunctionScopes: localFunctionScopes(),
+            importedFunctionDefinitions: importedFunctionDefinitions(),
             authoredAlgorithm: authoredAlgorithm)
         try program.validateInitializationDependencies()
         for register in checked.layout.checkingRegisters {
@@ -194,6 +200,18 @@ private final class ProgramResolver {
             names[id] = name
         }
         return names
+    }
+
+    /// The imported operator that each function is the root's typed copy of. Only a copy without captures or
+    /// callbacks has the operator's parameters, so only such a copy can be compared with the operator's text.
+    func importedFunctionDefinitions() -> [ResolvedFunctionID: ImportedDefinition] {
+        var definitions: [ResolvedFunctionID: ImportedDefinition] = [:]
+        for (key, id) in functionIDs {
+            guard case .reference(let operation, _) = key.operation, key.captures.isEmpty, key.callbacks.isEmpty,
+                  let definition = importedDefinitions[operation] else { continue }
+            definitions[id] = definition
+        }
+        return definitions
     }
 
     /// Where each function with a local name was declared, and how many of its parameters are captured values.

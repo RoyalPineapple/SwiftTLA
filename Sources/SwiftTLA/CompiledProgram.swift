@@ -59,6 +59,11 @@ package struct CompiledProgram: Sendable {
     /// For each function in `localFunctionNames`, the functions whose definition declares its LET and the number
     /// of its parameters, at the end, that carry captured values. The export uses it to keep a LET in place.
     package var localFunctionScopes: [ResolvedFunctionID: LocalFunctionScope] = [:]
+    /// For each function that is the root's typed copy of an imported operator, that operator. The export calls
+    /// the operator by name where the copy's text is the operator's own.
+    var importedFunctionDefinitions: [ResolvedFunctionID: ImportedDefinition] = [:]
+    /// The named instances whose `INSTANCE` line the export can write.
+    var importedInstances: [ModuleInstanceID: ImportedInstance] = [:]
     let authoredAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan?
     package subscript(_ id: ResolvedFunctionID) -> ResolvedFunction { functions[id.ordinal] }
     package subscript(_ id: ActionID) -> CompiledAction { behavior.actions[id.ordinal] }

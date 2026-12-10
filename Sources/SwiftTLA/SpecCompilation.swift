@@ -355,6 +355,21 @@ struct CompiledModuleImports: Sendable {
         return selected
     }
 
+    /// The modules that a replacement configures, in the root or in any import.
+    var configuredModuleNames: Set<String> {
+        Set(modules.flatMap { $0.semantics.formalModuleReplacements.map(\.moduleName) })
+    }
+
+    /// The imported module whose own text declares the operator with this exported name.
+    func module(declaring name: String) -> String? {
+        modules.first { module in
+            let operators = module.semantics.operators
+            return (Array(operators.formalDefinitionIDs.prefix(module.metadata.formalDefinitionCount))
+                + Array(operators.recursiveFunctionIDs.prefix(module.metadata.recursiveFunctionCount)))
+                .contains { module.bindings.operatorName($0) == name }
+        }?.metadata.name
+    }
+
     fileprivate func names(for directImports: [String], rootName: String,
         namespace: Bool, configured: Bool, reserving reservedNames: Set<String>) -> [String: String] {
         let selected = selectedNames(directImports)
@@ -2645,6 +2660,7 @@ extension CompiledProgram {
     /// options do not change a value, so functions that are equal here define the same operator in each of
     /// those modules. Functions that share a name and differ in text keep a generated name each.
     var exportedFunctions: ExportedFunctions {
+        var result = importedFunctionsByName
         var instances: [String: [ResolvedFunctionID]] = [:]
         for (id, name) in authoredFunctionNames { instances[name, default: []].append(id) }
         if !localFunctionNames.isEmpty {
@@ -2653,7 +2669,6 @@ extension CompiledProgram {
                 instances[name, default: []].append(id)
             }
         }
-        var result = ExportedFunctions()
         for (name, ids) in instances where ids.count == 1 { result.names[ids[0]] = name }
         var merged = instances.filter { $0.value.count > 1 }.mapValues { $0.sorted { $0.ordinal < $1.ordinal } }
         while !merged.isEmpty {
@@ -2675,6 +2690,47 @@ extension CompiledProgram {
             for name in differing.keys { merged[name] = nil }
         }
         return result
+    }
+
+    /// The typed copies of imported operators that the export replaces by a call to the operator by name.
+    ///
+    /// The root module calls `Name(...)` (an operator of a module it extends) or `Instance!Name(...)` instead of
+    /// its own copy when the copy's definition line, rendered with every such copy under its imported name, is
+    /// the same text as the imported operator's linked definition: the module's own text with the instance's
+    /// substitutions applied. TLC then evaluates the module's text, which is the same expression. A copy whose
+    /// text differs (a typed choice, a value the type checker specialised, a call that keeps a generated name)
+    /// stays a definition of the root; the comparison is repeated without it until nothing changes, so that
+    /// copies which call each other are replaced only together. Not replaced: copies with a capture or a
+    /// callback, copies that take the state as parameters, operators of a configured module or of a module
+    /// with a CommunityModules name, instances with a substitution that calls a definition or binds a name,
+    /// and every copy in a model with a PlusCal algorithm (the PlusCal module declares no instances).
+    var importedFunctionsByName: ExportedFunctions {
+        guard authoredAlgorithm == nil, !importedFunctionDefinitions.isEmpty else { return .init() }
+        let readingByName = functionsReadingStateByName
+        var candidates = importedFunctionDefinitions.filter { id, definition in
+            (definition.instance.map { importedInstances[$0] != nil } ?? true)
+                && (readingByName.contains(id) || !readsState(id))
+        }
+        while !candidates.isEmpty {
+            var exported = ExportedFunctions()
+            for (id, definition) in candidates {
+                exported.names[id] = definition.name
+                exported.withoutDefinition.insert(id)
+            }
+            let renderer = expressionRenderer(exported)
+            let differing = candidates.filter { id, definition in
+                (try? renderer.resolvedFunctionDefinition(id)) != definition.text
+            }
+            guard !differing.isEmpty else { return exported }
+            for id in differing.keys { candidates[id] = nil }
+        }
+        return .init()
+    }
+
+    /// The named instances that the export calls by name, in declaration order.
+    func instancesCalledByName(_ exported: ExportedFunctions) -> [ImportedInstance] {
+        let used = Set(exported.names.keys.compactMap { importedFunctionDefinitions[$0]?.instance })
+        return layout.moduleInstances.filter { used.contains($0.id) }.compactMap { importedInstances[$0.id] }
     }
 
     /// The functions whose exported definition reads the state variables by name, as the author wrote it.
@@ -2724,7 +2780,14 @@ extension CompiledProgram {
                 nextSafeAction: "Resolve the complete module closure before typed export.")
         }
         var metadata = moduleMetadata
-        let moduleNames = moduleImports.names(for: metadata.imports,
+        let exported = exportedFunctions
+        let calledInstances = instancesCalledByName(exported)
+        // A module reached through a named instance is in the bundle only when the root calls it by name.
+        var directImports = metadata.imports
+        for instance in calledInstances where !directImports.contains(instance.module) {
+            directImports.append(instance.module)
+        }
+        let moduleNames = moduleImports.names(for: directImports,
             rootName: name, namespace: !structuralPath.isEmpty, configured: !formalModuleReplacements.isEmpty,
             reserving: reservedModuleNames)
         metadata.name = moduleNames[moduleMetadata.name]!
@@ -2744,7 +2807,6 @@ extension CompiledProgram {
         }
         metadata.modelValueNames = modelValues
         // Generated operators and their locals must not take a name that a resolved function now carries.
-        let exported = exportedFunctions
         reserved.formUnion(exported.names.values)
         var renderer = CompiledTLARenderer(moduleName: renderedName,
             reservedNames: metadata.modelValueNames.union(metadata.modelValueSymbols.values).union(metadata.constants.map(\.name)),
@@ -2752,7 +2814,7 @@ extension CompiledProgram {
             actions: behavior.actions, functions: functions, enums: enums, moduleNames: moduleNames,
             parameterDomains: behavior.parameterDomains, modelValueSymbols: metadata.modelValueSymbols,
             // A by-name operand can be evaluated fewer times by record-set membership.
-            groupTotalRecordFields: structuralPath.isEmpty && metadata.imports.isEmpty && refinements.isEmpty
+            groupTotalRecordFields: structuralPath.isEmpty && directImports.isEmpty && refinements.isEmpty
                 && formalModuleReplacements.isEmpty && metadata.symmetrySets.isEmpty
                 && requiredStandardModules.union(metadata.extendsModules).isSubset(of: [.integers, .naturals, .finiteSets, .sequences]))
         renderer.functionNames = exported.names
@@ -2769,7 +2831,7 @@ extension CompiledProgram {
         try renderer.install(expressionOutlining, reserving: reserved.union(modelValues)
             .union(metadata.modelValueSymbols.values).union(binderNames.values)
             .union(layout.actions.map(\.renderedName)).union(moduleNames.values))
-        if metadata.imports.isEmpty && formalModuleReplacements.isEmpty && renderer.configuredInt64 == nil {
+        if directImports.isEmpty && formalModuleReplacements.isEmpty && renderer.configuredInt64 == nil {
             renderer.shapeOperators = ShapeOperators(reserving: reserved.union(modelValues)
                 .union(metadata.modelValueSymbols.values).union(binderNames.values)
                 .union(layout.actions.map(\.renderedName)).union(moduleNames.values))
@@ -2853,8 +2915,12 @@ extension CompiledProgram {
             }
         }
         replacements = uniqueReplacements
+        let instanceLines = calledInstances.map { instance in
+            "\(instance.formalName) == INSTANCE \(moduleNames[instance.module] ?? instance.module)"
+                + (instance.substitutions.isEmpty ? "" : " WITH \(instance.substitutions)")
+        }
         var result = try metadata.assembleModule(behavior: behavior, renderer: renderer,
-            definitions: [], definitionsBeforeInstances: [], definitionsAfterInstances: [], instances: instances,
+            definitions: [], definitionsBeforeInstances: instanceLines, definitionsAfterInstances: [], instances: instances,
             recursiveFunctions: renderer.resolvedFunctionDefinitions(), renderedRefinements: renderedRefinements,
             renderedFormalModuleReplacements: formalModuleReplacements.map(renderer.formalModuleReplacement),
             configuration: metadata.tlcConfiguration(specificationName: layout.specificationName, behavior: behavior, replacements: replacements,
@@ -2865,7 +2931,7 @@ extension CompiledProgram {
         result.imports = imports
         result.importedOwnership = ownership
         result.dependencies = dependencies
-        try moduleImports.append(to: &result, directImports: metadata.imports, moduleNames: moduleNames,
+        try moduleImports.append(to: &result, directImports: directImports, moduleNames: moduleNames,
             rootName: renderedName, owningRoot: renderedOwner, structuralPath: structuralPath)
         var uniqueImports: [TLAModuleFile] = []
         for imported in result.imports {
