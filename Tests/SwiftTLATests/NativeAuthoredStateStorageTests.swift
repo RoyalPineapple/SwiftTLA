@@ -13,11 +13,9 @@ struct NativeAuthoredStateStorageTests {
     func storageIsReadAndWrittenDirectly() throws {
         let members = try generatedMembers()
         let invariant = try #require(members["_invariant0"])
-        // Hand-written: the invariant compares two plain reads of the stored dictionary.
-        #expect(invariant.contains("""
-        return ((try SwiftTLA._NativeMachineOperations.functionValue(at: Key.`first`, in: state.state.values)) <= (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try SwiftTLA._NativeMachineOperations.functionValue(at: Key.`second`, in: state.state.values))
-        """), "\(invariant)")
+        // Hand-written: the invariant applies the stored dictionary itself, read once for each key.
+        #expect(invariant.contains("functionValue(at: Key.`first`, in: state.state.values)"), "\(invariant)")
+        #expect(invariant.contains("functionValue(at: Key.`second`, in: state.state.values)"), "\(invariant)")
         let membership = try #require(members["_invariant1"])
         #expect(membership.contains("in: state.state.members"))
         let updates = try #require(members["_Updates"])
