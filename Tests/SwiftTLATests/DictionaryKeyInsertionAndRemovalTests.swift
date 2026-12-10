@@ -134,6 +134,29 @@ struct DictionaryKeyInsertionAndRemovalTests {
         #expect(graph.transitions.keys.allSatisfy { $0.state.count == $0.state.entries.count })
     }
 
+    @Test("a sequential algorithm that counts into a growing dictionary runs to completion like plain Swift",
+          arguments: [[Int](), [1], [0, 1, 0, 2, 2, 0], [2, 2, 2], [0, 1, 2]])
+    func talliesInput(input: [Int]) throws {
+        typealias Machine = SequentialTally.Machine
+        let start = try Machine.makeMachine(configuration: .init(input: input))
+
+        var stepped = start
+        // One `count` for each element and one more to leave the loop; one `prune` for each key and one more.
+        for _ in 0...input.count { try stepped.send(.count) }
+        for _ in 0...3 { try stepped.send(.prune) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try stepped.send(.prune) }
+
+        var run = start
+        _ = try run.runToCompletion(maximumSteps: 100)
+        #expect(run.snapshot == stepped.snapshot)
+
+        var counts: [Int: Int] = [:]
+        for value in input { counts[value, default: 0] += 1 }
+        let expected = counts.filter { $0.value > 1 }
+        #expect(Dictionary(uniqueKeysWithValues: run.state.tally.map { ($0.key, $0.value) }) == expected)
+        #expect(run.state.pending.isEmpty)
+    }
+
     @Test("an insertion exports as a function over the domain with the key; a removal over the domain without it")
     func exportedFunctions() throws {
         let bundle = try compiledFixture(GrowingDictionary.self, in: fixtures).render()
@@ -172,6 +195,7 @@ struct DictionaryKeyInsertionAndRemovalTests {
     func parserAgreesWithTypedHandles() throws {
         #expect(try syntaxSource(GrowingDictionary.self, in: fixtures).actions == GrowingDictionary.spec.actions)
         #expect(try syntaxSource(DictionaryKeySteps.self, in: fixtures).actions == DictionaryKeySteps.spec.actions)
+        #expect(try syntaxSource(SequentialTally.self, in: fixtures).actions == SequentialTally.spec.actions)
 
         let parser = ParserSession(sourceTypes: .init(enums: [
             .init(typeName: "Key", cases: [("first", .string("key-first"))], isFiniteDomain: true),

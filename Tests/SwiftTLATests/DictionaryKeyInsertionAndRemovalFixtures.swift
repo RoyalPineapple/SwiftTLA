@@ -138,3 +138,49 @@ enum GrowingDictionary {
         }
     }
 }
+
+/// Counts how often each value occurs in the configured input, then forgets the values that occurred once.
+@TLAModel
+enum SequentialTally {
+    struct Configuration {
+        @TLADomain(Sequences(of: IntRange(0, through: 2))) package let input: [Int]
+    }
+
+    struct State {
+        var pending: [Int]
+        var tally: [Int: Int]
+        var cursor: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case count
+        case prune
+        case Terminating
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SequentialTally") { (initialScope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: initialScope,
+                pending: .value(config.input),
+                tally: .value([:]))
+
+            let tally = Algorithm(label: "SequentialTally") {
+                While(Action.count, state.pending.count > 0) {
+                    If(state.tally.keys.contains(state.pending.head())) {
+                        state.tally.updateValue(state.tally[state.pending.head()] + 1, forKey: state.pending.head())
+                    } else: {
+                        state.tally.updateValue(1, forKey: state.pending.head())
+                    }
+                    state.pending.set(state.pending.tail())
+                }
+                While(Action.prune, state.cursor <= 2) {
+                    If(state.tally.keys.contains(state.cursor) && state.tally[state.cursor] == 1) {
+                        state.tally.removeValue(forKey: state.cursor)
+                    }
+                    state.cursor.set(state.cursor + 1)
+                }
+            }
+            tally
+        }
+    }
+}
