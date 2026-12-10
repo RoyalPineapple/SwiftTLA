@@ -14,6 +14,7 @@ cd Apps
 tuist generate
 ```
 
+The Tuist version is pinned in `Apps/mise.toml`; with [mise](https://mise.jdx.dev), `mise install` there gets it.
 That opens the workspace in Xcode. Choose an app's scheme and run it. The first time, Xcode asks you to
 trust the SwiftTLA macros: choose "Trust & Enable". To build from a terminal:
 
