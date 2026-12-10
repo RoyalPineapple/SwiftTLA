@@ -180,7 +180,12 @@ struct SequentialRunToCompletionTests {
 
         let sum = try emitter(SequentialInputSum.self)
         let names = try sum.runToCompletionDeclarations().compactMap { $0.as(FunctionDeclSyntax.self)?.name.text }
-        #expect(names == ["runToCompletion", "_runStep"])
+        // Each step of the sum has a commit, which the run calls directly.
+        #expect(names == ["runToCompletion"])
+        // A step with two arms has none. The run sends its action.
+        let arms = try emitter(SequentialTwoArmStep.self)
+        let armNames = try arms.runToCompletionDeclarations().compactMap { $0.as(FunctionDeclSyntax.self)?.name.text }
+        #expect(armNames == ["runToCompletion", "_runStep"])
     }
 
     @Test("the report gives each action's step path")
@@ -190,18 +195,23 @@ struct SequentialRunToCompletionTests {
         for name in ["insert", "remove", "removePresent", "insertSum"] {
             #expect(path(name, in: sets) == .inPlace)
         }
-        #expect(path("rewind", in: sets) != .inPlace)
+        // A scalar step has one outcome at most, so `send` assigns it to the machine's own state.
+        #expect(path("rewind", in: sets) == .straightLine(commitsInPlace: true))
 
         let arms = try emitter(SequentialTwoArmStep.self).executionReport()
         #expect(path("fork", in: arms) == .tree(.either)) // UNCONFIRMED
         // The terminating step writes the control location twice, so it is on the tree path today.
         #expect(path("Terminating", in: arms) == .tree(.fieldWrittenTwice("pc")))
 
-        // A loop step branches on its condition, which the in-place commit does not take.
+        // A loop step branches on its condition. It writes scalars, so it builds the next state and assigns it.
         let sum = try emitter(SequentialInputSum.self).executionReport()
-        #expect(path("add", in: sum) != nil)
-        #expect(path("add", in: sum) != .inPlace)
+        #expect(path("add", in: sum) == .straightLine(commitsInPlace: true))
         #expect(path("record", in: sum) == .inPlace) // UNCONFIRMED
+
+        // A choice has one outcome for each member, so it stays on the successor list.
+        let members = try emitter(SequentialTwoMemberChoice.self).executionReport()
+        #expect(path("prepare", in: members) == .straightLine(commitsInPlace: true))
+        #expect(path("pick", in: members) == .straightLine(commitsInPlace: false))
     }
 
     @Test("the step classifier names the first thing that makes a step a tree")
