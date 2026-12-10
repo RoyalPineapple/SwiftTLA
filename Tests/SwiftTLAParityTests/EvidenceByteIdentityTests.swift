@@ -55,40 +55,39 @@ struct EvidenceByteIdentityTests {
     func completeStateEvidence() throws {
         let scenario = try ConfiguredCounter.Machine.validationScenarios()[0]
         check(try payloads(scenario, caseID: "counter-0", maximumStates: 100),
-              Expected(count: 0, sha256: ""))
+              Expected(count: 771, sha256: "d90aa5a1acf2e36fbf87e05ca5e90b4747372d604ed3b74b4c2e691be80cdad5"))
     }
 
-    @Test("evidence with invariant failures and deadlocks keeps its exact bytes")
-    func failureEvidence() throws {
-        let scenario = try #require(FailingExportModel.Machine.validationScenarios().first)
-        check(try payloads(scenario, caseID: "failing", maximumStates: 10,
-                           checking: .init(properties: [.BelowTwo, .BelowThree], checkDeadlock: true)),
-              Expected(count: 0, sha256: ""))
+    @Test("evidence with a reachability witness and a deadlock keeps its exact bytes")
+    func deadlockEvidence() throws {
+        let scenario = try ConfiguredCounter.Machine.validationScenarios()[1]
+        check(try payloads(scenario, caseID: "counter-1", maximumStates: 100),
+              Expected(count: 1_045, sha256: "31bdf276054b5b7d4e7c15f3c330c97b197e02f4a483ccea557e5daff1e258af"))
     }
 
     @Test("evidence with an evaluated VIEW keeps its exact bytes")
     func evaluatedViewEvidence() throws {
         let scenario = try #require(ReachabilityExportModel.Machine.validationScenarios().first)
         check(try payloads(scenario, caseID: "level-view", maximumStates: 4),
-              Expected(count: 0, sha256: ""))
+              Expected(count: 598, sha256: "fc102d8bf54700811fe7fc201fee06f7d260d42f024f1ef048dfc0be40304e95"))
     }
 
     @Test("evidence with an evaluation failure keeps its exact bytes")
     func evaluationFailureEvidence() throws {
         let scenario = try #require(RecordedOverflowModel.Machine.validationScenarios().first)
         check(try payloads(scenario, caseID: "recorded-overflow", maximumStates: 2),
-              Expected(count: 0, sha256: ""))
+              Expected(count: 264, sha256: "5b3f7555f056aeb5c6925bd38d9beaa80bda392e98b6e8a093f1df2b5ad9d53d"))
     }
 
     @Test("evidence with a tuple VIEW over typed fields keeps its exact bytes")
     func tupleViewEvidence() throws {
         check(try payloads(try NanoBlockchainChecks.small, caseID: "nano-small", maximumStates: 1_000_000),
-              Expected(count: 0, sha256: ""))
+              Expected(count: 8_681_352, sha256: "ab208ece769e2a8ad03f904517dcdd77cfc8b777a4ad2b4856d1a078cfd0f6e7"))
     }
 
     @Test("evidence for typed fields without a VIEW keeps its exact bytes")
     func typedCompleteStateEvidence() throws {
         check(try payloads(try InternalMemoryChecks.upstream, caseID: "internal-memory", maximumStates: 1_000_000),
-              Expected(count: 0, sha256: ""))
+              Expected(count: 1_695_196, sha256: "531d964d31fb303071e5285dff9cd0c3da0d0ffa815119db979226cad5fbf2e5"))
     }
 }
