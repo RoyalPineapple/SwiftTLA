@@ -94,6 +94,28 @@ struct EffectSessionOnActorTests {
         #expect(await worker.records.map(\.command) == [1, 2, 2, 3].map { .open(channel: $0) })
     }
 
+    @Test("a closed session refuses a direct send and a late reply, and its machine stays readable")
+    func closedSessionRefusesEverySend() async throws {
+        let worker = DeliveryWorker()
+        let respond = try await worker.connectGeneratedMachine()
+        try await worker.send(.begin)
+
+        await worker.close()
+
+        // `reply` is enabled in this state: only the close refuses it.
+        await #expect(throws: CancellationError.self) { try await worker.send(.reply) }
+        await #expect(throws: CancellationError.self) { try await respond(.reply) }
+        #expect(await worker.stage == 1)
+        #expect(await worker.records.map(\.command) == begun)
+
+        // The machine of the closed session continues in a new one.
+        let machine = try #require(await worker.machine)
+        let next = DeliveryWorker()
+        try await next.connectGeneratedMachine(continuing: machine)
+        try await next.send(.reply)
+        #expect(await next.stage == 2)
+    }
+
     @Test("a new session on another actor continues from a copied machine, and the old session keeps its own")
     func copiedMachineContinuesOnAnotherActor() async throws {
         let first = DeliveryWorker()

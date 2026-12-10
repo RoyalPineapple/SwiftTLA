@@ -221,16 +221,18 @@ another actor, and code with no actor cannot connect one.
 
 To continue on another actor, hand over the machine, not the session:
 
-1. Read `session.machine` on the old actor. It is a `Sendable` value.
-2. On the new actor, call `machine.connect { send in ... }` with a receiver made
+1. Call `session.close()` on the old actor. After that, every send to the old
+   session throws `CancellationError` and changes nothing.
+2. Read `session.machine` there. It is a `Sendable` value, and it stays
+   readable after `close()`.
+3. On the new actor, call `machine.connect { send in ... }` with a receiver made
    for that actor. A receiver belongs to one session; do not share it.
-3. Release the old session, or stop sending to it. It keeps its own machine and
-   does not see the steps of the new session.
 
 Hand over at a quiet moment: when no request waits for a reply. A late reply is
-addressed to the old session. If the old session is released, the reply closure
-throws `CancellationError`. If it is alive, the reply changes the old machine,
-and the new session does not see it.
+addressed to the old session. If the old session is closed or released, the
+reply closure throws `CancellationError`, and the new session does not get the
+reply. If the old session is alive and not closed, the reply changes the old
+machine, and the new session does not see it.
 
 ## Actor
 
