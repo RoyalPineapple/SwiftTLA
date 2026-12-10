@@ -16,4 +16,6 @@ public enum PairedMachineError: Error, Equatable, Sendable {
     /// A message waits and no delivery can run: the receiver cannot accept the front message of a wire
     /// that does not discard, or a delivery waits for room in the other queue.
     case undeliveredMessage
+    /// Each delivery causes another message and the same state comes back, so the queues never become empty.
+    case deliveriesDoNotSettle
 }

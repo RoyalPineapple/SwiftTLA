@@ -148,6 +148,31 @@ struct PairedMachineCheckingTests {
         #expect(next.count == 23)
     }
 
+    @Test("two full queues whose deliveries each need room in the other queue are a deadlock the check reports")
+    func fullQueuesDeadlock() throws {
+        let report = try EndlessRally.Machine.makeMachine().checkReport(properties: [], checkDeadlock: true, maximumStates: 1_000)
+
+        // The outside world also hits. With two balls waiting each way, each delivery would add a third ball.
+        #expect(actions(report) == [.server_serve, .server_hit, .returner_hit, .returner_hit])
+        #expect(report.description.contains("DEADLOCK"))
+    }
+
+    @Test("the live pair refuses a step whose deliveries never settle")
+    func endlessDeliveriesAreRefused() throws {
+        // The check ends: the rally is a cycle of a few states.
+        let report = try EndlessRally.Machine.makeMachine().checkReport(
+            properties: [.ballInPlay, .NoQueueOverfill, .NoUnacceptedMessage], checkDeadlock: false, maximumStates: 1_000)
+        guard case .exhausted = report.outcome, case .reached? = report.goals[.ballInPlay] else {
+            Issue.record("\(report)")
+            return
+        }
+
+        // The live pair would deliver forever. It stops at the first repeated state and changes nothing.
+        var rally = try EndlessRally.Machine.makeMachine()
+        #expect(throws: PairedMachineError.deliveriesDoNotSettle) { try rally.send(.server(.serve)) }
+        #expect(rally.state.server.serves == 0)
+    }
+
     @MainActor
     @Test("the live session delivers wired effects to the other model and hands unwired effects to the receivers")
     func liveSessionRoutesEffects() throws {

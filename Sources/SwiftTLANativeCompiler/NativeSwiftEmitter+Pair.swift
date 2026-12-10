@@ -189,7 +189,12 @@ extension NativeSwiftEmitter {
 
             /// Runs the waiting deliveries, the first queue first, until both queues are empty.
             private mutating func _deliver(_ observe: (\(checked)) throws -> Void) throws {
+                var seen: Set<\(checked).Snapshot> = []
                 while !_isQuiet {
+                    // The next delivery depends on the state only, so a state seen before would repeat forever.
+                    guard seen.insert(\(member).snapshot).inserted else {
+                        throw SwiftTLA.PairedMachineError.deliveriesDoNotSettle
+                    }
                     guard let delivery = try Self._deliveries.first(where: { try \(member).isEnabled($0) }) else {
                         throw SwiftTLA.PairedMachineError.undeliveredMessage
                     }

@@ -1,8 +1,9 @@
 # Bluetooth sketch for "check two machines together"
 
-This is a sketch for [the proposal](CheckingMachinesTogether.md). It does not compile today.
-`running:`, `Deliver`, `link` and `unaccepted:` do not exist yet. Everything else is today's language.
-I did not run it. The comments marked CHANGE are the only differences from `BluetoothModel.swift` and `PeripheralModel.swift`.
+This was the sketch for [the proposal](CheckingMachinesTogether.md), written before the language had `running:`, `Deliver`, `link` and `unaccepted:`.
+The built example is `Examples/ApplePlatformExamples/Sources/Bluetooth/BluetoothLink.swift`. It differs in one place:
+the two `Do(Action.linkRequested, …)` steps are one step with an `If`, because action names are unique.
+The comments marked CHANGE are the differences from the former `BluetoothModel.swift` and `PeripheralModel.swift`.
 
 ```swift
 import SwiftTLA

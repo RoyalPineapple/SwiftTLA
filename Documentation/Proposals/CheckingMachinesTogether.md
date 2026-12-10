@@ -1,6 +1,7 @@
 # Proposal: check two machines together
 
-Status: design only. I read the code named below. I ran no build, no test and no TLC. The trace and each "passes" claim are reasoned by hand.
+Status: the first version is built. The design below is unchanged; "As built" at the end lists the differences.
+The trace in section 6 was an estimate. The real trace is in "As built".
 
 ## The problem
 
@@ -132,3 +133,18 @@ I also expect two real findings in today's example, before any seed. They are in
 7. May the example change so that the device asks the central to connect? **Yes.** Without it the rule in section 6 fails for a real reason.
 8. Loss and duplication options? **Not now.** In-process delivery does neither.
 9. Main actor only? **Yes**, for the first version.
+
+## As built (first version)
+
+One pair, main actor only, payloads `Int`, `String` and `Bool`. A state field of a model in a pair is `Int`, `Bool`, `String` or an enum of that model.
+
+- **Generated names.** `Pair.Interleaving` is the checked machine: an ordinary generated machine whose actions are `central_poweredOn`, `device_connect`, `deliver_device_requestLink`, `discard_central_connectionsLost` and so on. `Pair.Machine` is what the application runs. Its `Action` is `.central(…)` or `.device(…)` only, its `State` holds each model's own typed `State`, and one `send` takes the step and then runs the waiting deliveries until both queues are empty. `Pair.Machine.checkReport` and `Pair.Machine.ValidationScenario` check `Interleaving`.
+- **Receivers.** `connect` takes a tuple with one receiver for each role: `(central: { effect in … }, device: driver)`. A model without effects has `()`. Only unwired effects reach a receiver.
+- **A wire with arguments** names the action through its type: `Deliver(meter.effects.reading, to: log, as: Log.Action.record)`.
+- **`Always("Name") { … }`** in a pair is an invariant, like `Invariant`. A failure gives the short trace.
+- **A wired action's whole condition is its `when:` guard.** A body that can also wait is refused. `If` is allowed.
+- **One step for each action.** The sketch's two `Do(Action.linkRequested, …)` steps are one step with an `If`.
+- **The outside world may send any action of either model at any time**, also a wired one (owner question 4). A rule of the form "the receiver's state implies the sender's state" therefore fails unless the receiver's step is harmless when sent alone.
+- **A step from an empty queue never waits**, so that `NoQueueOverfill` can report a step that issues more than the queue holds.
+- **The seeded bug's real trace** (Bluetooth models, native check): `.central_poweredOn`, `.device_connect`, `.deliver_device_requestLink`, `.central_resetting`. The device does not need to reach `connected`: a connecting device already breaks the rule.
+- **Not built:** many devices for one central. The Bluetooth app still passes the two wired messages by hand, once for each device.

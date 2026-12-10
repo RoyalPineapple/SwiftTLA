@@ -279,6 +279,52 @@ enum MeterAndLog {
     }
 }
 
+@TLAEffects
+enum RallyEffect: Hashable, Sendable {
+    case ball
+}
+
+/// Each player returns every ball, so one serve starts a rally that never ends.
+@TLAModel
+enum EndlessRally {
+    @TLAModel
+    enum Server {
+        struct State { var serves: Int = 0 }
+        enum Action: String, CaseIterable, Sendable { case serve, hit }
+
+        static var spec: TLASpec {
+            #spec(State.self, actions: Action.self, effects: RallyEffect.self) { state, effects in
+                Do(Action.serve, when: state.serves < 1) {
+                    state.serves.set(state.serves + 1)
+                    effects.ball()
+                }
+                Do(Action.hit) { effects.ball() }
+            }
+        }
+    }
+
+    @TLAModel
+    enum Returner {
+        struct State { var ready: Bool = true }
+        enum Action: String, CaseIterable, Sendable { case hit }
+
+        static var spec: TLASpec {
+            #spec(State.self, actions: Action.self, effects: RallyEffect.self) { state, effects in
+                Do(Action.hit, when: state.ready) { effects.ball() }
+            }
+        }
+    }
+
+    static var spec: TLASpec {
+        #spec(running: Server.self, Returner.self) { server, returner, link in
+            Deliver(server.effects.ball, to: returner, as: .hit)
+            Deliver(returner.effects.ball, to: server, as: .hit)
+
+            Reachable("ballInPlay") { !link.isQuiet && server.state.serves == 1 }
+        }
+    }
+}
+
 /// What the application's receivers of a lending desk were asked to do, in order.
 @MainActor
 final class LendingLog {
