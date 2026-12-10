@@ -109,10 +109,17 @@ extension FiniteEnumExpansion {
     }
 }
 
-/// The kind of a finite enum's formal values, read from its declaration as the model compiler
-/// reads it: `.constant`, `.string` or `.integer` when every case encodes to that case of
-/// `TLAValue`, otherwise nil and the library default.
+/// The kind of a finite enum's formal values, read from its `tlaValue` as the model compiler reads
+/// it: `.constant`, `.string` or `.integer` when every case encodes to that case of `TLAValue`.
+/// Otherwise nil, and the library default. An enum that does not declare `tlaValue` in its body
+/// gets nil too: a declaration in an extension would replace the encoding read here.
 func finiteEnumFormalKind(_ declaration: EnumDeclSyntax) -> String? {
+    let declaresEncoding = declaration.memberBlock.members.contains {
+        $0.decl.as(VariableDeclSyntax.self)?.bindings.contains {
+            $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "tlaValue"
+        } == true
+    }
+    guard declaresEncoding else { return nil }
     let members = MemberBlockItemListSyntax([MemberBlockItemSyntax(decl: declaration)])
     guard let source = try? SourceDeclarationTypes.collectEnumVariables(from: members).first else { return nil }
     let kinds = Set(source.cases.map { item -> String? in

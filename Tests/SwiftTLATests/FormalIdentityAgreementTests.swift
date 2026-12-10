@@ -277,6 +277,57 @@ struct FormalIdentityAgreementTests {
                        Case(reordered, SignatureInOtherOrder(signedWith: "prv2", data: "h1"), false)])
     }
 
+    @Test("a type's kind lists the formal cases and record names its values can have")
+    func kinds() {
+        #expect(Int._formalKind == .integer && Bool._formalKind == .boolean && FormalString._formalKind == .string)
+        #expect(FormalSet<Int>._formalKind == .set && FormalDictionary<Int, Int>._formalKind == .function)
+        // A model value that encodes its raw value as a constant; an enum whose encoding the macro cannot read.
+        #expect(ModelValue._formalKind == .constant)
+        #expect(Mode._formalKind == .any)
+        // A hand-written type states nothing and may have any value.
+        #expect(Coarse._formalKind == .any)
+        #expect(SignatureInOtherOrder._formalKind == .record(namesWord: 0x7e28_7ef8_d950_0349))
+        #expect(Signed.Signature._formalKind == SignatureInOtherOrder._formalKind)
+        #expect(OneOf<Int, FormalString>._formalKind == _FormalKind.integer.union(.string))
+    }
+
+    @Test("kinds are disjoint exactly when no formal value can be in both")
+    func disjointKinds() {
+        func mayShare<First: TLAValueType, Second: TLAValueType>(_: First.Type, _: Second.Type) -> Bool {
+            First._formalKind.mayShareValue(with: Second._formalKind)
+        }
+        #expect(!mayShare(Int.self, FormalString.self))
+        #expect(!mayShare(ModelValue.self, FormalString.self))
+        #expect(!mayShare(Signed.Genesis.self, Signed.Send.self))
+        #expect(!mayShare(Signed.Genesis.self, Signed.NonGenesis.self))
+        #expect(!mayShare(Signed.Block.self, Signed.NoBlock.self))
+        #expect(!mayShare(FormalSet<Int>.self, FormalDictionary<Int, Int>.self))
+        #expect(mayShare(Int.self, Int.self))
+        #expect(mayShare(Signed.Signature.self, SignatureInOtherOrder.self))
+        #expect(mayShare(Coarse.self, Int.self))
+        #expect(mayShare(Mode.self, Int.self) && mayShare(Mode.self, FormalString.self))
+        #expect(mayShare(OneOf<Int, FormalString>.self, FormalString.self))
+    }
+
+    @Test("union alternatives that may share a value still compare formal values across alternatives")
+    func overlappingAlternatives() {
+        let reordered = SignatureInOtherOrder(signedWith: "prv1", data: "h1")
+        checkElements([
+            Case<OneOf<Signed.Signature, SignatureInOtherOrder>>(.first(Self.signature), .second(reordered), true),
+            Case<OneOf<Signed.Signature, SignatureInOtherOrder>>(.second(reordered), .first(Self.signature), true),
+            Case<OneOf<Signed.Signature, SignatureInOtherOrder>>(
+                .first(Self.signature), .second(SignatureInOtherOrder(signedWith: "prv2", data: "h1")), false),
+        ])
+        checkElements([
+            Case<OneOf<Coarse, Int>>(.first(Coarse(value: 10)), .second(1), true),
+            Case<OneOf<Coarse, Int>>(.first(Coarse(value: 10)), .second(2), false),
+        ])
+        checkElements([
+            Case<OneOf<ModelValue, FormalString>>(.first(.shared), .second("s"), false),
+            Case<OneOf<ModelValue, FormalString>>(.second("s"), .second("s"), true),
+        ])
+    }
+
     /// The words are a fixed function of the bytes, so a word the compiler emits matches the one
     /// computed at run time. The expected values were computed independently (FNV-1a 64 then the
     /// MurmurHash3 finalizer, in Python).

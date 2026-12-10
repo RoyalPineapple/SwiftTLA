@@ -73,10 +73,6 @@ enum EffectDelivery {
             Self._formalEqualityClasses[lhs._formalSetIndex] == Self._formalEqualityClasses[rhs._formalSetIndex]
         }
 
-        public static var _formalKind: SwiftTLA._FormalKind {
-            .string
-        }
-
         public static var defaultValue: Self {
             .idle
         }
@@ -113,10 +109,6 @@ enum EffectDelivery {
 
         public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
             Self._formalEqualityClasses[lhs._formalSetIndex] == Self._formalEqualityClasses[rhs._formalSetIndex]
-        }
-
-        public static var _formalKind: SwiftTLA._FormalKind {
-            .string
         }
 
         public static var defaultValue: Self {
