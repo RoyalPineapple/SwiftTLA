@@ -21,7 +21,8 @@ let package = Package(
         .executable(name: "bluetooth-example", targets: ["BluetoothExample"]),
         .executable(name: "bluetooth-cli", targets: ["BluetoothCLI"]),
         .executable(name: "av-pipeline-example", targets: ["AVPipelineExample"]),
-        .executable(name: "sorted-merge-example", targets: ["SortedMergeExample"])
+        .executable(name: "sorted-merge-example", targets: ["SortedMergeExample"]),
+        .executable(name: "sort-visualizer", targets: ["SortVisualizer"])
     ],
     dependencies: [
         .package(name: "SwiftTLA", path: "../..")
@@ -48,6 +49,7 @@ let package = Package(
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ]
         ),
+        .executableTarget(name: "SortVisualizer"),
         .executableTarget(
             name: "BluetoothExample",
             dependencies: ["Bluetooth"],
