@@ -49,8 +49,13 @@ extension NativeSwiftEmitter {
             let previousCheckingLevelName = checkingLevelName
             checkingLevelName = "level"
             defer { checkingLevelName = previousCheckingLevelName }
-            let identity = try expression(view, state: "machine.snapshot.")
-            let projected = try expression(view, state: "snapshot.")
+            // The identity closure reads one machine's snapshot; the view projection reads `snapshot`.
+            let identity = try projectingStateOnce(of: "machine.snapshot.", expression: { emitter in
+                try emitter.expression(view, state: "machine.snapshot.")
+            })
+            let (projections, projected) = try projectingStateOnce(of: "snapshot.") { emitter in
+                try emitter.expression(view, state: "snapshot.")
+            }
             let slots = view.children.compactMap { child -> Int? in
                 guard case .stateVariable(let id) = child.operation,
                       program.variableTypes[id] == child.resultType else { return nil }
@@ -80,6 +85,7 @@ extension NativeSwiftEmitter {
             """)
             viewProjections.append("""
             case \(index):
+                \(projections.joined(separator: "\n"))
                 return try SwiftTLA._nativeFormalProjection([
                     .init(token: SwiftTLA.TLAStateProjection.Token(validating: "View")!,
                           value: \(try formalValue(projected, type: view.resultType)))])

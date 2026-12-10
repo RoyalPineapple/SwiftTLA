@@ -11,6 +11,8 @@ let nativeIntType = nativeIntTypeTokens.joined()
 let nativeBoolType = nativeBoolTypeTokens.joined()
 let nativeStringType = nativeStringTypeTokens.joined()
 let nativeStringValueType = "SwiftTLA._NativeString"
+/// Generated lazy locals that hold a snapshot's projected state variables begin with this prefix.
+let nativeStateProjectionPrefix = "_projected"
 
 /// Translates the resolved compiler program into typed Swift expressions.
 /// This object exists only while expanding the macro.
@@ -31,6 +33,7 @@ struct NativeSwiftEmitter {
     private let variableNames: [VariableID: String]
     private var expressionValues: [CompiledExpression: String] = [:]
     private var invariantReadBindings: [CompiledExpression: String]?
+    private var stateProjectionScopes: [StateProjectionScope] = []
     private var successorBindings: [BinderID: (value: CompiledExpression, substitutions: [BinderID: String])] = [:]
     var nativeBinderTypes: [BinderID: CompiledValueType] = [:]
     var expressionFragments: NativeExpressionFragments?
@@ -304,12 +307,85 @@ struct NativeSwiftEmitter {
 
     func stateValue(_ id: VariableID, prefix: String = "state.") throws -> String {
         guard !prefix.isEmpty, let field = stateMemberNames[id] else { return prefix + variable(id) }
+        if let scope = stateProjectionScopes.last(where: { $0.snapshot == prefix }), needsStateProjection(id) {
+            scope.reads.insert(id)
+            return "(try \(scope.name)\(id.ordinal)())"
+        }
         return try nativeStateValue(id, from: prefix + "state." + field)
+    }
+
+    /// The projected state variables one evaluation of one immutable snapshot reads.
+    final class StateProjectionScope {
+        let snapshot: String
+        let name: String
+        var reads: Set<VariableID> = []
+        init(snapshot: String, name: String) {
+            self.snapshot = snapshot
+            self.name = name
+        }
+    }
+
+    /// Opens an evaluation scope of the immutable snapshot `snapshot`: until the matching
+    /// `leaveStateProjection()`, a read of an authored state variable that needs projection
+    /// names a lazy local instead of projecting. Pair it with `defer { leaveStateProjection() }`.
+    mutating func enterStateProjection(of snapshot: String = "state.", named name: String = nativeStateProjectionPrefix + "State")
+        -> StateProjectionScope {
+        let scope = StateProjectionScope(snapshot: snapshot, name: name)
+        stateProjectionScopes.append(scope)
+        return scope
+    }
+
+    mutating func leaveStateProjection() { stateProjectionScopes.removeLast() }
+
+    /// The lazy locals of `scope`, for the top of the function or closure that owns its snapshot.
+    /// A variable that is never read is never projected, and a failed projection throws at the
+    /// read that first needs it, as a direct read would.
+    func stateProjectionDeclarations(_ scope: StateProjectionScope) throws -> [String] {
+        try scope.reads.sorted { $0.ordinal < $1.ordinal }.map { id in
+            try cachedBinding(named: scope.name + String(id.ordinal), type: program.variableTypes[id]!,
+                value: nativeStateValue(id, from: scope.snapshot + "state." + stateMemberNames[id]!))
+        }
+    }
+
+    /// Emits `body` so that it projects each authored state variable of `snapshot` at most once.
+    mutating func projectingStateOnce<Result>(
+        of snapshot: String = "state.", named name: String = nativeStateProjectionPrefix + "State",
+        _ body: (inout NativeSwiftEmitter) throws -> Result
+    ) throws -> (declarations: [String], result: Result) {
+        let scope = enterStateProjection(of: snapshot, named: name)
+        defer { leaveStateProjection() }
+        let result = try body(&self)
+        return (try stateProjectionDeclarations(scope), result)
+    }
+
+    /// A single-expression body that projects each state variable of `snapshot` at most once.
+    mutating func projectingStateOnce(
+        of snapshot: String = "state.", named name: String = nativeStateProjectionPrefix + "State",
+        expression body: (inout NativeSwiftEmitter) throws -> String
+    ) throws -> String {
+        let (declarations, value) = try projectingStateOnce(of: snapshot, named: name, body)
+        return declarations.isEmpty ? value : (declarations + ["return \(value)"]).joined(separator: "\n")
+    }
+
+    /// Emits `body` over the snapshots `state` and `nextState`, projecting each variable of each at most once.
+    mutating func projectingTransitionOnce<Result>(
+        _ body: (inout NativeSwiftEmitter) throws -> Result
+    ) throws -> (declarations: [String], result: Result) {
+        let (next, (current, result)) = try projectingStateOnce(of: "nextState.", named: nativeStateProjectionPrefix + "NextState") { emitter in
+            try emitter.projectingStateOnce(body)
+        }
+        return (current + next, result)
+    }
+
+    /// A single-expression body over `state` and `nextState` that projects each variable of each at most once.
+    mutating func projectingTransitionOnce(expression body: (inout NativeSwiftEmitter) throws -> String) throws -> String {
+        let (declarations, value) = try projectingTransitionOnce(body)
+        return declarations.isEmpty ? value : (declarations + ["return \(value)"]).joined(separator: "\n")
     }
 
     func binder(_ id: BinderID) -> String { "_\(program.binderNames[id]!)_\(id.ordinal)" }
 
-    private func cachedBinding(named name: String, type: CompiledValueType, value: String) throws -> String {
+    func cachedBinding(named name: String, type: CompiledValueType, value: String) throws -> String {
         let valueType = try swiftType(type)
         return """
         var \(name)Value: \(valueType)?
@@ -1486,9 +1562,12 @@ struct NativeSwiftEmitter {
         defer { invariantReadBindings = nil }
         switch predicate.operation {
         case .and, .or, .not, .ifThenElse:
-            return try booleanStatements(predicate, state: "state.", substitutions: [:], activeFunctions: [])
+            let (declarations, statements) = try projectingStateOnce { emitter in
+                try emitter.booleanStatements(predicate, state: "state.", substitutions: [:], activeFunctions: [])
+            }
+            return declarations + statements
         default:
-            return [try expression(predicate)]
+            return [try projectingStateOnce { emitter in try emitter.expression(predicate) }]
         }
     }
 

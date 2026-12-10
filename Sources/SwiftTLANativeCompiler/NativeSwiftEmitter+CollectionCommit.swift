@@ -244,6 +244,10 @@ extension NativeSwiftEmitter {
             if keep { operands.append((name, type)) }
             prefix.append("let \(name): \(type) = \(operand.source)")
         }
+        // `prepare` reads one borrowed snapshot. `install` writes the state, so its reads stay direct.
+        let projection = enterStateProjection()
+        var projecting = true
+        defer { if projecting { leaveStateProjection() } }
         for (index, step) in steps.enumerated() {
             if let site = evaluations[index] {
                 // EXCEPT evaluates its replacement before the key, even when the key is absent.
@@ -288,6 +292,9 @@ extension NativeSwiftEmitter {
                 }
             }
         }
+        let projections = try stateProjectionDeclarations(projection)
+        leaveStateProjection()
+        projecting = false
         // Every buffer leaves the state before any is changed, so each is uniquely held when it is written.
         let release = try executionState { try (empties[$0] ?? stateValue($0)) }
         let result = try executionState { try (buffers[$0] ?? values[$0] ?? stateValue($0)) }
@@ -303,7 +310,7 @@ extension NativeSwiftEmitter {
         let helper = DeclSyntax(stringLiteral: """
         private static func _commit\(action.id.ordinal)(_ state: inout Snapshot\(payload)\(configurationParameters)) throws -> \(nativeBoolType) {
             func prepare(_ state: Snapshot) throws -> \(types)? {
-                \(prefix.joined(separator: "\n"))
+                \((projections + prefix).joined(separator: "\n"))
                 return \(names)
             }
             func install(_ prepared: \(types), into state: inout Snapshot) {
