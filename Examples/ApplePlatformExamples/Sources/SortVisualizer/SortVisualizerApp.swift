@@ -1,3 +1,4 @@
+import SortAlgorithms
 import SwiftUI
 
 @main
@@ -7,20 +8,29 @@ struct SortVisualizerApp: App {
     }
 }
 
+/// Plays one run for the window.
+///
+/// The run owns the machine generated from the selected model. The session keeps only what the
+/// window needs: the input, the last frame, and the playback task.
 @MainActor
-final class SortRun: ObservableObject {
+final class SortSession: ObservableObject {
     @Published var algorithm = SortAlgorithm.bubble { didSet { reset() } }
     @Published var count = 32.0 { didSet { shuffle() } }
     @Published var stepsPerSecond = 20.0
     @Published private(set) var frame = SortFrame(items: [])
+    /// The steps the generated machine has taken. One move in the window takes one to three.
     @Published private(set) var steps = 0
     @Published private(set) var playing = false
+    /// The message of a step that threw. The run stops there.
+    @Published private(set) var failure: String?
 
     private var input: [Int] = []
-    private var stepper: any SortStepper = BubbleSort(items: [])
+    private var sort: (any SortRun)?
     private var playback: Task<Void, Never>?
 
     init() { shuffle() }
+
+    var canStep: Bool { !frame.finished && failure == nil }
 
     func shuffle() {
         input = Array(1...Int(count)).shuffled()
@@ -29,22 +39,45 @@ final class SortRun: ObservableObject {
 
     func reset() {
         pause()
-        stepper = algorithm.stepper(input)
         frame = SortFrame(items: input, note: "Ready")
         steps = 0
+        failure = nil
+        do {
+            sort = try algorithm.run(input)
+        } catch {
+            sort = nil
+            failure = String(describing: error)
+        }
     }
 
+    /// Takes one move: the run sends the machine its next action or actions.
     func step() {
-        guard !frame.finished else { return }
-        frame = stepper.step()
-        if !frame.finished { steps += 1 }
+        advance { try $0.step() }
+    }
+
+    /// Runs the machine to its end with `runToCompletion`.
+    func runToEnd() {
+        pause()
+        advance { try $0.runToEnd() }
+    }
+
+    private func advance(_ move: (inout any SortRun) throws -> SortFrame) {
+        guard canStep, var current = sort else { return }
+        do {
+            frame = try move(&current)
+        } catch {
+            failure = String(describing: error)
+            pause()
+        }
+        steps = current.machineSteps
+        sort = current
     }
 
     func play() {
-        guard !playing, !frame.finished else { return }
+        guard !playing, canStep else { return }
         playing = true
         playback = Task { [weak self] in
-            while let self, !Task.isCancelled, !self.frame.finished {
+            while let self, !Task.isCancelled, self.canStep {
                 self.step()
                 try? await Task.sleep(for: .seconds(1 / self.stepsPerSecond))
             }
@@ -60,7 +93,7 @@ final class SortRun: ObservableObject {
 }
 
 private struct SortWindow: View {
-    @StateObject private var run = SortRun()
+    @StateObject private var run = SortSession()
 
     var body: some View {
         VStack(spacing: 14) {
@@ -80,10 +113,14 @@ private struct SortWindow: View {
                     }
             }
 
-            HStack {
-                Text(run.frame.note).font(.headline)
-                Spacer()
-                Text("\(run.steps) steps").monospacedDigit().foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(run.failure ?? run.frame.note).font(.headline)
+                        .foregroundStyle(run.failure == nil ? Color.primary : Color.red)
+                    Spacer()
+                    Text("\(run.steps) machine steps").monospacedDigit().foregroundStyle(.secondary)
+                }
+                Text(run.algorithm.statedProperties).font(.caption).foregroundStyle(.secondary)
             }
 
             HStack(spacing: 12) {
@@ -91,9 +128,11 @@ private struct SortWindow: View {
                     run.playing ? run.pause() : run.play()
                 }
                 .keyboardShortcut(.space, modifiers: [])
-                .disabled(run.frame.finished)
+                .disabled(!run.canStep)
                 Button("Step", systemImage: "forward.frame.fill") { run.pause(); run.step() }
-                    .disabled(run.frame.finished)
+                    .disabled(!run.canStep)
+                Button("Run to End", systemImage: "forward.end.fill") { run.runToEnd() }
+                    .disabled(!run.canStep)
                 Button("Reset", systemImage: "arrow.counterclockwise") { run.reset() }
                 Button("Shuffle", systemImage: "shuffle") { run.shuffle() }
                 Divider().frame(height: 20)
@@ -105,7 +144,7 @@ private struct SortWindow: View {
             }
         }
         .padding(20)
-        .frame(minWidth: 820, minHeight: 480)
+        .frame(minWidth: 900, minHeight: 480)
     }
 }
 
