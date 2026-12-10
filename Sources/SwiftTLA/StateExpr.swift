@@ -386,6 +386,19 @@ extension StateExpr {
             )
         )
     }
+
+    /// The function without `key`: `[entry \in DOMAIN function \ {key} |-> function[entry]]`.
+    package static func functionRemovingKey(_ function: StateExpr, key: StateExpr) -> StateExpr {
+        let binder = Self.freshBoundName(
+            "__typedFunctionRemovalEntry",
+            avoiding: function.freeVariableNames.union(key.freeVariableNames)
+        )
+        return .functionLiteral(
+            .setDifference(.domain(function), .setLiteral([key])),
+            binder,
+            .functionApply(function, .variable(binder))
+        )
+    }
 }
 
 extension StateExpr: ExpressibleByIntegerLiteral {
