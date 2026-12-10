@@ -244,7 +244,7 @@ private struct PlainPayloadSteps: Equatable {
     }
 }
 
-/// The generated in-place commit of each action that has one, by action name.
+/// The generated commit of each action whose collection writes change the collection in place, by action name.
 private func inPlaceCommits<Model>(_ model: Model.Type) throws -> [String: String] {
     let compilation = try syntaxSpecification(model, in: "InPlaceCollectionStepFixtures.swift")
     let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
@@ -255,6 +255,7 @@ private func inPlaceCommits<Model>(_ model: Model.Type) throws -> [String: Strin
     }
     var commits: [String: String] = [:]
     for action in program.behavior.actions {
+        guard case .inPlace = emitter.stepPath(for: action) else { continue }
         if let commit = functions["_commit\(action.id.ordinal)"] {
             commits[program.layout.actions[action.id.ordinal].declaration.name] = commit
         }

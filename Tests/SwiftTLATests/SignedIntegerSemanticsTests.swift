@@ -105,7 +105,9 @@ import Testing
         let formalAction = try #require(program.behavior.actions.first { $0.id == formalID })
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(
             typeName: "SignedDivisionOutputModel", program: program))
-        let native = try emitter.actionImplementation(formalAction, configurationParameters: "").declaration
+        // The first declaration is the action's successor visitor.
+        let native = try #require(
+            try emitter.actionImplementation(formalAction, configurationParameters: "").declarations.first)
         try #require(!native.hasError)
         let call = "SwiftTLA._NativeMachineOperations.divide(5, -2)"
         try #require(native.description.components(separatedBy: call).count == 2)
