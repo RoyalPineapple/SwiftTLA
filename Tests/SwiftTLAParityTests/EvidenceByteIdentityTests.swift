@@ -90,4 +90,31 @@ struct EvidenceByteIdentityTests {
         check(try payloads(try InternalMemoryChecks.upstream, caseID: "internal-memory", maximumStates: 1_000_000),
               Expected(count: 1_695_196, sha256: "531d964d31fb303071e5285dff9cd0c3da0d0ffa815119db979226cad5fbf2e5"))
     }
+
+    // Captured from the writer before every model got the generated typed walk and typed leaves.
+
+    @Test("evidence for every leaf shape without a dictionary over model values keeps its exact bytes")
+    func shapeCompleteStateEvidence() throws {
+        check(try payloads(EvidenceShapesChecks.complete, caseID: "shapes-complete", maximumStates: 1_000),
+              Expected(count: 17_063, sha256: "e875830239bf1df3fa3ba97e3ef1c34b41252a6166c63b0834ec329e08b5a483"))
+    }
+
+    @Test("evidence with a tuple VIEW over a set of sets and a VIEW property representative keeps its exact bytes")
+    func shapeTupleViewEvidence() throws {
+        check(try payloads(EvidenceShapesChecks.tupleView, caseID: "shapes-tuple-view", maximumStates: 1_000),
+              Expected(count: 4_574, sha256: "67374f55967b355a7b282634cf42de6081499132908c3c1610fd6c465f21886b"))
+    }
+
+    @Test("evidence with a VIEW evaluated over a union of records keeps its exact bytes")
+    func shapeEvaluatedViewEvidence() throws {
+        check(try payloads(EvidenceShapesChecks.evaluatedView, caseID: "shapes-evaluated-view", maximumStates: 1_000),
+              Expected(count: 14_300, sha256: "517dfbcda69396b61b3a04b30cd205b7a117cd47b9fcfbf1aedbef94604c2839"))
+    }
+
+    @Test("evidence with a sequence of tuples and string-valued enum cases keeps its exact bytes")
+    func sequenceOfTuplesEvidence() throws {
+        check(try payloads(try WriteThroughCacheChecks.upstream, caseID: "write-through-cache", maximumStates: 1_000_000,
+                           checking: ModelChecks(properties: [.TypeInvariant, .Coherence], checkDeadlock: false)),
+              Expected(count: 2_596_298, sha256: "ced9c1ecea6c70350b135c5f4c9724ff95b8e5d0a3981fd176ffd7456104fb8c"))
+    }
 }
