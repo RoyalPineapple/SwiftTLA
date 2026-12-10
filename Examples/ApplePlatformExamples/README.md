@@ -1,6 +1,33 @@
 # A camera, a Bluetooth browser, a sorted merge and a sort visualizer
 
-Open this folder’s `Package.swift` in Xcode and run one of the macOS apps. The examples use the local SwiftTLA package. macOS will ask for camera or Bluetooth access when the corresponding app uses the device.
+The examples use the local SwiftTLA package. macOS asks for camera or Bluetooth access when the corresponding app uses the device.
+
+## Run an example as an app
+
+From this directory, one command builds a windowed example and opens it as a macOS app:
+
+```sh
+scripts/run-example-app.sh sort-visualizer
+scripts/run-example-app.sh sorted-merge-example
+scripts/run-example-app.sh bluetooth-example
+scripts/run-example-app.sh av-pipeline-example
+```
+
+`scripts/run-example-app.sh --list` prints each product, its app name and its bundle identifier. `--release` builds the release configuration. `--no-open` builds the bundle and does not launch it.
+
+The script does these steps:
+
+1. It builds the product with `swift build -j 4 --product <product>`.
+2. It makes `<bin path>/Apps/<name>.app` inside `.build` and copies the executable to `Contents/MacOS`. The bin path is the one `swift build --show-bin-path` prints. The script deletes the previous bundle first and writes nothing outside `.build`.
+3. It writes `Contents/Info.plist` with the bundle identifier, the names, and the minimum macOS version from `Package.swift`. For the Bluetooth browser and the camera it merges in the usage description from [Resources](Resources/), so that text has one source.
+4. It signs the bundle ad hoc with `codesign`. A permission prompt then names the app, not a bare executable.
+5. It opens the bundle with `open`. If the app is already running, `open` brings the running copy forward; quit it first to see a new build.
+
+A bare `swift run <product>` still works. The window then opens from the Terminal session, with a generic Dock icon, and a permission prompt names Terminal or the executable. `Package.swift` embeds the same usage descriptions in the Bluetooth and camera executables through a linker section (`privacyInfo`), so macOS can ask for access without a bundle. That section stays: hosted CI and Xcode build the bare executables. In a bundle, the `Info.plist` file carries the same text.
+
+`bluetooth-cli` is a command-line tool. The script refuses to bundle it; run it with `swift run bluetooth-cli`.
+
+You can also open this folder’s `Package.swift` in Xcode and run a scheme. Xcode runs the bare executable.
 
 ## Browse a peripheral
 

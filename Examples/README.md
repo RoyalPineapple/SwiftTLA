@@ -6,6 +6,8 @@
 
 [Sort visualizer](ApplePlatformExamples/README.md#watch-four-sorts-run) draws bubble, insertion, selection and merge sort as moving bars. Each move is one to three steps of a machine generated from a SwiftTLA model. The models are checked on every input of up to four values; the window's larger inputs are run, not checked, and the window has no automated test.
 
+To run a windowed example as a macOS app, use one command from `Examples/ApplePlatformExamples`, for example `scripts/run-example-app.sh sort-visualizer`. The script builds the product, wraps it in an app bundle inside `.build`, signs it ad hoc and opens it. A bare `swift run sort-visualizer` still works, but the window opens from Terminal. [Run an example as an app](ApplePlatformExamples/README.md#run-an-example-as-an-app) lists the products and the steps.
+
 The [upstream port corpus](../Ports/) serves a different purpose. Each port preserves the published model and its action labels for comparison with pinned TLC. The [case registry](../Verification/FiniteGraph/cases.json) identifies the configurations used for comparison.
 
 ## Read a port alongside its trace
