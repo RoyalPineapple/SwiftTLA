@@ -1,0 +1,221 @@
+import SwiftTLA
+import Testing
+@testable import UpstreamParity
+
+/// Typed formal identity gives the same answers as comparing formal values.
+///
+/// Each case lists two values and whether their formal values are equal, written by hand.
+/// The check confirms the hand-written answer against `tlaValue`, then requires the typed
+/// comparison to give it in both directions, equal values to hash alike, and the typed hash
+/// input to be the canonical input of the formal value.
+@Suite("Typed formal identity agrees with formal-value equality")
+struct FormalIdentityAgreementTests {
+    private typealias Signed = SignedBlockAlternativesModel
+    private typealias Sentinel = RecordUnionSentinelModel
+    private typealias Ordering = RecordUnionOrderingModel
+
+    private struct Case<Value: TLAValueType> {
+        let lhs: Value
+        let rhs: Value
+        let equal: Bool
+        init(_ lhs: Value, _ rhs: Value, _ equal: Bool) {
+            self.lhs = lhs
+            self.rhs = rhs
+            self.equal = equal
+        }
+    }
+
+    private static func formalHash<Value: TLAValueType>(_ value: Value) -> Int {
+        var hasher = Hasher()
+        _combineFormalHash(value, into: &hasher)
+        return hasher.finalize()
+    }
+
+    private static func canonicalHash(_ value: TLAValue) -> Int {
+        var hasher = Hasher()
+        _FormalHash.combine(value, into: &hasher)
+        return hasher.finalize()
+    }
+
+    private static func elementHash<Value: FormalCollectionElement>(_ value: Value) -> Int {
+        var hasher = Hasher()
+        Value.hash(value, into: &hasher)
+        return hasher.finalize()
+    }
+
+    private func checkFormal<Value: TLAValueType>(_ cases: [Case<Value>], sourceLocation: SourceLocation = #_sourceLocation) {
+        for item in cases {
+            let described = "\(item.lhs.tlaValue) vs \(item.rhs.tlaValue)"
+            #expect((item.lhs.tlaValue == item.rhs.tlaValue) == item.equal, "expectation: \(described)", sourceLocation: sourceLocation)
+            #expect(_formalValuesEqual(item.lhs, item.rhs) == item.equal, "typed: \(described)", sourceLocation: sourceLocation)
+            #expect(_formalValuesEqual(item.rhs, item.lhs) == item.equal, "typed reversed: \(described)", sourceLocation: sourceLocation)
+            if item.equal {
+                #expect(Self.formalHash(item.lhs) == Self.formalHash(item.rhs), "hash: \(described)", sourceLocation: sourceLocation)
+            }
+            for value in [item.lhs, item.rhs] {
+                #expect(Self.formalHash(value) == Self.canonicalHash(value.tlaValue), "canonical: \(value.tlaValue)",
+                        sourceLocation: sourceLocation)
+            }
+        }
+    }
+
+    /// The same cases through the declared collection identity that sets and dictionaries use.
+    private func checkElements<Value: FormalCollectionElement>(_ cases: [Case<Value>],
+                                                              sourceLocation: SourceLocation = #_sourceLocation) {
+        checkFormal(cases, sourceLocation: sourceLocation)
+        for item in cases {
+            let described = "\(item.lhs.tlaValue) vs \(item.rhs.tlaValue)"
+            #expect(Value.equal(item.lhs, item.rhs) == item.equal, "identity: \(described)", sourceLocation: sourceLocation)
+            if item.equal {
+                #expect(Self.elementHash(item.lhs) == Self.elementHash(item.rhs), "identity hash: \(described)",
+                        sourceLocation: sourceLocation)
+            }
+        }
+    }
+
+    private static let genesis = Signed.Genesis(type: "genesis", account: "pub1", balance: 3)
+    private static let send = Signed.Send(previous: "h1", balance: 1, destination: "pub2", type: "send")
+    private static let signature = Signed.Signature(data: "h1", signedWith: "prv1")
+
+    @Test("integers, Booleans and formal strings, including canonically equivalent strings with distinct bytes")
+    func scalars() {
+        checkElements([Case(1, 1, true), Case(1, 2, false), Case(-1, 1, false)])
+        checkElements([Case(true, true, true), Case(true, false, false)])
+        checkElements([
+            Case<FormalString>("a", "a", true), Case<FormalString>("a", "b", false), Case<FormalString>("", "", true),
+            Case(FormalString(formalString: "e\u{301}"), FormalString(formalString: "\u{e9}"), false),
+        ])
+    }
+
+    @Test("records compare every field, including nested records and unions")
+    func records() {
+        let other = Signed.Signature(data: "h1", signedWith: "prv2")
+        checkElements([
+            Case(Self.signature, Signed.Signature(data: "h1", signedWith: "prv1"), true),
+            Case(Self.signature, other, false),
+        ])
+        checkElements([Case(Self.genesis, Signed.Genesis(type: "genesis", account: "pub1", balance: 2), false)])
+        let signed = Signed.SignedBlock(block: .first(Self.genesis), signature: Self.signature)
+        checkElements([
+            Case(signed, Signed.SignedBlock(block: .first(Signed.Genesis(type: "genesis", account: "pub1", balance: 3)),
+                                            signature: Signed.Signature(data: "h1", signedWith: "prv1")), true),
+            Case(signed, Signed.SignedBlock(block: .second(.first(Self.send)), signature: Self.signature), false),
+            Case(signed, Signed.SignedBlock(block: .first(Self.genesis), signature: other), false),
+        ])
+        let block = Sentinel.Block(account: "account", balance: 3)
+        checkElements([
+            Case(block, Sentinel.Block(account: "account", balance: 3), true),
+            Case(block, Sentinel.Block(account: "NoBlock", balance: 3), false),
+        ])
+    }
+
+    @Test("a record compares a field through the field type's declared identity")
+    func recordFieldsUseTheirDeclaredIdentity() {
+        let lhs = CoarseHolder(coarse: Coarse(value: 11), count: 1)
+        let rhs = CoarseHolder(coarse: Coarse(value: 12), count: 1)
+        #expect(lhs.tlaValue == rhs.tlaValue)
+        #expect(!Coarse._formallyEqual(lhs.coarse, rhs.coarse))
+        #expect(!CoarseHolder._formallyEqual(lhs, rhs))
+        #expect(!CoarseHolder.equal(lhs, rhs))
+        #expect(CoarseHolder.equal(lhs, CoarseHolder(coarse: Coarse(value: 11), count: 1)))
+    }
+
+    @Test("unions compare alternatives, and the same formal value in two alternatives is one value")
+    func unions() {
+        let signed = Sentinel.SignedBlock(block: Sentinel.Block(account: "NoBlock", balance: 0), signature: "NoBlock")
+        checkElements([
+            Case<Sentinel.Value>(.first(signed), .first(signed), true),
+            Case<Sentinel.Value>(.first(signed), .second(.noBlock), false),
+            Case<Sentinel.Value>(.second(.noBlock), .second(.noBlock), true),
+        ])
+        checkElements([
+            Case<OneOf<Int, Int>>(.first(1), .second(1), true),
+            Case<OneOf<Int, Int>>(.second(1), .first(1), true),
+            Case<OneOf<Int, Int>>(.first(1), .second(2), false),
+            Case<OneOf<Int, Int>>(.first(1), .first(2), false),
+        ])
+        checkElements([
+            Case<OneOf<FormalSet<Int>, FormalDictionary<Int, Int>>>(.first([]), .second([:]), false),
+            Case<OneOf<FormalSet<Int>, FormalDictionary<Int, Int>>>(.first([]), .first([]), true),
+            Case<OneOf<FormalSet<Int>, FormalDictionary<Int, Int>>>(.second([:]), .second([:]), true),
+        ])
+        let first = Ordering.First(a: 1, z: 2)
+        let second = Ordering.Second(a: 1, b: 2)
+        checkElements([
+            Case<Ordering.Value>(.first(first), .second(.first(second)), false),
+            Case<Ordering.Value>(.second(.first(second)), .second(.first(Ordering.Second(a: 1, b: 2))), true),
+            Case<Ordering.Value>(.second(.second(Ordering.Third(a: [], c: true))),
+                                 .second(.second(Ordering.Third(a: [], c: false))), false),
+        ])
+        let block = Signed.Block.second(.second(.second(.first(Signed.Receive(previous: "h1", source: "h2", type: "receive")))))
+        checkElements([
+            Case(block, .second(.second(.second(.first(Signed.Receive(previous: "h1", source: "h2", type: "receive"))))), true),
+            Case(block, .second(.second(.second(.second(Signed.ChangeRep(previous: "h1", rep: "h2", type: "receive"))))), false),
+            Case(block, .first(Self.genesis), false),
+        ])
+    }
+
+    @Test("sets compare members regardless of order, including members equal across union alternatives")
+    func sets() {
+        checkElements([
+            Case(FormalSet<Int>(), FormalSet<Int>(), true),
+            Case<FormalSet<Int>>([1, 2, 3], [3, 1, 2], true),
+            Case<FormalSet<Int>>([1, 2], [1, 3], false),
+            Case<FormalSet<Int>>([1], [1, 2], false),
+        ])
+        checkElements([
+            Case<FormalSet<OneOf<Int, Int>>>([.first(1)], [.second(1)], true),
+            Case<FormalSet<OneOf<Int, Int>>>([.first(1), .second(2)], [.first(2), .second(1)], true),
+            Case<FormalSet<OneOf<Int, Int>>>([.first(1)], [.second(2)], false),
+        ])
+        let lhs = Signed.SignedBlock(block: .first(Self.genesis), signature: Self.signature)
+        let rhs = Signed.SignedBlock(block: .second(.first(Self.send)), signature: Self.signature)
+        checkElements([
+            Case<FormalSet<Signed.SignedBlock>>([lhs, rhs], [rhs, lhs], true),
+            Case<FormalSet<Signed.SignedBlock>>([lhs], [rhs], false),
+        ])
+        checkElements([
+            Case<FormalSet<FormalSet<Int>>>([[], [1]], [[1], []], true),
+            Case<FormalSet<FormalSet<Int>>>([[]], [[1]], false),
+        ])
+    }
+
+    @Test("dictionaries compare entries regardless of insertion order")
+    func dictionaries() {
+        typealias Ledger = FormalDictionary<Int, Signed.Value>
+        let signed: Signed.Value = .first(Signed.SignedBlock(block: .first(Self.genesis), signature: Self.signature))
+        var forward = Ledger()
+        var backward = Ledger()
+        for key in 1...4 { forward[key] = key.isMultiple(of: 2) ? signed : .second(.value) }
+        for key in (1...4).reversed() { backward[key] = key.isMultiple(of: 2) ? signed : .second(.value) }
+        var changed = forward
+        changed[2] = .second(.value)
+        var extended = forward
+        extended[5] = signed
+        checkElements([
+            Case(Ledger(), Ledger(), true),
+            Case(forward, backward, true),
+            Case(forward, changed, false),
+            Case(forward, extended, false),
+            Case(Ledger(), [1: .second(.value)], false),
+        ])
+        checkElements([
+            Case<FormalDictionary<FormalSet<Int>, OneOf<Int, Int>>>([[1, 2]: .first(1), []: .second(2)],
+                                                                    [[]: .first(2), [2, 1]: .second(1)], true),
+            Case<FormalDictionary<FormalSet<Int>, OneOf<Int, Int>>>([[1]: .first(1)], [[1]: .first(2)], false),
+        ])
+    }
+
+    @Test("tuples and sequences compare positions in order")
+    func tuplesAndSequences() {
+        checkElements([
+            Case(Pair<Int, FormalString>(first: 1, second: "a"), Pair(first: 1, second: "a"), true),
+            Case(Pair<Int, FormalString>(first: 1, second: "a"), Pair(first: 1, second: "b"), false),
+        ])
+        checkElements([Case<[Int]>([], [], true), Case<[Int]>([1, 2], [1, 2], true), Case<[Int]>([1, 2], [2, 1], false)])
+        checkFormal([
+            Case<[OneOf<Int, Int>]>([.first(1)], [.second(1)], true),
+            Case<[OneOf<Int, Int>]>([.first(1)], [.second(1), .first(1)], false),
+        ])
+    }
+}
