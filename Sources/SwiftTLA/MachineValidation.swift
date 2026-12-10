@@ -433,8 +433,8 @@ public enum MachineValidator {
         }
 
         func insertDiscovered(_ machine: Machine, snapshot: Machine.Snapshot, identity value: Identity,
-            lookup: SeenIdentities<Identity>.Lookup,
-            level: Int, initial: Bool, predecessor: Int?, action: Machine.Action?) throws -> Int {
+                              lookup: SeenIdentities<Identity>.Lookup, level: Int, initial: Bool,
+                              predecessor: Int?, action: Machine.Action?) throws -> Int {
             guard control.state.discovered < maximumStates else {
                 try control.send(initial ? .initialOverBudget : .successorOverBudget)
                 throw ExplorationError.stateLimitExceeded(maximumStates)
@@ -521,7 +521,7 @@ public enum MachineValidator {
                 var stateEvaluationFailed = false
                 // `configurationChecked`: the caller already compared this successor's configuration.
                 func inspect(_ action: Machine.Action, _ successor: Machine, permitted: Bool,
-                    configurationChecked: Bool) throws -> Bool {
+                             configurationChecked: Bool) throws -> Bool {
                     let processingStartedAt = DispatchTime.now().uptimeNanoseconds
                     defer {
                         processingNanoseconds += DispatchTime.now().uptimeNanoseconds - processingStartedAt
@@ -654,8 +654,11 @@ public enum MachineValidator {
                 } else {
                     do {
                         hasSuccessor = try visitOutcomes({ action, successor in
-                            do { return try inspect(action, successor, permitted: true, configurationChecked: false) }
-                            catch { throw ValidationVisitorFailure(reason: error) }
+                            do {
+                                return try inspect(action, successor, permitted: true, configurationChecked: false)
+                            } catch {
+                                throw ValidationVisitorFailure(reason: error)
+                            }
                         }, onEvaluationFailure: evaluationFailure)
                     } catch let failure as ValidationVisitorFailure {
                         throw failure.reason
