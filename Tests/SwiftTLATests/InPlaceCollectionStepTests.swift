@@ -282,6 +282,13 @@ private struct PlainArraySteps: Equatable {
                 let second = try sum(cursor, stride).get()
                 let first = try position(partner).get()
                 next.row.swapAt(first, try position(second).get())
+            case .replaceOrSwap:
+                if partner < 2 {
+                    next.row[try position(cursor).get()] = partner + 20
+                } else {
+                    let first = try position(cursor).get()
+                    next.row.swapAt(first, try position(partner).get())
+                }
             case .advance:
                 guard cursor < 4 else { return .disabled }
                 next.cursor = cursor + 1
@@ -386,6 +393,7 @@ struct InPlaceCollectionStepTests {
         #expect(machine.state.row == [5, 3, 8])
 
         let commits = try inPlaceCommits(InPlaceArraySteps.self)
+        // `replaceOrSwap` writes under a condition, so it assigns a whole new array and has no in-place commit.
         #expect(Set(commits.keys) == ["replace", "replaceSum", "copyNext", "swap", "swapSum"])
         let replace = try #require(commits["replace"])
         #expect(replace.contains("checkSequenceIndex(") && !replace.contains("sequenceReplacing"))

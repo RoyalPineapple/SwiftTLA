@@ -206,6 +206,7 @@ enum InPlaceArraySteps {
         case copyNext
         case swap
         case swapSum
+        case replaceOrSwap
         case advance
         case rewind
         case follow
@@ -233,6 +234,14 @@ enum InPlaceArraySteps {
             }
             Do(Action.swapSum) {
                 state.row.swapAt(state.partner, state.cursor + state.stride)
+            }
+            // A write under a condition assigns the whole new array. It is not an in-place step.
+            Do(Action.replaceOrSwap) {
+                If(state.partner < 2) {
+                    state.row[state.cursor].set(state.partner + 20)
+                } else: {
+                    state.row.swapAt(state.cursor, state.partner)
+                }
             }
             Do(Action.advance) {
                 Guard(state.cursor < 4)

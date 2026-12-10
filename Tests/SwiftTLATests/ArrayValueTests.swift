@@ -229,6 +229,34 @@ struct ArrayValueTests {
         }
     }
 
+    @Test("an element replacement and a swap use one-based indices and fail outside the array like a read")
+    func sequenceElementWrites() throws {
+        let values = [4, 5, 6]
+        #expect(try _NativeMachineOperations.sequenceReplacing(values, at: 1, with: 9) == [9, 5, 6])
+        #expect(try _NativeMachineOperations.sequenceReplacing(values, at: 3, with: 9) == [4, 5, 9])
+        #expect(try _NativeMachineOperations.sequenceSwapping(values, at: 1, and: 3) == [6, 5, 4])
+        #expect(try _NativeMachineOperations.sequenceSwapping(values, at: 2, and: 2) == values)
+        for index in [0, 4, -1] {
+            #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: index, count: 3)) {
+                try _NativeMachineOperations.sequenceReplacing(values, at: index, with: 9)
+            }
+            #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: index, count: 3)) {
+                try _NativeMachineOperations.sequenceSwapping(values, at: 2, and: index)
+            }
+        }
+        // The first index of a swap is checked before the second.
+        #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 7, count: 3)) {
+            try _NativeMachineOperations.sequenceSwapping(values, at: 7, and: 0)
+        }
+
+        // The reference evaluator gives the same values and the same failure.
+        let row = StateExpr.tupleLiteral(values.map { .int($0) })
+        #expect(try compiledValue(.tupleReplacing(row, .int(2), .int(9))) == .tuple([.int(4), .int(9), .int(6)]))
+        #expect(try compiledValue(.tupleSwapping(row, .int(1), .int(3))) == .tuple([.int(6), .int(5), .int(4)]))
+        #expect(throws: EvalError.indexOutOfBounds(4, 3)) { try compiledValue(.tupleReplacing(row, .int(4), .int(9))) }
+        #expect(throws: EvalError.indexOutOfBounds(0, 3)) { try compiledValue(.tupleSwapping(row, .int(2), .int(0))) }
+    }
+
     @Test("head and tail of an empty sequence report the same failure in both outputs")
     func emptySequenceOperations() throws {
         #expect(try _NativeMachineOperations.sequenceHead([4, 5]) == 4)
