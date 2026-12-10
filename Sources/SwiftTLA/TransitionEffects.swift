@@ -156,6 +156,11 @@ package struct IssuedTransitionEffect: Sendable, Equatable {
 ///
 /// A session is not `Sendable`: it stays on the actor that made it. Only the closure a receiver gets
 /// may be called from anywhere; it runs its action on the session's actor.
+///
+/// A session never moves. To continue on another actor, read `machine` (a `Sendable` value) and
+/// connect a new session there with that machine and a receiver of its own. Do this when no request
+/// waits for a reply: a reply that arrives later goes to the first session. If that session is
+/// released, the reply throws `CancellationError`; if it is still alive, only its machine changes.
 @Observable
 public final class TransitionEffectSession<Machine: Sendable, Action: Sendable, Effects: TransitionEffects> {
     public typealias Request = @Sendable (Effects.Receiver) -> Void
