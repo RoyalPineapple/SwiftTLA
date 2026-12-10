@@ -497,13 +497,23 @@ public struct Pair<First: TLAValueType, Second: TLAValueType>: TLAValueType, Has
   public var tlaValue: TLAValue { .tuple([first.tlaValue, second.tlaValue]) }
   public static var defaultValue: Self { Self() }
 
+  public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
+    First._formallyEqual(lhs.first, rhs.first) && Second._formallyEqual(lhs.second, rhs.second)
+  }
+
+  public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+    _FormalHash.tuple(count: 2, into: &hasher)
+    First._formalHash(value.first, into: &hasher)
+    Second._formalHash(value.second, into: &hasher)
+  }
+
   public static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.sourceIssue == rhs.sourceIssue && lhs.tlaValue == rhs.tlaValue
+    lhs.sourceIssue == rhs.sourceIssue && _formallyEqual(lhs, rhs)
   }
 
   public func hash(into hasher: inout Hasher) {
     hasher.combine(sourceIssue)
-    hasher.combine(tlaValue)
+    Self._formalHash(self, into: &hasher)
   }
 
   public static func literal(_ first: First, _ second: Second) -> Expr<Self> {
@@ -561,13 +571,25 @@ public struct Triple<First: TLAValueType, Second: TLAValueType, Third: TLAValueT
   public var tlaValue: TLAValue { .tuple([first.tlaValue, second.tlaValue, third.tlaValue]) }
   public static var defaultValue: Self { Self() }
 
+  public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
+    First._formallyEqual(lhs.first, rhs.first) && Second._formallyEqual(lhs.second, rhs.second)
+      && Third._formallyEqual(lhs.third, rhs.third)
+  }
+
+  public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+    _FormalHash.tuple(count: 3, into: &hasher)
+    First._formalHash(value.first, into: &hasher)
+    Second._formalHash(value.second, into: &hasher)
+    Third._formalHash(value.third, into: &hasher)
+  }
+
   public static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.sourceIssue == rhs.sourceIssue && lhs.tlaValue == rhs.tlaValue
+    lhs.sourceIssue == rhs.sourceIssue && _formallyEqual(lhs, rhs)
   }
 
   public func hash(into hasher: inout Hasher) {
     hasher.combine(sourceIssue)
-    hasher.combine(tlaValue)
+    Self._formalHash(self, into: &hasher)
   }
 
   public static func literal(_ first: First, _ second: Second, _ third: Third) -> Expr<Self> {
@@ -631,15 +653,30 @@ public struct Quintuple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
   public var tlaValue: TLAValue {
     .tuple([first.tlaValue, second.tlaValue, third.tlaValue, fourth.tlaValue, fifth.tlaValue])
   }
+
+  public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
+    First._formallyEqual(lhs.first, rhs.first) && Second._formallyEqual(lhs.second, rhs.second)
+      && Third._formallyEqual(lhs.third, rhs.third) && Fourth._formallyEqual(lhs.fourth, rhs.fourth)
+      && Fifth._formallyEqual(lhs.fifth, rhs.fifth)
+  }
+
+  public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+    _FormalHash.tuple(count: 5, into: &hasher)
+    First._formalHash(value.first, into: &hasher)
+    Second._formalHash(value.second, into: &hasher)
+    Third._formalHash(value.third, into: &hasher)
+    Fourth._formalHash(value.fourth, into: &hasher)
+    Fifth._formalHash(value.fifth, into: &hasher)
+  }
   public static var defaultValue: Self { Self() }
 
   public static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.sourceIssue == rhs.sourceIssue && lhs.tlaValue == rhs.tlaValue
+    lhs.sourceIssue == rhs.sourceIssue && _formallyEqual(lhs, rhs)
   }
 
   public func hash(into hasher: inout Hasher) {
     hasher.combine(sourceIssue)
-    hasher.combine(tlaValue)
+    Self._formalHash(self, into: &hasher)
   }
 
   public static func literal(_ first: First, _ second: Second, _ third: Third,

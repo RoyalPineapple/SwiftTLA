@@ -3,6 +3,10 @@ public protocol TLAValueType: TLAValueConvertible, TypedExpression, Sendable whe
   static var defaultValue: Self { get }
   static var formalValueShape: FormalValueShape { get }
   init?(formalValue: TLAValue)
+  /// Whether two values have equal formal values (see `_FormalHash`).
+  static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool
+  /// Feeds the canonical input of the value's formal value (see `_FormalHash`).
+  static func _formalHash(_ value: Self, into hasher: inout Hasher)
 }
 
 /// A formal value whose alternatives are records.

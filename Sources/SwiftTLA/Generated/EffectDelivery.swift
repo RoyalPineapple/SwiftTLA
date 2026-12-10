@@ -117,12 +117,12 @@ enum EffectDelivery {
         }
 
         public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return lhs.`phase`.tlaValue == rhs.`phase`.tlaValue && lhs.`outcome`.tlaValue == rhs.`outcome`.tlaValue && lhs.`issued` == rhs.`issued` && lhs.`delivered` == rhs.`delivered` && lhs.`lastIssued` == rhs.`lastIssued` && lhs.`lastDelivered` == rhs.`lastDelivered` && lhs.`outerIssued` == rhs.`outerIssued` && lhs.`outerDelivered` == rhs.`outerDelivered`
+            return SwiftTLA._formalValuesEqual(lhs.`phase`, rhs.`phase`) && SwiftTLA._formalValuesEqual(lhs.`outcome`, rhs.`outcome`) && lhs.`issued` == rhs.`issued` && lhs.`delivered` == rhs.`delivered` && lhs.`lastIssued` == rhs.`lastIssued` && lhs.`lastDelivered` == rhs.`lastDelivered` && lhs.`outerIssued` == rhs.`outerIssued` && lhs.`outerDelivered` == rhs.`outerDelivered`
         }
 
         public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(self.`phase`.tlaValue)
-            hasher.combine(self.`outcome`.tlaValue)
+            SwiftTLA._combineFormalHash(self.`phase`, into: &hasher)
+            SwiftTLA._combineFormalHash(self.`outcome`, into: &hasher)
             hasher.combine(self.`issued`)
             hasher.combine(self.`delivered`)
             hasher.combine(self.`lastIssued`)

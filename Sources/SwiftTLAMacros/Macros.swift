@@ -17,7 +17,9 @@ public macro _TLAFiniteEnum() = #externalMacro(module: "SwiftTLAPlugin", type: "
 public macro _TLAValueEnum() = #externalMacro(module: "SwiftTLAPlugin", type: "ValueEnumMacro")
 
 @attached(member, names: named(expression))
-@attached(extension, conformances: _GeneratedRecordValue, names: named(defaultValue), named(formalValueShape), named(tlaValue), named(init), named(_formalRecordFieldName))
+@attached(extension, conformances: _GeneratedRecordValue,
+          names: named(defaultValue), named(formalValueShape), named(tlaValue), named(init), named(_formalRecordFieldName),
+          named(_formallyEqual), named(_formalHash), named(equal), named(hash))
 public macro _TLARecordValue() = #externalMacro(module: "SwiftTLAPlugin", type: "RecordValueMacro")
 
 /// Declares a source model for `@TLAModel`.

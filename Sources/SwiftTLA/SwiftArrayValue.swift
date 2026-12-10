@@ -4,6 +4,15 @@ extension Array: TLAValueType, TLAValueConvertible, TypedExpression, StateExprCo
     public var sourceIssue: SourceModelIssue? { lazy.compactMap(\.sourceIssue).first }
     public var tlaValue: TLAValue { .tuple(map(\.tlaValue)) }
 
+    public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
+        lhs.elementsEqual(rhs, by: Element._formallyEqual)
+    }
+
+    public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+        _FormalHash.tuple(count: value.count, into: &hasher)
+        for element in value { Element._formalHash(element, into: &hasher) }
+    }
+
     public init?(formalValue: TLAValue) {
         guard case .tuple(let members) = formalValue else { return nil }
         self.init()
