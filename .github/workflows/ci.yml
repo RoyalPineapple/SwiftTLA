@@ -362,13 +362,24 @@ jobs:
           set -o pipefail
           xcodebuild SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme av-pipeline-example -destination 'platform=macOS' -jobs 1 build | tee .build/adoption-evidence/camera-executable-build.log
 
-      - name: Build the sorted-merge example app
-        working-directory: Examples/ApplePlatformExamples
-        run: xcodebuild SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme sorted-merge-example -destination 'platform=macOS' -jobs 1 build
+      # The windowed examples are Tuist projects (Examples/ApplePlatformExamples/Apps). The Tuist version is
+      # pinned in Apps/mise.toml. The generated Xcode projects are not committed.
+      - name: Install the pinned Tuist
+        uses: jdx/mise-action@v2
+        with:
+          working_directory: Examples/ApplePlatformExamples/Apps
 
-      - name: Build the sort visualizer app
-        working-directory: Examples/ApplePlatformExamples
-        run: xcodebuild SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme sort-visualizer -destination 'platform=macOS' -jobs 1 build
+      - name: Generate and build the example apps through Tuist
+        working-directory: Examples/ApplePlatformExamples/Apps
+        run: |
+          set -euo pipefail
+          tuist generate --no-open
+          for scheme in SortVisualizer SortedMerge BluetoothBrowser Camera; do
+            tuist xcodebuild build -workspace SwiftTLAExamples.xcworkspace -scheme "$scheme" \
+              -destination 'platform=macOS' -derivedDataPath Derived/Build -skipMacroValidation \
+              SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO CODE_SIGNING_ALLOWED=NO
+            test -d "Derived/Build/Build/Products/Debug/$scheme.app"
+          done
 
       - name: Run camera adoption contracts
         working-directory: Examples/ApplePlatformExamples

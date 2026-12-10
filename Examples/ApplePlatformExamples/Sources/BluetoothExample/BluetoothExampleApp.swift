@@ -62,8 +62,9 @@ private struct ScannerView: View {
                 Text(message).foregroundStyle(.red).padding()
             }
         }
+        // The radio's state is the window's subtitle. A toolbar item is drawn as a control, so text there reads as a button.
+        .navigationSubtitle(radioStatus)
         .toolbar {
-            Text(radioStatus)
             Button(bluetooth.canStopScan ? "Stop Scan" : "Scan") {
                 do {
                     if bluetooth.canStopScan { try bluetooth.stopScan() }

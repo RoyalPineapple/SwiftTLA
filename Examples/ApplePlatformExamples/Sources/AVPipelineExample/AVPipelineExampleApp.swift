@@ -104,7 +104,20 @@ private struct CameraView: View {
                     .disabled(!camera.isEnabled(.record))
             }
             Spacer()
+            if let light = statusLight {
+                Circle().fill(light).frame(width: 9, height: 9)
+                    .accessibilityHidden(true)
+            }
             Text(status).foregroundStyle(.secondary)
+        }
+    }
+
+    /// A green light while the camera is live, red while it records, and none otherwise.
+    private var statusLight: Color? {
+        switch camera.phase {
+        case .live: .green
+        case .recording: .red
+        default: nil
         }
     }
 
