@@ -370,7 +370,7 @@ jobs:
         working-directory: Examples/ApplePlatformExamples
         run: |
           set -o pipefail
-          xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme ApplePlatformExamples-Package -destination 'platform=macOS,arch=arm64' -only-testing:ApplePlatformExamplesTests/GeneratedAppleModelTests -only-testing:ApplePlatformExamplesTests/CameraAdoptionProofTests -only-testing:ApplePlatformExamplesTests/SortedMergeCorrectnessTests -parallel-testing-enabled NO -parallel-testing-worker-count 1 -jobs 1 -resultBundlePath .build/adoption-evidence/camera-adoption-contracts.xcresult | tee .build/adoption-evidence/camera-adoption-contracts.log
+          xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme ApplePlatformExamples-Package -destination 'platform=macOS,arch=arm64' -only-testing:ApplePlatformExamplesTests/GeneratedAppleModelTests -only-testing:ApplePlatformExamplesTests/CameraAdoptionProofTests -only-testing:ApplePlatformExamplesTests/SortedMergeCorrectnessTests -only-testing:ApplePlatformExamplesTests/LiveConfigurationSessionTests -parallel-testing-enabled NO -parallel-testing-worker-count 1 -jobs 1 -resultBundlePath .build/adoption-evidence/camera-adoption-contracts.xcresult | tee .build/adoption-evidence/camera-adoption-contracts.log
 
       - name: Verify complete Apple-platform adoption evidence
         working-directory: Examples/ApplePlatformExamples
@@ -386,7 +386,7 @@ jobs:
             echo "Missing adoption evidence result bundle: .build/adoption-evidence/camera-adoption-contracts.xcresult"
             exit 1
           }
-          for suite in GeneratedAppleModelTests CameraAdoptionProofTests; do
+          for suite in GeneratedAppleModelTests CameraAdoptionProofTests LiveConfigurationSessionTests; do
             grep -A1 "Test Suite '$suite' passed at" .build/adoption-evidence/camera-adoption-contracts.log \
               | grep -Eq 'Executed [1-9][0-9]* tests, with 0 failures \(0 unexpected\)' \
               || { echo "$suite did not run a nonempty passing suite"; exit 1; }
