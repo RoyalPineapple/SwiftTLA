@@ -88,6 +88,25 @@ the first reached evaluation error, or the selection error for a disabled or
 ambiguous action. Use `try await actor.send(action)` for an actor-owned machine.
 `isEnabled(_:)` reports whether an action is currently permitted.
 
+An argument outside its step's domain has no successor. `send` throws
+`GeneratedMachineError.noMatchingSuccessor` for it, and `isEnabled(_:)` returns `false`.
+When the domain holds an integer range, the machine decides this from the argument and
+does not build the domain. It follows these shapes, alone or nested:
+
+- `IntRange(lower, through: upper)`: the argument is between the bounds.
+- A union, intersection, difference or `If(_:then:else:)` of sets: from each part.
+- `filtering`: the argument is in the base set and satisfies the predicate.
+- `mapping` and `flatMapping` through a record or tuple whose fields are the closures'
+  own arguments, each used once, or constants: each field is in the set its argument
+  came from.
+
+A predicate or an inner set that can fail, for example by arithmetic overflow, and any
+other shape, such as `IntRange(1, through: limit).mapping { $0 + $0 }`, keep the check
+that builds the whole domain on every `send`. That check takes time and memory in
+proportion to the range. The compiler's execution report lists these arguments for
+each action in `argumentChecksEnumeratingDomain`. Give such a range a small bound in
+the configuration that an application ships.
+
 Generated model expressions evaluate `ENABLED` only when expression evaluation reaches that operand.
 A false guard or a satisfied alternative can skip the reference and its dependencies.
 An evaluated reference uses the generated action relation, not a duplicate predicate that approximates its guard.
