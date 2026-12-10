@@ -39,9 +39,9 @@ struct _NativeIdentityKey<Identity: _NativeSetIdentity>: Hashable, Sendable {
 /// Typed set storage that does not consult source-defined equality or hashing.
 ///
 /// Members keep their insertion order. A set of more than `hashedThreshold` members also keeps
-/// each member's hash under the identity, in member order, so a lookup compares a member only
-/// when its hash is equal to the probe's. A smaller set compares members directly: computing the
-/// probe's hash costs more than the few comparisons it would save.
+/// each member's hash under the identity, in member order, and an open-addressed index over those
+/// hashes, so a lookup compares a probe only with members of equal hash. A smaller set compares
+/// members directly: computing the probe's hash costs more than the comparisons it would save.
 @_documentation(visibility: internal)
 public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     RandomAccessCollection, SetAlgebra, ExpressibleByArrayLiteral {
@@ -49,9 +49,13 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     @usableFromInline var elements: [Element]
     /// `memberHash` of each member, in member order, while `elements.count > hashedThreshold`; empty otherwise.
     @usableFromInline var hashes: [Int]
+    /// Empty with `hashes`; otherwise a power-of-two table at most half full of member index + 1, 0 when free.
+    @usableFromInline var slots: [Int]
 
-    /// The largest set that keeps no hashes.
-    @inlinable static var hashedThreshold: Int { 16 }
+    /// The largest set that keeps no hashes. Hashing a probe costs about as much as comparing it
+    /// with 100 small records or 30 small sets (release build, Linux), and the sets of the corpus
+    /// models read for this (Nano, TuringPaxos) stay below 64 members.
+    @inlinable static var hashedThreshold: Int { 64 }
 
     /// The member's hash under the identity: the value `hash(into:)` combines for it.
     @inlinable static func memberHash(_ member: Element) -> Int {
@@ -63,12 +67,34 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     /// Members already distinct under the identity, in order.
     @inlinable init(distinctMembers: [Element]) {
         elements = distinctMembers
-        hashes = distinctMembers.count > Self.hashedThreshold ? distinctMembers.map(Self.memberHash) : []
+        hashes = []
+        slots = []
+        if distinctMembers.count > Self.hashedThreshold { rebuildIndex(hashes: distinctMembers.map(Self.memberHash)) }
+    }
+
+    /// Keeps `hashes` (one per member, in order) and indexes them, or drops both at or below the threshold.
+    @inlinable mutating func rebuildIndex(hashes kept: [Int]) {
+        guard elements.count > Self.hashedThreshold else {
+            hashes = []
+            slots = []
+            return
+        }
+        hashes = kept
+        var capacity = 1
+        while capacity < 2 * hashes.count { capacity *= 2 }
+        slots = Array(repeating: 0, count: capacity)
+        let mask = capacity - 1
+        for index in hashes.indices {
+            var slot = hashes[index] & mask
+            while slots[slot] != 0 { slot = (slot + 1) & mask }
+            slots[slot] = index + 1
+        }
     }
 
     @inlinable public init() {
         elements = []
         hashes = []
+        slots = []
     }
     @inlinable public init<S: Sequence>(_ values: S) where S.Element == Element {
         var seen = Set<_NativeIdentityKey<Identity>>()
@@ -84,13 +110,21 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     @inlinable public var isEmpty: Bool { elements.isEmpty }
     @inlinable public var count: Int { elements.count }
 
-    /// The position of the member equal to `member`, comparing only members whose hash is `hash`.
-    @inlinable func position(of member: Element, hash: Int) -> Int? {
-        for index in hashes.indices where hashes[index] == hash && Identity.equal(elements[index], member) {
-            return index
+    /// In a set that keeps hashes: the position of the member equal to `member`, whose hash is
+    /// `hash`, or nil and the free slot where `member` would be indexed.
+    @inlinable func indexed(_ member: Element, hash: Int) -> (position: Int?, freeSlot: Int) {
+        let mask = slots.count - 1
+        var slot = hash & mask
+        while slots[slot] != 0 {
+            let index = slots[slot] - 1
+            if hashes[index] == hash && Identity.equal(elements[index], member) { return (index, slot) }
+            slot = (slot + 1) & mask
         }
-        return nil
+        return (nil, slot)
     }
+
+    /// The position of the member equal to `member`, comparing only members whose hash is `hash`.
+    @inlinable func position(of member: Element, hash: Int) -> Int? { indexed(member, hash: hash).position }
 
     /// The position of the member equal to `member`, and the probe's hash when this set keeps hashes.
     @inlinable func lookup(_ member: Element) -> (position: Int?, hash: Int?) {
@@ -105,10 +139,15 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     /// Appends a member not in the set; `hash` is its hash when this set keeps hashes.
     @inlinable mutating func appendNew(_ member: Element, hash: Int?) {
         elements.append(member)
-        if let hash {
-            hashes.append(hash)
-        } else if elements.count > Self.hashedThreshold {
-            hashes = elements.map(Self.memberHash)
+        guard let hash else {
+            if elements.count > Self.hashedThreshold { rebuildIndex(hashes: elements.map(Self.memberHash)) }
+            return
+        }
+        hashes.append(hash)
+        if 2 * hashes.count > slots.count {
+            rebuildIndex(hashes: hashes)
+        } else {
+            slots[indexed(member, hash: hash).freeSlot] = elements.count
         }
     }
 
@@ -135,10 +174,14 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     @inlinable @discardableResult
     public mutating func remove(_ member: Element) -> Element? {
         guard let index = lookup(member).position else { return nil }
+        let removed = elements.remove(at: index)
         if !hashes.isEmpty {
-            if elements.count - 1 > Self.hashedThreshold { hashes.remove(at: index) } else { hashes = [] }
+            // Later members move down one position, so the index is rebuilt from the kept hashes.
+            var kept = hashes
+            kept.remove(at: index)
+            rebuildIndex(hashes: kept)
         }
-        return elements.remove(at: index)
+        return removed
     }
     // Each result lists this set's members first, then the other's, in their orders, as
     // deduplicating the concatenation does.

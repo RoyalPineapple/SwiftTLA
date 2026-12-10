@@ -1,4 +1,4 @@
-import SwiftTLA
+@testable import SwiftTLA
 import Testing
 @testable import UpstreamParity
 
@@ -162,6 +162,12 @@ struct FormalIdentityAgreementTests {
             Case<FormalSet<Int>>([1, 2, 3], [3, 1, 2], true),
             Case<FormalSet<Int>>([1, 2], [1, 3], false),
             Case<FormalSet<Int>>([1], [1, 2], false),
+        ])
+        // Above the hashed threshold: members are found through their kept hashes.
+        let many = 3 * FormalSet<Int>.hashedThreshold
+        checkElements([
+            Case(FormalSet<Int>(0..<many), FormalSet<Int>((0..<many).reversed()), true),
+            Case(FormalSet<Int>(0..<many), FormalSet<Int>(Array(0..<(many - 1)) + [many]), false),
         ])
         checkElements([
             Case<FormalSet<OneOf<Int, Int>>>([.first(1)], [.second(1)], true),
