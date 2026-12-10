@@ -83,7 +83,9 @@ struct BinaryGraphEvidenceWriter {
     private let handle: FileHandle
     private let compressor: Process?
     private let compressedOutput: FileHandle?
-    private var buffer = Data()
+    /// Records accumulate here and leave in blocks of at least `blockSize` bytes: one write per block.
+    private var buffer: [UInt8] = []
+    private static let blockSize = 1_048_576
     private var digest = Crypto.SHA256()
     private(set) var states = 0
     private(set) var initials = 0
@@ -116,8 +118,8 @@ struct BinaryGraphEvidenceWriter {
             compressor = nil
             compressedOutput = nil
         }
-        buffer.reserveCapacity(1_048_576)
-        append(Data("STLAGRF2".utf8))
+        buffer.reserveCapacity(Self.blockSize + 65_536)
+        buffer.append(contentsOf: "STLAGRF2".utf8)
         byte(2)
         try string(caseID)
         try string("")
@@ -131,7 +133,7 @@ struct BinaryGraphEvidenceWriter {
         try flushIfNeeded()
     }
 
-    mutating func state(id: UInt64, key: Data, initial: Bool, representative: Data? = nil) throws {
+    mutating func state(id: UInt64, key: some Collection<UInt8>, initial: Bool, representative: [UInt8]? = nil) throws {
         guard CanonicalBinaryState.isView(key) == (representative != nil) else {
             throw BinaryGraphEvidenceError.invalid("view representative")
         }
@@ -161,8 +163,8 @@ struct BinaryGraphEvidenceWriter {
         try flushIfNeeded()
     }
 
-    mutating func invariantFailure(property: String, key: Data,
-        predecessor: UInt64?, action: UInt32?, representative: Data? = nil) throws {
+    mutating func invariantFailure(property: String, key: some Collection<UInt8>,
+                                   predecessor: UInt64?, action: UInt32?, representative: [UInt8]? = nil) throws {
         guard CanonicalBinaryState.isView(key) == (representative != nil) else {
             throw BinaryGraphEvidenceError.invalid("view property representative")
         }
@@ -186,8 +188,8 @@ struct BinaryGraphEvidenceWriter {
         try flushIfNeeded()
     }
 
-    mutating func reached(property: String, key: Data,
-        predecessor: UInt64?, action: UInt32?, representative: Data? = nil) throws {
+    mutating func reached(property: String, key: some Collection<UInt8>,
+                          predecessor: UInt64?, action: UInt32?, representative: [UInt8]? = nil) throws {
         guard CanonicalBinaryState.isView(key) == (representative != nil) else {
             throw BinaryGraphEvidenceError.invalid("view property representative")
         }
@@ -241,7 +243,7 @@ struct BinaryGraphEvidenceWriter {
         uint64(UInt64(deadlocks))
         uint64(UInt64(reachability))
         byte(completion)
-        append(hash)
+        buffer.append(contentsOf: hash)
         try handle.writeEvidenceChunk(buffer)
         buffer.removeAll(keepingCapacity: true)
         try handle.close()
@@ -265,13 +267,15 @@ struct BinaryGraphEvidenceWriter {
     private mutating func byte(_ value: UInt8) { buffer.append(value) }
 
     private mutating func uint32(_ value: UInt32) {
-        var bigEndian = value.bigEndian
-        withUnsafeBytes(of: &bigEndian) { buffer.append(contentsOf: $0) }
+        buffer.append(UInt8(truncatingIfNeeded: value >> 24))
+        buffer.append(UInt8(truncatingIfNeeded: value >> 16))
+        buffer.append(UInt8(truncatingIfNeeded: value >> 8))
+        buffer.append(UInt8(truncatingIfNeeded: value))
     }
 
     private mutating func uint64(_ value: UInt64) {
-        var bigEndian = value.bigEndian
-        withUnsafeBytes(of: &bigEndian) { buffer.append(contentsOf: $0) }
+        uint32(UInt32(truncatingIfNeeded: value >> 32))
+        uint32(UInt32(truncatingIfNeeded: value))
     }
 
     private mutating func string(_ value: String) throws {
@@ -282,18 +286,16 @@ struct BinaryGraphEvidenceWriter {
         buffer.append(contentsOf: value.utf8)
     }
 
-    private mutating func bytes(_ value: Data) throws {
+    private mutating func bytes<Bytes: Collection>(_ value: Bytes) throws where Bytes.Element == UInt8 {
         guard let length = UInt32(exactly: value.count) else {
             throw BinaryGraphEvidenceError.invalid("byte length")
         }
         uint32(length)
-        buffer.append(value)
+        buffer.append(contentsOf: value)
     }
 
-    private mutating func append(_ data: Data) { buffer.append(data) }
-
     private mutating func flushIfNeeded() throws {
-        if buffer.count >= 1_048_576 { try flush() }
+        if buffer.count >= Self.blockSize { try flush() }
     }
 
     private mutating func flush() throws {
@@ -314,7 +316,7 @@ extension FileHandle {
         #endif
     }
 
-    func writeEvidenceChunk(_ data: Data) throws {
+    func writeEvidenceChunk<Bytes: DataProtocol>(_ data: Bytes) throws {
         #if canImport(ObjectiveC)
         try autoreleasepool { try write(contentsOf: data) }
         #else

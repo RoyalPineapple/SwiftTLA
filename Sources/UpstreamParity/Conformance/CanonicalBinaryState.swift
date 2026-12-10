@@ -7,7 +7,9 @@ enum CanonicalBinaryState {
     private static let fullVersion = Data("STLASV01".utf8)
     private static let viewVersion = Data("STLAVW01".utf8)
 
-    static func isView(_ data: Data) -> Bool { data.prefix(8) == viewVersion }
+    static func isView<Bytes: Collection>(_ data: Bytes) -> Bool where Bytes.Element == UInt8 {
+        data.starts(with: viewVersion)
+    }
 
     enum CodingError: Error {
         case lengthOverflow
@@ -15,44 +17,44 @@ enum CanonicalBinaryState {
         case duplicateFunctionKey
     }
 
+    /// Reuses its buffers: each `encode` replaces `bytes`.
     struct Encoder {
-        private(set) var bytes = Data()
-        private var lengthPatches: [LengthPatch] = []
+        private var out = CanonicalWriter()
+        private var fields = TypedFields()
+        private var ranges: [Range<Int>] = []
+
+        var bytes: [UInt8] { out.bytes }
 
         mutating func encode(_ projection: TLAStateProjection, viewed: Bool = false) throws {
-            try CanonicalBinaryState.encode(projection, viewed: viewed,
-                into: &bytes, lengthPatches: &lengthPatches)
+            out.reset()
+            ranges.removeAll(keepingCapacity: true)
+            out.bytes.append(contentsOf: viewed ? viewVersion : fullVersion)
+            let entries = projection.entries
+            if viewed, entries.count != 1 || entries.first?.token.description != "View" {
+                throw CodingError.malformed
+            }
+            try out.count(entries.count)
+            for entry in entries {
+                try out.string(entry.token.description)
+                let start = out.bytes.count
+                try out.value(entry.value)
+                ranges.append(start..<out.bytes.count)
+            }
         }
 
         /// The two wire records share values, but carry different headers and field orders.
         mutating func encode(_ full: TLAStateProjection, tupleView positions: [Int],
                              key: inout Encoder) throws {
-            var ranges: [Range<Int>] = []
-            try CanonicalBinaryState.encode(full, viewed: false, into: &bytes,
-                lengthPatches: &lengthPatches) { ranges.append($0) }
-            try encodeView(positions, ranges: ranges, key: &key)
+            try encode(full)
+            try encodeView(positions, key: &key)
         }
 
         mutating func encode(tupleView positions: [Int], key: inout Encoder,
                              visit: (inout TypedFields) throws -> Bool,
                              projection: () throws -> TLAStateProjection) throws {
-            var fields = TypedFields()
             do {
-                if try visit(&fields) {
-                    fields.finish()
-                    let ordered = fields.entries.sorted { $0.0.description.utf8.lexicographicallyPrecedes($1.0.description.utf8) }
-                    bytes.removeAll(keepingCapacity: true)
-                    bytes.append(fullVersion)
-                    try appendCount(ordered.count, to: &bytes)
-                    var ranges: [Range<Int>] = []
-                    for (index, entry) in ordered.enumerated() {
-                        guard index == 0 || entry.0 != ordered[index - 1].0 else { throw CodingError.malformed }
-                        try appendString(entry.0.description, to: &bytes)
-                        let start = bytes.count
-                        bytes.append(fields.bytes[entry.1])
-                        ranges.append(start..<bytes.count)
-                    }
-                    try encodeView(positions, ranges: ranges, key: &key)
+                if try encodeFields(visit) {
+                    try encodeView(positions, key: &key)
                     return
                 }
             } catch is TLAStateProjectionDiagnostic {
@@ -63,118 +65,126 @@ enum CanonicalBinaryState {
             try encode(projection(), tupleView: positions, key: &key)
         }
 
-        private func encodeView(_ positions: [Int], ranges: [Range<Int>], key: inout Encoder) throws {
-            key.bytes.removeAll(keepingCapacity: true)
-            key.lengthPatches.removeAll(keepingCapacity: true)
-            key.bytes.append(viewVersion)
-            try appendCount(1, to: &key.bytes)
-            try appendString("View", to: &key.bytes)
-            let tuple = beginValue(tag: 6, to: &key.bytes)
-            try appendCount(positions.count, to: &key.bytes)
+        /// The complete state from the generated field walk, with the same fallbacks as a tuple VIEW.
+        mutating func encode(visit: (inout TypedFields) throws -> Bool,
+                             projection: () throws -> TLAStateProjection) throws {
+            do {
+                if try encodeFields(visit) { return }
+            } catch is TLAStateProjectionDiagnostic {
+                // Materialization preserves source-order diagnostics, including nested paths.
+            } catch is CodingError {
+                // Distinct formal values can share canonical bytes. Resolve them through the projection.
+            }
+            try encode(projection())
+        }
+
+        private mutating func encodeFields(_ visit: (inout TypedFields) throws -> Bool) throws -> Bool {
+            fields.reset()
+            guard try visit(&fields) else { return false }
+            fields.entries.sort { $0.0.description.utf8.lexicographicallyPrecedes($1.0.description.utf8) }
+            let entries = fields.entries
+            out.reset()
+            ranges.removeAll(keepingCapacity: true)
+            out.bytes.append(contentsOf: fullVersion)
+            try out.count(entries.count)
+            for (index, entry) in entries.enumerated() {
+                guard index == 0 || entry.0 != entries[index - 1].0 else { throw CodingError.malformed }
+                try out.string(entry.0.description)
+                let start = out.bytes.count
+                out.bytes.append(contentsOf: fields.out.bytes[entry.1])
+                ranges.append(start..<out.bytes.count)
+            }
+            return true
+        }
+
+        private func encodeView(_ positions: [Int], key: inout Encoder) throws {
+            key.out.reset()
+            key.out.bytes.append(contentsOf: viewVersion)
+            try key.out.count(1)
+            try key.out.string("View")
+            let tuple = key.out.begin(6)
+            try key.out.count(positions.count)
             for position in positions {
                 guard ranges.indices.contains(position) else { throw CodingError.malformed }
-                key.bytes.append(bytes[ranges[position]])
+                key.out.bytes.append(contentsOf: out.bytes[ranges[position]])
             }
-            try finishValue(lengthOffset: tuple, in: key.bytes, patches: &key.lengthPatches)
-            apply(key.lengthPatches, to: &key.bytes)
+            try key.out.finish(tuple)
         }
     }
 
     struct TypedFields: _NativeProjectionSink {
         fileprivate var entries: [(TLAStateProjection.Token, Range<Int>)] = []
-        fileprivate var bytes = Data()
-        private var patches: [LengthPatch] = []
+        fileprivate var out = CanonicalWriter()
 
-        fileprivate mutating func finish() { apply(patches, to: &bytes) }
+        fileprivate mutating func reset() {
+            entries.removeAll(keepingCapacity: true)
+            out.reset()
+        }
+
         mutating func field<T>(_ token: TLAStateProjection.Token, _ value: T, _ write: (T, inout Self) throws -> Void) throws {
-            let start = bytes.count
+            let start = out.bytes.count
             try write(value, &self)
-            entries.append((token, start..<bytes.count))
+            entries.append((token, start..<out.bytes.count))
         }
 
         mutating func projected(_ value: TLAValue) throws {
             try TLAStateProjection.validate(value, at: "")
-            try CanonicalBinaryState.encode(value, to: &bytes, lengthPatches: &patches)
-        }
-
-        private mutating func container(_ tag: UInt8, count: Int, body: (inout Self) throws -> Void) throws {
-            let offset = beginValue(tag: tag, to: &bytes)
-            try appendCount(count, to: &bytes)
-            try body(&self)
-            try finishValue(lengthOffset: offset, in: bytes, patches: &patches)
+            try out.value(value)
         }
 
         mutating func record(_ layout: _NativeProjectionRecord, _ field: (Int, inout Self) throws -> Void) throws {
             guard let order = layout.canonicalOrder else { throw CodingError.malformed }
-            try container(order.isEmpty ? 6 : 7, count: order.count) { out in
-                for index in order {
-                    try appendString(layout.names[index], to: &out.bytes)
-                    try field(index, &out)
-                }
+            let record = out.begin(order.isEmpty ? 6 : 7)
+            try out.count(order.count)
+            for index in order {
+                try out.string(layout.names[index])
+                try field(index, &self)
             }
+            try out.finish(record)
         }
 
         mutating func members<C: Collection & Sendable>(_ members: C, _ write: (C.Element, inout Self) throws -> Void) throws where C.Element: Sendable {
-            let ordered = try members.map { member in
-                var child = Self()
-                try write(member, &child)
-                child.finish()
-                return child.bytes
-            }.sorted { $0.lexicographicallyPrecedes($1) }
-            try container(5, count: ordered.count) { out in
-                for (index, member) in ordered.enumerated() {
-                    guard index == 0 || member != ordered[index - 1] else { throw CodingError.malformed }
-                    out.bytes.append(member)
-                }
+            let set = out.begin(5)
+            try out.count(members.count)
+            let mark = out.mark
+            for member in members {
+                let start = out.bytes.count
+                try write(member, &self)
+                out.push(key: start..<out.bytes.count)
             }
+            _ = try out.sort(since: mark, duplicate: .malformed)
+            try out.finish(set)
         }
 
         mutating func constantFunction<S: Sequence, K, V>(_ entries: S, key: (K) throws -> TLAValue,
             value: (V, inout Self) throws -> Void) throws where S.Element == (key: K, value: V) {
-            let ordered = try entries.map { entry in
+            let function = out.begin(8)
+            let countOffset = out.bytes.count
+            try out.count(0)
+            let mark = out.mark
+            for entry in entries {
                 let index = try key(entry.key)
                 guard case .constant(let name) = index, TLAStateProjection.Token(validating: name) != nil else {
                     throw CodingError.malformed
                 }
-                return (try CanonicalBinaryState.encode(index), entry.value)
-            }.sorted { $0.0.lexicographicallyPrecedes($1.0) }
-            try container(ordered.isEmpty ? 6 : 8, count: ordered.count) { out in
-                for (index, entry) in ordered.enumerated() {
-                    guard index == 0 || entry.0 != ordered[index - 1].0 else { throw CodingError.duplicateFunctionKey }
-                    out.bytes.append(entry.0)
-                    try value(entry.1, &out)
-                }
+                let start = out.bytes.count
+                try out.value(index)
+                let keyEnd = out.bytes.count
+                try value(entry.value, &self)
+                out.push(key: start..<keyEnd, extent: start..<out.bytes.count)
             }
+            let written = try out.sort(since: mark, duplicate: .duplicateFunctionKey)
+            // An empty function is the empty tuple.
+            if written == 0 { out.bytes[function - 1] = 6 }
+            try out.patchCount(written, at: countOffset)
+            try out.finish(function)
         }
     }
 
     static func encode(_ projection: TLAStateProjection, viewed: Bool = false) throws -> Data {
         var encoder = Encoder()
         try encoder.encode(projection, viewed: viewed)
-        return encoder.bytes
-    }
-
-    private static func encode(
-        _ projection: TLAStateProjection, viewed: Bool, into output: inout Data,
-        lengthPatches: inout [LengthPatch],
-        fieldEncoded: (Range<Int>) -> Void = { _ in }
-    ) throws {
-        output.removeAll(keepingCapacity: true)
-        output.reserveCapacity(512)
-        output.append(viewed ? viewVersion : fullVersion)
-        lengthPatches.removeAll(keepingCapacity: true)
-        let entries = projection.entries
-        if viewed, entries.count != 1 || entries.first?.token.description != "View" {
-            throw CodingError.malformed
-        }
-        try appendCount(entries.count, to: &output)
-        for entry in entries {
-            try appendString(entry.token.description, to: &output)
-            let start = output.count
-            try encode(entry.value, to: &output, lengthPatches: &lengthPatches)
-            fieldEncoded(start..<output.count)
-        }
-        apply(lengthPatches, to: &output)
+        return Data(encoder.bytes)
     }
 
     static func validate(_ data: Data) throws {
@@ -411,117 +421,7 @@ enum CanonicalBinaryState {
         }
     }
 
-    private static func encode(_ value: TLAValue) throws -> Data {
-        var output = Data()
-        var lengthPatches: [LengthPatch] = []
-        try encode(value, to: &output, lengthPatches: &lengthPatches)
-        apply(lengthPatches, to: &output)
-        return output
-    }
-
-    private static func encode(
-        _ value: TLAValue, to output: inout Data, lengthPatches: inout [LengthPatch]
-    ) throws {
-        switch value {
-        case .int(let integer):
-            let lengthOffset = beginValue(tag: 1, to: &output)
-            appendUInt64(UInt64(bitPattern: Int64(integer)), to: &output)
-            try finishValue(lengthOffset: lengthOffset, in: output, patches: &lengthPatches)
-        case .bool(let boolean):
-            let lengthOffset = beginValue(tag: 2, to: &output)
-            output.append(boolean ? 1 : 0)
-            try finishValue(lengthOffset: lengthOffset, in: output, patches: &lengthPatches)
-        case .string(let string):
-            let lengthOffset = beginValue(tag: 3, to: &output)
-            output.append(contentsOf: string.utf8)
-            try finishValue(lengthOffset: lengthOffset, in: output, patches: &lengthPatches)
-        case .constant(let constant):
-            let lengthOffset = beginValue(tag: 4, to: &output)
-            output.append(contentsOf: constant.utf8)
-            try finishValue(lengthOffset: lengthOffset, in: output, patches: &lengthPatches)
-        case .set(let members):
-            let ordered = try members.map(encode).sorted(by: { $0.lexicographicallyPrecedes($1) })
-            var unique: [Data] = []
-            unique.reserveCapacity(ordered.count)
-            for member in ordered where unique.last != member { unique.append(member) }
-            let lengthOffset = beginValue(tag: 5, to: &output)
-            try appendCount(unique.count, to: &output)
-            for member in unique { output.append(member) }
-            try finishValue(lengthOffset: lengthOffset, in: output, patches: &lengthPatches)
-        case .tuple(let members):
-            let lengthOffset = beginValue(tag: 6, to: &output)
-            try appendCount(members.count, to: &output)
-            for member in members {
-                try encode(member, to: &output, lengthPatches: &lengthPatches)
-            }
-            try finishValue(lengthOffset: lengthOffset, in: output, patches: &lengthPatches)
-        case .record(let record):
-            try encodeOrderedRecord(record.fields.map { ($0.name, $0.value) }, to: &output,
-                             lengthPatches: &lengthPatches)
-        case .function(let mapping):
-            if mapping.isEmpty {
-                try encode(.tuple([]), to: &output, lengthPatches: &lengthPatches)
-                return
-            }
-            if let firstKey = mapping.first?.key {
-                switch firstKey {
-                case .int:
-                    let indexed = mapping.compactMap { key, value -> (Int, TLAValue)? in
-                        guard case .int(let index) = key else { return nil }
-                        return (index, value)
-                    }.sorted { $0.0 < $1.0 }
-                    if indexed.count == mapping.count,
-                       indexed.enumerated().allSatisfy({ $0.offset + 1 == $0.element.0 }) {
-                        try encode(.tuple(indexed.map(\.1)), to: &output,
-                                   lengthPatches: &lengthPatches)
-                        return
-                    }
-                case .string:
-                    let fields = mapping.compactMap { key, value -> (String, TLAValue)? in
-                        guard case .string(let name) = key else { return nil }
-                        return (name, value)
-                    }
-                    if fields.count == mapping.count {
-                        let ordered = fields.sorted { $0.0.utf8.lexicographicallyPrecedes($1.0.utf8) }
-                        try encodeOrderedRecord(ordered, to: &output, lengthPatches: &lengthPatches)
-                        return
-                    }
-                default:
-                    break
-                }
-            }
-            let lengthOffset = beginValue(tag: 8, to: &output)
-            let entries = try mapping.map { (try encode($0.key), $0.value) }
-                .sorted { $0.0.lexicographicallyPrecedes($1.0) }
-            for index in 1..<entries.count where entries[index - 1].0 == entries[index].0 {
-                throw CodingError.duplicateFunctionKey
-            }
-            try appendCount(entries.count, to: &output)
-            for (key, value) in entries {
-                output.append(key)
-                try encode(value, to: &output, lengthPatches: &lengthPatches)
-            }
-            try finishValue(lengthOffset: lengthOffset, in: output, patches: &lengthPatches)
-        }
-    }
-
-    private static func encodeOrderedRecord(
-        _ ordered: [(String, TLAValue)], to output: inout Data,
-        lengthPatches: inout [LengthPatch]
-    ) throws {
-        if ordered.isEmpty {
-            try encode(.tuple([]), to: &output, lengthPatches: &lengthPatches)
-            return
-        }
-        let lengthOffset = beginValue(tag: 7, to: &output)
-        try appendCount(ordered.count, to: &output)
-        for (name, value) in ordered {
-            try appendString(name, to: &output)
-            try encode(value, to: &output, lengthPatches: &lengthPatches)
-        }
-        try finishValue(lengthOffset: lengthOffset, in: output, patches: &lengthPatches)
-    }
-
+    // Helpers for re-keying reference evidence. Canonical values are written by `CanonicalWriter`.
     private static func beginValue(tag: UInt8, to output: inout Data) -> Int {
         output.append(tag)
         let lengthOffset = output.count
@@ -564,9 +464,225 @@ enum CanonicalBinaryState {
         var bigEndian = value.bigEndian
         withUnsafeBytes(of: &bigEndian) { output.append(contentsOf: $0) }
     }
+}
 
-    private static func appendUInt64(_ value: UInt64, to output: inout Data) {
-        var bigEndian = value.bigEndian
-        withUnsafeBytes(of: &bigEndian) { output.append(contentsOf: $0) }
+/// Writes canonical values in place into one reused buffer. A value's length is written when it
+/// closes. Set members and function entries are written in visiting order, then sorted by
+/// rewriting their region of the buffer, so no member owns a separate allocation.
+struct CanonicalWriter {
+    /// A member awaiting its canonical position: the bytes it sorts by, and the bytes it moves.
+    private struct Member {
+        let key: Range<Int>
+        let extent: Range<Int>
+    }
+
+    enum Duplicate {
+        case merge
+        case malformed
+        case duplicateFunctionKey
+    }
+
+    var bytes: [UInt8] = []
+    private var members: [Member] = []
+    private var scratch: [UInt8] = []
+
+    mutating func reset() {
+        bytes.removeAll(keepingCapacity: true)
+        members.removeAll(keepingCapacity: true)
+    }
+
+    /// Writes the tag and a length placeholder; returns the placeholder's offset.
+    mutating func begin(_ tag: UInt8) -> Int {
+        bytes.append(tag)
+        let offset = bytes.count
+        uint32(0)
+        return offset
+    }
+
+    mutating func finish(_ lengthOffset: Int) throws {
+        guard let length = UInt32(exactly: bytes.count - lengthOffset - 4) else {
+            throw CanonicalBinaryState.CodingError.lengthOverflow
+        }
+        patch(length, at: lengthOffset)
+    }
+
+    mutating func count(_ value: Int) throws {
+        guard let count = UInt32(exactly: value) else { throw CanonicalBinaryState.CodingError.lengthOverflow }
+        uint32(count)
+    }
+
+    mutating func patchCount(_ value: Int, at offset: Int) throws {
+        guard let count = UInt32(exactly: value) else { throw CanonicalBinaryState.CodingError.lengthOverflow }
+        patch(count, at: offset)
+    }
+
+    mutating func string(_ value: String) throws {
+        try count(value.utf8.count)
+        bytes.append(contentsOf: value.utf8)
+    }
+
+    var mark: Int { members.count }
+
+    mutating func push(key: Range<Int>) { members.append(Member(key: key, extent: key)) }
+
+    mutating func push(key: Range<Int>, extent: Range<Int>) { members.append(Member(key: key, extent: extent)) }
+
+    /// Members pushed since `mark` are adjacent and end the buffer. Rewrites them in byte order of
+    /// their keys and returns how many remain. Equal keys merge or throw.
+    mutating func sort(since mark: Int, duplicate: Duplicate) throws -> Int {
+        let count = members.count - mark
+        guard count > 1 else {
+            members.removeSubrange(mark...)
+            return count
+        }
+        let start = members[mark].extent.lowerBound
+        var pending = members
+        members = []
+        defer {
+            pending.removeSubrange(mark...)
+            members = pending
+        }
+        bytes.withUnsafeBufferPointer { buffer in
+            pending[mark...].sort { buffer[$0.key].lexicographicallyPrecedes(buffer[$1.key]) }
+        }
+        scratch.removeAll(keepingCapacity: true)
+        scratch.append(contentsOf: bytes[start...])
+        bytes.removeSubrange(start...)
+        var previous: Range<Int>?
+        var written = 0
+        for member in pending[mark...] {
+            let key = (member.key.lowerBound - start)..<(member.key.upperBound - start)
+            if let previous, scratch[previous].elementsEqual(scratch[key]) {
+                switch duplicate {
+                case .merge: continue
+                case .malformed: throw CanonicalBinaryState.CodingError.malformed
+                case .duplicateFunctionKey: throw CanonicalBinaryState.CodingError.duplicateFunctionKey
+                }
+            }
+            bytes.append(contentsOf: scratch[(member.extent.lowerBound - start)..<(member.extent.upperBound - start)])
+            previous = key
+            written += 1
+        }
+        return written
+    }
+
+    mutating func value(_ value: TLAValue) throws {
+        switch value {
+        case .int(let integer):
+            let length = begin(1)
+            uint64(UInt64(bitPattern: Int64(integer)))
+            try finish(length)
+        case .bool(let boolean):
+            let length = begin(2)
+            bytes.append(boolean ? 1 : 0)
+            try finish(length)
+        case .string(let string):
+            let length = begin(3)
+            bytes.append(contentsOf: string.utf8)
+            try finish(length)
+        case .constant(let constant):
+            let length = begin(4)
+            bytes.append(contentsOf: constant.utf8)
+            try finish(length)
+        case .set(let elements):
+            let length = begin(5)
+            let countOffset = bytes.count
+            uint32(0)
+            let mark = self.mark
+            for element in elements {
+                let start = bytes.count
+                try self.value(element)
+                push(key: start..<bytes.count)
+            }
+            // Distinct formal values can share canonical bytes; the set keeps one.
+            let unique = try sort(since: mark, duplicate: .merge)
+            try patchCount(unique, at: countOffset)
+            try finish(length)
+        case .tuple(let elements):
+            let length = begin(6)
+            try self.count(elements.count)
+            for element in elements { try self.value(element) }
+            try finish(length)
+        case .record(let record):
+            guard !record.fields.isEmpty else { return try emptyTuple() }
+            let length = begin(7)
+            try count(record.fields.count)
+            for field in record.fields {
+                try string(field.name)
+                try self.value(field.value)
+            }
+            try finish(length)
+        case .function(let mapping):
+            try function(mapping)
+        }
+    }
+
+    private mutating func emptyTuple() throws {
+        let length = begin(6)
+        uint32(0)
+        try finish(length)
+    }
+
+    /// A function on 1..n is a tuple; one on strings is a record in UTF-8 field order.
+    private mutating func function(_ mapping: [TLAValue: TLAValue]) throws {
+        guard !mapping.isEmpty else { return try emptyTuple() }
+        if mapping.keys.allSatisfy({ if case .int(let index) = $0 { 1...mapping.count ~= index } else { false } }) {
+            // n distinct keys in 1...n are exactly 1...n.
+            let length = begin(6)
+            try count(mapping.count)
+            for index in 1...mapping.count {
+                guard let element = mapping[.int(index)] else { throw CanonicalBinaryState.CodingError.malformed }
+                try value(element)
+            }
+            try finish(length)
+            return
+        }
+        if mapping.keys.allSatisfy({ if case .string = $0 { true } else { false } }) {
+            let length = begin(7)
+            try count(mapping.count)
+            let mark = self.mark
+            for (key, element) in mapping {
+                guard case .string(let name) = key else { throw CanonicalBinaryState.CodingError.malformed }
+                let start = bytes.count
+                try string(name)
+                try value(element)
+                // Field names sort by their UTF-8 bytes, without the length prefix.
+                push(key: (start + 4)..<(start + 4 + name.utf8.count), extent: start..<bytes.count)
+            }
+            _ = try sort(since: mark, duplicate: .malformed)
+            try finish(length)
+            return
+        }
+        let length = begin(8)
+        try count(mapping.count)
+        let mark = self.mark
+        for (key, element) in mapping {
+            let start = bytes.count
+            try value(key)
+            let keyEnd = bytes.count
+            try value(element)
+            push(key: start..<keyEnd, extent: start..<bytes.count)
+        }
+        _ = try sort(since: mark, duplicate: .duplicateFunctionKey)
+        try finish(length)
+    }
+
+    private mutating func patch(_ value: UInt32, at offset: Int) {
+        bytes[offset] = UInt8(truncatingIfNeeded: value >> 24)
+        bytes[offset + 1] = UInt8(truncatingIfNeeded: value >> 16)
+        bytes[offset + 2] = UInt8(truncatingIfNeeded: value >> 8)
+        bytes[offset + 3] = UInt8(truncatingIfNeeded: value)
+    }
+
+    private mutating func uint32(_ value: UInt32) {
+        bytes.append(UInt8(truncatingIfNeeded: value >> 24))
+        bytes.append(UInt8(truncatingIfNeeded: value >> 16))
+        bytes.append(UInt8(truncatingIfNeeded: value >> 8))
+        bytes.append(UInt8(truncatingIfNeeded: value))
+    }
+
+    private mutating func uint64(_ value: UInt64) {
+        uint32(UInt32(truncatingIfNeeded: value >> 32))
+        uint32(UInt32(truncatingIfNeeded: value))
     }
 }
