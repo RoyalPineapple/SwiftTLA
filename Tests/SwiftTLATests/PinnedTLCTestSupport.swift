@@ -8,7 +8,12 @@ var pinnedTLCIsInstalled: Bool { ProcessInfo.processInfo.environment["FINITE_GRA
 
 /// Runs the pinned TLC on an exported specification and returns the number of distinct states it reports,
 /// with its output.
-func pinnedTLCDistinctStates(_ rendered: RenderedSpecification, id: String) throws -> (distinct: Int, output: String) {
+///
+/// `checks` names the checks TLC makes; nil selects every check. A reachability goal is exported as "this never
+/// happens", so TLC stops when it reaches one: leave goals out when the whole graph must be counted.
+func pinnedTLCDistinctStates(
+    _ rendered: RenderedSpecification, id: String, checking checks: Set<String>? = nil
+) throws -> (distinct: Int, output: String) {
     let project = packageRoot()
     let root = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
     let lock = try JSONDecoder().decode(PinnedTLCToolchain.self, from: Data(contentsOf:
@@ -24,7 +29,7 @@ func pinnedTLCDistinctStates(_ rendered: RenderedSpecification, id: String) thro
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
     defer { try? FileManager.default.removeItem(at: directory) }
-    let bundle = try rendered.tlaBundle(checking: rendered.checkNames, checkDeadlock: false)
+    let bundle = try rendered.tlaBundle(checking: checks ?? rendered.checkNames, checkDeadlock: false)
     for file in bundle.files {
         try Data(file.tla.utf8).write(to: directory.appendingPathComponent(file.name + ".tla"))
     }

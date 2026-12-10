@@ -128,5 +128,15 @@
     "expect_layer": "tests",
     "expect_test": "",
     "why": "A state liveness property with a violating fair lasso is reported as satisfied."
+  },
+  {
+    "id": "pair-wired-effect-skips-its-queue",
+    "construct": "pair of machines: wired effect",
+    "file": "Sources/SwiftTLA/PairedMachines.swift",
+    "find": "return request.append(to: queue)",
+    "replace": "return request.append(to: TransitionEffectOperand.root)",
+    "expect_layer": "tests",
+    "expect_test": "PairedMachineCheckingTests",
+    "why": "A wired effect of a pair goes to the application's receiver and never reaches the other machine."
   }
 ]

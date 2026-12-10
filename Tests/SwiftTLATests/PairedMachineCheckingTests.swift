@@ -1,0 +1,212 @@
+import SwiftTLA
+import Testing
+
+/// Two machines checked together: the generated pair, its check and its live session.
+struct PairedMachineCheckingTests {
+    private typealias Desk = LendingDesk.Interleaving
+
+    private func actions<Machine: StateMachine>(_ report: NativeCheckReport<Machine>) -> [Machine.Action]? {
+        guard case .counterexample(let witness) = report.outcome else { return nil }
+        return witness.trace.compactMap(\.action)
+    }
+
+    @Test("the pair's reachable states include states with a message waiting")
+    func reachesStatesWithAWaitingMessage() throws {
+        let report = try LendingDesk.Machine.makeMachine().checkReport(
+            properties: [.messageWaits, .holdsWhileOpen, .desk_canOpen, .borrower_canHold], checkDeadlock: true, maximumStates: 10_000)
+
+        guard case .reached(let path, _)? = report.goals[.messageWaits] else {
+            Issue.record("\(report)")
+            return
+        }
+        // One step puts a message in a queue, and no delivery has run yet. The desk's steps are tried first:
+        // the outside world may send the wired `requested`, and the closed desk answers it with a recall.
+        #expect(path.compactMap(\.action) == [.desk_requested])
+        // Each model's own goal is still checked in the pair, under the model's role.
+        for goal in [Desk.Property.holdsWhileOpen, .desk_canOpen, .borrower_canHold] {
+            guard case .reached? = report.goals[goal] else {
+                Issue.record("\(goal) in \(report)")
+                continue
+            }
+        }
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("\(report)")
+            return
+        }
+        // 2 desk phases, 3 borrower phases and the two queues give more states than the 6 quiet ones.
+        #expect(graph.transitions.count > 6)
+    }
+
+    @Test("a rule over both states and the two built-in checks hold on the pair")
+    func ruleOverBothStatesHolds() throws {
+        let report = try LendingDesk.Machine.makeMachine().checkReport(
+            properties: [.HeldBookNeedsOpenDesk, .NoUnacceptedMessage, .NoQueueOverfill], checkDeadlock: true, maximumStates: 10_000)
+
+        guard case .exhausted = report.outcome else {
+            Issue.record("\(report)")
+            return
+        }
+        #expect(report.description.contains("HeldBookNeedsOpenDesk  HELD in every checked state"))
+        #expect(report.description.contains("NoUnacceptedMessage  HELD in every checked state"))
+        #expect(report.description.contains("NoQueueOverfill  HELD in every checked state"))
+    }
+
+    @Test("a missing effect passes the check of each model alone and fails the check of the pair")
+    func seededCoordinationDefect() throws {
+        typealias Seeded = LendingDeskWithoutRecall
+        let desk = try Seeded.Desk.Machine.makeMachine().checkReport(
+            properties: Set(Seeded.Desk.Machine.Property.allCases), checkDeadlock: true, maximumStates: 1_000)
+        let borrower = try Seeded.Borrower.Machine.makeMachine().checkReport(
+            properties: Set(Seeded.Borrower.Machine.Property.allCases), checkDeadlock: true, maximumStates: 1_000)
+        let pair = try Seeded.Machine.makeMachine().checkReport(
+            properties: [.HeldBookNeedsOpenDesk], checkDeadlock: true, maximumStates: 10_000)
+
+        guard case .exhausted = desk.outcome, case .exhausted = borrower.outcome else {
+            Issue.record("\(desk)\n\(borrower)")
+            return
+        }
+        // The desk lends, then closes without a recall: the borrower still waits for a book of a closed desk.
+        #expect(actions(pair) == [.desk_open, .borrower_request, .deliver_borrower_request, .desk_close])
+        #expect(pair.description.contains("HeldBookNeedsOpenDesk  VIOLATED"))
+        // The report names the message that waits between the two steps.
+        #expect(pair.description.contains(".borrower_request → borrowerPhase: waiting, deskPhase: open · borrower sent request()"))
+    }
+
+    @Test("a message the receiver cannot accept fails the check unless its wire discards it")
+    func unacceptedMessage() throws {
+        typealias Strict = LendingDeskReportingUnaccepted
+        let strict = try Strict.Machine.makeMachine().checkReport(
+            properties: [.NoUnacceptedMessage], checkDeadlock: true, maximumStates: 10_000)
+
+        // A request reaches the closed desk, which recalls a book the idle borrower does not hold.
+        #expect(actions(strict) == [.desk_requested])
+
+        // The live pair refuses the step whose message cannot be delivered, and changes nothing.
+        var refusing = try Strict.Machine.makeMachine()
+        let before = refusing.state
+        #expect(throws: PairedMachineError.undeliveredMessage) { try refusing.send(.desk(.requested)) }
+        #expect(refusing.state == before)
+
+        // With `unaccepted: .discard` the same step runs and the message is dropped.
+        var discarding = try LendingDesk.Machine.makeMachine()
+        try discarding.send(.desk(.requested))
+        #expect(discarding.state.borrower.phase == .idle)
+        #expect(try discarding.interleaving.enabledActions().allSatisfy { $0 != .discard_desk_recall && $0 != .deliver_desk_recall })
+    }
+
+    @Test("a step waits while its messages do not fit in the queue")
+    func stepWaitsForRoomInTheQueue() throws {
+        var meter = try MeterAndLog.Interleaving.makeMachine()
+
+        // One tick puts two readings in a queue of two.
+        try meter.send(.meter_tick)
+        #expect(try !meter.isEnabled(.meter_tick))
+        try meter.send(.deliver_meter_reading)
+        // One free place is not enough for two readings.
+        #expect(try !meter.isEnabled(.meter_tick))
+        try meter.send(.deliver_meter_reading)
+        #expect(try meter.isEnabled(.meter_tick))
+
+        let report = try MeterAndLog.Machine.makeMachine().checkReport(
+            properties: [.NoQueueOverfill, .NoUnacceptedMessage, .readInOrder], checkDeadlock: false, maximumStates: 100_000)
+        guard case .reached? = report.goals[.readInOrder] else {
+            Issue.record("\(report)")
+            return
+        }
+        #expect(report.description.contains("NoQueueOverfill  HELD in every checked state"))
+    }
+
+    @Test("a waiting delivery does happen: a recall always arrives")
+    func deliveryIsFair() throws {
+        let report = try LendingDesk.Machine.makeMachine().checkReport(
+            properties: [.RecallArrives], checkDeadlock: true, maximumStates: 10_000)
+
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("\(report)")
+            return
+        }
+        #expect(graph.temporalResults[.RecallArrives]?.status == .satisfied)
+        // The only fairness is the pair's own: each delivery, and deliver-or-discard for the discarding wire.
+        #expect(report.effectiveFairness?.map(\.name) == ["deliver_borrower_request", "deliver_desk_recall or discard_desk_recall"])
+    }
+
+    @Test("the live pair delivers messages in the order they were sent")
+    func livePairDeliversInOrder() throws {
+        var pair = try MeterAndLog.Machine.makeMachine()
+
+        try pair.send(.meter(.tick))
+
+        #expect(pair.state.meter.ticks == 1)
+        #expect(pair.state.log.previous == 11)
+        #expect(pair.state.log.last == 12)
+
+        // The outside world may also send a wired action. A delivery is not among the pair's actions.
+        try pair.send(.log(.record(value: 5)))
+        #expect(pair.state.log.last == 5)
+        let next = try pair.successors()
+        #expect(next.contains { $0.action == .meter(.tick) && $0.machine.state.log.last == 22 })
+        #expect(next.count == 23)
+    }
+
+    @Test("two full queues whose deliveries each need room in the other queue are a deadlock the check reports")
+    func fullQueuesDeadlock() throws {
+        let report = try EndlessRally.Machine.makeMachine().checkReport(properties: [], checkDeadlock: true, maximumStates: 1_000)
+
+        // The outside world also hits. With two balls waiting each way, each delivery would add a third ball.
+        #expect(actions(report) == [.server_serve, .server_hit, .returner_hit, .returner_hit])
+        #expect(report.description.contains("DEADLOCK"))
+    }
+
+    @Test("the live pair refuses a step whose deliveries never settle")
+    func endlessDeliveriesAreRefused() throws {
+        // The check ends: the rally is a cycle of a few states.
+        let report = try EndlessRally.Machine.makeMachine().checkReport(
+            properties: [.ballInPlay, .NoQueueOverfill, .NoUnacceptedMessage], checkDeadlock: false, maximumStates: 1_000)
+        guard case .exhausted = report.outcome, case .reached? = report.goals[.ballInPlay] else {
+            Issue.record("\(report)")
+            return
+        }
+
+        // The live pair would deliver forever. It stops at the first repeated state and changes nothing.
+        var rally = try EndlessRally.Machine.makeMachine()
+        #expect(throws: PairedMachineError.deliveriesDoNotSettle) { try rally.send(.server(.serve)) }
+        #expect(rally.state.server.serves == 0)
+    }
+
+    @MainActor
+    @Test("the live session delivers wired effects to the other model and hands unwired effects to the receivers")
+    func liveSessionRoutesEffects() throws {
+        let log = LendingLog()
+        let session = try LendingDesk.Machine.makeMachine().connect { _ in
+            (desk: { command in log.events.append("desk.\(command)") }, borrower: BorrowerDriver(log: log))
+        }
+
+        try session.send(.desk(.open))
+        #expect(log.events.isEmpty)
+
+        // `request` is wired: the desk takes `requested` before `send` returns, and its `lend` is not wired.
+        try session.send(.borrower(.request))
+        #expect(log.events == ["desk.lend"])
+        #expect(session.machine.state.borrower.phase == .waiting)
+
+        try session.send(.borrower(.received))
+        // `close` issues `notice` (not wired), then `recall` (wired). The borrower's `giveBack` issues `dropOff`.
+        try session.send(.desk(.close))
+        #expect(log.events == ["desk.lend", "desk.notice", "borrower.dropOff"])
+        #expect(session.machine.state == .init(desk: .init(phase: .closed), borrower: .init(phase: .idle)))
+
+        // A step the model cannot take changes nothing and reaches no receiver.
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try session.send(.borrower(.received)) }
+        #expect(log.events.count == 3)
+    }
+
+    @Test("the pair's public values are Sendable")
+    func publicValuesAreSendable() {
+        func sendable<Value: Sendable>(_: Value.Type) {}
+        sendable(LendingDesk.Machine.self)
+        sendable(LendingDesk.State.self)
+        sendable(LendingDesk.Action.self)
+        sendable(LendingDesk.Requests.Receiver.self)
+        sendable(LendingDesk.Interleaving.self)
+    }
+}

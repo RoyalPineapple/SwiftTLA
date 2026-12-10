@@ -118,6 +118,17 @@ public macro spec<S: _AuthoredModelState, E>(_ state: S.Type, effects: E.Type, n
 public macro spec<S: _AuthoredModelState, E>(_ state: S.Type, effects: E.Type, named name: StaticString? = nil, initially: S.InitialDomains, @SpecBuilder _ body: (S.Fields, S.Effects) -> [SpecComponent]) -> TLASpec =
     #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro") where S.Effects: TransitionEffects, S.Effects.Declaration == E
 
+/// Checks two models together. The two models are nested in the declaration that holds this specification.
+///
+/// `Deliver` wires an effect of one model to an action of the other. A rule (`Always`, `Invariant`, `Reachable`,
+/// `LeadsTo`) reads `first.state`, `second.state` and `link.isQuiet`. `capacity` is the number of messages
+/// one queue holds; write it as an integer literal.
+@freestanding(expression)
+public macro spec<First: ModelDefinition, Second: ModelDefinition>(
+    running first: First.Type, _ second: Second.Type, capacity: Int = 2,
+    @PairBuilder _ body: (MachineInPair<First>, MachineInPair<Second>, PairLink) -> [any PairComponent]
+) -> TLASpec = #externalMacro(module: "SwiftTLAPlugin", type: "SpecExpressionMacro")
+
 @attached(member, names: arbitrary)
 @attached(extension, conformances: _AuthoredConfiguration)
 public macro _TLAConfiguration(_ owner: Any.Type, formalIdentityFields: [String] = []) = #externalMacro(module: "SwiftTLAPlugin", type: "AuthoredConfigurationMacro")

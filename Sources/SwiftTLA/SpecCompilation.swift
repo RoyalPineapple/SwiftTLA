@@ -1399,7 +1399,8 @@ private extension TLASpec {
         }
 
         let declarationGroups: [([String], String, String)] = [
-            (variables.map(\.name), "variable", "variables"),
+            // A variable the compiler adds is checked under the formal name it is exported with.
+            (variables.map { $0.origin == .compiler ? $0.tlaName ?? $0.name : $0.name }, "variable", "variables"),
             (constants.map(\.name), "constant", "constants"),
             (invariants.map(\.name), "invariant", "invariants"),
             (reachabilityProperties.map(\.name), "reachability property", "reachabilityProperties"),
