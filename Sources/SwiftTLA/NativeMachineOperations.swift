@@ -319,6 +319,8 @@ public func _visitNativeInitialBranch(
 @_documentation(visibility: internal)
 public enum _NativeMachineOperations: Sendable {
     public typealias StateHasher = Swift.Hasher
+    /// The successors one step has already produced, keyed by snapshot identity.
+    public typealias CandidateSet<Candidate: Hashable> = Swift.Set<Candidate>
 
     public static let maximumRecursiveDepth = 4_096
 

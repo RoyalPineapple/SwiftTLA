@@ -89,13 +89,13 @@ enum SimulationControl {
         }
 
         public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return lhs.`phase`.tlaValue == rhs.`phase`.tlaValue && lhs.`outcome`.tlaValue == rhs.`outcome`.tlaValue && lhs.`result`.tlaValue == rhs.`result`.tlaValue && lhs.`eligible` == rhs.`eligible` && lhs.`tracesDone` == rhs.`tracesDone` && lhs.`depth` == rhs.`depth`
+            return SwiftTLA._formalValuesEqual(lhs.`phase`, rhs.`phase`) && SwiftTLA._formalValuesEqual(lhs.`outcome`, rhs.`outcome`) && SwiftTLA._formalValuesEqual(lhs.`result`, rhs.`result`) && lhs.`eligible` == rhs.`eligible` && lhs.`tracesDone` == rhs.`tracesDone` && lhs.`depth` == rhs.`depth`
         }
 
         public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            hasher.combine(self.`phase`.tlaValue)
-            hasher.combine(self.`outcome`.tlaValue)
-            hasher.combine(self.`result`.tlaValue)
+            SwiftTLA._combineFormalHash(self.`phase`, into: &hasher)
+            SwiftTLA._combineFormalHash(self.`outcome`, into: &hasher)
+            SwiftTLA._combineFormalHash(self.`result`, into: &hasher)
             hasher.combine(self.`eligible`)
             hasher.combine(self.`tracesDone`)
             hasher.combine(self.`depth`)

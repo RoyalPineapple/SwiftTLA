@@ -9,11 +9,6 @@ public protocol _NativeSetIdentity: Sendable {
 /// A model type whose formal equality and hash operations are supplied by the compiler.
 public protocol FormalCollectionElement: TLAValueType, _NativeSetIdentity where IdentifiedValue == Self {}
 
-extension FormalCollectionElement where Self: _GeneratedRecordValue {
-    public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs.tlaValue == rhs.tlaValue }
-    public static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value.tlaValue) }
-}
-
 extension Int: FormalCollectionElement {
     public static func equal(_ lhs: Int, _ rhs: Int) -> Bool { lhs == rhs }
     public static func hash(_ value: Int, into hasher: inout Hasher) { hasher.combine(value) }
@@ -138,6 +133,19 @@ extension _NativeSet: TLAValueType, TLAValueConvertible, TypedExpression, StateE
     }
 
     public var tlaValue: TLAValue { .set(Set<TLAValue>(map(\.tlaValue))) }
+
+    /// Members are distinct under the identity, so equal counts and containment are set equality.
+    public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool { lhs == rhs }
+
+    public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+        var unordered = 0
+        for member in value.elements {
+            var memberHasher = Hasher()
+            Element._formalHash(member, into: &memberHasher)
+            unordered ^= memberHasher.finalize()
+        }
+        _FormalHash.set(count: value.count, unordered: unordered, into: &hasher)
+    }
 
     public init?(formalValue: TLAValue) {
         guard case .set(let members) = formalValue else { return nil }

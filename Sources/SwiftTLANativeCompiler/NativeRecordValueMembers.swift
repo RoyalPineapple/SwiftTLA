@@ -14,7 +14,22 @@ package func nativeRecordValueMembers(fields: [String], access: String) -> Strin
     let fieldNames = fields.map {
         "if keyPath == \\Self.`\($0)` { return \(String(reflecting: $0)) }"
     }.joined(separator: "\n")
+    // Formal identity field by field, through each field type's own formal identity.
+    let equalities = fields.map { "SwiftTLA._formalValuesEqual(lhs.`\($0)`, rhs.`\($0)`)" }
+    let formalOrder = fields.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+    let hashes = ["SwiftTLA._FormalHash.record(fieldCount: \(fields.count), into: &hasher)"] + formalOrder.flatMap {
+        ["SwiftTLA._FormalHash.fieldName(\(String(reflecting: $0)), into: &hasher)",
+         "SwiftTLA._combineFormalHash(value.`\($0)`, into: &hasher)"]
+    }
     return """
+    \(access)static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        \(equalities.isEmpty ? "true" : equalities.joined(separator: " && "))
+    }
+    \(access)static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        \(hashes.joined(separator: "\n"))
+    }
+    \(access)static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType { _formallyEqual(lhs, rhs) }
+    \(access)static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) { _formalHash(value, into: &hasher) }
     \(access)static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
         \(fieldNames)
         return nil

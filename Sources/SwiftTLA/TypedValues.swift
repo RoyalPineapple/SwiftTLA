@@ -497,6 +497,16 @@ public struct Pair<First: TLAValueType, Second: TLAValueType>: TLAValueType, Has
   public var tlaValue: TLAValue { .tuple([first.tlaValue, second.tlaValue]) }
   public static var defaultValue: Self { Self() }
 
+  public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
+    First._formallyEqual(lhs.first, rhs.first) && Second._formallyEqual(lhs.second, rhs.second)
+  }
+
+  public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+    _FormalHash.tuple(count: 2, into: &hasher)
+    First._formalHash(value.first, into: &hasher)
+    Second._formalHash(value.second, into: &hasher)
+  }
+
   public static func == (lhs: Self, rhs: Self) -> Bool {
     lhs.sourceIssue == rhs.sourceIssue && lhs.tlaValue == rhs.tlaValue
   }
