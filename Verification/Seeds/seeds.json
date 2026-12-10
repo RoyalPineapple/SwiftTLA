@@ -150,5 +150,35 @@
     "why": "The central resets its radio and does not tell the device that its connections are lost. Each model alone still passes its tests; only the check of the central and a device together fails, with LiveDeviceNeedsRadio violated.",
     "package": "Examples/ApplePlatformExamples",
     "expect_only": "ApplePlatformExamplesTests/GeneratedAppleModelTests/testTheCentralAndADeviceTogetherKeepTheirRule"
+  },
+  {
+    "id": "array-element-replacement-keeps-old-value",
+    "construct": "array element replacement",
+    "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
+    "find": "        result[index - 1] = value\n        return result",
+    "replace": "        result[index - 1] = sequence[index - 1]\n        return result",
+    "expect_layer": "tests",
+    "expect_test": "InPlaceCollectionStepTests",
+    "why": "The successor list of a step that replaces one array element holds the old element. The step sent to a machine writes the new one, so the two disagree with each other and with plain Swift."
+  },
+  {
+    "id": "array-swap-in-place-copies-one-element",
+    "construct": "array element swap",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+CollectionCommit.swift",
+    "find": "mutations.append(\"\\(buffer).swapAt(_key\\(suffix) - 1, \\(element) - 1)\")",
+    "replace": "mutations.append(\"\\(buffer)[_key\\(suffix) - 1] = \\(buffer)[\\(element) - 1]\")",
+    "expect_layer": "tests",
+    "expect_test": "ArraySortingAlgorithmTests",
+    "why": "The in-place commit of a swap copies the second element over the first and keeps the second. A sort that runs to completion holds a value twice and loses another."
+  },
+  {
+    "id": "array-write-out-of-range-export-is-silent",
+    "construct": "array element write: index outside the array",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "let indices = value.operation == .tupleReplacing ? value.children[1...1] : value.children[1...2]",
+    "replace": "let indices = value.children[1..<1]",
+    "expect_layer": "tests",
+    "expect_test": "ArraySortingAlgorithmTests",
+    "why": "The exported TLA+ states no failure for a write to an index outside the array. TLC leaves the array unchanged there while the generated machine fails."
   }
 ]
