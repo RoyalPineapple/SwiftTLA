@@ -138,5 +138,17 @@
     "expect_layer": "tests",
     "expect_test": "PairedMachineCheckingTests",
     "why": "A wired effect of a pair goes to the application's receiver and never reaches the other machine."
+  },
+  {
+    "id": "bluetooth-central-reset-keeps-connections",
+    "construct": "pair of example machines: coordination effect",
+    "file": "Examples/ApplePlatformExamples/Sources/Bluetooth/BluetoothLink.swift",
+    "find": "state.phase.set(Phase.resetting)\n                    effects.connectionsLost()\n",
+    "replace": "state.phase.set(Phase.resetting)\n",
+    "expect_layer": "example-tests",
+    "expect_test": "ApplePlatformExamplesTests/GeneratedAppleModelTests",
+    "why": "The central resets its radio and does not tell the device that its connections are lost. Each model alone still passes its tests; only the check of the central and a device together fails, with LiveDeviceNeedsRadio violated.",
+    "package": "Examples/ApplePlatformExamples",
+    "expect_only": "ApplePlatformExamplesTests/GeneratedAppleModelTests/testTheCentralAndADeviceTogetherKeepTheirRule"
   }
 ]
