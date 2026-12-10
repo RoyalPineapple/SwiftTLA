@@ -57,6 +57,10 @@ let package = Package(
         ], swiftSettings: settings),
         // Models of the engine's own state machines. The current version generates the next version's machines from them.
         .target(name: "SwiftTLAEngineModels", dependencies: ["SwiftTLA", "SwiftTLAMacros"], swiftSettings: settings),
+        // The sorted-merge example's model, built here so that its exported TLA+ can be compared with TLC.
+        .target(name: "SortedMergeExampleModel", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
+            path: "Examples/ApplePlatformExamples/Sources/MergeAlgorithm", exclude: ["MergeSession.swift"],
+            swiftSettings: settings),
         // Expands a model source file to plain Swift, the way the compiler plugin does.
         .executableTarget(name: "swifttla-generate", dependencies: [
             "SwiftTLAModelExpansion", "SwiftTLA",
@@ -124,7 +128,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
         .testTarget(name: "SwiftTLATests", dependencies: [
             "SwiftTLA",
             "SwiftTLAMacros",
-            "SwiftTLAModelExpansion", "SwiftTLAEngineModels",
+            "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel",
             "SwiftTLANativeCompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity",

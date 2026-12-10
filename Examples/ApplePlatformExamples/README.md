@@ -1,12 +1,12 @@
-# A camera and a Bluetooth browser
+# A camera, a Bluetooth browser and a sorted merge
 
-Open this folder’s `Package.swift` in Xcode and run either macOS app. The examples use the local SwiftTLA package. macOS will ask for camera or Bluetooth access when the corresponding app uses the device.
+Open this folder’s `Package.swift` in Xcode and run one of the macOS apps. The examples use the local SwiftTLA package. macOS will ask for camera or Bluetooth access when the corresponding app uses the device.
 
 ## Browse a peripheral
 
 Run **bluetooth-example**. Scan, pick a nearby peripheral, connect, and discover its services. Each row has its own lifecycle. You can stop scanning and keep browsing a connected device. If discovery fails, the row offers Discover Services again. If the device disconnects, the row clears the service list and offers Connect.
 
-Start in [PeripheralModel.swift](Sources/Bluetooth/PeripheralModel.swift). One declaration describes when service discovery can start and what changes when it does:
+Start in [BluetoothLink.swift](Sources/Bluetooth/BluetoothLink.swift), at the model `Device`. One declaration describes when service discovery can start and what changes when it does:
 
 ```swift
 Do(Action.beginDiscovery, when: state.phase == .connected) {
@@ -23,7 +23,7 @@ try session.send(.beginDiscovery)
 
 The [device row](Sources/BluetoothExample/BluetoothExampleApp.swift) asks the same machine whether to enable the button. The CoreBluetooth delegate sends the outcome back. The peripheral and service UUIDs stay in the adapter.
 
-[BluetoothModel.swift](Sources/Bluetooth/BluetoothModel.swift) owns the radio lifecycle. The scanner window and [command-line scanner](Sources/BluetoothCLI/BluetoothCLIApp.swift) share the same [central manager](Sources/Bluetooth/Bluetooth.swift). From this package directory:
+The model `Central` in the same file owns the radio lifecycle. The scanner window and [command-line scanner](Sources/BluetoothCLI/BluetoothCLIApp.swift) share the same [central manager](Sources/Bluetooth/Bluetooth.swift). From this package directory:
 
 ```sh
 swift run bluetooth-cli --seconds 10
@@ -31,6 +31,19 @@ swift run bluetooth-cli --exercise
 ```
 
 The first command prints nearby peripherals. The second walks through the same generated machines without opening the radio. Each line shows the action, the resulting phase, and any requested work. For example, `startScan → scanning · requested startScanning` starts the scan. The unsolicited `disconnect → disconnected` event updates the peripheral without requesting another disconnect.
+
+### The central and a device, checked together
+
+`BluetoothLink` holds both models and two wires. A device does not open its own connection: it issues `requestLink`, which arrives at the central as `linkRequested`. The central opens the connection, or answers `connectionsLost`, which arrives at the device as `disconnect`. Each step that takes the radio away also issues `connectionsLost`.
+
+```swift
+Deliver(device.effects.requestLink, to: central, as: .linkRequested)
+Deliver(central.effects.connectionsLost, to: device, as: .disconnect, unaccepted: .discard)
+```
+
+The check tries every order of the two machines' steps and of the deliveries. It holds one rule over both: when no message waits, a device that is not disconnected needs a powered radio. Delete `effects.connectionsLost()` from the central's `resetting` step and each model still passes alone, but the pair fails: the radio turns on, the device connects, the request is delivered, the radio resets, and the device keeps its connection.
+
+The last four lines of `--exercise` run the pair as one machine: `central poweredOff → central poweredOff · device disconnected` shows the message that crossed. The app itself has one central and many devices, and the checked pair has one device. So [Bluetooth.swift](Sources/Bluetooth/Bluetooth.swift) still passes these two messages by hand, once for each device.
 
 ## Capture a clip
 
@@ -40,6 +53,52 @@ Run **av-pipeline-example**. Take a photo, record a clip, then select the clip i
 
 The `cameraStart` validation checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. The file callback sends a typed result, for example `saveCompleted(result: .init(.succeeded, attempt: 7))`. Only a successful save for the current attempt updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
 
+## Merge two sorted lists
+
+Run **sorted-merge-example**. Type two lists of integers in ascending order. **Run** builds a machine from the lists and calls `runToCompletion(maximumSteps:)` off the main actor. The window shows the merged list and the number of steps. **Cancel** stops a long run; the window then shows the reason and the state the machine kept. **Step** takes one step with `send` and lists each step with the control location and state after it. Both buttons drive the same generated machine. **Random Lists** fills in inputs of up to 200,000 values each.
+
+[SortedMerge.swift](Sources/MergeAlgorithm/SortedMerge.swift) is the model. Its inputs come from its configuration. It is one sequential algorithm with three steps:
+
+- `pick` takes the smaller next element of the two inputs as the candidate. It goes to `append` when the candidate differs from the last merged value. Otherwise it picks again.
+- `append` adds the candidate to the merged list and returns to `pick`. This step has no condition, so the generated machine appends in place.
+- `finish` ends the algorithm after `pick` finds both inputs used up.
+
+```swift
+Do(Action.append) {
+    state.merged.append(state.candidate)
+    Goto(Action.pick)
+}
+```
+
+[MergeSession.swift](Sources/MergeAlgorithm/MergeSession.swift) owns the machine for the [window](Sources/SortedMergeExample/SortedMergeExampleApp.swift). It refuses to run when `assumptionsHold()` is false.
+
+### What the model states
+
+- **Assumption.** Each input is in ascending order. An input can repeat a value.
+- **`mergedIsStrictlyIncreasing`.** In every reachable state, each merged value is less than the next one. The output is sorted and has no duplicates.
+- **`mergedHoldsOnlyInputValues`.** In every reachable state, each merged value is in one of the inputs.
+- **`finishedMergeHoldsEveryInputValue`.** When the algorithm has ended, every input value is in the merged list.
+- **`cursorsStayInRange`.** The two counts of consumed elements stay inside their inputs.
+- **`terminates`.** Every execution reaches the end. The deadlock check is on, so every reachable state before the end has a step.
+
+### What was checked
+
+[SortedMergeChecks.swift](Sources/MergeAlgorithm/SortedMergeChecks.swift) builds one validation run for one pair of inputs. [The tests](Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift) do the following:
+
+- They check every pair of ascending lists over the values 0, 1 and 2 with at most three elements each: 400 pairs. Each run must explore all its states with no violation.
+- They check five named runs and export each one as TLA+ with the same selected checks.
+- They compare the result of `runToCompletion` with `Set(left).union(right).sorted()` on fixed inputs and on 300 inputs from a fixed seed.
+- They send one step at a time and compare the final snapshot with the snapshot of the run.
+- They check a copy of the model with one defect, a loop that stops when either input is used up. The check must report the lost values.
+
+### What the check does not cover
+
+- A larger input is run, not checked. The tests compare it with plain Swift; nothing explores its states.
+- The checked inputs use three distinct values. The properties compare values only, so they do not depend on which integers appear, but no proof of that is given here.
+- These tests do not run TLC. The TLA+ export exists so that TLC can check the same runs; that comparison is run separately.
+- No test measures speed.
+- An unsorted input breaks the assumption. The session reports it and does not run; the properties say nothing about such an input.
+
 ## Run the hardware-independent checks
 
-From this directory, run `../../scripts/local-validation.sh xcode-test ApplePlatformExamplesTests`. The package exercises generated actions, rejected sends, discovery retries, cancellation and callback identity. The physical-device walkthroughs above require a camera or a connectable Bluetooth peripheral.
+From this directory, run `../../scripts/local-validation.sh xcode-test ApplePlatformExamplesTests`. The package exercises generated actions, rejected sends, discovery retries, cancellation, callback identity and the sorted merge. The physical-device walkthroughs above require a camera or a connectable Bluetooth peripheral.

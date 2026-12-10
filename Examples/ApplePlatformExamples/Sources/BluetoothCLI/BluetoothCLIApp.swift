@@ -7,17 +7,27 @@ struct BluetoothCLI {
     @MainActor static func main() async throws {
         let arguments = Array(CommandLine.arguments.dropFirst())
         if arguments.contains("--exercise") {
-            var central = try BluetoothModel.Machine.makeMachine()
-            for action: BluetoothModel.Action in [.poweredOn, .startScan, .stopScan] {
+            var central = try BluetoothLink.Central.Machine.makeMachine()
+            for action: BluetoothLink.Central.Action in [.poweredOn, .startScan, .stopScan] {
                 try central.send(action)
                 let requests = try central.describeEffects(arrivingAt: central.snapshot)
                 print("\(action) → \(central.state.phase.rawValue)" + (requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")))
             }
-            var device = try PeripheralModel.Machine.makeMachine()
-            for action: PeripheralModel.Action in [.connect, .connected, .beginDiscovery, .finishDiscovery, .disconnect] {
+            var device = try BluetoothLink.Device.Machine.makeMachine()
+            for action: BluetoothLink.Device.Action in [.connect, .connected, .beginDiscovery, .finishDiscovery, .disconnect] {
                 try device.send(action)
                 let requests = try device.describeEffects(arrivingAt: device.snapshot)
                 print("\(action) → \(device.state.phase.rawValue)" + (requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")))
+            }
+            // The two machines together. One send also delivers the messages between them.
+            var link = try BluetoothLink.Machine.makeMachine()
+            let steps: [(String, BluetoothLink.Action)] = [
+                ("central poweredOn", .central(.poweredOn)), ("device connect", .device(.connect)),
+                ("device connected", .device(.connected)), ("central poweredOff", .central(.poweredOff))
+            ]
+            for (name, action) in steps {
+                try link.send(action)
+                print("\(name) → central \(link.state.central.phase.rawValue) · device \(link.state.device.phase.rawValue)")
             }
             return
         }

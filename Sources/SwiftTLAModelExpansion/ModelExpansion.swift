@@ -54,8 +54,9 @@ private struct DeclarationFacts {
             return nil
         })
         enums = types.enumNames
-        hasState = !model.program.layout.variables.isEmpty
-        hasMachine = hasState || !model.program.behavior.actions.isEmpty
+        hasState = !model.isPair && !model.program.layout.variables.isEmpty
+        // A pair is not a model definition: its two models are.
+        hasMachine = !model.isPair && (hasState || !model.program.behavior.actions.isEmpty)
         configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
         stateIdentityFields = model.authoredStateIdentityFields
         configurationIdentityFields = model.authoredConfigurationIdentityFields

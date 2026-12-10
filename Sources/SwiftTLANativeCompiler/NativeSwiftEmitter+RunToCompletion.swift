@@ -7,8 +7,9 @@ package struct MachineExecutionReport: Hashable, Sendable {
     package enum StepPath: Hashable, Sendable {
         /// One straight line of steps whose collection writes change the collection in its own buffer.
         case inPlace
-        /// One straight line of steps that builds the next state as a value.
-        case straightLine
+        /// One straight line of steps that builds the next state as a value. With `commitsInPlace`, the line has
+        /// one outcome at most and `send` assigns it to the machine's own state, without collecting successors.
+        case straightLine(commitsInPlace: Bool)
         /// A tree of outcomes, for the given reason.
         case tree(TreeStepReason)
     }
@@ -71,7 +72,7 @@ extension NativeSwiftEmitter {
             let path: MachineExecutionReport.StepPath
             switch stepPath(for: action) {
             case .inPlace: path = .inPlace
-            case .straightLine: path = .straightLine
+            case .straightLine(_, let commits): path = .straightLine(commitsInPlace: commits)
             case .tree(let reason): path = .tree(reason)
             }
             return .init(name: actionName(action.id), path: path)
@@ -130,8 +131,18 @@ extension NativeSwiftEmitter {
     }
 
     /// `runToCompletion(maximumSteps:)`, for a program that is one sequential algorithm.
+    /// A step that has a commit function runs it directly. It is the function `send` runs for the same action.
     func runToCompletionDeclarations() throws -> [DeclSyntax] {
         guard case .plan(let plan) = runToCompletionSupport() else { return [] }
+        var usesSend = false
+        let configurationArguments = machineArguments.isEmpty ? "" : ", " + machineArguments
+        func commits(_ action: CompiledAction) -> Bool {
+            switch stepPath(for: action) {
+            case .inPlace: true
+            case .straightLine(_, let commits): commits
+            case .tree: false
+            }
+        }
         let cases = program.layout.controlLocations.map { location -> String in
             let label = String(reflecting: location.renderedName)
             let pattern = "case .location\(location.id.ordinal):"
@@ -139,13 +150,35 @@ extension NativeSwiftEmitter {
             guard let action = plan.steps[location.id] else {
                 return "\(pattern) throw SwiftTLA.RunToCompletionError.deadlock(location: \(label))"
             }
+            let admit = "try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: \(label))"
+            if commits(program[action.compiledAction]) {
+                return """
+                \(pattern)
+                    \(admit)
+                    guard try Self._commit\(action.compiledAction.ordinal)(&_execution\(configurationArguments)) else {
+                        throw SwiftTLA.RunToCompletionError.deadlock(location: \(label))
+                    }
+                """
+            }
+            usesSend = true
             let name = String(reflecting: action.swiftIdentifier.filter { $0 != "`" })
             return """
             \(pattern)
-                try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: \(label))
+                \(admit)
                 try _runStep(.\(action.swiftIdentifier), named: \(name), at: \(label))
             """
         }
+        let runStep = usesSend ? """
+        private mutating func _runStep(_ action: Action, named name: \(nativeStringType), at location: \(nativeStringType)) throws {
+            do {
+                try send(action)
+            } catch SwiftTLA.GeneratedMachineError.noMatchingSuccessor {
+                throw SwiftTLA.RunToCompletionError.deadlock(location: location)
+            } catch SwiftTLA.GeneratedMachineError.ambiguousAction {
+                throw SwiftTLA.RunToCompletionError.ambiguousStep(location: location, enabledActions: [name])
+            }
+        }
+        """ : ""
         return try nativeDeclarations("""
         /// Takes the algorithm's one possible step again and again until the algorithm terminates, and
         /// returns the number of steps taken. Each step is the step `send` takes, so the final state is
@@ -168,15 +201,7 @@ extension NativeSwiftEmitter {
                 steps += 1
             }
         }
-        private mutating func _runStep(_ action: Action, named name: \(nativeStringType), at location: \(nativeStringType)) throws {
-            do {
-                try send(action)
-            } catch SwiftTLA.GeneratedMachineError.noMatchingSuccessor {
-                throw SwiftTLA.RunToCompletionError.deadlock(location: location)
-            } catch SwiftTLA.GeneratedMachineError.ambiguousAction {
-                throw SwiftTLA.RunToCompletionError.ambiguousStep(location: location, enabledActions: [name])
-            }
-        }
+        \(runStep)
         """)
     }
 }
