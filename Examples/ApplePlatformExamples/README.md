@@ -2,6 +2,31 @@
 
 Open this folder’s `Package.swift` in Xcode and run one of the macOS apps. The examples use the local SwiftTLA package. macOS will ask for camera or Bluetooth access when the corresponding app uses the device.
 
+## Run the examples as apps
+
+Each windowed example is its own small [Tuist](https://tuist.dev) project under `Apps/`, in one workspace:
+Sort Visualizer, Sorted Merge, Bluetooth Browser and Camera. A project compiles this package's own SwiftUI
+sources and links this package's library, so there is one copy of the code. The generated Xcode projects
+are not committed.
+
+```sh
+cd Apps
+tuist generate
+```
+
+That opens the workspace in Xcode. Choose an app's scheme and run it. The first time, Xcode asks you to
+trust the SwiftTLA macros: choose "Trust & Enable". To build from a terminal:
+
+```sh
+tuist generate --no-open
+tuist xcodebuild build -workspace SwiftTLAExamples.xcworkspace -scheme SortVisualizer \
+  -derivedDataPath Derived/Build -skipMacroValidation
+open Derived/Build/Build/Products/Debug/SortVisualizer.app
+```
+
+`swift run sort-visualizer` and the other executable products still work. They open from Terminal as bare
+executables, not as app bundles.
+
 ## Browse a peripheral
 
 Run **bluetooth-example**. Scan, pick a nearby peripheral, connect, and discover its services. Each row has its own lifecycle. You can stop scanning and keep browsing a connected device. If discovery fails, the row offers Discover Services again. If the device disconnects, the row clears the service list and offers Connect.
