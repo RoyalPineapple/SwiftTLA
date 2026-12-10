@@ -17,7 +17,7 @@ struct NativeAuthoredStateStorageTests {
         #expect(invariant.contains("""
         return ((try SwiftTLA._NativeMachineOperations.functionValue(at: Key.`first`, in: state.state.values)) <= (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
             let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try SwiftTLA._NativeMachineOperations.functionValue(at: Key.`second`, in: state.state.values))
-        """))
+        """), "\(invariant)")
         let membership = try #require(members["_invariant1"])
         #expect(membership.contains("in: state.state.members"))
         let updates = try #require(members["_Updates"])
