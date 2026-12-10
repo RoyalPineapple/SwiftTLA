@@ -30,6 +30,9 @@ enum ProjectedStatePerEvaluationModel {
                 state.values[.first] <= state.values[.second] + 1 && state.values[.second] == 1
             }
             Invariant("SecondFixed") { state.values[.second] == 1 }
+            ActionConstraint(on: state.values) { before, after in
+                after[.first] != before[.first] && after[.second] == before[.second] && before[.second] == 1
+            }
         }
     }
 }
