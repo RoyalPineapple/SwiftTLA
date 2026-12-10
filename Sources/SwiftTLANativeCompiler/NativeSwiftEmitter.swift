@@ -32,7 +32,7 @@ struct NativeSwiftEmitter {
     private var expressionValues: [CompiledExpression: String] = [:]
     private var invariantReadBindings: [CompiledExpression: String]?
     private var successorBindings: [BinderID: (value: CompiledExpression, substitutions: [BinderID: String])] = [:]
-    private var nativeBinderTypes: [BinderID: CompiledValueType] = [:]
+    var nativeBinderTypes: [BinderID: CompiledValueType] = [:]
     var expressionFragments: NativeExpressionFragments?
     private var outlineParameters: [CompiledOperation: String]?
     private var expressionOrdinals: [CompiledExpression: Int] = [:]
