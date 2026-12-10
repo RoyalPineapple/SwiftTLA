@@ -1421,7 +1421,7 @@ extension NativeSwiftEmitter {
         let recordSingle = "yields?.append(.init(arm: \(origin), retained: true))"
         let emit = single ? recordSingle + "\ntry visit(updates.applying(to: state))" : """
         let candidate = \(convertsAuthoredStorage ? "try " : "")updates.applying(to: state)
-        let retained = emitted.insert(candidate).inserted
+        let retained = emitted.insert(candidate)
         yields?.append(.init(arm: \(origin), retained: retained))
         if retained { try visit(candidate) }
         """

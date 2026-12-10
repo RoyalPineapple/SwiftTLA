@@ -319,8 +319,79 @@ public func _visitNativeInitialBranch(
 @_documentation(visibility: internal)
 public enum _NativeMachineOperations: Sendable {
     public typealias StateHasher = Swift.Hasher
-    /// The successors one step has already produced, keyed by snapshot identity.
-    public typealias CandidateSet<Candidate: Hashable> = Swift.Set<Candidate>
+    /// The successors one step has already produced, keyed by snapshot equality.
+    ///
+    /// Each candidate is hashed at most once and its hash is kept, so the table grows without
+    /// hashing earlier candidates again. Equality is evaluated only between candidates with equal
+    /// hashes. A step with one candidate hashes nothing: the first candidate is hashed when a
+    /// second one arrives. Up to `linearLimit` candidates are found by scanning the kept hashes;
+    /// past that an open-addressed index over the kept hashes is used.
+    public struct CandidateSet<Candidate: Hashable> {
+        @usableFromInline static var linearLimit: Int { 8 }
+        /// The only candidate so far, not yet hashed.
+        @usableFromInline var unhashed: Candidate?
+        @usableFromInline var hashes: [Int] = []
+        @usableFromInline var candidates: [Candidate] = []
+        /// Empty while the hashes are scanned; otherwise a power-of-two table of candidate index + 1, 0 when free.
+        @usableFromInline var slots: [Int] = []
+
+        @inlinable
+        public init() {}
+
+        /// Returns true when no equal candidate was inserted before; the set then keeps `candidate`.
+        @inlinable
+        public mutating func insert(_ candidate: Candidate) -> Bool {
+            if let only = unhashed {
+                unhashed = nil
+                hashes.reserveCapacity(Self.linearLimit)
+                candidates.reserveCapacity(Self.linearLimit)
+                hashes.append(only.hashValue)
+                candidates.append(only)
+            } else if candidates.isEmpty {
+                unhashed = candidate
+                return true
+            }
+            let hash = candidate.hashValue
+            if slots.isEmpty {
+                for index in hashes.indices where hashes[index] == hash && candidates[index] == candidate {
+                    return false
+                }
+                hashes.append(hash)
+                candidates.append(candidate)
+                if candidates.count > Self.linearLimit { rebuildSlots() }
+                return true
+            }
+            let mask = slots.count - 1
+            var slot = hash & mask
+            while slots[slot] != 0 {
+                let index = slots[slot] - 1
+                if hashes[index] == hash && candidates[index] == candidate { return false }
+                slot = (slot + 1) & mask
+            }
+            hashes.append(hash)
+            candidates.append(candidate)
+            if candidates.count * 2 > slots.count {
+                rebuildSlots()
+            } else {
+                slots[slot] = candidates.count
+            }
+            return true
+        }
+
+        /// Places every kept hash in a table at most half full; candidates are not hashed again.
+        @inlinable
+        mutating func rebuildSlots() {
+            var capacity = max(slots.count, Self.linearLimit * 4)
+            while candidates.count * 2 > capacity { capacity *= 2 }
+            slots = Array(repeating: 0, count: capacity)
+            let mask = capacity - 1
+            for index in hashes.indices {
+                var slot = hashes[index] & mask
+                while slots[slot] != 0 { slot = (slot + 1) & mask }
+                slots[slot] = index + 1
+            }
+        }
+    }
 
     public static let maximumRecursiveDepth = 4_096
 
@@ -934,3 +1005,5 @@ public enum _NativeMachineOperations: Sendable {
         return result.partialValue
     }
 }
+
+extension _NativeMachineOperations.CandidateSet: Sendable where Candidate: Sendable {}

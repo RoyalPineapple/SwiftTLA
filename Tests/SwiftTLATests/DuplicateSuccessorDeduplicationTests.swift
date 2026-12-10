@@ -47,7 +47,7 @@ struct DuplicateSuccessorDeduplicationTests {
             $0.contains("updates.applying(to: state)")
         })
         #expect(visitor.contains("var emitted = SwiftTLA._NativeMachineOperations.CandidateSet<Snapshot>()"))
-        #expect(visitor.contains("let retained = emitted.insert(candidate).inserted"))
+        #expect(visitor.contains("let retained = emitted.insert(candidate)"))
         #expect(!visitor.contains("emitted.contains"))
         #expect(!visitor.contains("emitted.append"))
     }
