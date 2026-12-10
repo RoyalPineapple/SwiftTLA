@@ -1628,6 +1628,9 @@ package final class ParserSession {
                 operand: operand, type: baseType, scope: scope)
         case "updating":
             break
+        case "updatingValue", "removingValue":
+            return decodeDictionaryKeyChange(access.declName.baseName.sourceIdentifierName, base: base,
+                arguments: call.arguments, type: baseType, scope: scope)
         case "overriding":
             guard let selectorSyntax = call.arguments.first?.expression,
                   let selection = typedSelection(of: base, type: baseType, at: selectorSyntax, scope: scope),
@@ -1707,6 +1710,25 @@ package final class ParserSession {
         case "union": return .union(base, value)
         case "inserting": return .union(base, .setLiteral([value]))
         case "removing": return .setDifference(base, .setLiteral([value]))
+        default: return nil
+        }
+    }
+
+    /// `updatingValue(_:forKey:)` adds or replaces one key of a dictionary; `removingValue(forKey:)` removes one.
+    func decodeDictionaryKeyChange(_ name: String, base: StateExpr, arguments: LabeledExprListSyntax,
+                                   type: CompiledValueType?, scope: TypedFacadeScope) -> StateExpr? {
+        var keyType: CompiledValueType?, valueType: CompiledValueType?
+        if case .dictionary(let key, let value) = type { (keyType, valueType) = (key, value) }
+        guard let keySyntax = arguments.last, keySyntax.label?.text == "forKey",
+              let key = decodeTypedFacadeValue(keySyntax.expression, scope: scope, expectedType: keyType)
+        else { return nil }
+        switch (name, arguments.count) {
+        case ("removingValue", 1): return .functionRemovingKey(base, key: key)
+        case ("updatingValue", 2):
+            guard let valueSyntax = arguments.first, valueSyntax.label == nil,
+                  let value = decodeTypedFacadeValue(valueSyntax.expression, scope: scope, expectedType: valueType)
+            else { return nil }
+            return .partialFunctionOverriding(base, key: key, value: value)
         default: return nil
         }
     }
@@ -2450,8 +2472,13 @@ package final class ParserSession {
            let base = member.base {
             return typedFacadeValueType(base, scope: scope)
         }
+        // Each of these returns a collection of its receiver's type.
+        let preserving: Set = [
+            "prepending", "appending", "concatenating", "selecting", "filter", "filtering", "union", "intersection",
+            "subtracting", "inserting", "removing", "updating", "overriding", "updatingValue", "removingValue"
+        ]
         if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-           ["prepending", "appending", "concatenating", "selecting", "filter", "filtering", "union", "intersection", "subtracting", "inserting", "removing", "updating", "overriding"].contains(member.declName.baseName.sourceIdentifierName),
+           preserving.contains(member.declName.baseName.sourceIdentifierName),
            let base = member.base {
             return typedFacadeValueType(base, scope: scope)
         }

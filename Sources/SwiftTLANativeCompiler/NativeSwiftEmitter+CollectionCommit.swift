@@ -3,17 +3,77 @@ import SwiftSyntax
 import SwiftTLACompilerSupport
 import SwiftTLA
 
+/// A function literal that changes one key of a dictionary.
+struct DictionaryKeyChange {
+    let function: CompiledExpression
+    let key: CompiledExpression
+    /// The value the key maps to afterwards; nil when the key is removed.
+    let value: CompiledExpression?
+}
+
+extension CompiledExpression {
+    /// `updatingValue(_:forKey:)` lowers to `[x \in DOMAIN f \union {k} |-> IF x = k THEN v ELSE f[x]]` and
+    /// `removingValue(forKey:)` to `[x \in DOMAIN f \ {k} |-> f[x]]`. Any literal of either shape has that meaning.
+    var dictionaryKeyChange: DictionaryKeyChange? {
+        guard case .functionLiteral(let entry) = operation, case .dictionary(let keyType, let valueType) = resultType,
+              children.count == 2, children[0].children.count == 2 else { return nil }
+        let domain = children[0].children[0], member = children[0].children[1], body = children[1]
+        guard domain.operation == .domain, let function = domain.children.first, function.resultType == resultType,
+              member.operation == .setLiteral, member.children.count == 1,
+              let key = member.children.first, key.resultType == keyType else { return nil }
+        func readsEntry(_ node: Self) -> Bool {
+            node.operation == .functionApply && node.children.count == 2 && node.resultType == valueType
+                && node.children[0].repeats(function) && node.children[1].operation == .boundValue(entry)
+        }
+        switch children[0].operation {
+        case .setDifference:
+            return readsEntry(body) ? DictionaryKeyChange(function: function, key: key, value: nil) : nil
+        case .union:
+            guard body.operation == .ifThenElse, body.children.count == 3, readsEntry(body.children[2]),
+                  body.children[0].operation == .equal, body.children[0].children.count == 2,
+                  body.children[0].children[0].operation == .boundValue(entry),
+                  body.children[0].children[1].repeats(key),
+                  body.children[1].resultType == valueType, !body.children[1].reads(entry) else { return nil }
+            return DictionaryKeyChange(function: function, key: key, value: body.children[1])
+        default: return nil
+        }
+    }
+
+    /// Whether `other` is the same computation, so that evaluating it once gives the value of both.
+    /// The lowerer copies an operand each time the lowered form repeats it; each copy of a function
+    /// literal binds its own entry.
+    private func repeats(_ other: Self, renaming: [BinderID: BinderID] = [:]) -> Bool {
+        guard resultType == other.resultType, children.count == other.children.count else { return false }
+        var renaming = renaming
+        switch (operation, other.operation) {
+        // Each evaluation of these has its own outcome or output.
+        case (.randomElement, _), (.randomSubset, _), (.printT, _), (.printReturning, _): return false
+        case (.boundValue(let mine), .boundValue(let theirs)):
+            return (renaming[mine] ?? mine) == theirs
+        case (.functionLiteral(let mine), .functionLiteral(let theirs)): renaming[mine] = theirs
+        default: guard operation == other.operation else { return false }
+        }
+        return zip(children, other.children).allSatisfy { $0.repeats($1, renaming: renaming) }
+    }
+
+    private func reads(_ binder: BinderID) -> Bool {
+        operation == .boundValue(binder) || children.contains { $0.reads(binder) }
+    }
+}
+
 /// A collection value can stay in its original buffer if only its destination consumes it.
 struct CollectionWrite {
     enum Mutation {
         case append, insert, remove, update
+        /// A dictionary gains or replaces one key, or loses one.
+        case insertKey, removeKey
     }
 
     /// One assignment whose new collection differs from the old one by a single element.
     struct Site {
         let target: VariableID
         let mutation: Mutation
-        /// The appended, inserted or removed member, or the replacement value of an update.
+        /// The appended, inserted or removed member, the removed key, or the new value of an update or key insert.
         let element: CompiledExpression
         let key: CompiledExpression?
         /// The step that evaluates the operands, and the step that assigns the collection.
@@ -46,6 +106,10 @@ struct CollectionWrite {
             var pending = [root]
             while let node = pending.popLast() {
                 guard visited.insert(node).inserted else { continue }
+                if let change = node.dictionaryKeyChange {
+                    pending += [change.function, change.key] + (change.value.map { [$0] } ?? [])
+                    continue
+                }
                 switch node.operation {
                 case .boundValue(let id): read.insert(id)
                 case .value, .stateVariable, .controlLocation, .convert,
@@ -53,7 +117,7 @@ struct CollectionWrite {
                      .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
                      .and, .or, .not, .ifThenElse, .recordLiteral, .recordAccess, .except,
                      .functionApply, .tupleAppend, .tupleLength, .tupleHead,
-                     .in, .setLiteral, .union, .setDifference: break
+                     .in, .domain, .setLiteral, .union, .setDifference: break
                 default: return nil
                 }
                 pending.append(contentsOf: node.children)
@@ -68,6 +132,14 @@ struct CollectionWrite {
                 // Another reader of the binding needs the whole new collection as a value.
                 guard readers[id] == 1 else { continue }
                 (evaluation, value) = definition
+            }
+            if let change = value.dictionaryKeyChange {
+                // A dictionary in other storage keeps the whole-value path.
+                guard change.function.operation == .stateVariable(slot), usesSwiftStorage(value.resultType) else { continue }
+                sites.append(Site(target: slot, mutation: change.value == nil ? .removeKey : .insertKey,
+                    element: change.value ?? change.key, key: change.value == nil ? nil : change.key,
+                    evaluation: evaluation, assignment: index))
+                continue
             }
             guard let base = value.children.first, base.operation == .stateVariable(slot) else { continue }
             switch (value.operation, base.resultType) {
@@ -136,6 +208,14 @@ extension NativeSwiftEmitter {
                 empties[site.target] = "[:]"
                 mutations.append(
                     "if let _index = \(buffer).index(forKey: _key\(suffix)) { \(buffer).values[_index] = \(element) }")
+            case .insertKey:
+                // An absent key is added; a present key keeps its place and takes the new value.
+                empties[site.target] = "[:]"
+                mutations.append("\(buffer).updateValue(\(element), forKey: _key\(suffix))")
+            case .removeKey:
+                // A key already absent leaves the dictionary equal to the whole-value literal.
+                empties[site.target] = "[:]"
+                mutations.append("\(buffer).removeValue(forKey: \(element))")
             }
         }
         var prefix: [String] = []
@@ -154,8 +234,10 @@ extension NativeSwiftEmitter {
                 default: throw unsupported("collection operand outside an assignment")
                 }
                 let suffix = site.target.ordinal
+                // A key insert evaluates its key first: the key is in the literal's domain, the value in its body.
+                if site.mutation == .insertKey, let key = site.key { try stage("_key\(suffix)", key, compactOperand(key)) }
                 try stage("_element\(suffix)", site.element, compactOperand(site.element))
-                if let key = site.key { try stage("_key\(suffix)", key, compactOperand(key)) }
+                if site.mutation != .insertKey, let key = site.key { try stage("_key\(suffix)", key, compactOperand(key)) }
             } else if !assignments.contains(index) {
                 switch step {
                 case .predicate(let predicate, _):

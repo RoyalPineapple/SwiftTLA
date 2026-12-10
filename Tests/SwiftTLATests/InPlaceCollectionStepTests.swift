@@ -4,81 +4,6 @@ import SwiftTLACompilerSupport
 @testable import SwiftTLA
 @testable import SwiftTLANativeCompiler
 
-/// What plain Swift says one action does to one state.
-private enum ExpectedStep<Plain: Equatable> {
-    case next(Plain)
-    case disabled
-    case failure(NativeMachineEvaluationError)
-}
-
-/// Walks a generated machine and requires `send` and `successors(for:)` to agree with a
-/// hand-written transition function at every visited state, for every action.
-private struct StepWitness<Machine: GeneratedModelMachine, Plain: Equatable> {
-    let actions: [Machine.Action]
-    /// Must build new collections, so a write through a shared buffer cannot change the copy too.
-    let plain: (Machine.State) -> Plain
-    let expected: (Plain, Machine.Action) -> ExpectedStep<Plain>
-    let successors: (Machine, Machine.Action) throws -> [Machine]
-    let send: (inout Machine, Machine.Action) throws -> Void
-
-    func check(from initial: [Machine], steps: Int) throws {
-        #expect(initial.count > 1)
-        var seed: UInt64 = 0x9E37_79B9_7F4A_7C15
-        var visited = 0
-        for start in initial {
-            var walker = start
-            for _ in 0..<steps {
-                let before = plain(walker.state)
-                var enabled: [(action: Machine.Action, after: Plain)] = []
-                for action in actions {
-                    let outcome = expected(before, action)
-                    try compare(walker, action, outcome)
-                    if case .next(let after) = outcome { enabled.append((action, after)) }
-                }
-                // Every other holder is gone here, so this `send` owns the collection buffers.
-                #expect(plain(walker.state) == before)
-                visited += 1
-                guard !enabled.isEmpty else { break }
-                seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-                let choice = enabled[Int((seed >> 33) % UInt64(enabled.count))]
-                try send(&walker, choice.action)
-                #expect(plain(walker.state) == choice.after)
-            }
-        }
-        #expect(visited > initial.count)
-    }
-
-    private func compare(_ machine: Machine, _ action: Machine.Action, _ outcome: ExpectedStep<Plain>) throws {
-        let prior = machine.snapshot
-        var sent = machine
-        switch outcome {
-        case .next(let after):
-            let reported = try successors(machine, action)
-            #expect(reported.count == 1)
-            #expect(reported.first.map { plain($0.state) } == after)
-            try send(&sent, action)
-            #expect(plain(sent.state) == after)
-            #expect(reported.first?.snapshot == sent.snapshot)
-        case .disabled:
-            #expect(try successors(machine, action).isEmpty)
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try send(&sent, action) }
-            #expect(sent.snapshot == prior)
-        case .failure(let reason):
-            #expect(throws: reason) { _ = try successors(machine, action) }
-            #expect(throws: reason) { try send(&sent, action) }
-            #expect(sent.snapshot == prior)
-        }
-        // The copy that was sent must not have written through to the machine it was copied from.
-        #expect(machine.snapshot == prior)
-    }
-}
-
-/// Checked addition, as the generated machine reports it.
-private func sum(_ left: Int, _ right: Int) -> Result<Int, NativeMachineEvaluationError> {
-    let result = left.addingReportingOverflow(right)
-    return result.overflow ? .failure(.integerOverflow(.addition, operands: [left, right])) : .success(result.partialValue)
-}
-
 private struct PlainSetSteps: Equatable {
     var members: Set<Int>
     var cursor: Int
@@ -103,7 +28,7 @@ private struct PlainSetSteps: Equatable {
             guard members.contains(cursor) else { return .disabled }
             next.members.remove(cursor)
         case .insertSum:
-            switch sum(cursor, stride) {
+            switch checkedSum(cursor, stride) {
             case .success(let member): next.members.insert(member)
             case .failure(let reason): return .failure(reason)
             }
@@ -136,14 +61,14 @@ private struct PlainDictionarySteps: Equatable {
             next.flags[cursor > 2] = cursor
             next.cursor = cursor + 1
         case .markSum:
-            switch sum(cursor, stride) {
+            switch checkedSum(cursor, stride) {
             case .success(let total): next.flags[cursor > 1] = total
             case .failure(let reason): return .failure(reason)
             }
         case .toggle:
             if rows[cursor] != nil { next.rows[cursor] = cursor > 0 }
         case .probe:
-            switch sum(cursor, stride) {
+            switch checkedSum(cursor, stride) {
             case .success(let total): if rows[cursor] != nil { next.rows[cursor] = total > 3 }
             case .failure(let reason): return .failure(reason)
             }
@@ -183,7 +108,7 @@ private struct PlainPairedSteps: Equatable {
             next.members.remove(cursor)
             next.log.append(cursor)
         case .recordSum:
-            switch sum(cursor, stride) {
+            switch checkedSum(cursor, stride) {
             case .success(let member):
                 guard cursor != 0 else { return .failure(.divisionByZero) }
                 next.members.insert(member)
@@ -235,7 +160,7 @@ private struct PlainPayloadSteps: Equatable {
             if counts[key] != nil { next.counts[key] = amount }
         case .putSum(let value):
             guard (0...3).contains(value) else { return .disabled }
-            switch sum(stride, value) {
+            switch checkedSum(stride, value) {
             case .success(let member): next.members.insert(member)
             case .failure(let reason): return .failure(reason)
             }
@@ -244,26 +169,9 @@ private struct PlainPayloadSteps: Equatable {
     }
 }
 
-/// The generated commit of each action whose collection writes change the collection in place, by action name.
-private func inPlaceCommits<Model>(_ model: Model.Type) throws -> [String: String] {
-    let compilation = try syntaxSpecification(model, in: "InPlaceCollectionStepFixtures.swift")
-    let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-    var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: String(describing: model), program: program))
-    var functions: [String: String] = [:]
-    for member in try emitter.machineMembers() {
-        if let function = member.as(FunctionDeclSyntax.self) { functions[function.name.text] = function.description }
-    }
-    var commits: [String: String] = [:]
-    for action in program.behavior.actions {
-        guard case .inPlace = emitter.stepPath(for: action) else { continue }
-        if let commit = functions["_commit\(action.id.ordinal)"] {
-            commits[program.layout.actions[action.id.ordinal].declaration.name] = commit
-        }
-    }
-    return commits
-}
-
 struct InPlaceCollectionStepTests {
+    private let fixtures = "InPlaceCollectionStepFixtures.swift"
+
     @Test("a one-member set insert or remove steps like plain Swift, through send and through successors")
     func setSteps() throws {
         typealias Machine = InPlaceSetSteps.Machine
@@ -271,7 +179,7 @@ struct InPlaceCollectionStepTests {
             actions: InPlaceSetSteps.Action.allCases, plain: PlainSetSteps.init,
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
         try witness.check(from: Machine.initialMachines(), steps: 200)
-        #expect(try Set(inPlaceCommits(InPlaceSetSteps.self).keys) == ["insert", "remove", "removePresent", "insertSum"])
+        #expect(try Set(inPlaceCommits(InPlaceSetSteps.self, in: fixtures).keys) == ["insert", "remove", "removePresent", "insertSum"])
     }
 
     @Test("a key update on a dictionary without Int keys or values steps like plain Swift")
@@ -281,7 +189,7 @@ struct InPlaceCollectionStepTests {
             actions: InPlaceDictionarySteps.Action.allCases, plain: PlainDictionarySteps.init,
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
         try witness.check(from: Machine.initialMachines(), steps: 200)
-        #expect(try Set(inPlaceCommits(InPlaceDictionarySteps.self).keys) == ["mark", "markSum", "toggle", "probe"])
+        #expect(try Set(inPlaceCommits(InPlaceDictionarySteps.self, in: fixtures).keys) == ["mark", "markSum", "toggle", "probe"])
     }
 
     @Test("two collection writes in one step both change in place and step like plain Swift")
@@ -291,7 +199,7 @@ struct InPlaceCollectionStepTests {
             actions: InPlacePairedSteps.Action.allCases, plain: PlainPairedSteps.init,
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
         try witness.check(from: Machine.initialMachines(), steps: 300)
-        let commits = try inPlaceCommits(InPlacePairedSteps.self)
+        let commits = try inPlaceCommits(InPlacePairedSteps.self, in: fixtures)
         #expect(Set(commits.keys) == ["record", "retire", "recordSum"])
         let record = try #require(commits["record"])
         #expect(record.contains(".insert(") && record.contains(".index(forKey:"))
@@ -306,6 +214,6 @@ struct InPlaceCollectionStepTests {
             actions: PlainPayloadSteps.actions, plain: PlainPayloadSteps.init,
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
         try witness.check(from: Machine.initialMachines(), steps: 200)
-        #expect(try Set(inPlaceCommits(InPlacePayloadSteps.self).keys) == ["put", "take", "tally", "putSum"])
+        #expect(try Set(inPlaceCommits(InPlacePayloadSteps.self, in: fixtures).keys) == ["put", "take", "tally", "putSum"])
     }
 }

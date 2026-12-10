@@ -54,7 +54,10 @@ private enum AlgorithmSourceConstruct: Equatable {
     }
 
     // A collection update assigns the corresponding expression to the same location.
-    static let collectionUpdateExpressions = ["append": "appending", "insert": "inserting", "remove": "removing", "formUnion": "union"]
+    static let collectionUpdateExpressions = [
+        "append": "appending", "insert": "inserting", "remove": "removing", "formUnion": "union",
+        "updateValue": "updatingValue", "removeValue": "removingValue"
+    ]
 
     init?(_ expression: ExprSyntax) {
         if let reference = Self.reference(in: expression) {
@@ -1612,11 +1615,19 @@ extension ParserSession {
             let targetSyntax: ExprSyntax?
             let valueSyntax: ExprSyntax?
             if let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
-                guard call.arguments.count == 1, call.arguments.first?.label == nil,
-                      call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
+                guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
+                let update = AlgorithmSourceConstruct.collectionUpdateExpressions[member.declName.baseName.sourceIdentifierName]
+                if let update, ["updatingValue", "removingValue"].contains(update) {
+                    guard let receiver = member.base, let target = algorithmTarget(receiver, scope: scope),
+                          let value = decodeDictionaryKeyChange(update, base: target.expression, arguments: call.arguments,
+                            type: typedFacadeValueType(receiver, scope: scope), scope: scope)
+                    else { return nil }
+                    return .set(target: target, value: value)
+                }
+                guard call.arguments.count == 1, call.arguments.first?.label == nil else { return nil }
                 targetSyntax = member.base
                 valueSyntax = call.arguments.first?.expression
-                if let name = AlgorithmSourceConstruct.collectionUpdateExpressions[member.declName.baseName.sourceIdentifierName] {
+                if let name = update {
                     guard let receiver = member.base, let target = algorithmTarget(receiver, scope: scope),
                           let valueSyntax, let value = decodeCollectionUpdate(name, base: target.expression,
                             operand: valueSyntax, type: typedFacadeValueType(receiver, scope: scope), scope: scope)

@@ -1508,6 +1508,34 @@ extension AssignmentTarget where Value: FormalSetValue {
     }
 }
 
+extension AssignmentTarget where Value: FormalDictionaryValue {
+    /// Maps `key` to `value`, adding the key if it is absent.
+    public func updateValue(
+        _ value: some TypedExpression<Value.Value>, forKey key: some TypedExpression<Value.Key>
+    ) -> StepStatement {
+        set(updatingValue(value, forKey: key))
+    }
+
+    /// Removes `key`. An absent key leaves the dictionary unchanged.
+    public func removeValue(forKey key: some TypedExpression<Value.Key>) -> StepStatement {
+        set(removingValue(forKey: key))
+    }
+
+    public func updateValue(_ value: Value.Value, forKey key: some TypedExpression<Value.Key>) -> StepStatement {
+        set(updatingValue(value, forKey: key))
+    }
+
+    public func updateValue(_ value: some TypedExpression<Value.Value>, forKey key: Value.Key) -> StepStatement {
+        set(updatingValue(value, forKey: key))
+    }
+
+    public func updateValue(_ value: Value.Value, forKey key: Value.Key) -> StepStatement {
+        set(updatingValue(value, forKey: key))
+    }
+
+    public func removeValue(forKey key: Value.Key) -> StepStatement { set(removingValue(forKey: key)) }
+}
+
 extension AssignmentTarget where Value: _GeneratedRecordValue {
     public subscript<Field: TLAValueType>(dynamicMember keyPath: KeyPath<Value, Field>) -> AlgorithmLValue<Field> {
         let base = algorithmLValue

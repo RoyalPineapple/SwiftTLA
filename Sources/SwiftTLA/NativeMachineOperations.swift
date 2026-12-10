@@ -807,6 +807,35 @@ public enum _NativeMachineOperations: Sendable {
         return updated
     }
 
+    /// Whether `key` is in the function's domain.
+    @inlinable
+    public static func functionDomain<Function: _NativeFunctionStorage & Sendable>(
+        _ function: Function, contains key: Function.Key
+    ) -> Bool {
+        function[key] != nil
+    }
+
+    /// The function that maps `key` to `value`, whether or not `key` was in its domain.
+    @inlinable
+    public static func functionInserting<Function: _NativeFunctionStorage & Sendable>(
+        _ function: Function, key: Function.Key, value: Function.Value
+    ) -> Function {
+        var updated = function
+        updated.updateValue(value, forKey: key)
+        return updated
+    }
+
+    /// The function without `key` in its domain. An absent key leaves it unchanged.
+    @inlinable
+    public static func functionRemoving<Function: _NativeFunctionStorage & Sendable>(
+        _ function: Function, key: Function.Key
+    ) -> Function {
+        guard function[key] != nil else { return function }
+        var updated = function
+        updated[key] = nil
+        return updated
+    }
+
     @inlinable
     public static func functionUpdatedIfChanged<Key: Hashable & Sendable, Value: Equatable & Sendable>(
         _ function: [Key: Value], at key: Key, to value: Value
