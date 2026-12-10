@@ -137,27 +137,27 @@ private final class ProgramResolver {
         return program
     }
 
-    /// A function keeps its author's name only when the rename cannot change or break the module:
-    /// it is the single instance of a definition owned by this module, and it takes no capture or callback,
+    /// A function can carry its author's name only when the rename cannot change or break the module:
+    /// it is an instance of a definition owned by this module, and it takes no capture or callback,
     /// so its parameters are the author's. In a model with a PlusCal algorithm the name must also stay clear
     /// of the names the PlusCal translator declares. Every other function keeps its generated name.
+    /// Several instances of one definition share the entry; the export decides whether one definition
+    /// can stand for all of them (`CompiledProgram.exportedFunctions`).
     func authoredFunctionNames() -> [ResolvedFunctionID: String] {
         let translated = plusCalTranslationNames()
-        var instances: [OperatorID: Int] = [:]
-        for key in functionIDs.keys { instances[key.operation.declarationID, default: 0] += 1 }
         var names: [ResolvedFunctionID: String] = [:]
-        var owners: [String: Int] = [:]
+        var owners: [String: Set<OperatorID>] = [:]
         for (key, id) in functionIDs {
             guard case .reference(let operation, _) = key.operation,
-                  key.captures.isEmpty, key.callbacks.isEmpty, instances[operation] == 1,
+                  key.captures.isEmpty, key.callbacks.isEmpty,
                   let name = authoredNames[operation],
                   // Generated declarations and locals of the export start with an underscore.
                   isTLADeclarationName(name), !name.hasPrefix("_"),
                   translated.map({ $0.allows(name) }) ?? true else { continue }
             names[id] = name
-            owners[name, default: 0] += 1
+            owners[name, default: []].insert(operation)
         }
-        return names.filter { owners[$0.value] == 1 }
+        return names.filter { owners[$0.value]?.count == 1 }
     }
 
     /// The names that the PlusCal translator declares beside the model's definitions. The compiler does not

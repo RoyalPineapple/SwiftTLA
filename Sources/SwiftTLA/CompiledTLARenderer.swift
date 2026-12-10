@@ -501,6 +501,9 @@ struct CompiledTLARenderer {
     var configuredInt64: ConfiguredInt64?
     /// Names the author gave to resolved functions. The owner reserves them against generated names.
     var functionNames: [ResolvedFunctionID: String] = [:]
+    /// Functions whose definition is not written: an instance of the same definition with the same text
+    /// carries the shared name.
+    var functionsWithoutDefinition: Set<ResolvedFunctionID> = []
     /// Functions whose definition reads the state variables by name. Every other function takes the state
     /// it reads as extra parameters, so that a call can be written against substituted state names.
     var functionsReadingStateByName: Set<ResolvedFunctionID> = []
@@ -615,23 +618,29 @@ struct CompiledTLARenderer {
     }
 
     func resolvedFunctionDefinitions() throws -> [String] {
-        guard !functions.isEmpty else { return [] }
-        let signatures = try functions.enumerated().map { index, function in
-            let name = try resolvedFunctionName(.init(ordinal: index))
-            let captures = try functionStateParameters(.init(ordinal: index))
-            let slots = Array(repeating: "_", count: function.parameters.count + captures.count).joined(separator: ", ")
+        let written = functions.indices.map(ResolvedFunctionID.init(ordinal:))
+            .filter { !functionsWithoutDefinition.contains($0) }
+        guard !written.isEmpty else { return [] }
+        let signatures = try written.map { id in
+            let name = try resolvedFunctionName(id)
+            let captures = try functionStateParameters(id)
+            let slots = Array(repeating: "_", count: functions[id.ordinal].parameters.count + captures.count)
+                .joined(separator: ", ")
             return name + (slots.isEmpty ? "" : "(\(slots))")
         }
-        return try ["RECURSIVE " + signatures.joined(separator: ", ")] + functions.enumerated().map { index, function in
-            let name = try resolvedFunctionName(.init(ordinal: index))
-            let captures = try functionStateParameters(.init(ordinal: index))
-            let names = try captures.map { try stateCaptureName($0) }
-            let substitutions = Dictionary(uniqueKeysWithValues: zip(captures, names))
-            let parameters = try (function.parameters.map { try binderName($0.binder) } + names).joined(separator: ", ")
-            let body = try state(function.body, stateNames: substitutions)
-            let value = try function.domainGuard.map { "CASE \(try state($0, stateNames: substitutions)) -> (\(body))" } ?? body
-            return name + (parameters.isEmpty ? "" : "(\(parameters))") + " == " + value
-        }
+        return try ["RECURSIVE " + signatures.joined(separator: ", ")] + written.map(resolvedFunctionDefinition)
+    }
+
+    func resolvedFunctionDefinition(_ id: ResolvedFunctionID) throws -> String {
+        let name = try resolvedFunctionName(id)
+        let function = functions[id.ordinal]
+        let captures = try functionStateParameters(id)
+        let names = try captures.map { try stateCaptureName($0) }
+        let substitutions = Dictionary(uniqueKeysWithValues: zip(captures, names))
+        let parameters = try (function.parameters.map { try binderName($0.binder) } + names).joined(separator: ", ")
+        let body = try state(function.body, stateNames: substitutions)
+        let value = try function.domainGuard.map { "CASE \(try state($0, stateNames: substitutions)) -> (\(body))" } ?? body
+        return name + (parameters.isEmpty ? "" : "(\(parameters))") + " == " + value
     }
 
     /// The state variables that a call passes to the function after its own arguments.
