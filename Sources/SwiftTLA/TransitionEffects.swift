@@ -239,6 +239,14 @@ public final class TransitionEffectSession<Machine: Sendable, Action: Sendable, 
         try advance(.finish)
     }
 
+    /// Ends the session. Every later send throws `CancellationError` and changes nothing, also a
+    /// send through the closure a receiver got. `machine` stays readable.
+    /// A send that is in flight still delivers the rest of its requests.
+    public func close() {
+        receiver = nil
+        replies.finish()
+    }
+
     /// Sends one step to the control machine. `connect` cannot throw, so the first step makes it.
     private func advance(_ step: EffectDelivery.Action) throws {
         if control == nil {

@@ -88,6 +88,9 @@ actor DeliveryWorker {
     var machine: EnumEffectDelivery.Machine? { session?.machine }
     var count: Int { counter?.machine ?? -1 }
 
+    /// Ends the generated machine's session and keeps it, so that its machine stays readable.
+    func close() { session?.close() }
+
     func release() {
         session = nil
         counter = nil
