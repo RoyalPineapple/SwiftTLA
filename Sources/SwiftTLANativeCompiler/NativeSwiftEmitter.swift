@@ -1470,6 +1470,13 @@ struct NativeSwiftEmitter {
             }())
             """
         }
+        // `key \in DOMAIN f` asks the dictionary; it does not build the set of keys.
+        let domain = node.children[1]
+        if domain.operation == .domain, let function = domain.children.first,
+           case .dictionary(let key, _) = function.resultType, node.children[0].resultType == key {
+            let source = try expression(function, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            return "SwiftTLA._NativeMachineOperations.functionDomain(\(source), contains: \(try emit(0)))"
+        }
         return "(\(try emit(1)).contains(\(try emit(0))))"
     }
 
@@ -2044,6 +2051,17 @@ struct NativeSwiftEmitter {
             try expression(node.children[index], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         }
         guard case .dictionary(let input, let result) = node.resultType else { throw unsupported("function literal") }
+        if let change = node.dictionaryKeyChange {
+            func emit(_ operand: CompiledExpression) throws -> String {
+                try expression(operand, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            }
+            // The literal evaluates its domain first, the function and then the key, and the new value after them.
+            let operands = "\(try emit(change.function)), key: \(try emit(change.key))"
+            guard let value = change.value else {
+                return "SwiftTLA._NativeMachineOperations.functionRemoving(\(operands))"
+            }
+            return "SwiftTLA._NativeMachineOperations.functionInserting(\(operands), value: \(try emit(value)))"
+        }
         let domain = node.children[0]
         if domain.operation == .setLiteral, expressionValues[domain] == nil,
            domain.children.count == 1, let key = domain.children.first, key.resultType == input {
