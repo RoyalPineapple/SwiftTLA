@@ -158,6 +158,17 @@ jobs:
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
 
+      # The dependencies (swift-syntax is a large part of the build) change only with Package.resolved, so
+      # their build products are kept between runs.
+      - name: Restore dependency build products
+        if: matrix.suite == 'ordinary'
+        uses: actions/cache@v4
+        with:
+          path: .build
+          # One saved copy per dependency set. A checkout gives every source file of this package a new
+          # modification time, so SwiftPM rebuilds this package's targets and reuses only the dependencies.
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-${{ hashFiles('Package.resolved', '.github/workflows/ci.yml') }}
+
       - name: Run complete Swift test suite
         timeout-minutes: ${{ matrix.suite == 'scenarios' && 340 || 115 }}
         run: |
@@ -200,7 +211,7 @@ jobs:
               launch=(bash scripts/run-with-swift-resource-monitor.sh "${launch[@]}" -Xswiftc -gline-tables-only)
             fi
           fi
-          "${launch[@]}" --configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 3 || 1 }}" --no-parallel "${selection[@]}" \
+          "${launch[@]}" --configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 4 || 1 }}" --no-parallel "${selection[@]}" \
             2>&1 | tee .build/test-diagnostics/swift-test.log
           # A filter or skip list that matches nothing must not pass.
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' .build/test-diagnostics/swift-test.log
