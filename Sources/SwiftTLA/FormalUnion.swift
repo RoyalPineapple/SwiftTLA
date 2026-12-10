@@ -39,8 +39,29 @@ public enum OneOf<First: TLAValueType, Second: TLAValueType>: TLAValueType, Send
     }
 }
 
-extension OneOf: Equatable where First: Equatable, Second: Equatable {}
-extension OneOf: Hashable where First: Hashable, Second: Hashable {}
+// Written out rather than synthesized so a client module can specialise them: the same case and
+// equal payloads are equal, and the hash feeds the case, then the payload.
+extension OneOf: Equatable where First: Equatable, Second: Equatable {
+    @inlinable public static func == (lhs: Self, rhs: Self) -> Bool {
+        switch (lhs, rhs) {
+        case (.first(let left), .first(let right)): left == right
+        case (.second(let left), .second(let right)): left == right
+        default: false
+        }
+    }
+}
+extension OneOf: Hashable where First: Hashable, Second: Hashable {
+    @inlinable public func hash(into hasher: inout Hasher) {
+        switch self {
+        case .first(let payload):
+            hasher.combine(0 as UInt8)
+            hasher.combine(payload)
+        case .second(let payload):
+            hasher.combine(1 as UInt8)
+            hasher.combine(payload)
+        }
+    }
+}
 extension OneOf: FormalRecordValue where First: FormalRecordValue, Second: FormalRecordValue {}
 
 extension OneOf {
