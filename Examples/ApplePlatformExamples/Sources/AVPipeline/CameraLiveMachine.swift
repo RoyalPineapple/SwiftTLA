@@ -1,0 +1,9 @@
+import SwiftTLA
+
+extension CameraWorkflow.Machine {
+    /// The machine the camera app runs. The app counts recording attempts and roll items for as long as it is
+    /// open, so neither has a practical limit. `LiveConfigurationSessionTests` runs a session on this machine.
+    public static func live() throws -> CameraWorkflow.Machine {
+        try makeMachine(configuration: .init(attemptLimit: .max, mediaLimit: .max))
+    }
+}
