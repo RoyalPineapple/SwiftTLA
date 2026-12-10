@@ -213,6 +213,25 @@ writer's attempt ID. The machine selects whether to discard or keep the clip.
 The file URL stays in the camera adapter. The Bluetooth example uses the same
 pattern with an enum receiver. [Apple example apps](../Examples/ApplePlatformExamples/README.md)
 
+### A session stays on its actor
+
+`connect` makes a session on the actor that calls it. Steps run there, and
+requests are delivered there. The session is not `Sendable`: it cannot move to
+another actor, and code with no actor cannot connect one.
+
+To continue on another actor, hand over the machine, not the session:
+
+1. Read `session.machine` on the old actor. It is a `Sendable` value.
+2. On the new actor, call `machine.connect { send in ... }` with a receiver made
+   for that actor. A receiver belongs to one session; do not share it.
+3. Release the old session, or stop sending to it. It keeps its own machine and
+   does not see the steps of the new session.
+
+Hand over at a quiet moment: when no request waits for a reply. A late reply is
+addressed to the old session. If the old session is released, the reply closure
+throws `CancellationError`. If it is alive, the reply changes the old machine,
+and the new session does not see it.
+
 ## Actor
 
 `Actor` owns one generated machine. Actor isolation serializes `send(_:)`,

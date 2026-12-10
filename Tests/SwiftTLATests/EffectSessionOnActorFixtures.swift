@@ -24,10 +24,12 @@ actor DeliveryWorker {
     private(set) var records: [DeliveryRecord] = []
     private(set) var steps = 0
 
-    /// Connects the generated machine of `EnumEffectDelivery`. Returns the closure its receiver was given.
-    func connectGeneratedMachine() throws -> Respond {
+    /// Connects a machine of `EnumEffectDelivery`: a new one, or one that another session committed.
+    /// Returns the closure its receiver was given.
+    @discardableResult
+    func connectGeneratedMachine(continuing machine: EnumEffectDelivery.Machine? = nil) throws -> Respond {
         var respond: Respond?
-        session = try EnumEffectDelivery.Machine.makeMachine().connect { send in
+        session = try (machine ?? EnumEffectDelivery.Machine.makeMachine()).connect { send in
             respond = send
             return { command in self.record(command) }
         }
@@ -82,6 +84,8 @@ actor DeliveryWorker {
     }
 
     var stage: Int { session?.machine.state.stage ?? -1 }
+    /// The committed machine, a Sendable value. The session itself cannot leave this actor.
+    var machine: EnumEffectDelivery.Machine? { session?.machine }
     var count: Int { counter?.machine ?? -1 }
 
     func release() {
