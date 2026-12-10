@@ -174,10 +174,10 @@
     "construct": "dictionary key removal committed in place",
     "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+CollectionCommit.swift",
     "find": "mutations.append(\"\\(buffer).removeValue(forKey: \\(element))\")",
-    "replace": "mutations.append(\"_ = \\(buffer).index(forKey: \\(element))\")",
+    "replace": "mutations.append(\"if \\(buffer)[\\(element)] == nil { \\(buffer).removeValue(forKey: \\(element)) }\")",
     "expect_layer": "tests",
     "expect_test": "DictionaryKeyInsertionAndRemovalTests",
-    "why": "send looks the key up in place and removes nothing, so it disagrees with successors."
+    "why": "send removes a key in place only when it is absent, so it removes nothing and disagrees with successors."
   },
   {
     "id": "dictionary-removal-keeps-the-whole-domain",
