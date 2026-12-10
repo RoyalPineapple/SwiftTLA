@@ -275,7 +275,7 @@ struct NativeSwiftEmitter {
         guard model.authoredHeader?.state != nil,
               case .dictionary(let key, let value) = program.variableTypes[id] else { return false }
         let storage = program.layout.variables[id.ordinal].authoredCollectionStorage
-        if storage == .formalDictionary { return true }
+        if storage == .formalDictionary { return !isFormalSourceType(.dictionary(key, value)) }
         guard storage != nil, storage != .swiftNativeDictionary else { return false }
         if nativeDictionaryIdentities(for: .dictionary(key, value)) != nil { return true }
         // Scalar strings and structured collection members can use distinct native storage.
@@ -287,6 +287,37 @@ struct NativeSwiftEmitter {
             }
         }
         return requiresBridge(key) || requiresBridge(value)
+    }
+
+    /// `swiftType(type)` is the author's own Swift type for a value the author stores as `type`,
+    /// and no value of it can carry a source issue: every identity in it is equality of formal values.
+    /// Authored `FormalDictionary` storage of such a type needs no projection in either direction.
+    ///
+    /// The author's spelling is a `FormalCollectionElement`, so an element that resolves to a set or a
+    /// dictionary is a `FormalSet` or a `FormalDictionary`, a union is a `OneOf`, and a string is a `FormalString`.
+    /// - An enum's identity is its case. Distinct declared formal values make it the formal value.
+    /// - A source record and a `OneOf` compare formal values; their components follow the same rule.
+    /// - `Int`, `Bool` and `FormalString` compare their formal values.
+    /// - A set or dictionary is native storage here only when each identity it uses is a typealias of the source type.
+    func isFormalSourceType(_ type: CompiledValueType) -> Bool {
+        switch type {
+        case .int, .bool, .string: return true
+        case .named(let name):
+            guard model.sourceSetIdentities.contains(name), let cases = program.enums.cases[name] else { return false }
+            return Set(cases.map(\.value)).count == cases.count
+        case .nominalRecord(let name, let fields):
+            return typeDeclarations.names[type] == nil && model.sourceSetIdentities.contains(name)
+                && model.authoredSwiftStringFields[type] == nil && model.authoredSwiftSetFields[type] == nil
+                && fields.allSatisfy { isFormalSourceType($0.type) }
+        case .oneOf(let first, let second):
+            return typeDeclarations.names[type] == nil && isFormalSourceType(first) && isFormalSourceType(second)
+        case .set(let element):
+            return nativeSetIdentity(for: type) != nil && identityIsSourceType(element) && isFormalSourceType(element)
+        case .dictionary(let key, let value):
+            return nativeDictionaryIdentities(for: type) != nil && identityIsSourceType(key) && identityIsSourceType(value)
+                && isFormalSourceType(key) && isFormalSourceType(value)
+        default: return false
+        }
     }
 
     func authoredStateValue(_ id: VariableID, from value: String) -> String {

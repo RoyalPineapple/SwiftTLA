@@ -1,16 +1,11 @@
-import Foundation
 import Testing
-import SwiftParser
-import SwiftSyntax
 import SwiftTLA
-@testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
 
-/// An authored `FormalDictionary` variable is projected to the dictionary generated code computes with.
+/// An authored `FormalDictionary` variable whose storage differs from native storage is projected to the dictionary generated code computes with.
 /// One evaluation of one snapshot projects it at most once, however often the evaluation reads it.
 @Suite("State projection per evaluation")
 struct StateProjectionPerEvaluationTests {
-    private static let nativeValues = "SwiftTLA._NativeDictionary<_SetIdentity0, _SetIdentity1>"
+    private static let nativeValues = "[SwiftTLA.TLAValue.IntegerLiteralType: SwiftTLA.TLAValue.IntegerLiteralType]"
 
     /// The hand-written lazy local that holds `values` projected from `snapshot`.
     private static func projection(named name: String, of snapshot: String) -> String {
@@ -26,20 +21,7 @@ struct StateProjectionPerEvaluationTests {
     }
 
     private func generatedFunctions() throws -> [String: String] {
-        let fixture = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("StateProjectionPerEvaluationFixtures.swift")
-        let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(source.statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
-        }.first { $0.name.text == "ProjectedStatePerEvaluationModel" })
-        var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
-        var functions: [String: String] = [:]
-        for member in try emitter.machineMembers() {
-            guard let function = member.as(FunctionDeclSyntax.self) else { continue }
-            functions[function.name.text, default: ""] += function.description
-        }
-        return functions
+        try generatedMemberSources(of: "ProjectedStatePerEvaluationModel", in: "StateProjectionPerEvaluationFixtures.swift")
     }
 
     private func occurrences(of text: String, in source: String) -> Int {
@@ -77,7 +59,7 @@ struct StateProjectionPerEvaluationTests {
     private typealias Model = ProjectedStatePerEvaluationModel
 
     private func values(_ first: Int, _ second: Int, rounds: Int) -> Model.State {
-        Model.State(values: [.first: first, .second: second], rounds: rounds)
+        Model.State(values: [1: first, 2: second], rounds: rounds)
     }
 
     @Test("Successors, invariant verdicts and action constraint verdicts follow the specification")
