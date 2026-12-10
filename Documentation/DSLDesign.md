@@ -382,6 +382,27 @@ For writable sets, use `marked.insert(node)` to add a member,
 `frontier.remove(node)` to remove one, and `frontier.formUnion(successors)`
 to add a set of members in one assignment.
 
+For a writable dictionary, `seen.updateValue(depth, forKey: node)` maps the key
+to the value. It adds the key if it is absent and replaces the value if it is
+present. `seen.removeValue(forKey: node)` removes the key; if the key is absent,
+the dictionary does not change. `seen[node].set(depth)` is different: it
+replaces the value of a key that is present and never adds one. Test presence
+with `seen.keys.contains(node)`. The names are those of Swift's `Dictionary`.
+A subscript assignment `seen[node] = depth` cannot be a step in the builder.
+
+Each statement assigns an expression that also stands alone:
+`seen.updatingValue(depth, forKey: node)` and `seen.removingValue(forKey: node)`.
+Both lower to a function literal, so the export needs no extra module:
+
+```tla
+[entry \in (DOMAIN seen \cup {node}) |-> IF entry = node THEN depth ELSE seen[entry]]
+[entry \in (DOMAIN seen \ {node}) |-> seen[entry]]
+```
+
+The exported bound name is longer than `entry`. When a step changes one key of
+a state dictionary that uses Swift's `Dictionary`, the generated machine's
+`send` changes that dictionary in place.
+
 A finite string-backed enum expression exposes its Swift `rawValue`. For example,
 a model value `d1` has the raw string `"d1"`. Comparing the enum cases directly
 keeps their formal identities. In a validation binding, the parameter type
