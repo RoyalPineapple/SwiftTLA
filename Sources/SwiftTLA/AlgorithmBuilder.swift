@@ -1482,6 +1482,19 @@ extension AssignmentTarget {
 }
 
 extension AssignmentTarget where Value: FormalSequenceValue {
+    /// The element at a one-based index, as a location a step can write.
+    ///
+    /// A write to an index outside `1...count` fails the same way a read does. It never leaves the sequence unchanged.
+    public subscript(_ index: some TypedExpression<Int>) -> AlgorithmLValue<Value.Element> {
+        let base = algorithmLValue
+        return AlgorithmLValue(model: .element(base: base.model, index: index.stateExpr), sourceIssue: base.sourceIssue)
+    }
+
+    /// Exchanges the elements at two one-based indices in one step. Both indices must be in `1...count`.
+    public func swapAt(_ first: some TypedExpression<Int>, _ second: some TypedExpression<Int>) -> StepStatement {
+        set(Expr<Value>(.tupleSwapping(stateExpr, first.stateExpr, second.stateExpr)))
+    }
+
     public func append(_ element: some TypedExpression<Value.Element>) -> StepStatement {
         set(appending(element))
     }

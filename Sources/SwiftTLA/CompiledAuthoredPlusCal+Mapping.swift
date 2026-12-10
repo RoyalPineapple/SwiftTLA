@@ -29,6 +29,7 @@ extension CompiledAuthoredPlusCalAlgorithmPlan {
             switch value {
             case .root: return value
             case .function(let base, let key): return .function(base: try target(base), key: try transform(key))
+            case .element(let base, let index): return .element(base: try target(base), index: try transform(index))
             case .field(let base, let name): return .field(try target(base), name)
             }
         }

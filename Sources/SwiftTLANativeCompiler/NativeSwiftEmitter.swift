@@ -1061,6 +1061,7 @@ struct NativeSwiftEmitter {
              .powerSet, .sequenceSet, .unionAll, .functionSet, .randomSubset, .randomElement, .setSum:
             return try collectionExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .foldFunction, .sequenceSelect, .tupleDynamicAccess, .tupleRemoving, .tuplePrefix,
+             .tupleReplacing, .tupleSwapping,
              .tupleLength, .tupleHead, .tupleTail, .tupleConcatenate:
             return try sequenceExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .domain:
@@ -1959,6 +1960,20 @@ struct NativeSwiftEmitter {
                 let _sequenceValue = \(try emit(0))
                 let _sequenceIndex = \(try emit(1))
                 return try SwiftTLA._NativeMachineOperations.sequenceRemoving(\(elements), at: _sequenceIndex)
+            }())
+            """
+        case .tupleReplacing, .tupleSwapping:
+            let source = childType(0)
+            let elements = try nativeSequenceElements("_sequenceValue", source: source)
+            let update = expression == .tupleReplacing
+                ? "sequenceReplacing(\(elements), at: _firstOperand, with: _secondOperand)"
+                : "sequenceSwapping(\(elements), at: _firstOperand, and: _secondOperand)"
+            return """
+            (try { () throws -> \(try swiftType(node.resultType)) in
+                let _sequenceValue = \(try emit(0))
+                let _firstOperand = \(try emit(1))
+                let _secondOperand = \(try emit(2))
+                return try SwiftTLA._NativeMachineOperations.\(update)
             }())
             """
         case .tuplePrefix:

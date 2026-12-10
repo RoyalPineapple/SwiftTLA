@@ -201,6 +201,7 @@ private enum ExpressionCheckTask {
     case refineBodySequence(binder: BinderID, source: Int, item: CompiledValueType, result: CompiledValueType, expected: CompiledValueType)
     case domainArgument(isFunction: Bool, expected: CompiledValueType)
     case sequenceValue(CompiledExpression, expected: CompiledValueType)
+    case sequenceReplacement(CompiledExpression)
     case finishSequenceConstruction(expected: CompiledValueType)
     case membership(expected: CompiledValueType)
     case finishMembership(expected: CompiledValueType)
@@ -1139,6 +1140,8 @@ package struct CompiledTypeChecker: Sendable {
             return try checkWorklist(startingWith: .boundValue(id, check, expected: expected))
         case .sequenceSelect, .foldFunction, .setSum, .enabledAction, .randomSubset, .randomElement, .nextState, .stutteringStep, .setCheckingRegister, .printT, .printReturning, .in, .caseExpr, .letValue, .letIn, .and, .or, .not, .ifThenElse, .functionLiteral, .recordLiteral, .tupleLiteral, .assertView, .except, .recordAccess, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleHead, .tupleTail, .tupleRemoving, .tuplePrefix, .setMap, .setFilter, .choose, .forAll, .exists, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .integerRange, .equal, .notEqual, .subset, .union, .intersection, .setDifference, .setLiteral, .cardinality, .powerSet, .sequenceSet, .unionAll, .sequenceFromSet, .functionSet, .tupleAppend, .tupleConcatenate, .operatorApplication, .functionApply, .domain, .sequenceFromFunction:
             return try checkWorklist(startingWith: .check(expression, expected: expected))
+        case .tupleReplacing, .tupleSwapping:
+            return try checkWorklist(startingWith: .check(expression, expected: expected))
         default: break
         }
         do {
@@ -1385,6 +1388,25 @@ package struct CompiledTypeChecker: Sendable {
                         let hint = if case .array(let element) = expected { element } else { CompiledValueType.unknown }
                         pending.append(contentsOf: [
                             .finishSequenceOperation(expected: expected), .discard, .retainOperand(1), .check(index, expected: .int),
+                            .discard, .retainOperand(0), .sequenceContext(element: hint, source: source), .check(source, expected: .unknown)
+                        ])
+                    case .tupleReplacing, .tupleSwapping:
+                        let source = expression.children[0]
+                        let index = expression.children[1]
+                        let last = expression.children[2]
+
+                        ancestors.append(expression)
+                        operandFrames.append([:])
+                        let hint = if case .array(let element) = expected { element } else { CompiledValueType.unknown }
+                        pending.append(.finishSequenceOperation(expected: expected))
+                        // A replacement has the element type of the checked sequence. A second swap index is an integer.
+                        if case .tupleReplacing = expression.operation {
+                            pending.append(.sequenceReplacement(last))
+                        } else {
+                            pending.append(contentsOf: [.discard, .retainOperand(2), .check(last, expected: .int)])
+                        }
+                        pending.append(contentsOf: [
+                            .discard, .retainOperand(1), .check(index, expected: .int),
                             .discard, .retainOperand(0), .sequenceContext(element: hint, source: source), .check(source, expected: .unknown)
                         ])
                     case .tupleLength, .tupleHead, .tupleTail:
@@ -2381,7 +2403,8 @@ package struct CompiledTypeChecker: Sendable {
                     switch expression.operation {
                     case .tupleLength: result = .int
                     case .tupleHead, .tupleDynamicAccess: result = try sequenceElementType(source.resultType)
-                    case .tupleTail, .tupleRemoving, .tuplePrefix: result = try .array(sequenceElementType(source.resultType))
+                    case .tupleTail, .tupleRemoving, .tuplePrefix, .tupleReplacing, .tupleSwapping:
+                        result = try .array(sequenceElementType(source.resultType))
                     default: throw CompiledValueType.diagnostic("sequence", "unexpected sequence operation")
                     }
                     let operandContexts = operands.sorted { $0.key < $1.key }.map { $0.value.resultType }
@@ -2614,6 +2637,12 @@ package struct CompiledTypeChecker: Sendable {
                     if source.resultType != type {
                         pending.append(contentsOf: [.discard, .retainOperand(index), .check(expression.children[index], expected: type)])
                     }
+                case .sequenceReplacement(let value):
+                    guard let source = operandFrames.last?[0] else {
+                        throw CompiledValueType.diagnostic("sequence", "missing checked sequence for a replacement")
+                    }
+                    pending.append(contentsOf: [.discard, .retainOperand(2),
+                        .check(value, expected: try sequenceElementType(source.resultType))])
                 case .sequenceValue(let value, let expected):
                     guard let source = results.last, let expression = ancestors.last else {
                         throw CompiledValueType.diagnostic("sequence", "missing checked construction source")
