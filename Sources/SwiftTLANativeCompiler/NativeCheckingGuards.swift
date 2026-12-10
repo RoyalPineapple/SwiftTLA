@@ -70,7 +70,7 @@ final class NativeCheckingGuards {
             return item.item.as(VariableDeclSyntax.self)?.bindings.first?.pattern
                 .as(IdentifierPatternSyntax.self)?.identifier.text.hasPrefix(nativeStateProjectionPrefix) == true
         }.count
-        result.statements = CodeBlockItemListSyntax(statements.prefix(projections) + helpers + statements.dropFirst(projections))
+        result.statements = CodeBlockItemListSyntax(Array(statements.prefix(projections)) + helpers + Array(statements.dropFirst(projections)))
         method.body = result
         return DeclSyntax(method)
     }
