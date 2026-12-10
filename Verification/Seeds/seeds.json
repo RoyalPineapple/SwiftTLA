@@ -240,5 +240,25 @@
     "expect_layer": "tests",
     "expect_test": "ArraySortingAlgorithmTests",
     "why": "The exported TLA+ states no failure for a write to an index outside the array. TLC leaves the array unchanged there while the generated machine fails."
+  },
+  {
+    "id": "effect-session-delivers-before-commit",
+    "construct": "effect session: commit before delivery",
+    "file": "Sources/SwiftTLA/TransitionEffects.swift",
+    "find": "        try advance(.commit)\n        machine = candidate\n        for request in requests {\n            try advance(.deliver)\n            request(receiver)\n        }\n",
+    "replace": "        for request in requests {\n            try advance(.deliver)\n            request(receiver)\n        }\n        try advance(.commit)\n        machine = candidate\n",
+    "expect_layer": "tests",
+    "expect_test": "EffectDeliveryOrderTests",
+    "why": "The session hands a step's requests to the receiver before it commits the step. The control machine refuses a delivery before the commit."
+  },
+  {
+    "id": "effect-session-continues-after-failed-step",
+    "construct": "effect session: a failed step ends the send",
+    "file": "Sources/SwiftTLA/TransitionEffects.swift",
+    "find": "            try advance(.rejectStep)\n            throw error\n",
+    "replace": "            try advance(.rejectStep)\n            requests = []\n",
+    "expect_layer": "tests",
+    "expect_test": "EffectDeliveryOrderTests",
+    "why": "The session goes on to commit and deliver after its step failed. The control machine refuses every step of a send that was rejected."
   }
 ]
