@@ -244,6 +244,60 @@ private struct PlainPayloadSteps: Equatable {
     }
 }
 
+private struct PlainArraySteps: Equatable {
+    var row: [Int]
+    var cursor: Int
+    var partner: Int
+    var stride: Int
+
+    init(_ state: InPlaceArraySteps.State) {
+        row = state.row.map { $0 }
+        cursor = state.cursor
+        partner = state.partner
+        stride = state.stride
+    }
+
+    /// The zero-based position of a one-based model index, or the failure a read of that index gives.
+    private func position(_ index: Int) -> Result<Int, NativeMachineEvaluationError> {
+        (1...row.count).contains(index) ? .success(index - 1) : .failure(.indexOutOfBounds(index: index, count: row.count))
+    }
+
+    func applying(_ action: InPlaceArraySteps.Action) -> ExpectedStep<Self> {
+        var next = self
+        do {
+            switch action {
+            case .replace:
+                next.row[try position(cursor).get()] = cursor * 10
+            case .replaceSum:
+                // The new value is evaluated before the index is checked.
+                let value = try sum(cursor, stride).get()
+                next.row[try position(cursor).get()] = value
+            case .copyNext:
+                let value = row[try position(cursor + 1).get()]
+                next.row[try position(cursor).get()] = value
+            case .swap:
+                let first = try position(cursor).get()
+                next.row.swapAt(first, try position(partner).get())
+            case .swapSum:
+                let second = try sum(cursor, stride).get()
+                let first = try position(partner).get()
+                next.row.swapAt(first, try position(second).get())
+            case .advance:
+                guard cursor < 4 else { return .disabled }
+                next.cursor = cursor + 1
+            case .rewind:
+                guard cursor > 0 else { return .disabled }
+                next.cursor = cursor - 1
+            case .follow:
+                next.partner = cursor
+            }
+        } catch {
+            return .failure(error)
+        }
+        return .next(next)
+    }
+}
+
 /// The generated commit of each action whose collection writes change the collection in place, by action name.
 private func inPlaceCommits<Model>(_ model: Model.Type) throws -> [String: String] {
     let compilation = try syntaxSpecification(model, in: "InPlaceCollectionStepFixtures.swift")
@@ -307,5 +361,35 @@ struct InPlaceCollectionStepTests {
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
         try witness.check(from: Machine.initialMachines(), steps: 200)
         #expect(try Set(inPlaceCommits(InPlacePayloadSteps.self).keys) == ["put", "take", "tally", "putSum"])
+    }
+
+    @Test("an array element replacement or swap steps like plain Swift, and an index outside the array fails like a read")
+    func arraySteps() throws {
+        typealias Machine = InPlaceArraySteps.Machine
+        let witness = StepWitness<Machine, PlainArraySteps>(
+            actions: InPlaceArraySteps.Action.allCases, plain: PlainArraySteps.init,
+            expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
+        try witness.check(from: Machine.initialMachines(), steps: 400)
+
+        // The witness above meets each failure. These fixed states name them.
+        var machine = try #require(try Machine.initialMachines().first { $0.state.cursor == 0 && $0.state.stride == 1 })
+        #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 0, count: 3)) { try machine.send(.replace) }
+        #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 0, count: 3)) { try machine.send(.swap) }
+        #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 0, count: 3)) {
+            _ = try machine.successors(for: .copyNext)
+        }
+        #expect(machine.state.row == [5, 3, 8])
+        for _ in 0..<4 { try machine.send(.advance) }
+        #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 4, count: 3)) { try machine.send(.replace) }
+        // The second index of a swap is checked after the first: the partner 2 is in range, 4 + 1 is not.
+        #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 5, count: 3)) { try machine.send(.swapSum) }
+        #expect(machine.state.row == [5, 3, 8])
+
+        let commits = try inPlaceCommits(InPlaceArraySteps.self)
+        #expect(Set(commits.keys) == ["replace", "replaceSum", "copyNext", "swap", "swapSum"])
+        let replace = try #require(commits["replace"])
+        #expect(replace.contains("checkSequenceIndex(") && !replace.contains("sequenceReplacing"))
+        let swap = try #require(commits["swap"])
+        #expect(swap.contains(".swapAt(") && !swap.contains("sequenceSwapping"))
     }
 }

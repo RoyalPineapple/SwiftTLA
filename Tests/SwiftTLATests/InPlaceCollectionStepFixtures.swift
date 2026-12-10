@@ -189,3 +189,62 @@ enum InPlacePayloadSteps {
         }
     }
 }
+
+/// Element writes on an array of three values. `cursor` walks from 0 to 4, so it leaves the index range on both sides.
+@TLAModel
+enum InPlaceArraySteps {
+    struct State {
+        var row: [Int]
+        var cursor: Int
+        var partner: Int
+        var stride: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case replace
+        case replaceSum
+        case copyNext
+        case swap
+        case swapSum
+        case advance
+        case rewind
+        case follow
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "InPlaceArraySteps") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                row: .value([5, 3, 8]),
+                cursor: .oneOf(IntRange(0, through: 2)),
+                partner: .value(2),
+                stride: .oneOf(SetExpr<Int>.literal(1, 9223372036854775807)))
+
+            Do(Action.replace) {
+                state.row[state.cursor].set(state.cursor * 10)
+            }
+            Do(Action.replaceSum) {
+                state.row[state.cursor].set(state.cursor + state.stride)
+            }
+            Do(Action.copyNext) {
+                state.row[state.cursor].set(state.row[state.cursor + 1])
+            }
+            Do(Action.swap) {
+                state.row.swapAt(state.cursor, state.partner)
+            }
+            Do(Action.swapSum) {
+                state.row.swapAt(state.partner, state.cursor + state.stride)
+            }
+            Do(Action.advance) {
+                Guard(state.cursor < 4)
+                Assign(state.cursor, to: state.cursor + 1)
+            }
+            Do(Action.rewind) {
+                Guard(state.cursor > 0)
+                Assign(state.cursor, to: state.cursor - 1)
+            }
+            Do(Action.follow) {
+                Assign(state.partner, to: state.cursor)
+            }
+        }
+    }
+}
