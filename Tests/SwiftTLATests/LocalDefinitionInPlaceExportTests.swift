@@ -61,15 +61,32 @@ struct LocalDefinitionInPlaceExportTests {
             + "Outer(x) == (LET Middle(y) == (LET Inner(z) == (z + x) IN Inner(y)) IN Middle(3))\n"))
     }
 
-    @Test("a recursive local stays a top-level definition")
-    func keepsRecursiveLocalLifted() throws {
+    @Test("a local that calls itself is written as a LET RECURSIVE")
+    func writesSelfRecursiveLocalInPlace() throws {
         let down = LocalOperator("Down", parameters: ["number"], domain: .integerRange(.int(0), .int(4)),
-            body: .ifThenElse(.equal(.variable("number"), .int(0)), .int(0),
+            body: .ifThenElse(.equal(.variable("number"), .int(0)), .variable("floor"),
                 .recursiveCall("Down", [.subtract(.variable("number"), .int(1))])))
-        let start = definition("Start", ["unused"], .letIn([down], .recursiveCall("Down", [.int(4)])))
+        let start = definition("Start", ["floor"], .letIn([down], .recursiveCall("Down", [.int(4)])))
         let source = try source(named: "Recursive", assigning: call("Start", .variable("count")), definitions: [start])
-        #expect(source.contains("\nRECURSIVE Start(_), Down(_)\nStart(unused) == Down(4)\n"
-            + "Down(number) == CASE (number \\in 0..4) -> ((IF (number = 0) THEN 0 ELSE Down((number - 1))))\n"))
+        #expect(source.contains("\nRECURSIVE Start(_)\nStart(floor) == (LET RECURSIVE Down(_)\n"
+            + "     Down(number) == CASE (number \\in 0..4) -> ((IF (number = 0) THEN floor ELSE Down((number - 1))))"
+            + " IN Down(4))\n"))
+    }
+
+    @Test("two locals that call each other stay top-level definitions")
+    func keepsMutuallyRecursiveLocalsLifted() throws {
+        let even = LocalOperator("Even", parameters: ["n"], domain: .integerRange(.int(0), .int(4)),
+            body: .ifThenElse(.equal(.variable("n"), .int(0)), .bool(true),
+                .recursiveCall("Odd", [.subtract(.variable("n"), .int(1))])))
+        let odd = LocalOperator("Odd", parameters: ["m"], domain: .integerRange(.int(0), .int(4)),
+            body: .ifThenElse(.equal(.variable("m"), .int(0)), .bool(false),
+                .recursiveCall("Even", [.subtract(.variable("m"), .int(1))])))
+        let parity = definition("Parity", ["unused"], .ifThenElse(.letIn([even, odd], .recursiveCall("Even", [.int(4)])),
+            .int(1), .int(0)))
+        let source = try source(named: "Mutual", assigning: call("Parity", .variable("count")), definitions: [parity])
+        #expect(source.contains("\nRECURSIVE Parity(_), Even(_), Odd(_)\n"))
+        #expect(source.contains("\nParity(unused) == (IF Even(4) THEN 1 ELSE 0)\n"))
+        #expect(!source.contains("LET RECURSIVE"))
     }
 
     @Test("a local that captures a value bound inside the definition stays a top-level definition")

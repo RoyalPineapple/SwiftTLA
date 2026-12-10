@@ -660,7 +660,14 @@ struct CompiledTLARenderer {
             "CASE \(try renderer.state($0, stateNames: substitutions)) -> (\(body))"
         } ?? body
         if !locals.isEmpty {
-            let definitions = try locals.map { try renderer.resolvedFunctionDefinition($0) }
+            let definitions = try locals.map { local in
+                let definition = try renderer.resolvedFunctionDefinition(local)
+                guard localDefinitions.recursive.contains(local) else { return definition }
+                let slots = functions[local.ordinal].parameters.count - (localDefinitions.captures[local]?.count ?? 0)
+                let declaration = "RECURSIVE \(try resolvedFunctionName(local))"
+                    + (slots == 0 ? "" : "(" + Array(repeating: "_", count: slots).joined(separator: ", ") + ")")
+                return declaration + "\n     " + definition
+            }
             value = "(LET " + definitions.joined(separator: "\n     ") + " IN " + value + ")"
         }
         return name + (parameters.isEmpty ? "" : "(\(parameters))") + " == " + value

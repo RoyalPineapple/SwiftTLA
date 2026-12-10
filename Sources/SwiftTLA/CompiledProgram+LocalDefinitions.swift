@@ -5,6 +5,8 @@ struct LocalDefinitionPlacement: Sendable, Equatable {
     /// For each local function written in place, the binder of its declaring function that each captured value
     /// is read from. The lifted form took these values as the last parameters; the LET reads them by name.
     var captures: [ResolvedFunctionID: [BinderID]] = [:]
+    /// The locals in place that call themselves; their LET declares them `RECURSIVE`.
+    var recursive: Set<ResolvedFunctionID> = []
 }
 
 extension CompiledProgram {
@@ -16,10 +18,12 @@ extension CompiledProgram {
     /// - It has the author's local name, and no other function has that name (no merged definition).
     /// - The owner is the one function that calls it, its definition text holds the LET, and it is itself an
     ///   instance of an author's definition or local operator without callbacks. No root expression, other
-    ///   function or the local itself calls it, so every call is inside the LET's scope (the renderer refuses
-    ///   any other call as a compiler defect). A recursive local stays lifted.
-    /// - Every call passes the same captured values, and each is a parameter of the owner, so it is in scope
-    ///   at the top of the owner's definition. A value bound inside the owner's body cannot be captured.
+    ///   function calls it, so every call is inside the LET's scope (the renderer refuses any other call as a
+    ///   compiler defect). The local may call itself (`LET RECURSIVE`); a local that is reached again through
+    ///   another function (mutual recursion) stays lifted.
+    /// - Every call from the owner passes the same captured values, and each is a parameter of the owner, so it
+    ///   is in scope at the top of the owner's definition; a call of the local to itself passes its own captured
+    ///   parameters unchanged. A value bound inside the owner's body cannot be captured.
     /// - It reads no state, or it reads the state by name (a function that takes the state as parameters
     ///   stays lifted).
     /// Every name in the LET is free there: the local name is free in the whole export, and the lowerer named
@@ -28,7 +32,7 @@ extension CompiledProgram {
     func localDefinitionPlacement(_ exported: ExportedFunctions) -> LocalDefinitionPlacement {
         guard !localFunctionScopes.isEmpty else { return .init() }
         var callers: [ResolvedFunctionID: Set<ResolvedFunctionID>] = [:]
-        var capturedArguments: [ResolvedFunctionID: Set<[CompiledExpression]>] = [:]
+        var capturedArguments: [ResolvedFunctionID: [ResolvedFunctionID: Set<[CompiledExpression]>]] = [:]
         var callees: [ResolvedFunctionID: Set<ResolvedFunctionID>] = [:]
         for index in functions.indices {
             let caller = ResolvedFunctionID(ordinal: index)
@@ -37,7 +41,8 @@ extension CompiledProgram {
                 callers[callee, default: []].insert(caller)
                 callees[caller, default: []].insert(callee)
                 if let scope = localFunctionScopes[callee] {
-                    capturedArguments[callee, default: []].insert(Array(call.children.suffix(scope.capturedParameterCount)))
+                    capturedArguments[callee, default: [:]][caller, default: []]
+                        .insert(Array(call.children.suffix(scope.capturedParameterCount)))
                 }
             }
         }
@@ -62,12 +67,20 @@ extension CompiledProgram {
         for (id, scope) in localFunctionScopes.sorted(by: { $0.key.ordinal < $1.key.ordinal }) {
             guard let name = exported.names[id], name == localFunctionNames[id], nameCounts[name] == 1,
                   !exported.withoutDefinition.contains(id), !calledFromRoots.contains(id),
-                  let calling = callers[id], calling.count == 1, let owner = calling.first, owner != id,
+                  let calling = callers[id]?.subtracting([id]), calling.count == 1, let owner = calling.first,
                   scope.declaringFunctions.contains(owner), owners.contains(owner),
-                  !exported.withoutDefinition.contains(owner), !reaches(id, from: id),
+                  !exported.withoutDefinition.contains(owner),
+                  !(callees[id] ?? []).subtracting([id]).contains(where: { reaches(id, from: $0) }),
                   readingByName.contains(id) || !readsState(id),
-                  let arguments = capturedArguments[id], arguments.count == 1, let captured = arguments.first
+                  let arguments = capturedArguments[id]?[owner], arguments.count == 1, let captured = arguments.first
             else { continue }
+            let ownCaptures = self[id].parameters.suffix(scope.capturedParameterCount).map(\.binder)
+            if let selfCalls = capturedArguments[id]?[id], !selfCalls.allSatisfy({ arguments in
+                arguments.map { argument -> BinderID? in
+                    guard argument.children.isEmpty, case .boundValue(let binder) = argument.operation else { return nil }
+                    return binder
+                } == ownCaptures
+            }) { continue }
             let ownerParameters = Set(self[owner].parameters.map(\.binder))
             let binders = captured.compactMap { argument -> BinderID? in
                 guard argument.children.isEmpty, case .boundValue(let binder) = argument.operation,
@@ -77,6 +90,7 @@ extension CompiledProgram {
             guard binders.count == captured.count else { continue }
             placement.locals[owner, default: []].append(id)
             placement.captures[id] = binders
+            if callers[id]?.contains(id) == true { placement.recursive.insert(id) }
         }
         return placement
     }
