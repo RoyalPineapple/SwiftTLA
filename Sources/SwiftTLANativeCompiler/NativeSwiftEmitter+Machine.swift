@@ -1330,8 +1330,13 @@ extension NativeSwiftEmitter {
             var loops = ""
             var closing = ""
             var arguments: [String] = []
+            var selectedMembership: (name: String, source: String)?
             for binding in action.bindings {
                 let name = binder(binding.binder)
+                if unary, let plan = argumentMembership(of: binding) {
+                    selectedMembership = (name, try membershipSource(plan, candidate: name,
+                        type: program.bindingTypes[binding.binder]!, state: "state."))
+                }
                 let domain = try actionDomain(binding, state: "state.")
                 loops += "for \(name) in \(domain) {\n"
                 if unary {
@@ -1344,18 +1349,30 @@ extension NativeSwiftEmitter {
                 closing += "}\n"
                 arguments.append("\(name): \(name)")
             }
-            let evaluation = collectionActions.contains(action.id) ? """
-                \(loops)
+            let step = collectionActions.contains(action.id) ? """
                 var candidate = state
                 if try _commit\(action.id.ordinal)(&candidate\(arguments.map { ", " + $0 }.joined())\(configurationArguments)) { return true }
-                \(closing)
-                return false
                 """ : """
-                \(loops)
                 var enabled = false
                 let failures = try _visitUpdates\(action.id.ordinal)(from: state\(arguments.isEmpty ? "" : ", " + arguments.joined(separator: ", "))\(configurationArguments), checking: &context) { _ in enabled = true }
                 if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) { throw failure }
                 if enabled { return true }
+                """
+            // One selected argument is tested against the domain; only a search for any argument walks it.
+            var selectedStep = ""
+            if let selectedMembership {
+                selectedStep = """
+                if let \(selectedMembership.name) = selected {
+                    guard \(selectedMembership.source) else { return false }
+                    \(step)
+                    return false
+                }
+                """
+            }
+            let evaluation = """
+                \(selectedStep)
+                \(loops)
+                \(step)
                 \(closing)
                 return false
                 """
@@ -1458,7 +1475,11 @@ extension NativeSwiftEmitter {
                     pattern.append("\(apiBinding.argumentPrefix)let \(name)")
                     actionArguments.append("\(apiBinding.argumentPrefix)\(name)")
                     formalArguments.append(try formalValue(name, type: type))
-                    let membership: String
+                    var membership: String?
+                    // A domain that holds an integer range is not built to test one argument.
+                    if let plan = argumentMembership(of: binding) {
+                        membership = try membershipSource(plan, candidate: name, type: type, state: "_execution.")
+                    }
                     let domain: String
                     if case .set(let element) = binding.domain.resultType,
                        let recordMembers = try nominalSetElements(binding.domain, state: "_execution.") {
@@ -1474,10 +1495,14 @@ extension NativeSwiftEmitter {
                         }
                         domainDeclarations += generated
                         domain = "(try \(helper)(\(invocation.joined(separator: ", "))))"
-                        membership = try nominalMembership(domain: domain, element: element, candidate: name, candidateType: type)
+                        if membership == nil {
+                            membership = try nominalMembership(domain: domain, element: element, candidate: name, candidateType: type)
+                        }
                     } else {
                         domain = try actionDomain(binding, state: "_execution.")
-                        if binding.literalMembers == nil, case .integerRange = binding.domain.operation {
+                        if membership != nil {
+                            // Decided from the argument above.
+                        } else if binding.literalMembers == nil, case .integerRange = binding.domain.operation {
                             let lower = try expression(binding.domain.children[0], state: "_execution.")
                             let upper = try expression(binding.domain.children[1], state: "_execution.")
                             membership = "(try SwiftTLA._NativeMachineOperations.integerRangeBounds(\(lower), \(upper))?.contains(\(name)) == true)"
@@ -1485,8 +1510,8 @@ extension NativeSwiftEmitter {
                             membership = "\(domain).contains(\(name))"
                         }
                     }
-                    visitorValidations.append("guard \(membership) else { return [] }")
-                    commitValidations.append("guard \(membership) else { throw GeneratedMachineError.noMatchingSuccessor }")
+                    visitorValidations.append("guard \(membership!) else { return [] }")
+                    commitValidations.append("guard \(membership!) else { throw GeneratedMachineError.noMatchingSuccessor }")
                     invocation.append("\(name): \(name)")
                     loops += "for \(name) in \(domain) {\n"
                     closing += "}\n"

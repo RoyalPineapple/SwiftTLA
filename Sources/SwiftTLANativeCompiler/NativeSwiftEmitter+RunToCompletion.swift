@@ -18,6 +18,10 @@ package struct MachineExecutionReport: Hashable, Sendable {
         /// The action's declared name.
         package let name: String
         package let path: StepPath
+        /// The arguments whose check on `send` builds the whole domain before it looks for the value, because
+        /// the domain holds an integer range in a shape the check cannot decide from the value alone.
+        /// Such a check takes time and memory in proportion to the range.
+        package let argumentChecksEnumeratingDomain: [String]
     }
 
     package enum RunToCompletion: Hashable, Sendable {
@@ -75,7 +79,8 @@ extension NativeSwiftEmitter {
             case .straightLine(_, let commits): path = .straightLine(commitsInPlace: commits)
             case .tree(let reason): path = .tree(reason)
             }
-            return .init(name: actionName(action.id), path: path)
+            let enumerated = action.bindings.filter(argumentCheckEnumeratesDomain).map(\.sourceName)
+            return .init(name: actionName(action.id), path: path, argumentChecksEnumeratingDomain: enumerated)
         }
         switch runToCompletionSupport() {
         case .plan: return .init(actions: actions, runToCompletion: .available)

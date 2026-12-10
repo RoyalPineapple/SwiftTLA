@@ -150,5 +150,15 @@
     "why": "The central resets its radio and does not tell the device that its connections are lost. Each model alone still passes its tests; only the check of the central and a device together fails, with LiveDeviceNeedsRadio violated.",
     "package": "Examples/ApplePlatformExamples",
     "expect_only": "ApplePlatformExamplesTests/GeneratedAppleModelTests/testTheCentralAndADeviceTogetherKeepTheirRule"
+  },
+  {
+    "id": "emitter-argument-membership-skips-inner-field",
+    "construct": "argument check decided from the value: record of generator binders",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+ArgumentMembership.swift",
+    "find": "                statements.append(\"guard \\(membership) else { return false }\")\n",
+    "replace": "                if statements.isEmpty { statements.append(\"guard \\(membership) else { return false }\") }\n",
+    "expect_layer": "tests",
+    "expect_test": "ArgumentDomainMembershipTests",
+    "why": "send tests a record argument field by field instead of building the domain. With only the first generator's field tested, a record whose later field is outside that field's domain is accepted, for example a span whose second number is above its first."
   }
 ]
