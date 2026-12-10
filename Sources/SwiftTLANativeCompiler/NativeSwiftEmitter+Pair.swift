@@ -139,7 +139,7 @@ extension NativeSwiftEmitter {
             /// then hands the unwired requests of all those steps to the receivers, in order.
             public func connect(
                 _ makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> \(requests).Receiver,
-                isolation: isolated any Swift.Actor = #isolation
+                isolation: isolated any _Concurrency.Actor = #isolation
             ) -> SwiftTLA.TransitionEffectSession<Machine, Action, \(requests)> {
                 .connect(machine: self, performing: { machine, action in
                     var next = machine

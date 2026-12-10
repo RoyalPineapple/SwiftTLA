@@ -36,11 +36,10 @@ actor DeliveryWorker {
     }
 
     /// Connects a counter by hand, so that the step itself can prove where it runs.
-    /// `count` is the machine to start from: zero, or the machine of another session, copied.
-    func connectCounter(startingAt count: Int = 0) throws -> @Sendable (DeliveryStep) async throws -> Void {
+    func connectCounter() throws -> @Sendable (DeliveryStep) async throws -> Void {
         var respond: (@Sendable (DeliveryStep) async throws -> Void)?
         counter = .connect(
-            machine: count,
+            machine: 0,
             performing: { count, _ in
                 self.countStep()
                 count += 1

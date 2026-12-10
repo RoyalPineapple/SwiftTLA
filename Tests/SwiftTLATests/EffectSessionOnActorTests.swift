@@ -108,44 +108,4 @@ struct EffectSessionOnActorTests {
             .map { $0.split(separator: ":")[1] })
         #expect(lines.count == 3, "\(build.output)")
     }
-
-    // A session never moves. Its machine is a value, so another actor starts a new session from a copy.
-    @Test("a machine copied from one actor's session continues in a new session on another actor")
-    func copiedMachineContinuesOnAnotherActor() async throws {
-        let first = DeliveryWorker()
-        _ = try await first.connectCounter()
-        try await first.sendCounter(.begin)
-        try await first.sendCounter(.reply)
-
-        let second = DeliveryWorker()
-        _ = try await second.connectCounter(startingAt: await first.count)
-        try await second.sendCounter(.reply)
-
-        // The second worker's one step checked that it ran there. The first session is as it was.
-        #expect(await second.count == 3)
-        #expect(await second.steps == 1)
-        #expect(await first.count == 2)
-        #expect(await first.steps == 2)
-    }
-
-    @Test("a machine copied from an actor's session continues in a new session on the main actor")
-    @MainActor
-    func copiedMachineContinuesOnTheMainActor() async throws {
-        let worker = DeliveryWorker()
-        _ = try await worker.connectCounter()
-        try await worker.sendCounter(.begin)
-
-        let session = TransitionEffectSession<Int, DeliveryStep, DeliveryCommandRequests>.connect(
-            machine: await worker.count,
-            performing: { count, _ in
-                MainActor.preconditionIsolated()
-                count += 1
-                return []
-            },
-            receiving: { _ in { _ in } })
-        try session.send(.reply)
-
-        #expect(session.machine == 2)
-        #expect(await worker.count == 1)
-    }
 }

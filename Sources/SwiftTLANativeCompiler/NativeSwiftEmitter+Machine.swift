@@ -263,7 +263,7 @@ extension NativeSwiftEmitter {
                 declarations += try nativeDeclarations("""
                 public func connect(
                     _ makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> \(effects).Receiver,
-                    isolation: isolated any Swift.Actor = #isolation
+                    isolation: isolated any _Concurrency.Actor = #isolation
                 ) -> SwiftTLA.TransitionEffectSession<Self, Action, \(effects)> {
                     .connect(machine: self, performing: { machine, action in
                         try machine.send(action)
