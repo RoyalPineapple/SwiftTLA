@@ -61,6 +61,9 @@ let package = Package(
         .target(name: "SortedMergeExampleModel", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Examples/ApplePlatformExamples/Sources/MergeAlgorithm", exclude: ["MergeSession.swift"],
             swiftSettings: settings),
+        // The sort visualizer's four models and the frames its window draws, built here so that the main tests run them.
+        .target(name: "SortAlgorithmsExampleModel", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
+            path: "Examples/ApplePlatformExamples/Sources/SortAlgorithms", swiftSettings: settings),
         // Expands a model source file to plain Swift, the way the compiler plugin does.
         .executableTarget(name: "swifttla-generate", dependencies: [
             "SwiftTLAModelExpansion", "SwiftTLA",
@@ -128,7 +131,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
         .testTarget(name: "SwiftTLATests", dependencies: [
             "SwiftTLA",
             "SwiftTLAMacros",
-            "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel",
+            "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
             "SwiftTLANativeCompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity",

@@ -18,10 +18,12 @@ let package = Package(
         .library(name: "Bluetooth", targets: ["Bluetooth"]),
         .library(name: "AVPipeline", targets: ["AVPipeline"]),
         .library(name: "MergeAlgorithm", targets: ["MergeAlgorithm"]),
+        .library(name: "SortAlgorithms", targets: ["SortAlgorithms"]),
         .executable(name: "bluetooth-example", targets: ["BluetoothExample"]),
         .executable(name: "bluetooth-cli", targets: ["BluetoothCLI"]),
         .executable(name: "av-pipeline-example", targets: ["AVPipelineExample"]),
-        .executable(name: "sorted-merge-example", targets: ["SortedMergeExample"])
+        .executable(name: "sorted-merge-example", targets: ["SortedMergeExample"]),
+        .executable(name: "sort-visualizer", targets: ["SortVisualizer"])
     ],
     dependencies: [
         .package(name: "SwiftTLA", path: "../..")
@@ -47,6 +49,17 @@ let package = Package(
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ]
+        ),
+        .target(
+            name: "SortAlgorithms",
+            dependencies: [
+                .product(name: "SwiftTLA", package: "SwiftTLA"),
+                .product(name: "SwiftTLAMacros", package: "SwiftTLA")
+            ]
+        ),
+        .executableTarget(
+            name: "SortVisualizer",
+            dependencies: ["SortAlgorithms"]
         ),
         .executableTarget(
             name: "BluetoothExample",
