@@ -195,7 +195,7 @@ private struct PlainArraySteps: Equatable {
                 next.row[try position(cursor).get()] = cursor * 10
             case .replaceSum:
                 // The new value is evaluated before the index is checked.
-                let value = try sum(cursor, stride).get()
+                let value = try checkedSum(cursor, stride).get()
                 next.row[try position(cursor).get()] = value
             case .copyNext:
                 let value = row[try position(cursor + 1).get()]
@@ -204,7 +204,7 @@ private struct PlainArraySteps: Equatable {
                 let first = try position(cursor).get()
                 next.row.swapAt(first, try position(partner).get())
             case .swapSum:
-                let second = try sum(cursor, stride).get()
+                let second = try checkedSum(cursor, stride).get()
                 let first = try position(partner).get()
                 next.row.swapAt(first, try position(second).get())
             case .replaceOrSwap:
