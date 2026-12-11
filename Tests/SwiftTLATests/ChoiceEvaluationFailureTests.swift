@@ -617,7 +617,7 @@ struct ChoiceEvaluationFailureTests {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
         let actualTokens = update.tokens(viewMode: .sourceAccurate).map(\.text)
-        let binder = #/^___binder_SpecParser_[0-9]+_0_2$/#
+        let binder = #/^___binder(_[0-9]+)+_[esm]0_2$/#
         let candidates = Set(actualTokens.filter { $0.wholeMatch(of: binder) != nil })
         try #require(candidates.count == 1)
     }
