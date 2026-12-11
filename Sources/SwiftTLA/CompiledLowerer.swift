@@ -1111,87 +1111,53 @@ struct CompiledLowerer {
         _ initializations: [VariableID: CompiledVariableInitialization],
         operators: CompiledOperators
     ) throws -> [(variable: VariableID, initialization: CompiledVariableInitialization)] {
-        let declarationOrder = layout.variables.map(\.id)
-        let declared = Set(declarationOrder)
-        var dependencies: [VariableID: Set<VariableID>] = [:]
-        for variable in declarationOrder {
-            let analysis: CompiledStateRequirements
-            switch initializations[variable] {
-            case .value(let expression), .memberOf(let expression):
-                analysis = expression.stateRequirements(operators: operators)
-            case nil:
-                let name = layout.variables.first { $0.id == variable }?.declaration.name ?? "unknown"
+        // Variables are numbered from one in declaration order; the generated machine orders the numbers.
+        let numbers = Dictionary(layout.variables.enumerated().map { ($1.id, $0 + 1) }) { first, _ in first }
+        var declared: [(variable: VariableID, initialization: CompiledVariableInitialization)] = []
+        var dependencies: [[Int]] = []
+        for variable in layout.variables {
+            guard let initialization = initializations[variable.id] else {
                 throw CompilationDiagnostic(
                     code: .missingVariableInitializer,
                     stage: .lowering,
-                    path: "variables.\(name).initialization",
+                    path: "variables.\(variable.declaration.name).initialization",
                     expected: "one typed variable initializer",
                     actual: "no initializer was lowered",
                     nextSafeAction: "Declare one fixed, expression, or finite-domain initializer."
                 )
             }
+            let analysis: CompiledStateRequirements
+            switch initialization {
+            case .value(let expression), .memberOf(let expression):
+                analysis = expression.stateRequirements(operators: operators)
+            }
             if analysis.requiresCompleteState {
-                let name = layout.variables.first { $0.id == variable }?.declaration.name ?? "unknown"
                 throw CompilationDiagnostic(
                     code: .actionEnablednessInInitializer,
                     stage: .lowering,
-                    path: "variables.\(name).initialization",
+                    path: "variables.\(variable.declaration.name).initialization",
                     expected: "an initializer that can be evaluated before a complete state exists",
                     actual: "the initializer evaluates action enabledness",
                     nextSafeAction: "Initialize the variable from values and previously initialized variables."
                 )
             }
-            dependencies[variable] = analysis.variables.intersection(declared)
+            declared.append((variable.id, initialization))
+            dependencies.append(analysis.variables.compactMap { numbers[$0] }.sorted())
         }
-        var ordered: [(variable: VariableID, initialization: CompiledVariableInitialization)] = []
-        var remaining = Set(declarationOrder)
-        while remaining.isEmpty == false {
-            guard let next = declarationOrder.first(where: {
-                remaining.contains($0) && dependencies[$0, default: []].isDisjoint(with: remaining)
-            }) else {
-                var path: [VariableID] = []
-                var positions: [VariableID: Int] = [:]
-                var current = declarationOrder.first(where: remaining.contains)
-                var cycle: [VariableID] = []
-                while let variable = current {
-                    if let start = positions[variable] {
-                        cycle = Array(path[start...]) + [variable]
-                        break
-                    }
-                    positions[variable] = path.count
-                    path.append(variable)
-                    current = declarationOrder.first {
-                        remaining.contains($0) && dependencies[variable, default: []].contains($0)
-                    }
-                }
-                let names = cycle.compactMap { variable in
-                    layout.variables.first { $0.id == variable }?.declaration.name
-                }
-                throw CompilationDiagnostic(
-                    code: .cyclicVariableInitialization,
-                    stage: .lowering,
-                    path: "variables.\(names.first ?? "unknown").initialization",
-                    expected: "an acyclic variable-initialization dependency graph",
-                    actual: "dependency cycle \(names.joined(separator: " -> "))",
-                    nextSafeAction: "Break the cycle so each initial value depends only on independently initialized variables."
-                )
-            }
-            guard let initialization = initializations[next] else {
-                let name = layout.variables.first { $0.id == next }?.declaration.name ?? "unknown"
-                throw CompilationDiagnostic(
-                    code: .missingVariableInitializer,
-                    stage: .lowering,
-                    path: "variables.\(name).initialization",
-                    expected: "one typed variable initializer",
-                    actual: "the ordered declaration has no initializer",
-                    nextSafeAction: "Declare one fixed, expression, or finite-domain initializer."
-                )
-            }
-            ordered.append((next, initialization))
-            remaining.remove(next)
-            dependencies.removeValue(forKey: next)
+        var machine = try DependencyOrder.Machine.makeMachine(configuration: .init(dependencies: dependencies))
+        _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
+        guard machine.state.cycle.isEmpty else {
+            let names = machine.state.cycle.map { layout.variables[$0 - 1].declaration.name }
+            throw CompilationDiagnostic(
+                code: .cyclicVariableInitialization,
+                stage: .lowering,
+                path: "variables.\(names.first ?? "unknown").initialization",
+                expected: "an acyclic variable-initialization dependency graph",
+                actual: "dependency cycle \(names.joined(separator: " -> "))",
+                nextSafeAction: "Break the cycle so each initial value depends only on independently initialized variables."
+            )
         }
-        return ordered
+        return machine.state.order.map { declared[$0 - 1] }
     }
 
     private mutating func lower(
@@ -1858,19 +1824,15 @@ struct CompiledLowerer {
                             throw Self.invalidTraversal(at: path)
                         }
                         let localIDs = Set(declarations.map(\.id))
-                        let dependencies = Dictionary(uniqueKeysWithValues: declarations.map {
-                            ($0.id, $0.references.intersection(localIDs))
-                        })
-                        let recursive = Set(localIDs.filter { start in
-                            var pending = Array(dependencies[start, default: []])
-                            var visited: Set<OperatorID> = []
-                            while let current = pending.popLast() {
-                                if current == start { return true }
-                                guard visited.insert(current).inserted else { continue }
-                                pending.append(contentsOf: dependencies[current, default: []])
-                            }
-                            return false
-                        })
+                        // A local operator is recursive when it is reachable from the operators it references.
+                        let numbers = Dictionary(uniqueKeysWithValues: declarations.enumerated().map { ($1.id, $0 + 1) })
+                        let successors = declarations.map { $0.references.compactMap { numbers[$0] }.sorted() }
+                        let recursive = try Set(declarations.indices.filter { index in
+                            var machine = try ReachableClosure.Machine.makeMachine(
+                                configuration: .init(successors: successors, seeds: successors[index]))
+                            _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
+                            return machine.state.reached[index]
+                        }.map { declarations[$0].id })
                         var references = body.operatorReferences.subtracting(localIDs)
                         for declaration in declarations {
                             references.formUnion(declaration.references.subtracting(localIDs))
