@@ -335,20 +335,20 @@
     "id": "module-closure-cycle-left-open-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: post-order closure",
     "file": "Sources/SwiftTLA/Generated/PostOrderClosure.swift",
-    "find": "                updates._value_cycle_12 = ___atomic_23_32\n                updates._value_pc_13 = _ControlLocation.location1\n            }\n            return updates\n            }\n            guard let updates",
-    "replace": "                updates._value_cycle_12 = Array(___atomic_23_32.dropLast())\n                updates._value_pc_13 = _ControlLocation.location1\n            }\n            return updates\n            }\n            guard let updates",
+    "find": "                        let _element1 = _pending\n                        _value_cycle_12.append(_element1)\n                    }\n                case .location6:",
+    "replace": "                        let _element1 = _pending\n                        _ = _element1\n                    }\n                case .location6:",
     "expect_layer": "tests",
     "expect_test": "PostOrderClosureModelTests",
-    "why": "The run step of the committed machine the module closures run does not close the cycle it reports: a bundle or module cycle is reported as `A -> B` instead of `A -> B -> A`. Valid models still compile; the run disagrees with the recursive-search witness and with the bundle test. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
+    "why": "The in-place run of the committed machine the module closures run (runToCompletion, a third copy of every step) does not close the cycle it reports: a bundle or module cycle is reported as `A -> B` instead of `A -> B -> A`. Valid models still compile; the run disagrees with the recursive-search witness and with the bundle test. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
   },
   {
     "id": "visible-symbols-local-not-recorded-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: visible symbol fold",
     "file": "Sources/SwiftTLA/Generated/VisibleSymbols.swift",
-    "find": "                    updates._value_members_1 = ___atomic_28_39\n                    updates._value_pc_14 = _ControlLocation.location2\n                }\n            }\n            return updates\n            }\n            guard let updates",
-    "replace": "                    updates._value_pc_14 = _ControlLocation.location2\n                }\n            }\n            return updates\n            }\n            guard let updates",
+    "find": "                                _next1 = ___atomic_28_39\n                                _next14 = _ControlLocation.location2",
+    "replace": "                                _next1 = Array(___atomic_28_39.dropLast())\n                                _next14 = _ControlLocation.location2",
     "expect_layer": "tests",
     "expect_test": "VisibleSymbolsModelTests",
-    "why": "The run step of the committed machine the module linker runs forgets each local symbol it adds: a module that declares a symbol twice, or imports one it declares, links without the duplicate-symbol diagnostic. The run disagrees with the hand-written fold kept as witness. The model's check does not see it (the successor code is not edited)."
+    "why": "The in-place run of the committed machine the module linker runs (runToCompletion) forgets each local symbol it adds: a module that declares a symbol twice, or imports one it declares, links without the duplicate-symbol diagnostic. The run disagrees with the hand-written fold kept as witness. The model's check does not see it (the successor code is not edited)."
   }
 ]

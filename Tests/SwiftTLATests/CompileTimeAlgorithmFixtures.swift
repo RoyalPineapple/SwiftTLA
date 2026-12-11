@@ -94,3 +94,53 @@ func leastClosedSet(_ successors: [[Int]], seeds: [Int]) -> [Bool] {
     }
     return reached
 }
+
+/// What a depth-first search from roots taken in order reports: the nodes in the order they were entered and
+/// finished, the edges read (positions in the flattened successor lists, from one), the edge each node
+/// was entered by (zero for a root and for a node not entered), and the first cycle met.
+struct DepthFirstWalk: Equatable, CustomStringConvertible {
+    var preorder: [Int] = []
+    var order: [Int] = []
+    var edges: [Int] = []
+    var foundBy: [Int]
+    var cycle: [Int] = []
+
+    var description: String {
+        "preorder \(preorder), order \(order), edges \(edges), foundBy \(foundBy), cycle \(cycle)"
+    }
+}
+
+/// The recursive search `FormalModuleClosure.resolve` and `TLAModuleBundle.validateDeclaredClosure` ran
+/// before the `PostOrderClosure` machine replaced them, over node numbers, started from each root in
+/// turn that it has not visited. Kept here only as the witness.
+func handWrittenWalk(_ successors: [[Int]], roots: [Int]) -> DepthFirstWalk {
+    struct Cycle: Error { let path: [Int] }
+    let offsets = successors.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) }
+    var walk = DepthFirstWalk(foundBy: Array(repeating: 0, count: successors.count))
+    var visited: Set<Int> = []
+    var active: [Int] = []
+    func visit(_ node: Int) throws(Cycle) {
+        if let cycleStart = active.firstIndex(of: node) {
+            throw Cycle(path: Array(active[cycleStart...]) + [node])
+        }
+        guard visited.insert(node).inserted else { return }
+        walk.preorder.append(node)
+        active.append(node)
+        defer { active.removeLast() }
+        for (index, target) in successors[node - 1].enumerated() {
+            let edge = offsets[node - 1] + index + 1
+            walk.edges.append(edge)
+            if !visited.contains(target) { walk.foundBy[target - 1] = edge }
+            try visit(target)
+        }
+        walk.order.append(node)
+    }
+    do throws(Cycle) {
+        for root in roots where !visited.contains(root) {
+            try visit(root)
+        }
+    } catch {
+        walk.cycle = error.path
+    }
+    return walk
+}
