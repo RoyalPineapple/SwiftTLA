@@ -156,7 +156,7 @@ extension NativeSwiftEmitter {
         if !nested {
             for (index, refinement) in program.refinements.enumerated() where supportsNativeRefinement(refinement) {
                 let name = "_Refinement\(index)"
-                let abstractModel = try MacroCompilation(typeName: name, program: refinement.abstract)
+                let abstractModel = try MacroCompilation(program: refinement.abstract, surface: GeneratedSurface(typeName: name))
                 var abstractEmitter = NativeSwiftEmitter(model: abstractModel, sharedTypes: typeDeclarations)
                 let members = try abstractEmitter.machineMembers(nested: true).map(\.description).joined(separator: "\n")
                 let configurationArguments = refinement.abstract.layout.parameters.map { parameter in

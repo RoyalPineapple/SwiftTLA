@@ -48,8 +48,7 @@ struct DependentInitializationOutputProofTests {
         let fallibleProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: fallible.compile()))
         #expect(fallibleProgram.layout.variables.contains { $0.declaration.name == "seed" })
         let choiceID = try #require(fallibleProgram.layout.variables.first { $0.declaration.name == "choice" }).id
-        var fallibleEmitter = NativeSwiftEmitter(model: try MacroCompilation(
-            typeName: "DependentInitializationOutputProofModel", program: fallibleProgram))
+        var fallibleEmitter = NativeSwiftEmitter(model: try MacroCompilation(program: fallibleProgram, surface: GeneratedSurface(typeName: "DependentInitializationOutputProofModel")))
         let native = try #require(try fallibleEmitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
         })
@@ -98,8 +97,7 @@ struct DependentInitializationOutputProofTests {
         ] {
             let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
             let choice = try #require(program.layout.variables.first { $0.declaration.name == "choice" }).id
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(
-                typeName: "DependentInitializationOutputProofModel", program: program))
+            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "DependentInitializationOutputProofModel")))
             _ = try emitter.machineMembers()
             let tla = try program.renderModule().renderedModuleSource
             #expect(try specification.compile().productExport().tlaBundle.root.tla == tla)

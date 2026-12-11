@@ -83,7 +83,7 @@ func checkedSum(_ left: Int, _ right: Int) -> Result<Int, NativeMachineEvaluatio
 func inPlaceCommits<Model>(_ model: Model.Type, in fixtures: String) throws -> [String: String] {
     let compilation = try syntaxSpecification(model, in: fixtures)
     let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-    var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: String(describing: model), program: program))
+    var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
     var functions: [String: String] = [:]
     for member in try emitter.machineMembers() {
         if let function = member.as(FunctionDeclSyntax.self) { functions[function.name.text] = function.description }

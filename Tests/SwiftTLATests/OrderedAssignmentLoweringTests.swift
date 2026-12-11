@@ -213,13 +213,11 @@ struct OrderedAssignmentLoweringTests {
                 let parsedProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsed.compile()))
                 // Keep failed source agreement from hiding later source cases in output generation.
                 _ = try parsedProgram.renderModule()
-                var parsedEmitter = NativeSwiftEmitter(model: try MacroCompilation(
-                    typeName: "OrderedAssignment", program: parsedProgram))
+                var parsedEmitter = NativeSwiftEmitter(model: try MacroCompilation(program: parsedProgram, surface: GeneratedSurface(typeName: "OrderedAssignment")))
                 _ = try parsedEmitter.machineMembers()
             }
             _ = try program.renderModule()
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(
-                typeName: "OrderedAssignment", program: program))
+            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedAssignment")))
             let members = try emitter.machineMembers()
             if sourceDomain?.initializer == "initial: Int.min" {
                 let initial = try #require(members.first {
@@ -301,7 +299,7 @@ struct OrderedAssignmentLoweringTests {
                 #expect(hiddenPC != userPC.id)
                 #expect(hidden.declaration.name == (secondName == "pc_1" ? "pc_2" : "pc_1"))
                 _ = try program.renderModule()
-                var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: program))
+                var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
                 _ = try emitter.machineMembers()
             }
         }
@@ -323,7 +321,7 @@ struct OrderedAssignmentLoweringTests {
                 let failing = try orderedSource(failingSource, actionCases: cases)
                 try #require(failing.parsed.diagnostics.isEmpty)
                 let failingProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: failing.parsed.compile()))
-                var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: failingProgram))
+                var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: failingProgram, surface: GeneratedSurface(typeName: "OrderedInt")))
                 let initial = try #require(try emitter.machineMembers().first {
                     $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
                 })
@@ -405,7 +403,7 @@ struct OrderedAssignmentLoweringTests {
         let source = initializerSource(".oneOf(IntRange(0, through: 1))", ".oneOf(\(choice))")
         let program = try verifyInitializerSource(source)
         _ = try program.renderModule()
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: program))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
         _ = try emitter.machineMembers()
         for (old, new) in [
             ("through: 1", "through: 2"), (" == 0", " != 0"), (read + " == 0", "0 == 0"),
@@ -434,7 +432,7 @@ struct OrderedAssignmentLoweringTests {
                       -1_000_000_000_000_000_000, -1_000_000_000_000_000_001] {
             let program = try verifyInitializerSource(initializerSource(".value(1)", ".value(State.initial(\\.first) + \(value))"))
             _ = try program.renderModule()
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: program))
+            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
             _ = try emitter.machineMembers()
         }
         for spelling in ["0x1", "0b1", "0o1", "1_000", "-0x8000000000000000"] {
@@ -463,7 +461,7 @@ struct OrderedAssignmentLoweringTests {
             let source = initializerSource(".value(\(first))", second, third: third)
             let program = try verifyInitializerSource(source, fields: fields)
             _ = try program.renderModule()
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "OrderedInt", program: program))
+            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
             _ = try emitter.machineMembers()
             for mutant in [
                 initializerSource(".value(8)", second, third: third),
@@ -703,8 +701,7 @@ struct OrderedAssignmentLoweringTests {
             let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
             let compiled = try #require(program.behavior.actions.first)
             #expect(try compiledResult(compiled.body, program: program) == expected)
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(
-                typeName: "OrderedAssignmentPrefix", program: program))
+            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedAssignmentPrefix")))
             _ = try emitter.machineMembers()
 
             let module = try program.renderModule().renderedModuleSource
@@ -768,8 +765,7 @@ struct OrderedAssignmentLoweringTests {
         let declarations = module.split(separator: "\n").filter { $0.hasPrefix(header) }
         let declaration = try #require(declarations.count == 1 ? declarations[0].dropFirst(header.count) : nil)
         #expect(try renderedResult(String(declaration), roots: roots) == expected)
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(
-            typeName: "OrderedAlgorithmCopyProofModel", program: program))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedAlgorithmCopyProofModel")))
         _ = try emitter.machineMembers()
 
         let machine = try OrderedAlgorithmCopyProofModel.Machine.makeMachine()

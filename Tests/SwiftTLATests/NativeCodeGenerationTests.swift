@@ -72,20 +72,19 @@ struct NativeCodeGenerationTests {
         let declaration = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "ConfiguredWideIntegerSuccessModel" })
         let model = try TLASpecVerifier.parseAndVerify(declaration)
-        let artifacts = try SwiftNativeCompiler.artifacts(for: model)
-        let machineDeclaration = try #require(artifacts.swiftMembers.compactMap { $0.as(StructDeclSyntax.self) }
+        let swiftMembers = try SwiftNativeCompiler.members(for: model)
+        let module = try model.program.renderModule()
+        let machineDeclaration = try #require(swiftMembers.compactMap { $0.as(StructDeclSyntax.self) }
             .first { $0.name.text == "Machine" })
         let entries = machineDeclaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
             $0.name.text == "_machineForRefinement" &&
                 $0.signature.parameterClause.parameters.map(\.firstName.text) == ["_", "configuration"]
         }
         try #require(entries.count == 1, "The paired Swift product lost the macro's refinement entry")
-        let members = try SwiftNativeCompiler.members(for: model)
-        #expect(members.map(\.trimmedDescription) == artifacts.swiftMembers.map(\.trimmedDescription))
-        let swift = artifacts.swiftMembers.map(\.trimmedDescription).joined(separator: "\n\n")
+        let swift = swiftMembers.map(\.trimmedDescription).joined(separator: "\n\n")
         Attachment.record(Array(swift.utf8), named: "PairedParameterlessMembers.swift")
-        Attachment.record(Array(artifacts.tla.renderedModuleSource.utf8), named: "PairedParameterless.tla")
-        let cfg = try artifacts.tla.configuration.render(usesSymmetryReduction: false)
+        Attachment.record(Array(module.renderedModuleSource.utf8), named: "PairedParameterless.tla")
+        let cfg = try module.configuration.render(usesSymmetryReduction: false)
         Attachment.record(Array(cfg.utf8), named: "PairedParameterless.cfg")
     }
 
@@ -97,7 +96,7 @@ struct NativeCodeGenerationTests {
         let second = CompiledValueType.finite((32..<64).map(CompiledValue.integer))
         let declarations = NativeTypeDeclarations(types: [first, second], literals: [], namedDomains: [:])
         let emitter = NativeSwiftEmitter(
-            model: try MacroCompilation(typeName: "FiniteOrdering", program: program), sharedTypes: declarations)
+            model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "FiniteOrdering")), sharedTypes: declarations)
         let generated = try emitter.ordering(.oneOf(first, second))
         let helpers = try emitter.sharedHelperDeclarations().map(\.description).joined(separator: "\n")
         #expect(generated.hasPrefix("FiniteOrdering._nativeOrder"))
@@ -144,7 +143,7 @@ struct NativeCodeGenerationTests {
             let api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions)
             #expect(api.actions.first?.bindings.first?.swiftIdentifier == sourceName)
             #expect(api.actions.first?.bindings.first?.isPublic == true)
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "BindingNames", program: program))
+            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "BindingNames")))
             let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
             #expect(generated.contains("_\(name)_\(parameter.ordinal)"))
         }
@@ -267,7 +266,7 @@ struct NativeCodeGenerationTests {
                 .variable("record"), .value(.string("count")), .int(1))))
         ], invariants: [])
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let model = try MacroCompilation(typeName: "RecordUpdate", program: program)
+        let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordUpdate"))
         var emitter = NativeSwiftEmitter(model: model)
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!generated.contains("let _updatedKey"))
@@ -415,8 +414,7 @@ struct NativeCodeGenerationTests {
             Issue.record("Expected a resolved temporal function call")
             return
         }
-        let model = try MacroCompilation(typeName: "FunctionPlanning",
-            program: program)
+        let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "FunctionPlanning"))
         var emitter = NativeSwiftEmitter(model: model)
         #expect(emitter.functionPlans.isEmpty)
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
@@ -453,7 +451,7 @@ struct NativeCodeGenerationTests {
         #expect(resolved.predicate.expression.resultType == .bool)
         #expect(compilation.semantics.behavior.constraint?.enabledActions == [ready])
         #expect(program.behavior.constraint?.enabledActions == [ready])
-        let model = try MacroCompilation(typeName: "InvariantDependencies", program: program)
+        let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "InvariantDependencies"))
         var emitter = NativeSwiftEmitter(model: model)
         #expect(emitter.enabledActionIDs == [ready, advance])
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
@@ -479,8 +477,7 @@ struct NativeCodeGenerationTests {
         let program = try CompiledProgram(inputs: SourceTypeResolver(metadata: .init(enums: [
             .init(typeName: "Priority", cases: [(name: "high", value: .int(10)), (name: "low", value: .int(1))])
         ])).resolve(in: compilation))
-        let model = try MacroCompilation(typeName: "EnumOrdering",
-            program: program)
+        let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "EnumOrdering"))
         let emitter = NativeSwiftEmitter(model: model)
         #expect(program.enums.cases["Priority"]?.map(\.name) == ["low", "high"])
         #expect(program.enums.domains["Priority"] == [.integer(1), .integer(10)])
@@ -497,7 +494,7 @@ struct NativeCodeGenerationTests {
             .init(name: "selected", initialization: .value(.constant("nodeA")), origin: .compiler)
         ], actions: [], invariants: [])
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "ModelValues", program: program))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ModelValues")))
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(generated.contains("enum _ModelValue"))
         #expect(generated.contains("case nodeA = \"nodeA\""))
@@ -555,8 +552,7 @@ struct NativeCodeGenerationTests {
             requiredStandardModules: compilation.requiredStandardModules, layout: compilation.layout,
             behavior: behavior, refinements: [], generatedRefinements: [], enums: .init(), projections: [], variableTypes: [:], checkingRegisterTypes: [:], bindingTypes: [:], binderNames: [:],
             functions: [], authoredAlgorithm: nil)
-        let model = try MacroCompilation(typeName: "SharedPredicates",
-            program: program)
+        let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "SharedPredicates"))
         var emitter = NativeSwiftEmitter(model: model)
         let source = try emitter.booleanExpression(root, state: "state.", substitutions: [:], activeFunctions: [])
         #expect(source.components(separatedBy: "func _predicate0()").count == 2)
@@ -605,8 +601,7 @@ struct NativeCodeGenerationTests {
             Variable(Var<Int>("count"), 0)
         }
         let compilation = try specification.compile()
-        let model = try MacroCompilation(typeName: "StateOnly",
-            program: CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)))
+        let model = try MacroCompilation(program: CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)), surface: GeneratedSurface(typeName: "StateOnly"))
         var emitter = NativeSwiftEmitter(model: model)
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(generated.contains("func enabledActions()"))
@@ -749,10 +744,7 @@ extension NativeCodeGenerationTests {
             actions: [.init(name: "evaluate", body: .assign(.named("result"), predicate))],
             invariants: []
         ).compile()
-        let model = try MacroCompilation(
-            typeName: "NestedPredicates",
-            program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        )
+        let model = try MacroCompilation(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)), surface: GeneratedSurface(typeName: "NestedPredicates"))
         var emitter = NativeSwiftEmitter(model: model)
         let declarations = try emitter.machineMembers()
         for source in [declarations.map(\.description), declarations.map { $0.formatted().description }] {
@@ -796,10 +788,7 @@ extension NativeCodeGenerationTests {
             actions: [.init(name: "advance", body: .assign(.named("count"), update))],
             invariants: []
         ).compile()
-        let model = try MacroCompilation(
-            typeName: "NestedUpdate",
-            program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        )
+        let model = try MacroCompilation(program: try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation)), surface: GeneratedSurface(typeName: "NestedUpdate"))
         var emitter = NativeSwiftEmitter(model: model)
         let members = try emitter.machineMembers()
         let generated = members.map(\.description).joined(separator: "\n")

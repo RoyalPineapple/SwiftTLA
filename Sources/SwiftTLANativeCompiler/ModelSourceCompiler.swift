@@ -128,85 +128,91 @@ package enum TLASpecVerifier {
             let (compilation, evidence) = try compile(combined)
             let resolver = SourceTypeResolver(metadata: SourceTypeMetadata(enums: pair.enums))
             let surface = try pair.surface(of: combined)
-            return (try MacroCompilation(typeName: pair.machines.name, namespace: true,
-                program: try CompiledProgram(inputs: resolver.resolve(in: compilation)),
-                payloadLabels: surface.payloadLabels,
-                effectsType: surface.hasEffects ? PairedModelSurface.requestsName : nil, pair: surface), evidence)
+            var generated = GeneratedSurface(typeName: pair.machines.name)
+            generated.namespace = true
+            generated.payloadLabels = surface.payloadLabels
+            generated.effectsType = surface.hasEffects ? PairedModelSurface.requestsName : nil
+            generated.pair = surface
+            return (try MacroCompilation(program: try CompiledProgram(inputs: resolver.resolve(in: compilation)),
+                surface: generated), evidence)
         }
         let read = try parsedModel(declaration, modules: modules, armLocation: armLocation)
-        let typeName = read.typeName, memberList = read.members, source = read.source
-        let sourceMetadata = read.sourceMetadata, facts = read.parsed, parsed = read.specification
-        let resolver = read.sourceTypeResolver
-        let enumInfos = sourceMetadata.enums
-        let recordIdentities = sourceMetadata.structs.values
-            .filter { SourceDeclarationTypes.inheritedTypeNames(in: $0.inheritanceClause).contains("FormalCollectionElement") }
-            .map { SourceTypeResolver.qualifiedName(of: $0) }
+        let source = read.source, parsed = read.specification
         do {
             let (compilation, evidence) = try compile(parsed)
-            try OrderedIntSourceSyntaxCheck.verify(source.closure, parsed: parsed, enums: enumInfos,
-                sourceTypes: sourceMetadata, authoredState: source.header?.state.flatMap { sourceMetadata.structs[$0] }, header: source.header)
+            try OrderedIntSourceSyntaxCheck.verify(source.closure, parsed: parsed, enums: read.sourceMetadata.enums,
+                sourceTypes: read.sourceMetadata, authoredState: source.header?.state.flatMap { read.sourceMetadata.structs[$0] },
+                header: source.header)
             if parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
                 throw ModelMacroError.emptyState
             }
-            let program = try CompiledProgram(inputs: resolver.resolve(in: compilation))
+            let program = try CompiledProgram(inputs: read.sourceTypeResolver.resolve(in: compilation))
             if let header = source.header, header.state == nil,
                !program.layout.variables.isEmpty || !program.behavior.actions.isEmpty {
                 throw SourceParseDiagnostic(message: "Register State for a specification with machine behavior.", source: source.closure)
             }
-            var actionNames = facts.authoredActionNames
-            if let action = source.header?.actions,
-               let labels = enumInfos.first(where: { $0.typeName == action || $0.typeName == action + ".Label" }) {
-                // Implicit control steps have no Do site from which to recover their Swift spelling.
-                for entry in labels.cases {
-                    switch entry.value {
-                    case .string(let label), .constant(let label):
-                        if actionNames[label] == nil { actionNames[label] = entry.name }
-                    default: break
-                    }
-                }
-            }
-            var payloadLabels: [String: [String]] = [:]
-            if let action = memberList.compactMap({ $0.decl.as(EnumDeclSyntax.self) }).first(where: {
-                $0.name.text == source.header?.actions
-            }) {
-                for member in action.memberBlock.members {
-                    guard let cases = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
-                    for element in cases.elements {
-                        guard let parameters = element.parameterClause?.parameters else { continue }
-                        payloadLabels[element.name.sourceIdentifierName] = parameters.map { $0.firstName?.sourceIdentifierName ?? "_" }
-                    }
-                }
-            }
-            let authoredRecordStorage = NativeTypeDeclarations.recordsUsingFormalStorage(
-                in: sourceMetadata, resolver: resolver, authoredStateTypes: facts.authoredStateFields.map(\.type))
-            let projectedConfigurationFields = Set(facts.configurationFields.compactMap { field -> String? in
-                guard let syntax = field.annotatedType, let type = facts.configurationParameters[field.name]?.type,
-                      NativeTypeDeclarations.configurationNeedsProjection(type, written: syntax, aliases: sourceMetadata.aliases)
-                else { return nil }
-                return field.name
-            })
-            let model = try MacroCompilation(
-                typeName: typeName, namespace: declaration.is(EnumDeclSyntax.self), program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
-                authoredActionNames: actionNames, payloadLabels: payloadLabels,
-                constrainedConfigurationFields: Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name)),
-                projectedConfigurationFields: projectedConfigurationFields,
-                sourceSetIdentities: Set(enumInfos.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities),
-                authoredStorageRecords: authoredRecordStorage.records,
-                authoredSwiftStringFields: authoredRecordStorage.swiftStringFields,
-                authoredSwiftSetFields: authoredRecordStorage.swiftSetFields,
-                isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
-                branchLocations: facts.branchLocations,
-                effectsType: source.effects, authoredHeader: source.header, preferredStart: facts.preferredStart,
-                publicActionArguments: Dictionary(parsed.publicActionDeclarations.compactMap { declaration in
-                    (declaration.declaration as? ParsedPublicAction).map { ($0.reference.name, $0.arguments) }
-                }, uniquingKeysWith: { first, _ in first })
-            )
-            return (model, evidence)
+            return (try MacroCompilation(program: program, surface: surface(of: read, declaration: declaration)), evidence)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
-            located.sourceOffset = located.sourceOffset ?? facts.declarationLocations.offset(for: located.path)
+            located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)
             throw located
         }
+    }
+
+    /// The facts the generated Swift takes from the model's source, all read from the parse.
+    private static func surface(of read: ParsedModel, declaration: some DeclGroupSyntax) -> GeneratedSurface {
+        let facts = read.parsed, source = read.source, metadata = read.sourceMetadata, parsed = read.specification
+        var surface = GeneratedSurface(typeName: read.typeName)
+        surface.namespace = declaration.is(EnumDeclSyntax.self)
+        surface.hasPublicActionDeclarations = !parsed.publicActionDeclarations.isEmpty
+        surface.authoredActionNames = facts.authoredActionNames
+        if let action = source.header?.actions,
+           let labels = metadata.enums.first(where: { $0.typeName == action || $0.typeName == action + ".Label" }) {
+            // Implicit control steps have no Do site from which to recover their Swift spelling.
+            for entry in labels.cases {
+                switch entry.value {
+                case .string(let label), .constant(let label):
+                    if surface.authoredActionNames[label] == nil { surface.authoredActionNames[label] = entry.name }
+                default: break
+                }
+            }
+        }
+        if let action = read.members.compactMap({ $0.decl.as(EnumDeclSyntax.self) }).first(where: {
+            $0.name.text == source.header?.actions
+        }) {
+            for member in action.memberBlock.members {
+                guard let cases = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
+                for element in cases.elements {
+                    guard let parameters = element.parameterClause?.parameters else { continue }
+                    surface.payloadLabels[element.name.sourceIdentifierName] = parameters.map { $0.firstName?.sourceIdentifierName ?? "_" }
+                }
+            }
+        }
+        surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
+        surface.projectedConfigurationFields = Set(facts.configurationFields.compactMap { field -> String? in
+            guard let syntax = field.annotatedType, let type = facts.configurationParameters[field.name]?.type,
+                  NativeTypeDeclarations.configurationNeedsProjection(type, written: syntax, aliases: metadata.aliases)
+            else { return nil }
+            return field.name
+        })
+        let recordIdentities = metadata.structs.values
+            .filter { SourceDeclarationTypes.inheritedTypeNames(in: $0.inheritanceClause).contains("FormalCollectionElement") }
+            .map { SourceTypeResolver.qualifiedName(of: $0) }
+        surface.sourceSetIdentities = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities)
+        let storage = NativeTypeDeclarations.recordsUsingFormalStorage(
+            in: metadata, resolver: read.sourceTypeResolver, authoredStateTypes: facts.authoredStateFields.map(\.type))
+        surface.authoredStorageRecords = storage.records
+        surface.authoredSwiftStringFields = storage.swiftStringFields
+        surface.authoredSwiftSetFields = storage.swiftSetFields
+        surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
+        surface.branchLocations = facts.branchLocations
+        surface.effectsType = source.effects
+        surface.authoredHeader = source.header
+        surface.preferredStart = facts.preferredStart
+        surface.publicActionArguments = Dictionary(parsed.publicActionDeclarations.compactMap { declaration in
+            (declaration.declaration as? ParsedPublicAction).map { ($0.reference.name, $0.arguments) }
+        }, uniquingKeysWith: { first, _ in first })
+        return surface
     }
 
     // MARK: - Helpers

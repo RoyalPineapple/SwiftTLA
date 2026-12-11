@@ -997,7 +997,7 @@ import SwiftTLAMacros
                 }
                 let program = try CompiledProgram(inputs: inputs)
                 let artifacts = try SwiftNativeCompiler.artifacts(
-                    for: MacroCompilation(typeName: "FilteredBuilder", program: program))
+                    for: MacroCompilation(program: program, surface: GeneratedSurface(typeName: "FilteredBuilder")))
                 #expect(artifacts.ir.identity == builtCompilation.identity)
                 #expect(artifacts.ir.layout.actions.filter { !$0.isTermination }.map(\.declaration.name) == expected)
                 let expectedActionNames = Set(expected)
