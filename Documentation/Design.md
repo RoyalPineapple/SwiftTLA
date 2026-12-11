@@ -102,9 +102,11 @@ implementation work; they do not justify removing families from the target.
 
 Generated machines expose their complete typed snapshots and all native
 successors. `MachineValidator` checks them as a typed event stream; only its
-exhausted result establishes complete exploration. `ReachabilityGraph` retains a
-complete graph for callers that need topology or traces. Both evaluate generated
-assumptions, invariants, and termination guards without TLC.
+exhausted result establishes complete exploration. It is the only exhaustive
+search. `ReachabilityGraph` keeps the numbered graph its events describe, for
+callers that need topology, traces, temporal or refinement results; `check`,
+`checkReport` and `explore` build it, honouring a scenario's VIEW. The search
+evaluates generated assumptions, invariants, and termination guards without TLC.
 Native temporal analysis evaluates generated predicates over the completed graph and uses the declared fairness conditions.
 Supported refinement checks use generated abstract transitions and generated state mappings.
 Independent TLC comparisons cover the registered finite cases and model-owned scenarios.
