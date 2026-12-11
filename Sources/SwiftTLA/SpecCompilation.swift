@@ -2821,6 +2821,11 @@ extension CompiledProgram {
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
         renderer.localDefinitions = localDefinitionPlacement(exported)
+        // A generated refinement's mappings are written into this module after it is rendered
+        // (`renderGeneratedModelValue`), so a fold there calls this module's FoldRight.
+        if generatedRefinements.contains(where: { ($0.parameters + $0.state).contains { $0.value.expression.containsFold } }) {
+            renderer.declareFoldRight()
+        }
         if structuralPath.isEmpty && allowConfiguredIntegers && isEligibleForConfiguredInt64 {
             let occupied = reserved.union(binderNames.values).union(modelValues)
                 .union(layout.actions.map(\.renderedName)).union(moduleNames.values)

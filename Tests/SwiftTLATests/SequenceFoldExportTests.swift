@@ -105,4 +105,47 @@ struct SequenceFoldExportTests {
         #expect(Self.occurrences(of: "LOCAL FoldRight(op(_, _), seq, base_) ==\n", in: tla) == 1)
         #expect(!tla.contains("foldSuffix"))
     }
+
+    static let refinement = """
+        import SwiftTLA
+        import SwiftTLAMacros
+
+        @TLAModel
+        enum TotalTarget {
+            struct State { var value: Int = 0 }
+            enum Action: String, CaseIterable, Sendable { case advance }
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self, named: "TotalTarget") { state in
+                    Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 3) }
+                }
+            }
+        }
+
+        @TLAModel
+        enum ListSource {
+            struct State { var values: [Int] }
+            enum Action: String, CaseIterable, Sendable { case advance }
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self, named: "ListSource") { (scope: SpecificationScope) in
+                    let state = State.initially(in: scope, values: .value([]))
+                    Do(Action.advance, when: state.values.count == 0) { Assign(state.values, to: [1, 2]) }
+                    let abstract = Instance(of: TotalTarget.Machine.self) {}
+                    abstract
+                    let Total = Refinement(instance: abstract) {
+                        Map(\\.value, from: Fold(state.values.expr, startingWith: 0) { item, total in item + total })
+                    }
+                    Total
+                }
+            }
+        }
+        """
+
+    @Test("a fold that only a refinement mapping writes calls the root module's FoldRight")
+    func foldInRefinementMapping() throws {
+        let target = try CompiledModel(source: Self.refinement, declarationNamed: "TotalTarget")
+        let source = try CompiledModel(source: Self.refinement, declarationNamed: "ListSource")
+        let tla = try source.render(linking: [target]).tlaBundle.tla
+        #expect(tla.contains("abstract == INSTANCE TotalTarget WITH value <- (FoldRight(LAMBDA item, total : (item + total), values, 0))\n"))
+        #expect(Self.occurrences(of: "LOCAL FoldRight(op(_, _), seq, base) ==\n", in: tla) == 1)
+    }
 }

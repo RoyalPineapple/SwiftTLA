@@ -1232,6 +1232,9 @@ struct CompiledTLARenderer {
         return names
     }
 
+    /// Makes the module define FoldRight for an expression that is rendered into it afterwards.
+    func declareFoldRight() { finiteCandidateCache.usesFoldRight = true }
+
     /// CommunityModules' `FoldRight` (SequencesExt.tla), with its `MapThenFoldSet` and `Min` calls written out.
     /// The module carries the text itself: TLC replaces operators of a module named SequencesExt or Folds by
     /// Java code when the CommunityModules jar is on its class path (see `communityModuleNamesWithOverrides`).
@@ -2858,5 +2861,17 @@ extension CompiledOperation {
                 actual: String(describing: self), nextSafeAction: "Check operation lowering before rendering.")
         }
         return parts
+    }
+}
+
+extension CompiledExpression {
+    /// Whether the expression holds a sequence fold, outside the bodies of the functions it calls.
+    var containsFold: Bool {
+        var pending = [self]
+        while let expression = pending.popLast() {
+            if case .foldFunction = expression.operation { return true }
+            pending += expression.children
+        }
+        return false
     }
 }
