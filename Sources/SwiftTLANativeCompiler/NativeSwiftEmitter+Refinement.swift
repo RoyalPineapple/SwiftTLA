@@ -184,11 +184,14 @@ extension NativeSwiftEmitter {
             if case .set = type { return try mapping(".init(\(map))", throws: false) }
             return try mapping(map, throws: false)
         case .dictionary(let key, let element):
-            let keyCode = try refinementConversion("entry.key", from: key)
-            let valueCode = try refinementConversion("entry.value", from: element)
+            let keyCode = try refinementConversion("entry", from: key)
+            let valueCode = try refinementConversion("entry", from: element)
             let throwing = keyCode.throws || valueCode.throws
-            let entry = "(\(keyCode.throws ? "try " : "")\(keyCode.code), \(valueCode.throws ? "try " : "")\(valueCode.code))"
-            return try mapping(".init(uniqueKeysWithValues: \(throwing ? "try " : "")_refinementValue.map { entry in \(entry) })", throws: false)
+            let keyType = try swiftType(key), valueType = try swiftType(element)
+            return ("SwiftTLA._refinementFunction(\(value), key: { (entry: \(keyType)) in \(keyCode.throws ? "try " : "")"
+                + keyCode.code
+                + " }, value: { (entry: \(valueType)) in \(valueCode.throws ? "try " : "")"
+                + valueCode.code + " })", throwing)
         default:
             throw unsupported("refinement mapping of \(type)")
         }
