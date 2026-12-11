@@ -63,48 +63,6 @@ enum SettlingKeyedVisit<Key: TLAKey> {
     }
 }
 
-/// One process for each configured key. Each calls a procedure with its own key. The procedure's `Key`
-/// parameter starts at `Key.defaultValue` (`k0` over model values), the one key literal a generic model
-/// holds; `k0` is not configured, so no class holds it and every derived permutation leaves it in place.
-@TLAModel
-enum KeyedHandoff<Key: TLAKey> {
-    struct Configuration: Sendable {
-        let keys: Set<Key>
-    }
-
-    struct State {
-        var handled: Set<Key> = []
-    }
-
-    enum Step: String, CaseIterable { case enter, handle }
-    enum Routine: String, CaseIterable { case handle }
-
-    enum Action: Hashable, Sendable {
-        case enter(process: Key)
-        case procedure_handle_handle(process: Key)
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self,
-              named: "KeyedHandoff") { state, config in
-            Algorithm("KeyedHandoff") {
-                let handled = state.handled
-                Procedure(Routine.handle, parameters: Key.self) { key in
-                    Do(Step.handle) {
-                        Assign(handled, to: handled.inserting(key))
-                        Return()
-                    }
-                }
-                Each(config.keys) { member in
-                    Do(Step.enter) { Call(Routine.handle, with: member) }
-                }
-            }
-            Invariant("handledIsConfigured") { state.handled.isSubset(of: config.keys) }
-        }
-    }
-}
-
 /// This file, which holds the source the compiler reads.
 let derivedKeySymmetryFixtures = URL(fileURLWithPath: #filePath)
 

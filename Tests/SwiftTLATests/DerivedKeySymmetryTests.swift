@@ -101,29 +101,62 @@ struct DerivedKeySymmetryTests {
         #expect(!(try model.render(validation: numbers).tlaBundle.cfg.contains("SYMMETRY")))
     }
 
-    @Test("a class of more than seven keys gets no symmetry: 8! permutations cost TLC more than they save")
-    func classSizeLimit() throws {
-        #expect(try declaredKeySymmetryClasses(keyedVisitExport(keys: 7)) == [Value.first(7).map(\.description)])
-        let eight = try keyedVisitExport(keys: 8)
-        #expect(!eight.cfg.contains("SYMMETRY"), "\(eight.cfg)")
+    @Test("the product sets no class-size limit: eight interchangeable keys form one class")
+    func noClassSizeLimit() throws {
+        #expect(try declaredKeySymmetryClasses(keyedVisitExport(keys: 8)) == [Value.first(8).map(\.description)])
     }
 
-    @Test("a procedure's Key parameter starts at the default key, which every permutation leaves in place")
-    func procedureDefaultKeyIsFixed() throws {
-        let keys = Value.first(3)
-        let configuration = KeyedHandoff<Value>.Configuration(keys: Set(keys))
-        let scenario = KeyedHandoff<Value>.Machine.ValidationScenario.run(
-            "handoff", configuration: configuration, checking: Set(KeyedHandoff<Value>.Machine.Property.allCases))
-        let bundle = try CompiledModel(contentsOf: derivedKeySymmetryFixtures, declarationNamed: "KeyedHandoff")
-            .render(validation: scenario).tlaBundle
-        #expect(bundle.tla.contains(Value.defaultValue.description), "\(bundle.tla)")
-        let classes = try #require(try declaredKeySymmetryClasses(bundle), "\(bundle.cfg)")
-        #expect(classes == [["k1", "k2", "k3"]])
-        let found = try firstNonCommutingRenaming(
-            KeyedHandoff<Value>.Machine.initialMachines(configuration: configuration),
-            group: permutations(preserving: classes),
-            checking: .init(properties: Set(KeyedHandoff<Value>.Machine.Property.allCases), checkDeadlock: false))
-        #expect(found == nil, "\(found ?? "")")
+    @Test("a procedure cannot take a Key parameter: its default would be a key literal")
+    func procedureKeyParameterIsRejected() throws {
+        // A procedure parameter starts at `Value.defaultValue`, `k0` over model values: a key the
+        // configuration does not hold, which every derived permutation would have to leave in place. The
+        // compiler rejects the model, so no export holds such a literal. If this is ever accepted, add a
+        // symmetry test with this model: `k0` must be in no class.
+        let source = """
+            enum KeyedHandoff<Key: TLAKey> {
+                struct Configuration: Sendable {
+                    let keys: Set<Key>
+                }
+
+                struct State {
+                    var handled: Set<Key> = []
+                }
+
+                enum Step: String, CaseIterable { case enter, handle }
+                enum Routine: String, CaseIterable { case handle }
+
+                enum Action: Hashable, Sendable {
+                    case enter(process: Key)
+                    case procedure_handle_handle(process: Key)
+                    case Terminating
+                }
+
+                static var spec: TLASpec {
+                    #spec(State.self, actions: Action.self, configuration: Configuration.self,
+                          named: "KeyedHandoff") { state, config in
+                        Algorithm("KeyedHandoff") {
+                            let handled = state.handled
+                            Procedure(Routine.handle, parameters: Key.self) { key in
+                                Do(Step.handle) {
+                                    Assign(handled, to: handled.inserting(key))
+                                    Return()
+                                }
+                            }
+                            Each(config.keys) { member in
+                                Do(Step.enter) { Call(Routine.handle, with: member) }
+                            }
+                        }
+                        Invariant("handledIsConfigured") { state.handled.isSubset(of: config.keys) }
+                    }
+                }
+            }
+            """
+        do {
+            _ = try TLASpecVerifier.parseAndVerify(try modelDeclaration(source))
+            Issue.record("a procedure with a Key parameter compiled; add a derived-symmetry test for it")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .unsupportedTypeParameterOperation, "\(diagnostic)")
+        }
     }
 
     @Test("every derived permutation commutes with the generated machine's steps", arguments: [2, 3, 4])
