@@ -61,6 +61,22 @@ Apply these rules when designing a feature, authoring a port, or reviewing a gen
 6. **Let the run choose its question.** A model owns the configuration type and the meaning of its predicates. A peer checks declaration supplies concrete values, selected claims, and expectations. Pass that same run to native checking and TLA+ export. See [the camera's selected checks](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraChecks.swift).
 7. **Preserve observable behavior across representations.** Compare complete initial states, labeled transitions, ordered requests, reached failures with their operands and preceding bindings, and selected checking outcomes. For an upstream port, keep the published configuration and document any representation mapping in the comparator. Report bounded runs with their limits. An exhaustive comparison establishes agreement for that configuration. Proving preservation for every accepted program also requires a checked connection to both compiler outputs.
 
+### Types first
+
+SwiftTLA exists to use Swift's type system to make TLA+ better. Every feature
+answers one question: what can a Swift type prove, so that TLC has less to check
+or checks more soundly? Types already replace TLA+'s `TypeOK`, prove that a
+`switch` over an enum covers every case, give actions and properties typed
+handles, and, through a generic model's equality-only `Key: TLAKey`, prove that
+the model cannot tell one key from another. The line is the one aphyr's
+[Typing the technical interview](https://aphyr.com/posts/342-typing-the-technical-interview)
+draws by crossing it: types carry structure and proofs about structure; the
+search stays in the generated machine and in TLC. The type checker does no
+arithmetic, no search and nothing undecidable, and a broken rule is reported as
+a readable model diagnostic, not as a page of unsolved constraints. A fact
+proved by a type is used once, by the compiler, for both the generated machine
+and the TLA+ export.
+
 ## 2. Architecture
 
 ```mermaid
