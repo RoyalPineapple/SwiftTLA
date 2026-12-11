@@ -30,10 +30,10 @@ struct ClosedInitialValueFoldingTests {
     @Test("a closed initial value compiles, renders and identifies as the literal it folds to")
     func closedInitialValueMatchesItsLiteral() throws {
         let folded = try parsedSpecification("""
-            { Var("count", 4 / 2 + 1); Action("stay") { ActionExpr.unchanged(.named("count")) } }
+            { let count = Var("count", 4 / 2 + 1); Variable(count) }
             """)
         let literal = try parsedSpecification("""
-            { Var("count", 3); Action("stay") { ActionExpr.unchanged(.named("count")) } }
+            { let count = Var("count", 3); Variable(count) }
             """)
         #expect(folded.diagnostics.isEmpty && literal.diagnostics.isEmpty)
         let foldedCompilation = try folded.compile(), literalCompilation = try literal.compile()
@@ -44,7 +44,7 @@ struct ClosedInitialValueFoldingTests {
     @Test("a closed initial value without a value is the compiler's diagnostic at the variable, not the parser's")
     func unevaluableInitialValueIsACompilerDiagnostic() throws {
         let parsed = try parsedSpecification("""
-            { Var("count", 1 / 0); Action("stay") { ActionExpr.unchanged(.named("count")) } }
+            { let count = Var("count", 1 / 0); Variable(count) }
             """)
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         do {
