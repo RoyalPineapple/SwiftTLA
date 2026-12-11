@@ -7,6 +7,8 @@ internal struct AuthoredPlusCalModule: Sendable {
     let defineDeclarations: [String]
     let postTranslationDeclarations: [String]
     let refinements: [String]
+    /// Our translation of the algorithm, placed where the official translator puts its own.
+    let translation: [String]
 
     var supportDeclarations: [String] {
         constants + preludeDeclarations
@@ -64,6 +66,9 @@ internal struct AlgorithmPlusCalRenderer {
             lines.append("}")
         }
         lines.append("} *)")
+        lines.append("\\* BEGIN TRANSLATION")
+        lines += module.translation
+        lines.append("\\* END TRANSLATION")
         lines += module.postTranslationDeclarations
         lines += module.refinements
         lines.append("====")
