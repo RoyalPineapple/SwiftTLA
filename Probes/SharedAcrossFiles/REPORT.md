@@ -45,6 +45,15 @@ libraries, the ports' libraries and authors' libraries.
 5. **A build-tool plugin sees everything** (the target and its recursive dependencies' sources: 250+ files
    in the probe, because macro dependencies count). But it can only add files. It cannot attach member
    attributes, rewrite the author's declaration or add stored members.
+6. **A macro writes the author's plugin.** The whole plugin file is two lines:
+   `@main @TLAModelPlugin(Coherence.self, CacheState.self, Node.self) struct CacheModelsPlugin {}`. The
+   attached macro adds the nested model macro type, the linked list, `providingMacros` and the
+   `CompilerPlugin` conformance (`GeneratedPlugin` probe). Swift rejects two shorter forms:
+   - A freestanding macro cannot make the `@main` type (`macro expansion cannot introduce '@main' type`).
+   - A macro cannot write the models module's `macro TLAModel() = #externalMacro(...)` line
+     (`macro expansion cannot introduce macro`, `MacroDeclNegative` probe).
+   So the author still writes the `.macro` target in `Package.swift`, the `@main struct` line and the
+   `#externalMacro` line.
 
 ## Options
 
@@ -114,11 +123,12 @@ This is Option 1's authoring, Option 3's shape and Option 4's `#externalMacro`, 
   @TLAShared public enum Node: String, CaseIterable, Sendable { case n1, n2 }
   @TLALibrary public enum Coherence { public static func exclusiveOwner(_ cache: [Node: CacheState]) -> Node? { ... } }
 
-  // Module CacheModelsPlugin (.macro), three lines plus one list
-  struct Model: ModelExpansion { static let linked: [any TLALinked.Type] = [CacheState.self, Node.self, Coherence.self] }
+  // Module CacheModelsPlugin (.macro target that depends on CacheProtocol): the whole file
+  @main @TLAModelPlugin(CacheState.self, Node.self, Coherence.self)
+  struct CacheModelsPlugin {}
 
   // Module CacheModels
-  @attached(...) macro TLAModel() = #externalMacro(module: "CacheModelsPlugin", type: "Model")
+  @attached(...) macro TLAModel() = #externalMacro(module: "CacheModelsPlugin", type: "CacheModelsPlugin.Model")
   @TLAModel enum GermanControl { struct State { var cache: [Node: CacheState] ... } ... }
   // Refinement: Map(\.cache, from: state.cache)   (no projecting:)
   ```
@@ -171,8 +181,10 @@ This is Option 1's authoring, Option 3's shape and Option 4's `#externalMacro`, 
 - **Library errors are reported at the first model that reaches the definition.** A library that calls
   another library cannot be type-checked by its own leaf macro, which links neither. Mitigation: the
   diagnostic names the library definition. A library ships with a small checking model in a test target.
-- **An author with a library writes a plugin target.** That is about 10 lines plus Xcode's macro trust prompt.
-  The `KVsnap` port already does this.
+- **An author with a library writes a plugin target.** That is one `.macro` target entry in `Package.swift`,
+  a two-line plugin file (`@main @TLAModelPlugin(...) struct ... {}`) and one `#externalMacro` line in the
+  models module, plus Xcode's macro trust prompt. The `KVsnap` port already has a hand-written plugin of this
+  kind.
 
 ### Build plan
 
@@ -191,6 +203,11 @@ Each step is one pull request in its area. Ponytail review and a cleanliness pas
      modules).
    - `UpstreamModelPlugin` and `PortCatalog` read the same list (delete `UpstreamFormalModules.providers` as a
      second copy).
+   - Add `@TLAModelPlugin(_ linked: Any.Type...)` in `SwiftTLAModelExpansion`. It is an attached member and
+     extension macro on the plugin's `@main` struct, and it writes the nested `ModelExpansion` type,
+     `providingMacros` and the `CompilerPlugin` conformance. Rewrite `UpstreamModelPlugin` as
+     `@main @TLAModelPlugin(ClientCentric.self, KeyValueStoreUtil.self) struct UpstreamModelPlugin {}`.
+     `SwiftTLAPlugin` keeps its hand-written entry point, because it also provides the leaf macros.
 3. **`@TLAShared` for structs and enums.**
    - Public macro in `SwiftTLAMacros`. It emits `_tlaSource` plus the conformance code that `_TLARecordValue`
      / `_TLAFiniteEnum` emit today, through the same expansion functions (one route).
@@ -227,7 +244,8 @@ Each step is one pull request in its area. Ponytail review and a cleanliness pas
 
 1. **Accept "another module, not another file"** for libraries and shared types. The only way to get
    same-module visibility is Option 2, which replaces the macro driver.
-2. **Accept an author-written plugin target** for authors with their own libraries. The alternative is to
+2. **Accept an author-written plugin target** for authors with their own libraries. With `@TLAModelPlugin`,
+   it is a `Package.swift` entry, a two-line file and one `#externalMacro` line. The alternative is to
    restrict cross-module libraries to ones SwiftTLA ships.
 3. **Builder-form (`TLASpec`) libraries.** Option (a): they remain a supported linked form permanently, for
    imported TLA+ modules in the formal core (AGENTS allows formal core for imported modules). Option (b): they
