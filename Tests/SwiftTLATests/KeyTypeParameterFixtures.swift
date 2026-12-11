@@ -12,7 +12,9 @@ let keyedVisitSource = """
 @TLAModel
 enum KeyedVisit<Key: Hashable & Sendable> {
     struct Configuration: Sendable {
-        let keys: Set<Key>
+        // The domain of a key-typed input is `SUBSET Key`, which the renderer and the emitter do not write
+        // yet. Until they do, the only domain a model can spell is one of key collections without keys.
+        @TLADomain(Set<Set<Key>>([Set<Key>([])])) let keys: Set<Key>
     }
 
     struct State {

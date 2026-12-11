@@ -330,5 +330,25 @@
     "expect_layer": "tests",
     "expect_test": "DependencyOrderModelTests",
     "why": "The run step of the committed machine the lowerer runs does not close the cycle it reports: a cyclic initialization is reported as `first -> second` instead of `first -> second -> first`. Valid models still compile, so the build passes; the run disagrees with the hand-written witness. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
+  },
+  {
+    "id": "key-ordering-accepted-by-type-checker",
+    "construct": "type checker: a model's key type parameter supports equality only",
+    "file": "Sources/SwiftTLA/CompiledValueType.swift",
+    "find": "            throw typeParameterDiagnostic(name, usedAs: other)",
+    "replace": "            return other",
+    "expect_layer": "tests",
+    "expect_test": "KeyTypeParameterTests",
+    "why": "A key met where an Int is required merges into an Int instead of being rejected, so the type checker accepts `<`, `>=` and arithmetic on a key. The model's output would then depend on what the keys are, and a check over model values would no longer cover every key type. KeyTypeParameterTests (ordering and arithmetic) catch it."
+  },
+  {
+    "id": "choose-over-keys-accepted-by-type-checker",
+    "construct": "type checker: no order-dependent choice over a set of keys",
+    "file": "Sources/SwiftTLA/CompiledTypeChecker.swift",
+    "find": "                    if choosing, result.typeParameter != nil {",
+    "replace": "                    if !choosing, result.typeParameter != nil {",
+    "expect_layer": "tests",
+    "expect_test": "KeyTypeParameterTests",
+    "why": "CHOOSE over a set of keys is accepted, and a filter over a set of keys is rejected instead. The choice depends on the set's iteration order, which differs between Swift runs and TLC, so generated output would not be byte-identical. KeyTypeParameterTests (CHOOSE over keys, filtering over keys) catch both halves."
   }
 ]

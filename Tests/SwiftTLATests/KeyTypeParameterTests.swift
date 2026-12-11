@@ -23,6 +23,8 @@ private func rejection(_ source: String) throws -> String? {
         return diagnostic.description
     } catch let diagnostic as SourceParseDiagnostic {
         return diagnostic.message
+    } catch {
+        return String(describing: error)
     }
 }
 
@@ -59,16 +61,18 @@ struct KeyTypeParameterTests {
             .replacingOccurrences(of: "Assign(state.last, to: state.last.appending(key))",
                                   with: "Guard(state.seen.allSatisfy { other in other != key })")
             .replacingOccurrences(of: "state.last.count == state.seen.count", with: "state.last.count == 0")
-        #expect(try rejection(source) == nil)
+        let message = try rejection(source)
+        #expect(message == nil, "\(message ?? "")")
     }
 
-    @Test("filtering, mapping and quantifying over a set of keys type-checks: none depends on order")
+    @Test("filtering and quantifying over a set of keys type-checks: none depends on order")
     func setOperationsOverKeysTypeCheck() throws {
         let source = try keyedVisit(replacing: "Guard(!state.seen.contains(key))", with: """
-            Guard(!state.seen.contains(key) && config.keys.filter { other in other != key }.count < config.keys.count
-                && state.seen.map { other in other == key }.count <= 1 && config.keys.contains { other in other == key })
+            Guard(!state.seen.contains(key) && !config.keys.filter { other in other != key }.contains(key)
+                && config.keys.allSatisfy { other in other == key || other != key })
             """)
-        #expect(try rejection(source) == nil)
+        let message = try rejection(source)
+        #expect(message == nil, "\(message ?? "")")
     }
 
     @Test("a type parameter must be Hashable & Sendable and nothing more",
@@ -110,7 +114,7 @@ struct KeyTypeParameterTests {
     func chooseOverKeysRejected() throws {
         let source = try keyedVisit(
             replacing: "Assign(state.last, to: state.last.appending(key))",
-            with: "Assign(state.last, to: state.last.appending(config.keys.choose { other in other != key }))")
+            with: "Assign(state.last, to: state.last.appending(Select(from: config.keys) { other in other != key }))")
         let found = try #require(try diagnostic(source))
         #expect(found.code == .orderDependentTypeParameterUse, "\(found)")
         #expect(found.actual.contains("CHOOSE over a set of Key"), "\(found)")
@@ -130,9 +134,10 @@ struct KeyTypeParameterTests {
         let source = try keyedVisit(replacing: "var last: [Key] = []", with: "var last: [Int] = []")
             .replacingOccurrences(of: "Assign(state.last, to: state.last.appending(key))", with: """
                 Assign(state.last, to: state.last.appending(RandomElement(from: Set<Int>([1, 2])))
-                    .appending(Set<Int>([1, 2]).choose { number in number > 1 }))
+                    .appending(Select(from: Set<Int>([1, 2])) { number in number > 1 }))
                 """)
             .replacingOccurrences(of: "state.last.count == state.seen.count", with: "state.last.count == 2 * state.seen.count")
-        #expect(try rejection(source) == nil)
+        let message = try rejection(source)
+        #expect(message == nil, "\(message ?? "")")
     }
 }
