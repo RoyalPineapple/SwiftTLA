@@ -105,8 +105,12 @@ the Swift generated from them. Each model is in `Sources/SwiftTLAEngineModels`;
 `scripts/generate-engine-machines.sh` expands it into `Sources/SwiftTLA/Generated`,
 where the runtime and the compiler call it. A pass numbers its inputs, runs the
 machine to completion, and maps the numbers back. Today the lowerer orders
-variable initializations with `DependencyOrder` and finds recursive local
-operators with `ReachableClosure`.
+variable initializations with `DependencyOrder`, finds recursive local
+operators with `ReachableClosure`, and orders actions by their ENABLED reads
+with `DependencyOrder` and closes those reads with `ReachableClosure`.
+`InitializationCertificate` certifies the resolved initialization plan; it
+shares nothing with `DependencyOrder`, whose order it checks.
+`ExpressionOutlining` numbers shareable expression trees with `ValueNumbering`.
 
 The compiler therefore compiles the models of its own algorithms. The
 committed machines are right for a tree when they are a fixed point: a
