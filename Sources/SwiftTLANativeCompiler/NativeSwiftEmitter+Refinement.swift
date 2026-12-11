@@ -141,8 +141,9 @@ extension NativeSwiftEmitter {
     /// type: a field the abstract struct lacks, a wrong field type or an unhandled case is a Swift compile error
     /// at this mapping. Each body is one expression, so Swift infers it from the field it is passed to.
     func refinementConversion(_ value: String, from type: CompiledValueType) throws -> (code: String, throws: Bool) {
-        func mapping(_ body: String, throws: Bool) throws -> (code: String, throws: Bool) {
-            ("SwiftTLA._refinementMapping(\(value)) { (_refinementValue: \(try swiftType(type))) in \(throws ? "try " : "")\(body) }", throws)
+        func mapping(_ body: String, throws canThrow: Bool) throws -> (code: String, throws: Bool) {
+            let source = try swiftType(type)
+            return ("SwiftTLA._refinementMapping(\(value)) { (_refinementValue: \(source)) in \(canThrow ? "try " : "")\(body) }", canThrow)
         }
         func members(_ parts: [(label: String, value: String, type: CompiledValueType)]) throws -> (String, Bool) {
             var throwing = false
