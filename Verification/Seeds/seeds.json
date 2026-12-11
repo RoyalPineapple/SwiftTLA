@@ -330,5 +330,15 @@
     "expect_layer": "tests",
     "expect_test": "DependencyOrderModelTests",
     "why": "The run step of the committed machine the lowerer runs does not close the cycle it reports: a cyclic initialization is reported as `first -> second` instead of `first -> second -> first`. Valid models still compile, so the build passes; the run disagrees with the hand-written witness. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
+  },
+  {
+    "id": "liveness-components-lowlink-not-passed-to-parent-in-committed-machine",
+    "construct": "warm algorithm run by the liveness checker: strongly connected components",
+    "file": "Sources/SwiftTLA/Generated/StronglyConnectedComponents.swift",
+    "find": "                        let (_key0, _element0) = _pending\n                        _value_lowlink_1[_key0 - 1] = _element0",
+    "replace": "                        let (_key0, _element0) = _pending\n                        _ = (_key0, _element0)",
+    "expect_layer": "tests",
+    "expect_test": "StronglyConnectedComponentsModelTests",
+    "why": "The run step `leave` of the committed machine the liveness checker runs no longer lowers the parent's lowlink to the child's when the search goes back up, so a cycle closed through a descendant is split into one component per state. The liveness checker then sees no fair cycle through that component and can report a violated property as satisfied. Only the run (what runToCompletion executes) is edited; the checker's successor code is not, so the model check alone does not see it. The witness tests run the machine and compare it with the hand-written Tarjan search."
   }
 ]
