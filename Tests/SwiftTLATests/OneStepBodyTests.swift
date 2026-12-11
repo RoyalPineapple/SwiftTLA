@@ -20,12 +20,24 @@ private struct MachineFunctions {
     }
 
     /// The machine struct nested in the first enum of a generated file.
-    init(file: String) throws {
-        let source = Parser.parse(source: file)
+    ///
+    /// SwiftSyntax's parser recurses once per nesting level, and a debug build of it overflows a Swift Testing worker
+    /// thread (512 KB on macOS) on the engine machines' nested expressions. The compiler parses them on its own large
+    /// stack, so the file is parsed here on a thread with the 8 MB a main thread has.
+    init(file: String) async throws {
+        let source = await Self.parseOnLargeStack(file)
         let model = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first)
         let machine = try #require(model.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .first { $0.name.text == "Machine" })
         self.init(machine.memberBlock.members.map(\.decl))
+    }
+
+    private static func parseOnLargeStack(_ file: String) async -> SourceFileSyntax {
+        await withCheckedContinuation { continuation in
+            let thread = Thread { continuation.resume(returning: Parser.parse(source: file)) }
+            thread.stackSize = 8 << 20
+            thread.start()
+        }
     }
 
     /// The action ordinals that have a step body.
@@ -91,12 +103,12 @@ private struct MachineFunctions {
 /// call; no other function holds its update text.
 struct OneStepBodyTests {
     @Test("each committed engine machine has one body for each step with one outcome, and no second copy")
-    func engineMachines() throws {
+    func engineMachines() async throws {
         let directory = packageRoot().appendingPathComponent("Sources/SwiftTLA/Generated")
         let files = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasSuffix(".swift") }.sorted()
         #expect(files.count == 10)
         for file in files {
-            let machine = try MachineFunctions(file: String(contentsOf: directory.appendingPathComponent(file), encoding: .utf8))
+            let machine = try await MachineFunctions(file: String(contentsOf: directory.appendingPathComponent(file), encoding: .utf8))
             #expect(!machine.stepOrdinals.isEmpty, "\(file)")
             #expect(machine.secondCopies() == [], "\(file)")
             // Every step of the run is a body call or a send.
