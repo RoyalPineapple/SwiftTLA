@@ -1342,6 +1342,7 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case assignmentToBinder
         case duplicateBinder
         case unresolvedImportedSymbol
+        case rootWithoutBehavior
     }
 
     public let code: Code
@@ -2591,7 +2592,16 @@ extension CompiledProgram {
     }
 
     package func renderModule() throws -> RenderedModule {
-        try renderModule(named: moduleName, owningRoot: moduleName, structuralPath: [], reserving: [])
+        // A module of definitions alone gives TLC nothing to check; it reaches TLA+ as an import of a model.
+        guard !layout.variables.isEmpty || !behavior.actions.isEmpty || !behavior.invariants.isEmpty
+                || !behavior.reachabilityProperties.isEmpty || !behavior.temporalProperties.isEmpty
+                || behavior.assume != nil || authoredAlgorithm != nil else {
+            throw CompilationDiagnostic(code: .rootWithoutBehavior, stage: .rendering,
+                path: "export.\(moduleName)", expected: "a model with state, actions, properties or assumptions",
+                actual: "a module that declares only definitions",
+                nextSafeAction: "Export the model that imports this module; its definitions are written where the model uses them.")
+        }
+        return try renderModule(named: moduleName, owningRoot: moduleName, structuralPath: [], reserving: [])
     }
 
     package func renderGeneratedModelValue(_ value: CompiledStateQuery) throws -> String {

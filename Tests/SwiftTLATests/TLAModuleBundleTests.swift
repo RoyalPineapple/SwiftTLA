@@ -91,7 +91,10 @@ struct TLAModuleBundleTests {
 
   @Test("a compiled bundle rejects an undeclared source file")
   func compiledBundleRejectsUndeclaredSource() throws {
-    let compiled = try TLASpec("Root") {}.compile().productExport().tlaBundle
+    let compiled = try TLASpec("Root") {
+      Var("count", 0)
+      Action("stay") { ActionExpr.unchanged(.named("count")) }
+    }.compile().productExport().tlaBundle
     let bundle = TLAModuleBundle(
       root: compiled.root,
       imports: compiled.imports + [
@@ -276,6 +279,8 @@ struct TLAModuleBundleTests {
   func importedModuleUsesScopedFiniteReplacement() throws {
     let consumer = TLASpec("BoundedZSequences") {
       Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2))
+      Var("count", 0)
+      Action("stay") { ActionExpr.unchanged(.named("count")) }
     }
 
     #expect(try consumer.compile().productExport().tlaBundle.tla.contains("ZSequencesNat == 0..2"))
@@ -474,4 +479,24 @@ struct TLAModuleBundleTests {
     #expect(try consumer.compile().render().tlaBundle.imports[0].tla.contains("VARIABLES Base"))
   }
 
+  // A root that declares only definitions has nothing for TLC to check. Its definitions reach TLA+ as an
+  // import of a model that uses them, so exporting it as a root is an error, not an empty module.
+  @Test("a library module exported as a root is refused with a diagnostic that names the model route")
+  func libraryRootIsRefused() throws {
+    do {
+      _ = try Folds.module.compile().productExport()
+      Issue.record("A module of definitions alone was exported as a root")
+    } catch let diagnostic as CompilationDiagnostic {
+      #expect(diagnostic.code == .rootWithoutBehavior)
+      #expect(diagnostic.path == "export.Folds")
+      #expect(diagnostic.nextSafeAction.contains("imports this module"))
+    }
+  }
+
+  @Test("a root whose only behaviour is an assumption still exports")
+  func assumptionRootExports() throws {
+    let specification = TLASpec("AssumptionOnly") { Assume(StateExpr.equal(.int(1), .int(1))) }
+    let module = try specification.compile().productExport().tlaBundle.root.tla
+    #expect(module.contains("ASSUME (1 = 1)"))
+  }
 }

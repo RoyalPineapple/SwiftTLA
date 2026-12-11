@@ -418,9 +418,15 @@ struct FormalOperatorTests {
           .linkedOperators.formalOperatorDefinitions
       ) == .int(6)
     )
-    let rendered = try Folds.module.compile().render().tlaBundle.tla
-    #expect(rendered.contains("MapThenFoldSet(op(_, _),"))
-    #expect(rendered.contains("choose(_),"))
+    // A library module reaches TLA+ as an import of a model that uses it.
+    let model = TLASpec("FoldsUser") {
+      Import(Folds.module)
+      Var("total", 0)
+      Action("fold") { ActionExpr.assign(.named("total"), expression) }
+    }
+    let folds = try #require(try model.compile().productExport().tlaBundle.imports.first { $0.name == "Folds" })
+    #expect(folds.tla.contains("MapThenFoldSet(op(_, _),"))
+    #expect(folds.tla.contains("choose(_),"))
   }
 
   @Test("Functions definitions execute through the imported formal environment")
@@ -463,7 +469,13 @@ struct FormalOperatorTests {
     #expect(try compiledValue(pointwise, formalOperators: functions) == .function([
       .int(1): .int(11), .int(2): .int(22), .int(3): .int(33)
     ]))
-    #expect(try FunctionsModule.module.compile().render().tlaBundle.tla.contains("Restrict(f, S) =="))
+    let model = TLASpec("FunctionsUser") {
+      Import(FunctionsModule.module)
+      Var("total", 0)
+      Action("restrict") { ActionExpr.assign(.named("total"), .functionApply(restrict, .int(1))) }
+    }
+    let imported = try #require(try model.compile().productExport().tlaBundle.imports.first { $0.name == "Functions" })
+    #expect(imported.tla.contains("Restrict(f, S) =="))
   }
 
 }

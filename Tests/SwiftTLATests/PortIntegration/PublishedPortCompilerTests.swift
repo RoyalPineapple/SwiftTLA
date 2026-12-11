@@ -174,14 +174,28 @@ struct PublishedPortCompilerTests {
       #expect(try compiledValue(permutations, formalOperators: util) == .set([
         .tuple([.int(1), .int(2)]), .tuple([.int(2), .int(1)])
       ]))
-      #expect(try KeyValueStoreUtil.module.compile().render().tlaBundle.tla.contains(
-        "ReduceSet(op(_, _),"
-      ))
+      // A library module reaches TLA+ as an import of a model that uses it.
+      let imported = try #require(try utilUser(reduced).compile().productExport().tlaBundle.imports
+        .first { $0.name == "Util" })
+      #expect(imported.tla.contains("ReduceSet(op(_, _),"))
+    }
+
+    /// A model that imports the bundled Util module and assigns the value to its one variable.
+    private func utilUser(_ value: StateExpr) -> TLASpec {
+      TLASpec("UtilUser") {
+        Import(KeyValueStoreUtil.module)
+        Var("total", 0)
+        Action("reduce") { ActionExpr.assign(.named("total"), value) }
+      }
     }
 
     @Test("the bundled KeyValueStore Util module preserves its upstream imports")
     func bundledUtilModulePreservesImports() throws {
-        let bundle = try KeyValueStoreUtil.module.compile().productExport().tlaBundle
-        #expect(bundle.imports.map(\.name) == ["Folds", "Functions"])
+        let add = FormalOperator.lambda(.init(parameters: ["left", "right"],
+          body: .add(.variable("left"), .variable("right"))))
+        let reduced = StateExpr.operatorApplication(.reference("ReduceSet", arity: 3),
+          [.operator(add), .value(.setLiteral([.int(1), .int(2)])), .value(.int(0))])
+        let bundle = try utilUser(reduced).compile().productExport().tlaBundle
+        #expect(bundle.imports.map(\.name) == ["Folds", "Functions", "Util"])
     }
 }
