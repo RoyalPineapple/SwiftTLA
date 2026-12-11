@@ -302,6 +302,16 @@
     "why": "Two different definitions written under one name: the module declares the name twice (SANY rejects it) or a call reaches the wrong body."
   },
   {
+    "id": "export-invariant-level-counts-ignored-arguments",
+    "construct": "invariant witness: a call whose operator ignores its state argument",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "                for (index, argument) in expression.children.enumerated() where callee.parameters.contains(index) {\n",
+    "replace": "                for (index, argument) in expression.children.enumerated() where index >= 0 {\n",
+    "expect_layer": "tests",
+    "expect_test": "ConstantStateClaimsTests",
+    "why": "SANY gives F(x) the level of F's body when F ignores its parameter, so Instance!Never(value) is a constant and TLC folds the invariant before it registers it. The export must add the state witness there, as it does for any constant invariant."
+  },
+  {
     "id": "export-suffixed-copy-counts-as-instance-call",
     "construct": "named instance: a typed copy written under a suffixed name",
     "file": "Sources/SwiftTLA/SpecCompilation.swift",

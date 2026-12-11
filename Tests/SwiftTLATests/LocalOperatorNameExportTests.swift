@@ -141,7 +141,7 @@ struct LocalOperatorNameExportTests {
             invariants: [.init(name: "Check", body: .and(local, other))]))
         #expect(module.contains("item == TRUE"))
         #expect(module.contains("item_1 == (count <= 1)"))
-        #expect(module.contains("Check == ((IF item THEN item_1 ELSE FALSE)) /\\ (count = count)"))
+        #expect(module.contains("Check == (IF item THEN item_1 ELSE FALSE)"))
         #expect(!module.contains { $0.contains("resolvedFunction") })
     }
 

@@ -3041,13 +3041,17 @@ private extension CompiledModuleMetadata {
         requiredStandardModules: Set<StandardModule>, importedNames: [String], instancesAfterBehavior: Bool = false
     ) throws -> RenderedModule {
         let layout = renderer.layout
+        let functionLevels = renderer.functionLevels()
         func statePredicate(_ expression: CompiledExpression, negated: Bool = false) throws -> String {
             let rendered = try renderer.invariantPredicate(expression)
             let predicate = negated ? "~(\(rendered))" : rendered
             // TLC folds constant operators before registering invariants. Keep their
             // truth values unchanged while making initial-state witnesses observable.
+            // A resolved function's level follows SANY: an argument it ignores does not raise the call's level.
             let requirements = expression.stateRequirements(operators: renderer.operators)
-            guard requirements.variables.isEmpty, !requirements.requiresCompleteState,
+            let readsState = renderer.functions.isEmpty ? !requirements.variables.isEmpty
+                : renderer.readsState(expression, functionLevels: functionLevels)
+            guard !readsState, !requirements.requiresCompleteState,
                   let variable = layout.variables.first else { return predicate }
             let state = try renderer.state(.stateVariable(variable.id))
             return "(\(predicate)) /\\ (\(state) = \(state))"
