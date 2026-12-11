@@ -480,5 +480,15 @@
     "expect_layer": "tests",
     "expect_test": "SequenceFoldExportTests",
     "why": "The export writes FoldRight(op, base, seq) instead of FoldRight(op, seq, base): TLC folds over the base's domain, or fails, while the generated Swift folds the sequence. The renderer compiles and the Swift machine is unchanged; only the hand-written export text sees it."
+  },
+  {
+    "id": "closed-initial-value-identity-unfolded",
+    "construct": "Compiler: identity of a specification with a closed initial value",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "let identity = folding(module.foldedInitializations).compilationIdentity",
+    "replace": "let identity = compilationIdentity",
+    "expect_layer": "tests",
+    "expect_test": "ClosedInitialValueFoldingTests",
+    "why": "The identity names the unfolded closed expression instead of the literal it folds to, so a model written Var(\"x\", 4 / 2 + 1) gets a different identity from Var(\"x\", 3) although its TLA+ and generated machine are the same. The identity literal in generated Swift would change for every non-literal initial value."
   }
 ]
