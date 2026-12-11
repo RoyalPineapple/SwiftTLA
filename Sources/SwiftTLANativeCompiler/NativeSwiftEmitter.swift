@@ -203,12 +203,13 @@ struct NativeSwiftEmitter {
             enabledActionIDs.formUnion(condition.enabledActions)
         }
         self.enabledActionIDs = enabledActionIDs
-        typeDeclarations = sharedTypes ?? NativeTypeDeclarations(model: model)
+        let types = sharedTypes ?? NativeTypeDeclarations(model: model)
+        typeDeclarations = types
         variableNames = nativeVariableSlots(program.layout)
         // A stored zero-based sequence is checked for offsets 0..<count when written.
         zeroBasedStateFields = Set(model.api.variables.compactMap { field -> VariableID? in
             guard model.authoredHeader?.state != nil, let type = program.variableTypes[field.id],
-                  typeDeclarations.zeroBasedCollections.contains(type) else { return nil }
+                  types.zeroBasedCollections.contains(type) else { return nil }
             return field.id
         })
         stateMemberNames = Dictionary(uniqueKeysWithValues: model.api.variables.map { ($0.id, $0.swiftIdentifier) })
