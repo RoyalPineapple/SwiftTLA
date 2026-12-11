@@ -564,7 +564,8 @@ public struct RenderedSpecification: Sendable {
             intrinsicInvariants: configuration.intrinsicInvariants,
             invariants: configuration.invariants, reachabilityProperties: configuration.reachabilityProperties,
             properties: configuration.properties, refinements: configuration.refinements, initialAndNextRefinements: configuration.initialAndNextRefinements,
-            symmetry: configuration.symmetry, viewOperators: configuration.viewOperators, view: configuration.view,
+            symmetry: configuration.symmetry, derivedSymmetry: configuration.derivedSymmetry,
+            viewOperators: configuration.viewOperators, view: configuration.view,
             postconditionOperators: configuration.postconditionOperators, postcondition: configuration.postcondition)
         func configured(_ module: FramedModuleBundle) throws -> FramedModuleBundle {
             let definitions = module.bundle.usesConfiguredInt64 ? configuredDefinitions : mathematicalDefinitions
@@ -606,8 +607,8 @@ public struct RenderedSpecification: Sendable {
                  declarations: [String], _generatedConstants: [ConstantDecl], checkDeadlock: Bool, _generatedIntegerBitWidth: Int,
                  _generatedIntrinsicInvariants: [String],
                  invariants: [String], reachabilityProperties: [String], properties: [String], refinements: [String],
-                 symmetry: [String], viewOperators: [String] = [], postconditionOperators: [String] = [],
-                 actions: [RenderedAction], _generatedPlusCal: Result<TLAModuleSource, CompilationDiagnostic>? = nil,
+                 symmetry: [String], _derivedSymmetry: String? = nil, viewOperators: [String] = [],
+                 postconditionOperators: [String] = [], actions: [RenderedAction], _generatedPlusCal: Result<TLAModuleSource, CompilationDiagnostic>? = nil,
                  _generatedPlusCalProfiles: [String: Result<TLAModuleSource, CompilationDiagnostic>] = [:],
                  _assumptionsOnly: Bool = false, _behaviorSpecificationName: String = "Spec",
                  _generatedParameters: [(name: String, value: TLAValue)] = [],
@@ -636,7 +637,7 @@ public struct RenderedSpecification: Sendable {
             declarations: declarations, checkDeadlock: checkDeadlock,
             intrinsicInvariants: _generatedIntrinsicInvariants,
             invariants: invariants, reachabilityProperties: reachabilityProperties, properties: properties, refinements: refinements,
-            symmetry: symmetry, viewOperators: viewOperators,
+            symmetry: symmetry, derivedSymmetry: _derivedSymmetry, viewOperators: viewOperators,
             postconditionOperators: postconditionOperators)
         let name = source.name
         let module = FramedModuleBundle(source: source, cfg: try configuration.render(usesSymmetryReduction: false),
@@ -762,7 +763,8 @@ public struct RenderedSpecification: Sendable {
             properties: configuration.properties, refinements: configuration.refinements + [name],
             initialAndNextRefinements: behavior == .initialAndNext
                 ? configuration.initialAndNextRefinements.union([name]) : configuration.initialAndNextRefinements,
-            symmetry: configuration.symmetry, viewOperators: configuration.viewOperators, view: configuration.view,
+            symmetry: configuration.symmetry, derivedSymmetry: configuration.derivedSymmetry,
+            viewOperators: configuration.viewOperators, view: configuration.view,
             postconditionOperators: configuration.postconditionOperators,
             postcondition: configuration.postcondition)
         let instanceBody = "INSTANCE \(target.root.name)"
@@ -1048,7 +1050,7 @@ public struct RenderedSpecification: Sendable {
                 behavior: behavior, specificationName: profileOperator)
             .selectingSymmetry(symmetry).selectingView(view).selectingPostcondition(postcondition)
         func bundle(_ original: FramedModuleBundle, using configuration: TLCConfiguration) throws -> FramedModuleBundle {
-            original.configured(try configuration.render(usesSymmetryReduction: symmetry != nil))
+            original.configured(try configuration.render(usesSymmetryReduction: !configuration.symmetry.isEmpty))
         }
         func selectedBundle(_ original: Result<FramedModuleBundle, CompilationDiagnostic>,
                             using configuration: TLCConfiguration) throws -> Result<FramedModuleBundle, CompilationDiagnostic> {
@@ -2833,7 +2835,7 @@ extension CompiledProgram {
         return ordered
     }
 
-    private var exportedModelValueNames: Set<String> {
+    var exportedModelValueNames: Set<String> {
         refinements.reduce(moduleMetadata.modelValueNames.union(CompiledValue.modelValueNames(
             in: moduleMetadata.constants.map { CompiledValue(formal: $0.value) }))) {
             $0.union($1.abstract.exportedModelValueNames)

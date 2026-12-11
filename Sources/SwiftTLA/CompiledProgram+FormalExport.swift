@@ -18,8 +18,9 @@ extension CompiledProgram {
     }
 
     package func render(validation name: String?, configuration: TLAStateProjection? = nil,
-        publicActions: [FormalPublicActionContract] = [],
-        refinementTargets: [String: (program: CompiledProgram, includesControl: Bool)] = [:]) throws -> RenderedSpecification {
+                        publicActions: [FormalPublicActionContract] = [],
+                        refinementTargets: [String: (program: CompiledProgram, includesControl: Bool)] = [:],
+                        derivingKeySymmetry: Bool = true) throws -> RenderedSpecification {
         let selection = try name.map { name in
             guard let index = behavior.validationScenarios.firstIndex(where: { $0.name == name }) else {
                 throw CompiledValueType.diagnostic("validation", "unknown validation \(name)")
@@ -108,16 +109,34 @@ extension CompiledProgram {
             do { return try renderAuthoredPlusCal(declarations: module, fairnessProfile: profile).map { .success($0) } }
             catch let diagnostic as CompilationDiagnostic { return .failure(diagnostic) }
         }
+        var plusCalModule = try plusCal(nil)
         var profiles: [String: Result<TLAModuleSource, CompilationDiagnostic>] = [:]
         for profile in behavior.fairnessProfiles { profiles[profile.name] = try plusCal(profile) }
         let config = module.configuration
-        var result = try RenderedSpecification(_generatedModule: module.source,
+        var source = module.source
+        // A model that declares its own symmetry, links a refinement or is a refinement's target keeps it;
+        // an assumption module has no graph to reduce.
+        let symmetry = derivingKeySymmetry && moduleMetadata.symmetrySets.isEmpty && refinements.isEmpty
+            && generatedRefinements.isEmpty && !config.assumptionsOnly && !source.declaresConfiguredInt64
+            ? DerivedKeySymmetry.derive(parameters: parameters, keys: keys, typeParameters: typeParameters,
+                fixed: exportedModelValueNames,
+                sources: [source.text] + ([plusCalModule] + Array(profiles.values)).compactMap { try? $0?.get().text })
+            : nil
+        if let symmetry {
+            // The PlusCal modules share the root's configuration, so they define the operator it selects.
+            source = source.appending(symmetry.definitions)
+            plusCalModule = plusCalModule.map { $0.map { $0.appending(symmetry.definitions) } }
+            profiles = profiles.mapValues { $0.map { $0.appending(symmetry.definitions) } }
+            if let classes = symmetry.classes { parameters.append(classes) }
+        }
+        var result = try RenderedSpecification(_generatedModule: source,
             compilationIdentity: identity.value, declarations: config.declarations, _generatedConstants: module.constantValues,
             checkDeadlock: config.checkDeadlock, _generatedIntegerBitWidth: Int.bitWidth,
             _generatedIntrinsicInvariants: config.intrinsicInvariants, invariants: config.invariants,
             reachabilityProperties: config.reachabilityProperties, properties: config.properties, refinements: config.refinements,
-            symmetry: config.symmetry, viewOperators: config.viewOperators, postconditionOperators: config.postconditionOperators,
-            actions: actions, _generatedPlusCal: try plusCal(nil), _generatedPlusCalProfiles: profiles,
+            symmetry: config.symmetry + (symmetry.map { [$0.operatorName] } ?? []), _derivedSymmetry: symmetry?.operatorName,
+            viewOperators: config.viewOperators, postconditionOperators: config.postconditionOperators,
+            actions: actions, _generatedPlusCal: plusCalModule, _generatedPlusCalProfiles: profiles,
             _assumptionsOnly: config.assumptionsOnly, _behaviorSpecificationName: config.specificationName,
             _generatedParameters: parameters, _generatedImports: try module.imports.map { file in
                 guard let owner = module.importedOwnership.first(where: { $0.moduleName == file.name }) else {
@@ -164,7 +183,8 @@ extension CompiledProgram {
                 }
                 return TLAStateProjection.Entry(token: key, value: try evaluate(binding.value.expression, in: bindings).rendered(using: layout))
             }
-            let abstract = try target.program.render(validation: nil, configuration: TLAStateProjection(validating: values), refinementTargets: remaining)
+            let abstract = try target.program.render(validation: nil, configuration: TLAStateProjection(validating: values),
+                refinementTargets: remaining, derivingKeySymmetry: false)
             result = try result.linkingGeneratedRefinement(refinement.name, instance: refinement.instanceName,
                 target: abstract, behavior: refinement.behavior, parameters: mappedParameters, state: mappedState)
         }
