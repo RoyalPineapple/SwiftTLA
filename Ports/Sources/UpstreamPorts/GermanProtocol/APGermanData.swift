@@ -201,7 +201,7 @@ package enum APGermanDataModel {
             let abstract = Instance(of: APGermanControlModel.Machine.self) {
                 Bind(\.nodes, to: nodes)
                 Bind(\.noNode, to: noNode)
-                Bind(\.other, to: Node.other)
+                Bind(\.other, projecting: Node.other)
             }
             Refinement("Refinement", instance: abstract, behavior: .initialAndNext) {
                 Map(\.cache, projecting: Dictionary<Node, CacheState>.mapping(over: nodes) { node in state.cache[node].state })
