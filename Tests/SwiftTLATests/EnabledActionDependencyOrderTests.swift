@@ -28,23 +28,19 @@ private func handWrittenEnabledOrder(_ dependencies: [[Int]]) -> (order: [Int], 
 }
 
 /// The same answer from the committed machines, run the way the lowerer runs them: `DependencyOrder`
-/// for the order, then `ReachableClosure` from each action's own reads for its transitive reads.
+/// for the order, then `ShortestTraceSearch` with no goal from each action's own reads for its
+/// transitive reads.
 private func generatedEnabledOrder(_ dependencies: [[Int]]) throws -> (order: [Int], transitive: [Set<Int>])? {
-    var order = try DependencyOrder.Machine.makeMachine(configuration: .init(dependencies: dependencies))
-    let bound = order.configuration.stepBound
-    #expect(try order.runToCompletion(maximumSteps: bound) < bound, "\(dependencies)")
-    guard order.state.cycle.isEmpty else {
-        #expect(order.state.order.count < dependencies.count)
+    let order = try DependencyOrder.run(.init(dependencies: dependencies))
+    guard order.cycle.isEmpty else {
+        #expect(order.order.count < dependencies.count)
         return nil
     }
     let transitive = try dependencies.indices.map { index in
-        var closure = try ReachableClosure.Machine.makeMachine(
-            configuration: .init(successors: dependencies, seeds: dependencies[index]))
-        let bound = closure.configuration.stepBound
-        #expect(try closure.runToCompletion(maximumSteps: bound) < bound, "\(dependencies)")
-        return Set(dependencies.indices.filter { closure.state.reached[$0] }.map { $0 + 1 })
+        let search = try ShortestTraceSearch.run(.init(successors: dependencies, initial: dependencies[index]))
+        return Set(dependencies.indices.filter { search.level[$0] > 0 }.map { $0 + 1 })
     }
-    return (order.state.order, transitive)
+    return (order.order, transitive)
 }
 
 private func agree(_ dependencies: [[Int]]) throws -> Bool {

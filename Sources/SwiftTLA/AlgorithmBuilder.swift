@@ -721,7 +721,7 @@ public enum DoBuilder {
 }
 
 public struct Algorithm: Sendable, SpecComponent {
-    package let model: AlgorithmModel
+    package private(set) var model: AlgorithmModel
     package private(set) var validations: [ValidationDeclaration] = []
     package private(set) var initialSelections: [InitialStatesDecl] = []
 
@@ -779,6 +779,38 @@ public struct Algorithm: Sendable, SpecComponent {
         let scope = AlgorithmScope()
         let bodyElements = body(scope)
         self.init(name: name, label: label, fairness: fairness, elements: bodyElements)
+    }
+
+    /// This algorithm without the procedures that no step calls, directly or through another procedure. Like a
+    /// definition that the model does not use, such a procedure is accepted and not compiled or exported.
+    package func droppingUncalledProcedures() -> Algorithm {
+        let procedures = model.procedures
+        guard !procedures.isEmpty else { return self }
+        func calls(_ statements: [AlgorithmStatementModel]) -> [String] {
+            statements.flatMap { statement -> [String] in
+                switch statement {
+                case .call(let target, _): [target]
+                case .letBinding(_, _, let body), .with(_, _, let body), .choose(_, _, let body): calls(body)
+                case .ifElse(_, let then, let otherwise), .either(let then, let otherwise): calls(then) + calls(otherwise)
+                case .rejected, .when, .assert, .set, .parallel, .goto, .return, .stop, .skip: []
+                }
+            }
+        }
+        var pending = model.sequentialSteps.flatMap { calls($0.statements) }
+            + model.processes.flatMap { $0.steps.flatMap { calls($0.statements) } }
+        var called: Set<String> = []
+        while let name = pending.popLast() {
+            guard called.insert(name).inserted, let procedure = procedures.first(where: { $0.name == name }) else { continue }
+            pending += procedure.steps.flatMap { calls($0.statements) }
+        }
+        guard procedures.contains(where: { !called.contains($0.name) }) else { return self }
+        var copy = self
+        copy.model = AlgorithmModel(name: model.name, displayLabel: model.displayLabel,
+            sequentialFairness: model.sequentialFairness, components: model.components.filter { component in
+                guard case .procedure(let procedure) = component else { return true }
+                return called.contains(procedure.name)
+            })
+        return copy
     }
 
     private init(name: String, label: String?, fairness: SequentialAlgorithmFairness, elements: [AlgorithmElement]) {

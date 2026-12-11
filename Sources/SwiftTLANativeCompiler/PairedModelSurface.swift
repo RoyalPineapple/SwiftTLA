@@ -79,7 +79,7 @@ extension PairedModelSource.Reading {
                 $0.firstName?.sourceIdentifierName ?? "_"
             } ?? []
         }
-        var caseNames = model.parser.authoredActionNames.mapValues { String($0.split(separator: ".").last ?? "") }
+        var caseNames = model.parsed.authoredActionNames.mapValues { String($0.split(separator: ".").last ?? "") }
         for declared in model.sourceMetadata.enums where declared.typeName == actions || declared.typeName == actions + ".Label" {
             for entry in declared.cases {
                 if case .string(let label) = entry.value, caseNames[label] == nil { caseNames[label] = entry.name }

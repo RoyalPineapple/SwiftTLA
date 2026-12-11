@@ -530,8 +530,7 @@ private enum ReachableInvariantFailure {
             return
         }
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(
-            typeName: "CheckedSubtractionOverflow", program: program))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "CheckedSubtractionOverflow")))
         let swiftAction = try #require(try emitter.machineMembers().first {
             $0.description.contains("private static func _visitUpdates0(")
         }?.description)
@@ -600,8 +599,7 @@ private enum ReachableInvariantFailure {
         }
 
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(
-            typeName: "CheckedMultiplicationOverflow", program: program))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "CheckedMultiplicationOverflow")))
         let swiftAction = try #require(try emitter.machineMembers().first {
             $0.description.contains("private static func _visitUpdates0(")
         }?.description)

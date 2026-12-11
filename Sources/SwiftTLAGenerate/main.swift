@@ -1,10 +1,8 @@
 import Foundation
-import SwiftBasicFormat
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftSyntaxMacros
-import SwiftTLA
 import SwiftTLAModelExpansion
 
 // swifttla-generate MODEL.swift [OUTPUT.swift]
@@ -38,9 +36,7 @@ func withinNestingLimit<Node: SyntaxProtocol>(_ expansions: [Node]) throws -> [N
 
 /// The model macro the compiler plugin declares, with the nesting check above on its code.
 struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
-    private struct Expansion: ModelExpansion {
-        static let formalModules: [String: TLASpec] = [:]
-    }
+    private typealias Expansion = MacroExpansionHost.ModelMacro
 
     static func expansion(
         of node: AttributeSyntax,
@@ -73,32 +69,12 @@ struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
     }
 }
 
-/// The other one-line macro types the compiler plugin declares.
-struct AuthoredConfigurationMacro: AuthoredConfigurationExpansion {}
-struct ConfigurationDomainMacro: ConfigurationDomainExpansion {}
-struct AuthoredStateMacro: AuthoredStateExpansion {}
-struct FormalNameMacro: FormalNameExpansion {}
-struct EffectsMacro: EffectsExpansion {}
-struct FiniteEnumMacro: FiniteEnumExpansion {}
-struct ValueEnumMacro: ValueEnumExpansion {}
-struct RecordValueMacro: RecordValueExpansion {}
-struct SpecExpressionMacro: SpecExpressionExpansion {}
-
-/// The roles and conformances declared in `Sources/SwiftTLAMacros/Macros.swift`.
-let macros: [String: MacroSpec] = [
+/// The shared table, with the checked model macro in place of the plain one.
+let macros = MacroExpansionHost.macros.merging([
     "TLAModel": MacroSpec(type: ModelMacro.self,
                           conformances: ["ModelDefinition", "StateMachine", "ConfiguredGeneratedModel"]),
-    "_TLAActionPayloads": MacroSpec(type: ModelMacro.self),
-    "_TLAFiniteEnum": MacroSpec(type: FiniteEnumMacro.self, conformances: ["FiniteTLAValueDomain"]),
-    "_TLAValueEnum": MacroSpec(type: ValueEnumMacro.self),
-    "_TLARecordValue": MacroSpec(type: RecordValueMacro.self, conformances: ["_GeneratedRecordValue"]),
-    "_TLAState": MacroSpec(type: AuthoredStateMacro.self, conformances: ["_AuthoredModelState"]),
-    "_TLAConfiguration": MacroSpec(type: AuthoredConfigurationMacro.self, conformances: ["_AuthoredConfiguration"]),
-    "TLAName": MacroSpec(type: FormalNameMacro.self),
-    "TLADomain": MacroSpec(type: ConfigurationDomainMacro.self),
-    "TLAEffects": MacroSpec(type: EffectsMacro.self),
-    "spec": MacroSpec(type: SpecExpressionMacro.self)
-]
+    "_TLAActionPayloads": MacroSpec(type: ModelMacro.self)
+]) { _, checked in checked }
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("swifttla-generate: \(message)\n".utf8))

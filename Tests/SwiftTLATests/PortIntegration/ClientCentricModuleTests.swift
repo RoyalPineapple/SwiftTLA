@@ -24,8 +24,15 @@ struct ClientCentricModuleTests {
     }
 
     let compilation = try consumer.compile()
-    #expect(try compilation.render().tlaBundle.imports.map(\.name) == ["Folds", "Functions", "Util", "ClientCentric"])
-    #expect(try compilation.render().tlaBundle.tla.contains("CC == INSTANCE ClientCentric WITH Keys <- {\"k\"}, Values <- {\"none\"}"))
+    #expect(try FormalModuleClosure.resolve(root: consumer).entries.map(\.module.name)
+      == ["Folds", "Functions", "Util", "ClientCentric", "ClientCentricConsumer"])
+    #expect(compilation.layout.moduleInstances.map(\.namespace) == ["CC"])
+    let operation = try #require(compilation.bindings.sourceOperators["CC!SnapshotIsolation"])
+    #expect(compilation.bindings.operatorName(operation) == "CC!SnapshotIsolation")
+    // The empty transaction set has no element type, so the typed export refuses this model. A typed model
+    // that calls CC!SnapshotIsolation is exported by the KVsnap corpus tests; the INSTANCE line itself by
+    // "a named instance retains source identity and a distinct emitted namespace".
+    #expect(throws: CompilationDiagnostic.self) { try compilation.productExport() }
   }
 
   @Test("a selected injective function can concatenate as a TLA sequence")

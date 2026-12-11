@@ -30,8 +30,7 @@ struct TypedActionParameterTests {
             try #require(binding.literalMembers == nil)
             do {
                 _ = try variedProgram.renderModule()
-                var emitter = NativeSwiftEmitter(model: try MacroCompilation(
-                    typeName: "BoundOrderedAssignment", program: variedProgram))
+                var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: variedProgram, surface: GeneratedSurface(typeName: "BoundOrderedAssignment")))
                 _ = try emitter.machineMembers()
             } catch {
                 Issue.record("Valid quantified Int members \(members) failed their output check: \(error)")

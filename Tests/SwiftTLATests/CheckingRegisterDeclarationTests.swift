@@ -40,7 +40,7 @@ struct CheckingRegisterDeclarationTests {
     @Test("Native generation emits typed register storage and configuration-based initialization")
     func emitsTypedStorage() throws {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: checkingRegisterDeclarationSpec().compile()))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "InitializedCheckingRegisters", program: program))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "InitializedCheckingRegisters")))
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(generated.contains("public var firstFreeze: \(nativeIntType)"))
         #expect(generated.contains("public var found: \(nativeBoolType)"))

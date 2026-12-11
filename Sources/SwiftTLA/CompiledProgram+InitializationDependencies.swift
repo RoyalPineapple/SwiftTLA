@@ -56,13 +56,11 @@ extension CompiledProgram {
             (variable: numbers[variable] ?? 0, reads: effect.variables.compactMap { numbers[$0] }.sorted(),
              complete: effect.requiresCompleteState, independent: effect.hasIndependentReadSet)
         }
-        var machine = try InitializationCertificate.Machine.makeMachine(
-            configuration: .init(count: numbers.count, declared: declared, entries: numbered))
-        _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
+        let certificate = try InitializationCertificate.run(
+            .init(count: numbers.count, declared: declared, entries: numbered))
         func name(_ number: Int) -> String {
             number >= 1 && number <= declared ? layout.variables[number - 1].declaration.name : "unknown"
         }
-        let certificate = machine.state
         let entry = certificate.offendingEntry
         switch certificate.reason {
         case 1:

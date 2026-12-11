@@ -46,17 +46,16 @@ package struct ExpressionOutlining: Sendable {
             codes[key] = codes.count + 1
             return codes.count
         }
-        var machine = try ValueNumbering.Machine.makeMachine(configuration: .init(
+        let numbering = try ValueNumbering.run(.init(
             code: code, children: nodes.map { $0.children.compactMap { numbers[$0] } },
             roots: roots.compactMap { numbers[$0] }))
-        _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
-        let counts = machine.state.counts
-        let costs = machine.state.costs
+        let counts = numbering.counts
+        let costs = numbering.costs
         var values: [CompiledExpression: Int] = [:]
         var groups = Array(repeating: [CompiledExpression](), count: counts.count)
-        for node in machine.state.order {
-            values[nodes[node - 1]] = machine.state.value[node - 1] - 1
-            groups[machine.state.value[node - 1] - 1].append(nodes[node - 1])
+        for node in numbering.order {
+            values[nodes[node - 1]] = numbering.value[node - 1] - 1
+            groups[numbering.value[node - 1] - 1].append(nodes[node - 1])
         }
         // A single primitive or a cheap comparison costs less inline than a new definition.
         for number in groups.indices where counts[number] >= 2 && costs[number] >= 4 {

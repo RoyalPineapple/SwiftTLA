@@ -96,7 +96,7 @@ package enum PairedModelSource {
                 .extending(binding: PairedModelSource.bindingName(specification.linkHandle, "isQuiet"), to: quiet, shape: .bool)
             var known = quiet.freeVariableNames
             for member in [first, second] {
-                for entry in member.model.parser.authoredStateFields {
+                for entry in member.model.parsed.authoredStateFields {
                     let shape: CompiledValueType
                     switch entry.type {
                     case .int, .bool, .string: shape = entry.type
@@ -227,7 +227,7 @@ package enum PairedModelSource {
         // Both models may declare a type with the same name, so the combined model names each type through its model.
         specification.variables = try specification.variables.map { variable in
             let type = try variable.resolvedValueType
-                ?? variable.generatedSwiftType.map(model.parser.sourceTypeResolver.resolve)
+                ?? variable.generatedSwiftType.map(model.sourceTypeResolver.resolve)
             let qualified: CompiledValueType
             switch type {
             case .int?, .bool?, .string?: qualified = type!

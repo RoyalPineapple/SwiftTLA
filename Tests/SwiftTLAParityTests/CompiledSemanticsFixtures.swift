@@ -6,15 +6,19 @@ import Testing
 
 func renderedStateExpression(
   _ expression: StateExpr,
-  variables: [String] = ["x", "a", "b", "s"]
+  variables: [String] = ["x", "a", "b"],
+  strings: [String] = ["s"]
 ) throws -> String {
-  try TLASpec(
+  // A second step compares the definition with itself, so the export writes it whatever its type.
+  let rendered = StateExpr.operatorApplication(.reference("Rendered", arity: 0), [])
+  return try TLASpec(
     name: "StateExpressionRendering",
-    variables: variables.map { NamedVar(name: $0, initial: .int(0)) },
-    actions: [NamedAction(name: "Tick", body: .guard_(.bool(true)))],
+    variables: variables.map { NamedVar(name: $0, initial: .int(0)) } + strings.map { NamedVar(name: $0, initial: .string("")) },
+    actions: [NamedAction(name: "Tick", body: .guard_(.bool(true))),
+              NamedAction(name: "UsesRendered", body: .guard_(.equal(rendered, rendered)))],
     invariants: [],
     formalOperatorDefinitions: [FormalOperatorDefinition(name: "Rendered", parameters: [], body: expression)]
-  ).compile().render().tlaBundle.tla
+  ).compile().productExport().tlaBundle.tla
 }
 
 func renderedActionExpression(_ expression: ActionExpr) throws -> String {

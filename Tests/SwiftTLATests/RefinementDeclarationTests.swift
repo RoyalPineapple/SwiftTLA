@@ -119,7 +119,7 @@ struct RefinementDeclarationTests {
     #expect(refinement.abstract.behavior.actions.count == 1)
   }
 
-  @Test("direct module rendering follows linked behavior or explicit operator targets", arguments: [
+  @Test("direct module rendering follows a linked behavior and refuses a target without one", arguments: [
     (false, "C", "C"), (true, "C", "C"), (false, "TRUE", "TRUE_1"), (true, "TRUE", "TRUE_1"),
     (false, "FALSE", "FALSE_1"), (true, "FALSE", "FALSE_1"),
     (false, "BOOLEAN", "BOOLEAN_1"), (true, "BOOLEAN", "BOOLEAN_1"),
@@ -138,27 +138,33 @@ struct RefinementDeclarationTests {
       }
     }
     let instance = Instance(name, of: abstract)
+    let count = Var<Int>("count", 0)
     let concrete = TLASpec("Concrete") {
+      Variable(count)
+      Action("hold") { count.stays }
       instance
       Refinement(_name: "Refines", instance: instance, mappings: library ? [] : [.init(state, from: 0)])
     }
 
-    let bundle = try concrete.compile().render().tlaBundle
-    let source = bundle.root.tla
-    let declaration = library ? "\(expected) == INSTANCE Abstract" : "\(expected) == INSTANCE Abstract WITH state <- 0"
-    let instanceRange = try #require(source.range(of: declaration))
-    let target: String
+    let compilation = try concrete.compile()
     if library {
-      let imported = try #require(bundle.imports.first).tla
-      let definition = try #require(imported.split(separator: "\n").first { $0.hasSuffix(" == TRUE") })
-      target = String(try #require(definition.split(separator: " ").first))
-      #expect(target != "Spec")
-      #expect(try #require(bundle.imports.first).tla.contains("\(target) == TRUE"))
-    } else {
-      target = "Spec"
+      // The abstract module is written from its typed program; without a behaviour it has no Spec to refine,
+      // so the export refuses the refinement instead of writing `Instance!Spec` that names nothing.
+      do {
+        _ = try compilation.productExport()
+        Issue.record("A refinement of a module without a behaviour was exported")
+      } catch let diagnostic as CompilationDiagnostic {
+        #expect(diagnostic.code == .unsupportedRefinementTarget)
+        #expect(diagnostic.path == "export.Concrete.refinements.Refines")
+      }
+      return
     }
-    let refinementRange = try #require(source.range(of: "Refines == \(expected)!\(target)"))
+    let bundle = try compilation.productExport().tlaBundle
+    let source = bundle.root.tla
+    let instanceRange = try #require(source.range(of: "\n\(expected) == INSTANCE Concrete__Refinement0 WITH state <- 0\n"))
+    let refinementRange = try #require(source.range(of: "\nRefines == \(expected)!Spec\n"))
     #expect(instanceRange.lowerBound < refinementRange.lowerBound)
+    #expect(bundle.imports.map(\.name) == ["Concrete__Refinement0"])
   }
 
   @Test("missing instance declaration fails during linking")

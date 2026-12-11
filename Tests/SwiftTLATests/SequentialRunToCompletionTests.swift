@@ -8,7 +8,7 @@ private let fixtures = "SequentialRunToCompletionFixtures.swift"
 
 private func emitter<Model>(_ model: Model.Type, in file: String = fixtures) throws -> NativeSwiftEmitter {
     let program = try compiledFixture(model, in: file).program
-    return NativeSwiftEmitter(model: try MacroCompilation(typeName: String(describing: model), program: program))
+    return NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
 }
 
 private func path(_ name: String, in report: MachineExecutionReport) -> MachineExecutionReport.StepPath? {
