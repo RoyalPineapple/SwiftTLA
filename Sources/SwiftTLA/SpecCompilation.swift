@@ -2894,6 +2894,14 @@ extension CompiledProgram {
                     path: "export.\(name).refinements.\(refinement.name)", expected: "a resolved specification target",
                     actual: "\(refinement.operator)", nextSafeAction: "Resolve the target behavior before typed export.")
             }
+            // The abstract module is written from its typed program, which holds only what its behaviour uses.
+            // A module without a behaviour has no `Spec` there, so `Instance!Spec` would name nothing.
+            guard !refinement.abstract.layout.variables.isEmpty || !refinement.abstract.behavior.actions.isEmpty else {
+                throw CompilationDiagnostic(code: .unsupportedRefinementTarget, stage: .rendering,
+                    path: "export.\(name).refinements.\(refinement.name)", expected: "an abstract module with a behaviour",
+                    actual: "the abstract module declares no variables or actions",
+                    nextSafeAction: "Refine a module that declares its state and actions, or check the formula as a property.")
+            }
             let importedName = "\(renderedName)__Refinement\(instance.id.ordinal)"
             let path = structuralPath + [instance.namespace]
             let abstract = try refinement.abstract.renderModule(named: importedName, owningRoot: renderedOwner,

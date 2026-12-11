@@ -322,6 +322,16 @@
     "why": "SANY gives F(x) the level of F's body when F ignores its parameter, so Instance!Never(value) is a constant and TLC folds the invariant before it registers it. The export must add the state witness there, as it does for any constant invariant."
   },
   {
+    "id": "export-refinement-of-module-without-behavior-names-nothing",
+    "construct": "refinement: an abstract module that declares no behaviour",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "            guard !refinement.abstract.layout.variables.isEmpty || !refinement.abstract.behavior.actions.isEmpty else {\n",
+    "replace": "            guard true else {\n",
+    "expect_layer": "tests",
+    "expect_test": "RefinementDeclarationTests",
+    "why": "The abstract module is written from its typed program, which holds only what its behaviour uses. Without a behaviour the nested module is empty and the root's Refines == Instance!Spec names nothing; SANY rejects the module."
+  },
+  {
     "id": "export-suffixed-copy-counts-as-instance-call",
     "construct": "named instance: a typed copy written under a suffixed name",
     "file": "Sources/SwiftTLA/SpecCompilation.swift",
