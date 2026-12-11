@@ -94,7 +94,7 @@ struct OneStepBodyTests {
     func engineMachines() throws {
         let directory = packageRoot().appendingPathComponent("Sources/SwiftTLA/Generated")
         let files = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasSuffix(".swift") }.sorted()
-        #expect(files.count == 6)
+        #expect(files.count == 10)
         for file in files {
             let machine = try MachineFunctions(file: String(contentsOf: directory.appendingPathComponent(file), encoding: .utf8))
             #expect(!machine.stepOrdinals.isEmpty, "\(file)")
@@ -112,7 +112,7 @@ struct OneStepBodyTests {
     func fixtureMachines() throws {
         func check<Model>(_ model: Model.Type, in file: String) throws {
             let program = try compiledFixture(model, in: file).program
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: String(describing: model), program: program))
+            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
             let machine = MachineFunctions(try emitter.machineMembers())
             #expect(machine.secondCopies() == [], "\(model)")
             for action in program.behavior.actions {
