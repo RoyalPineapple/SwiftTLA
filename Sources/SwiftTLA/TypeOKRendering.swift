@@ -61,7 +61,7 @@ struct TypeOKPredicate {
             return "\\A \(bound) \\in DOMAIN \(value) : " + parts.map { "(\($0))" }.joined(separator: " /\\ ")
         case .record(let fields), .nominalRecord(_, let fields):
             let names = fields.map { TLAValue.string($0.name).description }
-            let shape = "DOMAIN \(value) = {\(names.joined(separator: ", "))}"
+            let shape = "DOMAIN \(value) = {\(names.sorted().joined(separator: ", "))}"
             let parts = zip(names, fields).compactMap { name, field in
                 predicate("\(value)[\(name)]", field.type, depth: depth, needs: &needs)
             }
