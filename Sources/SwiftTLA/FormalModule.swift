@@ -226,7 +226,7 @@ public struct TLAModuleBundle: Sendable, Equatable {
     guard let rootNumber = numbers[root.name] else {
       throw TLAModuleBundleIntegrityError.missingModule(module: root.name, importedBy: root.name, line: 0)
     }
-    var machine = try PostOrderClosure.Machine.makeMachine(configuration: .init(successors: successors, root: rootNumber))
+    var machine = try PostOrderClosure.Machine.makeMachine(configuration: .init(successors: successors, roots: [rootNumber]))
     _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
     if let module = machine.state.cycle.last {
       throw TLAModuleBundleIntegrityError.cyclicModule(
@@ -616,7 +616,7 @@ package struct FormalModuleClosure: Sendable {
       successors.append(targets)
     }
 
-    var machine = try PostOrderClosure.Machine.makeMachine(configuration: .init(successors: successors, root: 1))
+    var machine = try PostOrderClosure.Machine.makeMachine(configuration: .init(successors: successors, roots: [1]))
     _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
 
     // The search entered modules in this order; each one is lowered and checked when it is entered.

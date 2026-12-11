@@ -335,8 +335,8 @@
     "id": "module-closure-cycle-left-open-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: post-order closure",
     "file": "Sources/SwiftTLA/Generated/PostOrderClosure.swift",
-    "find": "                updates._value_cycle_11 = ___atomic_22_31\n                updates._value_pc_12 = _ControlLocation.location1\n            }\n            return updates\n            }\n            guard let updates",
-    "replace": "                updates._value_cycle_11 = Array(___atomic_22_31.dropLast())\n                updates._value_pc_12 = _ControlLocation.location1\n            }\n            return updates\n            }\n            guard let updates",
+    "find": "                updates._value_cycle_12 = ___atomic_23_32\n                updates._value_pc_13 = _ControlLocation.location1\n            }\n            return updates\n            }\n            guard let updates",
+    "replace": "                updates._value_cycle_12 = Array(___atomic_23_32.dropLast())\n                updates._value_pc_13 = _ControlLocation.location1\n            }\n            return updates\n            }\n            guard let updates",
     "expect_layer": "tests",
     "expect_test": "PostOrderClosureModelTests",
     "why": "The run step of the committed machine the module closures run does not close the cycle it reports: a bundle or module cycle is reported as `A -> B` instead of `A -> B -> A`. Valid models still compile; the run disagrees with the recursive-search witness and with the bundle test. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
