@@ -20,8 +20,8 @@ enum GuardedAlgorithm {
                 ready: .oneOf(IntRange(0, through: 1)))
             let guardedAlgorithm = Algorithm(label: "GuardedAlgorithm") {
                 Do(Action.choose, when: state.ready == 1) {
-                    Assign(state.value, to: 1 / state.ready)
-                    Choose(1...2) { choice in Assign(state.value, to: state.value * choice) }
+                    let quotient = 1 / state.ready
+                    Choose(1...2) { choice in Assign(state.value, to: quotient * choice) }
                     Goto(Action.finish)
                 }
                 Do(Action.finish) { Stop() }
@@ -61,9 +61,9 @@ enum GuardedProcesses {
                         Assign(value, to: 3)
                     }
                     Do(Step.body, when: divisor > 0) {
-                        Assign(value, to: 1 / divisor)
+                        let quotient = 1 / divisor
                         Choose(0...2) { choice in
-                            Assign(value, to: value * choice)
+                            Assign(value, to: quotient * choice)
                             Guard(value > 0)
                         }
                         Return()
@@ -71,9 +71,9 @@ enum GuardedProcesses {
                 }
                 Each(Node.all) { _ in
                     Do(Step.enter, when: entryReady == 1) {
-                        Assign(value, to: 1 / entryReady)
+                        let quotient = 1 / entryReady
                         Choose(0...1) { choice in
-                            Assign(value, to: value * choice)
+                            Assign(value, to: quotient * choice)
                             Guard(value == 1)
                         }
                         Call(Routine.choose, with: bodyReady.expr)

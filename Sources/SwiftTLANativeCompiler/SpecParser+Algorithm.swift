@@ -1244,7 +1244,7 @@ extension ParserSession {
         return .init(
             parameters: parameters,
             formalNames: formalNames,
-            statements: statements,
+            statements: AlgorithmStatementModel.plusCalMacroBody(statements),
             assignmentParameters: Set(parameters.indices.filter { macroAssigns(to: formalNames[$0], in: statements) }.map { parameters[$0] })
         )
     }

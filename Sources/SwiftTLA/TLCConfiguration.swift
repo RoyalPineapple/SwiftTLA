@@ -50,23 +50,27 @@ package struct TLCConfiguration: Equatable, Sendable {
     package let refinements: [String]
     let initialAndNextRefinements: Set<String>
     package let symmetry: [String]
+    /// The symmetry the export derived from the model's key type parameters, which a safety-only selection
+    /// takes when it names none.
+    package let derivedSymmetry: String?
     package let viewOperators: [String]
     package let view: String?
     package let postconditionOperators: [String]
     package let postcondition: String?
 
     package init(behavior: ModelBehavior = .specification, specificationName: String = "Spec",
-        assumptionsOnly: Bool = false,
-        declarations: [String], checkDeadlock: Bool, intrinsicInvariants: [String] = [], invariants: [String],
-        reachabilityProperties: [String] = [], properties: [String], refinements: [String] = [], initialAndNextRefinements: Set<String> = [], symmetry: [String],
-        viewOperators: [String] = [], view: String? = nil,
-        postconditionOperators: [String] = [], postcondition: String? = nil) {
+                 assumptionsOnly: Bool = false,
+                 declarations: [String], checkDeadlock: Bool, intrinsicInvariants: [String] = [], invariants: [String],
+                 reachabilityProperties: [String] = [], properties: [String], refinements: [String] = [],
+                 initialAndNextRefinements: Set<String> = [], symmetry: [String],
+                 derivedSymmetry: String? = nil, viewOperators: [String] = [], view: String? = nil,
+                 postconditionOperators: [String] = [], postcondition: String? = nil) {
         self.init(start: .init(behavior: behavior, specificationName: specificationName), behavior: behavior,
             specificationName: specificationName, assumptionsOnly: assumptionsOnly, declarations: declarations,
             checkDeadlock: checkDeadlock, intrinsicInvariants: intrinsicInvariants, invariants: invariants,
             reachabilityProperties: reachabilityProperties, properties: properties, refinements: refinements,
-            initialAndNextRefinements: initialAndNextRefinements, symmetry: symmetry, viewOperators: viewOperators,
-            view: view, postconditionOperators: postconditionOperators, postcondition: postcondition)
+            initialAndNextRefinements: initialAndNextRefinements, symmetry: symmetry, derivedSymmetry: derivedSymmetry,
+            viewOperators: viewOperators, view: view, postconditionOperators: postconditionOperators, postcondition: postcondition)
     }
 
     /// A configuration for a module that is not the model's own behaviour: a wrapper module, an obligation, or an
@@ -80,13 +84,15 @@ package struct TLCConfiguration: Equatable, Sendable {
         self.init(start: start, behavior: behavior, specificationName: specificationName, assumptionsOnly: false,
             declarations: declarations, checkDeadlock: checkDeadlock, intrinsicInvariants: [], invariants: invariants,
             reachabilityProperties: [], properties: properties, refinements: [], initialAndNextRefinements: [],
-            symmetry: symmetry, viewOperators: [], view: nil, postconditionOperators: [], postcondition: postcondition)
+            symmetry: symmetry, derivedSymmetry: nil, viewOperators: [], view: nil, postconditionOperators: [],
+            postcondition: postcondition)
     }
 
     private init(start: TLCStart, behavior: ModelBehavior, specificationName: String, assumptionsOnly: Bool,
                  declarations: [String], checkDeadlock: Bool, intrinsicInvariants: [String], invariants: [String],
                  reachabilityProperties: [String], properties: [String], refinements: [String],
-                 initialAndNextRefinements: Set<String>, symmetry: [String], viewOperators: [String], view: String?,
+                 initialAndNextRefinements: Set<String>, symmetry: [String], derivedSymmetry: String?,
+                 viewOperators: [String], view: String?,
                  postconditionOperators: [String], postcondition: String?) {
         self.start = start
         self.behavior = behavior
@@ -101,6 +107,7 @@ package struct TLCConfiguration: Equatable, Sendable {
         self.initialAndNextRefinements = initialAndNextRefinements.intersection(refinements)
         self.refinements = refinements
         self.symmetry = symmetry
+        self.derivedSymmetry = derivedSymmetry
         self.viewOperators = viewOperators
         self.view = view
         self.postconditionOperators = postconditionOperators
@@ -135,11 +142,13 @@ package struct TLCConfiguration: Equatable, Sendable {
             reachabilityProperties: reachabilityProperties.filter(checks.contains),
             properties: properties.filter(checks.contains),
             refinements: refinements.filter(checks.contains), initialAndNextRefinements: initialAndNextRefinements,
-            symmetry: symmetry, viewOperators: viewOperators, view: view,
+            symmetry: symmetry, derivedSymmetry: derivedSymmetry, viewOperators: viewOperators, view: view,
             postconditionOperators: postconditionOperators, postcondition: postcondition)
     }
 
+    /// Selects `name`, or, when it is nil, the derived symmetry if the selected checks are safety-only.
     func selectingSymmetry(_ name: String?) throws -> Self {
+        let name = name ?? (supportsSymmetryChecks ? derivedSymmetry : nil)
         if let name {
             guard symmetry.contains(name) else {
                 throw CompilationDiagnostic(code: .unknownReference, stage: .rendering,
@@ -152,7 +161,7 @@ package struct TLCConfiguration: Equatable, Sendable {
             declarations: declarations, checkDeadlock: checkDeadlock, intrinsicInvariants: intrinsicInvariants,
             invariants: invariants, reachabilityProperties: reachabilityProperties,
             properties: properties, refinements: refinements, initialAndNextRefinements: initialAndNextRefinements,
-            symmetry: name.map { [$0] } ?? [], viewOperators: viewOperators, view: view,
+            symmetry: name.map { [$0] } ?? [], derivedSymmetry: derivedSymmetry, viewOperators: viewOperators, view: view,
             postconditionOperators: postconditionOperators, postcondition: postcondition)
     }
 
@@ -166,7 +175,7 @@ package struct TLCConfiguration: Equatable, Sendable {
             declarations: declarations, checkDeadlock: checkDeadlock, intrinsicInvariants: intrinsicInvariants,
             invariants: invariants, reachabilityProperties: reachabilityProperties,
             properties: properties, refinements: refinements, initialAndNextRefinements: initialAndNextRefinements, symmetry: symmetry,
-            viewOperators: viewOperators, view: name,
+            derivedSymmetry: derivedSymmetry, viewOperators: viewOperators, view: name,
             postconditionOperators: postconditionOperators, postcondition: postcondition)
     }
 
@@ -180,7 +189,7 @@ package struct TLCConfiguration: Equatable, Sendable {
             declarations: declarations, checkDeadlock: checkDeadlock, intrinsicInvariants: intrinsicInvariants,
             invariants: invariants, reachabilityProperties: reachabilityProperties,
             properties: properties, refinements: refinements, initialAndNextRefinements: initialAndNextRefinements, symmetry: symmetry,
-            viewOperators: viewOperators, view: view,
+            derivedSymmetry: derivedSymmetry, viewOperators: viewOperators, view: view,
             postconditionOperators: postconditionOperators, postcondition: name)
     }
 
@@ -219,7 +228,8 @@ package struct TLCConfiguration: Equatable, Sendable {
             declarations: declarations, checkDeadlock: checkDeadlock,
             intrinsicInvariants: intrinsicInvariants + [name], invariants: invariants,
             reachabilityProperties: reachabilityProperties, properties: properties,
-            refinements: refinements, initialAndNextRefinements: initialAndNextRefinements, symmetry: symmetry, viewOperators: viewOperators, view: view,
+            refinements: refinements, initialAndNextRefinements: initialAndNextRefinements, symmetry: symmetry,
+            derivedSymmetry: derivedSymmetry, viewOperators: viewOperators, view: view,
             postconditionOperators: postconditionOperators, postcondition: postcondition)
     }
 

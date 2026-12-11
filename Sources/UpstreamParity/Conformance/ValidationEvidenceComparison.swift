@@ -90,7 +90,7 @@ package enum ValidationEvidenceComparison {
     package static func compareTLCGraphs(
         caseID: String, generated: URL, reference: URL,
         actions: [RenderedAction], in directory: URL, spoolExecutable: URL? = nil,
-        prepared: GeneratedSpool? = nil
+        prepared: GeneratedSpool? = nil, referenceKind: String = "reference"
     ) throws -> String? {
         let generatedRoot = directory.appendingPathComponent("generated-graph-spool")
         let referenceRoot = directory.appendingPathComponent("reference-graph-spool")
@@ -106,7 +106,7 @@ package enum ValidationEvidenceComparison {
         }
         let referenceGraph = try measured("reference TLC spool") {
             try spoolTLC(reference, caseID: caseID, actions: actions,
-                in: referenceRoot, executable: spoolExecutable, kind: "reference")
+                in: referenceRoot, executable: spoolExecutable, kind: referenceKind)
         }
         var generatedRanks = [UInt32](repeating: .max, count: generatedGraph.stateCount)
         var referenceRanks = [UInt32](repeating: .max, count: referenceGraph.stateCount)

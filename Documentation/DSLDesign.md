@@ -61,6 +61,22 @@ Apply these rules when designing a feature, authoring a port, or reviewing a gen
 6. **Let the run choose its question.** A model owns the configuration type and the meaning of its predicates. A peer checks declaration supplies concrete values, selected claims, and expectations. Pass that same run to native checking and TLA+ export. See [the camera's selected checks](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraChecks.swift).
 7. **Preserve observable behavior across representations.** Compare complete initial states, labeled transitions, ordered requests, reached failures with their operands and preceding bindings, and selected checking outcomes. For an upstream port, keep the published configuration and document any representation mapping in the comparator. Report bounded runs with their limits. An exhaustive comparison establishes agreement for that configuration. Proving preservation for every accepted program also requires a checked connection to both compiler outputs.
 
+### Types first
+
+SwiftTLA exists to use Swift's type system to make TLA+ better. Every feature
+answers one question: what can a Swift type prove, so that TLC has less to check
+or checks more soundly? Types already replace TLA+'s `TypeOK`, prove that a
+`switch` over an enum covers every case, give actions and properties typed
+handles, and, through a generic model's equality-only `Key: TLAKey`, prove that
+the model cannot tell one key from another. The line is the one aphyr's
+[Typing the technical interview](https://aphyr.com/posts/342-typing-the-technical-interview)
+draws by crossing it: types carry structure and proofs about structure; the
+search stays in the generated machine and in TLC. The type checker does no
+arithmetic, no search and nothing undecidable, and a broken rule is reported as
+a readable model diagnostic, not as a page of unsolved constraints. A fact
+proved by a type is used once, by the compiler, for both the generated machine
+and the TLA+ export.
+
 ## 2. Architecture
 
 ```mermaid
@@ -352,7 +368,7 @@ An `Each` body can also declare a bound macro after its local state and use it
 inside its `Do`, `Loop`, or `While` steps. Such a macro can capture that process's typed
 state; expansion remains inside the caller's atomic step.
 Specification macros require unique immutable bindings.
-Control transfers inside a macro still require an enclosing algorithm.
+A macro body contains no control transfer (`Goto`, `Call`, `Return` or `Stop`), as a PlusCal macro contains none.
 
 `DieHardestParallelModel` uses these macros for the upstream `NextParallel` and `NextParallelFreeze` operators.
 Both variants retain one atomic transition for the two jug configurations.
@@ -452,7 +468,9 @@ Reverse the writes and both fields become zero. An addition such as
 `state.count += state.batch` also reads the values at its position in the
 step. On overflow the machine reports the operands and rolls back the writes.
 
-Repeated assignments are allowed and execute in order. Conditions, nested
+Repeated assignments are allowed in an independent `Do` step and execute in order.
+A step of an `Algorithm` is a PlusCal label, so it assigns each variable at most
+once on a control path; see [PlusCal mapping](#pluscal-mapping). Conditions, nested
 `Guard` statements, and choice domains read the values available at their position in
 the block. The `when:` condition on `Do` reads the entry state.
 
@@ -506,6 +524,51 @@ Do(Step.swap) {
 Preserve the distinction between a blocked step, deadlock, normal termination,
 and stuttering. An algorithm that loops back to a guarded step can deadlock when
 the guard becomes false; reaching a bound does not automatically mean termination.
+
+### PlusCal mapping
+
+Every construct of an `Algorithm` is a PlusCal construct and obeys PlusCal's restrictions.
+The exported PlusCal is then valid by construction, and Lamport's translator is an independent witness of what the compiler means.
+SwiftTLA may accept less than PlusCal. It never accepts a model whose exported PlusCal the translator rejects.
+Section numbers refer to *A PlusCal User's Manual, C-Syntax, Version 1.8*.
+
+| SwiftTLA construct (builder and `#spec` parser) | PlusCal / TLA+ | Rules |
+|---|---|---|
+| `Algorithm(name) { … }` with processes | `--algorithm name { … }` | one algorithm per model. A name starting with `__pcal_` is reserved. |
+| `Algorithm` with `Do` steps and no process | uniprocess algorithm: the body `{ … }` | `fairness: .weak` is `--fair algorithm` and needs steps and no process. |
+| State field read or written by the algorithm | `variables` declaration | `.oneOf(set)` is `x \in set`; any other initializer is `x = e`. |
+| `Each(domain) { … }` | `process (name \in domain)` | fairness `.weak` is `fair process`, `.strong` is `fair+ process`. |
+| `Process(id:) { … }` | `process (name = id)` | `id` is a literal or a model parameter. |
+| `FairnessProfile(excluding:)`, exempt label | `label:-` | the label belongs to a fair process. |
+| `scope.localVar(initial:)` / `(in:)` in a process | process `variables x = e` / `x \in S` | |
+| `scope.localVar(initial:)` in a procedure | procedure `variables x = e` | `=` only; a procedure local cannot be chosen from a set (3.4). |
+| `Do(label) { … }` | `label: …` | one label, one atomic step (3.7). |
+| `Do(label, when: c) { … }` | `label: await c; …` | |
+| `While(label, c) { … }` | `label: while (c) { … };` | the following step is labeled; a false test moves control to it (3.2.4). |
+| `Loop(label) { … }` | `label: while (TRUE) { … };` | |
+| `Guard(c)` | `await c` (`when c`) | may appear anywhere in a step (3.2.5). |
+| `Assert(c)` | `assert c` | needs `EXTENDS TLC`. |
+| `Assign`, `x.set(e)`, `x += e`, `x[i].set(e)`, `append`, `insert`, `remove`, `formUnion`, `updateValue`, `removeValue`, `swapAt` | `x := e`, `x[i] := e` | at most one assignment to each variable on a control path in a step (3.7). `swapAt` is one assignment. |
+| `If(c) { … }.ElseIf(d) { … } else: { … }` | `if (c) { … } else if (d) { … } else { … }` | |
+| `Either { When(c) { … } … }` | `either { await c; … } or { … }` | |
+| `With(set) { x in … }`, `Choose` | `with (x \in set) { … }` | the body contains no label (3.2.6). |
+| `Let(value) { x in … }`, `let x = e` in a step | `with (x = e) { … }` | |
+| `Skip()` | `skip` | |
+| `Goto(label)` | `goto label` | last statement of its sequence; the target is a label of the same process, procedure or body (3.2.11). |
+| `Stop()` | `goto Done` | last statement of its sequence. |
+| `Procedure(name, parameters:) { … }` | `procedure name(p1, …) { … }` | the body starts with a label. Recursion is allowed: every call pushes a frame on `stack`. |
+| `Call(name, with: args)` | `call name(args)` | a statement, never an expression; last in its sequence, or followed by `Return` (3.4). The call sets the callee's parameters and locals, so the step does not also assign them (3.7). Unlike PlusCal, a call followed by `goto` is not accepted. |
+| `Return()` | `return` | only in a procedure; last in its sequence. It sets the procedure's parameters and locals (3.7). |
+| `Macro { … }` | `macro name(…) { … }` | expanded inline before export, as the translator expands it. The body has no label, `while`, `call`, `return`, `goto` or `Stop` (3.5). It may call an earlier macro. |
+| `FormalDefinition`, definition before the algorithm | operator before the algorithm comment | reads no algorithm variable (3.6). |
+| Definition that reads algorithm variables; helper function (lane `takeover/fold-export`) | operator in the `define` block | pure: no call, no label. It reads global variables at the start of the step, even after an assignment in that step (3.6). |
+| `Invariant`, `Reachable`, temporal properties, constraints | definitions after `\* END TRANSLATION` | they may name `pc` and `stack`. |
+
+A compound statement (`If`, `Either`, `With`, `Choose`, `Let`) that contains a `Goto`, `Call`, `Return` or `Stop` is the last statement of its sequence.
+PlusCal requires a label after it (3.7), and a step has none.
+
+Each rule is enforced on the authored model, before the compiler reschedules a step's ordered reads and writes.
+`Sources/SwiftTLA/AlgorithmBuilder.swift` (`AlgorithmValidator`) holds the checks; `PlusCalTranslatorRuleTests` has a rejected model for each rule.
 
 ### Getting stuck and finishing
 
@@ -578,6 +641,17 @@ The four-process safety run selects mutual exclusion and checks for deadlock.
 The three-process liveness run also selects the temporal property
 `DeadlockFreedom` and applies `NonCriticalMayStutter`. The two runs bind their
 own process populations.
+
+The export also writes a `TypeOK` invariant from the resolved type of each state
+variable and selects it in every scenario's `.cfg`. The author writes nothing,
+and there is no flag. Swift's type checker proves that the generated machine
+keeps those types; TLC then checks that the rendered `Init` and `Next` keep them
+too, so a translation that writes a sequence as a set, drops a record field or
+leaves an enumeration is caught in every TLC run. The invariant is a predicate
+(`\A e \in s : ...`), never an enumeration of `SUBSET Int` or `Seq(Int)`. A type
+whose rendered form depends on more than the type, such as a union, gives no
+conjunct. When the author already names an invariant `TypeOK`, the export's is
+`TypeOK_`.
 
 ### Property display labels
 
@@ -760,7 +834,8 @@ Fairness belongs to behavior because it changes allowed executions.
 
 ### Explicit finite symmetry
 
-Symmetry is never inferred from a process population or a value type. In
+Symmetry is never inferred from a process population or a value type. The one
+exception is a model's key type parameter, below. In
 `#spec`, an immutable `let` binding owns each finite symmetry declaration, and
 the author registers that binding once:
 
@@ -925,7 +1000,10 @@ Hosted translation and complete graph comparison remain required evidence for ex
 
 The checker must treat collection members as distinct unless the author explicitly
 declares them interchangeable. It must not discover or enable symmetry reduction
-automatically. A typed collection does not imply interchangeability.
+automatically. A typed collection does not imply interchangeability. The
+exception is a key type parameter, whose keys the compiler proves
+interchangeable; see [Derived symmetry over a key type
+parameter](#derived-symmetry-over-a-key-type-parameter).
 
 An explicit symmetry declaration permits a reduction; it does not require the
 checker to use it. The checker must still enforce the restrictions of the chosen
@@ -938,6 +1016,38 @@ non-interchangeable. An explicit declaration does not excuse an unsound reductio
 The bound finite-set syntax, scenario selection, and their validation rules are
 specified above. Other reductions are not part of this DSL contract;
 independent parity evidence is still required for an explicitly selected reduction.
+
+### Derived symmetry over a key type parameter
+
+A model generic over a key type, `enum M<Key: TLAKey>`, cannot tell two keys
+apart unless its configuration does: the compiler rejects ordering, arithmetic,
+`CHOOSE` and `RandomElement` over keys, and a generic body cannot write a key
+literal. So a renaming of keys commutes with every step, every initial state and
+every invariant. Interchangeability here is proved by the compiler, not guessed
+from a collection's type, and the export derives the symmetry. The author writes
+nothing.
+
+- Keys `a` and `b` are interchangeable when swapping them leaves every configured
+  value unchanged. The classes of that relation are found with n(n-1)/2
+  comparisons of configured values. A key that the configuration names, such as
+  `first: Key` or a key in an ordered `seeds: [Key]`, is in no class. A key the
+  module itself writes (an algorithm procedure's `Key` parameter starts at
+  `Key.defaultValue`) is in no class either.
+- Every safety-only scenario's `.cfg` selects `SYMMETRY KeySymmetry`. The module
+  defines `KeySymmetry` as `Permutations(Key)` when one class holds every key,
+  and otherwise as the permutations that keep each class of a configured
+  `KeySymmetryClasses` constant in place. When every key is told apart, the
+  export writes no symmetry.
+- Only keys that export as model values are permuted: `String` and `Int` keys
+  get no symmetry. The product sets no limit on a class's size; a bound on TLC's
+  work (its canonical form costs work in proportion to the group) belongs to the
+  validation tooling, per case.
+- A scenario that selects a temporal property, and a model that declares an
+  explicit symmetry or links a refinement, gets no derived symmetry.
+- Native checking stays unreduced. Every comparison of a native graph with a TLC
+  graph runs both sides unreduced unless it asks for the reduction.
+
+Explicit `Symmetry(...)` over enum members stays opt-in.
 
 ## 6. Validation scenarios beside the model
 
@@ -1788,12 +1898,34 @@ enum Warehouse {
 ```
 
 - **Body.** `let` declarations followed by one returned expression, or one
-  expression. A helper does not mutate, loop, throw or recurse. Recursion is
-  written as a procedure, as in PlusCal. Iteration uses the collection forms the
-  language already has: `reduce`, `filter`, `map`, `contains(where:)` and
-  `allSatisfy` on arrays, `filter` and the quantifiers on sets. A body outside
-  these rules fails at the helper's declaration with a diagnostic that names the
-  rule.
+  expression. A helper does not mutate, loop or throw. Iteration uses the
+  collection forms the language already has: `reduce`, `filter`, `map`,
+  `contains(where:)` and `allSatisfy` on arrays, `filter` and the quantifiers on
+  sets, or recursion (below). Swift's conditional `c ? a : b` is `IF c THEN a
+  ELSE b`, and `Array(values.dropFirst())` and `Array(values.dropLast())` are
+  the array without its first or last element (an empty array stays empty). A
+  helper's arrays are Swift arrays: `values[0]` is the first element. A body
+  outside these rules fails at the helper's declaration with a diagnostic that
+  names the rule.
+- **Recursion.** A helper may call itself, directly or through other helpers,
+  as a TLA+ `RECURSIVE` operator may. As in TLA+, nothing proves that the
+  recursion ends: the generated machine runs every call under the evaluation
+  depth limit that all formal calls share (4,096), and a recursion that does
+  not end stops with `recursionDepthExceeded`, as a reachable overflow is a
+  checking failure and not a compile-time rejection. A recursive call that is
+  the last thing the helper does runs as a loop, and the other calls keep their
+  pending returns on the heap, so no recursion grows the Swift stack; each
+  iteration counts toward the same limit. The result type is declared in the
+  signature (`Helper function 'name' must declare its result type`). Recursion
+  that is a sequence of steps stays a procedure, as in PlusCal.
+- **No recursion through a closure.** A recursive helper takes no closure
+  parameter, passes no helper of its cycle as a callback, and calls none inside
+  a closure. The type checker specialises a helper for each callback, so such a
+  recursion would ask for a new specialisation at every call, and a TLA+
+  `RECURSIVE` operator takes no operator parameter. The diagnostic reads
+  `Helper function 'name' recurses through a closure (name -> name): ...
+  Native specialization exceeds the compiler limit when a helper calls itself
+  through a callback, ...`.
 - **Parameters.** A value parameter, or a closure that takes values and returns
   a value. A helper's parameter must not share a name with a state variable:
   TLA+ does not let a definition's parameter hide a variable.
@@ -1804,8 +1936,10 @@ enum Warehouse {
 - **TLA+ meaning.** One definition. A value parameter is a parameter; a closure
   parameter is an operator parameter, as in `total(items, value(_)) == ...`.
   Each call passes a `LAMBDA` for a closure, or the name of a helper or of an
-  operator parameter that it forwards. In an authored PlusCal file the
-  definition belongs in the `define` block.
+  operator parameter that it forwards. A helper with value parameters only is
+  declared on the module's `RECURSIVE` line, as in `RECURSIVE total(_)`, so it
+  may call itself. In an authored PlusCal file the definition belongs in the
+  `define` block.
 - **`reduce`** is Swift's fold: it combines the first element first. The
   language's fold combines the last element first (`FoldRight`), so the export
   folds the reversed sequence, `[i \in 1..Len(s) |-> s[Len(s) + 1 - i]]`, and
@@ -1903,8 +2037,8 @@ Hosted equivalence is separate from settling the syntax and semantics.
 | B-01 | Settled: typed parameter-dependent domains and model-owned finite scenario bindings use the same resolved parameter identities and generated `Configuration`; `Each` and dictionary state use stable member IDs, not application objects. Runner limits stop validation and never constrain the model. The fixed `ModelCollection` authoring API is removed. Acceptance still requires source-aligned tests and hosted parity for applicable configurations |
 | B-02 | Settled: name-bearing declarations use their specified immutable Swift binding or typed enum identity; `Algorithm("name")` and `Validation("name")` register inline. Declaring a named component also registers it. Inline control statements need no extra identity. Optional `label:` is presentation-only |
 | B-03 | Settled: typed `.expect(property, .violated)` and `.expectDeadlock(.violated)` change scenario admission only; checking retains its default selections and typed result shapes |
-| B-04 | Settled for this DSL surface: only the explicit bound-step, `Next`, process-member, and projected fairness forms above declare obligations; inner process steps have no independent handles. Finite symmetry is opt-in for a registered, immutable binding, and only a safety-only TLC scenario may select it. Native checking remains unreduced. Unsupported scopes and reductions fail rather than silently changing meaning; independent parity evidence is still required |
-| B-05 | Bounded current contract: ordinary supported Swift values and the typed operations above retain their types; immutable local expressions, bound `Macro` statements and helper functions (a `static func` of the model whose body is `let`s and one expression; its Swift meaning runs in the generated machine and its TLA+ meaning is one definition with an operator parameter for each closure parameter and a `LAMBDA` at each call; named cases: kvsnap and the SwiftTLA libraries) are the supported reuse forms, not arbitrary Swift function bodies. Inference must resolve completely before emission; checked `Int` arithmetic and other specified evaluation failures must agree in generated Swift and TLA+, including failure identity and evaluation order. Reachable overflow is a checking failure, not a compile-time rejection. One-based DSL sequence indices apply. Additional value or helper forms require a named case and a new native/formal contract |
+| B-04 | Settled for this DSL surface: only the explicit bound-step, `Next`, process-member, and projected fairness forms above declare obligations; inner process steps have no independent handles. Explicit finite symmetry is opt-in for a registered, immutable binding; symmetry over a key type parameter is derived from the configuration. Only a safety-only TLC scenario may select either. Native checking remains unreduced. Unsupported scopes and reductions fail rather than silently changing meaning; independent parity evidence is still required |
+| B-05 | Bounded current contract: ordinary supported Swift values and the typed operations above retain their types; immutable local expressions, bound `Macro` statements and helper functions (a `static func` of the model whose body is `let`s and one expression, recursive like a TLA+ `RECURSIVE` operator when its parameters are values; its Swift meaning runs in the generated machine and its TLA+ meaning is one definition with an operator parameter for each closure parameter and a `LAMBDA` at each call; named cases: kvsnap and the SwiftTLA libraries) are the supported reuse forms, not arbitrary Swift function bodies. Inference must resolve completely before emission; checked `Int` arithmetic and other specified evaluation failures must agree in generated Swift and TLA+, including failure identity and evaluation order. Reachable overflow is a checking failure, not a compile-time rejection. One-based DSL sequence indices apply. Additional value or helper forms require a named case and a new native/formal contract |
 | B-06 | Settled for the present acceptance set: ordered assignments, procedures, recursion, typed configured populations, and bound generated-model `Instance` refinement share the one compiled model path. The concrete scenario determines the abstract instance configuration and typed mappings. Unspecified general composition is not inferred or routed through a second backend; add it only for a named upstream configuration |
 
 The B-04 positive examples are bound `WeakFairness(anyOf: [initiate, pass])`
@@ -1912,7 +2046,9 @@ and safety-only `Validation {}.usingSymmetry(memberSymmetry)`; putting
 `WeakFairness(Step.pass)` inside `Each` or selecting symmetry with a temporal
 check fails. For B-05, a bound `Macro` call inside `Do` and a call of a helper
 function are supported, while `let value = arbitrarySwiftFunction()` in `#spec`
-fails at the call and a helper that loops or recurses fails at its declaration. For B-06,
+fails at the call and a helper that loops, or recurses through a closure, fails at its declaration;
+a helper that recurses through value parameters is supported, and a runaway recursion stops at the evaluation
+depth limit. For B-06,
 a bound generated `Instance(of: Model.self)` with a complete typed refinement
 mapping is supported; omitting an abstract state member mapping fails generated
 consumer compilation. These are acceptance examples, not automatic proof of

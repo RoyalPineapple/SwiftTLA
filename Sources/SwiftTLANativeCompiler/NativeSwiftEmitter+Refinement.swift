@@ -131,53 +131,71 @@ extension NativeSwiftEmitter {
         guard binding.projected else { return "\(binding.fieldName): \(value)" }
         // The author's refinement mapping, written as plain Swift that Swift type-checks against the abstract
         // model's field: a struct is built with its memberwise initializer, an enum by an exhaustive switch.
+        let conversion = try refinementConversion(value, from: expression.resultType)
         return "\(binding.fieldName): /* refinement mapping of \(binding.fieldName) */ "
-            + (try refinementConversion(value, from: expression.resultType))
+            + (conversion.throws ? "try " : "") + conversion.code
     }
 
-    /// `value`, of the concrete model's type `type`, rebuilt as the abstract model's type that receives it.
-    /// The abstract type is the receiving context's, so the conversion names no abstract type: a field the
-    /// abstract struct lacks, a wrong field type or an unhandled case is a Swift compile error at this mapping.
-    func refinementConversion(_ value: String, from type: CompiledValueType) throws -> String {
-        let source = try swiftType(type)
-        func closure(_ body: String) -> String {
-            "(try { (_refinementValue: \(source)) throws in\n\(body)\n}(\(value)))"
+    /// `value`, of the concrete model's type `type`, rebuilt as the abstract model's type that receives it, and
+    /// whether that can throw. The abstract type is the receiving context's, so the conversion names no abstract
+    /// type: a field the abstract struct lacks, a wrong field type or an unhandled case is a Swift compile error
+    /// at this mapping. Each body is one expression, so Swift infers it from the field it is passed to.
+    func refinementConversion(_ value: String, from type: CompiledValueType) throws -> (code: String, throws: Bool) {
+        func mapping(_ body: String, throws canThrow: Bool) throws -> (code: String, throws: Bool) {
+            let source = try swiftType(type)
+            return ("SwiftTLA._refinementMapping(\(value)) { (_refinementValue: \(source)) in \(canThrow ? "try " : "")\(body) }", canThrow)
+        }
+        func members(_ parts: [(label: String, value: String, type: CompiledValueType)]) throws -> (String, Bool) {
+            var throwing = false
+            let arguments = try parts.map { part -> String in
+                let converted = try refinementConversion(part.value, from: part.type)
+                throwing = throwing || converted.throws
+                return "\(part.label)\(converted.code)"
+            }
+            return (arguments.joined(separator: ", "), throwing)
         }
         switch type {
-        case .int, .bool, .string:
-            return value
-        case .named(let name):
-            guard let cases = program.enums.cases[name] else { throw unsupported("refinement mapping of \(name)") }
-            let arms = cases.map { "case .\(enumMember($0.name, of: name)): return .\(enumMember($0.name, of: name))" }
-            return closure("switch _refinementValue {\n\(arms.joined(separator: "\n"))\n}")
+        case .bool:
+            return (value, false)
+        case .int:
+            return ("SwiftTLA._refinementInteger(\(value))", true)
+        case .string:
+            return ("SwiftTLA._refinementString(\(value))", true)
+        case .named:
+            return ("SwiftTLA._refinementCase(\(value))", true)
         case .modelValue:
-            return "(try SwiftTLA._NativeMachineOperations.refinementRawValue(\(value).rawValue))"
+            return ("SwiftTLA._NativeMachineOperations.refinementRawValue(\(value).rawValue)", true)
         case .nominalRecord(_, let fields), .record(let fields):
-            let arguments = try fields.indices.map { index in
-                "\(fieldName(type, index: index, escaped: false)): "
-                    + (try refinementConversion(fieldRead("_refinementValue", type: type, index: index), from: fields[index].type))
-            }
-            return closure("return .init(\(arguments.joined(separator: ", ")))")
+            let (arguments, throwing) = try members(fields.indices.map {
+                ("\(fieldName(type, index: $0, escaped: false)): ", fieldRead("_refinementValue", type: type, index: $0), fields[$0].type)
+            })
+            return try mapping(".init(\(arguments))", throws: throwing)
         case .tuple(let elements):
-            let arguments = try elements.indices.map { index in
-                "\(fieldName(type, index: index, escaped: false)): "
-                    + (try refinementConversion(fieldRead("_refinementValue", type: type, index: index), from: elements[index]))
-            }
-            return closure("return .init(\(arguments.joined(separator: ", ")))")
+            let (arguments, throwing) = try members(elements.indices.map {
+                ("\(fieldName(type, index: $0, escaped: false)): ", fieldRead("_refinementValue", type: type, index: $0), elements[$0])
+            })
+            return try mapping(".init(\(arguments))", throws: throwing)
         case .oneOf(let first, let second):
-            return closure("""
-            switch _refinementValue {
-            case .first(let member): return .first(\(try refinementConversion("member", from: first)))
-            case .second(let member): return .second(\(try refinementConversion("member", from: second)))
-            }
-            """)
-        case .array(let element):
-            return "(try \(value).map { (member: \(try swiftType(element))) throws in \(try refinementConversion("member", from: element)) })"
-        case .set(let element):
-            return "(.init(try \(value).map { (member: \(try swiftType(element))) throws in \(try refinementConversion("member", from: element)) }))"
+            let left = try refinementConversion("member", from: first), right = try refinementConversion("member", from: second)
+            let mark = { (converted: (code: String, throws: Bool)) in (converted.throws ? "try " : "") + converted.code }
+            let body = try mapping("switch _refinementValue { case .first(let member): .first(\(mark(left))) "
+                + "case .second(let member): .second(\(mark(right))) }", throws: false)
+            return (body.code, left.throws || right.throws)
+        case .array(let element), .set(let element):
+            let member = try refinementConversion("member", from: element)
+            let map = "\(member.throws ? "try " : "")_refinementValue.map { member in \(member.throws ? "try " : "")\(member.code) }"
+            let isSet = if case .set = type { true } else { false }
+            let body = try mapping(isSet ? ".init(\(map))" : map, throws: false)
+            return (body.code, member.throws)
         case .dictionary(let key, let element):
-            return "(.init(uniqueKeysWithValues: try \(value).map { entry in (\(try refinementConversion("entry.key", from: key)), "
-                + "\(try refinementConversion("entry.value", from: element))) }))"
+            let keyCode = try refinementConversion("entry", from: key)
+            let valueCode = try refinementConversion("entry", from: element)
+            let throwing = keyCode.throws || valueCode.throws
+            let keyType = try swiftType(key), valueType = try swiftType(element)
+            return ("SwiftTLA._refinementFunction(\(value), key: { (entry: \(keyType)) in \(keyCode.throws ? "try " : "")"
+                + keyCode.code
+                + " }, value: { (entry: \(valueType)) in \(valueCode.throws ? "try " : "")"
+                + valueCode.code + " })", throwing)
         default:
             throw unsupported("refinement mapping of \(type)")
         }

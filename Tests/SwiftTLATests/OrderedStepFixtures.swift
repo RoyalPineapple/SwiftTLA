@@ -91,22 +91,20 @@ enum OrderedCopyModel {
     enum Action: String, CaseIterable, Sendable {
         case copy
         case repeatWrites
-        case Terminating
     }
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "OrderedCopy") { state in
-            let orderedCopy = Algorithm(label: "OrderedCopy") {
-                Do(Action.copy) {
-                    Assign(state.x, to: state.x + 1)
-                    Assign(state.y, to: state.x)
-                }
-                Do(Action.repeatWrites, in: State.self) { state in
-                    state.x += 1
-                    state.x += 1
-                }
+            // Independent steps: their writes compose in order. A step of an Algorithm is a PlusCal
+            // label, which assigns each variable at most once.
+            Do(Action.copy, when: state.x == 1) {
+                Assign(state.x, to: state.x + 1)
+                Assign(state.y, to: state.x)
             }
-            orderedCopy
+            Do(Action.repeatWrites, when: state.x == 2) {
+                state.x += 1
+                state.x += 1
+            }
         }
     }
 }
@@ -143,22 +141,20 @@ enum OrderedGuardModel {
 
     enum Action: String, CaseIterable, Sendable {
         case choose
-        case Terminating
     }
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "OrderedGuard") { state in
-            let orderedGuard = Algorithm(label: "OrderedGuard") {
-                Do(Action.choose) {
-                    Assign(state.value, to: 1)
-                    Choose(1...2) { candidate in
-                        Guard(candidate > state.value)
-                        Assign(state.value, to: candidate)
-                    }
-                    Assign(state.copied, to: state.value)
+            // Independent steps: their writes compose in order. A step of an Algorithm is a PlusCal
+            // label, which assigns each variable at most once.
+            Do(Action.choose) {
+                Assign(state.value, to: 1)
+                Choose(1...2) { candidate in
+                    Guard(candidate > state.value)
+                    Assign(state.value, to: candidate)
                 }
+                Assign(state.copied, to: state.value)
             }
-            orderedGuard
         }
     }
 }
@@ -171,19 +167,17 @@ enum OrderedBlockedModel {
 
     enum Action: String, CaseIterable, Sendable {
         case advance
-        case Terminating
     }
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "OrderedBlocked") { state in
-            let orderedBlocked = Algorithm(label: "OrderedBlocked") {
-                Do(Action.advance) {
-                    Assign(state.value, to: 1)
-                    Guard(state.value == 0)
-                    Assign(state.value, to: 2)
-                }
+            // Independent steps: their writes compose in order. A step of an Algorithm is a PlusCal
+            // label, which assigns each variable at most once.
+            Do(Action.advance) {
+                Assign(state.value, to: 1)
+                Guard(state.value == 0)
+                Assign(state.value, to: 2)
             }
-            orderedBlocked
         }
     }
 }
@@ -245,27 +239,25 @@ enum SavedStepValueModel {
 
     enum Action: String, CaseIterable, Sendable {
         case advance
-        case Terminating
     }
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "SavedStepValue") { state in
-            let savedStepValue = Algorithm(label: "SavedStepValue") {
-                Do(Action.advance) {
-                    Assign(state.count, to: 2)
-                    let saved: Expr<Int> = state.count.expr
-                    Assign(state.count, to: 3)
-                    If(state.count == 3) {
-                        let saved = saved + 1
-                        Assign(state.count, to: 4)
-                        Assign(state.copied, to: saved)
-                    } else: {
-                        Assign(state.copied, to: -1)
-                    }
-                    Assert(saved == 2)
+            // Independent steps: their writes compose in order. A step of an Algorithm is a PlusCal
+            // label, which assigns each variable at most once.
+            Do(Action.advance) {
+                Assign(state.count, to: 2)
+                let saved: Expr<Int> = state.count.expr
+                Assign(state.count, to: 3)
+                If(state.count == 3) {
+                    let saved = saved + 1
+                    Assign(state.count, to: 4)
+                    Assign(state.copied, to: saved)
+                } else: {
+                    Assign(state.copied, to: -1)
                 }
+                Assert(saved == 2)
             }
-            savedStepValue
         }
     }
 }

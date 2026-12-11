@@ -1,0 +1,134 @@
+import Foundation
+import SwiftParser
+import SwiftSyntax
+import SwiftTLACompilerSupport
+import Testing
+@testable import SwiftTLA
+@testable import SwiftTLANativeCompiler
+
+/// The functions a generated machine declares, read from its syntax.
+private struct MachineFunctions {
+    /// Each member function by name.
+    let functions: [String: FunctionDeclSyntax]
+
+    init(_ members: [DeclSyntax]) {
+        var functions: [String: FunctionDeclSyntax] = [:]
+        for member in members {
+            if let function = member.as(FunctionDeclSyntax.self) { functions[function.name.text] = function }
+        }
+        self.functions = functions
+    }
+
+    /// The machine struct nested in the first enum of a generated file.
+    init(file: String) throws {
+        let source = Parser.parse(source: file)
+        let model = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first)
+        let machine = try #require(model.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "Machine" })
+        self.init(machine.memberBlock.members.map(\.decl))
+    }
+
+    /// The action ordinals that have a step body.
+    var stepOrdinals: [Int] {
+        functions.keys.compactMap { $0.hasPrefix("_step") ? Int($0.dropFirst("_step".count)) : nil }.sorted()
+    }
+
+    /// The names of the functions declared inside `function`, at any depth.
+    static func nestedFunctions(in function: FunctionDeclSyntax) -> [String] {
+        final class Collector: SyntaxVisitor {
+            var names: [String] = []
+            override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+                names.append(node.name.text)
+                return .visitChildren
+            }
+        }
+        let collector = Collector(viewMode: .sourceAccurate)
+        if let body = function.body { collector.walk(body) }
+        return collector.names
+    }
+
+    /// Whether `function` calls `Self.<callee>(`.
+    static func calls(_ function: FunctionDeclSyntax, _ callee: String) -> Bool {
+        let tokens = function.tokens(viewMode: .sourceAccurate).map(\.text)
+        return zip(tokens, zip(tokens.dropFirst(), tokens.dropFirst(2))).contains { $0 == "Self" && $1.0 == "." && $1.1 == callee }
+    }
+
+    /// Every way a second copy of a step's update text could come back. Empty when each step body is the only one.
+    func secondCopies() -> [String] {
+        var problems: [String] = []
+        for ordinal in stepOrdinals {
+            let step = "_step\(ordinal)"
+            // The emitter's earlier copies of the same step.
+            for copy in ["_commit\(ordinal)", "_visitUpdates\(ordinal)"] where functions[copy] != nil {
+                problems.append("\(copy) beside \(step)")
+            }
+            // The body evaluates once, in its own local `evaluate`.
+            if let body = functions[step] {
+                let nested = Self.nestedFunctions(in: body).filter { $0 == "evaluate" }.count
+                if nested != 1 { problems.append("\(step) declares \(nested) evaluations") }
+            }
+            // The checker takes the step through the body.
+            if let visitor = functions["_visitSuccessors\(ordinal)"], !Self.calls(visitor, step) {
+                problems.append("_visitSuccessors\(ordinal) does not call \(step)")
+            }
+        }
+        // No commit outside the step bodies, and no update text written out in any other function.
+        for (name, function) in functions where !name.hasPrefix("_step") {
+            if name.hasPrefix("_commit"), name != "_commitSelected" { problems.append("\(name) is a commit") }
+            if Self.nestedFunctions(in: function).contains("evaluate") { problems.append("\(name) evaluates a step itself") }
+        }
+        // `send` takes each step body.
+        if let send = functions["_commitSelected"] {
+            for ordinal in stepOrdinals where !Self.calls(send, "_step\(ordinal)") {
+                problems.append("send does not call _step\(ordinal)")
+            }
+        }
+        return problems
+    }
+}
+
+/// A step with one outcome at most has one body in the generated machine, which the checker, `send` and the run
+/// call; no other function holds its update text.
+struct OneStepBodyTests {
+    @Test("each committed engine machine has one body for each step with one outcome, and no second copy")
+    func engineMachines() throws {
+        let directory = packageRoot().appendingPathComponent("Sources/SwiftTLA/Generated")
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasSuffix(".swift") }.sorted()
+        #expect(files.count == 10)
+        for file in files {
+            let machine = try MachineFunctions(file: String(contentsOf: directory.appendingPathComponent(file), encoding: .utf8))
+            #expect(!machine.stepOrdinals.isEmpty, "\(file)")
+            #expect(machine.secondCopies() == [], "\(file)")
+            // Every step of the run is a body call or a send.
+            let run = machine.functions["runToCompletion"]
+            if let run {
+                let called = machine.stepOrdinals.filter { MachineFunctions.calls(run, "_step\($0)") }
+                #expect(!called.isEmpty, "\(file)")
+            }
+        }
+    }
+
+    @Test("every action the report gives one outcome at most has exactly one step body, and nothing else holds its update")
+    func fixtureMachines() throws {
+        func check<Model>(_ model: Model.Type, in file: String) throws {
+            let program = try compiledFixture(model, in: file).program
+            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
+            let machine = MachineFunctions(try emitter.machineMembers())
+            #expect(machine.secondCopies() == [], "\(model)")
+            for action in program.behavior.actions {
+                let hasBody = machine.functions["_step\(action.id.ordinal)"] != nil
+                #expect(hasBody == (emitter.inlineSteps(of: action) != nil), "\(model) \(action.id.ordinal)")
+            }
+        }
+        let sequential = "SequentialRunToCompletionFixtures.swift", inPlace = "InPlaceCollectionStepFixtures.swift"
+        try check(SequentialInputSum.self, in: sequential)
+        try check(ConditionalCollectionWrites.self, in: sequential)
+        try check(SequentialSendBetweenInlineSteps.self, in: sequential)
+        try check(SequentialTwoArmStep.self, in: sequential)
+        try check(InPlaceSetSteps.self, in: inPlace)
+        try check(InPlaceDictionarySteps.self, in: inPlace)
+        try check(InPlaceArraySteps.self, in: inPlace)
+        try check(InPlacePayloadSteps.self, in: inPlace)
+        try check(ConditionalScalarScan.self, in: "ConditionalScalarStepFixtures.swift")
+    }
+}

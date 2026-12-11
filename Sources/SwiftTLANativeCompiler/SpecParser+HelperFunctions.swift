@@ -33,6 +33,11 @@ extension ParserSession {
             + "a helper cannot mutate, loop or have side effects."
     }
 
+    static func helperResultRule(_ name: String) -> String {
+        "Helper function '\(name)' must declare its result type, as in `-> Int`; the compiler does not infer a "
+            + "helper's result, through recursion or otherwise."
+    }
+
     /// Reads every helper's signature, then each body, callees first. The signatures are the session's for the walk
     /// of `#spec` that follows.
     func helperDefinitions(_ helpers: ModelHelperFunctions) throws(SourceParseDiagnostic) -> [FormalOperatorDefinition] {
@@ -51,7 +56,10 @@ extension ParserSession {
 
     private func helperSignature(_ declaration: FunctionDeclSyntax) throws(SourceParseDiagnostic) -> HelperSignature {
         let name = declaration.name.sourceIdentifierName
-        guard declaration.signature.effectSpecifiers == nil, declaration.signature.returnClause != nil, declaration.body != nil else {
+        guard declaration.signature.returnClause != nil else {
+            throw SourceParseDiagnostic(message: Self.helperResultRule(name), source: declaration.signature)
+        }
+        guard declaration.signature.effectSpecifiers == nil, declaration.body != nil else {
             throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: declaration.signature)
         }
         let generics = Set(declaration.genericParameterClause?.parameters.map(\.name.text) ?? [])
@@ -118,6 +126,8 @@ extension ParserSession {
         guard let body = helper.declaration.body, let last = body.statements.last else {
             throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: helper.declaration)
         }
+        decodesHelperBody = true
+        defer { decodesHelperBody = false }
         var scope = TypedFacadeScope.empty
         for parameter in signature.parameters {
             if let arity = parameter.arity {

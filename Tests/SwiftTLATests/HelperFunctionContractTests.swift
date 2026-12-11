@@ -101,16 +101,6 @@ struct HelperFunctionContractTests {
         #expect(diagnostic.message.contains("Helper function 'twice' must hold `let` declarations followed by one returned expression"))
     }
 
-    @Test("a helper that calls itself, directly or through another helper, is rejected", arguments: [
-        "static func twice(_ value: Int) -> Int { twice(value) }",
-        "static func twice(_ value: Int) -> Int { half(value) }\nstatic func half(_ value: Int) -> Int { twice(value) }",
-    ])
-    func recursionRule(helper: String) throws {
-        let diagnostic = try #require(try Self.diagnostic(helper: helper))
-        #expect(diagnostic.message.contains("cannot recurse"))
-        #expect(diagnostic.message.contains("procedure"))
-    }
-
     @Test("an inout parameter is rejected with the parameter rule")
     func parameterRule() throws {
         let diagnostic = try #require(try Self.diagnostic(helper: "static func twice(_ value: inout Int) -> Int { value * 2 }"))

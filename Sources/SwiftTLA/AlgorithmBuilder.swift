@@ -177,7 +177,7 @@ public struct StatementMacro<Arguments: Sendable>: Sendable {
 
     fileprivate init(parameterNames: [String], statements: [AlgorithmStatementModel]) {
         self.parameterNames = parameterNames
-        self.statements = statements
+        self.statements = AlgorithmStatementModel.plusCalMacroBody(statements)
     }
 
     public func callAsFunction() -> [StepStatement] where Arguments == Void {
@@ -1794,6 +1794,14 @@ public func Skip() -> StepStatement {
     StepStatement(model: .skip)
 }
 
+extension AlgorithmStatementModel {
+    /// A macro body as PlusCal allows it (manual 3.5): without while, call, return or goto.
+    /// `Stop` is `goto Done`. A body that breaks the rule expands to a rejection at each use.
+    package static func plusCalMacroBody(_ statements: [Self]) -> [Self] {
+        AlgorithmValidator.containsControlTransfer(statements) ? [.rejected(.plusCalMacroControlTransfer)] : statements
+    }
+}
+
 package enum AlgorithmValidator {
     package static func validate(_ model: AlgorithmModel) -> [AlgorithmDiagnostic] {
         var diagnostics: [AlgorithmDiagnostic] = []
@@ -1816,6 +1824,10 @@ package enum AlgorithmValidator {
         if Set(procedureVariables).count < procedureVariables.count {
             diagnostics.append(.init(.duplicateProcedureVariable, at: .algorithm))
         }
+        // A call of P, and a return from P, set P's parameters and locals.
+        let variablesOfProcedure = Dictionary(model.procedures.map { procedure in
+            (procedure.name, Set(procedure.parameters.map(\.root) + procedure.locals.map(\.root)))
+        }, uniquingKeysWith: { $0.union($1) })
 
         if !model.processes.isEmpty, !model.sequentialSteps.isEmpty {
             diagnostics.append(AlgorithmDiagnostic(.invalidAlgorithmComponent, at: .algorithm))
@@ -1843,6 +1855,7 @@ package enum AlgorithmValidator {
                     index: index,
                     procedures: procedures,
                     procedureArities: procedureArities,
+                    procedureVariables: variablesOfProcedure,
                     diagnostics: &diagnostics
                 )
             case .procedure(let procedure):
@@ -1851,6 +1864,7 @@ package enum AlgorithmValidator {
                     index: index,
                     procedures: procedures,
                     procedureArities: procedureArities,
+                    procedureVariables: variablesOfProcedure,
                     diagnostics: &diagnostics
                 )
             case .invariant(let invariant), .reachable(let invariant):
@@ -1869,6 +1883,7 @@ package enum AlgorithmValidator {
                     labels: Set(model.sequentialSteps.map(\.label.name)),
                     procedures: procedures,
                     procedureArities: procedureArities,
+                    procedureVariables: variablesOfProcedure,
                     diagnostics: &diagnostics
                 )
             case .local:
@@ -1883,6 +1898,7 @@ package enum AlgorithmValidator {
         labels: Set<String>,
         procedures: Set<String>,
         procedureArities: [String: Int],
+        procedureVariables: [String: Set<String>],
         diagnostics: inout [AlgorithmDiagnostic]
     ) {
         let allSteps = labels
@@ -1890,6 +1906,8 @@ package enum AlgorithmValidator {
         if controlTransferCounts(step.statements).contains(where: { $0 > 1 }) {
             diagnostics.append(AlgorithmDiagnostic(.invalidAtomicControlFlow, at: .algorithm))
         }
+        diagnostics += plusCalStepRules(step.statements, procedureVariables: procedureVariables, returning: [])
+            .map { AlgorithmDiagnostic($0, at: .algorithm) }
         validateStatements(
             step.statements,
             at: .algorithm,
@@ -1906,6 +1924,7 @@ package enum AlgorithmValidator {
         index: Int,
         procedures: Set<String>,
         procedureArities: [String: Int],
+        procedureVariables: [String: Set<String>],
         diagnostics: inout [AlgorithmDiagnostic]
     ) {
         let processAnchor = AlgorithmDiagnosticAnchor.process(index)
@@ -1952,6 +1971,7 @@ package enum AlgorithmValidator {
                     labels: Set(labels),
                     procedures: procedures,
                     procedureArities: procedureArities,
+                    procedureVariables: procedureVariables,
                     diagnostics: &diagnostics
                 )
             case .invariant(let invariant), .reachable(let invariant):
@@ -1977,12 +1997,15 @@ package enum AlgorithmValidator {
         labels: Set<String>,
         procedures: Set<String>,
         procedureArities: [String: Int],
+        procedureVariables: [String: Set<String>],
         diagnostics: inout [AlgorithmDiagnostic]
     ) {
         let anchor = AlgorithmDiagnosticAnchor.step(process: process, label: step.label.name)
         if controlTransferCounts(step.statements).contains(where: { $0 > 1 }) {
             diagnostics.append(AlgorithmDiagnostic(.invalidAtomicControlFlow, at: anchor))
         }
+        diagnostics += plusCalStepRules(step.statements, procedureVariables: procedureVariables, returning: [])
+            .map { AlgorithmDiagnostic($0, at: anchor) }
         validateStatements(
             step.statements,
             at: anchor,
@@ -1999,6 +2022,7 @@ package enum AlgorithmValidator {
         index: Int,
         procedures: Set<String>,
         procedureArities: [String: Int],
+        procedureVariables: [String: Set<String>],
         diagnostics: inout [AlgorithmDiagnostic]
     ) {
         let anchor = AlgorithmDiagnosticAnchor.process(index)
@@ -2013,12 +2037,17 @@ package enum AlgorithmValidator {
         procedure.locals.forEach {
             validateName($0.root, at: anchor, diagnostics: &diagnostics)
         }
+        if procedure.locals.contains(where: { if case .memberOf = $0.initialization { true } else { false } }) {
+            diagnostics.append(.init(.plusCalProcedureLocalChoice, at: anchor))
+        }
         for step in procedure.steps {
             let stepAnchor = AlgorithmDiagnosticAnchor.step(process: index, label: step.label.name)
             validateName(step.label.name, at: stepAnchor, diagnostics: &diagnostics)
             if controlTransferCounts(step.statements).contains(where: { $0 > 1 }) {
                 diagnostics.append(.init(.invalidAtomicControlFlow, at: stepAnchor))
             }
+            diagnostics += plusCalStepRules(step.statements, procedureVariables: procedureVariables,
+                returning: procedureVariables[procedure.name] ?? []).map { AlgorithmDiagnostic($0, at: stepAnchor) }
             validateStatements(
                 step.statements,
                 at: stepAnchor,
@@ -2108,6 +2137,93 @@ package enum AlgorithmValidator {
                 if index < statements.index(before: statements.endIndex) {
                     diagnostics.append(.init(.invalidAtomicControlFlow, at: anchor))
                 }
+            }
+        }
+    }
+
+    /// The PlusCal labeling rules (manual 3.7) that apply inside one step, which is one PlusCal label.
+    /// `returning` holds the variables that a `return` in this step sets: the enclosing procedure's.
+    static func plusCalStepRules(
+        _ statements: [AlgorithmStatementModel], procedureVariables: [String: Set<String>], returning: Set<String>
+    ) -> [AlgorithmDiagnosticCode] {
+        var codes: [AlgorithmDiagnosticCode] = []
+        var repeated = false
+        _ = assignedPaths(statements, from: [[]], procedureVariables: procedureVariables, returning: returning,
+            repeated: &repeated)
+        if repeated { codes.append(.plusCalRepeatedAssignment) }
+        if followsNestedTransfer(statements) { codes.append(.plusCalStatementAfterTransfer) }
+        return codes
+    }
+
+    /// The sets of variables assigned along each control path. A repeated root sets `repeated`.
+    private static func assignedPaths(
+        _ statements: [AlgorithmStatementModel], from start: Set<Set<String>>,
+        procedureVariables: [String: Set<String>], returning: Set<String>, repeated: inout Bool
+    ) -> Set<Set<String>> {
+        var paths = start
+        func assign(_ roots: Set<String>) {
+            paths = Set(paths.map { path in
+                if !path.isDisjoint(with: roots) { repeated = true }
+                return path.union(roots)
+            })
+        }
+        func nested(_ body: [AlgorithmStatementModel], from start: Set<Set<String>>) -> Set<Set<String>> {
+            assignedPaths(body, from: start, procedureVariables: procedureVariables, returning: returning,
+                repeated: &repeated)
+        }
+        var index = statements.startIndex
+        while index < statements.endIndex {
+            switch statements[index] {
+            case .set(let target, _):
+                assign([target.root])
+            case .parallel(let assignments):
+                // One multiple assignment may set several components of one variable.
+                assign(Set(assignments.map(\.target.root)))
+            case .call(let target, _):
+                assign(procedureVariables[target] ?? [])
+                // `call P; return` performs both returns in one step (manual 3.4).
+                if statements.indices.contains(index + 1), case .return = statements[index + 1] { index += 1 }
+            case .return:
+                assign(returning)
+            case .letBinding(_, _, let body), .with(_, _, let body), .choose(_, _, let body):
+                paths = nested(body, from: paths)
+            case .ifElse(_, let first, let second), .either(let first, let second):
+                paths = nested(first, from: paths).union(nested(second, from: paths))
+            case .rejected, .when, .assert, .goto, .stop, .skip:
+                break
+            }
+            index += 1
+        }
+        return paths
+    }
+
+    /// Whether a statement follows, in one sequence, a compound statement that contains a goto, call,
+    /// return or stop. PlusCal requires a label there; a step has none.
+    private static func followsNestedTransfer(_ statements: [AlgorithmStatementModel]) -> Bool {
+        for (index, statement) in statements.enumerated() {
+            let bodies: [[AlgorithmStatementModel]]
+            switch statement {
+            case .letBinding(_, _, let body), .with(_, _, let body), .choose(_, _, let body): bodies = [body]
+            case .ifElse(_, let first, let second), .either(let first, let second): bodies = [first, second]
+            default: continue
+            }
+            if bodies.contains(where: followsNestedTransfer) { return true }
+            if index < statements.index(before: statements.endIndex), bodies.contains(where: containsControlTransfer) {
+                return true
+            }
+        }
+        return false
+    }
+
+    static func containsControlTransfer(_ statements: [AlgorithmStatementModel]) -> Bool {
+        statements.contains { statement in
+            switch statement {
+            case .goto, .call, .return, .stop: true
+            case .letBinding(_, _, let body), .with(_, _, let body), .choose(_, _, let body):
+                containsControlTransfer(body)
+            case .ifElse(_, let first, let second), .either(let first, let second):
+                containsControlTransfer(first) || containsControlTransfer(second)
+            case .rejected, .when, .assert, .set, .parallel, .skip: false
             }
         }
     }

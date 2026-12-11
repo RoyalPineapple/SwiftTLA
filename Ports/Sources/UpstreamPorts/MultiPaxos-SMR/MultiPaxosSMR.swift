@@ -167,8 +167,10 @@ package enum MultiPaxosSMRModel {
                                 })
                                 state.node[replica].set(Node.expression(leader: Value.second(replica), kvalue: current.kvalue,
                                     commitUpTo: current.commitUpTo, balPrepared: 0, balMaxKnown: ballot, insts: resetSlots))
-                                state.messages.insert(Message.first(PhaseOne.first(Prepare.expression(type: Expr<FormalString>("Prepare"), src: replica, bal: ballot))))
-                                state.messages.insert(Message.first(PhaseOne.second(PrepareReply.expression(type: Expr<FormalString>("PrepareReply"), src: replica, bal: ballot, votes: votes))))
+                                // A step assigns `messages` once, as a PlusCal label does.
+                                state.messages.set(state.messages
+                                    .inserting(Message.first(PhaseOne.first(Prepare.expression(type: Expr<FormalString>("Prepare"), src: replica, bal: ballot))))
+                                    .inserting(Message.first(PhaseOne.second(PrepareReply.expression(type: Expr<FormalString>("PrepareReply"), src: replica, bal: ballot, votes: votes)))))
                             }
                         }
                         When(true) {
@@ -225,10 +227,12 @@ package enum MultiPaxosSMRModel {
                                         If(i == index, then: Slot.expression(status: Expr<FormalString>("Accepting"), cmd: Value.second(command), voted: vote),
                                            else: current.insts[i])
                                     })
-                                    state.messages.insert(Message.second(PhaseTwo.first(Accept.expression(type: Expr<FormalString>("Accept"),
-                                        src: replica, bal: current.balPrepared, slot: index, cmd: Value.second(command)))))
-                                    state.messages.insert(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(type: Expr<FormalString>("AcceptReply"),
-                                        src: replica, bal: current.balPrepared, slot: index)))))
+                                    // A step assigns `messages` once, as a PlusCal label does.
+                                    state.messages.set(state.messages
+                                        .inserting(Message.second(PhaseTwo.first(Accept.expression(type: Expr<FormalString>("Accept"),
+                                            src: replica, bal: current.balPrepared, slot: index, cmd: Value.second(command)))))
+                                        .inserting(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(type: Expr<FormalString>("AcceptReply"),
+                                            src: replica, bal: current.balPrepared, slot: index))))))
                                     let request = Event.first(Request.expression(type: Expr<FormalString>("Req"), cmd: command))
                                     If(!state.observed.contains(request)) { state.observed.set(state.observed.appending(request)) }
                                 }
