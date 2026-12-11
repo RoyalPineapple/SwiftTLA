@@ -31,7 +31,7 @@ struct TypedSelectionTests {
         #expect(choice.children.count == 2)
         let module = try compiledFixture(IncreasingSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
         let direct = try compilation.render().tlaBundle.root.tla
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
+        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures_[0-9]+_[0-9]+|(?:[0-9]+_)+[esm][0-9]+)"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
             == module.replacing(binder, with: "__SELECT_MEMBER__"))
     }
@@ -90,7 +90,7 @@ struct TypedSelectionTests {
 
         let module = try compiledFixture(BooleanSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
         let direct = try compilation.render().tlaBundle.root.tla
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
+        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures_[0-9]+_[0-9]+|(?:[0-9]+_)+[esm][0-9]+)"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
             == module.replacing(binder, with: "__SELECT_MEMBER__"))
     }
@@ -122,7 +122,7 @@ struct TypedSelectionTests {
 
         let module = try compiledFixture(EnumSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
         let direct = try compilation.render().tlaBundle.root.tla
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
+        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures_[0-9]+_[0-9]+|(?:[0-9]+_)+[esm][0-9]+)"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
             == module.replacing(binder, with: "__SELECT_MEMBER__"))
         let renderedAction = try #require(module.split(separator: "\n").first { $0.hasPrefix("select ==") })
@@ -152,7 +152,7 @@ struct TypedSelectionTests {
 
         let module = try compiledFixture(StringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
         let direct = try compilation.render().tlaBundle.root.tla
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
+        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures_[0-9]+_[0-9]+|(?:[0-9]+_)+[esm][0-9]+)"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
             == module.replacing(binder, with: "__SELECT_MEMBER__"))
         let renderedAction = try #require(module.split(separator: "\n").first { $0.hasPrefix("select ==") })
@@ -181,7 +181,7 @@ struct TypedSelectionTests {
 
         let module = try compiledFixture(CanonicalUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
         let direct = try compilation.render().tlaBundle.root.tla
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
+        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures_[0-9]+_[0-9]+|(?:[0-9]+_)+[esm][0-9]+)"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
             == module.replacing(binder, with: "__SELECT_MEMBER__"))
         let renderedAction = try #require(module.split(separator: "\n").first { $0.hasPrefix("select ==") })
@@ -221,7 +221,7 @@ struct TypedSelectionTests {
 
         let module = try compiledFixture(SequenceSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
         let direct = try compilation.render().tlaBundle.root.tla
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
+        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures_[0-9]+_[0-9]+|(?:[0-9]+_)+[esm][0-9]+)"#)
         #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
             == module.replacing(binder, with: "__SELECT_MEMBER__"))
     }

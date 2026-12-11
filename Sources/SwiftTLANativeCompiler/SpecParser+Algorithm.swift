@@ -780,7 +780,7 @@ extension ParserSession {
                 guard (parameters.count == 1 || closure.signature?.parameterClause == nil),
                       closure.statements.count == 1, case .expr(let body) = closure.statements.first?.item,
                       let domain = decodeTypedFacadeValue(argument.expression, scope: scope) else { return nil }
-                let binder = generatedBinderName(line: UInt(closure.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0)
+                let binder = structuralBinderName(.statement, of: closure)
                 let inner = scope.extending(binding: parameters.first ?? "$0", to: .variable(binder),
                     shape: typedFacadeValueType(argument.expression, scope: scope)?.selectedElement)
                 guard let value = decodeTemporalCondition(body, scope: inner) else { return nil }
@@ -1228,7 +1228,7 @@ extension ParserSession {
             declaredShapes = Array(repeating: nil, count: parameters.count)
         }
         let formalNames = parameters.indices.map {
-            generatedBinderName(file: "StatementMacro", line: UInt(closure.position.utf8Offset), column: UInt($0))
+            structuralBinderName(.statementMacro, of: closure, ordinal: $0)
         }
         var macroScope = scope
         for index in parameters.indices {
@@ -1457,7 +1457,7 @@ extension ParserSession {
                     }
                     return nil
                 }
-                let saved = generatedBinderName(line: UInt(variable.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0)
+                let saved = structuralBinderName(.statement, of: variable)
                 bindings.append((parsedStatements, saved, binding.value))
                 parsedStatements = []
                 scope = scope.extending(binding: binding.name, to: .variable(saved), shape: binding.shape)
@@ -1768,7 +1768,7 @@ extension ParserSession {
                     ?? parseIntegerClosedRange(syntax).map { .integerRange(.int($0.lowerBound), .int($0.upperBound)) }
             }
             guard domains.count == choices.count else { return nil }
-            let replacements = choices.indices.map { generatedBinderName(line: UInt(call.positionAfterSkippingLeadingTrivia.utf8Offset), column: UInt($0)) }
+            let replacements = choices.indices.map { structuralBinderName(.statement, of: call, ordinal: $0) }
             let choiceBindings = choices.indices.map { index in
                 (sourceName: choices[index], value: StateExpr.variable(replacements[index]))
             }
@@ -1794,7 +1794,7 @@ extension ParserSession {
             let bindings = closureParameterNames(in: closure)
             switch (sources.count, bindings.count) {
             case (1, 1):
-                let replacement = generatedBinderName(line: UInt(call.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0)
+                let replacement = structuralBinderName(.statement, of: call)
                 guard let body = parseAlgorithmStatements(
                     closure.statements,
                     processParameter: processParameter,
@@ -1813,9 +1813,9 @@ extension ParserSession {
                 // PlusCal's `with <<first, second>> \in Pairs`. Keep one
                 // formal selection, then bind both tuple positions inside its
                 // scope so every source path retains the same tuple binding.
-                let tupleBinding = generatedBinderName(line: UInt(call.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0)
-                let firstBinding = generatedBinderName(line: UInt(call.positionAfterSkippingLeadingTrivia.utf8Offset), column: 1)
-                let secondBinding = generatedBinderName(line: UInt(call.positionAfterSkippingLeadingTrivia.utf8Offset), column: 2)
+                let tupleBinding = structuralBinderName(.statement, of: call)
+                let firstBinding = structuralBinderName(.statement, of: call, ordinal: 1)
+                let secondBinding = structuralBinderName(.statement, of: call, ordinal: 2)
                 let pairScope = scope.extending(bindings: [
                         (sourceName: bindings[0], value: .variable(firstBinding)),
                         (sourceName: bindings[1], value: .variable(secondBinding))
@@ -1851,7 +1851,7 @@ extension ParserSession {
                         + "Next safe action: use independent With sources or a Pair."
                     return nil
                 }
-                let replacements = bindings.indices.map { generatedBinderName(line: UInt(call.positionAfterSkippingLeadingTrivia.utf8Offset), column: UInt($0)) }
+                let replacements = bindings.indices.map { structuralBinderName(.statement, of: call, ordinal: $0) }
                 var boundScope = scope
                 for (index, binding) in bindings.enumerated() {
                     boundScope = boundScope.extending(binding: binding,
@@ -1880,7 +1880,7 @@ extension ParserSession {
                   let closure = call.trailingClosure,
                   let bound = closureParameterNames(in: closure).first
             else { return nil }
-            let replacement = generatedBinderName(line: UInt(call.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0)
+            let replacement = structuralBinderName(.statement, of: call)
             let shape = typedFacadeValueType(valueSyntax, scope: scope)
             guard let body = parseAlgorithmStatements(
                 closure.statements,

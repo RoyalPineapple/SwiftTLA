@@ -300,5 +300,15 @@
     "expect_layer": "tests",
     "expect_test": "NativeCodeGenerationTests",
     "why": "The statement after `guard ... else { return }` is written on the guard's line, and the generated initial-state code does not parse."
+  },
+  {
+    "id": "mapped-sequence-binder-named-by-offset",
+    "construct": "compiler-generated binder name",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser.swift",
+    "find": "let binder = structuralBinderName(.expression, of: closure)",
+    "replace": "let binder = \"__binder_\\(closure.positionAfterSkippingLeadingTrivia.utf8Offset)_e0\"",
+    "expect_layer": "tests",
+    "expect_test": "SourceLayoutIndependentOutputTests",
+    "why": "A mapped sequence's binder is named from its byte offset, so a comment earlier in the model changes the exported TLA+."
   }
 ]
