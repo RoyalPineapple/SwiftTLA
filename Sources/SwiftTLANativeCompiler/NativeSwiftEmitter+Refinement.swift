@@ -178,13 +178,15 @@ extension NativeSwiftEmitter {
         case .oneOf(let first, let second):
             let left = try refinementConversion("member", from: first), right = try refinementConversion("member", from: second)
             let mark = { (converted: (code: String, throws: Bool)) in (converted.throws ? "try " : "") + converted.code }
-            return try mapping("switch _refinementValue { case .first(let member): .first(\(mark(left))) "
+            let body = try mapping("switch _refinementValue { case .first(let member): .first(\(mark(left))) "
                 + "case .second(let member): .second(\(mark(right))) }", throws: false)
+            return (body.code, left.throws || right.throws)
         case .array(let element), .set(let element):
             let member = try refinementConversion("member", from: element)
             let map = "\(member.throws ? "try " : "")_refinementValue.map { member in \(member.throws ? "try " : "")\(member.code) }"
-            if case .set = type { return try mapping(".init(\(map))", throws: false) }
-            return try mapping(map, throws: false)
+            let isSet = if case .set = type { true } else { false }
+            let body = try mapping(isSet ? ".init(\(map))" : map, throws: false)
+            return (body.code, member.throws)
         case .dictionary(let key, let element):
             let keyCode = try refinementConversion("entry", from: key)
             let valueCode = try refinementConversion("entry", from: element)
