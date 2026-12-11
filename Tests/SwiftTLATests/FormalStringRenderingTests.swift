@@ -20,7 +20,7 @@ struct FormalStringRenderingTests {
             Variable(text, "e\u{301}")
             Variable(note, "\\* SwiftTLA formal strings: utf8-v1")
         }
-        let rendered = try specification.compile().render().tlaBundle.tla
+        let rendered = try specification.compile().productExport().tlaBundle.tla
         #expect(rendered.contains("text = \(encodedUnicode)"))
         #expect(!rendered.contains("é"))
         #expect(rendered.split(separator: "\n").dropFirst().first == Substring(FormalStringEncoding.declaration))

@@ -91,7 +91,7 @@ struct TLAModuleBundleTests {
 
   @Test("a compiled bundle rejects an undeclared source file")
   func compiledBundleRejectsUndeclaredSource() throws {
-    let compiled = try TLASpec("Root") {}.compile().render().tlaBundle
+    let compiled = try TLASpec("Root") {}.compile().productExport().tlaBundle
     let bundle = TLAModuleBundle(
       root: compiled.root,
       imports: compiled.imports + [
@@ -124,7 +124,7 @@ struct TLAModuleBundleTests {
     if name == "WF_Import" { source.imports.append(TLASpec("_WF_Import") {}) }
     let compilation = try source.compile()
     #expect(compilation.description.name == name)
-    let rendered = try compilation.render()
+    let rendered = try compilation.productExport()
     let imports = name == "WF_Import" ? ["ZSequences", "_WF_Import"] : ["ZSequences"]
     for bundle in [rendered.tlaBundle, try rendered.plusCalBundle()] {
       #expect(bundle.root.name == expected)
@@ -263,8 +263,8 @@ struct TLAModuleBundleTests {
       }
     }
 
-    #expect(try consumer.compile().render().tlaBundle.tla.contains("EXTENDS Integers, FiniteSets, Sequences, ZSequences"))
-    let bundle = try consumer.compile().render().tlaBundle
+    #expect(try consumer.compile().productExport().tlaBundle.tla.contains("EXTENDS Integers, FiniteSets, Sequences, ZSequences"))
+    let bundle = try consumer.compile().productExport().tlaBundle
     #expect(bundle.imports.map { $0.name } == ["ZSequences"])
     let importedModule = try #require(bundle.imports.first)
     #expect(importedModule.tla.contains("Rotation("))
@@ -278,9 +278,9 @@ struct TLAModuleBundleTests {
       Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2))
     }
 
-    #expect(try consumer.compile().render().tlaBundle.tla.contains("ZSequencesNat == 0..2"))
-    #expect(try consumer.compile().render().tlaBundle.cfg.contains("CONSTANT Nat <- [ZSequences]ZSequencesNat"))
-    let bundle = try consumer.compile().render().tlaBundle
+    #expect(try consumer.compile().productExport().tlaBundle.tla.contains("ZSequencesNat == 0..2"))
+    #expect(try consumer.compile().productExport().tlaBundle.cfg.contains("CONSTANT Nat <- [ZSequences]ZSequencesNat"))
+    let bundle = try consumer.compile().productExport().tlaBundle
     #expect(bundle.imports.map(\.name) == ["ZSequences"])
     #expect(!bundle.root.tla.contains("ZSeq(elements) =="))
 
@@ -341,7 +341,7 @@ struct TLAModuleBundleTests {
 
     let compilation = try consumer.compile()
     #expect(compilation.description.imports.map(\.name) == [name])
-    let bundle = try compilation.render().tlaBundle
+    let bundle = try compilation.productExport().tlaBundle
     #expect(bundle.tla.contains("EXTENDS Integers, FiniteSets, Sequences, \(expected)"))
     #expect(!bundle.tla.contains("Twice(value) =="))
     #expect(bundle.imports.map(\.name) == [expected])

@@ -23,7 +23,7 @@ struct UpstreamParityTests {
 
     @Test("HourClock TLA+ module is TLC-shaped")
     func hourClockTLA() throws {
-        let tla = try syntaxSpecification(HourClockModel.self, in: "../../Ports/Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift").render().tlaBundle.tla
+        let tla = try compiledFixture(HourClockModel.self, in: "../../Ports/Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift").render().tlaBundle.tla
         #expect(tla.contains("MODULE HourClock"))
         #expect(tla.contains("hr \\in"))
         #expect(tla.contains("HCnxt"))

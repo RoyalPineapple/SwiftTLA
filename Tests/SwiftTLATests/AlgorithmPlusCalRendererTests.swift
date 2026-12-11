@@ -42,7 +42,7 @@ struct AlgorithmPlusCalRendererTests {
                 Do(TestControlLabel.stop) { Stop() }
             }.withFormalDeclarations([Variable(Var<Member>("value"), Member.node)])
         }
-        let rendered = try specification.compile().render()
+        let rendered = try specification.compile().productExport(registering: [Member.self])
         for bundle in [rendered.tlaBundle, try rendered.plusCalBundle()] {
             #expect(bundle.tla.contains("CONSTANTS node\n"))
             #expect(bundle.cfg.contains("CONSTANT node = node\n"))
@@ -83,7 +83,7 @@ struct AlgorithmPlusCalRendererTests {
             Variable(Var<String>("sentinel"), "author text")
         ])
 
-        let rendered = try renderedSourceAlgorithmPlusCal(algorithm)
+        let rendered = try renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self])
 
         #expect(rendered.contains("---- MODULE RenderedProcess ----"))
         #expect(rendered.contains("count = 0"))
@@ -116,7 +116,7 @@ struct AlgorithmPlusCalRendererTests {
             }
         }.withFormalDeclarations([Variable(flags, Function<Node, Bool>.literal((.left, false), (.right, false)))])
 
-        let rendered = try renderedSourceAlgorithmPlusCal(algorithm)
+        let rendered = try renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self])
 
         #expect(rendered.contains("[flags EXCEPT ![self] = TRUE]"))
         #expect(rendered.contains("flags :="))
@@ -149,8 +149,8 @@ struct AlgorithmPlusCalRendererTests {
         }.withFormalDeclarations([Variable(count, 0)])
 
         let compilation = try TLASpec("QuantifiedBinder") { algorithm }.compile()
-        let rendered = try compilation.render().plusCalBundle().root.tla
-        let renderedTLA = try compilation.render().tlaBundle.root.tla
+        let rendered = try compilation.productExport().plusCalBundle().root.tla
+        let renderedTLA = try compilation.productExport().tlaBundle.root.tla
 
         #expect(rendered.contains("when (\\A item_1 \\in {0, 1} : (item_1 >= count));"))
         #expect(renderedTLA.contains("\\A item_1 \\in {0, 1}"))
@@ -191,7 +191,7 @@ struct AlgorithmPlusCalRendererTests {
             Do(TestControlLabel.done) { Stop() }
         }.withFormalDeclarations([Variable(count, 0)])
 
-        let rendered = try renderedSourceAlgorithmPlusCal(algorithm)
+        let rendered = try TLASpec(algorithm.model.name) { algorithm }.compile().render().plusCalBundle().root.tla
         let variableRange = try #require(rendered.range(of: "count = 0"))
         let defineRange = try #require(rendered.range(of: "define {"))
         let definitionRange = try #require(rendered.range(of: "Ready("))
@@ -212,7 +212,7 @@ struct AlgorithmPlusCalRendererTests {
 
         let compilation = try spec.compile()
         #expect(compilation.description.invariants == [name])
-        let rendered = try compilation.render()
+        let rendered = try compilation.productExport()
         let formalName = try #require(compilation.layout.stateProperties.first).formalName
         #expect(!["Len", "Spec", "Terminating"].contains(formalName))
         #expect(rendered.invariantNames.contains(formalName))
@@ -244,7 +244,7 @@ struct AlgorithmPlusCalRendererTests {
         #expect(plan.properties.map(\.id) == [.init(ordinal: 1), .init(ordinal: 2)])
         #expect(plan.properties.map(\.declaration.name) == [name, "AuthoredTemporal"])
         let compiled = try source.compile()
-        let rendered = try compiled.render()
+        let rendered = try compiled.productExport()
         let formalName = try #require(compiled.layout.stateProperties.first { $0.id == .init(ordinal: 1) }).formalName
         #expect(!["Len", "Spec"].contains(formalName))
         #expect(try rendered.plusCalBundle().root.tla.contains("\(formalName) =="))
@@ -259,7 +259,7 @@ struct AlgorithmPlusCalRendererTests {
             Eventually("Termination", ForAll(Node.all) { Finished($0) })
         }
 
-        let rendered = try renderedSourceAlgorithmPlusCal(algorithm)
+        let rendered = try renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self])
 
         #expect(rendered.contains("Termination ==") == false)
     }
@@ -279,10 +279,10 @@ struct AlgorithmPlusCalRendererTests {
         }
 
         if includeCoordinator {
-            #expect(try !renderedSourceAlgorithmPlusCal(algorithm).contains("Termination =="))
+            #expect(try !renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self]).contains("Termination =="))
         } else {
             #expect(throws: CompilationDiagnostic.self) {
-                try renderedSourceAlgorithmPlusCal(algorithm)
+                try renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self])
             }
         }
     }
@@ -335,7 +335,7 @@ struct AlgorithmPlusCalRendererTests {
             }
         }
 
-        let rendered = try spec.compile().render().plusCalBundle().root.tla
+        let rendered = try spec.compile().productExport().plusCalBundle().root.tla
         let definition = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("Distinct ==") })
         let binders = definition.components(separatedBy: "\\A ").dropFirst().compactMap { clause in
             clause.split(separator: " ").first.map(String.init)
@@ -361,7 +361,7 @@ struct AlgorithmPlusCalRendererTests {
             }
         }
 
-        let rendered = try spec.compile().render().plusCalBundle().root.tla
+        let rendered = try spec.compile().productExport().plusCalBundle().root.tla
         let definition = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("StateConstraint ==") })
         let binders = definition.components(separatedBy: "\\A ").dropFirst().compactMap { clause in
             clause.split(separator: " ").first.map(String.init)
@@ -387,7 +387,7 @@ struct AlgorithmPlusCalRendererTests {
             algorithm
         }
 
-        let rendered = try spec.compile().render().plusCalBundle().root.tla
+        let rendered = try spec.compile().productExport().plusCalBundle().root.tla
         let definition = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("Distinct ==") })
         let binders = definition.components(separatedBy: "\\A ").dropFirst().compactMap { clause in
             clause.split(separator: " ").first.map(String.init)
@@ -438,8 +438,8 @@ struct AlgorithmPlusCalRendererTests {
             if reservingParameterName { Constant("parameter0", 9) }
             algorithm
         }.compile()
-        let rendered = try compilation.render().plusCalBundle().root.tla
-        let renderedTLA = try compilation.render().tlaBundle.root.tla
+        let rendered = try compilation.productExport().plusCalBundle().root.tla
+        let renderedTLA = try compilation.productExport().tlaBundle.root.tla
         let parameter = reservingParameterName ? "parameter0__2" : "parameter0"
         let start = try #require(rendered.range(of: "(*--algorithm Procedures {"))
         let end = try #require(rendered.range(of: "} *)", range: start.upperBound..<rendered.endIndex))
@@ -510,7 +510,7 @@ struct AlgorithmPlusCalRendererTests {
         }
 
         let compilation = try spec.compile()
-        let module = try compilation.render().plusCalBundle().root.tla
+        let module = try compilation.productExport().plusCalBundle().root.tla
 
         #expect(module.contains("(*--algorithm Retained {"))
         #expect(module.contains("} *)\nStateConstraint == (count < 2)\n===="))
@@ -556,7 +556,7 @@ struct AlgorithmPlusCalRendererTests {
         }
 
         #expect(spec.extendsModules == [StandardModule.integers, .naturals, .finiteSets])
-        #expect(try spec.compile().render().plusCalBundle().root.tla.contains(
+        #expect(try spec.compile().productExport().plusCalBundle().root.tla.contains(
             "EXTENDS Integers, Naturals, FiniteSets, Sequences"
         ))
     }
@@ -578,7 +578,7 @@ struct AlgorithmPlusCalRendererTests {
             }
         }
 
-        let rendered = try specification.compile().render().plusCalBundle().root.tla
+        let rendered = try specification.compile().productExport().plusCalBundle().root.tla
 
         #expect(rendered.contains("RECURSIVE First, Second"))
     }
@@ -599,7 +599,7 @@ struct AlgorithmPlusCalRendererTests {
             }
         }
 
-        let rendered = try specification.compile().render().plusCalBundle().root.tla
+        let rendered = try specification.compile().productExport().plusCalBundle().root.tla
 
         #expect(rendered.components(separatedBy: "RECURSIVE Repeat").count == 2)
     }

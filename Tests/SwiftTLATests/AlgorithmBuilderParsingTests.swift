@@ -468,7 +468,7 @@ import SwiftTLAMacros
         let parsed = parseAlgorithm(try sourceClosure(source))
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
-        let module = try compile(parsed, named: "TupleCount").render().tlaBundle.tla
+        let module = try compile(parsed, named: "TupleCount").productExport().tlaBundle.tla
         #expect(module.contains("Len(values)"))
     }
 
@@ -498,7 +498,7 @@ import SwiftTLAMacros
         let parsed = parseAlgorithm(try sourceClosure(source))
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
-        let module = try compile(parsed, named: "ZeroBasedCount").render().tlaBundle.tla
+        let module = try compile(parsed, named: "ZeroBasedCount").productExport().tlaBundle.tla
         #expect(module.contains("Cardinality(DOMAIN input)"))
         #expect(!module.contains("Len(input)"))
     }
@@ -535,7 +535,7 @@ import SwiftTLAMacros
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         let compilation = try compile(parsed, named: "BoundTupleCount")
-        let module = try compilation.render().tlaBundle.tla
+        let module = try compilation.productExport().tlaBundle.tla
         let predicate = try #require(module.split(separator: "\n").first { $0.hasPrefix("TupleLengths ==") })
         let quantifier = try #require(predicate.range(of: "\\A "))
         let formalBinder = try #require(predicate[quantifier.upperBound...].split(separator: " ").first)
@@ -578,7 +578,7 @@ import SwiftTLAMacros
         let parsed = parseAlgorithm(try sourceClosure(source), enums: [nodes])
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
-        let module = try compile(parsed, named: "TupleDomain").render().tlaBundle.tla
+        let module = try compile(parsed, named: "TupleDomain").productExport(sourceEnums: [nodes]).tlaBundle.tla
         #expect(module.contains("frontier \\in {<<1, 2>>, <<2, 1>>}"))
     }
 
@@ -609,7 +609,7 @@ import SwiftTLAMacros
         #expect(compilation.description.algorithms.map(\.name) == ["algorithm"])
         #expect(compilation.description.variables.map(\.name) == ["_algorithm", "pc"])
         #expect(compilation.description.actions.map(\.name) == ["increment", "Terminating"])
-        #expect(try compilation.render().plusCalBundle().root.tla.contains("(*--algorithm _algorithm_1 {"))
+        #expect(try compilation.productExport().plusCalBundle().root.tla.contains("(*--algorithm _algorithm_1 {"))
     }
 
     @Test("Variable reports an unsupported initializer")
@@ -896,7 +896,7 @@ import SwiftTLAMacros
         let parsed = parseAlgorithm(named: "DerivedAlias", try sourceClosure(source))
         #expect(parsed.diagnostics.isEmpty)
         #expect(parsed.invariants.count == 1)
-        #expect(try parsed.compile().render().tlaBundle.tla.contains("Cardinality"))
+        #expect(try parsed.compile().productExport().tlaBundle.tla.contains("Cardinality"))
     }
 
     @Test("Unsupported local source is diagnosed")
@@ -982,7 +982,7 @@ import SwiftTLAMacros
             #expect(built.actions.map(\.name) == expected)
             #expect(evaluatedIndices == [0, 1, 2, 3])
             let builtCompilation = try built.compile()
-            let rendered = try builtCompilation.render()
+            let rendered = try builtCompilation.productExport()
             #expect(rendered.actions.map(\.sourceName) == expected)
             #expect(evaluatedIndices == [0, 1, 2, 3])
 
@@ -1253,7 +1253,7 @@ import SwiftTLAMacros
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         let specification = try loweredSource(parsed, named: "ThreeWith")
-        let rendered = try specification.compile().render().tlaBundle.tla
+        let rendered = try specification.compile().productExport().tlaBundle.tla
         let choose = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("choose ==") })
         #expect(choose.components(separatedBy: "\\E ").count == 4)
     }
@@ -1279,16 +1279,17 @@ import SwiftTLAMacros
             MacroLock
         }
         """
+        let sourceEnums = [parserTestEnum("Node", cases: ["left": .string("left"), "right": .string("right")])]
         let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(
             closure,
-            enums: [parserTestEnum("Node", finiteValues: [.string("left"), .string("right")])]
+            enums: sourceEnums
         )
 
         #expect(parsed.diagnostics.isEmpty)
         let specification = try loweredSource(parsed, named: "MacroLock")
         #expect(specification.actions.map(\.name) == ["acquire", "Terminating"])
-        #expect(try specification.compile().render().tlaBundle.tla.contains("lock"))
+        #expect(try specification.compile().productExport(sourceEnums: sourceEnums).tlaBundle.tla.contains("lock"))
     }
 
     @Test("process-local statement macros capture typed process state")
@@ -1308,15 +1309,16 @@ import SwiftTLAMacros
             MacroProcess
         }
         """
+        let sourceEnums = [parserTestEnum("Node", cases: ["left": .string("left"), "right": .string("right")])]
         let parsed = parseAlgorithm(
             try sourceClosure(source),
-            enums: [parserTestEnum("Node", finiteValues: [.string("left"), .string("right")])]
+            enums: sourceEnums
         )
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         let specification = try loweredSource(parsed, named: "MacroProcess")
         #expect(specification.actions.map(\.name) == ["acquire", "Terminating"])
-        #expect(try specification.compile().render().tlaBundle.tla.contains("count"))
+        #expect(try specification.compile().productExport(sourceEnums: sourceEnums).tlaBundle.tla.contains("count"))
     }
 
     @Test("only explicitly exposed process locals enter the typed state surface")
@@ -1374,7 +1376,7 @@ import SwiftTLAMacros
         #expect(parsed.diagnostics.isEmpty)
         let specification = try loweredSource(parsed, named: "CopyValue")
         let compilation = try specification.compile()
-        #expect(try compilation.render().tlaBundle.tla.contains("__pcal_macro_parameter") == false)
+        #expect(try compilation.productExport().tlaBundle.tla.contains("__pcal_macro_parameter") == false)
     }
 
     @Test("parser retains formal expression macro arguments")
@@ -1429,7 +1431,7 @@ import SwiftTLAMacros
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         let specification = try loweredSource(parsed, named: "PairVote")
-        #expect(try specification.compile().render().tlaBundle.tla.contains(
+        #expect(try specification.compile().productExport().tlaBundle.tla.contains(
             "SafeAt(<<1, 2>>[1], <<1, 2>>[2])"
         ))
     }
@@ -1566,13 +1568,14 @@ import SwiftTLAMacros
             FunctionDomain
         }
         """
+        let sourceEnums = [parserTestEnum(
+            "Node",
+            cases: ["first": .string("first"), "second": .string("second")]
+        )]
         let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(
             closure,
-            enums: [parserTestEnum(
-                "Node",
-                cases: ["first": .string("first"), "second": .string("second")]
-            )]
+            enums: sourceEnums
         )
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
@@ -1584,7 +1587,7 @@ import SwiftTLAMacros
             Issue.record("Expected successors to retain its initial domain")
             return
         }
-        #expect(try compilation.render().tlaBundle.tla.contains("Cardinality"))
+        #expect(try compilation.productExport(sourceEnums: sourceEnums).tlaBundle.tla.contains("Cardinality"))
     }
 
     @Test("Algorithm parser decodes scoped function-set invariants")
@@ -1720,18 +1723,19 @@ import SwiftTLAMacros
             FiniteFunction
         }
         """
+        let sourceEnums = [parserTestEnum(
+            "Node",
+            cases: ["one": .int(1), "two": .int(2)]
+        )]
         let closure = try sourceClosure(source)
         let parsed = parseAlgorithm(
             closure,
-            enums: [parserTestEnum(
-                "Node",
-                cases: ["one": .int(1), "two": .int(2)]
-            )]
+            enums: sourceEnums
         )
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         let specification = try loweredSource(parsed, named: "FiniteFunction")
-        #expect(try specification.compile().render().tlaBundle.tla.contains("CASE"))
+        #expect(try specification.compile().productExport(sourceEnums: sourceEnums).tlaBundle.tla.contains("CASE"))
     }
 
     @Test("source model retains a formal selection until evaluation")
@@ -1764,7 +1768,7 @@ import SwiftTLAMacros
             return
         }
         let compilation = try specification.compile()
-        #expect(try compilation.render().tlaBundle.tla.contains("CHOOSE"))
+        #expect(try compilation.productExport().tlaBundle.tla.contains("CHOOSE"))
     }
 
     @Test("parser expands a statement macro with the current process identifier")
@@ -1839,14 +1843,14 @@ import SwiftTLAMacros
             == Step.allCases.map { Array($0.rawValue.utf8) })
         #expect(algorithm.sequentialSteps[0].statements == [.goto(.init(name: Step.finish.rawValue))])
         #expect(algorithm.sequentialSteps[1].statements == [.goto(.init(name: Step.finish.rawValue))])
-        let rendered = try parsed.compile().render()
+        let rendered = try parsed.compile().productExport()
         let built = try TLASpec("Parsed") {
             Algorithm("RawLabel") {
                 Do(Step.start) { Goto(Step.finish) }
                 While(Step.loop, true) { Goto(Step.finish) }
                 Do(Step.finish) { Stop() }
             }
-        }.compile().render()
+        }.compile().productExport()
         #expect(rendered.tlaBundle.root.tla.utf8.elementsEqual(built.tlaBundle.root.tla.utf8))
     }
 

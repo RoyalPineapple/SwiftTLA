@@ -216,7 +216,7 @@ struct IndependentAtomicStepTests {
                 \(step)
             }
             """), sourceTypes: sourceTypes)
-            return try spec.compile().render().tlaBundle.tla
+            return try spec.compile().productExport().tlaBundle.tla
         }
         let direct = try rendered("Do(Step.next) { Assign(value, to: items[2]) }")
         let throughMacro = try rendered("""
