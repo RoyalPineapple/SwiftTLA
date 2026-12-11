@@ -663,68 +663,76 @@ enum ExplorationControl {
                     let _initialValueOrder0 = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
                         return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
                     }
-                    if _selectedInitial == nil || !(_initialValueOrder0(_selectedInitial!.phase, _value_phase_0) || _initialValueOrder0(_value_phase_0, _selectedInitial!.phase)) {
-                        evaluatingInitialBindings = { [_value_phase_0] in
-                            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0))])
-                        }
-                        evaluatingInitializerOrdinal = 1
-                        let _value_outcome_1: Outcome = Outcome.`running`
-                        evaluatingInitializerOrdinal = nil
-                        let _initialValueOrder1 = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return ExplorationControl.Machine._nativeValueRank3(lhs) < ExplorationControl.Machine._nativeValueRank3(rhs)
-                        }
-                        if _selectedInitial == nil || !(_initialValueOrder1(_selectedInitial!.outcome, _value_outcome_1) || _initialValueOrder1(_value_outcome_1, _selectedInitial!.outcome)) {
-                            evaluatingInitialBindings = { [_value_phase_0, _value_outcome_1] in
-                                try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ExplorationControl.Machine._nativeFormalValue1(_value_outcome_1))])
-                            }
-                            evaluatingInitializerOrdinal = 2
-                            let _value_discovered_2: SwiftTLA.TLAValue.IntegerLiteralType = 0
-                            evaluatingInitializerOrdinal = nil
-                            if SwiftTLA._nativeIntInitialMatches(_selectedInitial?.discovered, _value_discovered_2) {
-                                evaluatingInitialBindings = { [_value_phase_0, _value_outcome_1, _value_discovered_2] in
-                                    try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ExplorationControl.Machine._nativeFormalValue1(_value_outcome_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_discovered_2))])
-                                }
-                                evaluatingInitializerOrdinal = 3
-                                let _value_head_3: SwiftTLA.TLAValue.IntegerLiteralType = 0
-                                evaluatingInitializerOrdinal = nil
-                                if SwiftTLA._nativeIntInitialMatches(_selectedInitial?.head, _value_head_3) {
-                                    evaluatingInitialBindings = { [_value_phase_0, _value_outcome_1, _value_discovered_2, _value_head_3] in
-                                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ExplorationControl.Machine._nativeFormalValue1(_value_outcome_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_discovered_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_head_3))])
-                                    }
-                                    evaluatingInitializerOrdinal = 4
-                                    let _value_layerEnd_4: SwiftTLA.TLAValue.IntegerLiteralType = 0
-                                    evaluatingInitializerOrdinal = nil
-                                    if SwiftTLA._nativeIntInitialMatches(_selectedInitial?.layerEnd, _value_layerEnd_4) {
-                                        evaluatingInitialBindings = { [_value_phase_0, _value_outcome_1, _value_discovered_2, _value_head_3, _value_layerEnd_4] in
-                                            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ExplorationControl.Machine._nativeFormalValue1(_value_outcome_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_discovered_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_head_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_layerEnd_4))])
-                                        }
-                                        evaluatingInitializerOrdinal = 5
-                                        let _value_level_5: SwiftTLA.TLAValue.IntegerLiteralType = 0
-                                        evaluatingInitializerOrdinal = nil
-                                        if SwiftTLA._nativeIntInitialMatches(_selectedInitial?.level, _value_level_5) {
-                                            evaluatingInitialBindings = { [_value_phase_0, _value_outcome_1, _value_discovered_2, _value_head_3, _value_layerEnd_4, _value_level_5] in
-                                                try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ExplorationControl.Machine._nativeFormalValue1(_value_outcome_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_discovered_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_head_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_layerEnd_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_level_5))])
-                                            }
-                                            evaluatingInitializerOrdinal = 6
-                                            let _value_visiting_6: SwiftTLA.TLAValue.BooleanLiteralType = false
-                                            evaluatingInitializerOrdinal = nil
-                                            if _selectedInitial == nil || _selectedInitial!.visiting == _value_visiting_6 {
-                                                evaluatingInitialBindings = { [_value_phase_0, _value_outcome_1, _value_discovered_2, _value_head_3, _value_layerEnd_4, _value_level_5, _value_visiting_6] in
-                                                    try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ExplorationControl.Machine._nativeFormalValue1(_value_outcome_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_discovered_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_head_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_layerEnd_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_level_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA.TLAValue.bool(_value_visiting_6))])
-                                                }
-                                                evaluatingInitializerOrdinal = 7
-                                                let _value_failureRecorded_7: SwiftTLA.TLAValue.BooleanLiteralType = false
-                                                evaluatingInitializerOrdinal = nil
-                                                if _selectedInitial == nil || _selectedInitial!.failureRecorded == _value_failureRecorded_7 {
-                                                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(phase: _value_phase_0, outcome: _value_outcome_1, discovered: _value_discovered_2, head: _value_head_3, layerEnd: _value_layerEnd_4, level: _value_level_5, visiting: _value_visiting_6, failureRecorded: _value_failureRecorded_7)))
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    guard _selectedInitial == nil || !(_initialValueOrder0(_selectedInitial!.phase, _value_phase_0) || _initialValueOrder0(_value_phase_0, _selectedInitial!.phase)) else {
+                        return
                     }
+                    evaluatingInitialBindings = { [_value_phase_0] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0))])
+                    }
+                    evaluatingInitializerOrdinal = 1
+                    let _value_outcome_1: Outcome = Outcome.`running`
+                    evaluatingInitializerOrdinal = nil
+                    let _initialValueOrder1 = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        return ExplorationControl.Machine._nativeValueRank3(lhs) < ExplorationControl.Machine._nativeValueRank3(rhs)
+                    }
+                    guard _selectedInitial == nil || !(_initialValueOrder1(_selectedInitial!.outcome, _value_outcome_1) || _initialValueOrder1(_value_outcome_1, _selectedInitial!.outcome)) else {
+                        return
+                    }
+                    evaluatingInitialBindings = { [_value_phase_0, _value_outcome_1] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ExplorationControl.Machine._nativeFormalValue1(_value_outcome_1))])
+                    }
+                    evaluatingInitializerOrdinal = 2
+                    let _value_discovered_2: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    evaluatingInitializerOrdinal = nil
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.discovered, _value_discovered_2) else {
+                        return
+                    }
+                    evaluatingInitialBindings = { [_value_phase_0, _value_outcome_1, _value_discovered_2] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ExplorationControl.Machine._nativeFormalValue1(_value_outcome_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_discovered_2))])
+                    }
+                    evaluatingInitializerOrdinal = 3
+                    let _value_head_3: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    evaluatingInitializerOrdinal = nil
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.head, _value_head_3) else {
+                        return
+                    }
+                    evaluatingInitialBindings = { [_value_phase_0, _value_outcome_1, _value_discovered_2, _value_head_3] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ExplorationControl.Machine._nativeFormalValue1(_value_outcome_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_discovered_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_head_3))])
+                    }
+                    evaluatingInitializerOrdinal = 4
+                    let _value_layerEnd_4: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    evaluatingInitializerOrdinal = nil
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.layerEnd, _value_layerEnd_4) else {
+                        return
+                    }
+                    evaluatingInitialBindings = { [_value_phase_0, _value_outcome_1, _value_discovered_2, _value_head_3, _value_layerEnd_4] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ExplorationControl.Machine._nativeFormalValue1(_value_outcome_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_discovered_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_head_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_layerEnd_4))])
+                    }
+                    evaluatingInitializerOrdinal = 5
+                    let _value_level_5: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    evaluatingInitializerOrdinal = nil
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.level, _value_level_5) else {
+                        return
+                    }
+                    evaluatingInitialBindings = { [_value_phase_0, _value_outcome_1, _value_discovered_2, _value_head_3, _value_layerEnd_4, _value_level_5] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ExplorationControl.Machine._nativeFormalValue1(_value_outcome_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_discovered_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_head_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_layerEnd_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_level_5))])
+                    }
+                    evaluatingInitializerOrdinal = 6
+                    let _value_visiting_6: SwiftTLA.TLAValue.BooleanLiteralType = false
+                    evaluatingInitializerOrdinal = nil
+                    guard _selectedInitial == nil || _selectedInitial!.visiting == _value_visiting_6 else {
+                        return
+                    }
+                    evaluatingInitialBindings = { [_value_phase_0, _value_outcome_1, _value_discovered_2, _value_head_3, _value_layerEnd_4, _value_level_5, _value_visiting_6] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ExplorationControl.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ExplorationControl.Machine._nativeFormalValue1(_value_outcome_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(_value_discovered_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_head_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_layerEnd_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_level_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA.TLAValue.bool(_value_visiting_6))])
+                    }
+                    evaluatingInitializerOrdinal = 7
+                    let _value_failureRecorded_7: SwiftTLA.TLAValue.BooleanLiteralType = false
+                    evaluatingInitializerOrdinal = nil
+                    guard _selectedInitial == nil || _selectedInitial!.failureRecorded == _value_failureRecorded_7 else {
+                        return
+                    }
+                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(phase: _value_phase_0, outcome: _value_outcome_1, discovered: _value_discovered_2, head: _value_head_3, layerEnd: _value_layerEnd_4, level: _value_level_5, visiting: _value_visiting_6, failureRecorded: _value_failureRecorded_7)))
                 }, onEvaluationFailure: { failure in
                 SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
                     evaluatingInitializerOrdinal,

@@ -282,6 +282,26 @@
     "why": "A state dictionary whose authored type is the computing type is converted through the untyped value again at its reads. The search then pays a whole-variable conversion where a plain read is enough: nano-medium took 50 minutes."
   },
   {
+    "id": "emitter-initial-selection-nests-the-rest",
+    "construct": "initial states: one nesting level per variable",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Machine.swift",
+    "find": "                    + [CodeBlockItemSyntax(item: .stmt(selection)).with(\\.leadingTrivia, .newlines(1))]\n                    + body\n",
+    "replace": "                    + [CodeBlockItemSyntax(item: .stmt(selection)).with(\\.leadingTrivia, .newlines(1))]\n                    + [CodeBlockItemSyntax(item: .stmt(StmtSyntax(DoStmtSyntax(body: CodeBlockSyntax(statements: CodeBlockItemListSyntax(body))))))]\n",
+    "expect_layer": "tests",
+    "expect_test": "GeneratedInitialStateNestingTests",
+    "why": "The rest of the initial-state code after each variable is one block deeper, as it was before the code was made straight-line. The meaning is unchanged, but a model with sixteen variables nests past SwiftParser's debug limit of 20 levels, and swifttla-generate stops on it: before the tool checked, it took minutes and gigabytes."
+  },
+  {
+    "id": "emitter-initial-guard-runs-into-next-statement",
+    "construct": "initial states: a selection's guard is followed by the rest of the branch on a new line",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Machine.swift",
+    "find": "                    body[0] = first.with(\\.leadingTrivia, .newlines(1) + first.leadingTrivia)\n",
+    "replace": "                    body[0] = first\n",
+    "expect_layer": "tests",
+    "expect_test": "NativeCodeGenerationTests",
+    "why": "The statement after `guard ... else { return }` is written on the guard's line, and the generated initial-state code does not parse."
+  },
+  {
     "id": "mapped-sequence-binder-named-by-offset",
     "construct": "compiler-generated binder name",
     "file": "Sources/SwiftTLANativeCompiler/SpecParser.swift",
