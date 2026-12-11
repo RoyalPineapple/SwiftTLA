@@ -1049,761 +1049,468 @@ enum StronglyConnectedComponents {
                 self.cause = cause
             }
         }
-        private static func _visitUpdates0(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
-                                                   _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            // nextRoot
-            var updates = _Updates()
-            do {
-                guard (state._value_pc_12 == _ControlLocation.location0) else {
-                return []
-            }
-            if (state.state.root < configuration.`count`) {
-                let ___atomic_0_9 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.root
-                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                    }())
-                if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.index
-                    let _sequenceIndex = ___atomic_0_9
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                        }()) == 0) {
-                    let ___atomic_1_10 = ___atomic_0_9
-                    updates._value_candidate_11 = ___atomic_1_10
-                    updates._value_root_9 = ___atomic_0_9
-                    updates._value_pc_12 = _ControlLocation.location2
-                } else {
-                    updates._value_root_9 = ___atomic_0_9
-                    updates._value_pc_12 = _ControlLocation.location0
-                }
-            } else {
-                updates._value_pc_12 = _ControlLocation.location1
-            }
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-                return [failure]
-            }
-            try _emit(updates)
-            return []
-        }
-        private static func _commit0(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            // nextRoot
-            func prepare(_ state: Snapshot) throws -> _Updates? {
-            var updates = _Updates()
-            guard (state._value_pc_12 == _ControlLocation.location0) else {
-                return nil
-            }
-            if (state.state.root < configuration.`count`) {
-                let ___atomic_0_9 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.root
-                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                    }())
-                if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.index
-                    let _sequenceIndex = ___atomic_0_9
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                        }()) == 0) {
-                    let ___atomic_1_10 = ___atomic_0_9
-                    updates._value_candidate_11 = ___atomic_1_10
-                    updates._value_root_9 = ___atomic_0_9
-                    updates._value_pc_12 = _ControlLocation.location2
-                } else {
-                    updates._value_root_9 = ___atomic_0_9
-                    updates._value_pc_12 = _ControlLocation.location0
-                }
-            } else {
-                updates._value_pc_12 = _ControlLocation.location1
-            }
-            return updates
-            }
-            guard let updates = try prepare(state) else {
-                return false
-            }
-            state = updates.applying(to: state)
-            return true
-        }
-        private static func _visitUpdates1(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
-                                                   _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            // finish
-            var updates = _Updates()
-            guard (state._value_pc_12 == _ControlLocation.location1) else {
-                return []
-            }
-            updates._value_pc_12 = _ControlLocation.location6
-            try _emit(updates)
-            return []
-        }
-        private static func _commit1(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            // finish
-            func prepare(_ state: Snapshot) throws -> _Updates? {
-            var updates = _Updates()
-            guard (state._value_pc_12 == _ControlLocation.location1) else {
-                return nil
-            }
-            updates._value_pc_12 = _ControlLocation.location6
-            return updates
-            }
-            guard let updates = try prepare(state) else {
-                return false
-            }
-            state = updates.applying(to: state)
-            return true
-        }
-        private static func _commit2(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func prepare(_ state: Snapshot) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, _ControlLocation)? {
-                guard (state._value_pc_12 == _ControlLocation.location2) else {
+        /// nextRoot: the step's one body. The checker, `send` and the run all take the step through it.
+        @inline(__always)
+        private static func _step0(_ _value_index_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_root_9: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_11: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: inout _ControlLocation, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            @inline(__always) func evaluate(_ _value_index_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_root_9: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: _ControlLocation) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, _ControlLocation?)? {
+                var _next9: SwiftTLA.TLAValue.IntegerLiteralType? = nil
+                var _next11: SwiftTLA.TLAValue.IntegerLiteralType? = nil
+                var _next12: _ControlLocation? = nil
+                guard (_value_pc_12 == _ControlLocation.location0) else {
                     return nil
                 }
-                let ___atomic_2_11: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.discovered
+                if (_value_root_9 < configuration.`count`) {
+                    let ___atomic_0_9 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_root_9
+                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                        return _arithmetic2
+                        }())
+                    if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let _sequenceValue = _value_index_0
+                        let _sequenceIndex = ___atomic_0_9
+                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                            }()) == 0) {
+                        let ___atomic_1_10 = ___atomic_0_9
+                        _next11 = ___atomic_1_10
+                        _next9 = ___atomic_0_9
+                        _next12 = _ControlLocation.location2
+                    } else {
+                        _next9 = ___atomic_0_9
+                        _next12 = _ControlLocation.location0
+                    }
+                } else {
+                    _next12 = _ControlLocation.location1
+                }
+                return (_next9, _next11, _next12)
+            }
+            guard case let (_next9, _next11, _next12)? = try evaluate(_value_index_0, _value_root_9, _value_pc_12) else {
+                return false
+            }
+            if let _next = _next9 {
+                _value_root_9 = _next
+            }
+            if let _next = _next11 {
+                _value_candidate_11 = _next
+            }
+            if let _next = _next12 {
+                _value_pc_12 = _next
+            }
+            return true
+        }
+        /// finish: the step's one body. The checker, `send` and the run all take the step through it.
+        @inline(__always)
+        private static func _step1(_ _value_pc_12: inout _ControlLocation, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            @inline(__always) func evaluate(_ _value_pc_12: _ControlLocation) throws -> _ControlLocation? {
+                guard (_value_pc_12 == _ControlLocation.location1) else {
+                    return nil
+                }
+                let _next12: _ControlLocation = _ControlLocation.location6
+                return _next12
+            }
+            guard case let _next12? = try evaluate(_value_pc_12) else {
+                return false
+            }
+            _value_pc_12 = _next12
+            return true
+        }
+        /// discover: the step's one body. The checker, `send` and the run all take the step through it.
+        @inline(__always)
+        private static func _step2(_ _value_index_0: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_lowlink_1: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_parent_3: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursor_4: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_stack_5: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_top_6: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_discovered_7: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_current_10: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_11: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: inout _ControlLocation, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            @inline(__always) func evaluate(_ _value_index_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_lowlink_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_parent_3: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursor_4: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_stack_5: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_top_6: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_discovered_7: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_current_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_11: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: _ControlLocation) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, _ControlLocation)? {
+                guard (_value_pc_12 == _ControlLocation.location2) else {
+                    return nil
+                }
+                let ___atomic_2_11 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_discovered_7
                         let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                     return _arithmetic2
                     }())
-                let _key0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.candidate
-                let _element0: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_2_11
-                try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key0, count: state.state.index.count)
-                let _key1: SwiftTLA.TLAValue.IntegerLiteralType = state.state.candidate
+                let _key1: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_11
                 let _element1: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_2_11
-                try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key1, count: state.state.lowlink.count)
-                let ___atomic_5_14: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.top
+                try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key1, count: _value_index_0.count)
+                let _key2: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_11
+                let _element2: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_2_11
+                try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key2, count: _value_lowlink_1.count)
+                let ___atomic_5_14 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_top_6
                         let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                     return _arithmetic2
                     }())
-                let _key5: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_5_14
-                let _element5: SwiftTLA.TLAValue.IntegerLiteralType = state.state.candidate
-                try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key5, count: state.state.stack.count)
-                let _key3: SwiftTLA.TLAValue.IntegerLiteralType = state.state.candidate
-                let _element3: SwiftTLA.TLAValue.IntegerLiteralType = state.state.current
-                try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key3, count: state.state.parent.count)
-                let _key4: SwiftTLA.TLAValue.IntegerLiteralType = state.state.candidate
-                let _element4: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                let _key4: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_5_14
+                let _element4: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_11
+                try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key4, count: _value_stack_5.count)
+                let _key3: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_11
+                let _element3: SwiftTLA.TLAValue.IntegerLiteralType = _value_current_10
+                try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key3, count: _value_parent_3.count)
+                let _key0: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_11
+                let _element0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                     let _sequenceValue = configuration.`offsets`
-                    let _sequenceIndex = state.state.candidate
+                    let _sequenceIndex = _value_candidate_11
                     return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                     }())
-                try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key4, count: state.state.cursor.count)
-                let ___atomic_9_18: SwiftTLA.TLAValue.IntegerLiteralType = state.state.candidate
-                let _staged10: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_9_18
-                let _staged7: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_2_11
-                let _staged6: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_5_14
-                let _staged12: _ControlLocation = _ControlLocation.location3
-                return (_key0, _element0, _key1, _element1, _key5, _element5, _key3, _element3, _key4, _element4, _staged10, _staged7, _staged6, _staged12)
+                try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key0, count: _value_cursor_4.count)
+                let ___atomic_9_18 = _value_candidate_11
+                let _next10: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_9_18
+                let _next7: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_2_11
+                let _next6: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_5_14
+                let _next12: _ControlLocation = _ControlLocation.location3
+                return (_key1, _element1, _key2, _element2, _key4, _element4, _key3, _element3, _key0, _element0, _next10, _next7, _next6, _next12)
             }
-            func install(_ prepared: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, _ControlLocation), into state: inout Snapshot) {
-                let (_key0, _element0, _key1, _element1, _key5, _element5, _key3, _element3, _key4, _element4, _staged10, _staged7, _staged6, _staged12) = prepared
-                var _buffer4 = state.state.cursor
-                var _buffer0 = state.state.index
-                var _buffer1 = state.state.lowlink
-                var _buffer3 = state.state.parent
-                var _buffer5 = state.state.stack
-                state = Snapshot(state: State(index: [], lowlink: [], component: state.state.component, parent: [], cursor: [], stack: [], top: state.state.top, discovered: state.state.discovered, components: state.state.components, root: state.state.root, current: state.state.current, candidate: state.state.candidate), _value_pc_12: state._value_pc_12)
-                _buffer4[_key4 - 1] = _element4
-                _buffer0[_key0 - 1] = _element0
-                _buffer1[_key1 - 1] = _element1
-                _buffer3[_key3 - 1] = _element3
-                _buffer5[_key5 - 1] = _element5
-                state = Snapshot(state: State(index: _buffer0, lowlink: _buffer1, component: state.state.component, parent: _buffer3, cursor: _buffer4, stack: _buffer5, top: _staged6, discovered: _staged7, components: state.state.components, root: state.state.root, current: _staged10, candidate: state.state.candidate), _value_pc_12: _staged12)
-            }
-            guard let prepared = try prepare(state) else {
+            guard case let (_key1, _element1, _key2, _element2, _key4, _element4, _key3, _element3, _key0, _element0, _next10, _next7, _next6, _next12)? = try evaluate(_value_index_0, _value_lowlink_1, _value_parent_3, _value_cursor_4, _value_stack_5, _value_top_6, _value_discovered_7, _value_current_10, _value_candidate_11, _value_pc_12) else {
                 return false
             }
-            install(prepared, into: &state)
+            _value_current_10 = _next10
+            _value_cursor_4[_key0 - 1] = _element0
+            _value_discovered_7 = _next7
+            _value_index_0[_key1 - 1] = _element1
+            _value_lowlink_1[_key2 - 1] = _element2
+            _value_parent_3[_key3 - 1] = _element3
+            _value_stack_5[_key4 - 1] = _element4
+            _value_top_6 = _next6
+            _value_pc_12 = _next12
             return true
         }
-        private static func _visitUpdates3(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
-                                                   _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            // scan
-            var updates = _Updates()
-            do {
-                guard (state._value_pc_12 == _ControlLocation.location3) else {
-                return []
-            }
-            if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _sequenceValue = state.state.cursor
-                let _sequenceIndex = state.state.current
-                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                    }()) == (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _sequenceValue = configuration.`offsets`
-                let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.current
-                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                return _arithmetic2
-                            }())
-                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                    }())) {
+        /// scan: the step's one body. The checker, `send` and the run all take the step through it.
+        @inline(__always)
+        private static func _step3(_ _value_index_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_lowlink_1: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_component_2: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursor_4: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_current_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_11: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: inout _ControlLocation, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            @inline(__always) func evaluate(_ _value_index_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_lowlink_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_component_2: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursor_4: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_current_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: _ControlLocation) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, _ControlLocation?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?)? {
+                var _next11: SwiftTLA.TLAValue.IntegerLiteralType? = nil
+                var _next12: _ControlLocation? = nil
+                var _pending0: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
+                var _pending1: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
+                var _pending2: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
+                var _pending3: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
+                guard (_value_pc_12 == _ControlLocation.location3) else {
+                    return nil
+                }
                 if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.lowlink
-                    let _sequenceIndex = state.state.current
+                    let _sequenceValue = _value_cursor_4
+                    let _sequenceIndex = _value_current_10
                     return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                         }()) == (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.index
-                    let _sequenceIndex = state.state.current
+                    let _sequenceValue = configuration.`offsets`
+                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_current_10
+                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                    return _arithmetic2
+                                }())
                     return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                         }())) {
-                    updates._value_pc_12 = _ControlLocation.location4
+                    if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let _sequenceValue = _value_lowlink_1
+                        let _sequenceIndex = _value_current_10
+                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                            }()) == (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let _sequenceValue = _value_index_0
+                        let _sequenceIndex = _value_current_10
+                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                            }())) {
+                        _next12 = _ControlLocation.location4
+                    } else {
+                        _next12 = _ControlLocation.location5
+                    }
                 } else {
-                    updates._value_pc_12 = _ControlLocation.location5
-                }
-            } else {
-                let ___atomic_10_19 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = configuration.`targets`
-                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.cursor
-                    let _sequenceIndex = state.state.current
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }())
-                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                            }())
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                    }())
-                if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.index
-                    let _sequenceIndex = ___atomic_10_19
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                        }()) == 0) {
-                    let ___atomic_11_20 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                        let _sequenceValue = state.state.cursor
-                        let _firstOperand = state.state.current
-                        let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                    let ___atomic_10_19 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let _sequenceValue = configuration.`targets`
+                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                         let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _sequenceValue = state.state.cursor
-                        let _sequenceIndex = state.state.current
+                        let _sequenceValue = _value_cursor_4
+                        let _sequenceIndex = _value_current_10
                         return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                         }())
                                     let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
                                     let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                         return _arithmetic2
                                 }())
-                        return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
-                        }())
-                    updates._value_candidate_11 = ___atomic_10_19
-                    updates._value_cursor_4 = ___atomic_11_20
-                    updates._value_pc_12 = _ControlLocation.location2
-                } else {
-                    if (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                return try _predicate0() && _predicate1()
-                            }
-                            func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                return ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = state.state.component
-                                let _sequenceIndex = ___atomic_10_19
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                        }()) == 0)
-                            }
-                            func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                return ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = state.state.index
-                                let _sequenceIndex = ___atomic_10_19
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                        }()) < (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = state.state.lowlink
-                                let _sequenceIndex = state.state.current
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                        }()))
-                            }
-                            return try _predicate2()
-                        }()) {
-                        let ___atomic_12_21 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            let _sequenceValue = state.state.cursor
-                            let _firstOperand = state.state.current
-                            let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = state.state.cursor
-                            let _sequenceIndex = state.state.current
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }())
-                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                            return _arithmetic2
-                                    }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
-                            }())
-                        let ___atomic_13_22 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            let _sequenceValue = state.state.lowlink
-                            let _firstOperand = state.state.current
-                            let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = state.state.index
-                            let _sequenceIndex = ___atomic_10_19
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
-                            }())
-                        updates._value_candidate_11 = ___atomic_10_19
-                        updates._value_cursor_4 = ___atomic_12_21
-                        updates._value_lowlink_1 = ___atomic_13_22
-                        updates._value_pc_12 = _ControlLocation.location3
-                    } else {
-                        let ___atomic_14_23 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            let _sequenceValue = state.state.cursor
-                            let _firstOperand = state.state.current
-                            let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = state.state.cursor
-                            let _sequenceIndex = state.state.current
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }())
-                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                            return _arithmetic2
-                                    }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
-                            }())
-                        updates._value_candidate_11 = ___atomic_10_19
-                        updates._value_cursor_4 = ___atomic_14_23
-                        updates._value_pc_12 = _ControlLocation.location3
-                    }
-                }
-            }
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-                return [failure]
-            }
-            try _emit(updates)
-            return []
-        }
-        private static func _commit3(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            // scan
-            func prepare(_ state: Snapshot) throws -> _Updates? {
-            var updates = _Updates()
-            guard (state._value_pc_12 == _ControlLocation.location3) else {
-                return nil
-            }
-            if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _sequenceValue = state.state.cursor
-                let _sequenceIndex = state.state.current
-                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                    }()) == (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _sequenceValue = configuration.`offsets`
-                let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.current
-                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                return _arithmetic2
-                            }())
-                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                    }())) {
-                if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.lowlink
-                    let _sequenceIndex = state.state.current
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                        }()) == (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.index
-                    let _sequenceIndex = state.state.current
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                        }())) {
-                    updates._value_pc_12 = _ControlLocation.location4
-                } else {
-                    updates._value_pc_12 = _ControlLocation.location5
-                }
-            } else {
-                let ___atomic_10_19 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = configuration.`targets`
-                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.cursor
-                    let _sequenceIndex = state.state.current
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }())
-                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                            }())
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                    }())
-                if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.index
-                    let _sequenceIndex = ___atomic_10_19
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                        }()) == 0) {
-                    let ___atomic_11_20 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                        let _sequenceValue = state.state.cursor
-                        let _firstOperand = state.state.current
-                        let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _sequenceValue = state.state.cursor
-                        let _sequenceIndex = state.state.current
                         return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                        }())
+                    if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let _sequenceValue = _value_index_0
+                        let _sequenceIndex = ___atomic_10_19
+                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                            }()) == 0) {
+                        let _key0: SwiftTLA.TLAValue.IntegerLiteralType = _value_current_10
+                        let _element0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _sequenceValue = _value_cursor_4
+                            let _sequenceIndex = _value_current_10
+                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                                    }())
+                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                            return _arithmetic2
+                            }())
+                        try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key0, count: _value_cursor_4.count)
+                        _next11 = ___atomic_10_19
+                        _pending0 = (_key0, _element0)
+                        _next12 = _ControlLocation.location2
+                    } else {
+                        if (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                    return try _predicate0() && _predicate1()
+                                }
+                                func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                    return ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                    let _sequenceValue = _value_component_2
+                                    let _sequenceIndex = ___atomic_10_19
+                                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                                            }()) == 0)
+                                }
+                                func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                    return ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                    let _sequenceValue = _value_index_0
+                                    let _sequenceIndex = ___atomic_10_19
+                                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                                            }()) < (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                    let _sequenceValue = _value_lowlink_1
+                                    let _sequenceIndex = _value_current_10
+                                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                                            }()))
+                                }
+                                return try _predicate2()
+                            }()) {
+                            let _key1: SwiftTLA.TLAValue.IntegerLiteralType = _value_current_10
+                            let _element1: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                let _sequenceValue = _value_cursor_4
+                                let _sequenceIndex = _value_current_10
+                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                         }())
                                     let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
                                     let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                        return _arithmetic2
+                                return _arithmetic2
                                 }())
-                        return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
-                        }())
-                    updates._value_candidate_11 = ___atomic_10_19
-                    updates._value_cursor_4 = ___atomic_11_20
-                    updates._value_pc_12 = _ControlLocation.location2
-                } else {
-                    if (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                return try _predicate0() && _predicate1()
-                            }
-                            func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                return ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = state.state.component
+                            try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key1, count: _value_cursor_4.count)
+                            let _key2: SwiftTLA.TLAValue.IntegerLiteralType = _value_current_10
+                            let _element2: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                let _sequenceValue = _value_index_0
                                 let _sequenceIndex = ___atomic_10_19
                                 return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                        }()) == 0)
-                            }
-                            func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                return ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = state.state.index
-                                let _sequenceIndex = ___atomic_10_19
+                                }())
+                            try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key2, count: _value_lowlink_1.count)
+                            _next11 = ___atomic_10_19
+                            _pending1 = (_key1, _element1)
+                            _pending2 = (_key2, _element2)
+                            _next12 = _ControlLocation.location3
+                        } else {
+                            let _key3: SwiftTLA.TLAValue.IntegerLiteralType = _value_current_10
+                            let _element3: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                let _sequenceValue = _value_cursor_4
+                                let _sequenceIndex = _value_current_10
                                 return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                        }()) < (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = state.state.lowlink
-                                let _sequenceIndex = state.state.current
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                        }()))
-                            }
-                            return try _predicate2()
-                        }()) {
-                        let ___atomic_12_21 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            let _sequenceValue = state.state.cursor
-                            let _firstOperand = state.state.current
-                            let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = state.state.cursor
-                            let _sequenceIndex = state.state.current
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }())
-                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                            return _arithmetic2
-                                    }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
-                            }())
-                        let ___atomic_13_22 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            let _sequenceValue = state.state.lowlink
-                            let _firstOperand = state.state.current
-                            let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = state.state.index
-                            let _sequenceIndex = ___atomic_10_19
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
-                            }())
-                        updates._value_candidate_11 = ___atomic_10_19
-                        updates._value_cursor_4 = ___atomic_12_21
-                        updates._value_lowlink_1 = ___atomic_13_22
-                        updates._value_pc_12 = _ControlLocation.location3
-                    } else {
-                        let ___atomic_14_23 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            let _sequenceValue = state.state.cursor
-                            let _firstOperand = state.state.current
-                            let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = state.state.cursor
-                            let _sequenceIndex = state.state.current
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }())
-                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                            return _arithmetic2
-                                    }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
-                            }())
-                        updates._value_candidate_11 = ___atomic_10_19
-                        updates._value_cursor_4 = ___atomic_14_23
-                        updates._value_pc_12 = _ControlLocation.location3
+                                        }())
+                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                                return _arithmetic2
+                                }())
+                            try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key3, count: _value_cursor_4.count)
+                            _next11 = ___atomic_10_19
+                            _pending3 = (_key3, _element3)
+                            _next12 = _ControlLocation.location3
+                        }
                     }
                 }
+                return (_next11, _next12, _pending0, _pending1, _pending2, _pending3)
             }
-            return updates
-            }
-            guard let updates = try prepare(state) else {
+            guard case let (_next11, _next12, _pending0, _pending1, _pending2, _pending3)? = try evaluate(_value_index_0, _value_lowlink_1, _value_component_2, _value_cursor_4, _value_current_10, _value_pc_12) else {
                 return false
             }
-            state = updates.applying(to: state)
+            if let _next = _next11 {
+                _value_candidate_11 = _next
+            }
+            if let _next = _next12 {
+                _value_pc_12 = _next
+            }
+            if let _pending = _pending0 {
+                let (_key0, _element0) = _pending
+                _value_cursor_4[_key0 - 1] = _element0
+            }
+            if let _pending = _pending1 {
+                let (_key1, _element1) = _pending
+                _value_cursor_4[_key1 - 1] = _element1
+            }
+            if let _pending = _pending2 {
+                let (_key2, _element2) = _pending
+                _value_lowlink_1[_key2 - 1] = _element2
+            }
+            if let _pending = _pending3 {
+                let (_key3, _element3) = _pending
+                _value_cursor_4[_key3 - 1] = _element3
+            }
             return true
         }
-        private static func _visitUpdates4(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
-                                                   _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            // pop
-            var updates = _Updates()
-            do {
-                guard (state._value_pc_12 == _ControlLocation.location4) else {
-                return []
+        /// pop: the step's one body. The checker, `send` and the run all take the step through it.
+        @inline(__always)
+        private static func _step4(_ _value_component_2: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_stack_5: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_top_6: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_components_8: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_current_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_11: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: inout _ControlLocation, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            @inline(__always) func evaluate(_ _value_component_2: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_stack_5: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_top_6: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_components_8: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_current_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: _ControlLocation) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, _ControlLocation?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?)? {
+                var _next6: SwiftTLA.TLAValue.IntegerLiteralType? = nil
+                var _next8: SwiftTLA.TLAValue.IntegerLiteralType? = nil
+                var _next11: SwiftTLA.TLAValue.IntegerLiteralType? = nil
+                var _next12: _ControlLocation? = nil
+                var _pending0: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
+                var _pending1: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
+                guard (_value_pc_12 == _ControlLocation.location4) else {
+                    return nil
+                }
+                let ___atomic_15_24 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                    let _sequenceValue = _value_stack_5
+                    let _sequenceIndex = _value_top_6
+                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                    }())
+                if (___atomic_15_24 == _value_current_10) {
+                    let _key0: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_15_24
+                    let _element0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_components_8
+                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                        return _arithmetic2
+                        }())
+                    try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key0, count: _value_component_2.count)
+                    let ___atomic_17_26 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_top_6
+                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
+                        return _arithmetic2
+                        }())
+                    let ___atomic_18_27 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_components_8
+                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                        return _arithmetic2
+                        }())
+                    _next11 = ___atomic_15_24
+                    _pending0 = (_key0, _element0)
+                    _next8 = ___atomic_18_27
+                    _next6 = ___atomic_17_26
+                    _next12 = _ControlLocation.location5
+                } else {
+                    let _key1: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_15_24
+                    let _element1: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_components_8
+                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                        return _arithmetic2
+                        }())
+                    try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key1, count: _value_component_2.count)
+                    let ___atomic_20_29 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_top_6
+                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
+                        return _arithmetic2
+                        }())
+                    _next11 = ___atomic_15_24
+                    _pending1 = (_key1, _element1)
+                    _next6 = ___atomic_20_29
+                    _next12 = _ControlLocation.location4
+                }
+                return (_next6, _next8, _next11, _next12, _pending0, _pending1)
             }
-            let ___atomic_15_24 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _sequenceValue = state.state.stack
-                let _sequenceIndex = state.state.top
-                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                }())
-            if (___atomic_15_24 == state.state.current) {
-                let ___atomic_16_25 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                    let _sequenceValue = state.state.component
-                    let _firstOperand = ___atomic_15_24
-                    let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.components
-                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                            }())
-                    return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
-                    }())
-                let ___atomic_17_26 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.top
-                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                    }())
-                let ___atomic_18_27 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.components
-                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                    }())
-                updates._value_candidate_11 = ___atomic_15_24
-                updates._value_component_2 = ___atomic_16_25
-                updates._value_components_8 = ___atomic_18_27
-                updates._value_top_6 = ___atomic_17_26
-                updates._value_pc_12 = _ControlLocation.location5
-            } else {
-                let ___atomic_19_28 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                    let _sequenceValue = state.state.component
-                    let _firstOperand = ___atomic_15_24
-                    let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.components
-                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                            }())
-                    return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
-                    }())
-                let ___atomic_20_29 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.top
-                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                    }())
-                updates._value_candidate_11 = ___atomic_15_24
-                updates._value_component_2 = ___atomic_19_28
-                updates._value_top_6 = ___atomic_20_29
-                updates._value_pc_12 = _ControlLocation.location4
-            }
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-                return [failure]
-            }
-            try _emit(updates)
-            return []
-        }
-        private static func _commit4(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            // pop
-            func prepare(_ state: Snapshot) throws -> _Updates? {
-            var updates = _Updates()
-            guard (state._value_pc_12 == _ControlLocation.location4) else {
-                return nil
-            }
-            let ___atomic_15_24 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _sequenceValue = state.state.stack
-                let _sequenceIndex = state.state.top
-                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                }())
-            if (___atomic_15_24 == state.state.current) {
-                let ___atomic_16_25 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                    let _sequenceValue = state.state.component
-                    let _firstOperand = ___atomic_15_24
-                    let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.components
-                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                            }())
-                    return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
-                    }())
-                let ___atomic_17_26 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.top
-                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                    }())
-                let ___atomic_18_27 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.components
-                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                    }())
-                updates._value_candidate_11 = ___atomic_15_24
-                updates._value_component_2 = ___atomic_16_25
-                updates._value_components_8 = ___atomic_18_27
-                updates._value_top_6 = ___atomic_17_26
-                updates._value_pc_12 = _ControlLocation.location5
-            } else {
-                let ___atomic_19_28 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                    let _sequenceValue = state.state.component
-                    let _firstOperand = ___atomic_15_24
-                    let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.components
-                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                            }())
-                    return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
-                    }())
-                let ___atomic_20_29 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.top
-                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                    }())
-                updates._value_candidate_11 = ___atomic_15_24
-                updates._value_component_2 = ___atomic_19_28
-                updates._value_top_6 = ___atomic_20_29
-                updates._value_pc_12 = _ControlLocation.location4
-            }
-            return updates
-            }
-            guard let updates = try prepare(state) else {
+            guard case let (_next6, _next8, _next11, _next12, _pending0, _pending1)? = try evaluate(_value_component_2, _value_stack_5, _value_top_6, _value_components_8, _value_current_10, _value_pc_12) else {
                 return false
             }
-            state = updates.applying(to: state)
+            if let _next = _next6 {
+                _value_top_6 = _next
+            }
+            if let _next = _next8 {
+                _value_components_8 = _next
+            }
+            if let _next = _next11 {
+                _value_candidate_11 = _next
+            }
+            if let _next = _next12 {
+                _value_pc_12 = _next
+            }
+            if let _pending = _pending0 {
+                let (_key0, _element0) = _pending
+                _value_component_2[_key0 - 1] = _element0
+            }
+            if let _pending = _pending1 {
+                let (_key1, _element1) = _pending
+                _value_component_2[_key1 - 1] = _element1
+            }
             return true
         }
-        private static func _visitUpdates5(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
-                                                   _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            // leave
-            var updates = _Updates()
-            do {
-                guard (state._value_pc_12 == _ControlLocation.location5) else {
-                return []
-            }
-            if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _sequenceValue = state.state.parent
-                let _sequenceIndex = state.state.current
-                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                    }()) == 0) {
-                let ___atomic_21_30 = 0
-                updates._value_current_10 = ___atomic_21_30
-                updates._value_pc_12 = _ControlLocation.location0
-            } else {
-                if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.lowlink
-                    let _sequenceIndex = state.state.current
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                        }()) < (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.lowlink
-                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.parent
-                    let _sequenceIndex = state.state.current
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                }())
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                        }())) {
-                    let ___atomic_22_31 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                        let _sequenceValue = state.state.lowlink
-                        let _firstOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _sequenceValue = state.state.parent
-                        let _sequenceIndex = state.state.current
-                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                }())
-                        let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _sequenceValue = state.state.lowlink
-                        let _sequenceIndex = state.state.current
-                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                }())
-                        return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
-                        }())
-                    let ___atomic_23_32 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _sequenceValue = state.state.parent
-                        let _sequenceIndex = state.state.current
-                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                        }())
-                    updates._value_current_10 = ___atomic_23_32
-                    updates._value_lowlink_1 = ___atomic_22_31
-                    updates._value_pc_12 = _ControlLocation.location3
-                } else {
-                    let ___atomic_24_33 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _sequenceValue = state.state.parent
-                        let _sequenceIndex = state.state.current
-                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                        }())
-                    updates._value_current_10 = ___atomic_24_33
-                    updates._value_pc_12 = _ControlLocation.location3
+        /// leave: the step's one body. The checker, `send` and the run all take the step through it.
+        @inline(__always)
+        private static func _step5(_ _value_lowlink_1: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_parent_3: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_current_10: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: inout _ControlLocation, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            @inline(__always) func evaluate(_ _value_lowlink_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_parent_3: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_current_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: _ControlLocation) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, _ControlLocation?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?)? {
+                var _next10: SwiftTLA.TLAValue.IntegerLiteralType? = nil
+                var _next12: _ControlLocation? = nil
+                var _pending0: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
+                guard (_value_pc_12 == _ControlLocation.location5) else {
+                    return nil
                 }
-            }
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-                return [failure]
-            }
-            try _emit(updates)
-            return []
-        }
-        private static func _commit5(_ state: inout Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            // leave
-            func prepare(_ state: Snapshot) throws -> _Updates? {
-            var updates = _Updates()
-            guard (state._value_pc_12 == _ControlLocation.location5) else {
-                return nil
-            }
-            if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _sequenceValue = state.state.parent
-                let _sequenceIndex = state.state.current
-                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                    }()) == 0) {
-                let ___atomic_21_30 = 0
-                updates._value_current_10 = ___atomic_21_30
-                updates._value_pc_12 = _ControlLocation.location0
-            } else {
                 if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.lowlink
-                    let _sequenceIndex = state.state.current
+                    let _sequenceValue = _value_parent_3
+                    let _sequenceIndex = _value_current_10
                     return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                        }()) < (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.lowlink
-                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                    let _sequenceValue = state.state.parent
-                    let _sequenceIndex = state.state.current
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                }())
-                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                        }())) {
-                    let ___atomic_22_31 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                        let _sequenceValue = state.state.lowlink
-                        let _firstOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _sequenceValue = state.state.parent
-                        let _sequenceIndex = state.state.current
-                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                }())
-                        let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _sequenceValue = state.state.lowlink
-                        let _sequenceIndex = state.state.current
-                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                }())
-                        return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
-                        }())
-                    let ___atomic_23_32 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _sequenceValue = state.state.parent
-                        let _sequenceIndex = state.state.current
-                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                        }())
-                    updates._value_current_10 = ___atomic_23_32
-                    updates._value_lowlink_1 = ___atomic_22_31
-                    updates._value_pc_12 = _ControlLocation.location3
+                        }()) == 0) {
+                    let ___atomic_21_30 = 0
+                    _next10 = ___atomic_21_30
+                    _next12 = _ControlLocation.location0
                 } else {
-                    let ___atomic_24_33 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _sequenceValue = state.state.parent
-                        let _sequenceIndex = state.state.current
+                    if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let _sequenceValue = _value_lowlink_1
+                        let _sequenceIndex = _value_current_10
                         return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                        }())
-                    updates._value_current_10 = ___atomic_24_33
-                    updates._value_pc_12 = _ControlLocation.location3
+                            }()) < (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let _sequenceValue = _value_lowlink_1
+                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let _sequenceValue = _value_parent_3
+                        let _sequenceIndex = _value_current_10
+                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                                    }())
+                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                            }())) {
+                        let _key0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _sequenceValue = _value_parent_3
+                            let _sequenceIndex = _value_current_10
+                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                            }())
+                        let _element0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _sequenceValue = _value_lowlink_1
+                            let _sequenceIndex = _value_current_10
+                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                            }())
+                        try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key0, count: _value_lowlink_1.count)
+                        let ___atomic_23_32 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _sequenceValue = _value_parent_3
+                            let _sequenceIndex = _value_current_10
+                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                            }())
+                        _next10 = ___atomic_23_32
+                        _pending0 = (_key0, _element0)
+                        _next12 = _ControlLocation.location3
+                    } else {
+                        let ___atomic_24_33 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _sequenceValue = _value_parent_3
+                            let _sequenceIndex = _value_current_10
+                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                            }())
+                        _next10 = ___atomic_24_33
+                        _next12 = _ControlLocation.location3
+                    }
                 }
+                return (_next10, _next12, _pending0)
             }
-            return updates
-            }
-            guard let updates = try prepare(state) else {
+            guard case let (_next10, _next12, _pending0)? = try evaluate(_value_lowlink_1, _value_parent_3, _value_current_10, _value_pc_12) else {
                 return false
             }
-            state = updates.applying(to: state)
+            if let _next = _next10 {
+                _value_current_10 = _next
+            }
+            if let _next = _next12 {
+                _value_pc_12 = _next
+            }
+            if let _pending = _pending0 {
+                let (_key0, _element0) = _pending
+                _value_lowlink_1[_key0 - 1] = _element0
+            }
             return true
         }
         private static func _visitUpdates6(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
@@ -2027,37 +1734,11 @@ enum StronglyConnectedComponents {
         }
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil
-            defer {
-                if let yields {
-                    context?._appendBranchYields(yields)
-                }
-            }
-            return try _visitUpdates0(from: state, configuration: configuration, checking: &context) { updates in
-                yields?.append(.init(arm: nil, retained: true))
-                try visit(updates.applying(to: state))
-            }
-        }
-        private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil
-            defer {
-                if let yields {
-                    context?._appendBranchYields(yields)
-                }
-            }
-            return try _visitUpdates1(from: state, configuration: configuration, checking: &context) { updates in
-                yields?.append(.init(arm: nil, retained: true))
-                try visit(updates.applying(to: state))
-            }
-        }
-        private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            var candidate = state
+            var _value_root_9 = state.state.root
+            var _value_candidate_11 = state.state.candidate
+            var _value_pc_12 = state._value_pc_12
             do {
-                guard try Self._commit2(&candidate, configuration: configuration) else {
+                guard try Self._step0(state.state.index, &_value_root_9, &_value_candidate_11, &_value_pc_12, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
@@ -2065,53 +1746,118 @@ enum StronglyConnectedComponents {
             }
             defer {
                 if context?._recordsBranchYields == true {
-                context?._appendBranchYields([.init(arm: nil, retained: true)])
+                    context?._appendBranchYields([.init(arm: nil, retained: true)])
+                }
             }
+            try visit(Snapshot(state: State(index: state.state.index, lowlink: state.state.lowlink, component: state.state.component, parent: state.state.parent, cursor: state.state.cursor, stack: state.state.stack, top: state.state.top, discovered: state.state.discovered, components: state.state.components, root: _value_root_9, current: state.state.current, candidate: _value_candidate_11), _value_pc_12: _value_pc_12))
+            return []
+        }
+        private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+            var _value_pc_12 = state._value_pc_12
+            do {
+                guard try Self._step1(&_value_pc_12, configuration: configuration) else {
+                return []
             }
-            try visit(candidate)
+            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+                return [failure]
+            }
+            defer {
+                if context?._recordsBranchYields == true {
+                    context?._appendBranchYields([.init(arm: nil, retained: true)])
+                }
+            }
+            try visit(Snapshot(state: State(index: state.state.index, lowlink: state.state.lowlink, component: state.state.component, parent: state.state.parent, cursor: state.state.cursor, stack: state.state.stack, top: state.state.top, discovered: state.state.discovered, components: state.state.components, root: state.state.root, current: state.state.current, candidate: state.state.candidate), _value_pc_12: _value_pc_12))
+            return []
+        }
+        private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+            var _value_index_0 = state.state.index
+            var _value_lowlink_1 = state.state.lowlink
+            var _value_parent_3 = state.state.parent
+            var _value_cursor_4 = state.state.cursor
+            var _value_stack_5 = state.state.stack
+            var _value_top_6 = state.state.top
+            var _value_discovered_7 = state.state.discovered
+            var _value_current_10 = state.state.current
+            var _value_pc_12 = state._value_pc_12
+            do {
+                guard try Self._step2(&_value_index_0, &_value_lowlink_1, &_value_parent_3, &_value_cursor_4, &_value_stack_5, &_value_top_6, &_value_discovered_7, &_value_current_10, state.state.candidate, &_value_pc_12, configuration: configuration) else {
+                return []
+            }
+            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+                return [failure]
+            }
+            defer {
+                if context?._recordsBranchYields == true {
+                    context?._appendBranchYields([.init(arm: nil, retained: true)])
+                }
+            }
+            try visit(Snapshot(state: State(index: _value_index_0, lowlink: _value_lowlink_1, component: state.state.component, parent: _value_parent_3, cursor: _value_cursor_4, stack: _value_stack_5, top: _value_top_6, discovered: _value_discovered_7, components: state.state.components, root: state.state.root, current: _value_current_10, candidate: state.state.candidate), _value_pc_12: _value_pc_12))
             return []
         }
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil
+            var _value_lowlink_1 = state.state.lowlink
+            var _value_cursor_4 = state.state.cursor
+            var _value_candidate_11 = state.state.candidate
+            var _value_pc_12 = state._value_pc_12
+            do {
+                guard try Self._step3(state.state.index, &_value_lowlink_1, state.state.component, &_value_cursor_4, state.state.current, &_value_candidate_11, &_value_pc_12, configuration: configuration) else {
+                return []
+            }
+            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+                return [failure]
+            }
             defer {
-                if let yields {
-                    context?._appendBranchYields(yields)
+                if context?._recordsBranchYields == true {
+                    context?._appendBranchYields([.init(arm: nil, retained: true)])
                 }
             }
-            return try _visitUpdates3(from: state, configuration: configuration, checking: &context) { updates in
-                yields?.append(.init(arm: nil, retained: true))
-                try visit(updates.applying(to: state))
-            }
+            try visit(Snapshot(state: State(index: state.state.index, lowlink: _value_lowlink_1, component: state.state.component, parent: state.state.parent, cursor: _value_cursor_4, stack: state.state.stack, top: state.state.top, discovered: state.state.discovered, components: state.state.components, root: state.state.root, current: state.state.current, candidate: _value_candidate_11), _value_pc_12: _value_pc_12))
+            return []
         }
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil
+            var _value_component_2 = state.state.component
+            var _value_top_6 = state.state.top
+            var _value_components_8 = state.state.components
+            var _value_candidate_11 = state.state.candidate
+            var _value_pc_12 = state._value_pc_12
+            do {
+                guard try Self._step4(&_value_component_2, state.state.stack, &_value_top_6, &_value_components_8, state.state.current, &_value_candidate_11, &_value_pc_12, configuration: configuration) else {
+                return []
+            }
+            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+                return [failure]
+            }
             defer {
-                if let yields {
-                    context?._appendBranchYields(yields)
+                if context?._recordsBranchYields == true {
+                    context?._appendBranchYields([.init(arm: nil, retained: true)])
                 }
             }
-            return try _visitUpdates4(from: state, configuration: configuration, checking: &context) { updates in
-                yields?.append(.init(arm: nil, retained: true))
-                try visit(updates.applying(to: state))
-            }
+            try visit(Snapshot(state: State(index: state.state.index, lowlink: state.state.lowlink, component: _value_component_2, parent: state.state.parent, cursor: state.state.cursor, stack: state.state.stack, top: _value_top_6, discovered: state.state.discovered, components: _value_components_8, root: state.state.root, current: state.state.current, candidate: _value_candidate_11), _value_pc_12: _value_pc_12))
+            return []
         }
         private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil
+            var _value_lowlink_1 = state.state.lowlink
+            var _value_current_10 = state.state.current
+            var _value_pc_12 = state._value_pc_12
+            do {
+                guard try Self._step5(&_value_lowlink_1, state.state.parent, &_value_current_10, &_value_pc_12, configuration: configuration) else {
+                return []
+            }
+            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+                return [failure]
+            }
             defer {
-                if let yields {
-                    context?._appendBranchYields(yields)
+                if context?._recordsBranchYields == true {
+                    context?._appendBranchYields([.init(arm: nil, retained: true)])
                 }
             }
-            return try _visitUpdates5(from: state, configuration: configuration, checking: &context) { updates in
-                yields?.append(.init(arm: nil, retained: true))
-                try visit(updates.applying(to: state))
-            }
+            try visit(Snapshot(state: State(index: state.state.index, lowlink: _value_lowlink_1, component: state.state.component, parent: state.state.parent, cursor: state.state.cursor, stack: state.state.stack, top: state.state.top, discovered: state.state.discovered, components: state.state.components, root: state.state.root, current: _value_current_10, candidate: state.state.candidate), _value_pc_12: _value_pc_12))
+            return []
         }
         private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
@@ -2341,38 +2087,79 @@ enum StronglyConnectedComponents {
         private mutating func _commitSelected(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             switch action {
                 case .nextRoot:
-
-            guard try Self._commit0(&_execution, configuration: configuration) else {
+            var _value_root_9 = _execution.state.root
+            var _value_candidate_11 = _execution.state.candidate
+            var _value_pc_12 = _execution._value_pc_12
+            defer {
+                _execution = Snapshot(state: State(index: _execution.state.index, lowlink: _execution.state.lowlink, component: _execution.state.component, parent: _execution.state.parent, cursor: _execution.state.cursor, stack: _execution.state.stack, top: _execution.state.top, discovered: _execution.state.discovered, components: _execution.state.components, root: _value_root_9, current: _execution.state.current, candidate: _value_candidate_11), _value_pc_12: _value_pc_12)
+            }
+            guard try Self._step0(_execution.state.index, &_value_root_9, &_value_candidate_11, &_value_pc_12, configuration: configuration) else {
                 throw GeneratedMachineError.noMatchingSuccessor
             }
             return true
             case .finish:
-
-                guard try Self._commit1(&_execution, configuration: configuration) else {
+                var _value_pc_12 = _execution._value_pc_12
+            defer {
+                _execution = Snapshot(state: State(index: _execution.state.index, lowlink: _execution.state.lowlink, component: _execution.state.component, parent: _execution.state.parent, cursor: _execution.state.cursor, stack: _execution.state.stack, top: _execution.state.top, discovered: _execution.state.discovered, components: _execution.state.components, root: _execution.state.root, current: _execution.state.current, candidate: _execution.state.candidate), _value_pc_12: _value_pc_12)
+            }
+                guard try Self._step1(&_value_pc_12, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
             case .discover:
-
-                guard try Self._commit2(&_execution, configuration: configuration) else {
+                var _value_index_0 = _execution.state.index
+            var _value_lowlink_1 = _execution.state.lowlink
+            var _value_parent_3 = _execution.state.parent
+            var _value_cursor_4 = _execution.state.cursor
+            var _value_stack_5 = _execution.state.stack
+            var _value_top_6 = _execution.state.top
+            var _value_discovered_7 = _execution.state.discovered
+            var _value_current_10 = _execution.state.current
+            var _value_pc_12 = _execution._value_pc_12
+            _execution = Snapshot(state: State(index: [], lowlink: [], component: _execution.state.component, parent: [], cursor: [], stack: [], top: _execution.state.top, discovered: _execution.state.discovered, components: _execution.state.components, root: _execution.state.root, current: _execution.state.current, candidate: _execution.state.candidate), _value_pc_12: _execution._value_pc_12)
+            defer {
+                _execution = Snapshot(state: State(index: _value_index_0, lowlink: _value_lowlink_1, component: _execution.state.component, parent: _value_parent_3, cursor: _value_cursor_4, stack: _value_stack_5, top: _value_top_6, discovered: _value_discovered_7, components: _execution.state.components, root: _execution.state.root, current: _value_current_10, candidate: _execution.state.candidate), _value_pc_12: _value_pc_12)
+            }
+                guard try Self._step2(&_value_index_0, &_value_lowlink_1, &_value_parent_3, &_value_cursor_4, &_value_stack_5, &_value_top_6, &_value_discovered_7, &_value_current_10, _execution.state.candidate, &_value_pc_12, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
             case .scan:
-
-                guard try Self._commit3(&_execution, configuration: configuration) else {
+                var _value_lowlink_1 = _execution.state.lowlink
+            var _value_cursor_4 = _execution.state.cursor
+            var _value_candidate_11 = _execution.state.candidate
+            var _value_pc_12 = _execution._value_pc_12
+            _execution = Snapshot(state: State(index: _execution.state.index, lowlink: [], component: _execution.state.component, parent: _execution.state.parent, cursor: [], stack: _execution.state.stack, top: _execution.state.top, discovered: _execution.state.discovered, components: _execution.state.components, root: _execution.state.root, current: _execution.state.current, candidate: _execution.state.candidate), _value_pc_12: _execution._value_pc_12)
+            defer {
+                _execution = Snapshot(state: State(index: _execution.state.index, lowlink: _value_lowlink_1, component: _execution.state.component, parent: _execution.state.parent, cursor: _value_cursor_4, stack: _execution.state.stack, top: _execution.state.top, discovered: _execution.state.discovered, components: _execution.state.components, root: _execution.state.root, current: _execution.state.current, candidate: _value_candidate_11), _value_pc_12: _value_pc_12)
+            }
+                guard try Self._step3(_execution.state.index, &_value_lowlink_1, _execution.state.component, &_value_cursor_4, _execution.state.current, &_value_candidate_11, &_value_pc_12, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
             case .pop:
-
-                guard try Self._commit4(&_execution, configuration: configuration) else {
+                var _value_component_2 = _execution.state.component
+            var _value_top_6 = _execution.state.top
+            var _value_components_8 = _execution.state.components
+            var _value_candidate_11 = _execution.state.candidate
+            var _value_pc_12 = _execution._value_pc_12
+            _execution = Snapshot(state: State(index: _execution.state.index, lowlink: _execution.state.lowlink, component: [], parent: _execution.state.parent, cursor: _execution.state.cursor, stack: _execution.state.stack, top: _execution.state.top, discovered: _execution.state.discovered, components: _execution.state.components, root: _execution.state.root, current: _execution.state.current, candidate: _execution.state.candidate), _value_pc_12: _execution._value_pc_12)
+            defer {
+                _execution = Snapshot(state: State(index: _execution.state.index, lowlink: _execution.state.lowlink, component: _value_component_2, parent: _execution.state.parent, cursor: _execution.state.cursor, stack: _execution.state.stack, top: _value_top_6, discovered: _execution.state.discovered, components: _value_components_8, root: _execution.state.root, current: _execution.state.current, candidate: _value_candidate_11), _value_pc_12: _value_pc_12)
+            }
+                guard try Self._step4(&_value_component_2, _execution.state.stack, &_value_top_6, &_value_components_8, _execution.state.current, &_value_candidate_11, &_value_pc_12, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
             case .leave:
-
-                guard try Self._commit5(&_execution, configuration: configuration) else {
+                var _value_lowlink_1 = _execution.state.lowlink
+            var _value_current_10 = _execution.state.current
+            var _value_pc_12 = _execution._value_pc_12
+            _execution = Snapshot(state: State(index: _execution.state.index, lowlink: [], component: _execution.state.component, parent: _execution.state.parent, cursor: _execution.state.cursor, stack: _execution.state.stack, top: _execution.state.top, discovered: _execution.state.discovered, components: _execution.state.components, root: _execution.state.root, current: _execution.state.current, candidate: _execution.state.candidate), _value_pc_12: _execution._value_pc_12)
+            defer {
+                _execution = Snapshot(state: State(index: _execution.state.index, lowlink: _value_lowlink_1, component: _execution.state.component, parent: _execution.state.parent, cursor: _execution.state.cursor, stack: _execution.state.stack, top: _execution.state.top, discovered: _execution.state.discovered, components: _execution.state.components, root: _execution.state.root, current: _value_current_10, candidate: _execution.state.candidate), _value_pc_12: _value_pc_12)
+            }
+                guard try Self._step5(&_value_lowlink_1, _execution.state.parent, &_value_current_10, &_value_pc_12, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -2421,444 +2208,34 @@ enum StronglyConnectedComponents {
             while true {
                 switch _value_pc_12 {
                 case .location0:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextRoot")
-                    // nextRoot
-                    @inline(__always) func evaluate(_ _value_index_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_root_9: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: _ControlLocation) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, _ControlLocation?) {
-                        var _next9: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-                        var _next11: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-                        var _next12: _ControlLocation? = nil
-                        guard (_value_pc_12 == _ControlLocation.location0) else {
-                            throw SwiftTLA.RunToCompletionError.deadlock(location: "nextRoot")
-                        }
-                        if (_value_root_9 < configuration.`count`) {
-                            let ___atomic_0_9 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_root_9
-                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                return _arithmetic2
-                                }())
-                            if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = _value_index_0
-                                let _sequenceIndex = ___atomic_0_9
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }()) == 0) {
-                                let ___atomic_1_10 = ___atomic_0_9
-                                _next11 = ___atomic_1_10
-                                _next9 = ___atomic_0_9
-                                _next12 = _ControlLocation.location2
-                            } else {
-                                _next9 = ___atomic_0_9
-                                _next12 = _ControlLocation.location0
-                            }
-                        } else {
-                            _next12 = _ControlLocation.location1
-                        }
-                        return (_next9, _next11, _next12)
-                    }
-                    let (_next9, _next11, _next12) = try evaluate(_value_index_0, _value_root_9, _value_pc_12)
-                    if let _next = _next9 {
-                        _value_root_9 = _next
-                    }
-                    if let _next = _next11 {
-                        _value_candidate_11 = _next
-                    }
-                    if let _next = _next12 {
-                        _value_pc_12 = _next
-                    }
+            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextRoot")
+            guard try Self._step0(_value_index_0, &_value_root_9, &_value_candidate_11, &_value_pc_12, configuration: configuration) else {
+                throw SwiftTLA.RunToCompletionError.deadlock(location: "nextRoot")
+            }
                 case .location1:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    // finish
-                    @inline(__always) func evaluate(_ _value_pc_12: _ControlLocation) throws -> _ControlLocation {
-                        guard (_value_pc_12 == _ControlLocation.location1) else {
-                            throw SwiftTLA.RunToCompletionError.deadlock(location: "finish")
-                        }
-                        let _next12: _ControlLocation = _ControlLocation.location6
-                        return _next12
+                    guard try Self._step1(&_value_pc_12, configuration: configuration) else {
+                        throw SwiftTLA.RunToCompletionError.deadlock(location: "finish")
                     }
-                    let _next12 = try evaluate(_value_pc_12)
-                    _value_pc_12 = _next12
                 case .location2:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "discover")
-                    // discover
-                    @inline(__always) func evaluate(_ _value_index_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_lowlink_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_parent_3: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursor_4: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_stack_5: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_top_6: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_discovered_7: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_current_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_11: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: _ControlLocation) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, _ControlLocation) {
-                        guard (_value_pc_12 == _ControlLocation.location2) else {
-                            throw SwiftTLA.RunToCompletionError.deadlock(location: "discover")
-                        }
-                        let ___atomic_2_11 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_discovered_7
-                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                            return _arithmetic2
-                            }())
-                        let _key1: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_11
-                        let _element1: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_2_11
-                        try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key1, count: _value_index_0.count)
-                        let _key2: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_11
-                        let _element2: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_2_11
-                        try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key2, count: _value_lowlink_1.count)
-                        let ___atomic_5_14 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_top_6
-                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                            return _arithmetic2
-                            }())
-                        let _key4: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_5_14
-                        let _element4: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_11
-                        try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key4, count: _value_stack_5.count)
-                        let _key3: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_11
-                        let _element3: SwiftTLA.TLAValue.IntegerLiteralType = _value_current_10
-                        try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key3, count: _value_parent_3.count)
-                        let _key0: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_11
-                        let _element0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = configuration.`offsets`
-                            let _sequenceIndex = _value_candidate_11
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                            }())
-                        try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key0, count: _value_cursor_4.count)
-                        let ___atomic_9_18 = _value_candidate_11
-                        let _next10: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_9_18
-                        let _next7: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_2_11
-                        let _next6: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_5_14
-                        let _next12: _ControlLocation = _ControlLocation.location3
-                        return (_key1, _element1, _key2, _element2, _key4, _element4, _key3, _element3, _key0, _element0, _next10, _next7, _next6, _next12)
+                    guard try Self._step2(&_value_index_0, &_value_lowlink_1, &_value_parent_3, &_value_cursor_4, &_value_stack_5, &_value_top_6, &_value_discovered_7, &_value_current_10, _value_candidate_11, &_value_pc_12, configuration: configuration) else {
+                        throw SwiftTLA.RunToCompletionError.deadlock(location: "discover")
                     }
-                    let (_key1, _element1, _key2, _element2, _key4, _element4, _key3, _element3, _key0, _element0, _next10, _next7, _next6, _next12) = try evaluate(_value_index_0, _value_lowlink_1, _value_parent_3, _value_cursor_4, _value_stack_5, _value_top_6, _value_discovered_7, _value_current_10, _value_candidate_11, _value_pc_12)
-                    _value_current_10 = _next10
-                    _value_cursor_4[_key0 - 1] = _element0
-                    _value_discovered_7 = _next7
-                    _value_index_0[_key1 - 1] = _element1
-                    _value_lowlink_1[_key2 - 1] = _element2
-                    _value_parent_3[_key3 - 1] = _element3
-                    _value_stack_5[_key4 - 1] = _element4
-                    _value_top_6 = _next6
-                    _value_pc_12 = _next12
                 case .location3:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
-                    // scan
-                    @inline(__always) func evaluate(_ _value_index_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_lowlink_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_component_2: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursor_4: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_current_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: _ControlLocation) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, _ControlLocation?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?) {
-                        var _next11: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-                        var _next12: _ControlLocation? = nil
-                        var _pending0: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
-                        var _pending1: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
-                        var _pending2: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
-                        var _pending3: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
-                        guard (_value_pc_12 == _ControlLocation.location3) else {
-                            throw SwiftTLA.RunToCompletionError.deadlock(location: "scan")
-                        }
-                        if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = _value_cursor_4
-                            let _sequenceIndex = _value_current_10
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                }()) == (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = configuration.`offsets`
-                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_current_10
-                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                            return _arithmetic2
-                                        }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                }())) {
-                            if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = _value_lowlink_1
-                                let _sequenceIndex = _value_current_10
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }()) == (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = _value_index_0
-                                let _sequenceIndex = _value_current_10
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }())) {
-                                _next12 = _ControlLocation.location4
-                            } else {
-                                _next12 = _ControlLocation.location5
-                            }
-                        } else {
-                            let ___atomic_10_19 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = configuration.`targets`
-                                let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = _value_cursor_4
-                                let _sequenceIndex = _value_current_10
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }())
-                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                return _arithmetic2
-                                        }())
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                }())
-                            if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = _value_index_0
-                                let _sequenceIndex = ___atomic_10_19
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }()) == 0) {
-                                let _key0: SwiftTLA.TLAValue.IntegerLiteralType = _value_current_10
-                                let _element0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = _value_cursor_4
-                                    let _sequenceIndex = _value_current_10
-                                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }())
-                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                    }())
-                                try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key0, count: _value_cursor_4.count)
-                                _next11 = ___atomic_10_19
-                                _pending0 = (_key0, _element0)
-                                _next12 = _ControlLocation.location2
-                            } else {
-                                if (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return try _predicate0() && _predicate1()
-                                        }
-                                        func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _sequenceValue = _value_component_2
-                                            let _sequenceIndex = ___atomic_10_19
-                                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                    }()) == 0)
-                                        }
-                                        func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _sequenceValue = _value_index_0
-                                            let _sequenceIndex = ___atomic_10_19
-                                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                    }()) < (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _sequenceValue = _value_lowlink_1
-                                            let _sequenceIndex = _value_current_10
-                                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                    }()))
-                                        }
-                                        return try _predicate2()
-                                    }()) {
-                                    let _key1: SwiftTLA.TLAValue.IntegerLiteralType = _value_current_10
-                                    let _element1: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                        let _sequenceValue = _value_cursor_4
-                                        let _sequenceIndex = _value_current_10
-                                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }())
-                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                        return _arithmetic2
-                                        }())
-                                    try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key1, count: _value_cursor_4.count)
-                                    let _key2: SwiftTLA.TLAValue.IntegerLiteralType = _value_current_10
-                                    let _element2: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                        let _sequenceValue = _value_index_0
-                                        let _sequenceIndex = ___atomic_10_19
-                                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                        }())
-                                    try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key2, count: _value_lowlink_1.count)
-                                    _next11 = ___atomic_10_19
-                                    _pending1 = (_key1, _element1)
-                                    _pending2 = (_key2, _element2)
-                                    _next12 = _ControlLocation.location3
-                                } else {
-                                    let _key3: SwiftTLA.TLAValue.IntegerLiteralType = _value_current_10
-                                    let _element3: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                        let _sequenceValue = _value_cursor_4
-                                        let _sequenceIndex = _value_current_10
-                                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }())
-                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                        return _arithmetic2
-                                        }())
-                                    try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key3, count: _value_cursor_4.count)
-                                    _next11 = ___atomic_10_19
-                                    _pending3 = (_key3, _element3)
-                                    _next12 = _ControlLocation.location3
-                                }
-                            }
-                        }
-                        return (_next11, _next12, _pending0, _pending1, _pending2, _pending3)
-                    }
-                    let (_next11, _next12, _pending0, _pending1, _pending2, _pending3) = try evaluate(_value_index_0, _value_lowlink_1, _value_component_2, _value_cursor_4, _value_current_10, _value_pc_12)
-                    if let _next = _next11 {
-                        _value_candidate_11 = _next
-                    }
-                    if let _next = _next12 {
-                        _value_pc_12 = _next
-                    }
-                    if let _pending = _pending0 {
-                        let (_key0, _element0) = _pending
-                        _value_cursor_4[_key0 - 1] = _element0
-                    }
-                    if let _pending = _pending1 {
-                        let (_key1, _element1) = _pending
-                        _value_cursor_4[_key1 - 1] = _element1
-                    }
-                    if let _pending = _pending2 {
-                        let (_key2, _element2) = _pending
-                        _value_lowlink_1[_key2 - 1] = _element2
-                    }
-                    if let _pending = _pending3 {
-                        let (_key3, _element3) = _pending
-                        _value_cursor_4[_key3 - 1] = _element3
+                    guard try Self._step3(_value_index_0, &_value_lowlink_1, _value_component_2, &_value_cursor_4, _value_current_10, &_value_candidate_11, &_value_pc_12, configuration: configuration) else {
+                        throw SwiftTLA.RunToCompletionError.deadlock(location: "scan")
                     }
                 case .location4:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "pop")
-                    // pop
-                    @inline(__always) func evaluate(_ _value_component_2: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_stack_5: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_top_6: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_components_8: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_current_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: _ControlLocation) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, _ControlLocation?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?) {
-                        var _next6: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-                        var _next8: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-                        var _next11: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-                        var _next12: _ControlLocation? = nil
-                        var _pending0: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
-                        var _pending1: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
-                        guard (_value_pc_12 == _ControlLocation.location4) else {
-                            throw SwiftTLA.RunToCompletionError.deadlock(location: "pop")
-                        }
-                        let ___atomic_15_24 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = _value_stack_5
-                            let _sequenceIndex = _value_top_6
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                            }())
-                        if (___atomic_15_24 == _value_current_10) {
-                            let _key0: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_15_24
-                            let _element0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_components_8
-                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                return _arithmetic2
-                                }())
-                            try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key0, count: _value_component_2.count)
-                            let ___atomic_17_26 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_top_6
-                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
-                                return _arithmetic2
-                                }())
-                            let ___atomic_18_27 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_components_8
-                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                return _arithmetic2
-                                }())
-                            _next11 = ___atomic_15_24
-                            _pending0 = (_key0, _element0)
-                            _next8 = ___atomic_18_27
-                            _next6 = ___atomic_17_26
-                            _next12 = _ControlLocation.location5
-                        } else {
-                            let _key1: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_15_24
-                            let _element1: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_components_8
-                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                return _arithmetic2
-                                }())
-                            try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key1, count: _value_component_2.count)
-                            let ___atomic_20_29 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_top_6
-                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
-                                return _arithmetic2
-                                }())
-                            _next11 = ___atomic_15_24
-                            _pending1 = (_key1, _element1)
-                            _next6 = ___atomic_20_29
-                            _next12 = _ControlLocation.location4
-                        }
-                        return (_next6, _next8, _next11, _next12, _pending0, _pending1)
-                    }
-                    let (_next6, _next8, _next11, _next12, _pending0, _pending1) = try evaluate(_value_component_2, _value_stack_5, _value_top_6, _value_components_8, _value_current_10, _value_pc_12)
-                    if let _next = _next6 {
-                        _value_top_6 = _next
-                    }
-                    if let _next = _next8 {
-                        _value_components_8 = _next
-                    }
-                    if let _next = _next11 {
-                        _value_candidate_11 = _next
-                    }
-                    if let _next = _next12 {
-                        _value_pc_12 = _next
-                    }
-                    if let _pending = _pending0 {
-                        let (_key0, _element0) = _pending
-                        _value_component_2[_key0 - 1] = _element0
-                    }
-                    if let _pending = _pending1 {
-                        let (_key1, _element1) = _pending
-                        _value_component_2[_key1 - 1] = _element1
+                    guard try Self._step4(&_value_component_2, _value_stack_5, &_value_top_6, &_value_components_8, _value_current_10, &_value_candidate_11, &_value_pc_12, configuration: configuration) else {
+                        throw SwiftTLA.RunToCompletionError.deadlock(location: "pop")
                     }
                 case .location5:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "leave")
-                    // leave
-                    @inline(__always) func evaluate(_ _value_lowlink_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_parent_3: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_current_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: _ControlLocation) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, _ControlLocation?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?) {
-                        var _next10: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-                        var _next12: _ControlLocation? = nil
-                        var _pending0: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
-                        guard (_value_pc_12 == _ControlLocation.location5) else {
-                            throw SwiftTLA.RunToCompletionError.deadlock(location: "leave")
-                        }
-                        if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = _value_parent_3
-                            let _sequenceIndex = _value_current_10
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                }()) == 0) {
-                            let ___atomic_21_30 = 0
-                            _next10 = ___atomic_21_30
-                            _next12 = _ControlLocation.location0
-                        } else {
-                            if ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = _value_lowlink_1
-                                let _sequenceIndex = _value_current_10
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }()) < (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = _value_lowlink_1
-                                let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = _value_parent_3
-                                let _sequenceIndex = _value_current_10
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }())
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }())) {
-                                let _key0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = _value_parent_3
-                                    let _sequenceIndex = _value_current_10
-                                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }())
-                                let _element0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = _value_lowlink_1
-                                    let _sequenceIndex = _value_current_10
-                                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }())
-                                try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key0, count: _value_lowlink_1.count)
-                                let ___atomic_23_32 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = _value_parent_3
-                                    let _sequenceIndex = _value_current_10
-                                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }())
-                                _next10 = ___atomic_23_32
-                                _pending0 = (_key0, _element0)
-                                _next12 = _ControlLocation.location3
-                            } else {
-                                let ___atomic_24_33 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = _value_parent_3
-                                    let _sequenceIndex = _value_current_10
-                                    return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }())
-                                _next10 = ___atomic_24_33
-                                _next12 = _ControlLocation.location3
-                            }
-                        }
-                        return (_next10, _next12, _pending0)
-                    }
-                    let (_next10, _next12, _pending0) = try evaluate(_value_lowlink_1, _value_parent_3, _value_current_10, _value_pc_12)
-                    if let _next = _next10 {
-                        _value_current_10 = _next
-                    }
-                    if let _next = _next12 {
-                        _value_pc_12 = _next
-                    }
-                    if let _pending = _pending0 {
-                        let (_key0, _element0) = _pending
-                        _value_lowlink_1[_key0 - 1] = _element0
+                    guard try Self._step5(&_value_lowlink_1, _value_parent_3, &_value_current_10, &_value_pc_12, configuration: configuration) else {
+                        throw SwiftTLA.RunToCompletionError.deadlock(location: "leave")
                     }
                 case .location6:
                     return steps
