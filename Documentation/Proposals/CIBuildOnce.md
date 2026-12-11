@@ -1,7 +1,10 @@
 # Build once in CI: inventory, findings and design
 
-Status: Phase 1 report (lane `takeover/ci-build-once`, 11 December 2026). Measured from
-hosted runs with `gh api`; nothing here changes a workflow yet.
+Status: Phase 1 report, revised (lane `takeover/ci-build-once`, 11 December 2026). Measured
+from hosted runs with `gh api`. Revision: the owner's corrections arrived after the first
+version — the corpus Swift tests keep running, in release, built once, in parallel shards;
+no TLC per pull request; `validation-pipeline.yml` keeps its TLC behaviour; a TLC-derived
+targets table is designed (§6). Sections 2 and 4 describe the corrected design.
 
 ## 1. Inventory
 
@@ -52,38 +55,37 @@ the jobs are dead code. Last runs: pull-request smoke on 9 December (22 min), di
 | `temporal-symmetry-parity` | nothing; downloads the binary | – | full tier only |
 | `validation-pipeline` | – | seconds | gate; job name depends on tier |
 
-## 2. The corpus legs: what is covered, what must stay a Swift test
+## 2. The corpus legs: what each checks, and where it runs now
 
-**scenarios — covered by the pipeline, retire the leg.** `ScenarioValidationTests` runs
-`modelValidationScenarios()` with 10,000,000 states, checks `validateExpectations()`,
-`graph.isComparable`, and that the checked property names equal the rendered check names.
-The pipeline's case list is `tlc-validate native list`, which is the same
-`modelValidationScenarios()` (plus the assumption scenarios), and `prepare` fails if an
-upstream case has no native scenario. For each case the `dsl-native-parity` job runs
-`native run` with `max(10,000,000, case limit)` states and `compare run`, which
-(`ScenarioEvidenceComparison.compare`) requires an exact graph match with TLC, the check
-coverage to equal the scenario's selected properties and deadlock setting, and both the
-native and the TLC verdicts to satisfy every declared expectation, deadlock and
-postcondition expectation. That is the scenario assertion plus an independent witness.
-The pipeline runs each case on its own runner, so one large case cannot take down the
-others.
+All three legs stay Swift tests and keep every check. They move from three from-scratch
+builds onto one release build with the ports and every test target, shared by artifact.
 
-**upstream — keep as Swift tests.** `UpstreamParityTests` (12 tests) are hand-written
-expectations: exact state and edge counts (Lock 12/20), action names in the rendered TLA+,
-application transitions compared with the checker's graph for Channel and AsynchInterface,
-Dijkstra populations and liveness. TLC does not witness these. They take 9 s in release.
-Nothing in the tests or the history says they need release; the release configuration came
-with the matrix in #418. The design runs them in the debug ports build next to the other
-parity tests (risk: slower in debug; the other 533 parity tests, including corpus graph
-tests, take 430 s in debug).
+**scenarios.** `ScenarioValidationTests` runs `modelValidationScenarios()` (365 IDs today:
+`cases.json` cases plus `diagnostic-…` scenarios) with 10,000,000 states, checks
+`validateExpectations()`, `graph.isComparable`, and that the checked property names equal
+the rendered check names. It runs in 12 shards (`SWIFTTLA_SCENARIO_SHARD=k/12`, index modulo
+12), each in its own process on its own runner. For reference: the pipeline's
+`dsl-native-parity` (`native run` + `compare run`) checks the same expectations plus an exact
+graph match with TLC, so on release the TLC comparison is strictly stronger; per pull request
+the Swift test is what runs.
 
-**upstream-examples — keep as Swift tests.** `PublishedPortCompilerTests` (pinned hashes),
-`ClientCentricModuleTests`, and the 533 `SwiftTLAParityTests` (parity unit tests, corpus
-contracts, evidence formats) are not what the pipeline checks. They stay, on the shared
-debug ports build. The PlusCal export moves to the release binary (§4b).
+**upstream.** `UpstreamParityTests` (12 tests): hand-written expectations — exact state and
+edge counts (Lock 12/20), action names in the rendered TLA+, application transitions against
+the checker's graph for Channel and AsynchInterface, Dijkstra populations and liveness. TLC
+does not witness these. They run in the release `parity` shard (9 s today).
 
-Nothing is dropped: every scenario is checked by the pipeline's full tier (nightly and on
-dispatch with `upstream_examples`), and every Swift test still runs.
+**upstream-examples.** `PublishedPortCompilerTests` (pinned hashes), `ClientCentricModuleTests`
+and the 533 other `SwiftTLAParityTests`. They run in the release `parity` shard. Today they ran
+in debug; see below for what release changes. The PlusCal export runs on the release build's
+`tlc-validate`.
+
+**Release keeps every check.** No source file in `Sources`, `Ports/Sources` or `Tests` uses
+`#if DEBUG`, `debugPrecondition` or `_isDebugAssertConfiguration`. Every leg builds with
+`-Xswiftc -assert-config -Xswiftc Debug`, which keeps `assert` and `precondition` active under
+`-O`; integer overflow traps in `-O` as in debug. Swift Testing's `#expect`/`#require` do not
+depend on the configuration. I found no check that holds only in debug. The one difference
+seen so far runs the other way: swift-syntax's parser accepts deeper nesting in release
+(why `swifttla-generate` is built in release). Not verified by running the suites here.
 
 ## 3. Why the scenarios leg dies
 
@@ -135,72 +137,46 @@ test's route, not from the case: `NativeScenarioRun` (`ReachabilityGraph.check`,
 `NativeModelRun` and the fairness evaluation over the retained graph) for a liveness case
 with 300k edges, on top of whatever the process kept from `btree-bounded` (about 6 GB
 before `sailfish-1` started). I did not build the release test target to separate the two
-(it needs a 13 GB compiler process for `SwiftTLATests`, as the CI log shows); either way the
-fix is the same: run the scenarios as the pipeline does, one case per runner on the
-streaming path. A 70× gap between the two routes for the same search is worth its own
+(it needs a 13 GB compiler process for `SwiftTLATests`, as the CI log shows); the corrected
+design splits the scenarios into 12 shards, one process per shard, which separates the large
+cases; if one case alone is too large for the test route, the shard's memory log will name it. A 70× gap between the two routes for the same search is worth its own
 look; it is outside this lane.
 
 ## 4. Design
 
 ### (a) One debug build per run, test legs on `--skip-build`
 
-- New job `swift-build`: restores the dependency cache, runs
-  `swift build --build-tests --configuration debug -Xswiftc -assert-config -Xswiftc Debug
-  -Xswiftc -warnings-as-errors -j 4`, packs `.build` with `tar --zstd` (keeping
-  `checkouts`, which SwiftPM needs to load the graph, and the object files, which
-  `TestSupport.swift` reads; dropping `repositories`), and uploads it as
-  `swift-debug-build-<sha>-<run>` (1-day retention, compression level 0 since the tarball
-  is already compressed).
-- On automatic runs the build is the product only (no ports), as today. On a nightly run
-  and on dispatch with `upstream_examples` it sets `SWIFTTLA_UPSTREAM_EXAMPLES=1`, so the
-  same one build also serves the ordinary leg. A run never compiles the package twice in
-  debug.
-- `swift-test-suites` legs download it, `chmod`-free (tar keeps modes), and run
-  `swift test --skip-build --no-parallel --filter …` with the same flags:
-  - `ordinary`: `SwiftTLATests` (with ports it also includes `PortIntegration`:
-    `PublishedPortCompilerTests`, `ClientCentricModuleTests`), then the camera TLC parity
-    step, unchanged.
-  - `parity` (nightly / `upstream_examples` only): `SwiftTLAParityTests` minus
-    `ScenarioValidationTests`; `UpstreamParityTests` joins it in debug.
-- The `scenarios` leg is removed (§2). The release test build disappears with it.
-- The engine-machine check moves to the release build (§4b), off the ordinary leg.
+- `swift-build`: restores the dependency cache, runs `swift build --build-tests --configuration
+  debug -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j 4` (product,
+  no ports, as today), packs `.build` with `tar | zstd` (keeping `checkouts`, which SwiftPM
+  needs to load the graph, and the object files, which `TestSupport.swift` reads; dropping
+  `repositories`), uploads `swift-debug-build-<sha>` (1 day, compression level 0).
+- `swift-test-suites (ordinary)`: downloads it and runs `swift test --skip-build --filter
+  SwiftTLATests`, then the camera TLC parity step, unchanged.
+- The engine-machine check moves off this path to the release build.
 
-On a pull request this adds about 1.5–2 min of pack/upload/download to the ordinary path
-and removes the 6-min release build from it.
+### (b) The corpus Swift tests in release, built once, in parallel shards
 
-### (b) The corpus as a release matrix on one prebuilt binary
-
-- `validation-pipeline.yml` gains `workflow_call` with inputs `tier` (`fast` | `full`)
-  and `swift_tla_sha`. `ci.yml` calls it as job `corpus` (skipped for a prose-only pull
-  request): `fast` on pull requests and pushes, `full` on the nightly schedule and on
-  dispatch with `upstream_examples`. One way to run the corpus: the same `prepare`, the
-  same `validation-batch.yml` / `validation-case.yml`.
-- Tier `fast` = every case in `Verification/FiniteGraph/cases.json` with `timeoutSeconds`
-  ≤ 60: 32 cases today (`ap-hour-clock-composing`, …, `dag-consensus-blockdagtest`). It
-  replaces the five-case smoke list and `SMOKE_CASE_IDS`. `chang-roberts-mc` (smoke,
-  timeout 120) is no longer per pull request; it stays in the full tier. Raising the
-  threshold to 120 would give 92 cases.
-- Nightly: `ci.yml` gets `schedule: 17 2 * * *` (the documented time). The scheduled run
-  is everything: product and parity tests, Apple jobs, and the corpus `full` tier in
-  admission mode (`ADMISSION_MODE` is already `admission` for `schedule`). The
-  pipeline's own dispatch stays for release admission and diagnostics. The pipeline's
-  concurrency block is removed: called from `ci.yml`, the caller's group governs, and a
-  group equal to the caller's would deadlock.
-- `prepare` builds the one release binary. It also builds `swifttla-generate` with the
-  same flags in the same `.build/release` and runs
-  `scripts/generate-engine-machines.sh --check` there (the script gains
-  `SWIFTTLA_BUILD_FLAGS` so its `swift build` uses the same flags and reuses the products).
-  The binary cache key adds `scripts/generate-engine-machines.sh`; a cache entry is saved
-  only after a successful job, so a hit means the same sources and toolchain already passed
-  the check.
-- `prepare` gets the same dependency cache as the debug build (keyed on
-  `Package.resolved`, toolchain and configuration), restored only on a binary-cache miss.
-- `prepare` exports the PlusCal corpus (`oracle export-pluscal … bakery boulanger kvsnap`)
-  with the release binary and uploads `canonical-corpus-<sha>`. `canonical-corpus-export`
-  in `ci.yml` downloads and checks it on every run that is not prose-only, instead of only
-  on dispatch. The export output does not depend on the configuration (passes are pure).
-- Engine-machine check, export and corpus all run on one runner build: one release
-  compile per run.
+- `swift-release-build`: `SWIFTTLA_UPSTREAM_EXAMPLES=1 swift build --build-tests
+  --configuration release -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors
+  -Xswiftc -gline-tables-only -j 4` (the flags of today's release legs) under the resource
+  monitor, with a dependency cache. On the same build:
+  `scripts/generate-engine-machines.sh --check` (the script gains `SWIFTTLA_BUILD_FLAGS`, so
+  its `swift build` uses the same flags and finds `swifttla-generate` already built — no
+  second release compile), and `tlc-validate oracle export-pluscal … bakery boulanger kvsnap`,
+  uploaded as `canonical-corpus-<sha>`. Then `.build` is packed and uploaded as
+  `swift-release-build-<sha>`.
+- `corpus-tests`: 13 shards on the release artifact, `swift test --skip-build`:
+  `parity` (`SwiftTLAParityTests|PublishedPortCompilerTests|ClientCentricModuleTests`, without
+  `ScenarioValidationTests`) and `0/12` … `11/12` (`ScenarioValidationTests` with
+  `SWIFTTLA_SCENARIO_SHARD`). Each shard fails if it selects no test. A malformed shard value
+  fails the test rather than selecting nothing.
+- Runs on every pull request and push (not prose-only). No TLC. `validation-pipeline.yml` is
+  unchanged.
+- The shards also remove the accumulation behind the scenarios kill (§3): each process runs
+  about 30 scenarios, and `btree-bounded` and `sailfish-1` land in different shards. Whether a
+  single scenario's `NativeScenarioRun` still exceeds 16 GB is not known (§3); the shard logs
+  memory each minute and would show it.
 
 ### (c) One Xcode build per Apple job
 
@@ -227,31 +203,96 @@ Recommendation: keep caching dependencies only; revisit if build time still domi
 
 | Run | Before | After (estimate) |
 | --- | --- | --- |
-| Pull request, first result (`swift-tests` inputs) | ordinary leg 19–32 min | `swift-build` 10–16 min + ordinary leg ~6 min = 16–22 min |
-| Pull request, all checks | 20–33 min, no TLC | 25–30 min with 32 TLC comparisons (prepare 15–21 min + cases ~8–10 min); ~12 min on a binary-cache hit |
-| Dispatch `upstream_examples` / nightly, Swift tests | 3 builds, 26–58 min, scenarios never finishes | ports debug build ~20 min + pack 3 min + legs in parallel ~10–14 min ≈ 35–40 min |
-| Dispatch / nightly, scenarios | killed after 48–178 min | full corpus matrix: hours, bounded by the slowest cases (`timeoutSeconds` up to 8 h for 4 cases), each case on its own runner |
-| Compilation per run | PR: debug + release; dispatch: 1 debug + 2 release | PR: 1 debug + 1 release; dispatch/nightly: 1 debug + 1 release |
+| Pull request, `swift-tests` product path | ordinary leg 19–32 min | `swift-build` 10–16 min + ordinary leg ~6 min = 16–22 min |
+| Pull request, corpus | not run (manual only) | release build 40–46 min (2,317–2,785 s today; the dependency cache saves part) + pack/upload ~3 min + shards in parallel: parity ~8 min, scenario shards unknown (the scenarios suite has never finished; 73 of 365 ran in 9 min before the kill) |
+| Pull request, all checks | 20–33 min | ≈ 55–90 min, bounded by the release build plus the slowest scenario shard |
+| Dispatch `upstream_examples` | 3 builds (1 debug + 2 release, 20–46 min each), scenarios never finishes | gone: the corpus runs on every pull request |
+| Compilation per run | PR: debug + release (`swifttla-generate`); dispatch: 1 debug + 2 release | 1 debug + 1 release |
 
-Artifact sizes: product debug `.build` ≈ 0.9–1.0 GB compressed (the dependency cache,
-which holds the same tree, is 938 MB); ports debug `.build` estimated 2–3 GB compressed
-(not measured; the build job prints the size); release `tlc-validate` 276 MiB uncompressed (the whole release `.build` is 1.8 GB).
-The repository is public, so artifact storage is not billed; retention is 1 day for build
-artifacts.
+The corpus on every pull request is the owner's call; it makes the release build the long
+pole. If that is too slow, the scenario shards can run on pushes to `main` only, without a
+second route.
+
+Artifact sizes (measured in the lane container with the same toolchain): release
+`.build` for `tlc-validate` only 1.8 GB uncompressed, `tlc-validate` 276 MiB; the release
+build with every test target is larger (the CI job prints it). Debug `.build` with the ports
+and every test target: 4.5 GB, 1.2 GB with `gzip -1` (built here in 1,015 s at `-j 3`). Product debug `.build` ≈
+0.9–1.0 GB compressed (the dependency cache holding the same tree is 938 MB). The repository
+is public, so artifact storage is not billed; build artifacts keep 1 day.
 
 ## 5. Check names
 
-Required checks keep their names and meaning: `swift-tests`, `apple-platform-examples`,
-`canonical-corpus-export`. `swift-tests` additionally requires `swift-build` and `corpus`
-(skipped only for a prose-only pull request). `canonical-corpus-export` now really checks
-on every non-prose run.
+Required checks keep their names: `swift-tests`, `apple-platform-examples`,
+`canonical-corpus-export`. `swift-tests` additionally requires `swift-build`,
+`swift-release-build` and `corpus-tests` (skipped only for a prose-only pull request).
+`canonical-corpus-export` now checks on every non-prose run, from the release build.
 
-Names that change (none are required): `swift-test-suites (upstream-examples)`,
-`(upstream)`, `(scenarios)` → `swift-test-suites (parity)`; new `swift-build`; new
-`corpus / …` jobs from the called pipeline, ending in `corpus / Validation fast cases (not
-admission)` or `corpus / Independent validation admission`. The pipeline's
-`Validation smoke (not admission)` becomes `Validation fast cases (not admission)`.
+Names that change (none required): `swift-test-suites (upstream-examples)`, `(upstream)`,
+`(scenarios)` → `corpus-tests (parity)` and `corpus-tests (0/12)` … `(11/12)`; new
+`swift-build` and `swift-release-build`. The `upstream_examples` dispatch input is removed.
 
-Documentation to update with the change: `Documentation/ProductionReadiness.md`
-(validation tiers, smoke list) and `Tests/TESTING.md` (what hosted CI runs) — both already
-describe triggers that no longer exist.
+`Documentation/ProductionReadiness.md` still describes a pull-request smoke and a nightly
+run of `validation-pipeline.yml` that #424 removed; the pipeline is unchanged here, so the
+document is left for whoever restores or retires those triggers.
+
+## 6. Target numbers for the corpus (design, not implemented)
+
+The owner wants each pull request to check the native results against known numbers from
+TLC. Today no counts are recorded: `Verification/FiniteGraph/cases.json` has no counts, and
+nothing in `Ports` or `Tests` holds them per case.
+
+**Which TLC run.** `tlc-validate oracle run` does **not** run TLC on the upstream source. It
+runs TLC on **our export**: `OracleCommand` calls `GeneratedTLCOracle.capture(scenario:…,
+rendered: batch.render(scenario))` for every case. Its numbers therefore depend on our
+compiler and must not be the targets. The pinned upstream run is the reference side of
+`tlc-validate upstream run` (`UpstreamTLCParity`): it loads the module named in `cases.json`,
+refuses it unless `SHA256(tla) == moduleSHA256` and `SHA256(cfg) == cfgSHA256`, runs TLC,
+and keeps `reference-graph/` (graph events) and the reference verdicts
+(`referenceProperties`, `referenceDeadlock`, `referencePostcondition`). Its identity
+(`UpstreamReferenceCache`) excludes the Swift port. That run is the witness. The
+`diagnostic-…` scenarios (about half of the 365) have no upstream source, so they get no
+targets; they keep their declared expectations only.
+
+**Table.** `Verification/FiniteGraph/targets.json`, beside `cases.json`, generated, never
+edited by hand, under code-owner review with the case registry:
+
+```json
+{
+  "schema": "FiniteGraphTargets",
+  "cases": {
+    "channel": {
+      "pins": { "moduleSHA256": "…", "cfgSHA256": "…", "toolchain": "<toolchain.json SHA-256>",
+                "maximumStateLimit": 1000, "symmetryReduction": "disabled" },
+      "states": "<n>", "initialStates": "<n>", "edges": "<n>",
+      "verdicts": { "<property>": "satisfied", "deadlock": "satisfied" },
+      "counterexampleLength": null
+    }
+  }
+}
+```
+
+**Tool.** `tlc-validate upstream targets --evidence <upstream evidence dir> --output
+Verification/FiniteGraph/targets.json`: reads each case's reference graph (state, initial
+and edge counts from the graph events, as `ValidationEvidenceComparison` already decodes
+them) and reference verdicts, and the counterexample length for a decisive case, and writes
+the row with the pins copied from `cases.json` and `toolchain.json`. It needs TLC evidence, so
+it runs on the release pipeline (from the `upstream-parity` artifacts) or on the Mac.
+
+**Per pull request check (no TLC).** In the corpus shards: for every case with a row, the
+native run's distinct states, initial states, edges, verdicts and counterexample length must
+equal the row. A row whose pins differ from `cases.json` / `toolchain.json`, or a
+`cases.json` case with no row, is an error, never a skip (as `seeds.py check`).
+
+**When a number changes.** The numbers come from the pinned upstream module, so they change
+only when a pin changes (module or cfg hash, toolchain, exploration settings) — a change
+that already needs code-owner review. That pull request carries the refreshed table,
+produced by the tool from a TLC run. A compiler change cannot change a target; if the Swift
+side stops matching, the compiler is wrong.
+
+**Strength.** Equal counts and verdicts are weaker than equal graphs: two different graphs
+can have the same counts. The release pipeline's edge-for-edge comparison of our machine with
+TLC (and of our export with the upstream module) covers that difference.
+
+**Why not implemented here.** Producing the table needs TLC runs, which this lane may not
+do, and the tool and check are Swift changes across `UpstreamParity` and the test shards. It
+fits a separate lane once a pipeline run supplies the evidence.

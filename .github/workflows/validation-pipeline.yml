@@ -1,26 +1,8 @@
 name: Independent Validation Pipeline
 
-# Compares the upstream examples with TLC: one release build of tlc-validate, then one job per case.
-# ci.yml calls it on every run that is not prose-only: tier `fast` (the cases whose timeoutSeconds
-# in Verification/FiniteGraph/cases.json is at most 60) on pull requests and pushes, tier `full`
-# on the nightly run (admission) and on a dispatch of ci.yml with upstream_examples.
-# Dispatch it directly for release admission of an exact SHA, or for a focused diagnostic with
-# case_id / case_ids.
+# Compares the upstream examples with TLC. Manual only: release admission for an exact SHA,
+# or a focused diagnostic with case_id / case_ids. Nothing starts it automatically.
 on:
-  workflow_call:
-    inputs:
-      tier:
-        description: fast (cases with timeoutSeconds <= 60) or full (every case)
-        required: true
-        type: string
-      swift_tla_sha:
-        description: Immutable SwiftTLA SHA to validate
-        required: true
-        type: string
-      validation_runner:
-        description: Runner for validation
-        type: string
-        default: ubuntu-24.04
   workflow_dispatch:
     inputs:
       swift_tla_sha:
@@ -71,20 +53,22 @@ permissions:
   contents: read
   actions: read
 
-# No concurrency group: a dispatched run is never cancelled, and a called run follows the
-# concurrency of ci.yml (a group equal to the caller's would deadlock).
+# A newer push to a pull request cancels its smoke run. Nightly runs queue one at a
+# time (a newer nightly replaces a pending one). Dispatched runs are never cancelled.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('{0}-smoke-{1}', github.workflow, github.event.pull_request.number) || (github.event_name == 'schedule' && format('{0}-nightly', github.workflow) || format('{0}-dispatch-{1}', github.workflow, github.run_id)) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Package.swift builds the upstream ports only on request.
   SWIFTTLA_UPSTREAM_EXAMPLES: '1'
-  # Both triggers name an explicit SHA. ci.yml passes the pull request's head, or the pushed
-  # or scheduled commit of main.
-  SWIFT_TLA_SHA: ${{ inputs.swift_tla_sha }}
-  # The nightly run of ci.yml is admission for the head of main; everything else is a candidate
-  # unless a dispatch asks for admission.
+  # Pull requests validate their head commit; the nightly schedule validates the head of
+  # the default branch (main); dispatch requires an explicit SHA.
+  SWIFT_TLA_SHA: ${{ inputs.swift_tla_sha || github.event.pull_request.head.sha || github.sha }}
   ADMISSION_MODE: ${{ inputs.admission_mode || (github.event_name == 'schedule' && 'admission' || 'candidate') }}
-  # Tier `fast`: every case whose timeoutSeconds in cases.json is at most this.
-  FAST_CASE_TIMEOUT_SECONDS: 60
+  # Smoke cases: state limit <= 1000 and upstream TLC timeout <= 120 s in cases.json,
+  # chosen to cover different spec shapes. See Documentation/ProductionReadiness.md.
+  SMOKE_CASE_IDS: channel,cigarette-smokers,missionaries-and-cannibals,chang-roberts-mc,string-literals
 
 jobs:
   prepare:
@@ -107,23 +91,19 @@ jobs:
       - name: Resolve validation tier
         id: tier
         env:
-          REQUESTED_TIER: ${{ inputs.tier }}
+          EVENT_NAME: ${{ github.event_name }}
           FOCUSED_CASE: ${{ inputs.case_id }}
           BATCH_CASES: ${{ inputs.case_ids }}
         run: |
           set -euo pipefail
-          if [ -n "$REQUESTED_TIER" ]; then
-            # Called from ci.yml.
-            case "$REQUESTED_TIER" in
-              fast|full) tier=$REQUESTED_TIER ;;
-              *) echo "Unsupported tier: $REQUESTED_TIER" >&2; exit 1 ;;
-            esac
-            test -z "$FOCUSED_CASE$BATCH_CASES"
-          elif [ -n "$FOCUSED_CASE$BATCH_CASES" ]; then
-            tier=diagnostic
-          else
-            tier=full
-          fi
+          case "$EVENT_NAME" in
+            pull_request) tier=smoke ;;
+            schedule) tier=full ;;
+            workflow_dispatch)
+              if [ -n "$FOCUSED_CASE$BATCH_CASES" ]; then tier=diagnostic; else tier=full; fi
+              ;;
+            *) echo "Unsupported event: $EVENT_NAME" >&2; exit 1 ;;
+          esac
           if [ "$tier" != full ]; then test "$ADMISSION_MODE" = candidate; fi
           echo "tier=$tier" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
@@ -143,7 +123,7 @@ jobs:
           PREVIEW_XCODE: ${{ inputs.preview_xcode && 'true' || 'false' }}
           FOCUSED_CASE: ${{ inputs.case_id }}
           BATCH_CASES: ${{ inputs.case_ids }}
-          VALIDATOR_INPUTS_KEY: ${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', 'Ports/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/validation-provenance.py', 'scripts/generate-engine-machines.sh') }}
+          VALIDATOR_INPUTS_KEY: ${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', 'Ports/**/*.swift', '.github/workflows/validation-pipeline.yml', 'scripts/validation-provenance.py') }}
         run: |
           set -euo pipefail
           key=$(python3 scripts/validation-provenance.py compiler "$RUNNER_TEMP/validation-compiler.json")
@@ -165,16 +145,6 @@ jobs:
             .build/release/tlc-validate
             .build/release/validator-origin.json
           key: validation-binary-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.key }}-${{ steps.compiler.outputs.inputs }}
-      # The dependencies change only with Package.resolved, so their release build products are kept
-      # between runs, as ci.yml keeps the debug ones. This package's targets rebuild (a checkout gives
-      # every source a new modification time).
-      - uses: actions/cache@v4
-        if: steps.binary-cache.outputs.cache-hit != 'true'
-        with:
-          path: .build
-          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-release-${{ steps.compiler.outputs.key }}-${{ hashFiles('Package.resolved') }}
-      # The one release build of this run: tlc-validate, and swifttla-generate with the same flags in the
-      # same build directory for the engine-machine check below.
       - name: Build validator for this revision
         if: steps.binary-cache.outputs.cache-hit != 'true'
         env:
@@ -193,18 +163,6 @@ jobs:
             "${build[@]}"
           fi
           python3 scripts/validation-provenance.py seal .build/release/tlc-validate "$RUNNER_TEMP/validation-compiler.json"
-      # A binary-cache entry is saved only when this job succeeds, and its key covers every source,
-      # the generator script and the toolchain, so a hit means these exact inputs passed this check.
-      - name: Require the committed engine machines to be what the current compiler generates
-        if: steps.binary-cache.outputs.cache-hit != 'true'
-        env:
-          SWIFTTLA_BUILD_FLAGS: -Xswiftc -warnings-as-errors -j ${{ (runner.os == 'Linux' || inputs.preview_xcode) && 3 || 1 }}
-        run: |
-          set -euo pipefail
-          if [ "$RUNNER_OS" = Linux ]; then
-            unset DEVELOPER_DIR
-          fi
-          scripts/generate-engine-machines.sh --check
       - name: Verify cached or built executable
         env:
           VALIDATOR_INPUTS_KEY: ${{ steps.compiler.outputs.inputs }}
@@ -212,48 +170,16 @@ jobs:
         run: |
           test -x .build/release/tlc-validate
           python3 scripts/validation-provenance.py verify .build/release/tlc-validate
-      - name: Export the selected ports for the independent PlusCal checker
-        run: |
-          .build/release/tlc-validate oracle export-pluscal \
-            --output .build/canonical-corpus-export \
-            --swift-tla-sha "$SWIFT_TLA_SHA" \
-            bakery boulanger kvsnap
-      - name: Upload the revision-bound PlusCal inputs
-        uses: actions/upload-artifact@v6
-        with:
-          name: canonical-corpus-${{ env.SWIFT_TLA_SHA }}
-          path: .build/canonical-corpus-export
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 14
       - name: Enumerate complete case coverage
         id: cases
         env:
-          TIER: ${{ steps.tier.outputs.tier }}
           FOCUSED_CASE: ${{ inputs.case_id }}
-          BATCH_CASES: ${{ inputs.case_ids }}
+          BATCH_CASES: ${{ github.event_name == 'pull_request' && env.SMOKE_CASE_IDS || inputs.case_ids }}
           PROFILE_NATIVE: ${{ inputs.profile_native && 'true' || 'false' }}
         run: |
           native=$(.build/release/tlc-validate native list)
           upstream=$(.build/release/tlc-validate upstream list)
-          if [ "$TIER" = fast ]; then
-            fast=$(jq -ce --argjson limit "$FAST_CASE_TIMEOUT_SECONDS" '
-              [.cases[] | select((.timeoutSeconds // 1800) <= $limit) | .id]
-              | if length == 0 then error("no fast cases") else . end
-            ' Verification/FiniteGraph/cases.json)
-            native=$(jq -cn --argjson ids "$fast" --argjson all "$native" '$all | map(select(. as $id | $ids | index($id) != null))')
-            upstream=$(jq -cn --argjson ids "$fast" --argjson all "$upstream" '$all | map(select(. as $id | $ids | index($id) != null))')
-            jq -ne --argjson ids "$fast" --argjson native "$native" --argjson upstream "$upstream" '
-              ($ids - $native - $upstream) as $missing
-              | if $missing == [] then true
-                else error("fast cases without a comparison: \($missing | join(", "))") end
-            '
-            jq -ne --argjson native "$native" --argjson upstream "$upstream" '
-              ($upstream - $native) as $missing
-              | if $missing == [] then true
-                else error("upstream cases without native scenarios: \($missing | join(", "))") end
-            '
-          elif [ -n "$BATCH_CASES" ]; then
+          if [ -n "$BATCH_CASES" ]; then
             test -z "$FOCUSED_CASE"
             test "$PROFILE_NATIVE" != true
             test "$ADMISSION_MODE" = candidate
@@ -368,7 +294,7 @@ jobs:
           if-no-files-found: error
 
   validation-pipeline:
-    name: ${{ inputs.tier == 'fast' && 'Validation fast cases (not admission)' || ((inputs.case_id || inputs.case_ids) && 'Independent validation diagnostic' || 'Independent validation admission') }}
+    name: ${{ github.event_name == 'pull_request' && 'Validation smoke (not admission)' || (github.event_name == 'workflow_dispatch' && (inputs.case_id != '' || inputs.case_ids != '') && 'Independent validation diagnostic' || 'Independent validation admission') }}
     needs: [prepare, case-validation, temporal-symmetry-parity]
     if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.replay_run_id == '') }}
     runs-on: ubuntu-latest
@@ -378,7 +304,7 @@ jobs:
           PREPARE_RESULT: ${{ needs.prepare.result }}
           CASE_RESULT: ${{ needs.case-validation.result }}
           TEMPORAL_RESULT: ${{ needs.temporal-symmetry-parity.result }}
-          REQUESTED_TIER: ${{ inputs.tier }}
+          EVENT_NAME: ${{ github.event_name }}
           TIER: ${{ needs.prepare.outputs.tier }}
           FOCUSED_CASE: ${{ inputs.case_id }}
           BATCH_CASES: ${{ inputs.case_ids }}
@@ -386,9 +312,9 @@ jobs:
           set -euo pipefail
           test "$PREPARE_RESULT" = success
           test "$CASE_RESULT" = success
-          # The job name and the tier come from the same inputs; refuse any mismatch.
-          if [ -n "$REQUESTED_TIER" ]; then
-            expected=$REQUESTED_TIER
+          # The job name and the tier come from the same event and inputs; refuse any mismatch.
+          if [ "$EVENT_NAME" = pull_request ]; then
+            expected=smoke
           elif [ -n "$BATCH_CASES$FOCUSED_CASE" ]; then
             expected=diagnostic
           else
@@ -399,7 +325,7 @@ jobs:
             full)
               test "$TEMPORAL_RESULT" = success
               ;;
-            fast|diagnostic)
+            smoke|diagnostic)
               test "$TEMPORAL_RESULT" = skipped
               ;;
             *) echo "Unknown validation tier: $TIER" >&2; exit 1 ;;

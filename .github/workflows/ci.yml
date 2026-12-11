@@ -1,17 +1,15 @@
 name: CI
 
-# The admission CI. Every pull request and every push to main runs the static checks, one debug
-# build of the product with its tests, the external consumer, the Apple jobs, and the corpus
-# cases that finish within 60 s compared with TLC on one release binary.
-# The nightly schedule, and a dispatch with upstream_examples, run everything: one debug build with
-# the upstream ports serves the product, port and parity tests, and the whole corpus runs.
+# The admission CI, on every pull request and every push to main: static checks, one debug build
+# of the product with its tests, one release build of the package with the upstream ports and
+# every test target, the corpus Swift tests from that release build in parallel shards, the
+# external consumer, and the Apple jobs. No job here runs TLC on the corpus; the comparison with
+# TLC is validation-pipeline.yml.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
-  schedule:
-    - cron: '17 2 * * *'
   workflow_dispatch:
     inputs:
       validation_runner:
@@ -19,19 +17,13 @@ on:
         type: choice
         default: ubuntu-24.04
         options: [ubuntu-24.04, macos-15]
-      upstream_examples:
-        description: Run everything, as the nightly run does (ports, parity tests, the whole corpus)
-        type: boolean
-        default: false
 
-# A newer push cancels the older run of the same ref. The nightly run has its own group, so a
-# push to main does not cancel it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
-# Read-only token. `actions: read` lets the camera-parity step and the corpus download the
-# pinned TLC build artifact with FINITE_GRAPH_GITHUB_TOKEN.
+# Read-only token. `actions: read` lets the camera-parity step download the pinned TLC build
+# artifact with FINITE_GRAPH_GITHUB_TOKEN.
 permissions:
   contents: read
   actions: read
@@ -44,7 +36,6 @@ jobs:
     # A pull request is prose-only when every file it touches is Markdown outside Ports/,
     # Tests/ and .github/. The build and test jobs are skipped for such a pull request; the
     # documentation job still runs. Anything else, including a failure of this job, runs them.
-    # `full` is true for the nightly run and for a dispatch with upstream_examples.
     name: Classify changed files
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -52,16 +43,14 @@ jobs:
       pull-requests: read
     outputs:
       prose_only: ${{ steps.classify.outputs.prose_only }}
-      full: ${{ steps.classify.outputs.full }}
     steps:
-      - name: Decide whether the pull request is prose-only and whether the run is full
+      - name: Decide whether the pull request is prose-only
         id: classify
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
-          UPSTREAM_EXAMPLES: ${{ inputs.upstream_examples }}
         run: |
           set -euo pipefail
           prose_only=false
@@ -85,11 +74,7 @@ jobs:
               prose_only=true
             fi
           fi
-          full=false
-          if [ "$EVENT_NAME" = schedule ] || { [ "$EVENT_NAME" = workflow_dispatch ] && [ "$UPSTREAM_EXAMPLES" = true ]; }; then
-            full=true
-          fi
-          { echo "prose_only=$prose_only"; echo "full=$full"; } | tee -a "$GITHUB_OUTPUT"
+          echo "prose_only=$prose_only" | tee -a "$GITHUB_OUTPUT"
 
   documentation:
     # Examples in README.md and the generated-machine guide equal the sources of the
@@ -152,16 +137,13 @@ jobs:
         run: swift run -j 3 GeneratedTypedSurface
 
   swift-build:
-    # The one debug build of this run. On a full run it includes the upstream ports, so the
-    # same build serves every test leg. The legs run the tests from this build without compiling.
+    # The one debug build of this run: the product and its tests, without the upstream ports. The test
+    # legs run the tests from this build without compiling.
     name: swift-build
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     timeout-minutes: 120
-    env:
-      # Package.swift builds the upstream ports and their tests only when this is set.
-      SWIFTTLA_UPSTREAM_EXAMPLES: ${{ needs.changes.outputs.full == 'true' && '1' || '' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -170,17 +152,9 @@ jobs:
       # The dependencies (swift-syntax is a large part of the build) change only with Package.resolved, so
       # their build products are kept between runs. One saved copy per dependency set. A checkout gives every
       # source file of this package a new modification time, so SwiftPM rebuilds this package's targets and
-      # reuses only the dependencies. A full run restores the same copy (the dependencies are built with the
-      # same flags) and does not save a second, larger one with the ports.
-      - name: Restore and save dependency build products
-        if: needs.changes.outputs.full != 'true'
-        uses: actions/cache@v4
-        with:
-          path: .build
-          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-${{ hashFiles('Package.resolved', '.github/workflows/ci.yml') }}
+      # reuses only the dependencies.
       - name: Restore dependency build products
-        if: needs.changes.outputs.full == 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache@v4
         with:
           path: .build
           key: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-${{ hashFiles('Package.resolved', '.github/workflows/ci.yml') }}
@@ -211,19 +185,11 @@ jobs:
           retention-days: 1
 
   swift-test-suites:
+    name: swift-test-suites (ordinary)
     needs: [changes, swift-build]
     if: ${{ !cancelled() && needs.swift-build.result == 'success' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # Every run tests the product. A full run also runs the port parity tests; its ordinary leg
-        # includes the port integration tests of SwiftTLATests.
-        suite: ${{ fromJSON(needs.changes.outputs.full == 'true' && '["ordinary","parity"]' || '["ordinary"]') }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     timeout-minutes: 120
-    env:
-      # The same package graph as the build: SwiftPM loads the manifest before it runs the tests.
-      SWIFTTLA_UPSTREAM_EXAMPLES: ${{ needs.changes.outputs.full == 'true' && '1' || '' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -237,15 +203,10 @@ jobs:
       - name: Unpack the build directory
         run: zstd -dc "$RUNNER_TEMP/swift-build/swift-build.tar.zst" | tar -xf -
 
-      - name: Run the Swift test suite
+      - name: Run SwiftTLATests
         timeout-minutes: 115
         run: |
           set -o pipefail
-          case '${{ matrix.suite }}' in
-            ordinary) selection=(--filter SwiftTLATests) ;;
-            parity) selection=(--filter SwiftTLAParityTests) ;;
-            *) exit 64 ;;
-          esac
           mkdir -p .build/test-diagnostics
           git rev-parse HEAD > .build/test-diagnostics/source-sha.txt
           test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
@@ -273,13 +234,12 @@ jobs:
             # Keep test starts visible while a long test is still running.
             launch=(stdbuf -oL -eL "${launch[@]}")
           fi
-          "${launch[@]}" --skip-build --configuration debug -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors --no-parallel "${selection[@]}" \
+          "${launch[@]}" --skip-build --configuration debug -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors --no-parallel --filter SwiftTLATests \
             2>&1 | tee .build/test-diagnostics/swift-test.log
           # A filter that matches nothing must not pass.
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' .build/test-diagnostics/swift-test.log
 
       - name: Compare camera requests with pinned TLC for both effects declarations
-        if: matrix.suite == 'ordinary'
         env:
           FINITE_GRAPH_TOOL_ROOT: ${{ github.workspace }}/.build/finite-graph-tools
           FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
@@ -298,28 +258,156 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: swift-test-diagnostics-${{ matrix.suite }}-${{ env.SWIFT_TLA_SHA }}
+          name: swift-test-diagnostics-ordinary-${{ env.SWIFT_TLA_SHA }}
           path: .build/test-diagnostics
           if-no-files-found: error
           retention-days: 14
 
-  corpus:
-    # The upstream example corpus against TLC, through the validation pipeline: one release build of
-    # tlc-validate, then one job per case. Cases that finish within 60 s on every run; every case on
-    # a full run (in admission mode when scheduled). The same release build checks the committed
-    # engine machines and exports the PlusCal corpus.
+  swift-release-build:
+    # The one release build of this run: the package with the upstream ports and every test target. The
+    # same build checks the committed engine machines, exports the PlusCal corpus, and serves every
+    # corpus test shard. `-assert-config Debug` keeps assert and precondition checks in release.
+    name: swift-release-build
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
-    uses: ./.github/workflows/validation-pipeline.yml
-    with:
-      tier: ${{ needs.changes.outputs.full == 'true' && 'full' || 'fast' }}
-      swift_tla_sha: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
-      validation_runner: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
+    runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
+    timeout-minutes: 150
+    env:
+      # Package.swift builds the upstream ports and their tests only when this is set.
+      SWIFTTLA_UPSTREAM_EXAMPLES: '1'
+      # The flags of this build; the engine-machine check builds swifttla-generate with the same flags.
+      SWIFTTLA_BUILD_FLAGS: -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -Xswiftc -gline-tables-only
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
+
+      # As in swift-build: the dependencies' release build products, one copy per dependency set.
+      - name: Restore dependency build products
+        uses: actions/cache@v4
+        with:
+          path: .build
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-release-ports-${{ hashFiles('Package.resolved', '.github/workflows/ci.yml') }}
+
+      - name: Build the package, the ports and every test target
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
+          swift --version
+          read -r -a flags <<< "$SWIFTTLA_BUILD_FLAGS"
+          build=(swift build --build-tests --configuration release "${flags[@]}" -j "${{ runner.os == 'Linux' && 4 || 1 }}")
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            bash scripts/run-with-swift-resource-monitor.sh "${build[@]}"
+          else
+            "${build[@]}"
+          fi
+
+      - name: Require the committed engine machines to be what the current compiler generates
+        run: scripts/generate-engine-machines.sh --check
+
+      - name: Export the selected ports for the independent PlusCal checker
+        run: |
+          .build/release/tlc-validate oracle export-pluscal \
+            --output .build/canonical-corpus-export \
+            --swift-tla-sha "$SWIFT_TLA_SHA" \
+            bakery boulanger kvsnap
+
+      - name: Upload the revision-bound PlusCal inputs
+        uses: actions/upload-artifact@v6
+        with:
+          name: canonical-corpus-${{ env.SWIFT_TLA_SHA }}
+          path: .build/canonical-corpus-export
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+      - name: Pack the build directory
+        run: |
+          set -euo pipefail
+          tar -cf - --exclude .build/repositories --exclude .build/canonical-corpus-export .build \
+            | zstd -T0 -3 -q -o "$RUNNER_TEMP/swift-release-build.tar.zst"
+          du -sh .build "$RUNNER_TEMP/swift-release-build.tar.zst"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: swift-release-build-${{ env.SWIFT_TLA_SHA }}
+          path: ${{ runner.temp }}/swift-release-build.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  corpus-tests:
+    # The corpus Swift tests from the one release build, in parallel shards: the port and parity tests
+    # in one shard, and the registered scenarios split by SWIFTTLA_SCENARIO_SHARD, each shard in its own
+    # process on its own runner.
+    needs: [changes, swift-release-build]
+    if: ${{ !cancelled() && needs.swift-release-build.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [parity, 0/12, 1/12, 2/12, 3/12, 4/12, 5/12, 6/12, 7/12, 8/12, 9/12, 10/12, 11/12]
+    name: corpus-tests (${{ matrix.shard }})
+    runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
+    timeout-minutes: 350
+    env:
+      # The same package graph as the build: SwiftPM loads the manifest before it runs the tests.
+      SWIFTTLA_UPSTREAM_EXAMPLES: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: swift-release-build-${{ env.SWIFT_TLA_SHA }}
+          path: ${{ runner.temp }}/swift-release-build
+
+      - name: Unpack the build directory
+        run: zstd -dc "$RUNNER_TEMP/swift-release-build/swift-release-build.tar.zst" | tar -xf -
+
+      - name: Run the corpus Swift tests
+        timeout-minutes: 340
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -o pipefail
+          if [[ "$SHARD" == parity ]]; then
+            selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|ClientCentricModuleTests' --skip ScenarioValidationTests)
+          else
+            export SWIFTTLA_SCENARIO_SHARD="$SHARD"
+            selection=(--filter ScenarioValidationTests)
+          fi
+          name=$(tr / - <<< "$SHARD")
+          mkdir -p .build/test-diagnostics
+          test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
+          git rev-parse HEAD > .build/test-diagnostics/source-sha.txt
+          swift --version | tee .build/test-diagnostics/swift-version.txt
+          echo release > .build/test-diagnostics/build-configuration.txt
+          echo Debug > .build/test-diagnostics/assertion-configuration.txt
+          launch=(swift test)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            # Keep test starts visible while a long test is still running, and log memory each minute.
+            launch=(bash scripts/run-with-swift-resource-monitor.sh stdbuf -oL -eL "${launch[@]}")
+          fi
+          "${launch[@]}" --skip-build --configuration release -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -Xswiftc -gline-tables-only \
+            --no-parallel "${selection[@]}" 2>&1 | tee ".build/test-diagnostics/swift-test-$name.log"
+          # A filter or shard that selects nothing must not pass.
+          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' ".build/test-diagnostics/swift-test-$name.log"
+
+      - name: Retain corpus test logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: corpus-test-diagnostics-${{ strategy.job-index }}-${{ env.SWIFT_TLA_SHA }}
+          path: .build/test-diagnostics
+          if-no-files-found: error
+          retention-days: 14
 
   canonical-corpus-export:
-    # A required check, so it reports on every run. The corpus job exports the PlusCal inputs of
-    # three ports with the release binary; this job checks them against the revision and their hashes.
-    needs: [changes, corpus]
+    # A required check, so it reports on every run. The release build exports the PlusCal inputs of three
+    # ports; this job checks them against the revision and their hashes.
+    needs: [changes, swift-release-build]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -345,7 +433,7 @@ jobs:
 
   swift-tests:
     name: swift-tests
-    needs: [changes, documentation, swiftlint, swift-build, swift-test-suites, corpus, portable-spec, apple-client]
+    needs: [changes, documentation, swiftlint, swift-build, swift-test-suites, swift-release-build, corpus-tests, portable-spec, apple-client]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -359,7 +447,8 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
           BUILD: ${{ needs.swift-build.result }}
           SUITES: ${{ needs.swift-test-suites.result }}
-          CORPUS: ${{ needs.corpus.result }}
+          RELEASE_BUILD: ${{ needs.swift-release-build.result }}
+          CORPUS: ${{ needs.corpus-tests.result }}
           PORTABLE: ${{ needs.portable-spec.result }}
           APPLE: ${{ needs.apple-client.result }}
         run: |
@@ -372,6 +461,7 @@ jobs:
           if [ "$PROSE_ONLY" = true ]; then expected=skipped; else expected=success; fi
           test "$BUILD" = "$expected"
           test "$SUITES" = "$expected"
+          test "$RELEASE_BUILD" = "$expected"
           test "$CORPUS" = "$expected"
           test "$PORTABLE" = "$expected"
           test "$APPLE" = "$expected"

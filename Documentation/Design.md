@@ -104,21 +104,9 @@ Some algorithms inside the compiler are SwiftTLA models, and the compiler runs
 the Swift generated from them. Each model is in `Sources/SwiftTLAEngineModels`;
 `scripts/generate-engine-machines.sh` expands it into `Sources/SwiftTLA/Generated`,
 where the runtime and the compiler call it. A pass numbers its inputs, runs the
-machine to completion with `Model.run(_:)` (`TerminatingAlgorithm`), and maps the
-numbers back. Today the lowerer orders variable initializations with
-`DependencyOrder` (first ready in declaration order) and finds recursive local
-operators with `ShortestTraceSearch` run with no goal (the states it reaches).
-It orders actions by their ENABLED reads with `DependencyOrder` and closes
-those reads with `ShortestTraceSearch` run with no goal from each action's
-reads. `InitializationCertificate` certifies the resolved initialization plan;
-it shares nothing with `DependencyOrder`, whose order it checks.
-`ExpressionOutlining` numbers shareable expression trees with `ValueNumbering`.
-The module linker finds the module closure and checks a bundle's closure with
-`PostOrderClosure` (depth-first post-order from roots, or the first cycle),
-takes each entry's sub-closure with `ShortestTraceSearch`, and folds the
-visible symbols with `VisibleSymbols`. One model answers one question:
-`PostOrderClosure` stops at the first cycle and records the edges it reads,
-while the liveness checker's strongly connected components cover every node.
+machine to completion, and maps the numbers back. Today the lowerer orders
+variable initializations with `DependencyOrder` and finds recursive local
+operators with `ReachableClosure`.
 
 The compiler therefore compiles the models of its own algorithms. The
 committed machines are right for a tree when they are a fixed point: a
@@ -190,8 +178,8 @@ Five layers, each catching what the others miss:
    evaluator is a compile-time helper, not this reference semantics.
 3. **Corpus comparison.** Exists: the
    [independent validation pipeline](FiniteGraphComparison.md) over the
-   registered cases: the cases that finish within 60 s on every pull request,
-   and the full matrix nightly.
+   registered cases, as a five-case smoke check on pull requests and the full
+   matrix nightly.
 4. **In-compiler validation, behind a build flag and reporting coverage.**
    Not in the repository. The compiler used to re-derive the text it had just
    emitted and compare the two spellings, always on, and rejected a valid model

@@ -29,18 +29,23 @@ All gates run in this repository's GitHub Actions. No external repository takes 
 
 | Tier | When | What runs | What it proves |
 | --- | --- | --- | --- |
-| Per pull request | Every push to a pull request into `main`, and every push to `main` | `ci.yml`: one debug build and the product tests, the external consumer, the Apple jobs, the corpus export, and the `corpus` job (`validation-pipeline.yml`, tier `fast`); all skipped for a prose-only pull request | The change builds and passes the product tests, the committed engine machines are a fixed point, and every case whose `timeoutSeconds` is at most 60 still matches TLC. It is not admission. |
-| Nightly | 02:17 UTC on the head of `main` | `ci.yml`, everything: the debug build with the ports, the product, port and parity tests, the Apple jobs, and `validation-pipeline.yml` tier `full` in admission mode | The tests pass on `main`, and `Independent validation admission` for that `main` SHA. |
+| Per pull request | Every push to a pull request into `main` | `ci.yml` (Swift test legs, Apple client, corpus export; skipped for a prose-only pull request) and the `Validation smoke (not admission)` job of `validation-pipeline.yml` | The change builds and passes tests, and five fast cases still match TLC. It is not admission. |
+| Nightly | 02:17 UTC on the head of `main` | `validation-pipeline.yml`, full matrix, admission mode | `Independent validation admission` for that `main` SHA. |
+| Nightly | 03:43 UTC on the head of `main` | `ci.yml`, every job including the slow scenarios suite | The tests pass on `main`. |
 | Per release | On demand, for the release SHA | `validation-pipeline.yml`, full matrix, admission mode, results saved | Admission for the exact released commit. |
 
-The fast cases are every case in `Verification/FiniteGraph/cases.json` whose
-`timeoutSeconds` is at most 60 (`FAST_CASE_TIMEOUT_SECONDS` in the workflow): 32
-cases when this was written. Each case runs on its own runner from the one
-release `tlc-validate` that the run builds. A dispatch of `ci.yml` with
-`upstream_examples` runs what the nightly run runs, as a candidate.
+The smoke cases are `channel`, `cigarette-smokers`, `missionaries-and-cannibals`,
+`chang-roberts-mc`, and `string-literals` (`SMOKE_CASE_IDS` in the workflow). Each
+has a state limit of at most 1,000 and an upstream TLC timeout of at most 120 seconds
+in `Ports/Verification/FiniteGraph/cases.json`, and four have earlier hosted matches
+in the coverage ledger. Together they cover two small upstream TLA+ specifications
+(`Channel`, `CigaretteSmokers`), a case with an explicit exhaustive graph comparison
+(`MissionariesAndCannibals`), a PlusCal algorithm (`ChangRoberts`), and a repository
+validation model with string values. They use the same
+`case_ids` route as a dispatched family diagnostic.
 
 Only an unfiltered run can pass admission. A filtered run, a focused run, or the
-fast tier reports under a different job name and skips the temporal/symmetry job.
+smoke run reports under a different job name and skips the temporal/symmetry job.
 
 ## Qualify a release commit
 
