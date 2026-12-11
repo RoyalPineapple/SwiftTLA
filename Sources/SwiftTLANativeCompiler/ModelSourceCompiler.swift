@@ -206,9 +206,10 @@ package enum TLASpecVerifier {
             .map { SourceTypeResolver.qualifiedName(of: $0) }
         surface.sourceSetIdentities = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities)
         surface.customEqualityTypes = customEqualityTypes(in: declaration)
+        let resolver = read.sourceTypeResolver
         for name in metadata.structs.keys {
-            guard let type = try? read.sourceTypeResolver.resolve(name), case .nominalRecord(let qualified, _) = type,
-                  let fields = read.sourceTypeResolver.authoredRecordFields[qualified] else { continue }
+            guard let type = try? resolver.resolve(name), case .nominalRecord(let qualified, _) = type,
+                  let fields = resolver.authoredRecordFields[qualified] else { continue }
             surface.authoredRecordFields[type] = fields
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
