@@ -16,6 +16,18 @@ struct CompileTimeAlgorithmTLCTests {
         ([[2], [3, 3], [1], [1]], [4, 4]),
         ([[], [1], [2]], [])
     ]
+    /// Initialization plans over three variables, two of them declared: one certified, one that breaks
+    /// the tie-break, and one that reads a variable before it is initialized.
+    static let certificates: [[(variable: Int, reads: [Int], complete: Bool, independent: Bool)]] = [
+        [(2, [], false, false), (1, [2], false, true)],
+        [(2, [], false, true), (1, [], false, true)],
+        [(1, [2], false, true), (2, [], false, true)]
+    ]
+    /// DAGs with shared children, a revisit from a second root, and a node with no code.
+    static let numberings: [(code: [Int], children: [[Int]], roots: [Int])] = [
+        ([1, 1, 1, 2], [[2, 3], [4, 4], [4, 4], []], [1, 2]),
+        ([1, 0, 2], [[2, 3], [3], []], [1, 3])
+    ]
 
     private static func source(_ name: String) -> URL {
         packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/\(name).swift")
@@ -47,6 +59,35 @@ struct CompileTimeAlgorithmTLCTests {
         let rendered = try CompiledModel(contentsOf: Self.source("ReachableClosure"), declarationNamed: "ReachableClosure")
             .render(validation: scenario)
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "reachable-closure-\(index)")
+        #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
+    }
+
+    @Test("TLC checks the exported certificate model and finds the same number of states",
+          .enabled(if: pinnedTLCIsInstalled), arguments: certificates.indices)
+    func tlcFindsTheCertificateStates(index: Int) throws {
+        let scenario = InitializationCertificate.Machine.ValidationScenario.run(
+            "Certificate\(index)", configuration: .init(count: 3, declared: 2, entries: Self.certificates[index]),
+            checking: Set(InitializationCertificate.Machine.Property.allCases))
+        let graph = try scenario.explore(maximumStates: 100_000)
+        #expect(graph.safetyViolations.isEmpty)
+        let rendered = try CompiledModel(contentsOf: Self.source("InitializationCertificate"),
+                                         declarationNamed: "InitializationCertificate").render(validation: scenario)
+        let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "initialization-certificate-\(index)")
+        #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
+    }
+
+    @Test("TLC checks the exported value-numbering model and finds the same number of states",
+          .enabled(if: pinnedTLCIsInstalled), arguments: numberings.indices)
+    func tlcFindsTheNumberingStates(index: Int) throws {
+        let dag = Self.numberings[index]
+        let scenario = ValueNumbering.Machine.ValidationScenario.run(
+            "Numbering\(index)", configuration: .init(code: dag.code, children: dag.children, roots: dag.roots),
+            checking: Set(ValueNumbering.Machine.Property.allCases))
+        let graph = try scenario.explore(maximumStates: 100_000)
+        #expect(graph.safetyViolations.isEmpty)
+        let rendered = try CompiledModel(contentsOf: Self.source("ValueNumbering"), declarationNamed: "ValueNumbering")
+            .render(validation: scenario)
+        let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "value-numbering-\(index)")
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
     }
 }
