@@ -123,7 +123,7 @@ struct CollectionWrite {
             // A member already absent leaves the set equal to the whole-value difference.
             case .remove: "\(buffer).remove(\(element))"
             // Like `functionUpdated`, an absent key leaves the dictionary unchanged.
-            case .update: "if let _index = \(buffer).index(forKey: \(key)) { \(buffer).values[_index] = \(element) }"
+            case .update: "\(buffer).replaceValue(\(element), forKey: \(key))"
             // An absent key is added; a present key keeps its place and takes the new value.
             case .insertKey: "\(buffer).updateValue(\(element), forKey: \(key))"
             // A key already absent leaves the dictionary equal to the whole-value literal.
