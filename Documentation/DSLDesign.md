@@ -1668,6 +1668,71 @@ Retain a specialized type only where its semantics require one: a total finite
 function, for example, is not the same as a partial dictionary. Such exceptions
 must not become a second general-purpose record or collection API.
 
+### The authored types are the generated machine's storage
+
+A generated machine stores and computes with the author's own types: the
+`State` struct, the record structs, the enums, and the arrays, sets,
+dictionaries and zero-based sequences the author declared. It declares no
+mirror of an authored type and converts nothing between a mirror and the
+author's type.
+
+Two rules make that possible. The compiler reports each as an error at
+compile time, with the rule's name and what to change.
+
+**One spelling of each collection type** (`mixedCollectionSpelling`). A model
+writes each collection type the same way everywhere in its `State`,
+`Configuration` and records. A set of `Node` is either `Set<Node>` or
+`FormalSet<Node>` in one model, not both; a dictionary from `Key` to `Int` is
+either `[Key: Int]` or `FormalDictionary<Key, Int>`; a function from offsets
+is either `ZeroBasedSequence<Int>` or `[Int: Int]`. Generated code then
+computes with the type the author wrote. To fix the error, choose one
+spelling and use it for every field of that type:
+
+```swift
+struct State {
+    var values: [Key: Int] = [.first: 1, .second: 2]
+    var formal: FormalDictionary<Key, Int> = [.first: 1, .second: 2]   // error: [Key: Int] is spelled two ways
+}
+```
+
+**No hand-written equality in model state** (`customEqualityInModelState`).
+Model state compares every value by its formal identity: two values are equal
+exactly when TLA+ says they are. A struct or enum that writes its own `==` or
+`hash(into:)` says something else, so it cannot be stored in `State`,
+`Configuration`, an action payload or a record those hold. To fix the error,
+remove the hand-written members and let Swift derive them, or model the
+distinction the custom equality was hiding as a field. A static
+`equal`/`hash(_:into:)` pair that declares a `FormalCollectionElement`'s
+identity is not custom equality.
+
+A Swift `Set` or `Dictionary` is computed as the Swift collection the author
+wrote when Swift equality of its members is their formal equality: integers,
+booleans, strings, enums whose cases have distinct formal values, and records,
+tuples, arrays and `OneOf`s of those. Otherwise the compiler computes it with
+formal identity, which the author spells `FormalSet` or `FormalDictionary`.
+
+**Refinement mappings between two models' types.** A refinement maps the
+concrete model's state into the abstract model's. When the two models declare
+different Swift types for one value, the mapping says so with `projecting:`:
+
+```swift
+Map(\.cache, projecting: state.cache)        // APGermanData.CacheState -> APGermanControl.CacheState
+Bind(\.nodes, projecting: nodes)
+```
+
+The compiler writes that mapping as plain Swift and lets Swift check it. A
+struct is rebuilt with the abstract type's memberwise initializer, field by
+field (`.init(state: ..., data: ...)`); an enum by an exhaustive `switch` that
+returns the abstract case of the same name; a `OneOf` by its two cases; an
+array, set or dictionary member by member. The generated code never names the
+abstract type, which is usually declared in another file: it takes the type
+from the field it is passed to. A field the abstract struct does not have, a
+field of the wrong type or a case the abstract enum does not have is a Swift
+compile error at the mapping, marked with a comment that names the mapped
+field. Nothing is converted through untyped formal values. When the two models
+share one Swift type (in design), these mappings become `from:` with no
+conversion at all.
+
 ### Type inference must never guess
 
 Infer a type only when the declared types, supported operations, and explicit

@@ -575,11 +575,11 @@
     "id": "emitter-mirrors-an-authored-record-again",
     "construct": "authored record: the author's struct is the only storage",
     "file": "Sources/SwiftTLANativeCompiler/NativeTypeDeclarations.swift",
-    "find": "                if !Self.supportsPublicValueType(type) && !authoredRecords.contains(type) {\n",
-    "replace": "                if !Self.supportsPublicValueType(type) {\n",
+    "find": "                nominalRecords.append(type)\n",
+    "replace": "                nominalRecords.append(type)\n                names[type] = \"Mirror\\(records.count)\"\n                records.append(type)\n",
     "expect_layer": "tests",
     "expect_test": "AuthoredStorageTests",
-    "why": "A record with a String field, in State or only an action payload, gets a generated NativeRecordN mirror again, and every read and write of it converts between the mirror and the author's struct."
+    "why": "An authored record gets a generated mirror struct again, and every read and write of it converts between the mirror and the author's struct."
   },
   {
     "id": "emitter-computes-swift-collections-with-formal-identity",

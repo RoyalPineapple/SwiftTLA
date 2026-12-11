@@ -457,7 +457,9 @@ private final class CustomEqualityFinder: SyntaxVisitor {
     func record(_ declaration: some NamedDeclSyntax & DeclGroupSyntax) {
         let custom = declaration.memberBlock.members.contains { member in
             guard let function = member.decl.as(FunctionDeclSyntax.self) else { return false }
-            return function.name.text == "==" || function.name.text == "hash"
+            // A static `equal` and `hash(_:into:)` declare the formal identity; only Swift's own members are custom.
+            let isStatic = function.modifiers.contains { $0.name.text == "static" }
+            return function.name.text == "==" || (function.name.text == "hash" && !isStatic)
         }
         // Both spellings: a conservative match only keeps a collection in its formal form.
         if custom { names.formUnion([SourceTypeResolver.qualifiedName(of: declaration), declaration.name.text]) }

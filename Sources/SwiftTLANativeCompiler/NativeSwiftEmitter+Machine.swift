@@ -618,7 +618,7 @@ extension NativeSwiftEmitter {
             })
             declarations += value
         }
-        for (index, type) in typeDeclarations.records.enumerated() {
+        for type in typeDeclarations.records {
             let elements: [CompiledValueType]
             switch type {
             case .tuple(let items): elements = items
@@ -640,7 +640,7 @@ extension NativeSwiftEmitter {
             let formalConformance = formalFields.isEmpty ? "" : ", SwiftTLA._GeneratedRecordValue"
             let formalMembers = formalFields.isEmpty ? "" : "\n" + nativeRecordValueMembers(fields: formalFields, access: memberAccess)
             var value = try nativeDeclarations("""
-            \(typeAccess)struct NativeRecord\(index): Hashable, Sendable\(formalConformance) {
+            \(typeAccess)struct \(typeDeclarations.names[type]!): Hashable, Sendable\(formalConformance) {
                 \(fields)
                 \(memberAccess)init(\(parameters)) { \(assignments) }\(formalMembers)
             }

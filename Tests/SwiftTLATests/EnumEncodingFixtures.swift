@@ -5,8 +5,6 @@ import SwiftTLAMacros
 enum EncodedEnumDomain {
     enum Datum: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case first = "d1", second = "d2", text = "e\u{301}"
-        static func == (lhs: Self, rhs: Self) -> Bool { true }
-        func hash(into hasher: inout Hasher) { hasher.combine(0) }
         static var defaultValue: Self { .first }
         static let finiteValues = allCases
         var tlaValue: TLAValue {

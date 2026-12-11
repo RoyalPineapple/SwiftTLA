@@ -1202,6 +1202,10 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case unsupportedTypeParameterOperation
         case orderDependentTypeParameterUse
         case unsupportedCanonicalCandidateOrder
+        /// A model spells one collection type two ways (a Swift `Set`/`Dictionary` and a `FormalSet`/`FormalDictionary`).
+        case mixedCollectionSpelling
+        /// A type that writes its own `==` or `hash(into:)` is used in model state.
+        case customEqualityInModelState
         case unresolvedGeneratedValueShape
         case emptyFormalModuleClosure
         case cyclicFormalModule
