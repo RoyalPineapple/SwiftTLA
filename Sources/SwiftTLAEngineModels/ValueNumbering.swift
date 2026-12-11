@@ -129,10 +129,13 @@ enum ValueNumbering {
                         state.cursors[state.cursors.count] += 1
                         Goto(Action.descend)
                     } else: {
-                        state.cursors[state.cursors.count] += 1
-                        state.visited[config.targets[state.cursors[state.cursors.count]]].set(true)
-                        state.frames.append(config.targets[state.cursors[state.cursors.count]])
-                        state.cursors.append(config.offsets[config.targets[state.cursors[state.cursors.count]]])
+                        // A step assigns each variable once, as a PlusCal label does: the cursor advances
+                        // and the child's frame is pushed in one assignment.
+                        let child = config.targets[state.cursors[state.cursors.count] + 1]
+                        state.visited[child].set(true)
+                        state.frames.append(child)
+                        state.cursors.set(state.cursors.prefix(length: state.cursors.count - 1)
+                            .appending(state.cursors[state.cursors.count] + 1).appending(config.offsets[child]))
                         Goto(Action.descend)
                     }
                 }

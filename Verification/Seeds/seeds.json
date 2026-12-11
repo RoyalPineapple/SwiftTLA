@@ -510,5 +510,15 @@
     "expect_layer": "tests",
     "expect_test": "ExpressionOutliningSharingTests",
     "why": "The adapter gives every shareable operation and type the same code, so the ValueNumbering machine puts trees of different operations in one class (x + y and x * y) and the outlining shares one definition between them. No model in the test fixtures that ConfiguredWideIntegerOutcomeTests compiles has two such trees, so that suite passes with the seed in place (measured: survived). ExpressionOutliningSharingTests outlines two trees that differ only in their last operation and expects no definition."
+  },
+  {
+    "id": "pluscal-repeated-assignment-accepted",
+    "construct": "PlusCal labeling rule: one assignment per variable per step",
+    "file": "Sources/SwiftTLA/AlgorithmBuilder.swift",
+    "find": "if !path.isDisjoint(with: roots) { repeated = true }",
+    "replace": "if path.isEmpty && !path.isDisjoint(with: roots) { repeated = true }",
+    "expect_layer": "tests",
+    "expect_test": "PlusCalTranslatorRuleTests",
+    "why": "An Algorithm step that assigns one variable twice is accepted, so its exported PlusCal is one the translator rejects."
   }
 ]

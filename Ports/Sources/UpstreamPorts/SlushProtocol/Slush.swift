@@ -138,8 +138,9 @@ package enum SlushModel {
                             let msg = envelope.assuming(Exchange.self)
                             Let(If(state.pick[hostOf[pid]] == noColorValue, then: msg.color, else: state.pick[hostOf[pid]])) { color in
                                 state.pick[hostOf[pid]].set(color)
-                                state.message.remove(envelope)
-                                state.message.insert(Message.first(Exchange.expression(type: MessageKind.reply, src: pid, dst: msg.src, color: color)))
+                                // A step assigns `message` once, as a PlusCal label does.
+                                state.message.set(state.message.removing(envelope).inserting(
+                                    Message.first(Exchange.expression(type: MessageKind.reply, src: pid, dst: msg.src, color: color))))
                             }
                         }
                         Goto(Action.Label.queryLoop)
