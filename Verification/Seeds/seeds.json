@@ -330,5 +330,15 @@
     "expect_layer": "tests",
     "expect_test": "DependencyOrderModelTests",
     "why": "The run step of the committed machine the lowerer runs does not close the cycle it reports: a cyclic initialization is reported as `first -> second` instead of `first -> second -> first`. Valid models still compile, so the build passes; the run disagrees with the hand-written witness. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
+  },
+  {
+    "id": "enabled-action-closure-skips-transitive-reads",
+    "construct": "compile-time algorithm run by the compiler: ENABLED dependency closure",
+    "file": "Sources/SwiftTLA/CompiledLowerer.swift",
+    "find": "configuration: .init(successors: dependencies, seeds: dependencies[index]))",
+    "replace": "configuration: .init(successors: dependencies, seeds: []))",
+    "expect_layer": "tests",
+    "expect_test": "EnabledActionDependencyOrderTests",
+    "why": "The lowerer starts the ReachableClosure machine for each action from no seeds instead of the action's own ENABLED reads, so every action's transitive ENABLED reads are empty while the actions keep their order. The macro plugin runs the same lowerer, so a test model whose state query tests an action that tests another (ArgumentDomainShapes) expands to Swift that calls an enabledness helper the emitter no longer writes, and the test build fails (outcome caught-at-build, measured on Linux). EnabledActionDependencyOrderTests compares the closed reads of a compiled three-action chain with the hand-written expectation when the build gets that far."
   }
 ]

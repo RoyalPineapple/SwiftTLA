@@ -1075,36 +1075,35 @@ struct CompiledLowerer {
         _ actions: [CompiledAction],
         operators: CompiledOperators
     ) throws -> (indices: [Int], dependencies: [ActionID: Set<ActionID>]) {
-        let dependencies = actions.map {
-            $0.bindings.reduce(into: $0.body.enabledActionDependencies(operators: operators)) {
+        // Actions are numbered from one in declaration order. The generated machines order the numbers so
+        // that each action comes after the actions its ENABLED tests read, and close each action's reads.
+        let numbers = Dictionary(actions.enumerated().map { ($1.id, $0 + 1) }) { first, _ in first }
+        let dependencies = actions.map { action in
+            action.bindings.reduce(into: action.body.enabledActionDependencies(operators: operators)) {
                 $0.formUnion($1.domain.stateRequirements(operators: operators).enabledActions)
-            }
+            }.compactMap { numbers[$0] }.sorted()
         }
-        var remaining = Array(actions.indices)
-        var resolved: Set<ActionID> = []
-        var ordered: [Int] = []
-        var transitive: [ActionID: Set<ActionID>] = [:]
-        while !remaining.isEmpty {
-            guard let position = remaining.firstIndex(where: { dependencies[$0].isSubset(of: resolved) }) else {
-                let unresolved = Set(remaining.map { actions[$0].id })
-                let names = layout.actions.filter { unresolved.contains($0.id) }.map(\.declaration.name)
-                throw CompilationDiagnostic(
-                    code: .cyclicActionEnabledness,
-                    stage: .lowering,
-                    path: "actions",
-                    expected: "acyclic ENABLED action dependencies",
-                    actual: "unresolved ENABLED dependencies among actions \(names.joined(separator: ", "))",
-                    nextSafeAction: "Break the ENABLED dependency cycle between actions."
-                )
-            }
-            let index = remaining.remove(at: position)
-            transitive[actions[index].id] = dependencies[index].reduce(into: dependencies[index]) {
-                $0.formUnion(transitive[$1] ?? [])
-            }
-            ordered.append(index)
-            resolved.insert(actions[index].id)
+        var order = try DependencyOrder.Machine.makeMachine(configuration: .init(dependencies: dependencies))
+        _ = try order.runToCompletion(maximumSteps: order.configuration.stepBound)
+        guard order.state.cycle.isEmpty else {
+            let unresolved = Set(actions.indices.filter { order.state.rank[$0] == 0 }.map { actions[$0].id })
+            let names = layout.actions.filter { unresolved.contains($0.id) }.map(\.declaration.name)
+            throw CompilationDiagnostic(
+                code: .cyclicActionEnabledness,
+                stage: .lowering,
+                path: "actions",
+                expected: "acyclic ENABLED action dependencies",
+                actual: "unresolved ENABLED dependencies among actions \(names.joined(separator: ", "))",
+                nextSafeAction: "Break the ENABLED dependency cycle between actions."
+            )
         }
-        return (ordered, transitive)
+        let transitive = try Dictionary(actions.indices.map { index in
+            var closure = try ReachableClosure.Machine.makeMachine(
+                configuration: .init(successors: dependencies, seeds: dependencies[index]))
+            _ = try closure.runToCompletion(maximumSteps: closure.configuration.stepBound)
+            return (actions[index].id, Set(actions.indices.filter { closure.state.reached[$0] }.map { actions[$0].id }))
+        }) { first, _ in first }
+        return (order.state.order.map { $0 - 1 }, transitive)
     }
 
     private func orderedInitializations(
