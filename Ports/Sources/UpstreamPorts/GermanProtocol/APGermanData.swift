@@ -1,25 +1,12 @@
 // Two caches exchange grants, invalidations and data. A writeback from the exclusive holder updates memory.
 // https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/GermanProtocol/GermanData.tla
 
+import GermanProtocolTypes
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@PortModel
 package enum APGermanDataModel {
-    package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case n1, n2, noNode, other
-        case ap1 = "n1_OF_NODE", ap2 = "n2_OF_NODE"
-        case apNoNode = "noNode_OF_NODE", apOther = "other_OF_NODE"
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .n1 }
-        package var tlaValue: TLAValue {
-            switch self {
-            case .n1, .n2, .noNode, .other: .constant(rawValue)
-            case .ap1, .ap2, .apNoNode, .apOther: .string(rawValue)
-            }
-        }
-    }
-
     package enum Payload: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case d1, d2, noData
         case ap1 = "d1_OF_DATA", ap2 = "d2_OF_DATA", apNoData = "noData_OF_DATA"
@@ -31,15 +18,6 @@ package enum APGermanDataModel {
             case .ap1, .ap2, .apNoData: .string(rawValue)
             }
         }
-    }
-
-    package enum CacheState: String, CaseIterable, FormalCollectionElement {
-        case invalid = "I", shared = "S", exclusive = "E"
-    }
-
-    package enum Command: String, CaseIterable, FormalCollectionElement {
-        case empty = "Empty", requestShared = "ReqS", requestExclusive = "ReqE"
-        case grantShared = "GntS", grantExclusive = "GntE", invalidate = "Inv", acknowledge = "InvAck"
     }
 
     package struct Line: Sendable, Hashable, FormalCollectionElement {
@@ -221,20 +199,20 @@ package enum APGermanDataModel {
                 }
             }
             let abstract = Instance(of: APGermanControlModel.Machine.self) {
-                Bind(\.nodes, projecting: nodes)
-                Bind(\.noNode, projecting: noNode)
-                Bind(\.other, projecting: Node.other)
+                Bind(\.nodes, to: nodes)
+                Bind(\.noNode, to: noNode)
+                Bind(\.other, to: Node.other)
             }
             Refinement("Refinement", instance: abstract, behavior: .initialAndNext) {
                 Map(\.cache, projecting: Dictionary<Node, CacheState>.mapping(over: nodes) { node in state.cache[node].state })
                 Map(\.requestChannel, projecting: Dictionary<Node, Command>.mapping(over: nodes) { node in state.requestChannel[node].cmd })
                 Map(\.responseChannel, projecting: Dictionary<Node, Command>.mapping(over: nodes) { node in state.responseChannel[node].cmd })
                 Map(\.acknowledgementChannel, projecting: Dictionary<Node, Command>.mapping(over: nodes) { node in state.acknowledgementChannel[node].cmd })
-                Map(\.awaitingInvalidation, projecting: state.awaitingInvalidation)
-                Map(\.sharers, projecting: state.sharers)
+                Map(\.awaitingInvalidation, from: state.awaitingInvalidation)
+                Map(\.sharers, from: state.sharers)
                 Map(\.exclusiveGranted, from: state.exclusiveGranted)
-                Map(\.currentCommand, projecting: state.currentCommand)
-                Map(\.requester, projecting: state.requester)
+                Map(\.currentCommand, from: state.currentCommand)
+                Map(\.requester, from: state.requester)
             }
             let symmetry = Symmetry(independently: nodes, data)
             symmetry

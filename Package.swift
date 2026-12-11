@@ -109,14 +109,17 @@ if hasPorts {
     package.targets += [
         .target(name: "UpstreamFormalModules", dependencies: ["SwiftTLA"],
             path: "Ports/Sources/UpstreamPorts/KeyValueStore/Modules", swiftSettings: settings),
+        // The German protocol's shared types (@TLAShared), linked by UpstreamModelPlugin.
+        .target(name: "GermanProtocolTypes", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
+            path: "Ports/Sources/GermanProtocolTypes", swiftSettings: settings),
         .macro(name: "UpstreamModelPlugin", dependencies: [
-            "SwiftTLA", "SwiftTLAModelExpansion", "UpstreamFormalModules",
+            "SwiftTLA", "SwiftTLAModelExpansion", "UpstreamFormalModules", "GermanProtocolTypes",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], path: "Ports/Plugins/UpstreamModelPlugin", swiftSettings: settings),
-        .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "UpstreamFormalModules", "UpstreamModelPlugin"],
+        .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "UpstreamFormalModules", "GermanProtocolTypes", "UpstreamModelPlugin"],
             path: "Ports/Sources/UpstreamPorts", exclude: ["KeyValueStore/Modules", "AGENTS.md"], swiftSettings: settings),
-        .target(name: "PortRegistry", dependencies: ["SwiftTLA", "UpstreamPorts", "UpstreamFormalModules", "UpstreamParity"],
+        .target(name: "PortRegistry", dependencies: ["SwiftTLA", "UpstreamPorts", "UpstreamFormalModules", "GermanProtocolTypes", "UpstreamParity"],
             path: "Ports/Sources/PortRegistry", swiftSettings: settings),
         .executableTarget(name: "tlc-validate", dependencies: ["PortRegistry", "SwiftTLAPortChecker"],
             path: "Ports/Sources/TLCValidate"),
