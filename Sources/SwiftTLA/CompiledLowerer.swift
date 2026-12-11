@@ -805,6 +805,8 @@ struct CompiledLowerer {
                   case .eventually(let expression) = temporal.expr
             else { return false }
             if algorithm.processes.isEmpty {
+                // Each multi-line case runs in its own closure, so a debug build gives its locals their own frame;
+                // one frame holding every case's locals took 163 KB of the caller's stack.
                 switch expression {
                 case .equal(.programCounter, .controlLocation(let location)),
                      .equal(.controlLocation(let location), .programCounter):
@@ -1333,12 +1335,17 @@ struct CompiledLowerer {
                 case .stringSet:
                     lowered.append(.init(expression: .init(operation: .stringSet, children: []), operatorReferences: []))
                 case .integerSet:
+                    try { () throws in
                     requiredStandardModules.insert(.integers)
                     lowered.append(.init(expression: .init(operation: .integerSet, children: []), operatorReferences: []))
+                    }()
                 case .value(let value):
+                    try { () throws in
                     try validateValue(value, at: path)
                     lowered.append(.init(expression: .value(.init(formal: value)), operatorReferences: []))
+                    }()
                 case .currentProcess:
+                    try { () throws in
                     throw CompilationDiagnostic(
                         code: .unknownReference,
                         stage: .binding,
@@ -1347,7 +1354,9 @@ struct CompiledLowerer {
                         actual: "current-process identity outside an algorithm process",
                         nextSafeAction: "Use current-process identity inside an algorithm process."
                     )
+                    }()
                 case .processLocalFamily(let name):
+                    try { () throws in
                     throw CompilationDiagnostic(
                         code: .unknownReference,
                         stage: .binding,
@@ -1356,13 +1365,19 @@ struct CompiledLowerer {
                         actual: "process-local family '\(name)' outside algorithm lowering",
                         nextSafeAction: "Use process-local state inside its declaring algorithm process."
                     )
+                    }()
                 case .programCounter:
+                    try { () throws in
                     guard let variable = layout.programCounterID() else { throw diagnostic(path: path) }
                     lowered.append(.init(expression: .stateVariable(variable), operatorReferences: []))
+                    }()
                 case .procedureStack:
+                    try { () throws in
                     guard let variable = layout.procedureStackID() else { throw diagnostic(path: path) }
                     lowered.append(.init(expression: .stateVariable(variable), operatorReferences: []))
+                    }()
                 case .variable(let name):
+                    try { () throws in
                     let expression = try value(named: name, scope: scope, at: path)
                     let references: Set<OperatorID>
                     if case .operatorReference(let operation) = expression.operation { references = [operation] }
@@ -1371,7 +1386,9 @@ struct CompiledLowerer {
                     if case .boundValue(let binder) = expression.operation { bindings = [binder] }
                     else { bindings = [] }
                     lowered.append(.init(expression: expression, operatorReferences: references, bindingReferences: bindings))
+                    }()
                 case .parameter(let reference):
+                    try { () throws in
                     guard let parameter = layout.parameters.first(where: { $0.reference == reference }) else {
                         throw CompilationDiagnostic(
                             code: .unknownReference, stage: .binding, path: path,
@@ -1381,7 +1398,9 @@ struct CompiledLowerer {
                     }
                     lowered.append(.init(expression: .boundValue(parameter.binder), operatorReferences: [],
                         bindingReferences: [parameter.binder]))
+                    }()
                 case .checkingRegister(let reference), .setCheckingRegister(let reference, _):
+                    try { () throws in
                     guard let register = layout.checkingRegisters.first(where: { $0.reference == reference }) else {
                         throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: path,
                             expected: "a checking register owned by this model",
@@ -1395,13 +1414,19 @@ struct CompiledLowerer {
                     } else {
                         lowered.append(.init(expression: .init(operation: .checkingRegister(register.id), children: []), operatorReferences: []))
                     }
+                    }()
                 case .checkingLevel:
+                    try { () throws in
                     requiredStandardModules.insert(.tlc)
                     lowered.append(.init(expression: .init(operation: .checkingLevel, children: []), operatorReferences: []))
+                    }()
                 case .checkingDiameter:
+                    try { () throws in
                     requiredStandardModules.insert(.tlc)
                     lowered.append(.init(expression: .init(operation: .checkingDiameter, children: []), operatorReferences: []))
+                    }()
                 case .controlLocation(let reference):
+                    try { () throws in
                     let matches = layout.controlLocations.filter { location in
                         location.sourceName == reference.sourceName
                             && (reference.owner.map { $0 == location.owner } ?? true)
@@ -1417,14 +1442,18 @@ struct CompiledLowerer {
                         )
                     }
                     lowered.append(.init(expression: .controlLocation(location), operatorReferences: []))
+                    }()
                 case .enabledAction(let name, let argument):
+                    try { () throws in
                     let id = try action(named: name, at: path)
                     if let argument {
                         scheduleUnary(argument, at: path, scope: scope, operation: .enabledAction(id), on: &tasks)
                     } else {
                         lowered.append(.init(expression: .enabledAction(id), operatorReferences: []))
                     }
+                    }()
                 case .assertView(let value, let shape):
+                    try { () throws in
                     guard shape.isSupported else {
                         throw CompilationDiagnostic(
                             code: .unsupportedGeneratedValueShape, stage: .validation, path: path,
@@ -1436,8 +1465,10 @@ struct CompiledLowerer {
                     requiredStandardModules.formUnion(shape.requiredStandardModules)
                     schedule([(value, path)], at: path, scope: scope,
                              build: { .assertView($0[0].expression, shape) }, on: &tasks)
+                    }()
                 case .negate(let value): scheduleUnary(value, at: path, scope: scope, operation: .negate, on: &tasks)
                 case .stutteringStep(let value, let predicate):
+                    try { () throws in
                     guard scope.allowsNextState else {
                         throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,
                             path: path, expected: "a stuttering step inside an always transition predicate",
@@ -1449,7 +1480,9 @@ struct CompiledLowerer {
                     schedule([(value, "\(path).value"), (predicate, "\(path).predicate")],
                         at: path, scope: scope, childScopes: [valueScope, scope],
                         build: { .init(operation: .stutteringStep, children: $0.map(\.expression)) }, on: &tasks)
+                    }()
                 case .nextState(let value):
+                    try { () throws in
                     guard scope.allowsNextState else {
                         throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,
                             path: path, expected: "one successor-state read inside an always transition predicate",
@@ -1459,6 +1492,7 @@ struct CompiledLowerer {
                     var successorScope = scope
                     successorScope.allowsNextState = false
                     scheduleUnary(value, at: path, scope: successorScope, operation: .nextState, on: &tasks)
+                    }()
                 case .not, .and, .or, .ifThenElse:
                     scheduleBooleanBranch(expression, at: path, scope: scope, on: &tasks)
                 case .printReturning(let value, let result): scheduleBinary(value, result, at: path, scope: scope, operation: .printReturning, on: &tasks)
@@ -1486,6 +1520,7 @@ struct CompiledLowerer {
                 case .greaterThan(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .greaterThan, on: &tasks)
                 case .greaterOrEqual(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .greaterOrEqual, on: &tasks)
                 case .in(let lhs, let rhs):
+                    try { () throws in
                     schedule([(lhs, "\(path).left"), (rhs, "\(path).right")], at: path, scope: scope,
                         build: { operands in
                             let lowered = operands.map(\.expression)
@@ -1496,6 +1531,7 @@ struct CompiledLowerer {
                             }
                             return result
                         }, on: &tasks)
+                    }()
                 case .subset(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .subset, on: &tasks)
                 case .union(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .union, on: &tasks)
                 case .intersection(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .intersection, on: &tasks)
@@ -1504,10 +1540,13 @@ struct CompiledLowerer {
                 case .tupleAppend, .tupleConcatenate, .tupleRemoving, .tuplePrefix:
                     scheduleSequenceBinary(expression, at: path, scope: scope, on: &tasks)
                 case .sequenceSelect(let sequence, let name, let predicate):
+                    try { () throws in
                     let nested = try bind([name], at: "\(path).binder", scope: scope)
                     scheduleBinding(sequence, predicate, binder: try bound(name, in: nested, at: path), at: path, scope: scope, bodyScope: nested, build: CompiledExpression.sequenceSelect, on: &tasks)
+                    }()
                 case .functionApply(.variable(let name), let argument)
                     where scope.values[name] == nil && scope.operators.keys.contains(name):
+                    try { () throws in
                     let operation = try operatorID(named: name, arity: 1, scope: scope, at: path)
                     let isBounded = boundedLocalOperators.contains(operation)
                     schedule(
@@ -1522,6 +1561,7 @@ struct CompiledLowerer {
                         },
                         on: &tasks
                     )
+                    }()
                 case .functionApply(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .functionApply, on: &tasks)
                 case .functionSet(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .functionSet, on: &tasks)
                 case .randomSubset(let count, let domain): scheduleBinary(count, domain, at: path, scope: scope, operation: .randomSubset, on: &tasks)
@@ -1536,6 +1576,7 @@ struct CompiledLowerer {
                 case .tupleAccess(let value, let index):
                     schedule([(value, path)], at: path, scope: scope, build: { .tupleAccess($0[0].expression, index) }, on: &tasks)
                 case .recordLiteral(let record):
+                    try { () throws in
                     var seen: Set<String> = []
                     let fields = try record.fields.enumerated().map { index, item in
                         let fieldPath = "\(path).fields[\(index)]"
@@ -1560,18 +1601,26 @@ struct CompiledLowerer {
                             .init(name: field.name, value: value.expression)
                         }, type: record.nativeType ?? .unknown)
                     }, on: &tasks)
+                    }()
                 case .recordAccess(let value, let name):
+                    try { () throws in
                     let name = try fieldName(name, at: "\(path).field")
                     schedule([(value, "\(path).value")], at: path, scope: scope, build: { .recordAccess($0[0].expression, name) }, on: &tasks)
+                    }()
                 case .except(let function, let key, let value):
                     schedule([(function, "\(path).function"), (key, "\(path).key"), (value, "\(path).value")], at: path, scope: scope, build: { .except($0[0].expression, $0[1].expression, $0[2].expression) }, on: &tasks)
                 case .tupleReplacing(let sequence, let index, let value):
+                    try { () throws in
                     schedule([(sequence, "\(path).sequence"), (index, "\(path).index"), (value, "\(path).value")], at: path, scope: scope,
                         build: { .init(operation: .tupleReplacing, children: $0.map(\.expression)) }, on: &tasks)
+                    }()
                 case .tupleSwapping(let sequence, let first, let second):
+                    try { () throws in
                     schedule([(sequence, "\(path).sequence"), (first, "\(path).first"), (second, "\(path).second")], at: path, scope: scope,
                         build: { .init(operation: .tupleSwapping, children: $0.map(\.expression)) }, on: &tasks)
+                    }()
                 case .caseExpr(let branches, let otherwise):
+                    try { () throws in
                     guard branches.isEmpty == false, branches.count.isMultiple(of: 2) else {
                         throw CompilationDiagnostic(
                             code: .invalidFormalDeclaration,
@@ -1596,7 +1645,9 @@ struct CompiledLowerer {
                             otherwise: values.count == branches.count ? nil : values.last?.expression
                         )
                     }, on: &tasks)
+                    }()
                 case .setFilter(let domain, let name, let body):
+                    try { () throws in
                     let nested = try bind([name], at: "\(path).binder", scope: scope)
                     scheduleBinding(
                         domain,
@@ -1608,7 +1659,9 @@ struct CompiledLowerer {
                         build: CompiledExpression.setFilter,
                         on: &tasks
                     )
+                    }()
                 case .setMap(let body, let name, let domain):
+                    try { () throws in
                     let nested = try bind([name], at: "\(path).binder", scope: scope)
                     let binder = try bound(name, in: nested, at: "\(path).binder")
                     schedule(
@@ -1619,16 +1672,24 @@ struct CompiledLowerer {
                         build: { .setMap($0[0].expression, binder, $0[1].expression) },
                         on: &tasks
                     )
+                    }()
                 case .functionLiteral(let domain, let name, let body):
+                    try { () throws in
                     let nested = try bind([name], at: "\(path).binder", scope: scope)
                     scheduleBinding(domain, body, binder: try bound(name, in: nested, at: path), at: path, scope: scope, bodyScope: nested, build: CompiledExpression.functionLiteral, on: &tasks)
+                    }()
                 case .forAll(let domain, let name, let body):
+                    try { () throws in
                     let nested = try bind([name], at: "\(path).binder", scope: scope)
                     scheduleBinding(domain, body, binder: try bound(name, in: nested, at: path), at: path, scope: scope, bodyScope: nested, build: CompiledExpression.forAll, on: &tasks)
+                    }()
                 case .exists(let domain, let name, let body):
+                    try { () throws in
                     let nested = try bind([name], at: "\(path).binder", scope: scope)
                     scheduleBinding(domain, body, binder: try bound(name, in: nested, at: path), at: path, scope: scope, bodyScope: nested, build: CompiledExpression.exists, on: &tasks)
+                    }()
                 case .choose(let domain, let name, let body, let preferredType):
+                    try { () throws in
                     let nested = try bind([name], at: "\(path).binder", scope: scope)
                     let resultType: CompiledValueType = switch preferredType?.shape {
                     case .integer: .int
@@ -1638,7 +1699,9 @@ struct CompiledLowerer {
                     }
                     scheduleBinding(domain, body, binder: try bound(name, in: nested, at: path), at: path, scope: scope, bodyScope: nested,
                         build: { .choose($0, $1, $2, preferredType: resultType) }, on: &tasks)
+                    }()
                 case .foldFunction(let lambda, let initial, let sequence):
+                    try { () throws in
                     if let issue = lambda.sourceIssue {
                         throw issue.compilationDiagnostic(stage: .binding, path: "\(path).operator")
                     }
@@ -1648,7 +1711,9 @@ struct CompiledLowerer {
                     schedule([(lambda.body, "\(path).body"), (initial, "\(path).initial"), (sequence, "\(path).sequence")], at: path, scope: scope, childScopes: [nested, scope, scope], build: {
                         .foldFunction(parameters: parameters, body: $0[0].expression, initial: $0[1].expression, sequence: $0[2].expression)
                     }, on: &tasks)
+                    }()
                 case .operatorApplication(let operation, let arguments):
+                    try { () throws in
                     guard operation.arity == arguments.count else {
                         throw invalidOperatorApplication(
                             at: path,
@@ -1722,7 +1787,9 @@ struct CompiledLowerer {
                             tasks.append(.expression(child.0, path: child.1, scope: formal.scopes[index]))
                         }
                     }
+                    }()
                 case .recursiveCall(let name, let arguments):
+                    try { () throws in
                     let id = try operatorID(named: name, arity: arguments.count, scope: scope, at: path)
                     let isBounded = boundedLocalOperators.contains(id)
                     schedule(
@@ -1738,11 +1805,15 @@ struct CompiledLowerer {
                         },
                         on: &tasks
                     )
+                    }()
                 case .letValue(let name, let value, let body):
+                    try { () throws in
                     let nested = try bind([name], at: "\(path).binder", scope: scope)
                     let binder = try bound(name, in: nested, at: path)
                     schedule([(value, "\(path).value"), (body, "\(path).body")], at: path, scope: scope, childScopes: [scope, nested], build: { .letValue(binder, $0[0].expression, $0[1].expression) }, on: &tasks)
+                    }()
                 case .letIn(let operators, let body):
+                    try { () throws in
                     try requireDistinct(operators.map(\.name), at: "\(path).operators")
                     var nested = scope
                     var declarations: [(LocalOperator, OperatorID)] = []
@@ -1855,6 +1926,7 @@ struct CompiledLowerer {
                             scope: childScopes[index]
                         ))
                     }
+                    }()
                 }
             case .build(let childCount, let path, let build):
                 guard lowered.count >= childCount else { throw Self.invalidTraversal(at: path) }

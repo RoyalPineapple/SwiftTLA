@@ -1812,6 +1812,24 @@ package final class ParserSession {
         let expectedType = expectedType ?? expectedEnumType.flatMap { try? sourceTypeResolver.resolve($0) }
         let expectedEnumType = expectedType?.enumerationType ?? expectedEnumType
         if let observation = effectObservation(expression, scope: scope) { return observation }
+        if let decided = decodeTypedFacadeValueSection1(expression, scope: scope, expectedEnumType: expectedEnumType,
+            expectedType: expectedType, requiresFormalResult: requiresFormalResult) { return decided }
+        if let decided = decodeTypedFacadeValueSection2(expression, scope: scope, expectedEnumType: expectedEnumType,
+            expectedType: expectedType, requiresFormalResult: requiresFormalResult) { return decided }
+        if let decided = decodeTypedFacadeValueSection3(expression, scope: scope, expectedEnumType: expectedEnumType,
+            expectedType: expectedType, requiresFormalResult: requiresFormalResult) { return decided }
+        if let decided = decodeTypedFacadeValueSection4(expression, scope: scope, expectedEnumType: expectedEnumType,
+            expectedType: expectedType, requiresFormalResult: requiresFormalResult) { return decided }
+        return decodeTypedFacadeValueSection5(expression, scope: scope, expectedEnumType: expectedEnumType,
+            expectedType: expectedType, requiresFormalResult: requiresFormalResult)
+    }
+
+    /// Section 1 of `decodeTypedFacadeValue`: nil tries the next section; a value, possibly `.some(nil)`, decides.
+    /// Each section's locals live in its own frame, so the frames the decoder's recursion stacks stay small.
+    private func decodeTypedFacadeValueSection1(
+        _ expression: ExprSyntax, scope: TypedFacadeScope, expectedEnumType: String?,
+        expectedType: CompiledValueType?, requiresFormalResult: Bool
+    ) -> StateExpr?? {
         if let optional = expectedEnumType, optional.hasSuffix("?") {
             if expression.is(NilLiteralExprSyntax.self) { return .value(.string("none")) }
             let wrapped = String(optional.dropLast())
@@ -1834,6 +1852,15 @@ package final class ParserSession {
         if let integer = decodeSwiftIntegerBound(expression, scope: scope) {
             return .value(.int(integer))
         }
+        return .none
+    }
+
+    /// Section 2 of `decodeTypedFacadeValue`: nil tries the next section; a value, possibly `.some(nil)`, decides.
+    /// Each section's locals live in its own frame, so the frames the decoder's recursion stacks stay small.
+    private func decodeTypedFacadeValueSection2(
+        _ expression: ExprSyntax, scope: TypedFacadeScope, expectedEnumType: String?,
+        expectedType: CompiledValueType?, requiresFormalResult: Bool
+    ) -> StateExpr?? {
         if case .oneOf(let first, let second) = expectedType,
            let call = expression.as(FunctionCallExprSyntax.self),
            let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.base == nil,
@@ -1853,7 +1880,7 @@ package final class ParserSession {
                 decodeTypedFacadeValue($0.expression, scope: scope,
                     expectedEnumType: expectedEnumType, expectedType: expectedType?.selectedElement)
             }
-            guard elements.count == array.elements.count else { return nil }
+            guard elements.count == array.elements.count else { return .some(nil) }
             if case .set = expectedType {
                 var seen: Set<StateExpr> = []
                 return .setLiteral(elements.filter { seen.insert($0).inserted })
@@ -1864,15 +1891,24 @@ package final class ParserSession {
             }
             return literals.count == elements.count ? .value(.tuple(literals)) : .tupleLiteral(elements)
         }
+        return .none
+    }
+
+    /// Section 3 of `decodeTypedFacadeValue`: nil tries the next section; a value, possibly `.some(nil)`, decides.
+    /// Each section's locals live in its own frame, so the frames the decoder's recursion stacks stay small.
+    private func decodeTypedFacadeValueSection3(
+        _ expression: ExprSyntax, scope: TypedFacadeScope, expectedEnumType: String?,
+        expectedType: CompiledValueType?, requiresFormalResult: Bool
+    ) -> StateExpr?? {
         if let dictionary = expression.as(DictionaryExprSyntax.self) {
             return decodeDictionaryLiteral(dictionary, scope: scope, expectedType: expectedType)
         }
         if let call = expression.as(FunctionCallExprSyntax.self),
            typedFacadeType(call.calledExpression)?.name == "Dictionary" {
-            guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
+            guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return .some(nil) }
             if call.arguments.isEmpty { return .value(.function([:])) }
             guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
-                  let dictionary = argument.expression.as(DictionaryExprSyntax.self) else { return nil }
+                  let dictionary = argument.expression.as(DictionaryExprSyntax.self) else { return .some(nil) }
             return decodeDictionaryLiteral(dictionary, scope: scope,
                 expectedType: typedFacadeValueType(expression, scope: scope))
         }
@@ -1880,24 +1916,24 @@ package final class ParserSession {
             return decodeNominalRecord(call, scope: scope)
         }
         if let call = expression.as(FunctionCallExprSyntax.self), isCollectionConstructor(call, named: "Array") {
-            guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
+            guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return .some(nil) }
             if call.arguments.isEmpty { return .tupleLiteral([]) }
             guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
-                  argument.expression.is(ArrayExprSyntax.self) else { return nil }
+                  argument.expression.is(ArrayExprSyntax.self) else { return .some(nil) }
             let element = typedFacadeValueType(expression, scope: scope)?.selectedElement
             return decodeTypedFacadeValue(argument.expression, scope: scope,
                 expectedType: element.map(CompiledValueType.array))
         }
         if let call = expression.as(FunctionCallExprSyntax.self), isCollectionConstructor(call, named: "Set") {
-            guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
+            guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return .some(nil) }
             if call.arguments.isEmpty { return .setLiteral([]) }
             guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
-                  let array = argument.expression.as(ArrayExprSyntax.self) else { return nil }
+                  let array = argument.expression.as(ArrayExprSyntax.self) else { return .some(nil) }
             let elementType = typedFacadeValueType(expression, scope: scope)?.selectedElement
             let elements = array.elements.compactMap {
                 decodeTypedFacadeValue($0.expression, scope: scope, expectedType: elementType)
             }
-            guard elements.count == array.elements.count else { return nil }
+            guard elements.count == array.elements.count else { return .some(nil) }
             var seen: Set<StateExpr> = []
             return .setLiteral(elements.filter { seen.insert($0).inserted })
         }
@@ -1913,6 +1949,15 @@ package final class ParserSession {
            let domain = decodeTypedFacadeValue(domainSyntax, scope: scope) {
             return .setSum(function, domain)
         }
+        return .none
+    }
+
+    /// Section 4 of `decodeTypedFacadeValue`: nil tries the next section; a value, possibly `.some(nil)`, decides.
+    /// Each section's locals live in its own frame, so the frames the decoder's recursion stacks stay small.
+    private func decodeTypedFacadeValueSection4(
+        _ expression: ExprSyntax, scope: TypedFacadeScope, expectedEnumType: String?,
+        expectedType: CompiledValueType?, requiresFormalResult: Bool
+    ) -> StateExpr?? {
         let formalMember = expression.as(MemberAccessExprSyntax.self)
             ?? expression.as(FunctionCallExprSyntax.self)?.calledExpression.as(MemberAccessExprSyntax.self)
         if terminalTypeName(in: formalMember?.base) == "StateExpr" {
@@ -1944,10 +1989,18 @@ package final class ParserSession {
             if let state = sourceScope.value(for: reference) { return state }
             // Formal expressions may defer names to binding. Algorithm syntax
             // must resolve Swift values in the visible lexical scope.
-            guard allowsUnboundValueNames, scope.recursiveOperator(for: reference) == nil else { return nil }
+            guard allowsUnboundValueNames, scope.recursiveOperator(for: reference) == nil else { return .some(nil) }
             return .variable(name)
         }
 
+        return .none
+    }
+
+    /// The last section of `decodeTypedFacadeValue`: it always decides.
+    private func decodeTypedFacadeValueSection5(
+        _ expression: ExprSyntax, scope: TypedFacadeScope, expectedEnumType: String?,
+        expectedType: CompiledValueType?, requiresFormalResult: Bool
+    ) -> StateExpr? {
         if let literal = expression.as(BooleanLiteralExprSyntax.self) {
             return .value(.bool(literal.literal.text == "true"))
         }
