@@ -155,8 +155,10 @@ extension NativeSwiftEmitter {
             return (arguments.joined(separator: ", "), throwing)
         }
         switch type {
-        case .int, .bool, .string:
+        case .int, .bool:
             return (value, false)
+        case .string:
+            return ("SwiftTLA._refinementString(\(value))", true)
         case .named(let name):
             guard let cases = program.enums.cases[name] else { throw unsupported("refinement mapping of \(name)") }
             // An optional's `none` has no case in an abstract enum without one: the mapping fails at that value.

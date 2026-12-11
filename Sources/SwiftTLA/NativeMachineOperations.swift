@@ -18,6 +18,19 @@ public func _refinementFunction<Source: Sequence, SourceKey, SourceValue, Target
     return result
 }
 
+/// A concrete formal string mapped into the abstract model: the same formal string, the author's `String`, or the
+/// abstract enum case whose raw value is that string. Swift picks the overload from the field it is passed to.
+@inlinable
+public func _refinementString(_ value: _NativeString) throws -> _NativeString { value }
+
+@inlinable
+public func _refinementString(_ value: _NativeString) throws -> String { try _NativeMachineOperations.authoredString(value) }
+
+@inlinable
+public func _refinementString<Target: RawRepresentable>(_ value: _NativeString) throws -> Target where Target.RawValue == String {
+    try _NativeMachineOperations.refinementRawValue(value.formalString)
+}
+
 /// A failed value operation while executing a generated Swift machine.
 public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStringConvertible {
     public enum IntegerOperation: String, Equatable, Sendable {
