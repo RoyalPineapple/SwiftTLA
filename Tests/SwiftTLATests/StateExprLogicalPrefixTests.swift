@@ -23,8 +23,7 @@ import SwiftTLAMacros
 
     @Test("minimum integer negation remains structural")
     func minimumIntegerNegationRemainsStructural() throws {
-        let parser = ParserSession()
-        parser.constants = [Constant("Minimum", Int.min)]
+        let parser = ParserSession(constants: [Constant("Minimum", Int.min)])
         #expect(
             parser.decodeStateExpr(try parseSpecTestExpression("-Minimum"))
                 == StateExpr.negate(.value(.int(.min)))
