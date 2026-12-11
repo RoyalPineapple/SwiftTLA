@@ -1,0 +1,84 @@
+import SwiftParser
+import SwiftSyntax
+import SwiftTLA
+import SwiftTLANativeCompiler
+import Testing
+
+/// The generated initial-state code nests the same however many variables a model has.
+///
+/// `swifttla-generate` parses every expansion again with SwiftParser's default nesting limit,
+/// 20 levels in a debug build. Past it the tool used to crawl for minutes on one model.
+struct GeneratedInitialStateNestingTests {
+    typealias Model = ManyVariableInitialStateModel
+
+    @Test("Initial-state code of a sixteen-variable model stays within a fixed nesting depth",
+          .timeLimit(.minutes(1)))
+    func initialStateNestingIsBounded() throws {
+        let members = try compiledFixture(Model.self, in: "GeneratedInitialStateNestingFixtures.swift").nativeMembers()
+        let initialStates = try #require(members.lazy.compactMap {
+            InitialStatesFinder.find(in: $0)
+        }.first)
+        // `func _initialStates(...) throws -> Outcomes<Snapshot> {` is two levels; the branch
+        // closure, a local branch function, its `for` loop and the visit call inside it, and the
+        // widest binding projection, `{ [...] in f([g(_, value: h(x))]) }`, add the rest.
+        #expect(Self.maximumNesting(initialStates) <= 9)
+        // What the tool parses again: each member as its own text, with the default limit.
+        for member in members {
+            #expect(!Parser.parse(source: member.description).hasMaximumNestingLevelOverflow)
+        }
+    }
+
+    @Test("Initial states of a sixteen-variable model come in candidate order")
+    func initialStatesKeepCandidateOrder() throws {
+        let starts = try Model.Machine.initialMachines().map { [$0.state.c0, $0.state.c1, $0.state.c2] }
+        #expect(starts == [[0, 0, 0], [0, 0, 1], [0, 1, 0], [0, 1, 1], [1, 0, 1], [1, 1, 1]])
+        #expect(try Model.Machine.initialMachines().allSatisfy { $0.state.v12 == 0 && $0.state.v5 == 0 })
+    }
+
+    @Test("A selected start of a sixteen-variable model is checked against every initializer")
+    func selectedStartIsChecked() throws {
+        let start = Model.State(c0: 1, c1: 0, c2: 1)
+        #expect(try Model.Machine.makeMachine(start).state == start)
+        for invalid in [
+            Model.State(c0: 1, c1: 0, c2: 0),
+            Model.State(c0: 0, c1: 2, c2: 0),
+            Model.State(c0: 0, v5: 1, c1: 0, c2: 0),
+            Model.State(c0: 0, c1: 0, c2: 0, v12: 1)
+        ] {
+            #expect(throws: GeneratedMachineError.invalidInitialState) { try Model.Machine.makeMachine(invalid) }
+        }
+    }
+
+    /// The deepest run of open `(`, `{`, `[` and `<`, counted the way SwiftParser counts nesting.
+    static func maximumNesting(_ node: some SyntaxProtocol) -> Int {
+        var depth = 0
+        var deepest = 0
+        for token in node.tokens(viewMode: .sourceAccurate) {
+            switch token.tokenKind {
+            case .leftParen, .leftBrace, .leftSquare, .leftAngle:
+                depth += 1
+                deepest = max(deepest, depth)
+            case .rightParen, .rightBrace, .rightSquare, .rightAngle:
+                depth -= 1
+            default:
+                break
+            }
+        }
+        return deepest
+    }
+}
+
+private final class InitialStatesFinder: SyntaxVisitor {
+    private var found: FunctionDeclSyntax?
+
+    static func find(in node: some SyntaxProtocol) -> FunctionDeclSyntax? {
+        let finder = InitialStatesFinder(viewMode: .sourceAccurate)
+        finder.walk(node)
+        return finder.found
+    }
+
+    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        if found == nil, node.name.text == "_initialStates" { found = node }
+        return .skipChildren
+    }
+}
