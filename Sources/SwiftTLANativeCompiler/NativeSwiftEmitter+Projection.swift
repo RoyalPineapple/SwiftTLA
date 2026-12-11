@@ -66,6 +66,7 @@ extension NativeSwiftEmitter {
             "try { () throws -> SwiftTLA.TLAValue in\nswitch \(value) {\n\(cases.joined(separator: "\n"))\n} }()"
         }
         switch type {
+        case .parameter: throw unsupported("a generic model is not emitted yet")
         case .int: return "SwiftTLA._nativeFormalInt(\(value))"
         case .bool: return "SwiftTLA.TLAValue.bool(\(value))"
         case .string: return "SwiftTLA._nativeFormalString(\(value).formalString)"
@@ -122,6 +123,7 @@ extension NativeSwiftEmitter {
             "try { () throws -> \(resultType) in \(body) }()"
         }
         switch type {
+        case .parameter: throw unsupported("a generic model is not emitted yet")
         case .int:
             return decode("guard case .integer(let result) = \(value) else { \(invalid) }; return result")
         case .bool:
@@ -268,6 +270,7 @@ extension NativeSwiftEmitter {
             }
         }
         switch type {
+        case .parameter: throw unsupported("a generic model is not emitted yet")
         case .int: return .integers
         case .string: return .strings { "\($0).formalString" }
         case .controlLocation:
@@ -304,6 +307,7 @@ extension NativeSwiftEmitter {
     func formalVisit(_ type: CompiledValueType) throws -> String {
         try sharedFormalVisit(type) {
             switch type {
+            case .parameter: throw unsupported("a generic model is not emitted yet")
             case .int: return "try out.integer(value)"
             case .bool: return "try out.boolean(value)"
             case .string: return "try out.string(value.formalString)"

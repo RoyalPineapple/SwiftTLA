@@ -72,6 +72,8 @@ struct CompiledLowerer {
     private(set) var operators = CompiledOperators()
     private(set) var modelValueNames: Set<String> = []
     private(set) var requiredStandardModules: Set<StandardModule> = []
+    /// The literal each closed initial value folded to, by variable name.
+    private(set) var foldedInitializations: [String: TLAValue] = [:]
 
     init(
         spec: TLASpec,
@@ -201,11 +203,17 @@ struct CompiledLowerer {
         var initializations: [VariableID: CompiledVariableInitialization] = [:]
         for (declaration, variableLayout) in zip(spec.variables, layout.variables) {
             let path = "variables.\(declaration.name)"
-            if case .value(let value) = declaration.initialization {
+            var initialization = declaration.initialization
+            if case .closed(let expression) = initialization {
+                let value = try closedValue(expression, at: "\(path).initialization")
+                foldedInitializations[declaration.name] = value
+                initialization = .value(value)
+            }
+            if case .value(let value) = initialization {
                 try validateValue(value, at: "\(path).initialization")
             }
             let lowered = try lower(
-                declaration.initialization,
+                initialization,
                 at: "\(path).initialization",
                 scope: rootScope
             )
@@ -907,6 +915,8 @@ struct CompiledLowerer {
         let initialization: CompiledAuthoredPlusCalState.Initialization
         switch declaration.initialization {
         case .value(let value): initialization = .expression(.value(.init(formal: value)))
+        case .closed(let expression):
+            initialization = .expression(.value(.init(formal: try closedValue(expression, at: "\(path).initialization"))))
         case .expression(let expression):
             initialization = .expression(try lower(expression, at: "\(path).initialization", scope: scope))
         case .memberOf(let expression):
@@ -2357,6 +2367,23 @@ struct CompiledLowerer {
         }
     }
 
+    /// The value of a closed expression, evaluated with this lowerer's operators. A copy lowers it, so nothing the
+    /// expression binds or defines reaches the specification.
+    func closedValue(_ expression: StateExpr, at path: String) throws -> TLAValue {
+        var scratch = self
+        do {
+            let lowered = try scratch.lower(expression, at: path, scope: rootScope)
+            return try CompiledEvaluator(variableValues: [:], operators: scratch.operators).evaluate(lowered)
+                .rendered(using: layout)
+        } catch let diagnostic as CompilationDiagnostic {
+            throw diagnostic
+        } catch {
+            throw CompilationDiagnostic(code: .invalidClosedValue, stage: .lowering, path: path,
+                expected: "a closed expression with a value", actual: "\(error)",
+                nextSafeAction: "Write a value that does not depend on state or on an unbounded set.")
+        }
+    }
+
     private mutating func lower(
         _ initialization: VariableInitialization,
         at path: String,
@@ -2364,6 +2391,10 @@ struct CompiledLowerer {
     ) throws -> CompiledVariableInitialization {
         switch initialization {
         case .value(let value): return .value(.value(.init(formal: value)))
+        case .closed(let expression):
+            let value = try closedValue(expression, at: path)
+            try validateValue(value, at: path)
+            return .value(.value(.init(formal: value)))
         case .expression(let expression): return .value(try lower(expression, at: path, scope: scope))
         case .memberOf(.value(.set(let values))) where !values.isEmpty
             && values.allSatisfy({ if case .int = $0 { return true }; return false }):

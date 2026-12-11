@@ -68,7 +68,7 @@ struct SequentialLoopControlTests {
             let program = macroCompilation.program
             let module = try program.renderModule()
             let configuration = module.configuration
-            let rendered = try RenderedSpecification(_generatedModule: module.moduleName, source: module.renderedModuleSource,
+            let rendered = try RenderedSpecification(_generatedModule: module.source,
                 compilationIdentity: program.identity.value, declarations: configuration.declarations,
                 _generatedConstants: module.constantValues, checkDeadlock: configuration.checkDeadlock,
                 _generatedIntegerBitWidth: Int.bitWidth, _generatedIntrinsicInvariants: configuration.intrinsicInvariants,

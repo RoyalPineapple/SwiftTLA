@@ -668,7 +668,7 @@ struct ChoiceEvaluationFailureTests {
         }
         var emitter = NativeSwiftEmitter(model: compiled)
         _ = try #require(try emitter.machineMembers().first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_step0"
         })
     }
 

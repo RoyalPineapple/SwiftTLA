@@ -50,7 +50,7 @@ struct ExpressionConditionalFailureProofTests {
         var emitter = NativeSwiftEmitter(model: compiled)
         let members = try emitter.machineMembers()
         _ = try #require(members.first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_step0"
         })
         _ = try #require(members.first {
             $0.as(VariableDeclSyntax.self)?.bindings.first?.pattern

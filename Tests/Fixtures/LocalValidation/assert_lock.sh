@@ -9,7 +9,27 @@ lock_file=""
 unrelated_lock_dir=""
 holder_ready_file="$tmp/holder-ready"
 
+# Print each process in the tree rooted at $1: pid, parent, elapsed time, command.
+process_tree() {
+    ps -axo pid=,ppid=,etime=,command= | awk -v root="$1" '
+        { line[$1] = $0; parent[$1] = $2 }
+        END {
+            tree[root] = 1
+            do {
+                changed = 0
+                for (pid in parent) if ((parent[pid] in tree) && !(pid in tree)) { tree[pid] = 1; changed = 1 }
+            } while (changed)
+            for (pid in tree) if (pid in line) print line[pid]
+        }'
+}
+
+# A failed run must not leave its background wrapper jobs running.
 cleanup() {
+    local job tree_pids=()
+    for job in $(jobs -p); do
+        tree_pids+=($(process_tree "$job" | awk '{ print $1 }'))
+    done
+    [[ ${#tree_pids[@]} -eq 0 ]] || kill -TERM "${tree_pids[@]}" 2>/dev/null || true
     rm -rf -- "$tmp"
 }
 trap cleanup EXIT
@@ -108,16 +128,7 @@ await_started() {
         fi
         if ((SECONDS - started >= 60)); then
             fail "$job did not start its command within 60s; log: $(<"$log"); processes:
-$(ps -axo pid=,ppid=,etime=,command= | awk -v root="$job_pid" '
-    { line[$1] = $0; parent[$1] = $2 }
-    END {
-        tree[root] = 1
-        do {
-            changed = 0
-            for (pid in parent) if ((parent[pid] in tree) && !(pid in tree)) { tree[pid] = 1; changed = 1 }
-        } while (changed)
-        for (pid in tree) if (pid in line) print line[pid]
-    }')"
+$(process_tree "$job_pid")"
         fi
         sleep 0.1
     done

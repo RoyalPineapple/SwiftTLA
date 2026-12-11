@@ -267,4 +267,38 @@ struct GeneratedRefinementBehaviorTests {
             #expect(bundle.root.tla.contains("__SwiftTLAParameter0_ == __SwiftTLAParameter0__!Init"))
         }
     }
+
+    @Test("a linked generated refinement is a definition block the module frame writes before its terminator")
+    func frameWritesLinkedRefinement() throws {
+        let configuration = try FairRefinementTarget.Configuration(N: 1)
+        let concreteField = try #require(ConfiguredCounter.State.fieldIdentities[\ConfiguredCounter.State.value]?.formalName)
+        let compiler = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
+        let source = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
+            .render(configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true))
+        func linking(_ rendered: RenderedSpecification, as name: String) throws -> RenderedSpecification {
+            try rendered.addingGeneratedRefinement(name, instance: "finite", of: FairRefinementTarget.Machine.self,
+                compiler: compiler, configuration: configuration, behavior: .initialAndNext,
+                parameters: [(\FairRefinementTarget.Configuration.N, "1")],
+                state: [(\FairRefinementTarget.State.value, concreteField)])
+        }
+        func claim(_ name: String) -> String { "\(name) == finite!Init /\\ [][finite!Next]_(\(concreteField))" }
+        /// The lines a link adds to `before`: everything between its body and the terminator.
+        func added(to before: TLAModuleBundle, in after: TLAModuleBundle) throws -> [Substring] {
+            let opening = before.tla.dropLast("====\n".count)
+            try #require(before.tla.hasSuffix("\n====\n") && after.tla.hasPrefix(opening) && after.tla.hasSuffix("\n====\n"))
+            return after.tla.dropFirst(opening.count).dropLast("====\n".count).split(separator: "\n", omittingEmptySubsequences: false).dropLast()
+        }
+        let linked = try linking(source, as: "FiniteSafety")
+        let repeated = try linking(linked, as: "FiniteSafetyAgain")
+        let target = try #require(linked.tlaBundle.imports.first { $0.name.hasPrefix("FairRefinementTarget") }?.name)
+        let first = try added(to: source.tlaBundle, in: linked.tlaBundle)
+        #expect(first.count >= 3)
+        #expect(first.first?.hasPrefix("CONSTANTS ") == true)
+        #expect(first.dropFirst().first?.hasPrefix("finite == INSTANCE \(target) WITH ") == true)
+        #expect(first.dropFirst(2).first.map(String.init) == claim("FiniteSafety"))
+        #expect(first.dropFirst(3).allSatisfy { $0.hasPrefix("__SwiftTLAParameter") })
+        let second = try added(to: linked.tlaBundle, in: repeated.tlaBundle)
+        #expect(second.first.map(String.init) == claim("FiniteSafetyAgain"))
+        #expect(second.dropFirst().allSatisfy { $0.hasPrefix("__SwiftTLAParameter") })
+    }
 }

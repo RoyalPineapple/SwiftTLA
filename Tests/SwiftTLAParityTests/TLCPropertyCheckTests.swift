@@ -325,10 +325,7 @@ struct TLCPropertyCheckTests {
     #expect(selected.tla == reference.tla)
     #expect(selected.imports == reference.imports)
     #expect(selected.provenance == reference.provenance)
-    #expect(selected.cfg.hasPrefix(configuration))
-    #expect(selected.cfg.hasSuffix(directive + "\nCHECK_DEADLOCK FALSE\n"))
-    #expect(selected.cfg.components(separatedBy: "CHECK_DEADLOCK").count == 2)
-    #expect(!selected.cfg.contains("SPECIFICATION Spec\n"))
+    #expect(selected.cfg == "CHECK_DEADLOCK FALSE\n" + configuration + directive + "\n")
   }
 
   @Test("property counterexamples retain their cycle boundary and implicit stuttering")
