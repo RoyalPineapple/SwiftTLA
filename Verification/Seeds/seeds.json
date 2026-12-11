@@ -290,5 +290,15 @@
     "expect_layer": "tests",
     "expect_test": "GeneratedInitialStateNestingTests",
     "why": "The rest of the initial-state code after each variable is one block deeper, as it was before the code was made straight-line. The meaning is unchanged, but a model with sixteen variables nests past SwiftParser's debug limit of 20 levels, and swifttla-generate stops on it: before the tool checked, it took minutes and gigabytes."
+  },
+  {
+    "id": "compile-time-order-reversed-in-committed-machine",
+    "construct": "compile-time algorithm run by the compiler: dependency order",
+    "file": "Sources/SwiftTLA/Generated/DependencyOrder.swift",
+    "find": "_buffer2.append(_element2)",
+    "replace": "_buffer2.insert(_element2, at: 0)",
+    "expect_layer": "tests",
+    "expect_test": "DependencyOrderModelTests",
+    "why": "The committed machine the lowerer runs to order variable initializations puts each placed declaration first instead of last, so its order is reversed. Only the step a run takes (the commit) is edited; the checker's successor code is not. The run's order disagrees with the hand-written witness; scripts/generate-engine-machines.sh --check also fails, because the edited text is not what a compiler built with it generates."
   }
 ]

@@ -98,6 +98,32 @@ equivalence evidence. A source file, simplified port, or one passing configurati
 does not establish whole-family coverage. Features required by the corpus are
 implementation work; they do not justify removing families from the target.
 
+## Machines the compiler runs
+
+Some algorithms inside the compiler are SwiftTLA models, and the compiler runs
+the Swift generated from them. Each model is in `Sources/SwiftTLAEngineModels`;
+`scripts/generate-engine-machines.sh` expands it into `Sources/SwiftTLA/Generated`,
+where the runtime and the compiler call it. A pass numbers its inputs, runs the
+machine to completion, and maps the numbers back. Today the lowerer orders
+variable initializations with `DependencyOrder` and finds recursive local
+operators with `ReachableClosure`.
+
+The compiler therefore compiles the models of its own algorithms. The
+committed machines are right for a tree when they are a fixed point: a
+`swifttla-generate` built with them generates them again, byte for byte. CI
+proves that with `scripts/generate-engine-machines.sh --check`. A wrong model
+that reproduces itself is caught by its invariants (model tests and TLC tests)
+and by the plain-Swift witness of each algorithm, which the tests compare with
+the committed machine.
+
+After a change to the emitter or the lowerer, run the script without
+arguments. It regenerates, rebuilds with the new machines and regenerates
+again, until nothing changes. If a regenerated machine does not compile, put
+the committed ones back (`git checkout -- Sources/SwiftTLA/Generated`), fix the
+change, and run it again: the committed machines always build the compiler as
+long as the runtime API they call exists. Change that API in two steps: add the
+new API and regenerate, then remove the old one.
+
 ## Current migration boundary
 
 Generated machines expose their complete typed snapshots and all native
