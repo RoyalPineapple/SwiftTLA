@@ -216,6 +216,7 @@ package final class MacroCompilation: Sendable {
     var authoredStorageRecords: Set<CompiledValueType> { Set(surface.authoredRecordFields.keys) }
     var authoredRecordFields: [CompiledValueType: [String: AuthoredSwiftType]] { surface.authoredRecordFields }
     var sourceSetIdentities: Set<String> { surface.sourceSetIdentities }
+    var sharedTypeNames: Set<String> { surface.sharedTypeNames }
     var constrainedConfigurationFields: Set<String> { surface.constrainedConfigurationFields }
     var authoredConfigurationTypes: [String: AuthoredSwiftType] { surface.authoredConfigurationTypes }
     var preferredStart: [(String, CompiledValue, CompiledValueType)]? { surface.preferredStart }
