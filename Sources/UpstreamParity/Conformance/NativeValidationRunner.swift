@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 import SwiftTLA
 
@@ -40,11 +41,36 @@ package enum NativeValidationRunnerError: Error, Equatable {
     case evaluationFailure(NativeMachineEvaluationError)
 }
 
+/// One plain check: the report and the wall time of the search alone.
+package struct NativeCheckMeasurement: Sendable {
+    package let report: NativeValidationReport
+    /// Rendering, initial states and fairness scopes, before the search starts.
+    package let preparationNanoseconds: UInt64
+    /// The search, measured around the call that explores the machine.
+    package let searchNanoseconds: UInt64
+}
+
 /// One generated-machine pass records either a complete graph or a decisive witness.
 package enum NativeValidationRunner {
-    package static func run<Scenario: ModelValidationScenario>(
-        scenario: Scenario, caseID: String, rendered supplied: RenderedSpecification? = nil, maximumStates: Int, to directory: URL
-    ) throws -> NativeValidationReport {
+    /// Selected checks, initial states and fairness, shared by the evidence run and the plain check.
+    private struct Preparation<Scenario: ModelValidationScenario> {
+        let names: [Scenario.Property: String]
+        let initialOutcomes: InitialEvaluationOutcomes<Scenario.Machine>
+        let initialFailureChecked: Bool
+        let first: Scenario.Machine
+        let invariant: Set<Scenario.Property>
+        let reachability: Set<Scenario.Property>
+        let refinement: Set<Scenario.Property>
+        let safety: Set<Scenario.Property>
+        let decisive: Bool
+        let needsGraph: Bool
+        let fairness: [MachineFairnessCondition<Scenario.Machine.Snapshot, Scenario.Machine.Action>]
+        let fairnessFailure: (any Error)?
+    }
+
+    private static func validatedRendering<Scenario: ModelValidationScenario>(
+        _ scenario: Scenario, rendered supplied: RenderedSpecification?
+    ) throws -> RenderedSpecification {
         let names = scenario.formalPropertyNames
         let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         guard names == Scenario.Machine.formalPropertyNames,
@@ -59,11 +85,13 @@ package enum NativeValidationRunner {
               (scenario.deadlockExpectation != nil) == scenario.checking.checkDeadlock else {
             throw NativeValidationRunnerError.invalidCoverage(scenario.name)
         }
-        if case .simulation(let traces, let maximumDepth) = scenario.checkingMode {
-            return try runSimulation(scenario: scenario, caseID: caseID,
-                maximumStates: maximumStates, traces: traces, maximumDepth: maximumDepth,
-                to: directory)
-        }
+        return rendered
+    }
+
+    private static func prepare<Scenario: ModelValidationScenario>(
+        _ scenario: Scenario, rendered: RenderedSpecification
+    ) throws -> Preparation<Scenario> {
+        let names = scenario.formalPropertyNames
         let initialOutcomes = try scenario.initialOutcomes()
         let initial = initialOutcomes.states
         let initialFailureCheck = try rendered.initialEvaluationFailureBundle()
@@ -100,18 +128,21 @@ package enum NativeValidationRunner {
             do { fairness = try scenario.fairnessConditions(on: first) }
             catch { fairnessFailure = error }
         }
-        var capture = MachineValidationGraphCapture<Scenario.Machine>()
-        let observe: ((MachineValidationEvent<Scenario.Machine>) throws -> Void)? = needsGraph ? { event in
-            try capture.observe(event)
-        } : nil
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-        let batch = try MachineValidationEvidence.write(
-            scenario: scenario, initialMachines: initial, caseID: caseID,
-            maximumStates: maximumStates, stopOnViolation: decisive,
-            stopOnReachability: decisive,
-            checking: .init(properties: safety, checkDeadlock: scenario.checking.checkDeadlock),
-            fairness: fairness,
-            to: directory.appendingPathComponent("machine.bin.gz"), observe: observe)
+        return .init(names: names, initialOutcomes: initialOutcomes,
+            initialFailureChecked: initialFailureCheck != nil, first: first,
+            invariant: invariant, reachability: reachability, refinement: refinement,
+            safety: safety, decisive: decisive, needsGraph: needsGraph,
+            fairness: fairness, fairnessFailure: fairnessFailure)
+    }
+
+    /// Verdicts from a finished search; `capture` holds the graph when a selected check needs one.
+    private static func report<Scenario: ModelValidationScenario>(
+        scenario: Scenario, preparation: Preparation<Scenario>,
+        batch: MachineValidationSummary<Scenario.Property>,
+        capture: MachineValidationGraphCapture<Scenario.Machine>, maximumStates: Int
+    ) throws -> NativeValidationReport {
+        let names = preparation.names
+        let decisive = preparation.decisive
         switch (scenario.checkingMode, batch.completion) {
         case (.exhaustive, .exhausted),
              (.decisiveCounterexample, .decisiveViolation),
@@ -125,24 +156,24 @@ package enum NativeValidationRunner {
         }
         var temporalResults: [Scenario.Property: TemporalAnalysis<Scenario.Machine.Snapshot, Scenario.Machine.Action?>] = [:]
         var refinementFailures: [Scenario.Property: RefinementFailure<Scenario.Machine.Snapshot, Scenario.Machine.Action>] = [:]
-        if needsGraph {
-            if let fairnessFailure { throw fairnessFailure }
+        if preparation.needsGraph {
+            if let fairnessFailure = preparation.fairnessFailure { throw fairnessFailure }
             guard let enabledness = batch.fairnessEnabledness else {
                 throw NativeValidationRunnerError.unavailable("fairness enabledness")
             }
-            var complete = try MachineValidationGraph(machine: first, capture: capture,
-                behavior: scenario.behavior, fairness: fairness, enabledness: enabledness)
+            var complete = try MachineValidationGraph(machine: preparation.first, capture: capture,
+                behavior: scenario.behavior, fairness: preparation.fairness, enabledness: enabledness)
             temporalResults = try complete.temporalResults(checking: scenario.checking.properties)
-            refinementFailures = try first.validationRefinementFailures(
+            refinementFailures = try preparation.first.validationRefinementFailures(
                 in: &complete, checking: scenario.checking.properties)
         }
         var properties: [String: ValidationVerdict] = [:]
         for property in scenario.checking.properties.sorted(by: { names[$0]! < names[$1]! }) {
             let name = names[property]!
             let verdict: ValidationVerdict
-            if invariant.contains(property) {
+            if preparation.invariant.contains(property) {
                 verdict = batch.violatedInvariants.contains(property) ? .violated : .satisfied
-            } else if reachability.contains(property) {
+            } else if preparation.reachability.contains(property) {
                 verdict = batch.reachedProperties.contains(property) ? .reached : .unreachable
             } else if let analysis = temporalResults[property] {
                 switch analysis.status {
@@ -150,7 +181,7 @@ package enum NativeValidationRunner {
                 case .violated: verdict = .violated
                 case .unavailable: throw NativeValidationRunnerError.unavailable(name)
                 }
-            } else if refinement.contains(property) {
+            } else if preparation.refinement.contains(property) {
                 verdict = refinementFailures[property] == nil ? .satisfied : .violated
             } else {
                 throw ExplorationError.unsupportedValidationProperty(name)
@@ -173,21 +204,78 @@ package enum NativeValidationRunner {
             postcondition = nil
         }
         let interactions = try scenario.checkPublicActions()
-        let report = NativeValidationReport(
+        return NativeValidationReport(
             publicActions: interactions.isEmpty ? nil : interactions,
             schema: "swifttla.native-validation-report", scenario: scenario.name,
             maximumStates: maximumStates,
             graphComplete: !decisive, initialStates: batch.initialStates,
             states: batch.states, edges: batch.edges,
-            initialEvaluationFailure: initialFailureCheck == nil ? nil
-                : (initialOutcomes.firstFailure == nil ? .satisfied : .violated),
+            initialEvaluationFailure: !preparation.initialFailureChecked ? nil
+                : (preparation.initialOutcomes.firstFailure == nil ? .satisfied : .violated),
             properties: properties, deadlock: deadlock,
             deadlockSelected: scenario.checking.checkDeadlock,
             postconditionName: scenario.postconditionName, postcondition: postcondition)
+    }
+
+    package static func run<Scenario: ModelValidationScenario>(
+        scenario: Scenario, caseID: String, rendered supplied: RenderedSpecification? = nil, maximumStates: Int, to directory: URL
+    ) throws -> NativeValidationReport {
+        let rendered = try validatedRendering(scenario, rendered: supplied)
+        if case .simulation(let traces, let maximumDepth) = scenario.checkingMode {
+            return try runSimulation(scenario: scenario, caseID: caseID,
+                maximumStates: maximumStates, traces: traces, maximumDepth: maximumDepth,
+                to: directory)
+        }
+        let preparation = try prepare(scenario, rendered: rendered)
+        var capture = MachineValidationGraphCapture<Scenario.Machine>()
+        let observe: ((MachineValidationEvent<Scenario.Machine>) throws -> Void)? = preparation.needsGraph ? { event in
+            try capture.observe(event)
+        } : nil
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let batch = try MachineValidationEvidence.write(
+            scenario: scenario, initialMachines: preparation.initialOutcomes.states, caseID: caseID,
+            maximumStates: maximumStates, stopOnViolation: preparation.decisive,
+            stopOnReachability: preparation.decisive,
+            checking: .init(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock),
+            fairness: preparation.fairness,
+            to: directory.appendingPathComponent("machine.bin.gz"), observe: observe)
+        let report = try report(scenario: scenario, preparation: preparation, batch: batch,
+            capture: capture, maximumStates: maximumStates)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
         try encoder.encode(report).write(to: directory.appendingPathComponent("report.json"), options: .atomic)
         return report
+    }
+
+    /// The exhaustive search `run` performs, through the scenario's public `runValidation`, with no
+    /// evidence: no file, no canonical encoding, no identity projection. A graph is retained only when
+    /// a selected temporal or refinement check needs one, as in `run`.
+    package static func check<Scenario: ModelValidationScenario>(
+        scenario: Scenario, rendered supplied: RenderedSpecification? = nil, maximumStates: Int
+    ) throws -> NativeCheckMeasurement {
+        let preparationStartedAt = DispatchTime.now().uptimeNanoseconds
+        let rendered = try validatedRendering(scenario, rendered: supplied)
+        switch scenario.checkingMode {
+        case .exhaustive: break
+        case .decisiveCounterexample, .simulation:
+            throw NativeValidationRunnerError.unavailable(
+                "native check runs exhaustive scenarios only; \(scenario.checkingMode.rawValue) needs native run")
+        }
+        let preparation = try prepare(scenario, rendered: rendered)
+        var capture = MachineValidationGraphCapture<Scenario.Machine>()
+        let needsGraph = preparation.needsGraph
+        let searchStartedAt = DispatchTime.now().uptimeNanoseconds
+        let batch = try scenario.runValidation(
+            initialMachines: preparation.initialOutcomes.states, maximumStates: maximumStates,
+            checking: .init(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock),
+            stopOnViolation: false, stopOnReachability: false, fairness: preparation.fairness) { event in
+            if needsGraph { try capture.observe(event) }
+        }
+        let searchFinishedAt = DispatchTime.now().uptimeNanoseconds
+        let report = try report(scenario: scenario, preparation: preparation, batch: batch,
+            capture: capture, maximumStates: maximumStates)
+        return .init(report: report, preparationNanoseconds: searchStartedAt - preparationStartedAt,
+            searchNanoseconds: searchFinishedAt - searchStartedAt)
     }
 
     private struct SampledWitness: Codable {
