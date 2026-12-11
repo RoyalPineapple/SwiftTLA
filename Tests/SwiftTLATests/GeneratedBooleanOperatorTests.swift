@@ -83,7 +83,7 @@ struct GeneratedBooleanOperatorTests {
             behavior: behavior, refinements: [], generatedRefinements: [], enums: .init(), projections: [],
             variableTypes: [:], checkingRegisterTypes: [:], bindingTypes: [:], binderNames: [:],
             functions: [], authoredAlgorithm: nil)
-        return NativeSwiftEmitter(model: try MacroCompilation(typeName: "BooleanOperators", program: program))
+        return NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "BooleanOperators")))
     }
 
     private static func normalized(_ text: String) -> String {

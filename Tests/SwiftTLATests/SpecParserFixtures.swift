@@ -132,8 +132,9 @@ func parsedAuthoredStateSpec(_ declaration: some DeclGroupSyntax & NamedDeclSynt
     let metadata = try SourceDeclarationTypes.metadata(in: members, actionNamespace: header.actions)
     let stateName = try #require(header.state)
     let state = try #require(metadata.structs[stateName])
-    let parser = ParserSession(sourceTypes: metadata)
-    parser.sourceModelTypeName = declaration.name.text
-    try parser.bindAuthoredState(header, state: state, closure: source.closure)
-    return parser.parseSpecClosure(named: source.name, source.closure)
+    let typeName = declaration.name.text
+    let authoredState = try ParserSession(sourceTypes: metadata, modelTypeName: typeName)
+        .authoredStateBinding(header, state: state, closure: source.closure)
+    return ParserSession(sourceTypes: metadata, modelTypeName: typeName, authoredState: authoredState)
+        .parseSpecClosure(named: source.name, source.closure)
 }

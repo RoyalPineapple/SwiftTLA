@@ -149,8 +149,7 @@ struct SpecificationSourceAuthorityTests {
 
     @Test("Collection predicates retain shadowed collections and captured local values", arguments: ["allSatisfy", "contains"])
     func collectionPredicatesUseLexicalScope(_ operation: String) throws {
-        let parser = ParserSession()
-        parser.sourceScope = .empty.extending(binding: "items", to: .variable("outer"), shape: nil)
+        let parser = ParserSession(scope: .empty.extending(binding: "items", to: .variable("outer"), shape: nil))
         let scope = parser.sourceScope
             .extending(binding: "items", to: .variable("inner"), shape: nil)
             .extending(binding: "bound", to: .variable("limit"), shape: nil)

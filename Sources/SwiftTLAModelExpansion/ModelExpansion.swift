@@ -1,4 +1,3 @@
-import Foundation
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
@@ -64,27 +63,13 @@ private struct DeclarationFacts {
     }
 }
 
-// Macro roles are separate callbacks. Retain one declaration's location-independent facts per worker.
-private struct LastDeclaration {
-    let source: [UInt8]
-    let owner: [UInt8]
-    let facts: DeclarationFacts
-}
-
 extension ModelExpansion {
-    fileprivate static func declarationFacts(_ declaration: some DeclGroupSyntax, compiled: MacroCompilation? = nil, sharedTypes: NativeTypeDeclarations? = nil) -> DeclarationFacts? {
-        guard let host = declaration.asProtocol(NamedDeclSyntax.self) else { return nil }
-        let cache = Thread.current.threadDictionary
-        let key = "SwiftTLA.ModelMacro.lastDeclaration.\(String(reflecting: Self.self))"
-        let source = Array(declaration.description.utf8)
-        let owner = Array(SourceTypeResolver.qualifiedName(of: host).utf8)
-        if let prior = cache[key] as? LastDeclaration, prior.source == source, prior.owner == owner {
-            return prior.facts
-        }
-        guard let model = compiled ?? (try? TLASpecVerifier.parseAndVerify(declaration, modules: formalModules)) else { return nil }
-        let facts = DeclarationFacts(model, types: sharedTypes ?? NativeTypeDeclarations(model: model))
-        cache[key] = LastDeclaration(source: source, owner: owner, facts: facts)
-        return facts
+    /// What the attribute and extension roles need from the compiled model. Each role is a separate callback, so
+    /// each compiles the declaration again: the facts are a function of the declaration and the plugin's modules.
+    fileprivate static func declarationFacts(_ declaration: some DeclGroupSyntax) -> DeclarationFacts? {
+        guard declaration.asProtocol(NamedDeclSyntax.self) != nil,
+              let model = try? TLASpecVerifier.parseAndVerify(declaration, modules: formalModules) else { return nil }
+        return DeclarationFacts(model, types: NativeTypeDeclarations(model: model))
     }
 
     public static func expansion(
@@ -223,12 +208,17 @@ extension ModelExpansion {
             let model = try TLASpecVerifier.parseAndVerify(declaration, modules: formalModules) { arm in
                 guard let endToken = arm.rightParen,
                       let start = context.location(of: arm.calledExpression, at: .afterLeadingTrivia, filePathMode: .filePath),
-                      let end = context.location(of: endToken, at: .beforeTrailingTrivia, filePathMode: .filePath) else { return nil }
-                return ".init(file: \(start.file), line: \(start.line), column: \(start.column), endLine: \(end.line), endColumn: \(end.column))"
+                      let end = context.location(of: endToken, at: .beforeTrailingTrivia, filePathMode: .filePath),
+                      let path = start.file.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+                      let line = start.line.as(IntegerLiteralExprSyntax.self)?.literal.text,
+                      let column = start.column.as(IntegerLiteralExprSyntax.self)?.literal.text,
+                      let endLine = end.line.as(IntegerLiteralExprSyntax.self)?.literal.text,
+                      let endColumn = end.column.as(IntegerLiteralExprSyntax.self)?.literal.text,
+                      let line = Int(line), let column = Int(column), let endLine = Int(endLine), let endColumn = Int(endColumn)
+                else { return nil }
+                return AuthoredBranchLocationSpelling.literal(file: path, line: line, column: column, endLine: endLine, endColumn: endColumn)
             }
-            let types = NativeTypeDeclarations(model: model)
-            _ = declarationFacts(declaration, compiled: model, sharedTypes: types)
-            return try SwiftNativeCompiler.members(for: model, sharedTypes: types)
+            return try SwiftNativeCompiler.members(for: model)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
             return []
