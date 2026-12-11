@@ -1,52 +1,66 @@
 import SwiftSyntax
 import SwiftTLA
 
-/// The type parameters of a model declaration, such as `Key` in `enum Closure<Key: Hashable & Sendable>`.
+/// The type parameters of a model declaration, such as `Key` in `enum Closure<Key: ModelKey>`.
 ///
-/// Each one must be `Hashable & Sendable` and nothing more: a key supports equality only. A model that
-/// cannot see what its keys are, or order them, behaves the same for every key type, so a check over a
-/// few model values covers every key type.
+/// Each one must be `ModelKey` and nothing more: a key supports equality only. A model that cannot see
+/// what its keys are, or order them, behaves the same for every key type, so a check over a few model
+/// values covers every key type. (`ModelKey` is `Hashable & Sendable` plus the formal projection the
+/// generated machine needs to compare runs with TLC.)
 package enum ModelTypeParameters {
     package static func read(_ declaration: some DeclGroupSyntax) throws -> [String] {
         guard let generic = declaration.asProtocol(WithGenericParametersSyntax.self),
               let clause = generic.genericParameterClause else { return [] }
         if let condition = clause.genericWhereClause ?? whereClause(of: declaration) {
             throw SourceParseDiagnostic(
-                message: "A model's type parameters take no where clause: declare each one as <Key: Hashable & Sendable>.",
+                message: "A model's type parameters take no where clause: declare each one as <Key: ModelKey>.",
                 source: condition)
         }
         return try clause.parameters.map { parameter in
             let name = parameter.name.sourceIdentifierName
             guard parameter.specifier == nil else {
                 throw SourceParseDiagnostic(
-                    message: "A model's type parameter \(name) must be a type declared as <\(name): Hashable & Sendable>.",
+                    message: "A model's type parameter \(name) must be a type declared as <\(name): ModelKey>.",
                     source: parameter)
             }
             let protocols = parameter.inheritedType.map(protocolNames) ?? []
             if protocols.contains("Comparable") {
                 throw SourceParseDiagnostic(
-                    message: "A model's type parameter \(name) has no order: declare it Hashable & Sendable, without Comparable.",
+                    message: "A model's type parameter \(name) has no order: declare it ModelKey, without Comparable.",
                     source: parameter)
             }
-            guard protocols.contains("Hashable"), protocols.contains("Sendable") else {
+            guard protocols.contains("ModelKey") else {
                 throw SourceParseDiagnostic(
-                    message: "A model's type parameter \(name) must be Hashable & Sendable.", source: parameter)
+                    message: "A model's type parameter \(name) must be declared <\(name): ModelKey>.", source: parameter)
             }
-            if let extra = protocols.first(where: { $0 != "Hashable" && $0 != "Sendable" }) {
+            if let extra = protocols.first(where: { $0 != "ModelKey" }) {
                 throw SourceParseDiagnostic(
-                    message: "A model's type parameter \(name) supports equality only: declare it Hashable & Sendable, without \(extra).",
+                    message: "A model's type parameter \(name) supports equality only: declare it ModelKey, without \(extra).",
                     source: parameter)
             }
             return name
         }
     }
 
+    /// The type parameters of the model that encloses a macro's declaration, innermost model first.
+    package static func enclosing(_ lexicalContext: [Syntax]) -> [String] {
+        lexicalContext.flatMap { context -> [String] in
+            context.asProtocol(WithGenericParametersSyntax.self)?.genericParameterClause?.parameters
+                .map(\.name.sourceIdentifierName) ?? []
+        }
+    }
+
+    /// Whether `type` names one of `typeParameters`, itself or as a generic argument.
+    package static func mentions(_ type: TypeSyntax, _ typeParameters: [String]) -> Bool {
+        !typeParameters.isEmpty && type.tokens(viewMode: .sourceAccurate).contains { typeParameters.contains($0.text) }
+    }
+
     private static func whereClause(of declaration: some DeclGroupSyntax) -> GenericWhereClauseSyntax? {
         declaration.as(EnumDeclSyntax.self)?.genericWhereClause ?? declaration.as(StructDeclSyntax.self)?.genericWhereClause
     }
 
-    /// The protocols a constraint names: `Hashable & Sendable` gives both. A spelling that is not a plain
-    /// or `Swift.`-qualified protocol name is kept whole, so it is reported as an extra constraint.
+    /// The protocols a constraint names: `A & B` gives both. A spelling that is not a plain, `Swift.`- or
+    /// `SwiftTLA.`-qualified protocol name is kept whole, so it is reported as an extra constraint.
     private static func protocolNames(_ type: TypeSyntax) -> [String] {
         if let composition = type.as(CompositionTypeSyntax.self) {
             return composition.elements.flatMap { protocolNames($0.type) }
@@ -55,7 +69,7 @@ package enum ModelTypeParameters {
             return [identifier.name.sourceIdentifierName]
         }
         if let member = type.as(MemberTypeSyntax.self), member.genericArgumentClause == nil,
-           member.baseType.trimmedDescription == "Swift" {
+           ["Swift", "SwiftTLA"].contains(member.baseType.trimmedDescription) {
             return [member.name.sourceIdentifierName]
         }
         return [type.trimmedDescription]

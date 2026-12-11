@@ -251,7 +251,8 @@ struct NativeSwiftEmitter {
         case .string: return nativeStringValueType
         case .modelValue: return "_ModelValue"
         case .controlLocation: return "_ControlLocation"
-        case .parameter: throw unsupported("a generic model is not emitted yet")
+        // A nested type of a generic model sees the model's type parameter by name.
+        case .parameter(let name): return name
         case .named(let name):
             if name.hasSuffix("?") { return "Swift.Optional<\(try swiftType(.named(String(name.dropLast()))))>" }
             return sourceNominalPrefix.map { name.contains(".") ? name : "\($0).`\(name)`" } ?? name
@@ -737,7 +738,8 @@ struct NativeSwiftEmitter {
         case .string: body = "return lhs < rhs"
         case .bool: body = "return !lhs && rhs"
         case .controlLocation, .modelValue: body = "return lhs.rawValue < rhs.rawValue"
-        case .parameter: throw unsupported("a generic model is not emitted yet")
+        // Only iteration order: the compiler rejects every result that depends on the order of keys.
+        case .parameter: body = "return lhs.tlaValue < rhs.tlaValue"
         case .finite(let members):
             let cases = members.indices.map { "case .\(finiteCaseName(members, index: $0)): return \($0)" }.joined(separator: "\n")
             let rank = rankFunction(type: name, cases: cases)
@@ -1149,7 +1151,7 @@ struct NativeSwiftEmitter {
             case .stateVariable, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                  .enabledAction, .nextState, .stutteringStep, .printT, .printReturning, .call,
                  .checkedCall, .operatorReference, .operatorApplication, .letIn,
-                 .integerSet, .stringSet:
+                 .integerSet, .stringSet, .typeParameterValues:
                 return false
             default: break
             }
@@ -1163,7 +1165,7 @@ struct NativeSwiftEmitter {
         activeFunctions: Set<ResolvedFunctionID>
     ) throws -> String {
         switch id.operation {
-        case .checkingRegister, .setCheckingRegister, .integerSet, .stringSet, .checkingLevel,
+        case .checkingRegister, .setCheckingRegister, .integerSet, .stringSet, .typeParameterValues, .checkingLevel,
              .checkingDiameter, .stutteringStep, .printT, .printReturning, .nextState:
             return try contextExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate:
@@ -1237,6 +1239,7 @@ struct NativeSwiftEmitter {
             return "(try { () throws -> \(try swiftType(id.resultType)) in\nguard \(context) != nil else { throw NativeMachineEvaluationError.checkingContextRequired }\n\(body)\n}())"
         case .integerSet: return "(try SwiftTLA._NativeMachineOperations.integerSet())"
         case .stringSet: return "(try SwiftTLA._NativeMachineOperations.stringSet())"
+        case .typeParameterValues(let name): return "(try SwiftTLA._NativeMachineOperations.typeParameterValues(of: \(name).self))"
         case .checkingLevel:
             if let checkingLevelName { return checkingLevelName }
             guard let context = checkingContextName else {
@@ -1863,7 +1866,7 @@ struct NativeSwiftEmitter {
         var functions: Set<ResolvedFunctionID> = []
         while let node = pending.popLast() {
             switch node.operation {
-            case .functionSet, .integerRange, .sequenceSet, .integerSet, .stringSet, .powerSet: return true
+            case .functionSet, .integerRange, .sequenceSet, .integerSet, .stringSet, .typeParameterValues, .powerSet: return true
             case .call(let id) where functions.insert(id).inserted:
                 pending.append(program[id].body)
             case .ifThenElse: pending += node.children.dropFirst()
@@ -1898,7 +1901,7 @@ struct NativeSwiftEmitter {
         }
         let body: String
         switch node.operation {
-        case .integerSet, .stringSet:
+        case .integerSet, .stringSet, .typeParameterValues:
             body = "return { _ in true }"
         case .sequenceSet, .powerSet:
             let members = try predicate(node.children[0])

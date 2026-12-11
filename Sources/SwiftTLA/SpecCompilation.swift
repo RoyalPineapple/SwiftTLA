@@ -278,11 +278,13 @@ struct CompiledModuleMetadata: Sendable {
     let formalDefinitionCount: Int
     let recursiveFunctionCount: Int
     let orderedIntActionNames: Set<String>
+    /// The model's key type parameters: each is a `CONSTANT` set of keys. Set by the export.
+    var typeParameters: [String] = []
 
     func constantDeclaration(including additionalNames: [String]) -> String? {
         let formalConstants = formalParameters.filter { $0.kind == .constant }.map(\.name)
         let symbols = modelValueNames.map { modelValueSymbols[$0] ?? $0 }
-        let names = Set(constants.map(\.name) + formalConstants + additionalNames).union(symbols).sorted()
+        let names = Set(constants.map(\.name) + formalConstants + additionalNames + typeParameters).union(symbols).sorted()
         return names.isEmpty ? nil : "CONSTANTS \(names.joined(separator: ", "))"
     }
 
@@ -2517,6 +2519,7 @@ extension CompiledProgram {
             .union(layout.variables.map(\.formalName)).union(layout.properties.map(\.formalName))
         reserved.formUnion(moduleMetadata.constants.map(\.name))
         reserved.formUnion(layout.parameters.map { $0.reference.name })
+        reserved.formUnion(typeParameters)
         reserved.formUnion(layout.moduleInstances.map(\.namespace))
         reserved.formUnion(refinements.map(\.name))
         reserved.formUnion(generatedRefinements.map(\.name))
@@ -2787,6 +2790,7 @@ extension CompiledProgram {
             rootName: name, namespace: !structuralPath.isEmpty, configured: !formalModuleReplacements.isEmpty,
             reserving: reservedModuleNames)
         metadata.name = moduleNames[moduleMetadata.name]!
+        metadata.typeParameters = typeParameters
         let renderedName = metadata.name
         let renderedOwner = structuralPath.isEmpty ? renderedName : owningRoot
         var replacements = formalModuleReplacements.map { $0.configuration(moduleNames: moduleNames) }
@@ -3565,7 +3569,7 @@ private extension CompiledModuleMetadata {
             switch expression.operation {
             case .value, .stateVariable, .controlLocation:
                 return true
-            case .integerSet, .stringSet:
+            case .integerSet, .stringSet, .typeParameterValues:
                 return expression.children.isEmpty
             case .convert, .setLiteral, .integerRange, .equal, .ifThenElse:
                 return expression.children.allSatisfy(isTotalInitialExpression)

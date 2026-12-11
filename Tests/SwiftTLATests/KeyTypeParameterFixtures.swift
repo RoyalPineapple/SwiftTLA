@@ -1,20 +1,16 @@
+import Foundation
 import SwiftParser
 import SwiftSyntax
+import SwiftTLA
+import SwiftTLAMacros
 import Testing
-@testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
 
-/// The source of a model generic over its keys. `insert` adds one key of the configuration to `seen`.
-///
-/// A generic model cannot be a fixture of this target until the Swift emitter writes `Machine<Key>`, so
-/// the tests read it as source and run the compiler on it.
-let keyedVisitSource = """
+/// A model generic over its keys. `insert` adds one configured key to `seen` and to the end of `last`,
+/// once. Its states are the sequences of distinct keys.
 @TLAModel
-enum KeyedVisit<Key: Hashable & Sendable> {
+enum KeyedVisit<Key: ModelKey> {
     struct Configuration: Sendable {
-        // The domain of a key-typed input is `SUBSET Key`, which the renderer and the emitter do not write
-        // yet. Until they do, the only domain a model can spell is one of key collections without keys.
-        @TLADomain(Set<Set<Key>>([Set<Key>([])])) let keys: Set<Key>
+        let keys: Set<Key>
     }
 
     struct State {
@@ -38,7 +34,6 @@ enum KeyedVisit<Key: Hashable & Sendable> {
         }
     }
 }
-"""
 
 /// The states of `KeyedVisit` over `count` keys, counted by hand: a state is a sequence of distinct
 /// keys, in the order they were inserted, and `seen` is its set. There are `count! / (count - k)!`
@@ -48,6 +43,17 @@ func keyedVisitStateCount(keys count: Int) -> Int {
         total + (0..<length).reduce(1) { product, index in product * (count - index) }
     }
 }
+
+/// This file, which holds the source the compiler reads.
+let keyTypeParameterFixtures = URL(fileURLWithPath: #filePath)
+
+/// The source of `KeyedVisit`, as the macro reads it.
+let keyedVisitSource: String = {
+    let file = (try? String(contentsOf: keyTypeParameterFixtures, encoding: .utf8)) ?? ""
+    let declaration = Parser.parse(source: file).statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+        .first { $0.name.text == "KeyedVisit" }
+    return declaration?.trimmedDescription ?? ""
+}()
 
 /// The model declaration in `source`.
 func modelDeclaration(_ source: String) throws -> EnumDeclSyntax {

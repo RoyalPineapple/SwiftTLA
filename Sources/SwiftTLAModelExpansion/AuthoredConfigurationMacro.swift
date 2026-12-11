@@ -7,10 +7,12 @@ import SwiftSyntaxMacros
 public protocol AuthoredConfigurationExpansion: MemberMacro, ExtensionMacro {}
 extension AuthoredConfigurationExpansion {
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax,
-                                conformingTo _: [TypeSyntax], in _: some MacroExpansionContext) throws -> [DeclSyntax] {
+                                 conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        // A generic type has no static stored properties, so a generic model's parameters are computed.
+        let typeParameters = ModelTypeParameters.enclosing(context.lexicalContext)
         guard let config = declaration.as(StructDeclSyntax.self),
               let owner = node.arguments?.as(LabeledExprListSyntax.self)?.first?.expression.as(MemberAccessExprSyntax.self)?.base else { return [] }
-        let fields = try AuthoredStateField.read(config, configuration: true)
+        let fields = try AuthoredStateField.read(config, configuration: true, typeParameters: typeParameters)
         let constrained = fields.contains(where: \.hasExplicitDomain)
         let check = constrained ? "try " + owner.trimmedDescription + "._validateConfiguration(self)" : ""
         let arguments = fields.map { "`\($0.name)`: \($0.type)" }.joined(separator: ", ")
@@ -34,13 +36,16 @@ extension AuthoredConfigurationExpansion {
             return "let _field\(index) = scope.parameter(\(formal)as: \(field.type).self, in: \(expression), \(label)_name: \(String(reflecting: field.name)), _sourceOffset: \(field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset), _sourceLength: \(field.identifier.trimmedLength.utf8Length))"
         }.joined(separator: "\n")
         let registered = fields.enumerated().map { $0.element.name + ": _field" + String($0.offset) }.joined(separator: ", ")
+        let parameters = register + "\nreturn Fields(" + registered + ")"
         let bindings = fields.map { "SwiftTLA.Bind(Self._parameters.fields.`\($0.name)`, to: self.`\($0.name)`)" }.joined(separator: "\n")
         let names = fields.map { "\\\(config.name.text).\($0.identifier.text): \(String(reflecting: $0.displayLabel ?? $0.name))" }.joined(separator: ", ")
         return [
             "public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] { [\(raw: names.isEmpty ? ":" : names)] }",
             "public init(\(raw: arguments)) \(raw: constrained ? "throws" : "") { \(raw: assignments)\n\(raw: check) }",
             "public struct Fields: Sendable { \(raw: handles) }",
-            "public static let _parameters = SwiftTLA._ConfigurationParameters { scope in\n\(raw: register)\nreturn Fields(\(raw: registered)) }",
+            typeParameters.isEmpty
+                ? "public static let _parameters = SwiftTLA._ConfigurationParameters { scope in\n\(raw: parameters) }"
+                : "public static var _parameters: SwiftTLA._ConfigurationParameters<Fields> { .init { scope in\n\(raw: parameters) } }",
             "public static var modelCompilationIdentity: String? { \(owner)._configurationIdentity }",
             "public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] { \(owner)._configurationFields }",
             "public func formalParameters() throws -> SwiftTLA.TLAStateProjection { try \(owner)._projectConfiguration(self) }",

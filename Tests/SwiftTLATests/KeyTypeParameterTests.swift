@@ -33,7 +33,7 @@ private func rejection(_ source: String) throws -> String? {
 /// on the order of a set or dictionary of keys.
 @Suite("A model's key type parameter")
 struct KeyTypeParameterTests {
-    @Test("a model generic over Hashable & Sendable keys type-checks, and its state holds the key type")
+    @Test("a model generic over its keys type-checks, and its state holds the key type")
     func genericModelTypeChecks() throws {
         let compiled = try TLASpecVerifier.parseAndVerify(try modelDeclaration(keyedVisitSource))
         let types = Dictionary(uniqueKeysWithValues: compiled.program.layout.variables.map {
@@ -43,17 +43,60 @@ struct KeyTypeParameterTests {
         #expect(types["last"] == .array(.parameter("Key")))
     }
 
-    @Test("over three model values the model has the states counted by hand")
-    func stateCountOverThreeModelValues() throws {
-        // Each state is a sequence of distinct keys: 1 + 3 + 6 + 6.
+    @Test("over model values the generated machine has the states counted by hand", arguments: 0...4)
+    func stateCountOverModelValues(count: Int) throws {
+        // Each state is a sequence of distinct keys: over three keys 1 + 3 + 6 + 6.
         #expect(keyedVisitStateCount(keys: 3) == 16)
-        let compiled = try TLASpecVerifier.parseAndVerify(try modelDeclaration(keyedVisitSource))
-        // The renderer writes `CONSTANT Key` and the emitter writes `Machine<Key>` in the next steps.
-        // Then this check runs the generated machine over three model values and TLC over {k1, k2, k3}.
-        withKnownIssue("the TLA+ renderer and the Swift emitter do not yet write a generic model") {
-            _ = try compiled.program.renderModule()
-            _ = try SwiftNativeCompiler.members(for: compiled)
+        let machines = try KeyedVisit<SwiftTLA.ModelValue>.Machine.initialMachines(
+            configuration: .init(keys: Set(SwiftTLA.ModelValue.first(count))))
+        let graph = try ReachabilityGraph(initialMachines: machines, maximumStates: 1_000)
+        #expect(graph.transitions.count == keyedVisitStateCount(keys: count))
+    }
+
+    @Test("a check over model values finds no violation")
+    func checkOverModelValues() throws {
+        let report = try KeyedVisit<SwiftTLA.ModelValue>.Machine.ValidationScenario.run(
+            "three", configuration: .init(keys: Set(SwiftTLA.ModelValue.first(3))),
+            checking: Set(KeyedVisit<SwiftTLA.ModelValue>.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        guard case .exhausted = report.outcome else {
+            Issue.record("\(report.description)")
+            return
         }
+    }
+
+    @Test("the product runs the same machine with String and Int keys")
+    func runsWithStringAndIntKeys() throws {
+        var names = try KeyedVisit<String>.Machine.makeMachine(configuration: .init(keys: ["Root", "Leaf"]))
+        try names.send(.insert(key: "Leaf"))
+        try names.send(.insert(key: "Root"))
+        #expect(names.state.last == ["Leaf", "Root"] && names.state.seen == ["Root", "Leaf"])
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try names.send(.insert(key: "Root")) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try names.send(.insert(key: "Other")) }
+
+        var numbers = try KeyedVisit<Int>.Machine.makeMachine(configuration: .init(keys: [7, 9]))
+        try numbers.send(.insert(key: 9))
+        #expect(numbers.state.last == [9])
+        let graph = try ReachabilityGraph(initialMachines: [numbers], maximumStates: 100)
+        #expect(graph.transitions.count == 2)
+    }
+
+    @Test("the TLA+ export declares the key set and binds it to the configured model values")
+    func exportDeclaresKeys() throws {
+        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
+        let rendered = try model.render(configuration: KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: Set(SwiftTLA.ModelValue.first(3))))
+        let module = rendered.tlaBundle
+        #expect(module.tla.contains("CONSTANTS Key, keys"), "\(module.tla)")
+        #expect(module.tla.contains("ASSUME keys \\in SUBSET (Key)"), "\(module.tla)")
+        #expect(module.cfg.contains("CONSTANT Key = {k1, k2, k3}"), "\(module.cfg)")
+        #expect(module.cfg.contains("CONSTANT keys = {k1, k2, k3}"), "\(module.cfg)")
+    }
+
+    @Test("TLC finds the states counted by hand", .enabled(if: pinnedTLCIsInstalled))
+    func tlcCountsTheStates() throws {
+        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
+        let rendered = try model.render(configuration: KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: Set(SwiftTLA.ModelValue.first(3))))
+        let (distinct, output) = try pinnedTLCDistinctStates(rendered, id: "keyed-visit")
+        #expect(distinct == keyedVisitStateCount(keys: 3), "\(output)")
     }
 
     @Test("a key used as a dictionary key and compared for equality type-checks")
@@ -76,17 +119,17 @@ struct KeyTypeParameterTests {
         #expect(message == nil, "\(message ?? "")")
     }
 
-    @Test("a type parameter must be Hashable & Sendable and nothing more",
+    @Test("a type parameter must be ModelKey and nothing more",
           arguments: [
-            ("<Key: Hashable>", "Hashable & Sendable"),
-            ("<Key>", "Hashable & Sendable"),
-            ("<Key: Hashable & Sendable & Comparable>", "no order"),
-            ("<Key: Comparable & Hashable & Sendable>", "no order"),
-            ("<Key: Hashable & Sendable & Numeric>", "equality only"),
-            ("<Key: Hashable & Sendable> where Key: Comparable", "where clause")
+            ("<Key: Hashable & Sendable>", "must be declared <Key: ModelKey>"),
+            ("<Key>", "must be declared <Key: ModelKey>"),
+            ("<Key: ModelKey & Comparable>", "no order"),
+            ("<Key: Comparable & SwiftTLA.ModelKey>", "no order"),
+            ("<Key: ModelKey & Numeric>", "equality only"),
+            ("<Key: ModelKey> where Key: Comparable", "where clause")
           ])
     func parameterConstraints(clause: String, rule: String) throws {
-        let source = try keyedVisit(replacing: "<Key: Hashable & Sendable>", with: clause)
+        let source = try keyedVisit(replacing: "<Key: ModelKey>", with: clause)
         let message = try #require(try rejection(source), "\(clause)")
         #expect(message.contains(rule), "\(message)")
     }
