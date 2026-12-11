@@ -811,9 +811,12 @@ extension NativeSwiftEmitter {
         return "{ \(capture)try SwiftTLA._nativeFormalProjection([\(entries.joined(separator: ", "))]) }"
     }
 
+    /// The statements before one variable's scope, and the scope itself. A selection keeps the
+    /// rest of the branch only if the selected state allows the value; a branch runs the rest once
+    /// for each candidate, in a function whose parameters are the variables bound so far.
     private enum InitialScope {
         case selection(prefix: String, condition: String)
-        case branch(prefix: String, variable: String, candidates: String)
+        case branch(prefix: String, variable: String, candidates: String, ordinal: Int, bound: [(name: String, type: String)])
     }
 
     private func selectedInitialRead(_ id: VariableID, field: String) throws -> String {
@@ -918,7 +921,12 @@ extension NativeSwiftEmitter {
                 } else {
                     candidates = candidateSource
                 }
-                scopes.append(.branch(prefix: code, variable: name, candidates: candidates))
+                let bound = try program.behavior.initializations.prefix(index + 1).map {
+                    (name: variable($0.variable), type: try swiftType(program.variableTypes[$0.variable]!))
+                }
+                scopes.append(.branch(
+                    prefix: code, variable: name, candidates: candidates,
+                    ordinal: initialization.variable.ordinal, bound: bound))
                 code = ""
             }
         }
@@ -956,29 +964,42 @@ extension NativeSwiftEmitter {
         return item
     }
 
-    private func initialBody(_ source: String, scopes: [InitialScope], fragments: NativeExpressionFragments) throws -> CodeBlockItemListSyntax {
-        var body = fragments.statements(source)
+    /// The initial-state code as straight-line statements. Nesting stays the same however many
+    /// variables a model has: a selection is a `guard` that ends the branch, and the rest of a
+    /// branch after a variable's candidates is a local function. The scopes are the last statement
+    /// of the code before them, so `guard ... else { return }` ends the branch exactly where the
+    /// enclosing `if` did. The functions are returned deepest first, so each calls one declared
+    /// before it.
+    private func initialBody(_ source: String, scopes: [InitialScope], fragments: NativeExpressionFragments) throws -> (
+        functions: [CodeBlockItemSyntax], body: CodeBlockItemListSyntax
+    ) {
+        var body = Array(fragments.statements(source))
+        var functions: [CodeBlockItemSyntax] = []
         for scope in scopes.reversed() {
-            let prefix: String
-            let statement: CodeBlockItemSyntax
             switch scope {
-            case .selection(let source, let condition):
-                prefix = source
-                let selection = try IfExprSyntax("if \(raw: condition)") { body }
-                statement = CodeBlockItemSyntax(item: .expr(ExprSyntax(selection)))
-            case .branch(let source, let variable, let candidates):
-                prefix = source
-                let branch = try initialBranch(body).with(\.leadingTrivia, .newlines(1))
+            case .selection(let prefix, let condition):
+                let selection = StmtSyntax("guard \(raw: condition) else { return }")
+                body = Array(fragments.statements(prefix))
+                    + [CodeBlockItemSyntax(item: .stmt(selection)).with(\.leadingTrivia, .newlines(1))]
+                    + body
+            case .branch(let prefix, let variable, let candidates, let ordinal, let bound):
+                let name = "_initialBranch\(ordinal)"
+                let parameters = bound.map { "_ \($0.name): \($0.type)" }.joined(separator: ", ")
+                let function = try FunctionDeclSyntax("func \(raw: name)(\(raw: parameters)) throws") {
+                    CodeBlockItemListSyntax(body)
+                }
+                functions.append(CodeBlockItemSyntax(item: .decl(DeclSyntax(function))).with(\.leadingTrivia, .newlines(1)))
+                let call = Parser.parse(source: "try \(name)(\(bound.map(\.name).joined(separator: ", ")))").statements
+                let branch = try initialBranch(call).with(\.leadingTrivia, .newlines(1))
                 let loop = try ForStmtSyntax("for \(raw: variable) in \(raw: fragments.insert(candidates))") {
                     ExprSyntax("evaluatingInitializerOrdinal = nil")
                     branch
                 }
-                statement = CodeBlockItemSyntax(item: .stmt(StmtSyntax(loop.with(\.sequence, fragments.assemble(loop.sequence)))))
+                let statement = CodeBlockItemSyntax(item: .stmt(StmtSyntax(loop.with(\.sequence, fragments.assemble(loop.sequence)))))
+                body = Array(fragments.statements(prefix)) + [statement.with(\.leadingTrivia, .newlines(1))]
             }
-            body = CodeBlockItemListSyntax(Array(fragments.statements(prefix))
-                + [statement.with(\.leadingTrivia, .newlines(1))])
         }
-        return body
+        return (functions, CodeBlockItemListSyntax(body))
     }
 
     mutating func initialDeclarations(parameters: String, arguments: String) throws -> [DeclSyntax] {
@@ -998,10 +1019,10 @@ extension NativeSwiftEmitter {
         var evaluatingInitializerOrdinal: \(nativeIntType)?
         var evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = { try SwiftTLA._nativeFormalProjection([]) }
         """).statements
-        let branch = try initialBranch(body).with(\.leadingTrivia, .newlines(1))
+        let branch = try initialBranch(body.body).with(\.leadingTrivia, .newlines(1))
         let returning = Parser.parse(source: "return SwiftTLA._nativeInitialOutcomes(states: result, failures: failures)")
             .statements.map { $0.with(\.leadingTrivia, .newlines(1)) }
-        let statements = CodeBlockItemListSyntax(Array(prefix) + [branch] + returning)
+        let statements = CodeBlockItemListSyntax(Array(prefix) + body.functions + [branch] + returning)
         let initial = try FunctionDeclSyntax("private static func _initialStates(_selectedInitial: State? = nil\(raw: samplingParameter)\(raw: appendedParameters)) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot>") {
             statements
         }
@@ -2101,7 +2122,8 @@ final class NativeExpressionFragments: SyntaxRewriter {
     }
 
     func statements(_ source: String) -> CodeBlockItemListSyntax {
-        assemble(Parser.parse(source: source).statements)
+        var parser = Parser(source, maximumNestingLevel: 256)
+        return assemble(SourceFileSyntax.parse(from: &parser).statements)
     }
 
     override func visit(_ node: MacroExpansionExprSyntax) -> ExprSyntax {
@@ -2415,7 +2437,16 @@ extension NativeSwiftEmitter {
 }
 
 func nativeDeclarations(_ source: String) throws -> [DeclSyntax] {
-    let parsed = Parser.parse(source: source)
+    var parser = Parser(source, maximumNestingLevel: 256)
+    let parsed = SourceFileSyntax.parse(from: &parser)
+    guard !parsed.hasMaximumNestingLevelOverflow else {
+        throw CompilationDiagnostic(
+            code: .unsupportedGeneratedValueShape, stage: .validation,
+            path: "native.declaration", expected: "generated Swift within 256 nesting levels",
+            actual: "parser nesting limit exceeded",
+            nextSafeAction: "Report this native code generation failure."
+        )
+    }
     return try parsed.statements.map { statement in
         guard let declaration = statement.item.as(DeclSyntax.self) else {
             throw CompilationDiagnostic(
