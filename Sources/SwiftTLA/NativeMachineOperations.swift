@@ -511,6 +511,14 @@ public enum _NativeMachineOperations: Sendable {
         return members
     }
 
+    /// A concrete model value mapped to the abstract model's case with the same formal name.
+    public static func refinementRawValue<Target: RawRepresentable>(_ name: Target.RawValue) throws -> Target {
+        guard let value = Target(rawValue: name) else {
+            throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Target.self))
+        }
+        return value
+    }
+
     public static func stringSet() throws -> Set<FormalString> {
         throw NativeMachineEvaluationError.nonEnumerableStringDomain
     }

@@ -129,8 +129,58 @@ extension NativeSwiftEmitter {
         let expression = binding.value.expression
         let value = try self.expression(expression, state: state)
         guard binding.projected else { return "\(binding.fieldName): \(value)" }
-        let source = expression.resultType == .modelValue ? try formalValue(value, type: .modelValue) : value
-        return "\(binding.fieldName): try SwiftTLA._NativeMachineOperations.checkedProjection(\(source))"
+        // The author's refinement mapping, written as plain Swift that Swift type-checks against the abstract
+        // model's field: a struct is built with its memberwise initializer, an enum by an exhaustive switch.
+        return "\(binding.fieldName): /* refinement mapping of \(binding.fieldName) */ "
+            + (try refinementConversion(value, from: expression.resultType))
+    }
+
+    /// `value`, of the concrete model's type `type`, rebuilt as the abstract model's type that receives it.
+    /// The abstract type is the receiving context's, so the conversion names no abstract type: a field the
+    /// abstract struct lacks, a wrong field type or an unhandled case is a Swift compile error at this mapping.
+    func refinementConversion(_ value: String, from type: CompiledValueType) throws -> String {
+        let source = try swiftType(type)
+        func closure(_ body: String) -> String {
+            "(try { (_refinementValue: \(source)) throws in\n\(body)\n}(\(value)))"
+        }
+        switch type {
+        case .int, .bool, .string:
+            return value
+        case .named(let name):
+            guard let cases = program.enums.cases[name] else { throw unsupported("refinement mapping of \(name)") }
+            let arms = cases.map { "case .\(enumMember($0.name, of: name)): return .\(enumMember($0.name, of: name))" }
+            return closure("switch _refinementValue {\n\(arms.joined(separator: "\n"))\n}")
+        case .modelValue:
+            return "(try SwiftTLA._NativeMachineOperations.refinementRawValue(\(value).rawValue))"
+        case .nominalRecord(_, let fields), .record(let fields):
+            let arguments = try fields.indices.map { index in
+                "\(fieldName(type, index: index, escaped: false)): "
+                    + (try refinementConversion(fieldRead("_refinementValue", type: type, index: index), from: fields[index].type))
+            }
+            return closure("return .init(\(arguments.joined(separator: ", ")))")
+        case .tuple(let elements):
+            let arguments = try elements.indices.map { index in
+                "\(fieldName(type, index: index, escaped: false)): "
+                    + (try refinementConversion(fieldRead("_refinementValue", type: type, index: index), from: elements[index]))
+            }
+            return closure("return .init(\(arguments.joined(separator: ", ")))")
+        case .oneOf(let first, let second):
+            return closure("""
+            switch _refinementValue {
+            case .first(let member): return .first(\(try refinementConversion("member", from: first)))
+            case .second(let member): return .second(\(try refinementConversion("member", from: second)))
+            }
+            """)
+        case .array(let element):
+            return "(try \(value).map { (member: \(try swiftType(element))) throws in \(try refinementConversion("member", from: element)) })"
+        case .set(let element):
+            return "(.init(try \(value).map { (member: \(try swiftType(element))) throws in \(try refinementConversion("member", from: element)) }))"
+        case .dictionary(let key, let element):
+            return "(.init(uniqueKeysWithValues: try \(value).map { entry in (\(try refinementConversion("entry.key", from: key)), "
+                + "\(try refinementConversion("entry.value", from: element))) }))"
+        default:
+            throw unsupported("refinement mapping of \(type)")
+        }
     }
 
     func supportsNativeRefinement(_ refinement: CompiledRefinementProgram) -> Bool {
