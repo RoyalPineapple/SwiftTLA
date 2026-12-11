@@ -620,5 +620,15 @@
     "expect_layer": "tests",
     "expect_test": "PlusCalTranslatorRuleTests",
     "why": "An Algorithm step that assigns one variable twice is accepted, so its exported PlusCal is one the translator rejects."
+  },
+  {
+    "id": "helper-conditional-swaps-its-branches",
+    "construct": "Parser: Swift's conditional `c ? a : b` in a helper function",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser.swift",
+    "find": "            return .ifThenElse(condition, yes, no)",
+    "replace": "            return .ifThenElse(condition, no, yes)",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveHelperContractTests",
+    "why": "`c ? a : b` becomes IF c THEN b ELSE a. The recursive `total` then returns 0 for any non-empty array: the machine settles a balance of 0 instead of 3, and the checked graph violates BalanceNeverExceedsTheEntries (`length` is 0)."
   }
 ]
