@@ -83,10 +83,10 @@ extension RenderedSpecification {
     declarations: String, postcondition: String? = nil,
     in reference: TLAModuleBundle) throws -> TLAModuleBundle {
     let selected = try checkSelection(checking: names, checkDeadlock: checkDeadlock)
-    let directives = selected.tlcInvariantNames.map { "INVARIANT \($0)" }
-      + selected.tlcPropertyNames.map { "PROPERTY \($0)" }
-      + [selected.checkDeadlock ? "CHECK_DEADLOCK TRUE" : "CHECK_DEADLOCK FALSE"]
-      + (postcondition.map { ["POSTCONDITION \($0)"] } ?? [])
-    return reference.replacingConfiguration(declarations + "\n" + directives.joined(separator: "\n") + "\n")
+    let configuration = TLCConfiguration(start: .declared,
+      declarations: declarations.split(separator: "\n").map(String.init), checkDeadlock: selected.checkDeadlock,
+      invariants: selected.tlcInvariantNames, properties: selected.tlcPropertyNames, symmetry: [],
+      postcondition: postcondition)
+    return reference.replacingConfiguration(try configuration.render(usesSymmetryReduction: false))
   }
 }

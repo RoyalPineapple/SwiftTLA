@@ -22,16 +22,16 @@ internal struct AlgorithmPlusCalRenderer {
         self.formalRenderer = formalRenderer
     }
 
-    func render() throws -> String {
+    func render() throws -> TLAModuleSource {
         try render(module)
     }
 
-    private func render(_ module: AuthoredPlusCalModule) throws -> String {
+    private func render(_ module: AuthoredPlusCalModule) throws -> TLAModuleSource {
         let model = module.algorithm
         // TLA+ spells negative values through the unary `-.` operator from
         // `Integers`.  PlusCal's translator preserves that operator in the
         // generated module, so every rendered source must make it available.
-        var lines = ["---- MODULE \(module.name) ----", "EXTENDS \(module.extendsModules.joined(separator: ", "))", ""]
+        var lines = [""]
         if !module.supportDeclarations.isEmpty {
             lines += module.supportDeclarations
             lines.append("")
@@ -66,8 +66,7 @@ internal struct AlgorithmPlusCalRenderer {
         lines.append("} *)")
         lines += module.postTranslationDeclarations
         lines += module.refinements
-        lines.append("====")
-        return FormalStringEncoding.declare(in: lines.joined(separator: "\n") + "\n")
+        return TLAModuleSource(name: module.name, extends: module.extendsModules, body: lines)
     }
 
     private func render(procedure: CompiledAuthoredPlusCalProcedure) throws -> [String] {

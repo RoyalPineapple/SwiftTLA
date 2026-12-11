@@ -145,7 +145,7 @@ extension ConfiguredInt64 {
         return "(IF \(small) THEN TRUE ELSE \(exact))"
     }
 
-    private static func invalidCheckingView() -> CompilationDiagnostic {
+    static func invalidCheckingView() -> CompilationDiagnostic {
         CompiledValueType.diagnostic("rendering.configuredInt64",
             "expected canonical configured integer literals and calls with a matching emitted helper definition")
     }

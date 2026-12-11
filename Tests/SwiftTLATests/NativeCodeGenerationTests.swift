@@ -316,7 +316,7 @@ struct NativeCodeGenerationTests {
         let membersSyntax = try model.nativeMembers()
         let machine = try #require(membersSyntax.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
         try #require(ConfiguredInt64.isDeclared(in: tla.renderedModuleSource))
-        let renderedPlusCal = try program.renderAuthoredPlusCal(declarations: tla)
+        let renderedPlusCal = try program.renderAuthoredPlusCal(declarations: tla)?.text
         let plusCal = try #require(renderedPlusCal)
         #expect(!ConfiguredInt64.isDeclared(in: plusCal))
         #expect(!plusCal.contains("__\(name)_Int64"))

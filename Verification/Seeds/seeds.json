@@ -480,5 +480,15 @@
     "expect_layer": "tests",
     "expect_test": "SequenceFoldExportTests",
     "why": "The export writes FoldRight(op, base, seq) instead of FoldRight(op, seq, base): TLC folds over the base's domain, or fails, while the generated Swift folds the sequence. The renderer compiles and the Swift machine is unchanged; only the hand-written export text sees it."
+  },
+  {
+    "id": "temporal-obligation-checks-every-initial-state",
+    "construct": "temporal obligation: a property claimed only from a partition of the initial states",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "                ? .specification(behaviorName) : .initialAndNext(initial: behaviorName, next: \"Next\"),\n",
+    "replace": "                ? .specification(configuration.specificationName) : .initialAndNext(initial: behaviorName, next: \"Next\"),\n",
+    "expect_layer": "tests",
+    "expect_test": "ModuleFrameAssemblyTests",
+    "why": "The obligation's cfg names the model's own specification instead of the restricted behaviour: TLC checks the property from every initial state, not from the states the claim's condition selects, and reports a violation the native checker does not. The module text is unchanged; only the cfg differs."
   }
 ]

@@ -673,9 +673,9 @@ private enum ReachableInvariantFailure {
 
     @Test("generated TLA export rejects a different target Int width")
     func rejectsCrossWidthExport() throws {
-        let source = "---- MODULE WidthMismatch ----\n====\n"
+        let source = TLAModuleSource(name: "WidthMismatch", extends: [], body: [])
         do {
-            _ = try RenderedSpecification(_generatedModule: "WidthMismatch", source: source,
+            _ = try RenderedSpecification(_generatedModule: source,
                 compilationIdentity: "width-mismatch", declarations: [], _generatedConstants: [], checkDeadlock: false,
                 _generatedIntegerBitWidth: Int.bitWidth - 1, _generatedIntrinsicInvariants: [],
                 invariants: [], reachabilityProperties: [], properties: [], refinements: [],

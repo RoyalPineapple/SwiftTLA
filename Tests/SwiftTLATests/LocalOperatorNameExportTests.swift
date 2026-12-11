@@ -106,7 +106,7 @@ struct LocalOperatorNameExportTests {
         }
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         let module = try program.renderModule()
-        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module))
+        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
         for text in [module.renderedModuleSource, plusCal] {
             #expect(text.contains(
                 "\nRECURSIVE Outer(_)\nOuter(input) == (LET Inner(n) == (n + input) IN Inner(1))\n"))
