@@ -119,22 +119,32 @@ package enum TLASpecVerifier {
             parsed: try SpecParser.parse(input))
     }
 
-    private static func verifiedModel<Evidence>(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
+    /// A pair is one ordinary model built from its two models and their wires. Kept apart from `verifiedModel`,
+    /// whose frame is on the stack while the parser recurses.
+    private static func pairedModel<Evidence>(
+        _ pair: PairedModelSource.Reading, compile: (TLASpec) throws -> (CompiledSpecification, Evidence)
+    ) throws -> (model: MacroCompilation, evidence: Evidence) {
+        // A pair is one ordinary model built from its two models and their wires.
+        let combined = try pair.machines.combined()
+        let (compilation, evidence) = try compile(combined)
+        let resolver = SourceTypeResolver(metadata: SourceTypeMetadata(enums: pair.enums))
+        let surface = try pair.surface(of: combined)
+        var generated = GeneratedSurface(typeName: pair.machines.name)
+        generated.namespace = true
+        generated.payloadLabels = surface.payloadLabels
+        generated.effectsType = surface.hasEffects ? PairedModelSurface.requestsName : nil
+        generated.pair = surface
+        return (try MacroCompilation(program: try CompiledProgram(inputs: resolver.resolve(in: compilation)),
+            surface: generated), evidence)
+    }
+
+    private static func verifiedModel<Evidence>(
+        _ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
         armLocation: ((FunctionCallExprSyntax) -> String?)?,
-        compile: (TLASpec) throws -> (CompiledSpecification, Evidence)) throws -> (model: MacroCompilation, evidence: Evidence) {
+        compile: (TLASpec) throws -> (CompiledSpecification, Evidence)
+    ) throws -> (model: MacroCompilation, evidence: Evidence) {
         if let pair = try PairedModelSource.read(in: declaration, modules: modules) {
-            // A pair is one ordinary model built from its two models and their wires.
-            let combined = try pair.machines.combined()
-            let (compilation, evidence) = try compile(combined)
-            let resolver = SourceTypeResolver(metadata: SourceTypeMetadata(enums: pair.enums))
-            let surface = try pair.surface(of: combined)
-            var generated = GeneratedSurface(typeName: pair.machines.name)
-            generated.namespace = true
-            generated.payloadLabels = surface.payloadLabels
-            generated.effectsType = surface.hasEffects ? PairedModelSurface.requestsName : nil
-            generated.pair = surface
-            return (try MacroCompilation(program: try CompiledProgram(inputs: resolver.resolve(in: compilation)),
-                surface: generated), evidence)
+            return try pairedModel(pair, compile: compile)
         }
         let read = try parsedModel(declaration, modules: modules, armLocation: armLocation)
         let source = read.source, parsed = read.specification

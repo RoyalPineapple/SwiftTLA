@@ -755,6 +755,30 @@ extension NativeCodeGenerationTests {
 
     @Test("Nested source updates preserve scoped variables through parentheses")
     func nestedSourceUpdates() throws {
+        let declaration = try Self.nestedSourceDeclaration()
+        let model = try TLASpecVerifier.parseAndVerify(declaration)
+        let compilation = try parsedAuthoredStateSpec(declaration).compile()
+        #expect(model.program.identity == compilation.identity)
+    }
+
+    /// A Darwin secondary thread, a Swift Testing worker among them, has a 512 KB stack. In a debug build the
+    /// compiler's frames for this model once took about 515 KB, and the test process died of a stack overflow on
+    /// the Mac. It now takes about 300 KB on Linux. The limit here is 448 KB: on Linux a 512 KB thread still ran
+    /// the old compiler, a 448 KB one did not.
+    @Test("A model with nested source updates compiles on a thread with a 448 KB stack")
+    func nestedSourceUpdatesFitASecondaryThreadStack() async throws {
+        let declaration = try Self.nestedSourceDeclaration()
+        let identity = try await withCheckedThrowingContinuation { continuation in
+            let thread = Thread {
+                continuation.resume(with: Result { try TLASpecVerifier.parseAndVerify(declaration).program.identity })
+            }
+            thread.stackSize = 448 * 1024
+            thread.start()
+        }
+        #expect(identity == (try parsedAuthoredStateSpec(declaration).compile().identity))
+    }
+
+    static func nestedSourceDeclaration() throws -> StructDeclSyntax {
         let update = (0..<12).reduce("state.count.expr") { expression, _ in "(\(expression) + 1)" }
         let source = Parser.parse(source: """
         struct NestedSource {
@@ -771,10 +795,7 @@ extension NativeCodeGenerationTests {
         }
         """)
         #expect(!source.hasError)
-        let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let model = try TLASpecVerifier.parseAndVerify(declaration)
-        let compilation = try parsedAuthoredStateSpec(declaration).compile()
-        #expect(model.program.identity == compilation.identity)
+        return try #require(source.statements.first?.item.as(StructDeclSyntax.self))
     }
 
     @Test("Nested state-dependent updates emit valid Swift")

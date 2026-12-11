@@ -687,6 +687,8 @@ package struct CompiledTypeChecker: Sendable {
         plan: (inout CompiledTypeChecker, Node) throws -> CheckedNodePlan<Node>) throws -> [Node] {
         var pending = roots.reversed().map(NodeCheckTask.visit)
         var results: [Node] = []
+        // Each case runs in its own closure, so a debug build gives its locals their own frame, popped before the next
+        // task; one frame holding every case's locals took 272 KB of the caller's stack. `return` in a case ends the task.
         while let task = pending.popLast() {
             let branch: CheckedNodePlan<Node>
             switch task {
@@ -1316,6 +1318,7 @@ package struct CompiledTypeChecker: Sendable {
             do {
                 switch task {
                 case .check(let expression, let expected):
+                    try { () throws in
                     if let alternatives = expected.unionAlternatives {
                         switch expression.operation {
                         case .value, .functionLiteral, .setLiteral, .recordLiteral, .union, .intersection, .setDifference:
@@ -1325,7 +1328,7 @@ package struct CompiledTypeChecker: Sendable {
                                 alternatives: alternatives[...], scope: self, pending: pending, results: results,
                                 ancestors: ancestors, frames: operandFrames, scopes: suspendedScopes, calls: checkedCalls))
                             pending.append(.nextUnionAlternative)
-                            continue
+                            return
                         default: break
                         }
                     }
@@ -1841,7 +1844,9 @@ package struct CompiledTypeChecker: Sendable {
                         results.append(checked.resultType)
                         completed = checked
                     }
+                    }()
                 case .nextUnionAlternative:
+                    try { () throws in
                     var trial = trials.removeLast()
                     if let alternative = trial.alternatives.popFirst() {
                         self = trial.scope
@@ -1856,13 +1861,17 @@ package struct CompiledTypeChecker: Sendable {
                         try finish(.init(type: trial.expected, computationType: match.computationType,
                                          children: match.computation.children), in: &self)
                     }
+                    }()
                 case .acceptUnionAlternative:
+                    try { () throws in
                     guard let completed else { throw CompiledValueType.diagnostic("checking", "missing checked union alternative") }
                     trials[trials.count - 1].matches.append((self, completed))
                     restore(trials[trials.count - 1])
                     self = trials[trials.count - 1].scope
                     pending.append(.nextUnionAlternative)
+                    }()
                 case .call(let expression, let operation, let arguments, let expected):
+                    try { () throws in
                     let target = boundOperators[operation.declarationID]?.operation ?? operation
                     guard let definition = inputs.semantics.operators[target.declarationID],
                           definition.parameters.count == arguments.count else {
@@ -1877,7 +1886,9 @@ package struct CompiledTypeChecker: Sendable {
                         case .operator: pending.append(.result(.unknown))
                         }
                     }
+                    }()
                 case .enterCall(let expression, let requested, let arguments, let expected):
+                    try { () throws in
                     guard results.count >= arguments.count else {
                         throw CompiledValueType.diagnostic("checking", "missing checked call arguments")
                     }
@@ -1911,7 +1922,9 @@ package struct CompiledTypeChecker: Sendable {
                             ])
                         }
                     }
+                    }()
                 case .finishOperator(var operation):
+                    try { () throws in
                     guard let result = results.popLast(), let body = completed else {
                         throw CompiledValueType.diagnostic("checking", "missing checked operator body")
                     }
@@ -1927,7 +1940,7 @@ package struct CompiledTypeChecker: Sendable {
                         operation.context = inferred
                         operation.inputTypes = refinedInputs
                         pending.append(contentsOf: [.finishOperator(operation), .check(operation.body, expected: inferred)])
-                        continue
+                        return
                     }
                     pending.append(.completeOperator(operation, body: body, result: result))
                     if let domain = operation.domain, let parameter = operation.parameters.first {
@@ -1936,13 +1949,17 @@ package struct CompiledTypeChecker: Sendable {
                             .check(.init(operation: .in, children: [.boundValue(parameter), domain]), expected: .bool)
                         ])
                     }
+                    }()
                 case .completeOperator(let operation, let body, let result):
+                    try { () throws in
                     let domainGuard = operation.domain != nil && !operation.parameters.isEmpty ? completed : nil
                     activeOperators.remove(operation.specialization)
                     checkedCalls.append(.init(specialization: operation.specialization, parameters: operation.parameters,
                         implementation: .checked(body: body, domainGuard: domainGuard), result: result, bindings: bindings, boundOperators: boundOperators,
                         callbackUses: callbackUses, callbackArguments: operation.callbackArguments))
+                    }()
                 case .leaveCall(let call):
+                    try { () throws in
                     guard let resolved = checkedCalls.popLast(), var caller = suspendedScopes.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing checked call or caller context")
                     }
@@ -1964,7 +1981,9 @@ package struct CompiledTypeChecker: Sendable {
                             pending.append(contentsOf: [.discard, .retainOperand(argument.0), .check(argument.1, expected: refined)])
                         }
                     }
+                    }()
                 case .refineCallCaptures(let operation, let resolved):
+                    try { () throws in
                     var checks: [ExpressionCheckTask] = []
                     if case .reference(let id, _) = operation, let captures = localCaptures[id] {
                         checks.append(contentsOf: capturedValueChecks(captures, using: resolved.refinedBindings))
@@ -1984,11 +2003,15 @@ package struct CompiledTypeChecker: Sendable {
                     }
                     pending.append(.forwardCallbacks(resolved))
                     pending.append(contentsOf: checks.reversed())
+                    }()
                 case .refineCapture(let binder, let original, let refined):
+                    try { () throws in
                     if bindings[binder] == original {
                         pending.append(contentsOf: [.discard, .check(.boundValue(binder), expected: refined)])
                     }
+                    }()
                 case .forwardCallbacks(let resolved):
+                    try { () throws in
                     for (parameter, uses) in resolved.callbackUses {
                         if resolved.call.callbackArguments[parameter] == nil, boundOperators[parameter] != nil {
                             for use in uses { recordCallback(parameter, call: use) }
@@ -1996,7 +2019,9 @@ package struct CompiledTypeChecker: Sendable {
                             for use in uses { recordCallback(origin, call: use) }
                         }
                     }
+                    }()
                 case .completeCall(let expression, let call, let expected):
+                    try { () throws in
                     let checked: CheckedType
                     if case .functionApply = expression.operation {
                         checked = .init(type: call.result, computationType: call.result, call: call)
@@ -2007,7 +2032,9 @@ package struct CompiledTypeChecker: Sendable {
                     }
                     results.append(checked.type)
                     try finish(checked, in: &self)
+                    }()
                 case .finishArgument(let id, let refinement):
+                    try { () throws in
                     guard let refined = results.popLast(), var caller = suspendedScopes.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing suspended argument context")
                     }
@@ -2017,7 +2044,9 @@ package struct CompiledTypeChecker: Sendable {
                     self = caller
                     results.append(refined)
                     try finish(.init(type: refined, computationType: refined), in: &self)
+                    }()
                 case .finishBindingDomain(let id):
+                    try { () throws in
                     guard let domain = results.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing refined binding domain")
                     }
@@ -2026,19 +2055,25 @@ package struct CompiledTypeChecker: Sendable {
                     activeBindingRefinements.remove(id)
                     results.append(refined)
                     try finish(.init(type: refined, computationType: refined), in: &self)
+                    }()
                 case .bind(let id):
+                    try { () throws in
                     guard let type = results.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing checked binding type")
                     }
                     bindings[id] = type
+                    }()
                 case .bindDomain(let id, let retainElement):
+                    try { () throws in
                     guard let domain = results.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing checked binding domain")
                     }
                     let item = try element(domain)
                     bindings[id] = item
                     if retainElement { results.append(item) }
+                    }()
                 case .refineDomainKey(let expected):
+                    try { () throws in
                     if case .set(let element) = expected, case .dictionary(let key, let value)? = results.last,
                        let operand = ancestors.last?.children[0] {
                         let context = try projectionStorageType(key, expected: element)
@@ -2047,7 +2082,9 @@ package struct CompiledTypeChecker: Sendable {
                             pending.append(contentsOf: [.retainOperand(0), .check(operand, expected: .dictionary(context, value))])
                         }
                     }
+                    }()
                 case .finishUnaryCollection(let expected):
+                    try { () throws in
                     guard let source = results.popLast(), let expression = ancestors.last else {
                         throw CompiledValueType.diagnostic("checking", "missing checked collection operand")
                     }
@@ -2078,7 +2115,9 @@ package struct CompiledTypeChecker: Sendable {
                     let checked = try checkedType(result, expected: expected, operandContexts: [source])
                     results.append(checked.type)
                     try finish(checked, in: &self)
+                    }()
                 case .finishFunctionSet(let expected):
+                    try { () throws in
                     guard let range = results.popLast(), let domain = results.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing checked function-set operands")
                     }
@@ -2086,7 +2125,9 @@ package struct CompiledTypeChecker: Sendable {
                     let checked = try checkedType(result, expected: expected, operandContexts: [domain, range])
                     results.append(checked.type)
                     try finish(checked, in: &self)
+                    }()
                 case .finishRandomSubset(let expected):
+                    try { () throws in
                     guard let domain = results.popLast(), let count = results.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing checked random-subset operands")
                     }
@@ -2096,16 +2137,22 @@ package struct CompiledTypeChecker: Sendable {
                     let checked = try checkedType(domain, expected: expected, operandContexts: [count, domain])
                     results.append(checked.type)
                     try finish(checked, in: &self)
+                    }()
                 case .finishRandomElement(let expected):
+                    try { () throws in
                     guard let domain = results.popLast(), case .set(let element) = domain else {
                         throw CompiledValueType.diagnostic("RandomElement", "expected a set domain")
                     }
                     let checked = try checkedType(element, expected: expected, operandContexts: [domain])
                     results.append(checked.type)
                     try finish(checked, in: &self)
+                    }()
                 case .refineDomain(let domain, let id):
+                    try { () throws in
                     pending.append(contentsOf: [.retainOperand(0), .check(domain, expected: .set(bindings[id] ?? .unknown))])
+                    }()
                 case .finishSetPredicate(let choosing):
+                    try { () throws in
                     guard let domain = results.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing checked predicate domain")
                     }
@@ -2113,12 +2160,16 @@ package struct CompiledTypeChecker: Sendable {
                     // Preserve nominal refinements established by the predicate.
                     results.append(result)
                     try finish(.init(type: result, computationType: result, operandContexts: [domain, .bool]), in: &self)
+                    }()
                 case .set:
+                    try { () throws in
                     guard let item = results.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing checked set element")
                     }
                     results.append(.set(item))
+                    }()
                 case .setElements(var remaining, let element):
+                    try { () throws in
                     if let next = remaining.popFirst() {
                         pending.append(contentsOf: [
                             .mergeSetElement(remaining, previous: element),
@@ -2127,18 +2178,24 @@ package struct CompiledTypeChecker: Sendable {
                     } else {
                         results.append(.set(element))
                     }
+                    }()
                 case .mergeSetElement(let remaining, let previous):
+                    try { () throws in
                     guard let item = results.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing checked set member")
                     }
                     let element = try CompiledValueType.merge(previous, item)
                     pending.append(.setElements(remaining, element: element))
+                    }()
                 case .dictionary:
+                    try { () throws in
                     guard let value = results.popLast(), let key = results.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing checked function operands")
                     }
                     results.append(.dictionary(key, value))
+                    }()
                 case .reconcile(let yes, let no, let expected):
+                    try { () throws in
                     guard let right = results.popLast(), let left = results.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing checked branch types")
                     }
@@ -2201,7 +2258,9 @@ package struct CompiledTypeChecker: Sendable {
                             ])
                         }
                     }
+                    }()
                 case .setOperands(let lhs, let rhs, let expected):
+                    try { () throws in
                     guard let compared = results.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing checked set operand types")
                     }
@@ -2209,13 +2268,15 @@ package struct CompiledTypeChecker: Sendable {
                     _ = try element(context)
                     if context == compared {
                         results.append(context)
-                        continue
+                        return
                     }
                     pending.append(contentsOf: [
                         .retainOperand(1), .check(rhs, expected: context),
                         .discard, .retainOperand(0), .check(lhs, expected: context),
                     ])
+                    }()
                 case .membership(let expected):
+                    try { () throws in
                     guard let value = results.popLast(), let domain = results.popLast(),
                           let expression = ancestors.last, let operands = operandFrames.last else {
                         throw CompiledValueType.diagnostic("checking", "missing checked membership operands")
@@ -2230,7 +2291,9 @@ package struct CompiledTypeChecker: Sendable {
                             ])
                         }
                     }
+                    }()
                 case .finishMembership(let expected):
+                    try { () throws in
                     guard let operands = operandFrames.last,
                           let value = operands[0], let domain = operands[1] else {
                         throw CompiledValueType.diagnostic("checking", "missing refined membership operands")
@@ -2238,7 +2301,9 @@ package struct CompiledTypeChecker: Sendable {
                     let checked = try checkedType(.bool, expected: expected, children: [value, domain])
                     results.append(checked.type)
                     try finish(checked, in: &self, refineOperands: false)
+                    }()
                 case .comparison(let expected), .subset(let expected):
+                    try { () throws in
                     guard let context = results.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing checked comparison operands")
                     }
@@ -2246,7 +2311,9 @@ package struct CompiledTypeChecker: Sendable {
                     let checked = try checkedType(.bool, expected: expected, operandContexts: [context, context])
                     results.append(checked.type)
                     try finish(checked, in: &self)
+                    }()
                 case .caseOperands(let index, let type, let expected):
+                    try { () throws in
                     guard let expression = ancestors.last, case .caseExpr(let hasOtherwise) = expression.operation else {
                         throw CompiledValueType.diagnostic("case", "missing checked case expression")
                     }
@@ -2270,38 +2337,50 @@ package struct CompiledTypeChecker: Sendable {
                             .retainOperand(index), .check(expression.children[index], expected: type)
                         ])
                     }
+                    }()
                 case .caseValue(let index, let expected):
+                    try { () throws in
                     guard let type = results.popLast() else {
                         throw CompiledValueType.diagnostic("case", "missing checked case value")
                     }
                     pending.append(.caseOperands(index: index, type: type, expected: expected))
+                    }()
                 case .finishCheckedOperands(let expected):
+                    try { () throws in
                     guard let result = results.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing checked result type")
                     }
                     let checked = try checkedType(result, expected: expected)
                     results.append(checked.type)
                     try finish(checked, in: &self, refineOperands: false)
+                    }()
                 case .finish(let expected):
+                    try { () throws in
                     guard let result = results.popLast(), let expression = ancestors.last else {
                         throw CompiledValueType.diagnostic("checking", "missing checked expression type")
                     }
                     let checked = try finishExpression(expression, result: result, expected: expected)
                     results.append(checked.type)
                     try finish(checked, in: &self)
+                    }()
                 case .letBody(let id, let body, let expected):
+                    try { () throws in
                     pending.append(contentsOf: [
                         .finishLetBody(id, body, original: bindings[id], expected: expected),
                         .check(body, expected: expected)
                     ])
+                    }()
                 case .finishLetBody(let id, let body, let original, let expected):
+                    try { () throws in
                     // A later use can refine this binder; earlier uses must
                     // then be checked against the same native representation.
                     if bindings[id] != original {
                         _ = results.popLast()
                         pending.append(.letBody(id, body, expected: expected))
                     }
+                    }()
                 case .boundValue(let id, let check, let expected):
+                    try { () throws in
                     ancestors.append(.boundValue(id))
                     operandFrames.append([:])
                     switch check {
@@ -2327,12 +2406,14 @@ package struct CompiledTypeChecker: Sendable {
                             .check(domain, expected: .set(expected)),
                         ])
                     }
+                    }()
                 case .recordContext(let expected):
+                    try { () throws in
                     guard let expression = ancestors.last, case .recordAccess(let name) = expression.operation, let source = operandFrames.last?[0] else {
                         throw CompiledValueType.diagnostic("recordAccess", "missing checked record source")
                     }
                     pending.append(.finishRecordAccess(expected: expected))
-                    if source.resultType == .unknown { continue }
+                    if source.resultType == .unknown { return }
                     guard var fields = source.resultType.recordFields,
                           let index = fields.firstIndex(where: { $0.name == name }) else {
                         throw annotated(CompiledValueType.diagnostic("recordAccess",
@@ -2344,7 +2425,9 @@ package struct CompiledTypeChecker: Sendable {
                     if source.resultType != context {
                         pending.append(contentsOf: [.discard, .retainOperand(0), .check(expression.children[0], expected: context)])
                     }
+                    }()
                 case .finishRecordAccess(let expected):
+                    try { () throws in
                     guard let expression = ancestors.last, case .recordAccess(let name) = expression.operation, let source = operandFrames.last?[0] else {
                         throw CompiledValueType.diagnostic("recordAccess", "missing checked record source")
                     }
@@ -2355,7 +2438,9 @@ package struct CompiledTypeChecker: Sendable {
                     let checked = try checkedType(result, expected: expected, operandContexts: [source.resultType])
                     results.append(checked.type)
                     try finish(checked, in: &self)
+                    }()
                 case .tupleProjectionLiteral(let source):
+                    try { () throws in
                     guard let operands = operandFrames.last else {
                         throw CompiledValueType.diagnostic("tupleAccess", "missing checked tuple literal")
                     }
@@ -2369,7 +2454,9 @@ package struct CompiledTypeChecker: Sendable {
                         operandFrames[operandFrames.count - 1][0] = checkedOccurrence(source,
                             annotation: .init(type: type, computationType: type, children: children))
                     }
+                    }()
                 case .tupleProjectionContext(let index, let expected):
+                    try { () throws in
                     guard let expression = ancestors.last, let source = operandFrames.last?[0] else {
                         throw CompiledValueType.diagnostic("tupleAccess", "missing checked tuple source")
                     }
@@ -2386,7 +2473,9 @@ package struct CompiledTypeChecker: Sendable {
                     if source.resultType != context {
                         pending.append(contentsOf: [.discard, .retainOperand(0), .check(expression.children[0], expected: context)])
                     }
+                    }()
                 case .finishTupleAccess(let index, let expected):
+                    try { () throws in
                     guard let source = operandFrames.last?[0] else {
                         throw CompiledValueType.diagnostic("tupleAccess", "missing checked tuple source")
                     }
@@ -2402,7 +2491,9 @@ package struct CompiledTypeChecker: Sendable {
                     let checked = try checkedType(result, expected: expected, children: [source])
                     results.append(checked.type)
                     try finish(checked, in: &self, refineOperands: false)
+                    }()
                 case .finishSequenceOperation(let expected):
+                    try { () throws in
                     guard let expression = ancestors.last, let operands = operandFrames.last, let source = operands[0] else {
                         throw CompiledValueType.diagnostic("sequence", "missing checked sequence source")
                     }
@@ -2418,7 +2509,9 @@ package struct CompiledTypeChecker: Sendable {
                     let checked = try checkedType(result, expected: expected, operandContexts: operandContexts)
                     results.append(checked.type)
                     try finish(checked, in: &self)
+                    }()
                 case .applicationKey(let expected):
+                    try { () throws in
                     guard case .functionApply = ancestors.last?.operation, let key = ancestors.last?.children[1], let source = operandFrames.last?[0] else {
                         throw CompiledValueType.diagnostic("function", "missing checked application source")
                     }
@@ -2426,14 +2519,16 @@ package struct CompiledTypeChecker: Sendable {
                     switch source.resultType {
                     case .unknown:
                         pending.append(contentsOf: [.applicationSource(expected: expected), .check(key, expected: .unknown)])
-                        continue
+                        return
                     case .dictionary(let domain, _): keyType = domain
                     case .array, .tuple: keyType = .int
                     case .record, .nominalRecord: keyType = .string
                     default: throw CompiledValueType.diagnostic("function", "expected a native dictionary, sequence, or record")
                     }
                     pending.append(contentsOf: [.finishApplication(expected: expected), .discard, .retainOperand(1), .check(key, expected: keyType)])
+                    }()
                 case .applicationSource(let expected):
+                    try { () throws in
                     guard case .functionApply = ancestors.last?.operation, let source = ancestors.last?.children[0], let keyType = results.popLast() else {
                         throw CompiledValueType.diagnostic("function", "missing inferred application domain")
                     }
@@ -2441,7 +2536,9 @@ package struct CompiledTypeChecker: Sendable {
                         .applicationKey(expected: expected), .discard, .retainOperand(0),
                         .check(source, expected: .dictionary(keyType, expected))
                     ])
+                    }()
                 case .finishApplication(let expected):
+                    try { () throws in
                     guard case .functionApply = ancestors.last?.operation, let key = ancestors.last?.children[1],
                           let operands = operandFrames.last, let source = operands[0], let checkedKey = operands[1] else {
                         throw CompiledValueType.diagnostic("function", "missing checked application operands")
@@ -2482,7 +2579,9 @@ package struct CompiledTypeChecker: Sendable {
                     let checked = try checkedType(result, expected: expected, operandContexts: [sourceType, checkedKey.resultType])
                     results.append(checked.type)
                     try finish(checked, in: &self)
+                    }()
                 case .updateKey(let expected):
+                    try { () throws in
                     guard case .except = ancestors.last?.operation, let key = ancestors.last?.children[1], let source = operandFrames.last?[0] else {
                         throw CompiledValueType.diagnostic("except", "missing checked update source")
                     }
@@ -2495,7 +2594,9 @@ package struct CompiledTypeChecker: Sendable {
                     default: throw CompiledValueType.diagnostic("except", "unsupported update shape \(source.resultType.swiftType)")
                     }
                     pending.append(contentsOf: [.updateValue(expected: expected), .discard, .retainOperand(1), .check(key, expected: keyType)])
+                    }()
                 case .updateValue(let expected):
+                    try { () throws in
                     guard case .except = ancestors.last?.operation, let key = ancestors.last?.children[1], let value = ancestors.last?.children[2], let source = operandFrames.last?[0] else {
                         throw CompiledValueType.diagnostic("except", "missing checked update key")
                     }
@@ -2521,7 +2622,9 @@ package struct CompiledTypeChecker: Sendable {
                     default: throw CompiledValueType.diagnostic("except", "unsupported update shape \(source.resultType.swiftType)")
                     }
                     pending.append(contentsOf: [.finishUpdate(expected: expected), .discard, .retainOperand(2), .check(value, expected: valueType)])
+                    }()
                 case .finishUpdate(let expected):
+                    try { () throws in
                     guard let operands = operandFrames.last,
                           let source = operands[0], let key = operands[1], let value = operands[2] else {
                         throw CompiledValueType.diagnostic("except", "missing checked update operands")
@@ -2538,15 +2641,19 @@ package struct CompiledTypeChecker: Sendable {
                     results.append(checked.type)
                     try finish(.init(type: checked.type, computationType: checked.computationType,
                         operandContexts: [checked.computationType, key.resultType, value.resultType]), in: &self)
+                    }()
                 case .recordFields(var remaining, let expected):
-                    guard let field = remaining.popFirst() else { continue }
+                    try { () throws in
+                    guard let field = remaining.popFirst() else { return }
                     let hints = expected.recordFields ?? []
                     pending.append(contentsOf: [
                         .recordFields(remaining, expected: expected), .discard,
                         .retainOperand(remaining.startIndex - 1),
                         .check(field.value, expected: hints.first { $0.name == field.name }?.type ?? .unknown)
                     ])
+                    }()
                 case .finishRecord(let expected):
+                    try { () throws in
                     guard case .recordLiteral(let record) = ancestors.last?.operation, let operands = operandFrames.last else {
                         throw CompiledValueType.diagnostic("record", "missing checked record")
                     }
@@ -2570,7 +2677,9 @@ package struct CompiledTypeChecker: Sendable {
                     let checked = try checkedType(result, expected: expected, operandContexts: operandContexts)
                     results.append(checked.type)
                     try finish(checked, in: &self)
+                    }()
                 case .finishAssertView(let shape, let expected):
+                    try { () throws in
                     guard let source = operandFrames.last?[0] else {
                         throw CompiledValueType.diagnostic("view", "missing checked view operand")
                     }
@@ -2578,7 +2687,9 @@ package struct CompiledTypeChecker: Sendable {
                     let checked = try checkedType(asserted, expected: expected)
                     results.append(checked.type)
                     try finish(checked, in: &self, refineOperands: false)
+                    }()
                 case .finishTuple(let expected):
+                    try { () throws in
                     guard let tuple = ancestors.last, let operands = operandFrames.last else {
                         throw CompiledValueType.diagnostic("checking", "missing checked tuple")
                     }
@@ -2591,25 +2702,31 @@ package struct CompiledTypeChecker: Sendable {
                     let checked = try tupleLiteralType(types, expected: expected)
                     results.append(checked.type)
                     try finish(checked, in: &self)
+                    }()
                 case .sequenceContext(let element, let expression):
+                    try { () throws in
                     guard let type = results.popLast() else {
                         throw CompiledValueType.diagnostic("sequence", "missing checked sequence")
                     }
                     if case .tupleLength = ancestors.last?.operation, case .tuple = type {
                         results.append(type)
-                        continue
+                        return
                     }
                     let context = try sequenceContext(type, element: element)
                     if type == context { results.append(type) }
                     else { pending.append(.check(expression, expected: context)) }
+                    }()
                 case .domainArgument(let isFunction, let expected):
+                    try { () throws in
                     guard let domain = results.popLast(), let expression = ancestors.last else {
                         throw CompiledValueType.diagnostic("checking", "missing argument domain")
                     }
                     let key = try element(domain)
                     pending.append(contentsOf: [.finishCheckedOperands(expected: expected), .result(isFunction ? .int : .bool),
                         .discard, .retainOperand(0), .check(expression.children[0], expected: isFunction ? .dictionary(key, .int) : key)])
+                    }()
                 case .sequenceBodyContext(let binder, let index, let expected):
+                    try { () throws in
                     guard let type = results.last, let source = ancestors.last?.children[index] else {
                         throw CompiledValueType.diagnostic("sequence", "missing source for bound expression")
                     }
@@ -2618,7 +2735,9 @@ package struct CompiledTypeChecker: Sendable {
                     let item = try projectionStorageType(sequenceElementType(type), expected: hint)
                     pending.append(contentsOf: [.bindSequenceBody(binder: binder, source: index, item: item, expected: expected),
                         .retainOperand(index), .sequenceContext(element: item, source: source)])
+                    }()
                 case .bindSequenceBody(let binder, let index, let item, let expected):
+                    try { () throws in
                     guard let expression = ancestors.last else { throw CompiledValueType.diagnostic("sequence", "missing binder body") }
                     _ = results.popLast()
                     bindSequenceElement(binder, type: item, source: expression.children[index])
@@ -2626,7 +2745,9 @@ package struct CompiledTypeChecker: Sendable {
                     let bodyType = index == 0 ? .bool : operandFrames.last?[1]?.resultType ?? .unknown
                     pending.append(contentsOf: [.sequenceBodyResult(binder: binder, source: index, item: item, expected: expected),
                         .retainOperand(body), .check(expression.children[body], expected: bodyType)])
+                    }()
                 case .sequenceBodyResult(let binder, let index, let item, let expected):
+                    try { () throws in
                     guard let body = results.popLast(), let expression = ancestors.last else {
                         throw CompiledValueType.diagnostic("sequence", "missing checked body")
                     }
@@ -2634,7 +2755,9 @@ package struct CompiledTypeChecker: Sendable {
                     if index == 2, operandFrames.last?[1]?.resultType != body {
                         pending.append(contentsOf: [.discard, .retainOperand(1), .check(expression.children[1], expected: body)])
                     }
+                    }()
                 case .refineBodySequence(let binder, let index, let item, let result, let expected):
+                    try { () throws in
                     guard let source = operandFrames.last?[index], let expression = ancestors.last else {
                         throw CompiledValueType.diagnostic("sequence", "missing checked source")
                     }
@@ -2644,13 +2767,17 @@ package struct CompiledTypeChecker: Sendable {
                     if source.resultType != type {
                         pending.append(contentsOf: [.discard, .retainOperand(index), .check(expression.children[index], expected: type)])
                     }
+                    }()
                 case .sequenceReplacement(let value):
+                    try { () throws in
                     guard let source = operandFrames.last?[0] else {
                         throw CompiledValueType.diagnostic("sequence", "missing checked sequence for a replacement")
                     }
                     pending.append(contentsOf: [.discard, .retainOperand(2),
                         .check(value, expected: try sequenceElementType(source.resultType))])
+                    }()
                 case .sequenceValue(let value, let expected):
+                    try { () throws in
                     guard let source = results.last, let expression = ancestors.last else {
                         throw CompiledValueType.diagnostic("sequence", "missing checked construction source")
                     }
@@ -2661,7 +2788,9 @@ package struct CompiledTypeChecker: Sendable {
                     } else {
                         pending.append(.check(value, expected: element))
                     }
+                    }()
                 case .finishSequenceConstruction(let expected):
+                    try { () throws in
                     guard let value = results.popLast(), let source = results.popLast(), let expression = ancestors.last else {
                         throw CompiledValueType.diagnostic("sequence", "missing checked construction operands")
                     }
@@ -2676,15 +2805,22 @@ package struct CompiledTypeChecker: Sendable {
                         operandContexts: [sequenceContext(source, element: element), valueContext])
                     results.append(checked.type)
                     try finish(checked, in: &self)
+                    }()
                 case .completeOccurrence(let annotation):
+                    try { () throws in
                     try finish(annotation, in: &self, refineOperands: false)
+                    }()
                 case .result(let type):
+                    try { () throws in
                     results.append(type)
+                    }()
                 case .retainOperand(let index):
+                    try { () throws in
                     guard let completed, !operandFrames.isEmpty else {
                         throw CompiledValueType.diagnostic("checking", "missing checked operand")
                     }
                     operandFrames[operandFrames.count - 1][index] = completed
+                    }()
                 case .discard:
                     _ = results.popLast()
                 }
