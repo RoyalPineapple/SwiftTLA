@@ -1868,6 +1868,10 @@ struct NativeSwiftEmitter {
             guard case .set(let element) = childType(0) else { throw unsupported("sequence from set") }
             return "(\(try emit(0)).sorted(by: \(try ordering(element))))"
         case .sequenceFromFunction:
+            if let mapping = try oneBasedMapping(node.children[0], result: node.resultType, state: state,
+                substitutions: substitutions, activeFunctions: activeFunctions) {
+                return mapping
+            }
             return "(try SwiftTLA._NativeMachineOperations.sequenceElements(\(try emit(0))))"
         case .powerSet:
             let forming = ", forming: \(try swiftType(node.resultType)).self"
@@ -2254,6 +2258,43 @@ struct NativeSwiftEmitter {
             return "\(domain)(\(try emit(0)))"
         default: throw unsupported("DOMAIN")
         }
+    }
+
+    /// `[i \in 1..n |-> e]` as a sequence: the elements in index order, built straight into an array.
+    /// The whole-function route builds the set `1..n`, sorts it and keys a dictionary by it first.
+    /// Both evaluate `n`, then `e` for each index from one upwards, and give the empty sequence when `n < 1`.
+    private mutating func oneBasedMapping(
+        _ function: CompiledExpression, result: CompiledValueType, state: String,
+        substitutions: [BinderID: String], activeFunctions: Set<ResolvedFunctionID>
+    ) throws -> String? {
+        guard case .functionLiteral(let binding) = function.operation, function.dictionaryKeyChange == nil,
+              case .dictionary(.int, let element) = function.resultType, result == .array(element),
+              expressionValues[function] == nil, function.children.count == 2,
+              case .integerRange = function.children[0].operation, expressionValues[function.children[0]] == nil,
+              function.children[0].children[0].operation == .value(.integer(1)),
+              function.children[1].resultType == element
+        else { return nil }
+        let length = try expression(function.children[0].children[1], state: state,
+            substitutions: substitutions, activeFunctions: activeFunctions)
+        let body = try expression(function.children[1], state: state,
+            substitutions: substitutions, activeFunctions: activeFunctions)
+        let elementType = try swiftType(element)
+        let offsets = "SwiftTLA._NativeMachineOperations.sequenceOffsets(length: \(length))"
+        var pending = [function.children[1]], readsIndex = false
+        while !readsIndex, let node = pending.popLast() {
+            readsIndex = node.operation == .boundValue(binding)
+            pending.append(contentsOf: node.children)
+        }
+        guard readsIndex else {
+            return "(try \(offsets).map { (_: \(nativeIntType)) throws -> \(elementType) in \(body) })"
+        }
+        // An offset below the length cannot overflow when it becomes a one-based index.
+        return """
+        (try \(offsets).map { (_offset: \(nativeIntType)) throws -> \(elementType) in
+            let \(binder(binding)): \(nativeIntType) = _offset + 1
+            return \(body)
+        })
+        """
     }
 
     private mutating func functionLiteralExpression(_ node: CompiledExpression, binding: BinderID, state: String,

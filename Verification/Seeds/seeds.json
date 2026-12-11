@@ -670,5 +670,15 @@
     "expect_layer": "tests",
     "expect_test": "SharedDeclarationTests",
     "why": "A shared record is not registered, so a model that names it exports a different formal value than the same record nested in it (or does not compile)."
+  },
+  {
+    "id": "sequence-mapping-offset-index",
+    "construct": "SequenceMapping over 1...n in generated Swift",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift",
+    "find": "let \\(binder(binding)): \\(nativeIntType) = _offset + 1",
+    "replace": "let \\(binder(binding)): \\(nativeIntType) = _offset + 2",
+    "expect_layer": "tests",
+    "expect_test": "SequenceMappingTests",
+    "why": "The direct array build of [i \\in 1..n |-> e] evaluates e at i + 1, so every element of an initial array is shifted by one index."
   }
 ]
