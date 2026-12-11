@@ -339,7 +339,7 @@ extension PairedMachines {
             variables = model.variables.map { variable in
                 let initialization: VariableInitialization
                 switch variable.initialization {
-                case .value: initialization = variable.initialization
+                case .value, .closed: initialization = variable.initialization
                 case .expression(let value): initialization = .expression(expression(value))
                 case .memberOf(let domain): initialization = .memberOf(expression(domain))
                 }

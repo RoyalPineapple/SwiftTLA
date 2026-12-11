@@ -329,6 +329,9 @@ fileprivate struct CompiledModule: Sendable {
     let requiredStandardModules: Set<StandardModule>
     let definitionsBeforeInstances: [Int]
     let definitionsAfterInstances: [Int]
+    /// The literal each closed initial value folded to, by variable name.
+    let foldedInitializations: [String: TLAValue]
+    let preferredStart: [(field: String, value: CompiledValue)]?
 }
 
 /// Formal dependencies retain compiled declarations until the export boundary.
@@ -448,6 +451,8 @@ public struct CompiledSpecification: Sendable {
             return definitions[index]
         })
     }
+    /// The authored State's default start, each field's closed expression folded by the lowerer.
+    package var preferredStart: [(field: String, value: CompiledValue)]? { module.preferredStart }
     fileprivate let module: CompiledModule
     fileprivate let imports: [CompiledModule]
     fileprivate let provenance: TLAModuleBundle.Provenance
@@ -1164,6 +1169,7 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case invalidFormalDeclaration
         case invalidFormalOperatorApplication
         case missingVariableInitializer
+        case invalidClosedValue
         case actionEnablednessInInitializer
         case cyclicActionEnabledness
         case cyclicVariableInitialization
@@ -1419,7 +1425,7 @@ extension TLASpec {
         let imports = compiledModules
         let layout = module.layout
         let semantics = module.semantics
-        let identity = compilationIdentity
+        let identity = folding(module.foldedInitializations).compilationIdentity
         let provenance = TLAModuleBundle.Provenance.compiled(
             identity: identity,
             ownership: closure.entries.map {
@@ -1532,6 +1538,10 @@ extension TLASpec {
             incomingModuleParameters: incomingModuleParameters, importedOperatorNames: importedOperatorNames
         )
         var semantics = try lowerer.lower(spec: self)
+        let preferredStart = try self.preferredStart?.map { start in
+            (field: start.field, value: CompiledValue(formal:
+                try lowerer.closedValue(start.value, at: "variables.\(start.field).preferredStart")))
+        }
         let authoredAlgorithm: (plan: CompiledAuthoredPlusCalAlgorithmPlan, declarations: AuthoredPlusCalDeclarationOrder)?
         if sourceAlgorithms.count == 1, let plan = authoredPlusCalAlgorithmPlan {
             authoredAlgorithm = (try lowerer.authoredPlusCalPlan(plan), try AuthoredPlusCalDeclarationOrder(source: self))
@@ -1662,7 +1672,9 @@ extension TLASpec {
             authoredAlgorithm: authoredAlgorithm,
             requiredStandardModules: lowerer.requiredStandardModules,
             definitionsBeforeInstances: definitionOrder.beforeInstances,
-            definitionsAfterInstances: definitionOrder.afterInstances
+            definitionsAfterInstances: definitionOrder.afterInstances,
+            foldedInitializations: lowerer.foldedInitializations,
+            preferredStart: preferredStart
         )
     }
 
@@ -2052,6 +2064,21 @@ extension TLASpec {
         }
     }
 
+    /// This specification with each closed initial value replaced by the literal it folded to. The identity names
+    /// the folded specification, the same one a literal initial value gives.
+    private func folding(_ values: [String: TLAValue]) -> TLASpec {
+        guard !values.isEmpty else { return self }
+        var folded = self
+        folded.variables = variables.map { variable in
+            guard case .closed = variable.initialization, let value = values[variable.name] else { return variable }
+            return NamedVar(name: variable.name, initialization: .value(value), tlaName: variable.tlaName,
+                displayLabel: variable.displayLabel, generatedSwiftType: variable.generatedSwiftType,
+                resolvedValueType: variable.resolvedValueType,
+                authoredCollectionStorage: variable.authoredCollectionStorage, origin: variable.origin)
+        }
+        return folded
+    }
+
     var compilationIdentity: CompilationIdentity {
         var encoder = CanonicalSpecificationEncoder()
         let source = encoder.encode(self)
@@ -2313,6 +2340,7 @@ private struct CanonicalSpecificationEncoder {
         case .value(let value): return node("value", [canonicalValue(value)])
         case .expression(let expression): return node("expression", [canonicalExpression(expression)])
         case .memberOf(let set): return node("member-of", [canonicalExpression(set)])
+        case .closed(let expression): return node("closed", [canonicalExpression(expression)])
         }
     }
 

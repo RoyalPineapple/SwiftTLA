@@ -56,11 +56,10 @@ extension ParserSession {
             binding.preferredStart = try fields.map { field in
                 let type = try field.resolvedType(using: sourceTypeResolver)
                 guard let syntax = field.preferredInitial,
-                      let expression = decodeTypedFacadeValue(syntax, scope: .empty, expectedEnumType: field.type),
-                      let value = try? evaluateClosed(expression) else {
+                      let expression = decodeTypedFacadeValue(syntax, scope: .empty, expectedEnumType: field.type) else {
                     throw SourceParseDiagnostic(message: "The default start must supply a closed value for each field.", source: field.identifier)
                 }
-                return (field.identifier.text, CompiledValue(formal: value), type)
+                return (field.identifier.text, expression, type)
             }
         }
         binding.fields = try fields.map { field in
@@ -738,13 +737,7 @@ extension ParserSession {
                 ))
                 return
             }
-            let initial: TLAValue
-            switch parsedInitialValue(args[1].expression) {
-            case .value(let value): initial = value
-            case .failure(let diagnostic):
-                components.diagnostics.append(diagnostic)
-                return
-            case nil:
+            guard let initial = parsedInitialValue(args[1].expression) else {
                 components.diagnostics.append(.init(
                     message: "Var requires a supported initial formal value.",
                     source: fc
@@ -754,18 +747,12 @@ extension ParserSession {
             let inferredType = initialValueTypeName(from: args[1].expression)
             components.variables.append(.init(
                 name: varName,
-                initialization: .value(initial),
+                initialization: initial,
                 generatedSwiftType: varTypeName ?? inferredType,
                 origin: .source
             ))
         } else {
-            let initial: TLAValue
-            switch parsedInitialValue(args[0].expression) {
-            case .value(let value): initial = value
-            case .failure(let diagnostic):
-                components.diagnostics.append(diagnostic)
-                return
-            case nil:
+            guard let initial = parsedInitialValue(args[0].expression) else {
                 components.diagnostics.append(.init(
                     message: "Var requires a supported initial formal value.",
                     source: fc
@@ -775,7 +762,7 @@ extension ParserSession {
             let inferredType = initialValueTypeName(from: args[0].expression)
             components.variables.append(.init(
                 name: patternName,
-                initialization: .value(initial),
+                initialization: initial,
                 generatedSwiftType: varTypeName ?? inferredType,
                 origin: .source
             ))
@@ -1028,41 +1015,10 @@ extension ParserSession {
         return enumCaseTypeName(from: expression)
     }
 
-    enum ParsedInitialValue {
-        case value(TLAValue)
-        case failure(SourceParseDiagnostic)
-    }
-
-    func parsedInitialValue(_ expression: ExprSyntax) -> ParsedInitialValue? {
-        if let decoded = decodeStateExpr(expression) {
-            do {
-                return .value(try evaluateClosed(decoded))
-            } catch let error as EvalError {
-                return .failure(.init(
-                    message: "The initial value could not be evaluated.",
-                    source: expression,
-                    actual: error.description
-                ))
-            } catch let error as CompilationDiagnostic {
-                return .failure(.init(
-                    message: "The initial value could not be compiled.",
-                    source: expression,
-                    actual: error.description
-                ))
-            } catch let error as CompiledEvaluationError {
-                return .failure(.init(
-                    message: "The initial value reached an invalid compiled operation.",
-                    source: expression,
-                    actual: error.description
-                ))
-            } catch {
-                return .failure(.init(
-                    message: "The initial value reached an unclassified compiler failure.",
-                    source: expression
-                ))
-            }
-        }
-        return parseInitialExpr(expression).map(ParsedInitialValue.value)
+    /// A `Var` initial value as written: a closed expression, which the lowerer folds to a literal, or a literal.
+    func parsedInitialValue(_ expression: ExprSyntax) -> VariableInitialization? {
+        if let decoded = decodeStateExpr(expression) { return .closed(decoded) }
+        return parseInitialExpr(expression).map(VariableInitialization.value)
     }
 
     func parseBuilderCall(

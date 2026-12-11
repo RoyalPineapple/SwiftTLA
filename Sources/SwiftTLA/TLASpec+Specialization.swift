@@ -5,7 +5,7 @@ extension TLASpec {
         }
         func initialization(_ value: VariableInitialization) -> VariableInitialization {
             switch value {
-            case .value: return value
+            case .value, .closed: return value
             case .expression(let expression): return .expression(state(expression))
             case .memberOf(let set): return .memberOf(state(set))
             }

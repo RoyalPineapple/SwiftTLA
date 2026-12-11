@@ -530,5 +530,15 @@
     "expect_layer": "tests",
     "expect_test": "ExpressionOutliningSharingTests",
     "why": "The adapter gives every shareable operation and type the same code, so the ValueNumbering machine puts trees of different operations in one class (x + y and x * y) and the outlining shares one definition between them. No model in the test fixtures that ConfiguredWideIntegerOutcomeTests compiles has two such trees, so that suite passes with the seed in place (measured: survived). ExpressionOutliningSharingTests outlines two trees that differ only in their last operation and expects no definition."
+  },
+  {
+    "id": "closed-initial-value-identity-unfolded",
+    "construct": "Compiler: identity of a specification with a closed initial value",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "let identity = folding(module.foldedInitializations).compilationIdentity",
+    "replace": "let identity = compilationIdentity",
+    "expect_layer": "tests",
+    "expect_test": "ClosedInitialValueFoldingTests",
+    "why": "The identity names the unfolded closed expression instead of the literal it folds to, so a model written Var(\"x\", 4 / 2 + 1) gets a different identity from Var(\"x\", 3) although its TLA+ and generated machine are the same. The identity literal in generated Swift would change for every non-literal initial value."
   }
 ]
