@@ -10,7 +10,7 @@ import SwiftTLA
 public macro TLAModel(refinementTarget: Bool = false) = #externalMacro(module: "SwiftTLAPlugin", type: "ModelMacro")
 
 @attached(member, names: named(defaultValue), named(finiteValues), named(_formalSetIndex), named(equal), named(hash),
-          named(_formalHashInputs), named(_formalHash), named(_formalEqualityClasses), named(_formallyEqual))
+          named(_formalHashInputs), named(_formalHash), named(_formalEqualityClasses), named(_formallyEqual), named(_formalKind))
 @attached(extension, conformances: FiniteTLAValueDomain)
 public macro _TLAFiniteEnum() = #externalMacro(module: "SwiftTLAPlugin", type: "FiniteEnumMacro")
 
@@ -20,7 +20,7 @@ public macro _TLAValueEnum() = #externalMacro(module: "SwiftTLAPlugin", type: "V
 @attached(member, names: named(expression))
 @attached(extension, conformances: _GeneratedRecordValue,
           names: named(defaultValue), named(formalValueShape), named(tlaValue), named(init), named(_formalRecordFieldName),
-          named(_formallyEqual), named(_formalHash), named(equal), named(hash))
+          named(_formallyEqual), named(_formalHash), named(equal), named(hash), named(_formalKind))
 public macro _TLARecordValue() = #externalMacro(module: "SwiftTLAPlugin", type: "RecordValueMacro")
 
 /// Declares a source model for `@TLAModel`.

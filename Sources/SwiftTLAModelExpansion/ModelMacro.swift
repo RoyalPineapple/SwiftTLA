@@ -83,6 +83,9 @@ extension FiniteEnumExpansion {
                 """
             ]
         }
+        if !memberNames.contains("_formalKind"), let kind = finiteEnumFormalKind(enumDeclaration) {
+            members.append("public static var _formalKind: SwiftTLA._FormalKind { \(raw: kind) }")
+        }
         if !memberNames.contains("defaultValue") {
             members.append("public static var defaultValue: Self { .\(raw: firstCase) }")
         }
@@ -104,6 +107,31 @@ extension FiniteEnumExpansion {
         ) else { return [] }
         return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.FiniteTLAValueDomain {}")]
     }
+}
+
+/// The kind of a finite enum's formal values, read from its `tlaValue` as the model compiler reads
+/// it: `.constant`, `.string` or `.integer` when every case encodes to that case of `TLAValue`.
+/// Otherwise nil, and the library default. An enum that does not declare `tlaValue` in its body
+/// gets nil too: a declaration in an extension would replace the encoding read here.
+func finiteEnumFormalKind(_ declaration: EnumDeclSyntax) -> String? {
+    let declaresEncoding = declaration.memberBlock.members.contains {
+        $0.decl.as(VariableDeclSyntax.self)?.bindings.contains {
+            $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "tlaValue"
+        } == true
+    }
+    guard declaresEncoding else { return nil }
+    let members = MemberBlockItemListSyntax([MemberBlockItemSyntax(decl: declaration)])
+    guard let source = try? SourceDeclarationTypes.collectEnumVariables(from: members).first else { return nil }
+    let kinds = Set(source.cases.map { item -> String? in
+        switch item.value {
+        case .constant: ".constant"
+        case .string: ".string"
+        case .int: ".integer"
+        default: nil
+        }
+    })
+    guard kinds.count == 1, let kind = kinds.first else { return nil }
+    return kind
 }
 
 public protocol ValueEnumExpansion: MemberMacro {}

@@ -90,4 +90,89 @@ struct EvidenceByteIdentityTests {
         check(try payloads(try InternalMemoryChecks.upstream, caseID: "internal-memory", maximumStates: 1_000_000),
               Expected(count: 1_695_196, sha256: "531d964d31fb303071e5285dff9cd0c3da0d0ffa815119db979226cad5fbf2e5"))
     }
+
+    // Captured from the writer before every model got the generated typed walk and typed leaves.
+
+    @Test("evidence for every leaf shape without a dictionary over model values keeps its exact bytes")
+    func shapeCompleteStateEvidence() throws {
+        check(try payloads(EvidenceShapesChecks.complete, caseID: "shapes-complete", maximumStates: 1_000),
+              Expected(count: 17_063, sha256: "e875830239bf1df3fa3ba97e3ef1c34b41252a6166c63b0834ec329e08b5a483"))
+    }
+
+    @Test("evidence with a tuple VIEW over a set of sets and a VIEW property representative keeps its exact bytes")
+    func shapeTupleViewEvidence() throws {
+        check(try payloads(EvidenceShapesChecks.tupleView, caseID: "shapes-tuple-view", maximumStates: 1_000),
+              Expected(count: 4_574, sha256: "67374f55967b355a7b282634cf42de6081499132908c3c1610fd6c465f21886b"))
+    }
+
+    @Test("evidence with a VIEW evaluated over a union of records keeps its exact bytes")
+    func shapeEvaluatedViewEvidence() throws {
+        check(try payloads(EvidenceShapesChecks.evaluatedView, caseID: "shapes-evaluated-view", maximumStates: 1_000),
+              Expected(count: 14_300, sha256: "517dfbcda69396b61b3a04b30cd205b7a117cd47b9fcfbf1aedbef94604c2839"))
+    }
+
+    @Test("evidence with a sequence of tuples and string-valued enum cases keeps its exact bytes")
+    func sequenceOfTuplesEvidence() throws {
+        check(try payloads(try WriteThroughCacheChecks.upstream, caseID: "write-through-cache", maximumStates: 1_000_000,
+                           checking: ModelChecks(properties: [.TypeInvariant, .Coherence], checkDeadlock: false)),
+              Expected(count: 2_596_298, sha256: "ced9c1ecea6c70350b135c5f4c9724ff95b8e5d0a3981fd176ffd7456104fb8c"))
+    }
+
+    // The typed walk writes every reachable state and evaluated VIEW without materialising it,
+    // with the bytes of the generated materialised projection.
+
+    private func agree<Scenario: ModelValidationScenario>(_ scenario: Scenario,
+        checking: ModelChecks<Scenario.Property>? = nil) throws -> (states: Int, views: Int) {
+        let initial = try scenario.initialMachines()
+        let machine = try #require(initial.first)
+        var states = 0
+        var views = 0
+        var full = CanonicalBinaryState.Encoder()
+        var key = CanonicalBinaryState.Encoder()
+        _ = try scenario.captureValidation(initialMachines: initial, maximumStates: 1_000_000,
+            checking: checking ?? scenario.checking, stopOnViolation: false, stopOnReachability: false, fairness: []) { observation in
+            guard case .state(_, let snapshot, _, _, _) = observation.event else { return }
+            var materialized = false
+            try full.encode(visit: { try machine._visitFormalProjection(of: snapshot, into: &$0) }, projection: {
+                materialized = true
+                return try machine.formalProjection(of: snapshot)
+            })
+            #expect(!materialized)
+            #expect(try Data(full.bytes) == CanonicalBinaryState.encode(machine.formalProjection(of: snapshot)))
+            states += 1
+            guard case .evaluated(let value) = observation.identity else { return }
+            let level = try #require(observation.checkingLevel)
+            let witness = try scenario.formalIdentityProjection(of: snapshot, using: machine, atLevel: level)
+            try key.encode(view: value, projection: {
+                materialized = true
+                return witness
+            })
+            #expect(!materialized)
+            #expect(try Data(key.bytes) == CanonicalBinaryState.encode(witness, viewed: true))
+            views += 1
+        }
+        return (states, views)
+    }
+
+    @Test("every leaf shape is written by the typed walk with its materialised bytes")
+    func shapesAgree() throws {
+        let complete = try agree(EvidenceShapesChecks.complete)
+        #expect(complete.states > 1 && complete.views == 0)
+        let evaluated = try agree(EvidenceShapesChecks.evaluatedView)
+        #expect(evaluated.states > 1 && evaluated.views == evaluated.states)
+    }
+
+    @Test("a sequence of tuples and string-valued enum cases are written by the typed walk")
+    func sequenceOfTuplesAgrees() throws {
+        // Evidence capture checks invariants only; the scenario also selects a refinement property.
+        let result = try agree(try WriteThroughCacheChecks.upstream,
+            checking: ModelChecks(properties: [.TypeInvariant, .Coherence], checkDeadlock: false))
+        #expect(result.states > 1)
+    }
+
+    @Test("a model with dictionaries over model values and unions of records is written by the typed walk")
+    func constantDomainAgrees() throws {
+        let result = try agree(try NanoBlockchainChecks.small)
+        #expect(result.states > 1)
+    }
 }
