@@ -42,9 +42,12 @@ libraries, the ports' libraries and authors' libraries.
 4. **A shared type removes the conversion.** With one `CacheState` and one `Node`, `Map(\.cache, from:
    state.cache)` type-checks (`RefiningCache.refinement`). `from:` requires the same Swift type, so it fails
    when the types are re-declared. That is why the port uses `projecting:` today.
-5. **A build-tool plugin sees everything** (the target and its recursive dependencies' sources: 250+ files
-   in the probe, because macro dependencies count). But it can only add files. It cannot attach member
-   attributes, rewrite the author's declaration or add stored members.
+5. **A build-tool plugin sees everything and can be the one driver.** It sees the target's and its recursive
+   dependencies' sources (250+ files in the probe, because macro dependencies count), and it can only add
+   files. On the real German models (`BuildToolDriver/`), a plugin that expands `.swifttla` model files
+   produces the macro route's code. With `Node`, `CacheState` and `Command` declared once in the same module,
+   the refinement check gives the same results as the port. The model files are no longer Swift files to the
+   editor.
 6. **A macro writes the author's plugin.** The whole plugin file is two lines:
    `@main @TLAModelPlugin(Coherence.self, CacheState.self, Node.self) struct CacheModelsPlugin {}`. The
    attached macro adds the nested model macro type, the linked list, `providingMacros` and the
@@ -72,22 +75,52 @@ libraries, the ports' libraries and authors' libraries.
 - **Verdict:** rejected as the typing mechanism. Its good half survives in Design A: the library is authored
   as plain Swift functions, and the generated machine calls those same bodies.
 
-### Option 2: a SwiftPM build-tool plugin with whole-target visibility
+### Option 2: a SwiftPM build-tool plugin as the one driver
 
-- **Works?** Visibility, yes (probe). As a second driver beside `@TLAModel`, it is forbidden ("One Way"). As
-  the one driver, it must replace the macros. A plugin can only add files, so it cannot attach
-  `@_TLARecordValue` / `@_TLAFiniteEnum` to nested types, add the `memberAttribute` effects, or expand `#spec`.
-  Models would need a new authoring shape that compiles as plain Swift before generation. It also cannot see
-  `private` members from its extension file.
-- **Xcode/Tuist:** the Tuist apps link SwiftPM library products (`Apps/Tuist/ProjectDescriptionHelpers`), so
-  a package plugin runs. It needs "Trust & Enable", like macros. Models in native Xcode targets need an
-  `XcodeProjectPlugin` conformance as well.
-- **Cost:** the tool (the whole compiler) is built for the host once. It reruns over the whole target, and
-  its inputs include every dependency source, swift-syntax included. Any edit in any of them reruns it. You
-  lose per-declaration expansion and in-editor macro diagnostics.
-- **What it would buy:** libraries and shared types in the same module as the model.
-- **Verdict:** rejected. It is a rewrite of the authoring surface and the driver, with worse incremental
-  builds, to gain same-module visibility.
+Probe: `BuildToolDriver/`. It runs on the real German protocol models and builds with CI's flags.
+
+- **Works?** Yes, on real models, including shared types in the same module.
+  - The plugin runs a driver tool over every model file of a target. The tool uses the same public expansion
+    protocols as the compiler plugin and `swifttla-generate`.
+  - Its output is identical to the macro expansion of the same files, except the `file:` strings in source
+    locations, which come from the file name that the host passes in.
+  - With `Node`, `CacheState` and `Command` declared once, both German models compile, and every
+    `projecting:` becomes `to:`/`from:`.
+  - The refinement check gives the same results as the unchanged port. `MCGermanControl`: exhausted,
+    `TypeOK`/`Coherence`/`Refinement` HELD. `SingleNode`: the same 4-step deadlock.
+- **How the author's file survives.** A plugin cannot stop the Swift compiler from compiling a `.swift` file.
+  So model files are named `.swifttla`, which only the plugin reads. Their text stays exactly today's
+  authoring syntax: `@TLAModel`, `#spec`, nested types and helpers. My first reading, that models would need a
+  new authoring shape, was wrong. A target also needs one ordinary `.swift` file, or SwiftPM sees no sources.
+- **What it costs the author.** The model files are not Swift files to the editor. There is no completion, no
+  jump to definition, no indexing and no live errors in them. Errors arrive as build-log lines from the tool
+  (the tool can print `file:line: error:`, which SwiftPM and Xcode link to the source).
+- **Shared types.** The driver gives every model the shared declarations and hoists their expanded form once.
+  It also checks that every model expands them to identical code. One compiler change is needed: the emitter
+  writes `Model.Node` in its `_SetIdentity` typealiases, so the compiler must be told that a shared type is
+  top-level. The probe rewrote those names.
+- **Libraries.** Libraries in the same module or in dependency modules work without linking. The plugin
+  reads the sources of the target and of all its dependencies (probe `ScannedApp`). No author plugin target,
+  no `#externalMacro` line and no separate module are needed.
+- **Xcode/Tuist:** the Tuist apps link SwiftPM library products, so a package plugin runs. It needs
+  "Trust & Enable", like macros. Models in native Xcode targets need an `XcodeProjectPlugin` conformance.
+- **Build cost:** debug, measured. `BuildToolDriver/README.md` has the table.
+  - One model file touched: 66.2 s, against 66.9 s for the macro route on the same file. Both run the same
+    expansion code, so this is a wash.
+  - The plugin reruns every model of the target on any model or shared-type edit. Two models take 37.8 s in
+    the tool alone, and a shared-types edit takes 46.8 s.
+  - An edit to an ordinary Swift file does not rerun it (5.2 s).
+  - A clean cold build of the whole probe (SwiftTLA, swift-syntax, swift-crypto, the tool and three model
+    targets) takes COLD_BUILD_TIME.
+- **Pure/byte-identical:** yes. It is the same passes, run once over the target.
+- **What breaks:**
+  - The macros go ("One Way"): `@TLAModel`, `#spec` and the leaf macros stop being Swift macros, and every
+    model file in the repository and its users is renamed `.swifttla`.
+  - The macro-expansion tests move to the tool.
+  - The emitter needs the top-level type change above.
+- **One route?** Yes, if it replaces the macros. It is forbidden beside them.
+- **Verdict:** viable. It trades editor support in model files for same-module libraries and types, and no
+  author plugin. The build time is the same. The owner must make this choice (see the last section).
 
 ### Option 3: shared types carry their own shape
 
@@ -171,7 +204,8 @@ This is Option 1's authoring, Option 3's shape and Option 4's `#externalMacro`, 
 ### Trade-offs the owner accepts with it
 
 - **Different module, not just different file.** Same file means nested helpers and nested types. A
-  different file in the same module is not supported, and this is a Swift rule, not ours (probe 3).
+  different file in the same module is not supported with macros, and this is a Swift rule, not ours
+  (probe 3). Option 2 lifts it, at the cost of editor support in model files.
 - **Two plugin executables in this package.** Types and libraries carry their syntax through macros, so the
   module that holds `Folds`/`FunctionsModule`/`ZSequences` in `@TLALibrary` form is built by a leaf plugin.
   The plugin that provides `@TLAModel` then links that module. Today's `SwiftTLAPlugin` splits into
@@ -242,8 +276,15 @@ Each step is one pull request in its area. Ponytail review and a cleanliness pas
 
 ## What the owner must decide
 
-1. **Accept "another module, not another file"** for libraries and shared types. The only way to get
-   same-module visibility is Option 2, which replaces the macro driver.
+1. **Macros or a build-tool plugin as the one driver.** Both are proven on real models.
+   - Design A (macros, recommended) keeps model files as Swift files, with completion, indexing and live
+     errors. It requires libraries and shared types in another module, and a small plugin target for authors
+     with their own libraries.
+   - Option 2 (build-tool plugin) allows any file of the same module, with no author plugin. Model files
+     become `.swifttla`, with no Swift editor support, and every model in the repository is renamed.
+   - The build time is the same for one edited model.
+   - I recommend Design A because authors read and write models in an editor every day. Option 2 is the
+     right choice if same-module sharing matters more to the owner than editor support.
 2. **Accept an author-written plugin target** for authors with their own libraries. With `@TLAModelPlugin`,
    it is a `Package.swift` entry, a two-line file and one `#externalMacro` line. The alternative is to
    restrict cross-module libraries to ones SwiftTLA ships.

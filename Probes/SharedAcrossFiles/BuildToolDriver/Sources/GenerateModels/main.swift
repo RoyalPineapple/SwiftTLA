@@ -89,6 +89,19 @@ func insertingShared(into file: SourceFileSyntax) -> SourceFileSyntax {
     return file.with(\.statements, CodeBlockItemListSyntax(items))
 }
 
+/// Rewrites `Model.Node` to `Node` for a hoisted shared type. The emitter qualifies nested type names in a few
+/// places (the `_SetIdentity` typealiases); a real driver would tell the compiler the type is top-level instead.
+final class UnqualifyShared: SyntaxRewriter {
+    let models: Set<String>
+    init(models: Set<String>) { self.models = models }
+    override func visit(_ node: MemberTypeSyntax) -> TypeSyntax {
+        guard let base = node.baseType.as(IdentifierTypeSyntax.self), models.contains(base.name.identifier?.name ?? base.name.text),
+              let name = node.name.identifier?.name, sharedNames.contains(name) else { return super.visit(node) }
+        return TypeSyntax(IdentifierTypeSyntax(name: .identifier(name)).with(\.leadingTrivia, node.leadingTrivia)
+            .with(\.trailingTrivia, node.trailingTrivia))
+    }
+}
+
 /// Removes the expanded shared declarations from the model, and returns them with the model prefix dropped.
 func hoistingShared(from file: SourceFileSyntax) -> (SourceFileSyntax, [String]) {
     guard !sharedNames.isEmpty else { return (file, []) }
@@ -116,7 +129,8 @@ func hoistingShared(from file: SourceFileSyntax) -> (SourceFileSyntax, [String])
         }
         items.append(item)
     }
-    return (file.with(\.statements, CodeBlockItemListSyntax(items)), hoisted)
+    let unqualified = UnqualifyShared(models: models).rewrite(file.with(\.statements, CodeBlockItemListSyntax(items)))
+    return (unqualified.as(SourceFileSyntax.self)!, hoisted)
 }
 
 var firstHoisted: (model: String, text: [String])?
@@ -132,7 +146,8 @@ for path in modelFiles.sorted() {
     }, indentationWidth: .spaces(4))
     let errors = context.diagnostics.filter { $0.diagMessage.severity == .error }
     guard errors.isEmpty else { fail(errors.map { "\(url.lastPathComponent): \($0.message)" }.joined(separator: "\n")) }
-    let (result, hoisted) = hoistingShared(from: expanded)
+    guard let expandedFile = expanded.as(SourceFileSyntax.self) else { fail("expansion is not a file") }
+    let (result, hoisted) = hoistingShared(from: expandedFile)
     if let first = firstHoisted {
         // A shared type is only shareable if every model expands it to the same code.
         guard first.text == hoisted else {
