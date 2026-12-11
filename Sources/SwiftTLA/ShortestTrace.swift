@@ -11,7 +11,7 @@
 ///
 /// The search itself is the machine generated from the `ShortestTraceSearch` model, which TLC checks.
 /// The model numbers states and edge positions from one; this function translates at its boundary.
-func shortestTrace(offsets: [Int], targets: [Int], initial: [Int], goal: Int) throws -> (start: Int, edges: [Int])? {
+package func shortestTrace(offsets: [Int], targets: [Int], initial: [Int], goal: Int) throws -> (start: Int, edges: [Int])? {
     let stateCount = offsets.count - 1
     guard (0..<stateCount).contains(goal) else { return nil }
     let configuration = ShortestTraceSearch.Configuration(
