@@ -14,8 +14,23 @@ var pinnedTLCIsInstalled: Bool { ProcessInfo.processInfo.environment["FINITE_GRA
 func pinnedTLCDistinctStates(
     _ rendered: RenderedSpecification, id: String, checking checks: Set<String>? = nil
 ) throws -> (distinct: Int, output: String) {
+    let bundle = try rendered.tlaBundle(checking: checks ?? rendered.checkNames, checkDeadlock: false)
+    let (outcome, stdout) = try pinnedTLCRun(modules: bundle.files.map { ($0.name, $0.tla) }, root: bundle.root.name,
+                                             cfg: bundle.cfg, id: id)
+    try #require(outcome == .completed, "\(stdout)")
+
+    // TLC reports "<generated> states generated, <distinct> distinct states found".
+    let marker = try #require(stdout.range(of: " distinct states found"), "\(stdout)")
+    let digits = stdout[..<marker.lowerBound].reversed().prefix { $0.isNumber }.reversed()
+    return (try #require(Int(String(digits)), "\(stdout)"), stdout)
+}
+
+/// Runs the pinned TLC on the modules as given, `root` with `cfg`, and returns its outcome and output.
+func pinnedTLCRun(
+    modules: [(name: String, tla: String)], root: String, cfg: String, id: String
+) throws -> (outcome: TLCExecutionOutcome, output: String) {
     let project = packageRoot()
-    let root = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
+    let toolRoot = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
     let lock = try JSONDecoder().decode(PinnedTLCToolchain.self, from: Data(contentsOf:
         project.appendingPathComponent("Verification/FiniteGraph/toolchain.json")))
     #if arch(arm64)
@@ -23,20 +38,19 @@ func pinnedTLCDistinctStates(
     #else
     let architecture = "x86_64"
     #endif
-    let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: root)
-    let tools = try ResolvedTLCToolchain(toolRoot: root, projectRoot: project, pin: pin)
+    let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: toolRoot)
+    let tools = try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: project, pin: pin)
 
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
     defer { try? FileManager.default.removeItem(at: directory) }
-    let bundle = try rendered.tlaBundle(checking: checks ?? rendered.checkNames, checkDeadlock: false)
-    for file in bundle.files {
-        try Data(file.tla.utf8).write(to: directory.appendingPathComponent(file.name + ".tla"))
+    for module in modules {
+        try Data(module.tla.utf8).write(to: directory.appendingPathComponent(module.name + ".tla"))
     }
-    try Data(bundle.cfg.utf8).write(to: directory.appendingPathComponent("model.cfg"))
+    try Data(cfg.utf8).write(to: directory.appendingPathComponent("model.cfg"))
 
     let inputs = try TLCProcessRequest.declaredBundle(
-        root: directory.appendingPathComponent(bundle.root.name + ".tla"),
+        root: directory.appendingPathComponent(root + ".tla"),
         configuration: directory.appendingPathComponent("model.cfg"), imports: [], dependencies: [])
     let retained = directory.appendingPathComponent("observed")
     let outcome = try GeneratedTLCOracle.run(
@@ -44,10 +58,5 @@ func pinnedTLCDistinctStates(
         tools: tools, pin: pin, workRoot: directory, retained: retained,
         invocation: .propertyCheck, renderedActions: [], process: TLCProcessAdapter())
     let stdout = try String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
-    try #require(outcome == .completed, "\(stdout)")
-
-    // TLC reports "<generated> states generated, <distinct> distinct states found".
-    let marker = try #require(stdout.range(of: " distinct states found"), "\(stdout)")
-    let digits = stdout[..<marker.lowerBound].reversed().prefix { $0.isNumber }.reversed()
-    return (try #require(Int(String(digits)), "\(stdout)"), stdout)
+    return (outcome, stdout)
 }
