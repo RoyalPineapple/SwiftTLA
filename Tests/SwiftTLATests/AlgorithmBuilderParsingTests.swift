@@ -543,7 +543,9 @@ import SwiftTLAMacros
         #expect(!["Len", "Cardinality", "TLCGet"].contains(String(formalBinder)))
         #expect(predicate.contains("Len(\(formalBinder))"))
         if binder == "PrintT" { #expect(formalBinder == "PrintT") }
-        #expect(module.components(separatedBy: "Len(").count == 3)
+        // The predicate and the action read the tuple's length; the exported type invariant states it apart.
+        let behavior = module.split(separator: "\n").filter { !$0.contains("TypeOK") }.joined(separator: "\n")
+        #expect(behavior.components(separatedBy: "Len(").count == 3)
     }
 
     @Test("Algorithm parser preserves tuple-valued finite shared domains")
