@@ -620,5 +620,25 @@
     "expect_layer": "tests",
     "expect_test": "PlusCalTranslatorRuleTests",
     "why": "An Algorithm step that assigns one variable twice is accepted, so its exported PlusCal is one the translator rejects."
+  },
+  {
+    "id": "shared-type-qualified-by-model",
+    "construct": "@TLAShared types in generated Swift",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift",
+    "find": "if model.sharedTypeNames.contains(name) { return name }",
+    "replace": "if model.sharedTypeNames.contains(name) && name.isEmpty { return name }",
+    "expect_layer": "tests",
+    "expect_test": "SharedDeclarationTests",
+    "why": "Generated Swift names a shared enum as a member of the model (Model.`Node`), a type that does not exist."
+  },
+  {
+    "id": "shared-record-not-linked",
+    "construct": "@TLAShared records in a model's types",
+    "file": "Sources/SwiftTLACompilerSupport/SourceDeclarationTypes.swift",
+    "find": "if let record = declaration.as(StructDeclSyntax.self) { structs[record.name.text] = record }",
+    "replace": "if let record = declaration.as(StructDeclSyntax.self), record.name.text.isEmpty { structs[record.name.text] = record }",
+    "expect_layer": "tests",
+    "expect_test": "SharedDeclarationTests",
+    "why": "A shared record is not registered, so a model that names it exports a different formal value than the same record nested in it (or does not compile)."
   }
 ]
