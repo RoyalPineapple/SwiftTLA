@@ -17,17 +17,11 @@ struct DerivedKeySymmetry: Sendable {
     /// The configured constant that holds the classes, when the operator does not permute every key.
     let classes: (name: String, value: TLAValue)?
 
-    /// The largest number of permutations of one class that the export gives TLC: 7! = 5,040. TLC computes
-    /// a canonical form for each state with work proportional to the group, so a larger class can cost
-    /// more than it saves; its keys are left in place.
-    static let classLimit = SymmetryReduction.enabled(maximumPermutationCount: 5_040)
-
     /// The classes of keys in `candidates` that no configured value tells apart, each with at least two
-    /// keys and within `limit`, in key order. `fixed` names model values the module itself writes; those
+    /// keys, in key order. There is no size limit: a bound on TLC's work belongs to the validation tooling. `fixed` names model values the module itself writes; those
     /// keys are told apart by the module and are in no class.
     static func interchangeableClasses(of candidates: Set<TLAValue>, configuration: [TLAValue],
-                                       fixed: Set<String>, limit: SymmetryReduction = classLimit) -> [[TLAValue]] {
-        guard case .enabled(let maximumPermutationCount) = limit else { return [] }
+                                       fixed: Set<String>) -> [[TLAValue]] {
         let keys = candidates.filter { key in
             guard case .constant(let name) = key else { return false }
             return !fixed.contains(name)
@@ -49,16 +43,7 @@ struct DerivedKeySymmetry: Sendable {
         }
         var classes: [Int: [TLAValue]] = [:]
         for index in keys.indices { classes[root(index), default: []].append(keys[index]) }
-        return classes.keys.sorted().compactMap { classes[$0] }.filter { members in
-            guard members.count > 1 else { return false }
-            var permutations = 1
-            for factor in 2...members.count {
-                let (product, overflow) = permutations.multipliedReportingOverflow(by: factor)
-                guard !overflow, product <= maximumPermutationCount else { return false }
-                permutations = product
-            }
-            return true
-        }
+        return classes.keys.sorted().compactMap { classes[$0] }.filter { $0.count > 1 }
     }
 
     /// The symmetry over the key type parameters `keys` (each name's configured set), given the configured

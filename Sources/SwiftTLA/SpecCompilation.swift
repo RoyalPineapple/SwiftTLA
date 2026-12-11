@@ -3005,12 +3005,17 @@ extension CompiledProgram {
         }
         replacements = uniqueReplacements
         let instanceLines = calledInstances.map { $0.declaration(moduleNames: moduleNames) }
+        // The root module states the types of its state variables, just before its assumptions; a module it
+        // instances does not repeat them.
+        let typeInvariant = structuralPath.isEmpty ? typeOK(configuredIntegers: renderer.configuredInt64 != nil) : nil
         var result = try metadata.assembleModule(behavior: behavior, renderer: renderer,
-            definitions: [], definitionsBeforeInstances: instanceLines, definitionsAfterInstances: [], instances: instances,
+            definitions: [], definitionsBeforeInstances: instanceLines + (typeInvariant?.definitions ?? []),
+            definitionsAfterInstances: [], instances: instances,
             recursiveFunctions: renderer.resolvedFunctionDefinitions(), renderedRefinements: renderedRefinements,
             renderedFormalModuleReplacements: formalModuleReplacements.map(renderer.formalModuleReplacement),
             configuration: metadata.tlcConfiguration(specificationName: layout.specificationName, behavior: behavior, replacements: replacements,
-                refinementNames: refinements.map(\.name), hasState: !layout.variables.isEmpty),
+                refinementNames: refinements.map(\.name), hasState: !layout.variables.isEmpty)
+                .includingIntrinsicInvariant(typeInvariant?.name),
             requiredStandardModules: requiredStandardModules,
             importedNames: metadata.imports.map { moduleNames[$0] ?? $0 }, instancesAfterBehavior: true)
         result.moduleReplacements = replacements
@@ -3165,11 +3170,9 @@ private extension CompiledModuleMetadata {
                     ? try renderer.actionReference(compiled.id) : nil
             )
         }
-        // The root module states the types of its state variables; a module it instances does not repeat them.
-        let typeInvariant = structuralPath.isEmpty ? typeOK(configuredIntegers: renderer.configuredInt64 != nil) : nil
         let directOutput = try renderedDirectModuleSource(
             definitionsBeforeInstances: definitionsBeforeInstances,
-            definitionsAfterInstances: definitionsAfterInstances + (typeInvariant?.definitions ?? []),
+            definitionsAfterInstances: definitionsAfterInstances,
             renderedInstances: instances,
             recursiveFunctions: recursiveFunctions,
             renderedInvariants: invariants.map(\.1),
@@ -3188,7 +3191,6 @@ private extension CompiledModuleMetadata {
             instancesAfterBehavior: instancesAfterBehavior
         )
         let renderedConfiguration = configuration.includingIntrinsicInvariant(directOutput.evaluationInvariant)
-            .includingIntrinsicInvariant(typeInvariant?.name)
         return RenderedModule(
             moduleName: name, moduleNames: renderer.moduleNames,
             source: directOutput.source, constantValues: constants,

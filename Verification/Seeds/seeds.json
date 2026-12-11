@@ -610,5 +610,25 @@
     "expect_layer": "tests",
     "expect_test": "HelperFunctionContractTests",
     "why": "`reduce` is no longer the fold of the reversed sequence, so it combines the last element first. `digits([1, 2])` is 21 in the machine and the export instead of 12: the machine test reads 21, and the checked graph violates AuditReadsTheShelvesInOrder."
+  },
+  {
+    "id": "derived-key-symmetry-ignores-the-configuration",
+    "construct": "TLA+ export: symmetry derived from a key type parameter",
+    "file": "Sources/SwiftTLA/DerivedKeySymmetry.swift",
+    "find": "                if configuration.allSatisfy({ RenderedSpecification.renamingModelValues($0, names: swap) == $0 }) {",
+    "replace": "                if configuration.prefix(0).allSatisfy({ RenderedSpecification.renamingModelValues($0, names: swap) == $0 }) {",
+    "expect_layer": "tests",
+    "expect_test": "DerivedKeySymmetryTests",
+    "why": "The derivation no longer compares the configured values, so a key the configuration names (RootedVisit's first: Key, KeyedClosure's ordered seeds) is treated as interchangeable and TLC gets Permutations(Key): an unsound reduction. The class tests read one class, and the commutation witness finds a renaming that moves `first` and does not commute with the generated machine's steps."
+  },
+  {
+    "id": "typeok-drops-a-record-field",
+    "construct": "TLA+ export: TypeOK from the state variables' resolved types",
+    "file": "Sources/SwiftTLA/TypeOKRendering.swift",
+    "find": "            let names = fields.map { TLAValue.string($0.name).description }",
+    "replace": "            let names = fields.dropLast().map { TLAValue.string($0.name).description }",
+    "expect_layer": "tests",
+    "expect_test": "ExportedTypeOKTests",
+    "why": "TypeOK forgets a record's last field: DOMAIN note = {\"count\"} rejects every state TLC reaches, and no field predicate checks label. The predicate-text and AuthoredStorageModel tests read the missing field."
   }
 ]

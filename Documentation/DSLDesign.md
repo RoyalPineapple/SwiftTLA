@@ -992,8 +992,9 @@ nothing.
   `KeySymmetryClasses` constant in place. When every key is told apart, the
   export writes no symmetry.
 - Only keys that export as model values are permuted: `String` and `Int` keys
-  get no symmetry. A class of more than seven keys (5,040 permutations) is left
-  out, because TLC's canonical form costs work in proportion to the group.
+  get no symmetry. The product sets no limit on a class's size; a bound on TLC's
+  work (its canonical form costs work in proportion to the group) belongs to the
+  validation tooling, per case.
 - A scenario that selects a temporal property, and a model that declares an
   explicit symmetry or links a refinement, gets no derived symmetry.
 - Native checking stays unreduced. Every comparison of a native graph with a TLC
