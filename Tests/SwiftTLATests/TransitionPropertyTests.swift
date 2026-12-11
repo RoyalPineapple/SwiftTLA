@@ -95,7 +95,7 @@ struct TransitionPropertyTests {
         #expect(next.resultType == .int)
         #expect(next.children[0].operation == comparison.children[1].operation)
         #expect(next.children[0].operation == .boundValue(binding))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "Aliases", program: program))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "Aliases")))
         let source = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(source.contains("nextState.state.value"))
         #expect(!source.contains("CompiledRuntime"))
@@ -108,7 +108,7 @@ struct TransitionPropertyTests {
                 .equal(.nextState(.variable("saved")), .value(.int(0))))))])
         let compilation = try specification.compile()
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "PrimedAliases", program: program))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "PrimedAliases")))
         #expect(throws: CompilationDiagnostic.self) { try emitter.machineMembers() }
     }
 

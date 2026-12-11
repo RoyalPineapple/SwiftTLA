@@ -99,7 +99,7 @@ struct StateDeclarationNamesTests {
             let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
             let api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions)
             #expect(api.variables.first?.argumentLabel == name)
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "BoundStateNames", program: program))
+            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "BoundStateNames")))
             let native = try emitter.machineMembers().map(\.description).joined(separator: "\n")
             #expect(native.contains(".init(swiftName: \"\(name)\", formalName: \"\(formalName)\")"))
             let output = try compiled.productExport().tlaBundle.tla

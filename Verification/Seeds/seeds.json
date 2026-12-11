@@ -332,6 +332,156 @@
     "why": "The run step of the committed machine the lowerer runs does not close the cycle it reports: a cyclic initialization is reported as `first -> second` instead of `first -> second -> first`. Valid models still compile, so the build passes; the run disagrees with the hand-written witness. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
   },
   {
+    "id": "liveness-components-lowlink-not-passed-to-parent-in-committed-machine",
+    "construct": "warm algorithm run by the liveness checker: strongly connected components",
+    "file": "Sources/SwiftTLA/Generated/StronglyConnectedComponents.swift",
+    "find": "                        let (_key0, _element0) = _pending\n                        _value_lowlink_1[_key0 - 1] = _element0",
+    "replace": "                        let (_key0, _element0) = _pending\n                        _ = (_key0, _element0)",
+    "expect_layer": "tests",
+    "expect_test": "StronglyConnectedComponentsModelTests",
+    "why": "The run step `leave` of the committed machine the liveness checker runs no longer lowers the parent's lowlink to the child's when the search goes back up, so a cycle closed through a descendant is split into one component per state. The liveness checker then sees no fair cycle through that component and can report a violated property as satisfied. Only the run (what runToCompletion executes) is edited; the checker's successor code is not, so the model check alone does not see it. The witness tests run the machine and compare it with the hand-written Tarjan search."
+  },
+  {
+    "id": "type-checker-nullary-local-reference-is-not-a-call",
+    "construct": "local operator: a nullary LET operator named in a root expression",
+    "file": "Sources/SwiftTLA/CompiledTypeChecker.swift",
+    "find": "                        pending.append(.call(expression, .reference(id, arity: 0), [], expected: expected))\n",
+    "replace": "                        throw CompiledValueType.diagnostic(\"expression\", \"operator reference \\(id.ordinal)\")\n",
+    "expect_layer": "tests",
+    "expect_test": "LocalOperatorNameExportTests",
+    "why": "A LET operator without parameters, named in an invariant, is a call with no arguments. Checked as a plain value it falls outside the native subset and the whole product export throws (G3)."
+  },
+  {
+    "id": "export-root-without-behavior-writes-an-empty-module",
+    "construct": "export: a root that declares only definitions",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "                || behavior.assume != nil || authoredAlgorithm != nil else {\n",
+    "replace": "                || behavior.assume != nil || authoredAlgorithm != nil || true else {\n",
+    "expect_layer": "tests",
+    "expect_test": "TLAModuleBundleTests",
+    "why": "A library module exported as a root has no behaviour and no reachable definition: the export is an empty module that TLC accepts and checks nothing. It must be refused with a diagnostic."
+  },
+  {
+    "id": "export-repeated-author-name-loses-its-suffix",
+    "construct": "export names: instances of one author's name whose texts differ",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "                    result.names[id] = candidate\n",
+    "replace": "                    result.names[id] = name\n",
+    "expect_layer": "tests",
+    "expect_test": "LocalOperatorNameExportTests",
+    "why": "Two different definitions written under one name: the module declares the name twice (SANY rejects it) or a call reaches the wrong body."
+  },
+  {
+    "id": "export-invariant-level-counts-ignored-arguments",
+    "construct": "invariant witness: a call whose operator ignores its state argument",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "                for (index, argument) in expression.children.enumerated() where callee.parameters.contains(index) {\n",
+    "replace": "                for (index, argument) in expression.children.enumerated() where index >= 0 {\n",
+    "expect_layer": "tests",
+    "expect_test": "ConstantStateClaimsTests",
+    "why": "SANY gives F(x) the level of F's body when F ignores its parameter, so Instance!Never(value) is a constant and TLC folds the invariant before it registers it. The export must add the state witness there, as it does for any constant invariant."
+  },
+  {
+    "id": "export-refinement-of-module-without-behavior-names-nothing",
+    "construct": "refinement: an abstract module that declares no behaviour",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "            guard !refinement.abstract.layout.variables.isEmpty || !refinement.abstract.behavior.actions.isEmpty else {\n",
+    "replace": "            guard true else {\n",
+    "expect_layer": "tests",
+    "expect_test": "RefinementDeclarationTests",
+    "why": "The abstract module is written from its typed program, which holds only what its behaviour uses. Without a behaviour the nested module is empty and the root's Refines == Instance!Spec names nothing; SANY rejects the module."
+  },
+  {
+    "id": "export-suffixed-copy-counts-as-instance-call",
+    "construct": "named instance: a typed copy written under a suffixed name",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "            guard let definition = importedFunctionDefinitions[id], definition.name == name else { return nil }\n",
+    "replace": "            guard let definition = importedFunctionDefinitions[id] else { return nil }\n",
+    "expect_layer": "tests",
+    "expect_test": "FormalOperatorTests",
+    "why": "A copy of an instance operator written under its own suffixed name calls nothing through the instance. Counting it writes an INSTANCE line and bundles a module that nothing uses; in a PlusCal model the INSTANCE line is also out of place."
+  },
+  {
+    "id": "compiled-model-arm-lines-from-the-declaration",
+    "construct": "authored arm source location",
+    "file": "Sources/SwiftTLANativeCompiler/ModelSourceCompiler.swift",
+    "find": "let enums = file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.filter { $0.name.text == name }",
+    "replace": "let enums = file.statements.compactMap { $0.item.as(EnumDeclSyntax.self)?.detached }.filter { $0.name.text == name }",
+    "expect_layer": "tests",
+    "expect_test": "GeneratorDriverAgreementTests",
+    "why": "CompiledModel(source:) reads the model detached from its file, so an authored arm's line is counted from the model's first line and differs from the macro plugin's and swifttla-generate's."
+  },
+  {
+    "id": "saved-step-value-named-by-the-host",
+    "construct": "macro-local name",
+    "file": "Sources/SwiftTLAModelExpansion/SpecExpressionMacro.swift",
+    "find": "let temporary = TokenSyntax.identifier(\"_swiftTLASaved_\" + name.identifier.sourceIdentifierName)",
+    "replace": "let temporary = context.makeUniqueName(\"savedValue\")",
+    "expect_layer": "tests",
+    "expect_test": "GeneratorDriverAgreementTests",
+    "why": "A saved step value's temporary takes the host's unique name, so the compiler plugin and swifttla-generate write different Swift for one model."
+  },
+  {
+    "id": "module-closure-cycle-left-open-in-committed-machine",
+    "construct": "compile-time algorithm run by the compiler: post-order closure",
+    "file": "Sources/SwiftTLA/Generated/PostOrderClosure.swift",
+    "find": "                        let _element1 = _pending\n                        _value_cycle_12.append(_element1)\n                    }\n                case .location6:",
+    "replace": "                        let _element1 = _pending\n                        _ = _element1\n                    }\n                case .location6:",
+    "expect_layer": "tests",
+    "expect_test": "PostOrderClosureModelTests",
+    "why": "The in-place run of the committed machine the module closures run (runToCompletion, a third copy of every step) does not close the cycle it reports: a bundle or module cycle is reported as `A -> B` instead of `A -> B -> A`. Valid models still compile; the run disagrees with the recursive-search witness and with the bundle test. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
+  },
+  {
+    "id": "visible-symbols-local-not-recorded-in-committed-machine",
+    "construct": "compile-time algorithm run by the compiler: visible symbol fold",
+    "file": "Sources/SwiftTLA/Generated/VisibleSymbols.swift",
+    "find": "                                _next1 = ___atomic_28_39\n                                _next14 = _ControlLocation.location2",
+    "replace": "                                _next1 = Array(___atomic_28_39.dropLast())\n                                _next14 = _ControlLocation.location2",
+    "expect_layer": "tests",
+    "expect_test": "VisibleSymbolsModelTests",
+    "why": "The in-place run of the committed machine the module linker runs (runToCompletion) forgets each local symbol it adds: a module that declares a symbol twice, or imports one it declares, links without the duplicate-symbol diagnostic. The run disagrees with the hand-written fold kept as witness. The model's check does not see it (the successor code is not edited)."
+  },
+  {
+    "id": "pluscal-module-omits-called-instance",
+    "construct": "named instance called by name in a model with a PlusCal algorithm",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "        let prelude = try constants + instances + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))\n",
+    "replace": "        let prelude = try constants + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))\n",
+    "expect_layer": "tests",
+    "expect_test": "ImportedModuleByNameExportTests",
+    "why": "The PlusCal module calls Math!AddBase by name like the direct module, so it must declare Math == INSTANCE ... itself; without the line SANY rejects the PlusCal module."
+  },
+  {
+    "id": "pluscal-prelude-instance-reads-state",
+    "construct": "named instance whose substitution reads a state variable, in a model with a PlusCal algorithm",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "                    || (!imported.readsState && !translatorNames.contains(imported.formalName))\n",
+    "replace": "                    || !translatorNames.contains(imported.formalName)\n",
+    "expect_layer": "tests",
+    "expect_test": "ImportedModuleByNameExportTests",
+    "why": "The PlusCal module writes INSTANCE lines in its prelude, before the translation declares the variables; WITH Base <- value there names an undeclared variable."
+  },
+  {
+    "id": "lowering-keeps-uncalled-procedures",
+    "construct": "procedure that no step calls",
+    "file": "Sources/SwiftTLA/TLASpec+Building.swift",
+    "find": "    let sourceAlgorithms = sourceAlgorithms.map { $0.droppingUncalledProcedures() }\n",
+    "replace": "    let sourceAlgorithms = sourceAlgorithms\n",
+    "expect_layer": "tests",
+    "expect_test": "CompilerBoundaryDiagnosticTests",
+    "why": "A procedure that no step calls gives the call stack no frame type, and the model is refused. Like an unused definition, it must be accepted and left out of the compilation and the export."
+  },
+  {
+    "id": "fold-export-swaps-base-and-sequence",
+    "construct": "TLA+ renderer: sequence fold printed as FoldRight",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": ".expression(sequence), .text(\", \"), .expression(base)",
+    "replace": ".expression(base), .text(\", \"), .expression(sequence)",
+    "expect_layer": "tests",
+    "expect_test": "SequenceFoldExportTests",
+    "why": "The export writes FoldRight(op, base, seq) instead of FoldRight(op, seq, base): TLC folds over the base's domain, or fails, while the generated Swift folds the sequence. The renderer compiles and the Swift machine is unchanged; only the hand-written export text sees it."
+  },
+  {
     "id": "key-ordering-accepted-by-type-checker",
     "construct": "type checker: a model's key type parameter supports equality only",
     "file": "Sources/SwiftTLA/CompiledValueType.swift",

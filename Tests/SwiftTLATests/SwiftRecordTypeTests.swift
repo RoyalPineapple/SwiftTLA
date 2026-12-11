@@ -67,7 +67,7 @@ struct SwiftRecordTypeTests {
     func emitsOriginalRecordType() throws {
         let compilation = try TLASpec("RecordBoundary") { Var("value", 0) }.compile()
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "RecordBoundary", program: program))
+        let emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordBoundary")))
         let record = CompiledValueType.nominalRecord("Model.Packet", [
             .init(name: "z", type: .int), .init(name: "a", type: .int)
         ])
@@ -98,7 +98,7 @@ struct SwiftRecordTypeTests {
     func rejectsLossyRecordLiterals() throws {
         let compilation = try TLASpec("RecordBoundary") { Var("value", 0) }.compile()
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "RecordBoundary", program: program))
+        let emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordBoundary")))
         let record = CompiledValueType.nominalRecord("Model.Packet", [.init(name: "value", type: .int)])
         let invalid: [TLAValue] = [
             .record([:]),
@@ -123,7 +123,7 @@ struct SwiftRecordTypeTests {
     func selectsExactRecordLiteralShape() throws {
         let compilation = try TLASpec("RecordBoundary") { Var("value", 0) }.compile()
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "RecordBoundary", program: program))
+        let emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordBoundary")))
         let small = CompiledValueType.nominalRecord("Model.Small", [.init(name: "value", type: .int)])
         let large = CompiledValueType.nominalRecord("Model.Large", [
             .init(name: "value", type: .int), .init(name: "extra", type: .bool)

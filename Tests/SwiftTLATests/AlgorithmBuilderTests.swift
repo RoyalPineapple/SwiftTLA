@@ -573,7 +573,10 @@ struct AlgorithmBuilderTests {
             FormalDefinition("Marker", parameters: [], body: .value(.string("procedure.work.enter")))
             Variable(output, 0)
             algorithm
-        }.compile().render().tlaBundle.tla
+            Invariant("Marked") {
+                StateExpr.equal(.operatorApplication(.reference("Marker", arity: 0), []), .value(.string("procedure.work.enter")))
+            }
+        }.compile().productExport().tlaBundle.tla
         #expect(rendered.contains("Marker == \"procedure.work.enter\""))
         #expect(rendered.contains("pc' = \"enter\""))
         #expect(!rendered.contains("pc' = \"procedure.work.enter\""))
@@ -1343,19 +1346,27 @@ struct AlgorithmBuilderTests {
                 body: .equal(.variable("value0"), .variable("value1"))
             )
         ])
+        // The model uses the definition, so both exports write it.
+        let usesSame = Invariant("SameValue") { FormalCall(as: Bool.self, "same", Var<Int>("value").expr, 0) }
         let renderedPlusCal = try TLASpec(algorithm.model.name) {
             Variable(Var<Int>("value"), 0)
             algorithm
-        }.compile().render().plusCalBundle().root.tla
-        #expect(renderedPlusCal.contains("same(") && renderedPlusCal.contains(" == ("))
+            usesSame
+        }.compile().productExport().plusCalBundle().root.tla
+        let plusCalLines = renderedPlusCal.split(separator: "\n")
+        #expect(plusCalLines.filter { $0.hasPrefix("same(") } == ["same(value0, value1) == (value0 = value1)"])
+        #expect(plusCalLines.contains("SameValue == same(value, 0)"))
 
         let spec = TLASpec("FormalOperators") {
             Variable(Var<Int>("value"), 0)
             algorithm
+            usesSame
         }
         #expect(try spec.loweredSourceModel().formalOperatorDefinitions == lowered.formalOperatorDefinitions)
-        let rendered = try spec.compile().render().tlaBundle.tla
-        #expect(rendered.components(separatedBy: "same(").count == 2)
+        let rendered = try spec.compile().productExport().tlaBundle.tla
+        let lines = rendered.split(separator: "\n")
+        #expect(lines.filter { $0.hasPrefix("same(") } == ["same(value0, value1) == (value0 = value1)"])
+        #expect(lines.contains("SameValue == same(value, 0)"))
     }
 
     @Test("a fixed process keeps its identity in control state and declares a parameterless fair action")

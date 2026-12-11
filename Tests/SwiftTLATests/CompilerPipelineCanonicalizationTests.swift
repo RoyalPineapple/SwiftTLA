@@ -291,7 +291,7 @@ struct CompilerPipelineCanonicalizationTests {
     @Test("compiled binder rendered names remain distinct from declarations")
     func compiledBinderRenderedNamesRemainDistinctFromDeclarations() throws {
         let spec = TLASpec("BinderCollision") {
-            Var("value", 1)
+            Var("value", Set([1]))
             Invariant("Safe") {
                 .forAll(
                     .variable("value"),
@@ -301,7 +301,7 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }
 
-        let module = try spec.compile().render().tlaBundle.root.tla
+        let module = try spec.compile().productExport().tlaBundle.root.tla
 
         #expect(module.contains("VARIABLES value"))
         #expect(module.contains("\\A value_1 \\in value"))
@@ -348,9 +348,11 @@ struct CompilerPipelineCanonicalizationTests {
             .int(1),
             .letValue("value", .variable("value"), .variable("value"))
         )
-        let compilation = try TLASpec("NestedBinderIdentity") {
-            FormalDefinition("Value", parameters: [], body: expression)
-        }.compile()
+        let compilation = try TLASpec(name: "NestedBinderIdentity",
+            variables: [.init(name: "used", initialization: .expression(
+                .operatorApplication(.reference("Value", arity: 0), [])), origin: .source)],
+            actions: [], invariants: [],
+            formalOperatorDefinitions: [.init(name: "Value", parameters: [], body: expression)]).compile()
         let definitionID = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
     let definition = try #require(compilation.semantics.operators[definitionID])
         guard case .letValue(let outer) = definition.body.operation,
@@ -360,7 +362,7 @@ struct CompilerPipelineCanonicalizationTests {
             Issue.record("Expected nested compiled value binders")
             return
         }
-        let module = try compilation.render().tlaBundle.root.tla
+        let module = try compilation.productExport().tlaBundle.root.tla
 
         #expect(Set([outer, inner]).count == 2)
         #expect(outerReference == outer)
@@ -447,40 +449,66 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }.withFormalDeclarations([Variable(value, 0)])
 
+        // No step calls either procedure: like an unused definition, they are accepted and not compiled.
         let source = try loweredSourceSpecification(algorithm)
-        #expect(source.actions.map(\.isTermination) == [false, false, false, true])
+        #expect(source.actions.map(\.isTermination) == [false, true])
         let compilation = try source.compile()
-        let description = compilation.description
+        #expect(compilation.description.procedures.isEmpty)
+        #expect(compilation.description.controlLocations.map(\.sourceName) == ["start", "Done"])
+        let uncalledExport = try compilation.productExport(registering: [CompilerPipelineNode.self])
+        #expect(!uncalledExport.tlaBundle.root.tla.contains("procedure"))
+        #expect(!uncalledExport.tlaBundle.root.tla.contains("stack"))
 
+        let called = Algorithm("ControlLayout") {
+            Each(CompilerPipelineNode.all) { _ in
+                Do(TestControlLabel.start) { Call(CompilerPipelineProcedure.first) }
+                Do(TestControlLabel.changed) { Call(CompilerPipelineProcedure.second) }
+            }
+            Procedure(CompilerPipelineProcedure.first) {
+                Do(TestControlLabel.start) {
+                    Return()
+                }
+            }
+            Procedure(CompilerPipelineProcedure.second) {
+                Do(TestControlLabel.start) {
+                    Return()
+                }
+            }
+        }.withFormalDeclarations([Variable(value, 0)])
+        let calledCompilation = try loweredSourceSpecification(called).compile()
+        let description = calledCompilation.description
         #expect(description.procedures.map { "\($0.algorithm).\($0.name)" } == [
             "ControlLayout.first",
             "ControlLayout.second"
         ])
-        #expect(description.controlLocations.map(\.sourceName) == ["start", "start", "start", "Done"])
-        #expect(description.controlLocations.map(\.renderedName) == ["start", "procedure.first.start", "procedure.second.start", "Done"])
+        #expect(description.controlLocations.map(\.sourceName) == ["start", "changed", "start", "start", "Done"])
+        #expect(description.controlLocations.map(\.renderedName)
+            == ["start", "changed", "procedure.first.start", "procedure.second.start", "Done"])
         #expect(description.controlLocations.map(\.owner) == [
+            .process(algorithm: "ControlLayout", declarationOrder: 0, typeName: "CompilerPipelineNode"),
             .process(algorithm: "ControlLayout", declarationOrder: 0, typeName: "CompilerPipelineNode"),
             .procedure(algorithm: "ControlLayout", name: "first"),
             .procedure(algorithm: "ControlLayout", name: "second"),
             .generated(algorithm: "ControlLayout", purpose: "Done")
         ])
-        let scopedStarts = compilation.layout.controlLocations.filter { $0.sourceName == "start" }
+        let scopedStarts = calledCompilation.layout.controlLocations.filter { $0.sourceName == "start" }
+        #expect(scopedStarts.count == 3)
         #expect(Set(scopedStarts.map(\.formalName)).count == scopedStarts.count)
-        let outputs = try compilation.render()
+        let outputs = try calledCompilation.productExport(registering: [CompilerPipelineNode.self])
         let tla = outputs.tlaBundle.root.tla
         let plusCal = try outputs.plusCalBundle().root.tla
         for location in scopedStarts {
             #expect(tla.contains("\"\(location.formalName)\""))
             #expect(plusCal.contains("\(location.formalName):"))
         }
-        let processStart = try #require(compilation.layout.controlLocations.first {
+        let processStart = try #require(calledCompilation.layout.controlLocations.first {
             $0.owner == .process(algorithm: "ControlLayout", ordinal: 0, typeName: "CompilerPipelineNode")
                 && $0.sourceName == "start"
         }?.id)
-        let firstProcedureStart = try #require(compilation.layout.controlLocations.first {
+        let firstProcedureStart = try #require(calledCompilation.layout.controlLocations.first {
             $0.owner == .procedure(algorithm: "ControlLayout", name: "first") && $0.sourceName == "start"
         }?.id)
-        let secondProcedureStart = try #require(compilation.layout.controlLocations.first {
+        let secondProcedureStart = try #require(calledCompilation.layout.controlLocations.first {
             $0.owner == .procedure(algorithm: "ControlLayout", name: "second") && $0.sourceName == "start"
         }?.id)
         #expect(Set([processStart, firstProcedureStart, secondProcedureStart]).count == 3)

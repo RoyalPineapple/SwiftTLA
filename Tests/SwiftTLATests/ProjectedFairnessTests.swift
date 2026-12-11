@@ -63,10 +63,12 @@ struct ProjectedFairnessTests {
             LocalOperator("Selected", body: .variable("progress"))
         ], .operatorApplication(.reference("Selected", arity: 0), [])))]
         let compiled = try local.compile()
-        let tla = try compiled.render().tlaBundle.tla
+        let tla = try compiled.productExport().tlaBundle.tla
         let clauses = tla.components(separatedBy: "\n  /\\ ").dropFirst().filter { $0.hasPrefix("WF_") }
         try #require(clauses.count == 1)
-        #expect(clauses[0].contains("\nIN ") && clauses[0].contains("(Next)"))
+        // A local of a root expression is a top-level definition under its own name.
+        #expect(tla.contains("\nSelected == progress\n"))
+        #expect(clauses[0].hasPrefix("WF_(Selected)(Next)\n"))
 
         for projection: StateExpr in [.variable("missing"), .nextState(.variable("progress"))] {
             var spec = try syntaxSource(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift")

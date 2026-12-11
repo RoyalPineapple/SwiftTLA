@@ -24,9 +24,10 @@ extension AuthoredStateExpansion {
             guard publicState else { return value.trimmedDescription }
             if let call = defaultCalls[value] { return call }
             // Public default arguments run in the client. Keep the authored expression in the defining module.
-            let name = context.makeUniqueName("stateDefault")
-            defaultMembers.append("@usableFromInline internal static func \(name)() -> \(raw: field.type) { \(value) }")
-            let call = "\(state.name.text).\(name.text)()"
+            // The helper is named by its field, not by the host's unique-name scheme, so every driver writes the same name.
+            let name = "_swiftTLAStateDefault_" + field.name
+            defaultMembers.append("@usableFromInline internal static func \(raw: name)() -> \(raw: field.type) { \(value) }")
+            let call = "\(state.name.text).\(name)()"
             defaultCalls[value] = call
             return call
         }

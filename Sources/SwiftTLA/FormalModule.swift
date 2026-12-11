@@ -215,27 +215,27 @@ public struct TLAModuleBundle: Sendable, Equatable {
       }
     }
 
-    var visited: Set<String> = []
-    var active: [String] = []
-    func visit(_ name: String) throws {
-      if let cycleStart = active.firstIndex(of: name) {
-        throw TLAModuleBundleIntegrityError.cyclicModule(
-          module: name,
-          path: Array(active[cycleStart...]) + [name]
-        )
-      }
-      guard visited.insert(name).inserted else { return }
-      active.append(name)
-      defer { active.removeLast() }
-      for dependency in dependencies where dependency.importingModule == name {
-        try visit(dependency.importedModule)
-      }
+    // The modules numbered by name; the search reads each module's dependencies in list order.
+    let names = sources.keys.sorted()
+    let numbers = Dictionary(uniqueKeysWithValues: names.enumerated().map { ($1, $0 + 1) })
+    var successors = [[Int]](repeating: [], count: names.count)
+    for dependency in dependencies {
+      guard let from = numbers[dependency.importingModule], let to = numbers[dependency.importedModule] else { continue }
+      successors[from - 1].append(to)
     }
-
-    try visit(root.name)
-    if let unreachable = Set(sources.keys).subtracting(visited).min() {
+    guard let rootNumber = numbers[root.name] else {
+      throw TLAModuleBundleIntegrityError.missingModule(module: root.name, importedBy: root.name, line: 0)
+    }
+    let search = try PostOrderClosure.run(.init(successors: successors, roots: [rootNumber]))
+    if let module = search.cycle.last {
+      throw TLAModuleBundleIntegrityError.cyclicModule(
+        module: names[module - 1],
+        path: search.cycle.map { names[$0 - 1] }
+      )
+    }
+    if let unreachable = names.indices.first(where: { search.discovered[$0] == 0 }) {
       throw TLAModuleBundleIntegrityError.unreachableModule(
-        module: unreachable,
+        module: names[unreachable],
         root: root.name
       )
     }
@@ -319,15 +319,18 @@ package struct FormalModuleClosure: Sendable {
   let edges: [Edge]
   let linkedOperators: LinkedOperatorPlan
 
-  func planContext(for entry: Entry) -> ModulePlanContext {
-    var reachable = Set([entry.module.name])
-    var pending = [entry.module.name]
-    while let module = pending.popLast() {
-      for edge in edges where edge.fromModule == module {
-        if reachable.insert(edge.toModule).inserted {
-          pending.append(edge.toModule)
-        }
-      }
+  func planContext(for entry: Entry) throws -> ModulePlanContext {
+    // The modules reachable from the entry, numbered in entry order.
+    let numbers = Dictionary(entries.enumerated().map { ($1.module.name, $0 + 1) }) { first, _ in first }
+    var successors = [[Int]](repeating: [], count: entries.count)
+    for edge in edges {
+      guard let from = numbers[edge.fromModule], let to = numbers[edge.toModule] else { continue }
+      successors[from - 1].append(to)
+    }
+    var reachable: Set<String> = [entry.module.name]
+    if let start = numbers[entry.module.name] {
+      let search = try ShortestTraceSearch.run(.init(successors: successors, initial: [start]))
+      reachable.formUnion(entries.indices.filter { search.level[$0] > 0 }.map { entries[$0].module.name })
     }
     let entries = entries.filter { reachable.contains($0.module.name) }
     let edges = edges.filter {
@@ -349,43 +352,30 @@ package struct FormalModuleClosure: Sendable {
     )
   }
 
+  /// The recursive functions and operator definitions the root sees, its own last, each imported one
+  /// with its import's replacements and each instance's qualified by its namespace.
+  ///
+  /// Entries are dependency-first: they are the post-order of the module closure search
+  /// (`PostOrderClosure`), and a sub-closure keeps that order. So a fold in entry order meets every
+  /// related module before the modules that relate to it, and keeps for each module what its
+  /// relationships contribute. A module reached along two paths contributes along each.
   private static func makeLinkedOperatorPlan(
     root: Entry,
     entries: [Entry],
     edges: [Edge]
   ) -> LinkedOperatorPlan {
     let modules = Dictionary(uniqueKeysWithValues: entries.map { ($0.module.name, $0.module) })
+    let edgesByModule = Dictionary(grouping: edges) { $0.fromModule }
+    var importedFunctions: [String: [RecursiveFunc]] = [:]
+    var importedDefinitions: [String: [FormalOperatorDefinition]] = [:]
+
     func recursiveFunctions(
       named name: String,
       replacements: [FormalModuleReplacement]
     ) -> [RecursiveFunc] {
       guard let module = modules[name] else { return [] }
-      var functions: [RecursiveFunc] = []
-      for edge in edges where edge.fromModule == name {
-        switch edge.kind {
-        case .importModule(let configuration):
-          functions += recursiveFunctions(
-            named: edge.toModule,
-            replacements: configuration?.replacements ?? []
-          )
-        case .namedInstance(let namespace, let arguments):
-          let imported = recursiveFunctions(named: edge.toModule, replacements: [])
-          let localNames = Set(imported.map(\.name))
-          let values = Dictionary(uniqueKeysWithValues: arguments.map { ($0.parameter, $0.value) })
-          functions += imported.map { function in
-            let scoped = function.substitutingVariables(values)
-            return RecursiveFunc(
-              name: "\(namespace)!\(function.name)", params: scoped.params,
-              body: StateExpr.renamingRecursiveCalls(in: scoped.body) {
-                localNames.contains($0) ? "\(namespace)!\($0)" : $0
-              }
-            )
-          }
-        }
-      }
       let values = Dictionary(uniqueKeysWithValues: replacements.map { ($0.operatorName, $0.expression) })
-      functions += module.recursiveFuncs.map { $0.substitutingVariables(values) }
-      return functions
+      return importedFunctions[name, default: []] + module.recursiveFuncs.map { $0.substitutingVariables(values) }
     }
 
     func formalOperatorDefinitions(
@@ -393,32 +383,47 @@ package struct FormalModuleClosure: Sendable {
       replacements: [FormalModuleReplacement]
     ) -> [FormalOperatorDefinition] {
       guard let module = modules[name] else { return [] }
+      let values = Dictionary(uniqueKeysWithValues: replacements.map { ($0.operatorName, $0.expression) })
+      return importedDefinitions[name, default: []]
+        + module.formalOperatorDefinitions.map { $0.substitutingVariables(values) }
+    }
+
+    for entry in entries {
+      var functions: [RecursiveFunc] = []
       var definitions: [FormalOperatorDefinition] = []
-      for edge in edges where edge.fromModule == name {
+      for edge in edgesByModule[entry.module.name, default: []] {
         switch edge.kind {
         case .importModule(let configuration):
-          definitions += formalOperatorDefinitions(
-            edge.toModule,
-            replacements: configuration?.replacements ?? []
-          )
+          functions += recursiveFunctions(named: edge.toModule, replacements: configuration?.replacements ?? [])
+          definitions += formalOperatorDefinitions(edge.toModule, replacements: configuration?.replacements ?? [])
         case .namedInstance(let namespace, let arguments):
-          let imported = formalOperatorDefinitions(edge.toModule, replacements: [])
-          let localNames = Set(imported.map(\.name))
           let values = Dictionary(uniqueKeysWithValues: arguments.map { ($0.parameter, $0.value) })
-          definitions += imported.map { definition in
+          let instanceFunctions = recursiveFunctions(named: edge.toModule, replacements: [])
+          let functionNames = Set(instanceFunctions.map(\.name))
+          functions += instanceFunctions.map { function in
+            let scoped = function.substitutingVariables(values)
+            return RecursiveFunc(
+              name: "\(namespace)!\(function.name)", params: scoped.params,
+              body: StateExpr.renamingRecursiveCalls(in: scoped.body) {
+                functionNames.contains($0) ? "\(namespace)!\($0)" : $0
+              }
+            )
+          }
+          let instanceDefinitions = formalOperatorDefinitions(edge.toModule, replacements: [])
+          let definitionNames = Set(instanceDefinitions.map(\.name))
+          definitions += instanceDefinitions.map { definition in
             let scoped = definition.substitutingVariables(values)
             return FormalOperatorDefinition(
               name: "\(namespace)!\(definition.name)", parameters: scoped.parameters,
               body: StateExpr.renamingRecursiveCalls(in: scoped.body) {
-                localNames.contains($0) ? "\(namespace)!\($0)" : $0
+                definitionNames.contains($0) ? "\(namespace)!\($0)" : $0
               }
             )
           }
         }
       }
-      let values = Dictionary(uniqueKeysWithValues: replacements.map { ($0.operatorName, $0.expression) })
-      definitions += module.formalOperatorDefinitions.map { $0.substitutingVariables(values) }
-      return definitions
+      importedFunctions[entry.module.name] = functions
+      importedDefinitions[entry.module.name] = definitions
     }
 
     return .init(
@@ -428,10 +433,6 @@ package struct FormalModuleClosure: Sendable {
   }
 
   static func resolve(root: TLASpec) throws -> FormalModuleClosure {
-    var entries: [Entry] = []
-    var edges: [Edge] = []
-    var sourceByName: [String: CompilationIdentity] = [:]
-    var active: [String] = []
 
     func diagnostic(
       _ code: CompilationDiagnostic.Code,
@@ -565,71 +566,97 @@ package struct FormalModuleClosure: Sendable {
       }
     }
 
-    func visit(_ sourceModule: TLASpec, path: [String]) throws {
-      let module = try sourceModule.loweredSourceModel()
-      try validateDeclaredRelationships(module, path: path)
-      let source = module.compilationIdentity
-      if let previousSource = sourceByName[module.name] {
-        guard previousSource == source else {
-          throw diagnostic(
-            .conflictingFormalModuleSource,
-            path: path,
-            expected: "one canonical source for module '\(module.name)'",
-            actual: "a second source with the same module name",
-            nextSafeAction: "Rename one module or import the same canonical source, then compile again."
-          )
-        }
-        if let cycleStart = active.firstIndex(of: module.name) {
-          throw diagnostic(
-            .cyclicFormalModule,
-            path: path,
-            expected: "an acyclic formal module graph",
-            actual: Array(active[cycleStart...]).joined(separator: " -> ") + " -> \(module.name)",
-            nextSafeAction: "Break the import or instance cycle, then compile again."
-          )
-        }
-        return
+    // One node for each module name and canonical source, numbered in the order they are met. A module
+    // that does not lower is a node of its own with no relationships: the search reports it if it gets there.
+    struct Source: Hashable {
+      let name: String
+      let identity: CompilationIdentity
+    }
+    struct Link {
+      let from: Int
+      let toModule: String
+      let label: [String]
+      let kind: EdgeKind
+    }
+    var modules: [Result<TLASpec, any Error>] = []
+    var numbers: [Source: Int] = [:]
+    func number(_ sourceModule: TLASpec) -> Int {
+      let lowered = Result { try sourceModule.loweredSourceModel() }
+      if case .success(let module) = lowered {
+        let source = Source(name: module.name, identity: module.compilationIdentity)
+        if let known = numbers[source] { return known }
+        numbers[source] = modules.count + 1
       }
-
-      sourceByName[module.name] = source
-      active.append(module.name)
-      defer { active.removeLast() }
-
+      modules.append(lowered)
+      return modules.count
+    }
+    _ = number(root)
+    var successors: [[Int]] = []
+    var links: [Link] = []
+    while successors.count < modules.count {
+      let node = successors.count + 1
+      guard case .success(let module) = modules[node - 1] else {
+        successors.append([])
+        continue
+      }
+      var targets: [Int] = []
       for imported in module.imports {
         let configuration = module.importConfigurations.first { $0.moduleName == imported.name }
-        let edgePath = path + [imported.name]
-        edges.append(Edge(
-          owningRoot: root.name,
-          fromModule: module.name,
-          toModule: imported.name,
-          structuralPath: edgePath,
-          kind: .importModule(configuration: configuration)
-        ))
-        try visit(imported, path: edgePath)
+        links.append(Link(from: node, toModule: imported.name, label: [imported.name],
+          kind: .importModule(configuration: configuration)))
+        targets.append(number(imported))
       }
       for instance in module.moduleInstances {
-        let edgePath = path + [instance.name, instance.module.name]
-        edges.append(Edge(
-          owningRoot: root.name,
-          fromModule: module.name,
-          toModule: instance.module.name,
-          structuralPath: edgePath,
-          kind: .namedInstance(namespace: instance.name, arguments: module.instanceArguments(for: instance))
-        ))
-        try visit(instance.module, path: edgePath)
+        links.append(Link(from: node, toModule: instance.module.name, label: [instance.name, instance.module.name],
+          kind: .namedInstance(namespace: instance.name, arguments: module.instanceArguments(for: instance))))
+        targets.append(number(instance.module))
       }
-
-      entries.append(
-        Entry(
-          id: .init(ordinal: entries.count),
-          module: module,
-          owningRoot: root.name,
-          structuralPath: path
-        )
-      )
+      successors.append(targets)
     }
 
-    try visit(root, path: [root.name])
+    let search = try PostOrderClosure.run(.init(successors: successors, roots: [1]))
+
+    // The search entered modules in this order; each one is lowered and checked when it is entered.
+    var paths = [[String]](repeating: [], count: modules.count)
+    func edgePath(_ position: Int) -> [String] {
+      paths[links[position - 1].from - 1] + links[position - 1].label
+    }
+    var sourceByName: [String: CompilationIdentity] = [:]
+    for node in search.preorder {
+      let foundBy = search.foundBy[node - 1]
+      let path = foundBy == 0 ? [root.name] : edgePath(foundBy)
+      paths[node - 1] = path
+      let module = try modules[node - 1].get()
+      try validateDeclaredRelationships(module, path: path)
+      guard sourceByName[module.name] == nil else {
+        throw diagnostic(
+          .conflictingFormalModuleSource,
+          path: path,
+          expected: "one canonical source for module '\(module.name)'",
+          actual: "a second source with the same module name",
+          nextSafeAction: "Rename one module or import the same canonical source, then compile again."
+        )
+      }
+      sourceByName[module.name] = module.compilationIdentity
+    }
+    if let closing = search.edges.last, !search.cycle.isEmpty {
+      let names = try search.cycle.map { try modules[$0 - 1].get().name }
+      throw diagnostic(
+        .cyclicFormalModule,
+        path: edgePath(closing),
+        expected: "an acyclic formal module graph",
+        actual: names.joined(separator: " -> "),
+        nextSafeAction: "Break the import or instance cycle, then compile again."
+      )
+    }
+    let entries = try search.order.enumerated().map { ordinal, node in
+      Entry(id: .init(ordinal: ordinal), module: try modules[node - 1].get(), owningRoot: root.name,
+        structuralPath: paths[node - 1])
+    }
+    let edges = try search.edges.map { position in
+      Edge(owningRoot: root.name, fromModule: try modules[links[position - 1].from - 1].get().name,
+        toModule: links[position - 1].toModule, structuralPath: edgePath(position), kind: links[position - 1].kind)
+    }
     try Self.validateImportedSymbols(entries: entries, edges: edges, diagnostic: diagnostic)
     guard let rootEntry = entries.last else {
       throw diagnostic(
@@ -719,39 +746,109 @@ package struct FormalModuleClosure: Sendable {
       CompilationDiagnostic.Code, [String], String, String, String
     ) -> CompilationDiagnostic
   ) throws {
+    // Modules numbered in entry order, which is dependency order; a relationship to a module that is
+    // not an earlier entry shows nothing.
+    let numbers = Dictionary(entries.enumerated().map { ($1.module.name, $0 + 1) }) { _, last in last }
     let importsByModule = Dictionary(grouping: edges) { $0.fromModule }
-    var exportedSymbols: [String: Set<String>] = [:]
-
-    for entry in entries {
-      var symbols = Set(entry.module.recursiveFuncs.map(\.name))
-      symbols.formUnion(entry.module.formalOperatorDefinitions.map(\.name))
-      let localSymbols = entry.module.recursiveFuncs.map(\.name) + entry.module.formalOperatorDefinitions.map(\.name)
-      if let duplicate = Self.firstDuplicate(in: localSymbols) {
-        throw diagnostic(.duplicateFormalModuleSymbol, entry.structuralPath + [duplicate], "one local symbol named '\(duplicate)'", "multiple local declarations", "Rename or remove the duplicate declaration, then compile again.")
+    var related: [[Edge]] = []
+    let scopes = entries.enumerated().map { offset, entry -> SymbolScope in
+      let kept = importsByModule[entry.module.name, default: []].filter { edge in
+        numbers[edge.toModule].map { $0 <= offset } ?? false
       }
-      for edge in importsByModule[entry.module.name, default: []] {
-        if case .namedInstance(let namespace, _) = edge.kind, let imported = exportedSymbols[edge.toModule] {
-          let instanceSymbols = imported.map { "\(namespace)!\($0)" }
-          if let duplicate = instanceSymbols.first(where: { symbols.contains($0) }) {
-            throw diagnostic(.duplicateFormalModuleSymbol, edge.structuralPath, "one visible symbol named '\(duplicate)'", "a local or imported symbol has the same qualified name", "Rename the instance or conflicting symbol, then compile again.")
-          }
-          symbols.formUnion(instanceSymbols)
-          continue
+      related.append(kept)
+      return SymbolScope(
+        locals: entry.module.recursiveFuncs.map(\.name) + entry.module.formalOperatorDefinitions.map(\.name),
+        relationships: kept.compactMap { edge -> (module: Int, namespace: String?)? in
+          guard let module = numbers[edge.toModule] else { return nil }
+          if case .namedInstance(let namespace, _) = edge.kind { return (module, namespace) }
+          return (module, nil)
         }
-        guard case .importModule = edge.kind, let imported = exportedSymbols[edge.toModule] else { continue }
-        if let duplicate = imported.first(where: { symbols.contains($0) }) {
-          throw diagnostic(
-            .duplicateFormalModuleSymbol,
-            edge.structuralPath,
-            "one visible imported symbol named '\(duplicate)'",
-            "multiple imports expose that symbol",
-            "Qualify one relationship with an instance or remove the ambiguous import, then compile again."
-          )
-        }
-        symbols.formUnion(imported)
-      }
-      exportedSymbols[entry.module.name] = symbols
+      )
     }
+    switch try firstSymbolClash(scopes) {
+    case nil:
+      return
+    case .local(let module, let duplicate):
+      throw diagnostic(
+        .duplicateFormalModuleSymbol,
+        entries[module - 1].structuralPath + [duplicate],
+        "one local symbol named '\(duplicate)'",
+        "multiple local declarations",
+        "Rename or remove the duplicate declaration, then compile again."
+      )
+    case .relationship(let module, let index, let duplicate):
+      let edge = related[module - 1][index - 1]
+      if case .namedInstance = edge.kind {
+        throw diagnostic(
+          .duplicateFormalModuleSymbol,
+          edge.structuralPath,
+          "one visible symbol named '\(duplicate)'",
+          "a local or imported symbol has the same qualified name",
+          "Rename the instance or conflicting symbol, then compile again."
+        )
+      }
+      throw diagnostic(
+        .duplicateFormalModuleSymbol,
+        edge.structuralPath,
+        "one visible imported symbol named '\(duplicate)'",
+        "multiple imports expose that symbol",
+        "Qualify one relationship with an instance or remove the ambiguous import, then compile again."
+      )
+    }
+  }
+
+  /// One module of the symbol fold: its local symbols in declaration order, and each relationship's
+  /// module (numbered from one in dependency order) and namespace, nil for an import.
+  struct SymbolScope: Sendable, CustomStringConvertible {
+    let locals: [String]
+    let relationships: [(module: Int, namespace: String?)]
+
+    var description: String { "\(locals) \(relationships)" }
+  }
+
+  /// The first symbol a module shows twice: a local symbol declared twice, or a symbol that relationship
+  /// `index` of the module (from one) makes visible again.
+  enum SymbolClash: Sendable, Equatable {
+    case local(module: Int, name: String)
+    case relationship(module: Int, index: Int, name: String)
+  }
+
+  /// The `VisibleSymbols` configuration for `scopes`, and the name of each atom. A name is split at
+  /// each `!` into atoms, so two symbols are equal exactly when their names are.
+  static func symbolConfiguration(_ scopes: [SymbolScope]) -> (configuration: VisibleSymbols.Configuration, atoms: [String]) {
+    var atoms: [String] = []
+    var atomNumbers: [String: Int] = [:]
+    // Chain one is empty: an import qualifies nothing.
+    var chains: [[Int]] = [[]]
+    func chain(_ name: String) -> Int {
+      chains.append(name.split(separator: "!", omittingEmptySubsequences: false).map { part in
+        if let known = atomNumbers[String(part)] { return known }
+        atoms.append(String(part))
+        atomNumbers[String(part)] = atoms.count
+        return atoms.count
+      })
+      return chains.count
+    }
+    let locals = scopes.map { $0.locals.map(chain) }
+    let edges = scopes.map { scope in
+      scope.relationships.map { (module: $0.module, chain: $0.namespace.map(chain) ?? 1) }
+    }
+    return (.init(atomCount: atoms.count, chains: chains, locals: locals, edges: edges), atoms)
+  }
+
+  /// Folds the symbols each module shows, in dependency order, with the generated `VisibleSymbols`
+  /// machine, and returns the first clash.
+  static func firstSymbolClash(_ scopes: [SymbolScope]) throws -> SymbolClash? {
+    let (configuration, atoms) = symbolConfiguration(scopes)
+    let state = try VisibleSymbols.run(configuration)
+    guard state.clash > 0 else { return nil }
+    func name(_ symbol: Int) -> String {
+      guard symbol > atoms.count else { return atoms[symbol - 1] }
+      return name(state.pairAtoms[symbol - atoms.count - 1]) + "!" + name(state.pairSymbols[symbol - atoms.count - 1])
+    }
+    guard state.fromEdge else { return .local(module: state.module, name: name(state.clash)) }
+    return .relationship(module: state.module, index: state.edge - configuration.edgeOffsets[state.module - 1],
+      name: name(state.clash))
   }
 }
 

@@ -62,6 +62,11 @@ package struct CompiledProgram: Sendable {
     /// For each function that is the root's typed copy of an imported operator, that operator. The export calls
     /// the operator by name where the copy's text is the operator's own.
     var importedFunctionDefinitions: [ResolvedFunctionID: ImportedDefinition] = [:]
+    /// The operator's name for each function that is the root's copy of an imported operator. The export writes
+    /// a copy that it does not call by its own name under this name, with a numeric suffix where it is taken.
+    var specializedFunctionNames: [ResolvedFunctionID: String] = [:]
+    /// The instances of the definitions that the author placed in the PlusCal `define` section.
+    var plusCalDefineFunctions: Set<ResolvedFunctionID> = []
     /// The named instances whose `INSTANCE` line the export can write.
     var importedInstances: [ModuleInstanceID: ImportedInstance] = [:]
     let authoredAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan?

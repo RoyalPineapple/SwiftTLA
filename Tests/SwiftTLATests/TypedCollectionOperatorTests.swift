@@ -701,9 +701,10 @@ private enum FoldGeneratedModel {
         #expect(machine.state.total == 2)
 
         let rendered = try compiledFixture(FoldGeneratedModel.self, in: "TypedCollectionOperatorTests.swift").render()
-        let suffixRule = #"(\w+)\[(\w+) \\in 1\.\.\(Len\((\w+)\[1\]\) \+ 1\)\] == IF \2 > Len\(\3\[1\]\) THEN \3\[2\] ELSE \(CHOOSE \w+ \\in \{\w+\((\w+)\[1\], \4\[2\]\) : \4 \\in \{<<\3\[1\]\[\2\], \1\[\2 \+ 1\]>>\}\} : TRUE\) IN \1\[1\]"#
+        // Both modules call the one FoldRight definition that the root module carries.
         for source in [rendered.tlaBundle.tla, try rendered.plusCalBundle().root.tla] {
-            #expect(source.range(of: suffixRule, options: .regularExpression) != nil)
+            #expect(source.contains("FoldRight(LAMBDA element, accumulated : (element - accumulated), values, 4)"))
+            #expect(source.components(separatedBy: "LOCAL FoldRight(").count == 2)
         }
         #expect(rendered.tlaBundle.imports.map(\.name) == ["Folds", "Functions"])
 

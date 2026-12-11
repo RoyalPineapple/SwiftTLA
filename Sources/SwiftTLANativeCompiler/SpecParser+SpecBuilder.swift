@@ -13,7 +13,9 @@ package func requestedTLAName(_ call: FunctionCallExprSyntax, declaration: Strin
 }
 
 extension ParserSession {
-    func bindAuthoredState(_ header: SpecTypeHeader, state: StructDeclSyntax, closure: ClosureExprSyntax) throws {
+    /// Reads the registered State's fields and their initializers. Decodes each preferred start value in this session.
+    func authoredStateBinding(_ header: SpecTypeHeader, state: StructDeclSyntax, closure: ClosureExprSyntax) throws -> AuthoredStateBinding {
+        var binding = AuthoredStateBinding()
         let fields = try AuthoredStateField.read(state)
         let parameters = ModelSpecificationSyntax.parameterNames(in: closure)
         guard (parameters.count == (header.effects == nil ? 1 : 2) || header.hasScope(parameterCount: parameters.count)), let receiver = parameters.first else {
@@ -24,7 +26,7 @@ extension ParserSession {
             guard parameters.count >= 2 else {
                 throw SourceParseDiagnostic(message: "Name the configuration argument.", source: closure)
             }
-            configurationReceiver = parameters[1]
+            binding.configurationReceiver = parameters[1]
         }
         var arguments = scoped?.arguments ?? []
         if let domains = header.domains {
@@ -46,13 +48,12 @@ extension ParserSession {
         guard required.isSubset(of: ranges.keys), Set(ranges.keys).isSubset(of: configurable) else {
             throw SourceParseDiagnostic(message: "Supply exactly one initial domain for each field without an initializer.", source: state)
         }
-        authoredFieldsAreScoped = scoped != nil
-        authoredScopeReceiver = scoped != nil ? receiver : (header.hasScope(parameterCount: parameters.count) ? parameters[1] : nil)
-        let stateReceiver = scoped?.receiver ?? receiver
-        authoredStateTypeName = header.state
-        authoredStateReceiver = stateReceiver
+        binding.fieldsAreScoped = scoped != nil
+        binding.scopeReceiver = scoped != nil ? receiver : (header.hasScope(parameterCount: parameters.count) ? parameters[1] : nil)
+        binding.typeName = header.state
+        binding.stateReceiver = scoped?.receiver ?? receiver
         if !ranges.isEmpty, fields.first?.preferredInitial != nil {
-            preferredStart = try fields.map { field in
+            binding.preferredStart = try fields.map { field in
                 let type = try field.resolvedType(using: sourceTypeResolver)
                 guard let syntax = field.preferredInitial,
                       let expression = decodeTypedFacadeValue(syntax, scope: .empty, expectedEnumType: field.type),
@@ -62,7 +63,7 @@ extension ParserSession {
                 return (field.identifier.text, CompiledValue(formal: value), type)
             }
         }
-        authoredStateFields = try fields.map { field in
+        binding.fields = try fields.map { field in
             let type = try field.resolvedType(using: sourceTypeResolver)
             let input: ExprSyntax
             let isDomain: Bool
@@ -79,20 +80,21 @@ extension ParserSession {
             } else {
                 throw SourceParseDiagnostic(message: "Initialize this field with .value(expression) or .oneOf(domain).", source: field.identifier)
             }
-            return (field, type,
-                try field.authoredCollectionStorage(using: sourceTypeResolver), input, isDomain)
+            return AuthoredStateBinding.Field(field: field, type: type,
+                collection: try field.authoredCollectionStorage(using: sourceTypeResolver), input: input, isDomain: isDomain)
         }
+        return binding
     }
 
     // MARK: - Unified spec builder parser
 
     func parseSpecClosure(named name: String, _ closure: ClosureExprSyntax) -> TLASpec {
         var components = TLASpec(name: name, variables: [], actions: [], invariants: [])
-        stateDeclarationOffsets = [:]
-        actionDeclarationOffsets = [:]
+        declarationLocations.state = [:]
+        declarationLocations.actions = [:]
         authoredActionNames = [:]
-        propertyDeclarationOffsets = [:]
-        symmetryDeclarationOffsets = []
+        declarationLocations.properties = [:]
+        declarationLocations.symmetries = []
         let outerSymmetry = symmetryDeclarations
         symmetryDeclarations = []
         defer { symmetryDeclarations = outerSymmetry }
@@ -166,7 +168,7 @@ extension ParserSession {
                 components.variables.append(.init(name: field.name, initialization: initialization, tlaName: field.tlaName, displayLabel: field.displayLabel,
                     generatedSwiftType: entry.collection == nil ? storage.spelling : field.type,
                     resolvedValueType: storage.resolved, authoredCollectionStorage: entry.collection, origin: .source))
-                stateDeclarationOffsets[field.name, default: []].append(field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset)
+                declarationLocations.state[field.name, default: []].append(field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset)
                 sourceScope = sourceScope.declaringField(nil, root: field.name, shape: entry.type)
             }
         }
@@ -227,7 +229,7 @@ extension ParserSession {
                       let reference = expression.as(DeclReferenceExprSyntax.self),
                       let symmetry = specBindings.symmetries[reference.baseName.sourceIdentifierName] {
                 symmetryDeclarations.append(symmetry)
-                symmetryDeclarationOffsets.append((binding ?? reference.baseName).positionAfterSkippingLeadingTrivia.utf8Offset)
+                declarationLocations.symmetries.append((binding ?? reference.baseName).positionAfterSkippingLeadingTrivia.utf8Offset)
             } else if let forStmt = statement.item.as(ForStmtSyntax.self) {
                 parseForLoop(forStmt, into: &components)
             } else if case .decl(let decl) = statement.item,
@@ -318,7 +320,7 @@ extension ParserSession {
                 components.diagnostics.append(contentsOf: parsed.diagnostics)
                 if let validation = parsed.validationScenarios.first {
                     specBindings.validations[sourceName] = validation
-                    propertyDeclarationOffsets["validation.\(sourceName)", default: []].append(
+                    declarationLocations.properties["validation.\(sourceName)", default: []].append(
                         binding.pattern.positionAfterSkippingLeadingTrivia.utf8Offset)
                 }
             } else if compilerGrammarName(in: call.calledExpression) == "Macro" {
@@ -440,7 +442,7 @@ extension ParserSession {
                 }
                 if let instance = parseGeneratedModelInstance(call, named: sourceName, into: &components) {
                     specBindings.generatedInstances[sourceName] = instance
-                    propertyDeclarationOffsets["generatedModelInstances.\(sourceName)", default: []].append(
+                    declarationLocations.properties["generatedModelInstances.\(sourceName)", default: []].append(
                         binding.pattern.positionAfterSkippingLeadingTrivia.utf8Offset)
                 }
             } else if call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Instance" {
@@ -509,7 +511,7 @@ extension ParserSession {
                 }
                 if excluded.count == labels.elements.count {
                     specBindings.fairnessProfiles[sourceName] = .init(name: sourceName, excludedLabels: excluded)
-                    propertyDeclarationOffsets["fairnessProfiles.\(sourceName)", default: []].append(
+                    declarationLocations.properties["fairnessProfiles.\(sourceName)", default: []].append(
                         binding.pattern.positionAfterSkippingLeadingTrivia.utf8Offset)
                 }
             } else if call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Algorithm" {
@@ -1304,7 +1306,7 @@ extension ParserSession {
                 declaration.arguments = LabeledExprListSyntax(call.arguments.dropFirst())
                 if let symmetry = parseSymmetry(declaration, named: name, into: &components) {
                     symmetryDeclarations.append(symmetry)
-                    symmetryDeclarationOffsets.append(first.positionAfterSkippingLeadingTrivia.utf8Offset)
+                    declarationLocations.symmetries.append(first.positionAfterSkippingLeadingTrivia.utf8Offset)
                 }
                 return
             }
