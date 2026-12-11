@@ -113,4 +113,35 @@ struct LocalOperatorNameExportTests {
             #expect(!text.contains("resolvedFunction"))
         }
     }
+
+    // A local (LET) operator written directly in a root expression: an invariant, an action or the initial
+    // condition. A root is written into several definitions (the step, its failure predicates, guards), so its
+    // locals are written as top-level definitions under the author's local name.
+    private func rootLines(_ specification: TLASpec) throws -> [Substring] {
+        try specification.compile().productExport().tlaBundle.root.tla.split(separator: "\n")
+    }
+
+    @Test("an invariant that declares a local operator exports it under the local's name")
+    func invariantLocalOperatorExports() throws {
+        let local = StateExpr.letIn([LocalOperator("item", body: .bool(true))], .variable("item"))
+        let module = try rootLines(TLASpec(name: "InvariantLocal", variables: [.init(name: "count", initial: .int(0))],
+            actions: [.init(name: "advance", body: .assign(.named("count"), .int(1)))],
+            invariants: [.init(name: "Check", body: .and(local, .lessOrEqual(.variable("count"), .int(1))))]))
+        #expect(module.contains("item == TRUE"))
+        #expect(module.contains("Check == (IF item THEN (count <= 1) ELSE FALSE)"))
+    }
+
+    @Test("locals in an action and in an initial value are called by the local's name")
+    func actionAndInitialLocals() throws {
+        let step = StateExpr.letIn([LocalOperator("AddOne", parameters: ["n"], body: .add(.variable("n"), .int(1)))],
+            .operatorApplication(.reference("AddOne", arity: 1), [.value(.variable("count"))]))
+        let start = StateExpr.letIn([LocalOperator("Start", body: .int(2))], .variable("Start"))
+        let module = try rootLines(TLASpec(name: "ActionLocal",
+            variables: [.init(name: "count", initialization: .expression(start), origin: .source)],
+            actions: [.init(name: "advance", body: .assign(.named("count"), step))], invariants: []))
+        #expect(module.contains("Start == 2"))
+        #expect(module.contains("AddOne(n) == (n + 1)"))
+        #expect(module.contains("advance == count' = AddOne(count)"))
+        #expect(module.contains("Init == count = Start"))
+    }
 }

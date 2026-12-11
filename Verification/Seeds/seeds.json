@@ -280,5 +280,15 @@
     "expect_layer": "tests",
     "expect_test": "NativeAuthoredStateStorageTests",
     "why": "A state dictionary whose authored type is the computing type is converted through the untyped value again at its reads. The search then pays a whole-variable conversion where a plain read is enough: nano-medium took 50 minutes."
+  },
+  {
+    "id": "type-checker-nullary-local-reference-is-not-a-call",
+    "construct": "local operator: a nullary LET operator named in a root expression",
+    "file": "Sources/SwiftTLA/CompiledTypeChecker.swift",
+    "find": "                        pending.append(.call(expression, .reference(id, arity: 0), [], expected: expected))\n",
+    "replace": "                        throw CompiledValueType.diagnostic(\"expression\", \"operator reference \\(id.ordinal)\")\n",
+    "expect_layer": "tests",
+    "expect_test": "LocalOperatorNameExportTests",
+    "why": "A LET operator without parameters, named in an invariant, is a call with no arguments. Checked as a plain value it falls outside the native subset and the whole product export throws (G3)."
   }
 ]
