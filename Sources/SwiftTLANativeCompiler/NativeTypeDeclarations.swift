@@ -14,16 +14,19 @@ package struct NativeTypeDeclarations: Sendable {
     let modelValueCases: [String: String]
     private let swiftCollections: Set<CompiledValueType>
     private let formalCollections: Set<CompiledValueType>
+    /// Integer-keyed function types computed as the author's `ZeroBasedSequence`.
+    let zeroBasedCollections: Set<CompiledValueType>
 
     /// Generated code computes with the set or dictionary `type` as a `FormalSet` or `FormalDictionary`, whose
     /// members compare by their declared identity, rather than as a Swift `Set` or `Dictionary`.
     func usesFormalIdentity(_ type: CompiledValueType) -> Bool {
-        Self.usesFormalIdentity(type, swift: swiftCollections, formal: formalCollections)
+        Self.usesFormalIdentity(type, swift: swiftCollections, formal: formalCollections, zeroBased: zeroBasedCollections)
     }
 
     private static func usesFormalIdentity(_ type: CompiledValueType, swift: Set<CompiledValueType>,
-                                           formal: Set<CompiledValueType>) -> Bool {
+                                           formal: Set<CompiledValueType>, zeroBased: Set<CompiledValueType> = []) -> Bool {
         if formal.contains(type) { return true }
+        if zeroBased.contains(type) { return false }
         if swift.contains(type) { return false }
         switch type {
         case .set(let element): return containsNominal(element)
@@ -151,13 +154,16 @@ package struct NativeTypeDeclarations: Sendable {
             pendingPrograms.append(contentsOf: program.refinements.map(\.abstract))
         }
         self.init(types: types, literals: values, namedDomains: program.enums.domains, authoredRecords: model.authoredStorageRecords,
-                  swiftCollections: model.swiftCollections, formalCollections: model.formalCollections)
+                  swiftCollections: model.swiftCollections, formalCollections: model.formalCollections,
+                  zeroBasedCollections: model.zeroBasedCollections)
     }
 
     init(types: [CompiledValueType], literals: [CompiledValue], namedDomains: [String: Set<CompiledValue>], authoredRecords: Set<CompiledValueType> = [],
-         swiftCollections: Set<CompiledValueType> = [], formalCollections: Set<CompiledValueType> = []) {
+         swiftCollections: Set<CompiledValueType> = [], formalCollections: Set<CompiledValueType> = [],
+         zeroBasedCollections: Set<CompiledValueType> = []) {
         self.swiftCollections = swiftCollections
         self.formalCollections = formalCollections
+        self.zeroBasedCollections = zeroBasedCollections
         var names: [CompiledValueType: String] = [:]
         var records: [CompiledValueType] = []
         var nominalRecords: [CompiledValueType] = []
@@ -169,12 +175,15 @@ package struct NativeTypeDeclarations: Sendable {
         var finiteValues: [[CompiledValue]] = []
         var visited: Set<CompiledValueType> = []
         var pending = Array(types.reversed())
+        func formal(_ type: CompiledValueType) -> Bool {
+            Self.usesFormalIdentity(type, swift: swiftCollections, formal: formalCollections, zeroBased: zeroBasedCollections)
+        }
         while let type = pending.popLast() {
             guard visited.insert(type).inserted else { continue }
             switch type {
-            case .set(let element) where Self.usesFormalIdentity(type, swift: swiftCollections, formal: formalCollections):
+            case .set(let element) where formal(type):
                 registerIdentity(element)
-            case .dictionary(let key, let value) where Self.usesFormalIdentity(type, swift: swiftCollections, formal: formalCollections):
+            case .dictionary(let key, let value) where formal(type):
                 registerIdentity(key)
                 registerIdentity(value)
             case .nominalRecord:

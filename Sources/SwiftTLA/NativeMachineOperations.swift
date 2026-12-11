@@ -929,6 +929,10 @@ public enum _NativeMachineOperations: Sendable {
         Set(function.keys)
     }
 
+    public static func functionDomain<Value: Hashable>(_ function: ZeroBasedSequence<Value>) -> Set<Int> {
+        Set(function.keys)
+    }
+
     @inlinable
     public static func functionDomain<KeyIdentity: _NativeSetIdentity, ValueIdentity: _NativeSetIdentity>(
         _ function: _NativeDictionary<KeyIdentity, ValueIdentity>

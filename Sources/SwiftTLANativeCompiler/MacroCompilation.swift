@@ -49,22 +49,24 @@ package final class MacroCompilation: Sendable {
     /// members contain one of the model's own types.
     package let swiftCollections: Set<CompiledValueType>
     package let formalCollections: Set<CompiledValueType>
+    /// The integer-keyed function types the author stores only as `ZeroBasedSequence`; generated code computes with it.
+    package let zeroBasedCollections: Set<CompiledValueType>
 
     package init(program: CompiledProgram, surface: GeneratedSurface) throws {
         self.program = program
         self.surface = surface
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
-        (swiftCollections, formalCollections) = Self.collectionSpellings(program: program, surface: surface)
+        (swiftCollections, formalCollections, zeroBasedCollections) = Self.collectionSpellings(program: program, surface: surface)
     }
 
-    private enum CollectionSpelling { case swift, formal }
+    private enum CollectionSpelling { case swift, formal, zeroBased }
 
     /// Collects the author's spelling of every set and dictionary type in the model's State, Configuration and
     /// records. A type spelled one way everywhere is computed that way, when its Swift form is sound: a Swift
     /// `Set` or `Dictionary` only of members whose Swift equality is their formal equality.
     private static func collectionSpellings(program: CompiledProgram, surface: GeneratedSurface)
-        -> (swift: Set<CompiledValueType>, formal: Set<CompiledValueType>) {
+        -> (swift: Set<CompiledValueType>, formal: Set<CompiledValueType>, zeroBased: Set<CompiledValueType>) {
         var spellings: [CompiledValueType: Set<CollectionSpelling>] = [:]
         var visitedRecords: Set<CompiledValueType> = []
         func walk(_ type: CompiledValueType, _ authored: AuthoredSwiftType) {
@@ -84,6 +86,7 @@ package final class MacroCompilation: Sendable {
                 walk(key, keyType)
                 walk(value, valueType)
             case (.dictionary(_, let value), .zeroBasedSequence(let element)):
+                spellings[type, default: []].insert(.zeroBased)
                 walk(value, element)
             case (.array(let element), .array(let member)):
                 walk(element, member)
@@ -110,8 +113,12 @@ package final class MacroCompilation: Sendable {
                let type = program.bindingTypes[parameter.binder] { walk(type, authored) }
         }
         for record in surface.authoredRecordFields.keys { walk(record, .nominal("")) }
-        var swift: Set<CompiledValueType> = [], formal: Set<CompiledValueType> = []
+        var swift: Set<CompiledValueType> = [], formal: Set<CompiledValueType> = [], zeroBased: Set<CompiledValueType> = []
         for (type, spelled) in spellings where spelled.count == 1 {
+            if spelled == [.zeroBased] {
+                zeroBased.insert(type)
+                continue
+            }
             if spelled == [.formal] {
                 formal.insert(type)
                 continue
@@ -124,7 +131,7 @@ package final class MacroCompilation: Sendable {
             }
             if members.allSatisfy({ swiftEqualityIsFormal($0, program: program, surface: surface) }) { swift.insert(type) }
         }
-        return (swift, formal)
+        return (swift, formal, zeroBased)
     }
 
     /// Swift `==` and `hash(into:)` of the Swift type the model stores for `type` agree with formal equality.

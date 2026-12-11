@@ -205,15 +205,13 @@ struct NativeSwiftEmitter {
         self.enabledActionIDs = enabledActionIDs
         typeDeclarations = sharedTypes ?? NativeTypeDeclarations(model: model)
         variableNames = nativeVariableSlots(program.layout)
-        let zeroBasedFields = Set(model.api.variables.compactMap { field -> VariableID? in
-            guard model.authoredHeader?.state != nil,
-                  case .zeroBasedSequence = program.layout.variables[field.id.ordinal].authoredSwiftType else { return nil }
+        // A stored zero-based sequence is checked for offsets 0..<count when written.
+        zeroBasedStateFields = Set(model.api.variables.compactMap { field -> VariableID? in
+            guard model.authoredHeader?.state != nil, let type = program.variableTypes[field.id],
+                  typeDeclarations.zeroBasedCollections.contains(type) else { return nil }
             return field.id
         })
-        zeroBasedStateFields = zeroBasedFields
-        stateMemberNames = Dictionary(uniqueKeysWithValues: model.api.variables.map {
-            ($0.id, $0.swiftIdentifier + (zeroBasedFields.contains($0.id) ? "._indexedValues" : ""))
-        })
+        stateMemberNames = Dictionary(uniqueKeysWithValues: model.api.variables.map { ($0.id, $0.swiftIdentifier) })
     }
 
     /// Plan only functions reached by native emission, once per function identity.
@@ -275,6 +273,9 @@ struct NativeSwiftEmitter {
             return "Set<\(try swiftType(element))>"
         case .array(let element): return "[\(try swiftType(element))]"
         case .dictionary(let key, let value):
+            if typeDeclarations.zeroBasedCollections.contains(type) {
+                return "SwiftTLA.ZeroBasedSequence<\(try swiftType(value))>"
+            }
             if let ids = nativeDictionaryIdentities(for: type) {
                 return "SwiftTLA._NativeDictionary<_SetIdentity\(ids.key), _SetIdentity\(ids.value)>"
             }
@@ -297,7 +298,9 @@ struct NativeSwiftEmitter {
 
     func dictionaryConstructor(_ type: CompiledValueType, inferred: Bool = false) throws -> String {
         guard case .dictionary(let key, let value) = type else { throw unsupported("dictionary constructor") }
-        if typeDeclarations.usesFormalIdentity(type) { return try swiftType(type) }
+        if typeDeclarations.usesFormalIdentity(type) || typeDeclarations.zeroBasedCollections.contains(type) {
+            return try swiftType(type)
+        }
         return inferred ? "Dictionary" : "Dictionary<\(try swiftType(key)), \(try swiftType(value))>"
     }
 
@@ -306,10 +309,8 @@ struct NativeSwiftEmitter {
     func needsStateProjection(_ id: VariableID) -> Bool {
         guard model.authoredHeader?.state != nil, let type = program.variableTypes[id],
               let authored = program.layout.variables[id.ordinal].authoredSwiftType else { return false }
-        switch authored {
-        case .builder, .zeroBasedSequence: return false
-        default: return authored != computedSwiftType(type)
-        }
+        if case .builder = authored { return false }
+        return authored != computedSwiftType(type)
     }
 
     /// The Swift type `swiftType(type)` names, in the terms of an authored spelling. A type the
@@ -337,6 +338,7 @@ struct NativeSwiftEmitter {
         case .array(let element): return computedSwiftType(element).map(AuthoredSwiftType.array)
         case .dictionary(let key, let value):
             guard let keyType = computedSwiftType(key), let valueType = computedSwiftType(value) else { return nil }
+            if typeDeclarations.zeroBasedCollections.contains(type) { return .zeroBasedSequence(valueType) }
             guard nativeDictionaryIdentities(for: type) != nil else { return .swiftDictionary(keyType, valueType) }
             return identityIsSourceType(key) && identityIsSourceType(value) ? .formalDictionary(keyType, valueType) : nil
         default: return nil
@@ -348,7 +350,7 @@ struct NativeSwiftEmitter {
             return "try SwiftTLA._NativeMachineOperations.checkedProjection(\(value))"
         }
         if zeroBasedStateFields.contains(id) {
-            return "try .init(_validatingOffsets: \(value))"
+            return "try (\(value))._checkingOffsets()"
         }
         return value
     }
