@@ -18,6 +18,40 @@ public func _refinementFunction<Source: Sequence, SourceKey, SourceValue, Target
     return result
 }
 
+/// A concrete formal string mapped into the abstract model: the same formal string, the author's `String`, or the
+/// abstract enum case whose raw value is that string. Swift picks the overload from the field it is passed to.
+@inlinable
+public func _refinementString(_ value: _NativeString) throws -> _NativeString { value }
+
+@inlinable
+public func _refinementString(_ value: _NativeString) throws -> String { try _NativeMachineOperations.authoredString(value) }
+
+@inlinable
+public func _refinementString<Target: RawRepresentable>(_ value: _NativeString) throws -> Target where Target.RawValue == String {
+    try _NativeMachineOperations.refinementRawValue(value.formalString)
+}
+
+/// A concrete integer mapped into the abstract model: the same integer, or the abstract enum case whose raw value
+/// it is. Swift picks the overload from the field it is passed to.
+@inlinable
+public func _refinementInteger(_ value: Int) throws -> Int { value }
+
+@inlinable
+public func _refinementInteger<Target: RawRepresentable>(_ value: Int) throws -> Target where Target.RawValue == Int {
+    try _NativeMachineOperations.refinementRawValue(value)
+}
+
+/// A concrete enum case mapped into the abstract model: the same value when the field has the same type, or the
+/// abstract case with the same raw value. A case the abstract enum lacks throws at that value.
+@inlinable
+public func _refinementCase<Value>(_ value: Value) throws -> Value { value }
+
+@inlinable
+public func _refinementCase<Source: RawRepresentable, Target: RawRepresentable>(_ value: Source) throws -> Target
+where Source.RawValue == Target.RawValue {
+    try _NativeMachineOperations.refinementRawValue(value.rawValue)
+}
+
 /// A failed value operation while executing a generated Swift machine.
 public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStringConvertible {
     public enum IntegerOperation: String, Equatable, Sendable {

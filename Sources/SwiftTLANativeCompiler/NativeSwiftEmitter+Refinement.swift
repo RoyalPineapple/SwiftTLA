@@ -155,12 +155,14 @@ extension NativeSwiftEmitter {
             return (arguments.joined(separator: ", "), throwing)
         }
         switch type {
-        case .int, .bool, .string:
+        case .bool:
             return (value, false)
-        case .named(let name):
-            guard let cases = program.enums.cases[name] else { throw unsupported("refinement mapping of \(name)") }
-            let arms = cases.map { "case .\(enumMember($0.name, of: name)): .\(enumMember($0.name, of: name))" }
-            return try mapping("switch _refinementValue { \(arms.joined(separator: " ")) }", throws: false)
+        case .int:
+            return ("SwiftTLA._refinementInteger(\(value))", true)
+        case .string:
+            return ("SwiftTLA._refinementString(\(value))", true)
+        case .named:
+            return ("SwiftTLA._refinementCase(\(value))", true)
         case .modelValue:
             return ("SwiftTLA._NativeMachineOperations.refinementRawValue(\(value).rawValue)", true)
         case .nominalRecord(_, let fields), .record(let fields):
@@ -176,13 +178,15 @@ extension NativeSwiftEmitter {
         case .oneOf(let first, let second):
             let left = try refinementConversion("member", from: first), right = try refinementConversion("member", from: second)
             let mark = { (converted: (code: String, throws: Bool)) in (converted.throws ? "try " : "") + converted.code }
-            return try mapping("switch _refinementValue { case .first(let member): .first(\(mark(left))) "
+            let body = try mapping("switch _refinementValue { case .first(let member): .first(\(mark(left))) "
                 + "case .second(let member): .second(\(mark(right))) }", throws: false)
+            return (body.code, left.throws || right.throws)
         case .array(let element), .set(let element):
             let member = try refinementConversion("member", from: element)
             let map = "\(member.throws ? "try " : "")_refinementValue.map { member in \(member.throws ? "try " : "")\(member.code) }"
-            if case .set = type { return try mapping(".init(\(map))", throws: false) }
-            return try mapping(map, throws: false)
+            let isSet = if case .set = type { true } else { false }
+            let body = try mapping(isSet ? ".init(\(map))" : map, throws: false)
+            return (body.code, member.throws)
         case .dictionary(let key, let element):
             let keyCode = try refinementConversion("entry", from: key)
             let valueCode = try refinementConversion("entry", from: element)
