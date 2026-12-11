@@ -146,6 +146,13 @@ package enum SwiftNativeCompiler {
         if let effects = compilation.effectsType {
             declarations.append("public typealias Effects = \(raw: effects).Declaration")
             aliases.append("public typealias Effects = \(raw: owner).Effects")
+        } else {
+            aliases.append("public typealias Effects = Swift.Never")
+        }
+        // The machine names every associated type. A type left to its protocol default is inferred, and
+        // inference from another file can run before the model's state has its conformance.
+        if compilation.program.layout.parameters.isEmpty && !compilation.isParameterlessRefinementTarget {
+            aliases.append("public typealias Configuration = SwiftTLA.EmptyModelConfiguration")
         }
         let conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel, SwiftTLA.GeneratedModelMachine" :
             (compilation.program.layout.parameters.isEmpty ? "SwiftTLA.GeneratedModelMachine" : "SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.GeneratedModelMachine")
