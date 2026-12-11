@@ -27,7 +27,7 @@ struct SelectedInitialStateTests {
         let initial = try #require(lines.firstIndex { $0.hasPrefix("Init ==") }, "\(tla)")
         let domainLine = lines[initial...].first { $0.contains("value \\in") }
         #expect(domainLine == "  /\\ value \\in 0..100000")
-        #expect(lines.contains("    /\\ value \\in __SwiftTLATypeOKIntegers!Int"), "\(tla)")
+        #expect(lines.contains("    /\\ value \\in Int"), "\(tla)")
     }
 
     @Test("Selected initialization preserves dependent values and domains")
