@@ -23,6 +23,18 @@ public macro _TLAValueEnum() = #externalMacro(module: "SwiftTLAPlugin", type: "V
           named(_formallyEqual), named(_formalHash), named(equal), named(hash), named(_formalKind))
 public macro _TLARecordValue() = #externalMacro(module: "SwiftTLAPlugin", type: "RecordValueMacro")
 
+/// A struct or enum that models in other modules use: declare it once, in a module the models' plugin links
+/// (`@TLAModelPlugin(Node.self, ...)`). A model names it as it names its own nested types, and two models that share it
+/// map it with `from:` instead of `projecting:`. Its formal value is the one the same declaration has nested in a model.
+@attached(member, names: named(_tlaSource), named(expression), named(defaultValue), named(finiteValues),
+          named(_formalSetIndex), named(equal), named(hash), named(_formalHashInputs), named(_formalHash),
+          named(_formalEqualityClasses), named(_formallyEqual), named(_formalKind))
+@attached(extension, conformances: TLALinked, FiniteTLAValueDomain, _GeneratedRecordValue,
+          names: named(tlaSwiftName), named(tlaLinkage), named(defaultValue), named(formalValueShape), named(tlaValue),
+          named(init), named(_formalRecordFieldName), named(_formallyEqual), named(_formalHash), named(equal), named(hash),
+          named(_formalKind))
+public macro TLAShared() = #externalMacro(module: "SwiftTLAPlugin", type: "SharedTypeMacro")
+
 /// Declares a source model for `@TLAModel`.
 ///
 /// `#spec` is the compile-time boundary for the PlusCal-shaped authoring DSL.

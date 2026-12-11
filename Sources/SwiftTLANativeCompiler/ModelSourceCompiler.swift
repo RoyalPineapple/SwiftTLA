@@ -66,6 +66,8 @@ package enum TLASpecVerifier {
         let members: MemberBlockItemListSyntax
         let source: ModelSpecificationSyntax.Specification
         let sourceMetadata: SourceTypeMetadata
+        /// The shared declarations of linked modules that the model's types name: top-level Swift types.
+        let sharedTypeNames: Set<String>
         let parsed: SpecParser.ParsedSource
         var specification: TLASpec { parsed.specification }
         var sourceTypeResolver: SourceTypeResolver { SourceTypeResolver(metadata: sourceMetadata) }
@@ -84,8 +86,9 @@ package enum TLASpecVerifier {
             throw ModelMacroError.missingSpecification(typeName: typeName)
         }
 
+        let shared = linked.sharedDeclarations(namedIn: declaration)
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: memberList, actionNamespace: source.header?.actions,
-            typeParameters: ModelTypeParameters.read(declaration))
+            typeParameters: ModelTypeParameters.read(declaration), linked: shared)
         var input = SpecParser.ParseInput(name: source.name, closure: source.closure)
         input.modelTypeName = typeName
         input.sourceTypes = sourceMetadata
@@ -118,6 +121,8 @@ package enum TLASpecVerifier {
         input.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last
         input.observesTransitionEffects = source.effects != nil
         return ParsedModel(typeName: typeName, members: memberList, source: source, sourceMetadata: sourceMetadata,
+            sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
+                .subtracting(memberList.compactMap { $0.decl.asProtocol(NamedDeclSyntax.self)?.name.text }),
             parsed: try SpecParser.parse(input))
     }
 
@@ -212,6 +217,7 @@ package enum TLASpecVerifier {
             .map { SourceTypeResolver.qualifiedName(of: $0) }
         surface.sourceSetIdentities = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities)
         surface.customEqualityTypes = customEqualityTypes(in: declaration)
+        surface.sharedTypeNames = read.sharedTypeNames
         let resolver = read.sourceTypeResolver
         for name in metadata.structs.keys {
             guard let type = try? resolver.resolve(name), case .nominalRecord(let qualified, _) = type,

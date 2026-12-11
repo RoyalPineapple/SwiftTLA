@@ -159,33 +159,14 @@ extension ModelExpansion {
             }
             return ["@_TLARecordValue"]
         }
-        guard let enumDeclaration = member.as(EnumDeclSyntax.self),
-              let inheritance = enumDeclaration.inheritanceClause
-        else { return [] }
-        let inheritedNames = SourceDeclarationTypes.inheritedTypeNames(in: inheritance)
-        if SourceDeclarationTypes.infersFiniteEnumConformance(inheritedNames) {
-            guard declarationFacts(declaration)?.enums.contains(enumDeclaration.name.sourceIdentifierName) == true
-            else { return [] }
-            return ["@_TLAFiniteEnum"]
+        guard let enumDeclaration = member.as(EnumDeclSyntax.self), enumDeclaration.inheritanceClause != nil,
+              let value = NestedValueMacro(enumDeclaration) else { return [] }
+        if SourceDeclarationTypes.infersFiniteEnumConformance(
+            SourceDeclarationTypes.inheritedTypeNames(in: enumDeclaration.inheritanceClause)),
+           declarationFacts(declaration)?.enums.contains(enumDeclaration.name.sourceIdentifierName) != true {
+            return []
         }
-        let memberNames = Set(enumDeclaration.memberBlock.members.compactMap {
-            if let variable = $0.decl.as(VariableDeclSyntax.self) {
-                return variable.bindings.compactMap {
-                    $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
-                }.first
-            }
-            return nil
-        })
-        if inheritedNames.contains("FormalCollectionElement") { return ["@_TLAFiniteEnum"] }
-        if inheritedNames.contains("FiniteTLAValueDomain"),
-           !memberNames.contains("defaultValue"),
-           !memberNames.contains("finiteValues") {
-            return ["@_TLAFiniteEnum"]
-        }
-        if inheritedNames.contains("TLAValueType"), !memberNames.contains("defaultValue") {
-            return ["@_TLAValueEnum"]
-        }
-        return []
+        return [value.attribute]
     }
 
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax, conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
