@@ -149,6 +149,7 @@ extension NativeSwiftEmitter {
     }
 
     mutating func machineMembers(nested: Bool = false) throws -> [DeclSyntax] {
+        try verifyAuthoredRecordFields()
         var declarations = try machineBody(nested: nested)
         if !nested {
             // A pair has no actor: the application runs the pair on the main actor through its session.

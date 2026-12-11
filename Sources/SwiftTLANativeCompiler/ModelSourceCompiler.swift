@@ -205,11 +205,12 @@ package enum TLASpecVerifier {
             .filter { SourceDeclarationTypes.inheritedTypeNames(in: $0.inheritanceClause).contains("FormalCollectionElement") }
             .map { SourceTypeResolver.qualifiedName(of: $0) }
         surface.sourceSetIdentities = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities)
-        let storage = NativeTypeDeclarations.recordsUsingFormalStorage(
-            in: metadata, resolver: read.sourceTypeResolver, authoredStateTypes: facts.authoredStateFields.map(\.type))
-        surface.authoredStorageRecords = storage.records
-        surface.authoredSwiftStringFields = storage.swiftStringFields
-        surface.authoredSwiftSetFields = storage.swiftSetFields
+        surface.customEqualityTypes = customEqualityTypes(in: declaration)
+        for name in metadata.structs.keys {
+            guard let type = try? read.sourceTypeResolver.resolve(name), case .nominalRecord(let qualified, _) = type,
+                  let fields = read.sourceTypeResolver.authoredRecordFields[qualified] else { continue }
+            surface.authoredRecordFields[type] = fields
+        }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
         surface.branchLocations = facts.branchLocations
         surface.effectsType = source.effects
@@ -222,6 +223,32 @@ package enum TLASpecVerifier {
     }
 
     // MARK: - Helpers
+
+    /// The enums and structs nested in `declaration` that write their own `==` or `hash(into:)`.
+    private static func customEqualityTypes(in declaration: some DeclGroupSyntax) -> Set<String> {
+        final class Finder: SyntaxVisitor {
+            var names: Set<String> = []
+            func record(_ declaration: some NamedDeclSyntax & DeclGroupSyntax) {
+                let custom = declaration.memberBlock.members.contains { member in
+                    guard let function = member.decl.as(FunctionDeclSyntax.self) else { return false }
+                    return function.name.text == "==" || function.name.text == "hash"
+                }
+                // Both spellings: a conservative match only keeps a collection in its formal form.
+                if custom { names.formUnion([SourceTypeResolver.qualifiedName(of: declaration), declaration.name.text]) }
+            }
+            override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+                record(node)
+                return .visitChildren
+            }
+            override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
+                record(node)
+                return .visitChildren
+            }
+        }
+        let finder = Finder(viewMode: .sourceAccurate)
+        finder.walk(declaration.memberBlock)
+        return finder.names
+    }
 
     package static func findSpec(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws -> ModelSpecificationSyntax.Specification? {
         do {
