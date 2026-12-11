@@ -540,5 +540,15 @@
     "expect_layer": "tests",
     "expect_test": "ClosedInitialValueFoldingTests",
     "why": "The identity names the unfolded closed expression instead of the literal it folds to, so a model written Var(\"x\", 4 / 2 + 1) gets a different identity from Var(\"x\", 3) although its TLA+ and generated machine are the same. The identity literal in generated Swift would change for every non-literal initial value."
+  },
+  {
+    "id": "temporal-obligation-checks-every-initial-state",
+    "construct": "temporal obligation: a property claimed only from a partition of the initial states",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "                ? .specification(behaviorName) : .initialAndNext(initial: behaviorName, next: \"Next\"),\n",
+    "replace": "                ? .specification(configuration.specificationName) : .initialAndNext(initial: behaviorName, next: \"Next\"),\n",
+    "expect_layer": "tests",
+    "expect_test": "ModuleFrameAssemblyTests",
+    "why": "The obligation's cfg names the model's own specification instead of the restricted behaviour: TLC checks the property from every initial state, not from the states the claim's condition selects, and reports a violation the native checker does not. The module text is unchanged; only the cfg differs."
   }
 ]

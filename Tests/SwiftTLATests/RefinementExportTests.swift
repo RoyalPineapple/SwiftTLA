@@ -69,7 +69,8 @@ struct RefinementExportTests {
         #expect(module.renderedModuleSource.contains("\(marker) <- \(marker)"))
         #expect(module.configuration.declarations.contains("CONSTANT \(marker) = \(marker)"))
         #expect(try #require(module.imports.first).tla.contains("CONSTANTS \([limitName, "Marker", marker].sorted().joined(separator: ", "))\n"))
-        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module))
+        let plusCalSource = try #require(try program.renderAuthoredPlusCal(declarations: module))
+        let plusCal = plusCalSource.text
         #expect(plusCal.contains(rootDeclaration))
         #expect(plusCal.contains("Abstract == INSTANCE \(rootName)__Refinement0"))
         #expect(plusCal.contains("\(limitName) <- -2"))
@@ -78,7 +79,7 @@ struct RefinementExportTests {
         let instancePosition = try #require(plusCal.range(of: "Abstract == INSTANCE"))
         let claimPosition = try #require(plusCal.range(of: "Refines == Abstract!Spec"))
         #expect(instancePosition.lowerBound < claimPosition.lowerBound)
-        try validateBundle(module, name: program.moduleName, identity: program.identity, plusCal: plusCal)
+        try validateBundle(module, name: program.moduleName, identity: program.identity, plusCal: plusCalSource)
     }
 
     @Test("specialization substitutes parameters through nested refinement mappings")
@@ -211,9 +212,9 @@ struct RefinementExportTests {
         try validateBundle(module, name: program.moduleName, identity: program.identity)
     }
 
-    private func validateBundle(_ module: RenderedModule, name: String, identity: CompilationIdentity, plusCal: String? = nil) throws {
+    private func validateBundle(_ module: RenderedModule, name: String, identity: CompilationIdentity, plusCal: TLAModuleSource? = nil) throws {
         let configuration = module.configuration
-        let rendered = try RenderedSpecification(_generatedModule: name, source: module.renderedModuleSource,
+        let rendered = try RenderedSpecification(_generatedModule: module.source,
             compilationIdentity: identity.value, declarations: configuration.declarations,
             _generatedConstants: module.constantValues,
             checkDeadlock: configuration.checkDeadlock,

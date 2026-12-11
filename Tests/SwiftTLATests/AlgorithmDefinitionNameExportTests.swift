@@ -20,7 +20,7 @@ struct AlgorithmDefinitionNameExportTests {
 
     private func exports(_ program: CompiledProgram) throws -> (direct: String, plusCal: String) {
         let module = try program.renderModule()
-        return (module.renderedModuleSource, try #require(try program.renderAuthoredPlusCal(declarations: module)))
+        return (module.renderedModuleSource, try #require(try program.renderAuthoredPlusCal(declarations: module)).text)
     }
 
     @Test("a definition of a model with an algorithm is exported under the author's name in both modules")

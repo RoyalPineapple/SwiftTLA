@@ -148,7 +148,7 @@ struct StateDeclarationNamesTests {
         let compiled = try specification.compile()
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let module = try program.renderModule()
-        let authored = try #require(try program.renderAuthoredPlusCal(declarations: module))
+        let authored = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
         let formalName = "\(name)__2"
         #expect(module.renderedModuleSource.contains("VARIABLES \(formalName), pc\n"))
         #expect(authored.contains("\(formalName) = 0"))

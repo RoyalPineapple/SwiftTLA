@@ -64,25 +64,19 @@ struct ConfigurationValueExportTests {
     }
 
     private func render(_ value: TLAValue, closedConstant: Bool = false) throws -> RenderedSpecification {
-        let source = """
-        ---- MODULE ConfigurationValue ----
-        CONSTANTS Input, JugAlias
-        __SwiftTLAParameter0 == TRUE
-        Spec == TRUE
-        ProfileSpec == TRUE
-        ====
-
-        """
-        return try RenderedSpecification(_generatedModule: "ConfigurationValue", source: source,
+        func source(parameter: String) -> TLAModuleSource {
+            TLAModuleSource(name: "ConfigurationValue", extends: [], body: [
+                "CONSTANTS Input, JugAlias", "\(parameter) == TRUE", "Spec == TRUE", "ProfileSpec == TRUE"])
+        }
+        return try RenderedSpecification(_generatedModule: source(parameter: "__SwiftTLAParameter0"),
             compilationIdentity: "configuration-value",
             declarations: ["CONSTANT JugAlias = Jug"] + (closedConstant ? ["CONSTANT Input = \(value)"] : []),
             _generatedConstants: closedConstant ? [ConstantDecl("Input", value)] : [], checkDeadlock: true,
             _generatedIntegerBitWidth: Int.bitWidth,
             _generatedIntrinsicInvariants: [],
             invariants: [], reachabilityProperties: [], properties: [], refinements: [], symmetry: [],
-            actions: [], _generatedPlusCal: .success(source),
-            _generatedPlusCalProfiles: ["Profile": .success(source.replacingOccurrences(
-                of: "__SwiftTLAParameter0 == TRUE", with: "__SwiftTLAParameter_0 == TRUE"))],
+            actions: [], _generatedPlusCal: .success(source(parameter: "__SwiftTLAParameter0")),
+            _generatedPlusCalProfiles: ["Profile": .success(source(parameter: "__SwiftTLAParameter_0"))],
             _generatedParameters: closedConstant ? [] : [(name: "Input", value: value)],
             _generatedFairnessProfileOperators: ["Profile": "ProfileSpec"])
     }

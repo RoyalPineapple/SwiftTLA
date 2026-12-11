@@ -388,8 +388,11 @@ public struct CompiledModel: Sendable {
 
 extension RenderedSpecification {
     /// Links another generated model's compiled TLA at the final export boundary.
-    @_documentation(visibility: internal)
-    public func addingGeneratedRefinement<Abstract: ConfiguredGeneratedModel>(
+    ///
+    /// The mapped values are TLA+ expressions over the concrete model, written by the caller. A model states its
+    /// refinements in `#spec`, where each mapping is a typed state query that the renderer writes; this entry
+    /// point stays inside the package for tests of the linking step.
+    package func addingGeneratedRefinement<Abstract: ConfiguredGeneratedModel>(
         _ name: String, instance: String, of abstract: Abstract.Type,
         compiler: CompiledModel, linking targets: [CompiledModel] = [],
         configuration abstractConfiguration: Abstract.Configuration,

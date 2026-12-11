@@ -87,7 +87,7 @@ struct SharedDefinitionInstanceExportTests {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         #expect(program.functions.count == 2)
         let module = try program.renderModule()
-        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module))
+        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
         for text in [module.renderedModuleSource, plusCal] {
             #expect(text.contains("\nRECURSIVE Same(_)\nSame(input) == input\n"))
             #expect(!text.contains("resolvedFunction"))
