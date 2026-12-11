@@ -303,8 +303,8 @@ private enum ReachableInvariantFailure {
             history: [.init(count: 9, ready: false)], archive: state.archive, lookup: state.lookup)
         let wrongArchive = GeneratedSwiftRecord.State(packet: state.packet, previousCount: state.previousCount,
             history: state.history, archive: [.init(count: 9, ready: false), .init(count: 1, ready: false)], lookup: state.lookup)
-        #expect(wrongPacket.packet == state.packet)
-        #expect(wrongHistory.history == state.history)
+        #expect(wrongPacket.packet != state.packet)
+        #expect(wrongHistory.history != state.history)
         #expect(wrongArchive.archive != state.archive)
         for requested in [wrongPacket, wrongHistory, wrongArchive] {
             #expect(requested != state)
