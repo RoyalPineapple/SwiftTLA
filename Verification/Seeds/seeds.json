@@ -480,5 +480,35 @@
     "expect_layer": "tests",
     "expect_test": "SequenceFoldExportTests",
     "why": "The export writes FoldRight(op, base, seq) instead of FoldRight(op, seq, base): TLC folds over the base's domain, or fails, while the generated Swift folds the sequence. The renderer compiles and the Swift machine is unchanged; only the hand-written export text sees it."
+  },
+  {
+    "id": "enabled-action-closure-skips-transitive-reads",
+    "construct": "compile-time algorithm run by the compiler: ENABLED dependency closure",
+    "file": "Sources/SwiftTLA/CompiledLowerer.swift",
+    "find": "try ShortestTraceSearch.run(.init(successors: dependencies, initial: dependencies[index]))",
+    "replace": "try ShortestTraceSearch.run(.init(successors: dependencies, initial: []))",
+    "expect_layer": "tests",
+    "expect_test": "EnabledActionDependencyOrderTests",
+    "why": "The lowerer runs ShortestTraceSearch with no goal for each action from no seeds instead of the action's own ENABLED reads, so every action's transitive ENABLED reads are empty while the actions keep their order. The macro plugin runs the same lowerer, so a test model whose state query tests an action that tests another (ArgumentDomainShapes) expands to Swift that calls an enabledness helper the emitter no longer writes, and the test build fails (outcome caught-at-build, measured on Linux). EnabledActionDependencyOrderTests compares the closed reads of a compiled three-action chain with the hand-written expectation when the build gets that far."
+  },
+  {
+    "id": "initialization-certificate-skips-the-tie-break",
+    "construct": "compile-time algorithm run by the compiler: initialization certificate",
+    "file": "Sources/SwiftTLA/CompiledProgram+InitializationDependencies.swift",
+    "find": "complete: effect.requiresCompleteState, independent: effect.hasIndependentReadSet)",
+    "replace": "complete: effect.requiresCompleteState, independent: false)",
+    "expect_layer": "tests",
+    "expect_test": "CompilerPipelineCanonicalizationTests",
+    "why": "The adapter tells the InitializationCertificate machine that no initializer has an independent read set, so the certificate never checks the first-ready tie-break. Every valid model still compiles; a plan that puts a variable before one declared earlier that was ready is certified. CompilerPipelineCanonicalizationTests reorders resolved plans and expects the tie-break diagnostic."
+  },
+  {
+    "id": "value-numbering-codes-collapse",
+    "construct": "compile-time algorithm run by the compiler: expression value numbering",
+    "file": "Sources/SwiftTLA/ExpressionOutlining.swift",
+    "find": "            codes[key] = codes.count + 1\n            return codes.count",
+    "replace": "            codes[key] = 1\n            return 1",
+    "expect_layer": "tests",
+    "expect_test": "ExpressionOutliningSharingTests",
+    "why": "The adapter gives every shareable operation and type the same code, so the ValueNumbering machine puts trees of different operations in one class (x + y and x * y) and the outlining shares one definition between them. No model in the test fixtures that ConfiguredWideIntegerOutcomeTests compiles has two such trees, so that suite passes with the seed in place (measured: survived). ExpressionOutliningSharingTests outlines two trees that differ only in their last operation and expects no definition."
   }
 ]

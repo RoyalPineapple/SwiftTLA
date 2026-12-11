@@ -35,10 +35,14 @@ extension ModelDefinition where Machine: TerminatingAlgorithm {
 // The algorithms the compiler runs.
 extension DependencyOrder.Machine: TerminatingAlgorithm {}
 extension DependencyOrder.Configuration: StepBoundedConfiguration {}
+extension InitializationCertificate.Machine: TerminatingAlgorithm {}
+extension InitializationCertificate.Configuration: StepBoundedConfiguration {}
 extension PostOrderClosure.Machine: TerminatingAlgorithm {}
 extension PostOrderClosure.Configuration: StepBoundedConfiguration {}
 extension ShortestTraceSearch.Machine: TerminatingAlgorithm {}
 extension ShortestTraceSearch.Configuration: StepBoundedConfiguration {}
+extension ValueNumbering.Machine: TerminatingAlgorithm {}
+extension ValueNumbering.Configuration: StepBoundedConfiguration {}
 extension VisibleSymbols.Machine: TerminatingAlgorithm {}
 extension VisibleSymbols.Configuration: StepBoundedConfiguration {}
 
