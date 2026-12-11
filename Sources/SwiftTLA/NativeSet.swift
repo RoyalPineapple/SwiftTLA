@@ -37,16 +37,68 @@ struct _NativeIdentityKey<Identity: _NativeSetIdentity>: Hashable, Sendable {
 }
 
 /// Typed set storage that does not consult source-defined equality or hashing.
+///
+/// Members keep their insertion order. A set of more than `hashedThreshold` members also keeps
+/// each member's hash under the identity, in member order, and an open-addressed index over those
+/// hashes, so a lookup compares a probe only with members of equal hash. A smaller set compares
+/// members directly: computing the probe's hash costs more than the comparisons it would save.
 @_documentation(visibility: internal)
 public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     RandomAccessCollection, SetAlgebra, ExpressibleByArrayLiteral {
     public typealias Element = Identity.IdentifiedValue
     @usableFromInline var elements: [Element]
+    /// `memberHash` of each member, in member order, while `elements.count > hashedThreshold`; empty otherwise.
+    @usableFromInline var hashes: [Int]
+    /// Empty with `hashes`; otherwise a power-of-two table at most half full of member index + 1, 0 when free.
+    @usableFromInline var slots: [Int]
 
-    @inlinable public init() { elements = [] }
+    /// The largest set that keeps no hashes. Hashing a probe costs about as much as comparing it
+    /// with 100 small records or 30 small sets (release build, Linux), and the sets of the corpus
+    /// models read for this (Nano, TuringPaxos) stay below 64 members.
+    @inlinable static var hashedThreshold: Int { 64 }
+
+    /// The member's hash under the identity: the value `hash(into:)` combines for it.
+    @inlinable static func memberHash(_ member: Element) -> Int {
+        var hasher = Hasher()
+        Identity.hash(member, into: &hasher)
+        return hasher.finalize()
+    }
+
+    /// Members already distinct under the identity, in order.
+    @inlinable init(distinctMembers: [Element]) {
+        elements = distinctMembers
+        hashes = []
+        slots = []
+        if distinctMembers.count > Self.hashedThreshold { rebuildIndex(hashes: distinctMembers.map(Self.memberHash)) }
+    }
+
+    /// Keeps `hashes` (one per member, in order) and indexes them, or drops both at or below the threshold.
+    @inlinable mutating func rebuildIndex(hashes kept: [Int]) {
+        guard elements.count > Self.hashedThreshold else {
+            hashes = []
+            slots = []
+            return
+        }
+        hashes = kept
+        var capacity = 1
+        while capacity < 2 * hashes.count { capacity *= 2 }
+        slots = Array(repeating: 0, count: capacity)
+        let mask = capacity - 1
+        for index in hashes.indices {
+            var slot = hashes[index] & mask
+            while slots[slot] != 0 { slot = (slot + 1) & mask }
+            slots[slot] = index + 1
+        }
+    }
+
+    @inlinable public init() {
+        elements = []
+        hashes = []
+        slots = []
+    }
     @inlinable public init<S: Sequence>(_ values: S) where S.Element == Element {
         var seen = Set<_NativeIdentityKey<Identity>>()
-        elements = values.filter { seen.insert(_NativeIdentityKey(value: $0)).inserted }
+        self.init(distinctMembers: values.filter { seen.insert(_NativeIdentityKey(value: $0)).inserted })
     }
     @inlinable public init(arrayLiteral elements: Element...) { self.init(elements) }
 
@@ -58,57 +110,118 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     @inlinable public var isEmpty: Bool { elements.isEmpty }
     @inlinable public var count: Int { elements.count }
 
-    @inlinable public func contains(_ member: Element) -> Bool {
-        for index in elements.indices where Identity.equal(elements[index], member) {
-            return true
+    /// In a set that keeps hashes: the position of the member equal to `member`, whose hash is
+    /// `hash`, or nil and the free slot where `member` would be indexed.
+    @inlinable func indexed(_ member: Element, hash: Int) -> (position: Int?, freeSlot: Int) {
+        let mask = slots.count - 1
+        var slot = hash & mask
+        while slots[slot] != 0 {
+            let index = slots[slot] - 1
+            if hashes[index] == hash && Identity.equal(elements[index], member) { return (index, slot) }
+            slot = (slot + 1) & mask
         }
-        return false
+        return (nil, slot)
     }
+
+    /// The position of the member equal to `member`, comparing only members whose hash is `hash`.
+    @inlinable func position(of member: Element, hash: Int) -> Int? { indexed(member, hash: hash).position }
+
+    /// The position of the member equal to `member`, and the probe's hash when this set keeps hashes.
+    @inlinable func lookup(_ member: Element) -> (position: Int?, hash: Int?) {
+        if hashes.isEmpty {
+            for index in elements.indices where Identity.equal(elements[index], member) { return (index, nil) }
+            return (nil, nil)
+        }
+        let hash = Self.memberHash(member)
+        return (position(of: member, hash: hash), hash)
+    }
+
+    /// Appends a member not in the set; `hash` is its hash when this set keeps hashes.
+    @inlinable mutating func appendNew(_ member: Element, hash: Int?) {
+        elements.append(member)
+        guard let hash else {
+            if elements.count > Self.hashedThreshold { rebuildIndex(hashes: elements.map(Self.memberHash)) }
+            return
+        }
+        hashes.append(hash)
+        if 2 * hashes.count > slots.count {
+            rebuildIndex(hashes: hashes)
+        } else {
+            slots[indexed(member, hash: hash).freeSlot] = elements.count
+        }
+    }
+
+    @inlinable public func contains(_ member: Element) -> Bool { lookup(member).position != nil }
     @inlinable @discardableResult
     public mutating func insert(_ member: Element) -> (inserted: Bool, memberAfterInsert: Element) {
-        if let old = elements.first(where: { Identity.equal($0, member) }) { return (false, old) }
-        elements.append(member)
+        let found = lookup(member)
+        if let index = found.position { return (false, elements[index]) }
+        appendNew(member, hash: found.hash)
         return (true, member)
     }
     @inlinable @discardableResult
     public mutating func update(with member: Element) -> Element? {
-        guard let index = elements.firstIndex(where: { Identity.equal($0, member) }) else {
-            elements.append(member)
+        let found = lookup(member)
+        guard let index = found.position else {
+            appendNew(member, hash: found.hash)
             return nil
         }
         let old = elements[index]
         elements[index] = member
+        if let hash = found.hash { hashes[index] = hash }
         return old
     }
     @inlinable @discardableResult
     public mutating func remove(_ member: Element) -> Element? {
-        guard let index = elements.firstIndex(where: { Identity.equal($0, member) }) else { return nil }
-        return elements.remove(at: index)
+        guard let index = lookup(member).position else { return nil }
+        let removed = elements.remove(at: index)
+        if !hashes.isEmpty {
+            // Later members move down one position, so the index is rebuilt from the kept hashes.
+            var kept = hashes
+            kept.remove(at: index)
+            rebuildIndex(hashes: kept)
+        }
+        return removed
     }
-    @inlinable public func union(_ other: Self) -> Self { Self(elements + other.elements) }
-    @inlinable public func intersection(_ other: Self) -> Self { Self(elements.filter(other.contains)) }
+    // Each result lists this set's members first, then the other's, in their orders, as
+    // deduplicating the concatenation does.
+    @inlinable public func union(_ other: Self) -> Self {
+        var result = self
+        for member in other.elements { result.insert(member) }
+        return result
+    }
+    @inlinable public func intersection(_ other: Self) -> Self { Self(distinctMembers: elements.filter(other.contains)) }
     @inlinable public func symmetricDifference(_ other: Self) -> Self {
-        Self(elements.filter { !other.contains($0) } + other.elements.filter { !contains($0) })
+        Self(distinctMembers: elements.filter { !other.contains($0) } + other.elements.filter { !contains($0) })
     }
     @inlinable public mutating func formUnion(_ other: Self) { self = union(other) }
     @inlinable public mutating func formIntersection(_ other: Self) { self = intersection(other) }
     @inlinable public mutating func formSymmetricDifference(_ other: Self) { self = symmetricDifference(other) }
     @inlinable public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.count == rhs.count && lhs.elements.allSatisfy(rhs.contains)
+        guard lhs.count == rhs.count else { return false }
+        // Equal counts: both keep hashes or neither does.
+        if lhs.hashes.isEmpty { return lhs.elements.allSatisfy(rhs.contains) }
+        for index in lhs.elements.indices where rhs.position(of: lhs.elements[index], hash: lhs.hashes[index]) == nil {
+            return false
+        }
+        return true
     }
     @inlinable public func hash(into hasher: inout Hasher) {
-        // Every `Hasher()` in a process starts in the same state, so a copy of one is a fresh hasher.
-        let fresh = Hasher()
         var unordered = 0
-        for member in elements {
-            var memberHasher = fresh
-            Identity.hash(member, into: &memberHasher)
-            unordered ^= memberHasher.finalize()
+        if hashes.isEmpty {
+            // Every `Hasher()` in a process starts in the same state, so a copy of one is a fresh hasher.
+            let fresh = Hasher()
+            for member in elements {
+                var memberHasher = fresh
+                Identity.hash(member, into: &memberHasher)
+                unordered ^= memberHasher.finalize()
+            }
+        } else {
+            for hash in hashes { unordered ^= hash }
         }
         hasher.combine(count)
         hasher.combine(unordered)
     }
-    // shortcut: membership scans resolved values; use compiler-keyed buckets if profiling warrants them.
 }
 
 extension _NativeSet {
@@ -118,7 +231,7 @@ extension _NativeSet {
     init?<Source>(relabeling source: _NativeSet<Source>) where Source.IdentifiedValue == Element {
         var seen = Set<_NativeIdentityKey<Identity>>(minimumCapacity: source.count)
         for member in source where !seen.insert(_NativeIdentityKey(value: member)).inserted { return nil }
-        elements = Array(source)
+        self.init(distinctMembers: Array(source))
     }
 }
 
@@ -132,6 +245,7 @@ extension _NativeSet: FormalSetValue where Identity.IdentifiedValue: TLAValueTyp
 extension _NativeSet: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible where Identity.IdentifiedValue: TLAValueType {
     public static var defaultValue: Self { [] }
     public static var formalValueShape: FormalValueShape { .set(Element.formalValueShape) }
+    @inlinable public static var _formalKind: _FormalKind { .set }
 
     public var sourceIssue: SourceModelIssue? {
         if let issue = lazy.compactMap(\.sourceIssue).first { return issue }

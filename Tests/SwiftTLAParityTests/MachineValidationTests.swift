@@ -85,7 +85,7 @@ struct MachineValidationTests {
             identity: { machine, _ in
                 evaluated.append(machine.state.count)
                 return machine.state.count % 2
-            }, project: { value in .evaluated(try .init(validating: [.init(token: view, value: .int(value))])) }
+            }, project: { value in .evaluated(EvaluatedIntegerView(value: value)) }
         ) { observation in
             switch observation.event {
             case .state(_, let snapshot, _, _, _):
@@ -93,7 +93,9 @@ struct MachineValidationTests {
                     Issue.record("A discovery must carry its evaluated VIEW")
                     return
                 }
-                #expect(key.value(for: view) == .int(snapshot.state.count % 2))
+                var projected = _NativeProjectionCollector()
+                try projected.field(view, key) { key, sink in try key._visitFormalValue(into: &sink) }
+                #expect(try projected.projection().value(for: view) == .int(snapshot.state.count % 2))
                 discovered.append(try #require(observation.checkingLevel))
             case .invariantFailure(_, let snapshot, let predecessor, let action):
                 #expect(observation.identity == nil)

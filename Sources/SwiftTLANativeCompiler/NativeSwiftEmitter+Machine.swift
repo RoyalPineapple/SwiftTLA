@@ -1132,6 +1132,20 @@ extension NativeSwiftEmitter {
                 let arguments = childBindings.map(binder) + [updates, emit]
                 return "try _actionPart\(childID)(\(arguments.joined(separator: ", ")))"
             }
+            // One alternative of a disjunction or existential. Its updates are kept until it finishes,
+            // so an execution limit inside it stops the traversal before any of them is delivered.
+            // A model failure ends only this alternative: the first one is thrown after the last
+            // alternative. A consumer's error comes from `emit`, outside the `do`, and is not caught.
+            func alternative(_ visit: String) -> String {
+                """
+                do {
+                    \(visit)
+                } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+                    if _firstFailure == nil { _firstFailure = failure }
+                }
+                for _update in _branchUpdates { try emit(_update) }
+                """
+            }
             let body: String
             var forwardsChildren = false
             switch node {
@@ -1156,20 +1170,23 @@ extension NativeSwiftEmitter {
             case .existsAction(let binding, let domainExpression, let child):
                 let element = program.bindingTypes[binding]!
                 let domain = try operand(domainExpression).reference
+                let visit = childCall(child, binding: binding, emit: "{ _branchUpdates.append($0) }")
                 body = """
-                try SwiftTLA._NativeMachineOperations.visitAlternatives(\(domain).sorted(by: \(try ordering(element))), emit: emit) { \(binder(binding)), branchEmit in
-                    \(childCall(child, binding: binding, emit: "branchEmit"))
+                var _firstFailure: NativeMachineEvaluationError?
+                var _branchUpdates: [_Updates] = []
+                for \(binder(binding)) in \(domain).sorted(by: \(try ordering(element))) {
+                    _branchUpdates.removeAll(keepingCapacity: true)
+                    \(alternative(visit))
                 }
+                if let _firstFailure { throw _firstFailure }
                 """
             case .define(let binding, let value, let child):
                 body = "let \(binder(binding)) = \(try operand(value).reference)\n\(childCall(child, binding: binding))"
             case .ifElse(let condition, let yes, let no):
                 let value = try operand(condition)
-                body = """
-                try SwiftTLA._NativeMachineOperations.visitConditional({ \(value.reference) },
-                    ifTrue: { \(childCall(yes)) },
-                    ifFalse: { \(childCall(no)) })
-                """
+                let ifTrue = childCall(yes)
+                let ifFalse = childCall(no)
+                body = "if (\(value.reference)) { \(ifTrue) } else { \(ifFalse) }"
             case .and(let lhs, let rhs):
                 if let group = capturedWriteGroup(node, in: program) {
                     let fields = group.map { "group.\(variable($0.target)) = \(binder($0.binding))" }
@@ -1182,11 +1199,15 @@ extension NativeSwiftEmitter {
                     body = childCall(lhs, emit: "{ candidate in \(right) }")
                 }
             case .or(let lhs, let rhs):
+                let second = childCall(rhs, emit: "{ _branchUpdates.append($0) }")
+                let first = childCall(lhs, emit: "{ _branchUpdates.append($0) }")
                 body = """
-                try SwiftTLA._NativeMachineOperations.visitAlternatives([false, true], emit: emit) { second, branchEmit in
-                    if second { \(childCall(rhs, emit: "branchEmit")) }
-                    else { \(childCall(lhs, emit: "branchEmit")) }
-                }
+                var _firstFailure: NativeMachineEvaluationError?
+                var _branchUpdates: [_Updates] = []
+                \(alternative(first))
+                _branchUpdates.removeAll(keepingCapacity: true)
+                \(alternative(second))
+                if let _firstFailure { throw _firstFailure }
                 """
             }
             let parameters = (try bindings.map {

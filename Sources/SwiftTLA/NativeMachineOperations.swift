@@ -768,58 +768,6 @@ public enum _NativeMachineOperations: Sendable {
         return failures
     }
 
-    /// Visit independent alternatives, retaining successes and the first model failure.
-    /// Execution limits propagate without visiting later alternatives.
-    public static func visitAlternatives<Alternative: Sendable, Update: Sendable>(
-        _ alternatives: [Alternative],
-        emit: (Update) throws -> Void,
-        visit: (Alternative, (Update) throws -> Void) throws -> Void
-    ) throws {
-        var firstFailure: NativeMachineEvaluationError?
-        for alternative in alternatives {
-            var updates: [Update] = []
-            do {
-                try visit(alternative) { updates.append($0) }
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-                if firstFailure == nil { firstFailure = failure }
-            }
-            for update in updates { try emit(update) }
-        }
-        if let firstFailure { throw firstFailure }
-    }
-
-    public static func visitConditional(
-        _ condition: () throws -> Bool,
-        ifTrue: () throws -> Void,
-        ifFalse: () throws -> Void
-    ) throws {
-        let selected = try condition()
-        if selected { try ifTrue() } else { try ifFalse() }
-    }
-
-    public static func booleanAnd(_ left: () throws -> Bool, _ right: () throws -> Bool) throws -> Bool {
-        guard try left() else { return false }
-        return try right()
-    }
-
-    public static func booleanOr(_ left: () throws -> Bool, _ right: () throws -> Bool) throws -> Bool {
-        if try left() { return true }
-        return try right()
-    }
-
-    public static func booleanNot(_ value: () throws -> Bool) throws -> Bool {
-        !(try value())
-    }
-
-    public static func booleanIf(
-        _ condition: () throws -> Bool,
-        ifTrue: () throws -> Bool,
-        ifFalse: () throws -> Bool
-    ) throws -> Bool {
-        if try condition() { return try ifTrue() }
-        return try ifFalse()
-    }
-
     /// The generator supplies structural order so CHOOSE remains deterministic.
     public static func choose<Element: Sendable>(
         _ orderedValues: [Element], satisfying predicate: (Element) throws -> Bool
