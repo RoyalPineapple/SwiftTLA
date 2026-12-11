@@ -24,25 +24,35 @@ package struct LinkedDeclarations: Sendable {
         self.sharedSources = sharedSources
     }
 
-    /// The shared declarations `declaration` names, directly or through another shared declaration, in name order.
-    /// A model that names none sees none, so linking a type changes nothing for the models that do not use it.
+    /// The shared declarations `declaration` names as a type, directly or through another shared declaration, in name
+    /// order. A model that names none sees none, so linking a type changes nothing for the models that do not use it.
+    /// Only a type position links a declaration (`FormalSet<Node>`, `var cache: [Node: CacheState]`): a local value
+    /// with the same name, as `let Node = config.nodes`, does not.
     package func sharedDeclarations(namedIn declaration: some SyntaxProtocol) -> [DeclSyntax] {
         guard !sharedSources.isEmpty else { return [] }
         var reached: [String: DeclSyntax] = [:]
-        var pending = Self.identifiers(in: Syntax(declaration)).filter { sharedSources[$0] != nil }
+        var pending = Self.typeNames(in: Syntax(declaration)).filter { sharedSources[$0] != nil }
         while let name = pending.popLast() {
             guard reached[name] == nil, let source = sharedSources[name],
                   let parsed = Parser.parse(source: source).statements.first?.item.as(DeclSyntax.self) else { continue }
             reached[name] = parsed
-            pending += Self.identifiers(in: Syntax(parsed)).filter { sharedSources[$0] != nil && reached[$0] == nil }
+            pending += Self.typeNames(in: Syntax(parsed)).filter { sharedSources[$0] != nil && reached[$0] == nil }
         }
         return reached.keys.sorted().compactMap { reached[$0] }
     }
 
-    private static func identifiers(in syntax: Syntax) -> [String] {
-        syntax.tokens(viewMode: .sourceAccurate).compactMap {
-            if case .identifier = $0.tokenKind { return $0.sourceIdentifierName }
-            return nil
-        }
+    private static func typeNames(in syntax: Syntax) -> [String] {
+        let finder = TypeNameFinder(viewMode: .sourceAccurate)
+        finder.walk(syntax)
+        return finder.names
+    }
+}
+
+private final class TypeNameFinder: SyntaxVisitor {
+    var names: [String] = []
+
+    override func visit(_ node: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
+        names.append(node.name.sourceIdentifierName)
+        return .visitChildren
     }
 }
