@@ -479,7 +479,9 @@ private final class DSLRewriter: SyntaxRewriter {
         var prefix = Array(items.prefix(index))
         // Keep each initializer as its own inference boundary. Inlining it into
         // nested generic Let calls makes Swift solve the whole step at once.
-        let temporary = context.makeUniqueName("savedValue")
+        // Named after the binding it saves, not by the host's unique-name scheme, so every driver writes the same
+        // name. Swift allows one binding of a name per scope, so the temporary is unique where it is declared.
+        let temporary = TokenSyntax.identifier("_swiftTLASaved_" + name.identifier.sourceIdentifierName)
         var savedBinding = binding
         var savedName = name
         savedName.identifier = temporary.with(\.leadingTrivia, name.identifier.leadingTrivia)

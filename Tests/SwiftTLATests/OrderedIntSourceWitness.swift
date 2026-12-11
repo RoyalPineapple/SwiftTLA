@@ -1,7 +1,6 @@
 import Foundation
 import SwiftParser
 import SwiftSyntax
-import SwiftSyntaxBuilder
 import SwiftTLACompilerSupport
 @testable import SwiftTLA
 @testable import SwiftTLANativeCompiler

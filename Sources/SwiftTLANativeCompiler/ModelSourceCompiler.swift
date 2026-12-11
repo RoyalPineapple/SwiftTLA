@@ -228,6 +228,17 @@ package enum TLASpecVerifier {
 
 }
 
+/// How generated Swift writes an authored arm's source location: one spelling for every driver.
+///
+/// The file is the path the driver's host gives: the macro plugin's is the absolute path, so a failure links to the
+/// arm; swifttla-generate passes the file's base name, so the committed engine machines do not depend on the
+/// checkout's directory; `CompiledModel` takes its caller's `fileName`.
+package enum AuthoredBranchLocationSpelling {
+    package static func literal(file path: String, line: Int, column: Int, endLine: Int, endColumn: Int) -> String {
+        ".init(file: \(String(reflecting: path)), line: \(line), column: \(column), endLine: \(endLine), endColumn: \(endColumn))"
+    }
+}
+
 /// Compiler entry point for tooling that holds the authored Swift declaration.
 public struct CompiledModel: Sendable {
     private let compilation: MacroCompilation
@@ -253,7 +264,8 @@ public struct CompiledModel: Sendable {
             guard let end = arm.rightParen else { return nil }
             let start = converter.location(for: .init(utf8Offset: base + arm.calledExpression.positionAfterSkippingLeadingTrivia.utf8Offset))
             let finish = converter.location(for: .init(utf8Offset: base + end.endPositionBeforeTrailingTrivia.utf8Offset))
-            return ".init(file: \(String(reflecting: fileName)), line: \(start.line), column: \(start.column), endLine: \(finish.line), endColumn: \(finish.column))"
+            return AuthoredBranchLocationSpelling.literal(file: fileName, line: start.line, column: start.column,
+                endLine: finish.line, endColumn: finish.column)
         }
         compilation = verified.model
         parsedSpecification = verified.parsed
@@ -263,18 +275,19 @@ public struct CompiledModel: Sendable {
     /// Selects one top-level model by its Swift declaration name.
     public init(source: String, declarationNamed name: String, fileName: String = "<source>", modules: [String: TLASpec] = [:]) throws {
         let file = Parser.parse(source: source)
-        let matches = file.statements.filter {
-            $0.item.as(StructDeclSyntax.self)?.name.text == name || $0.item.as(EnumDeclSyntax.self)?.name.text == name
-        }
-        guard !file.hasError, matches.count == 1, let declaration = matches.first else {
+        // Read each model through its statement in the file, so that its positions, and so the lines of the authored
+        // arms' locations, are the file's.
+        let enums = file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.filter { $0.name.text == name }
+        let structs = file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.filter { $0.name.text == name }
+        guard !file.hasError, enums.count + structs.count == 1 else {
             throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: name,
                 expected: "one model declaration in a valid Swift source file",
-                actual: "found \(matches.count) matching declarations",
+                actual: "found \(enums.count + structs.count) matching declarations",
                 nextSafeAction: "Supply the model's source and Swift declaration name.")
         }
-        if let model = declaration.item.as(EnumDeclSyntax.self) {
+        if let model = enums.first {
             try self.init(declaration: model, fileName: fileName, modules: modules)
-        } else if let model = declaration.item.as(StructDeclSyntax.self) {
+        } else if let model = structs.first {
             try self.init(declaration: model, fileName: fileName, modules: modules)
         } else { throw ModelMacroError.invalidHost }
     }

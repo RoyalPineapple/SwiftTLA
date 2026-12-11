@@ -290,5 +290,25 @@
     "expect_layer": "tests",
     "expect_test": "SourceLayoutIndependentOutputTests",
     "why": "A mapped sequence's binder is named from its byte offset, so a comment earlier in the model changes the exported TLA+."
+  },
+  {
+    "id": "compiled-model-arm-lines-from-the-declaration",
+    "construct": "authored arm source location",
+    "file": "Sources/SwiftTLANativeCompiler/ModelSourceCompiler.swift",
+    "find": "let enums = file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.filter { $0.name.text == name }",
+    "replace": "let enums = file.statements.compactMap { $0.item.as(EnumDeclSyntax.self)?.detached }.filter { $0.name.text == name }",
+    "expect_layer": "tests",
+    "expect_test": "GeneratorDriverAgreementTests",
+    "why": "CompiledModel(source:) reads the model detached from its file, so an authored arm's line is counted from the model's first line and differs from the macro plugin's and swifttla-generate's."
+  },
+  {
+    "id": "saved-step-value-named-by-the-host",
+    "construct": "macro-local name",
+    "file": "Sources/SwiftTLAModelExpansion/SpecExpressionMacro.swift",
+    "find": "let temporary = TokenSyntax.identifier(\"_swiftTLASaved_\" + name.identifier.sourceIdentifierName)",
+    "replace": "let temporary = context.makeUniqueName(\"savedValue\")",
+    "expect_layer": "tests",
+    "expect_test": "GeneratorDriverAgreementTests",
+    "why": "A saved step value's temporary takes the host's unique name, so the compiler plugin and swifttla-generate write different Swift for one model."
   }
 ]

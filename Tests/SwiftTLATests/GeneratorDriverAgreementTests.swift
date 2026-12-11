@@ -1,0 +1,77 @@
+import Foundation
+import SwiftParser
+import SwiftSyntax
+import Testing
+@testable import SwiftTLAModelExpansion
+@testable import SwiftTLANativeCompiler
+
+/// The compiler plugin, swifttla-generate and `CompiledModel` write the same Swift for one model.
+///
+/// All three run the same expansion code; only the host differs. The compiler's host names unique identifiers with
+/// its own mangling, swifttla-generate's host names them `__macro_local_…`, and `CompiledModel` has no host. Given
+/// the same file path, none of that may reach the generated text. (The path itself is an input: an authored arm's
+/// location names it. The plugin is given the absolute path; swifttla-generate is given the base name.)
+@Suite("Every driver generates the same Swift for a model")
+struct GeneratorDriverAgreementTests {
+    static let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("SourceLayoutIndependentOutputFixtures.swift")
+    static let absolutePath = "/Users/builder/Projects/Model/Sources/Model/" + fixture.lastPathComponent
+    /// A unique-name scheme unlike swifttla-generate's, as the compiler's is.
+    static let compilerNames = "$s15CompilerFixture"
+
+    /// Expands every macro in `source` as swifttla-generate does, and as a host shaped like the compiler does, both
+    /// given the absolute path.
+    static func expansions(_ source: String) throws -> (generator: String, compiler: String) {
+        let file = Parser.parse(source: source)
+        let generator = MacroExpansionHost.expand(file, filePath: absolutePath)
+        let compiler = MacroExpansionHost.expand(file, filePath: absolutePath, uniqueNamePrefix: compilerNames)
+        #expect(generator.errors.isEmpty, "\(generator.errors)")
+        #expect(compiler.errors.isEmpty, "\(compiler.errors)")
+        return (generator.source, compiler.source)
+    }
+
+    /// Where two lists of members' tokens first differ, with the next tokens of each.
+    static func firstDifference(_ left: [[String]], _ right: [[String]]) -> String {
+        for (member, (lhs, rhs)) in Array(zip(left, right)).enumerated() where lhs != rhs {
+            let token = Array(zip(lhs, rhs)).firstIndex { $0.0 != $0.1 } ?? min(lhs.count, rhs.count)
+            return "member \(member), token \(token): \(lhs.dropFirst(token).prefix(12)) vs \(rhs.dropFirst(token).prefix(12))"
+        }
+        return "\(left.count) vs \(right.count) members"
+    }
+
+    static func tokens(_ syntax: some SyntaxProtocol) -> [String] {
+        syntax.tokens(viewMode: .sourceAccurate).map(\.text)
+    }
+
+    @Test("the plugin's host, swifttla-generate and CompiledModel write the same machine for a model with authored arms")
+    func machineMembers() throws {
+        let source = try String(contentsOf: Self.fixture, encoding: .utf8)
+        let (generator, compiler) = try Self.expansions(source)
+        #expect(generator.contains(".init(file: \"\(Self.absolutePath)\", line: "))
+        #expect(generator.contains("_swiftTLASaved_doubled"))
+        #expect(!generator.contains("__macro_local_"))
+        #expect(compiler == generator)
+
+        // CompiledModel writes the member role's declarations; the expansion inserts them, re-indented, at the end of
+        // the model's member block. Compare them token for token.
+        let members = try CompiledModel(source: source, declarationNamed: "SourceLayoutModel", fileName: Self.absolutePath)
+            .nativeMembers()
+        let expanded = try #require(Parser.parse(source: generator).statements.lazy
+            .compactMap { $0.item.as(EnumDeclSyntax.self) }.first { $0.name.text == "SourceLayoutModel" })
+        let inserted = expanded.memberBlock.members.suffix(members.count).map { Self.tokens($0.decl) }
+        let written = members.map { Self.tokens($0) }
+        #expect(inserted == written, "\(Self.firstDifference(inserted, written))")
+    }
+
+    @Test("a public State's default helpers have the same names whichever host expands them")
+    func stateDefaultHelpers() throws {
+        let fixture = Self.fixture.deletingLastPathComponent().appendingPathComponent("GeneratorDriverAgreementFixtures.swift")
+        let (generator, compiler) = try Self.expansions(try String(contentsOf: fixture, encoding: .utf8))
+        #expect(generator.contains("_swiftTLAStateDefault_count()"))
+        #expect(!generator.contains("__macro_local_"))
+        #expect(compiler == generator)
+        // The plugin compiled the same helpers into this test target.
+        #expect(PublicStateDefaults.State().count == 2)
+        #expect(PublicStateDefaults.State().open)
+    }
+}
