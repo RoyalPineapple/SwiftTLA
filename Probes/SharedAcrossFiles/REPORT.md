@@ -120,7 +120,7 @@ Probe: `BuildToolDriver/`. It runs on the real German protocol models and builds
   - The emitter needs the top-level type change above.
 - **One route?** Yes, if it replaces the macros. It is forbidden beside them.
 - **Verdict:** viable. It trades editor support in model files for same-module libraries and types, and no
-  author plugin. The build time is the same. The owner must make this choice (see the last section).
+  author plugin. The build time is the same. Not chosen: the owner decided on macros (Design A).
 
 ### Option 3: shared types carry their own shape
 
@@ -199,7 +199,7 @@ This is Option 1's authoring, Option 3's shape and Option 4's `#externalMacro`, 
   model's plugin and listed there. That holds for our libraries (`SwiftTLAPlugin`'s list), the ports'
   libraries (`UpstreamModelPlugin`'s list) and authors' libraries (their plugin's list).
 
-## Recommendation: Design A
+## Decision: Design A (macros), chosen by the owner
 
 ### Trade-offs the owner accepts with it
 
@@ -276,15 +276,10 @@ Each step is one pull request in its area. Ponytail review and a cleanliness pas
 
 ## What the owner must decide
 
-1. **Macros or a build-tool plugin as the one driver.** Both are proven on real models.
-   - Design A (macros, recommended) keeps model files as Swift files, with completion, indexing and live
-     errors. It requires libraries and shared types in another module, and a small plugin target for authors
-     with their own libraries.
-   - Option 2 (build-tool plugin) allows any file of the same module, with no author plugin. Model files
-     become `.swifttla`, with no Swift editor support, and every model in the repository is renamed.
-   - The build time is the same for one edited model.
-   - I recommend Design A because authors read and write models in an editor every day. Option 2 is the
-     right choice if same-module sharing matters more to the owner than editor support.
+1. **Decided (owner, 2026-12-11): macros (Design A) are the one driver.** Option 2 (build-tool plugin) was
+   proven on real models but not chosen. It would have made model files `.swifttla`, with no Swift editor
+   support. As a consequence, libraries and shared types live in another module from the models that use
+   them, and authors with their own libraries write a small plugin target (decision 2).
 2. **Accept an author-written plugin target** for authors with their own libraries. With `@TLAModelPlugin`,
    it is a `Package.swift` entry, a two-line file and one `#externalMacro` line. The alternative is to
    restrict cross-module libraries to ones SwiftTLA ships.
