@@ -15,6 +15,15 @@ struct GeneratedStateMachineTests {
         #expect(build.status == 0, Comment(rawValue: build.output))
     }
 
+    @Test("an algorithm label names the algorithm in the compiled description")
+    func algorithmLabelNamesTheAlgorithm() throws {
+        let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../Fixtures/ExternalConsumerContracts/Sources/SpecExpressionMacro/main.swift")
+        let description = try CompiledModel(contentsOf: source, declarationNamed: "Counter").specification.description
+        #expect(description.algorithms.map(\.name) == ["counterAlgorithm"])
+        #expect(description.algorithms.map(\.displayName) == ["Counting algorithm"])
+    }
+
     @Test("@TLAModel generates a parameterized action")
     func modelParameterizedAction() throws {
         var machine = try SingleParameterActionMachine.Machine.makeMachine()

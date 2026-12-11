@@ -1331,10 +1331,12 @@ private extension TLASpec {
     }
 }
 
-public extension TLASpec {
+extension TLASpec {
     /// Validates and identifies this specification before it reaches a formal
     /// consumer. Structural module linking is added to this gate by the linker.
-    func compile() throws -> CompiledSpecification {
+    /// A specification built at run time is not an export input: a model reaches TLA+ through its Swift
+    /// source (`CompiledModel`), so this gate is for the package's own compiler and tests.
+    package func compile() throws -> CompiledSpecification {
         try validateSourceDeclarationNames()
         return try loweredSourceModel().compileLowered()
     }
