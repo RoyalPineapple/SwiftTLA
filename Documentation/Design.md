@@ -106,8 +106,7 @@ the Swift generated from them. Each model is in `Sources/SwiftTLAEngineModels`;
 where the runtime and the compiler call it. A pass numbers its inputs, runs the
 machine to completion with `Model.run(_:)` (`TerminatingAlgorithm`), and maps the
 numbers back. Today the lowerer orders variable initializations with
-`DependencyOrder` (first ready in declaration order) and finds recursive local
-operators with `ShortestTraceSearch` run with no goal (the states it reaches).
+`DependencyOrder` (first ready in declaration order).
 It orders actions by their ENABLED reads with `DependencyOrder` and closes
 those reads with `ShortestTraceSearch` run with no goal from each action's
 reads. `InitializationCertificate` certifies the resolved initialization plan;
@@ -116,9 +115,15 @@ it shares nothing with `DependencyOrder`, whose order it checks.
 The module linker finds the module closure and checks a bundle's closure with
 `PostOrderClosure` (depth-first post-order from roots, or the first cycle),
 takes each entry's sub-closure with `ShortestTraceSearch`, and folds the
-visible symbols with `VisibleSymbols`. One model answers one question:
-`PostOrderClosure` stops at the first cycle and records the edges it reads,
-while the liveness checker's strongly connected components cover every node.
+visible symbols with `VisibleSymbols`. Every "is this function recursive"
+question is one run of `StronglyConnectedComponents` through `CallCycles`: a
+node is recursive when its component has more than one node or it calls
+itself. The lowerer asks it for LET operators, the resolver for definitions
+with an operator parameter (TLA+ has no such `RECURSIVE` operator), the export
+for locals that stay in a `LET`, and the macro's helper reader for recursive
+helpers. One model answers one question: `PostOrderClosure` stops at the first
+cycle and records the edges it reads, while `StronglyConnectedComponents`
+covers every node, for these call graphs and for the liveness checker.
 
 The compiler therefore compiles the models of its own algorithms. The
 committed machines are right for a tree when they are a fixed point: a

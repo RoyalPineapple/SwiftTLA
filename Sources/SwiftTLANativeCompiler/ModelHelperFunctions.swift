@@ -74,52 +74,40 @@ package struct ModelHelperFunctions {
                 message: "Helper function '\(function.name.sourceIdentifierName)' is declared more than once. Give each helper its own name.",
                 source: function.name)
         }
-        let names = Set(called.map(\.name.sourceIdentifierName))
-        let callees = Dictionary(uniqueKeysWithValues: called.map { function in
-            (function.name.sourceIdentifierName,
-             function.body.map { referencedNames(in: $0).filter(names.contains) } ?? [])
-        })
-        for function in called { try checkRecursionThroughClosures(function, callees: callees) }
-        // Depth-first, callees first. A name met again while it is still open closes a cycle: it is already placed
+        // Helpers are numbered by their position in `called`, and so are their callees.
+        let numbers = Dictionary(uniqueKeysWithValues: called.enumerated().map { ($1.name.sourceIdentifierName, $0) })
+        let callees = called.map { function in function.body.map { referencedNames(in: $0).compactMap { numbers[$0] } } ?? [] }
+        let cycles: CallCycles
+        do {
+            cycles = try CallCycles(successors: callees)
+        } catch {
+            throw SourceParseDiagnostic(
+                message: "Internal compiler error: the cycles of helper calls could not be computed (\(error)).",
+                source: called[0].name)
+        }
+        for (number, function) in called.enumerated() {
+            let cycle = cycles.cycle(through: number).map { called[$0].name.sourceIdentifierName }
+            try checkRecursionThroughClosures(function, cycle: cycle)
+        }
+        // Depth-first, callees first. A helper met again while it is still open closes a cycle: it is already placed
         // or being placed, so the walk does not enter it again.
         var ordered: [Helper] = []
-        var open: [String] = []
-        var done = Set<String>()
-        func visit(_ function: FunctionDeclSyntax) {
-            let name = function.name.sourceIdentifierName
-            if done.contains(name) || open.contains(name) { return }
-            open.append(name)
-            for callee in callees[name] ?? [] {
-                guard let declaration = called.first(where: { $0.name.sourceIdentifierName == callee }) else { continue }
-                visit(declaration)
-            }
+        var open: [Int] = []
+        var done = Set<Int>()
+        func visit(_ number: Int) {
+            if done.contains(number) || open.contains(number) { return }
+            open.append(number)
+            for callee in callees[number] { visit(callee) }
             open.removeLast()
-            done.insert(name)
+            done.insert(number)
             // The helpers of its own cycle are declared with it on the module's RECURSIVE line, not before it.
-            let cycleMembers = Set(cycle(through: name, callees: callees))
-            ordered.append(Helper(declaration: function, callees: (callees[name] ?? []).filter { !cycleMembers.contains($0) }))
+            let cycleMembers = Set(cycles.cycle(through: number))
+            ordered.append(Helper(declaration: called[number],
+                                  callees: callees[number].filter { !cycleMembers.contains($0) }
+                                      .map { called[$0].name.sourceIdentifierName }))
         }
-        for function in called { visit(function) }
+        for number in called.indices { visit(number) }
         return Self(helpers: ordered)
-    }
-
-    /// The helpers on a cycle of calls through `name`, in the order the walk meets them, starting with `name`; empty
-    /// when `name` does not reach itself.
-    static func cycle(through name: String, callees: [String: [String]]) -> [String] {
-        func reachable(from start: String) -> [String] {
-            var seen: [String] = []
-            var pending = callees[start] ?? []
-            while !pending.isEmpty {
-                let next = pending.removeFirst()
-                guard !seen.contains(next) else { continue }
-                seen.append(next)
-                pending += callees[next] ?? []
-            }
-            return seen
-        }
-        let forward = reachable(from: name)
-        guard forward.contains(name) else { return [] }
-        return [name] + forward.filter { $0 != name && reachable(from: $0).contains(name) }
     }
 
     static func recursionThroughClosureRule(_ name: String, cycle: [String], reason: String) -> String {
@@ -132,10 +120,10 @@ package struct ModelHelperFunctions {
     /// A recursive helper takes no closure, passes no helper of its cycle as a callback, and calls no helper of its
     /// cycle from inside a closure. The type checker specialises a helper once for each callback it receives; through
     /// a callback, a recursion would ask for a new specialisation at every call.
+    /// `members` is the cycle of calls through the helper (`CallCycles.cycle(through:)`), empty when it does not recurse.
     private static func checkRecursionThroughClosures(_ function: FunctionDeclSyntax,
-                                                      callees: [String: [String]]) throws(SourceParseDiagnostic) {
+                                                      cycle members: [String]) throws(SourceParseDiagnostic) {
         let name = function.name.sourceIdentifierName
-        let members = cycle(through: name, callees: callees)
         guard !members.isEmpty else { return }
         if let parameter = function.signature.parameterClause.parameters.first(where: { closureType($0.type) != nil }) {
             let local = (parameter.secondName ?? parameter.firstName).text

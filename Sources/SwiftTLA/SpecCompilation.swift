@@ -2498,7 +2498,7 @@ extension CompiledProgram {
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
         renderer.operatorParameters = operatorParameters
-        renderer.localDefinitions = localDefinitionPlacement(exported)
+        renderer.localDefinitions = try localDefinitionPlacement(exported)
         let constants = metadata.constants.sorted { $0.name < $1.name }.map {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
         }
@@ -2900,7 +2900,7 @@ extension CompiledProgram {
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
         renderer.operatorParameters = operatorParameters
-        renderer.localDefinitions = localDefinitionPlacement(exported)
+        renderer.localDefinitions = try localDefinitionPlacement(exported)
         // A generated refinement's mappings are written into this module after it is rendered
         // (`renderGeneratedModelValue`), so a fold there calls this module's FoldRight.
         if generatedRefinements.contains(where: { ($0.parameters + $0.state).contains { $0.value.expression.containsFold } }) {
