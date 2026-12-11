@@ -6,8 +6,6 @@ enum DependentRecordSetModel {
     struct Pair: Hashable, Sendable {
         let first: Int
         let second: Int
-        static func == (lhs: Self, rhs: Self) -> Bool { lhs.first == rhs.first }
-        func hash(into hasher: inout Hasher) { hasher.combine(first) }
     }
 
     struct Configuration {
