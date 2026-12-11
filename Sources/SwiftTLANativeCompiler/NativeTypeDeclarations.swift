@@ -50,6 +50,18 @@ package struct NativeTypeDeclarations: Sendable {
         }
     }
 
+    /// `Record_<fields>` for a record and `Tuple<count>` for a tuple, from its field names, with every character
+    /// that is not a Swift identifier character replaced.
+    private static func shapeName(_ type: CompiledValueType) -> String {
+        let parts: [String]
+        switch type {
+        case .record(let fields): parts = ["Record"] + fields.map(\.name)
+        case .tuple(let elements): parts = ["Tuple\(elements.count)"]
+        default: parts = ["Value"]
+        }
+        return String(parts.joined(separator: "_").map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" })
+    }
+
     private static func containsNominal(_ type: CompiledValueType) -> Bool {
         var pending = [type]
         while let value = pending.popLast() {
@@ -187,14 +199,15 @@ package struct NativeTypeDeclarations: Sendable {
                 registerIdentity(key)
                 registerIdentity(value)
             case .nominalRecord:
+                // The author's struct is the only storage of an authored record.
                 nominalRecords.append(type)
-                if !Self.supportsPublicValueType(type) && !authoredRecords.contains(type) {
-                    names[type] = "NativeRecord\(records.count)"
-                    records.append(type)
-                }
             case .tuple where Self.usesPublicTuple(type, authoredRecords: authoredRecords): break
             case .record, .tuple:
-                names[type] = "NativeRecord\(records.count)"
+                // A record no author wrote a type for, such as a PlusCal procedure frame or a ZSequences rotation,
+                // gets one struct named for its shape. Nothing else stores it.
+                var name = Self.shapeName(type)
+                if names.values.contains(name) { name += "_\(records.count)" }
+                names[type] = name
                 records.append(type)
             case .oneOf where !Self.supportsPublicValueType(type, authoredRecords: authoredRecords), .union:
                 names[type] = "NativeUnion\(unions.count)"
