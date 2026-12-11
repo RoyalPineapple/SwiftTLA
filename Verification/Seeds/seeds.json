@@ -330,5 +330,25 @@
     "expect_layer": "tests",
     "expect_test": "DependencyOrderModelTests",
     "why": "The run step of the committed machine the lowerer runs does not close the cycle it reports: a cyclic initialization is reported as `first -> second` instead of `first -> second -> first`. Valid models still compile, so the build passes; the run disagrees with the hand-written witness. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
+  },
+  {
+    "id": "module-closure-cycle-left-open-in-committed-machine",
+    "construct": "compile-time algorithm run by the compiler: post-order closure",
+    "file": "Sources/SwiftTLA/Generated/PostOrderClosure.swift",
+    "find": "                updates._value_cycle_11 = ___atomic_22_31\n                updates._value_pc_12 = _ControlLocation.location1\n            }\n            return updates\n            }\n            guard let updates",
+    "replace": "                updates._value_cycle_11 = Array(___atomic_22_31.dropLast())\n                updates._value_pc_12 = _ControlLocation.location1\n            }\n            return updates\n            }\n            guard let updates",
+    "expect_layer": "tests",
+    "expect_test": "PostOrderClosureModelTests",
+    "why": "The run step of the committed machine the module closures run does not close the cycle it reports: a bundle or module cycle is reported as `A -> B` instead of `A -> B -> A`. Valid models still compile; the run disagrees with the recursive-search witness and with the bundle test. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
+  },
+  {
+    "id": "visible-symbols-local-not-recorded-in-committed-machine",
+    "construct": "compile-time algorithm run by the compiler: visible symbol fold",
+    "file": "Sources/SwiftTLA/Generated/VisibleSymbols.swift",
+    "find": "                    updates._value_members_1 = ___atomic_28_39\n                    updates._value_pc_14 = _ControlLocation.location2\n                }\n            }\n            return updates\n            }\n            guard let updates",
+    "replace": "                    updates._value_pc_14 = _ControlLocation.location2\n                }\n            }\n            return updates\n            }\n            guard let updates",
+    "expect_layer": "tests",
+    "expect_test": "VisibleSymbolsModelTests",
+    "why": "The run step of the committed machine the module linker runs forgets each local symbol it adds: a module that declares a symbol twice, or imports one it declares, links without the duplicate-symbol diagnostic. The run disagrees with the hand-written fold kept as witness. The model's check does not see it (the successor code is not edited)."
   }
 ]
