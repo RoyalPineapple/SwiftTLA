@@ -350,5 +350,15 @@
     "expect_layer": "tests",
     "expect_test": "CompilerPipelineCanonicalizationTests",
     "why": "The adapter tells the InitializationCertificate machine that no initializer has an independent read set, so the certificate never checks the first-ready tie-break. Every valid model still compiles; a plan that puts a variable before one declared earlier that was ready is certified. CompilerPipelineCanonicalizationTests reorders resolved plans and expects the tie-break diagnostic."
+  },
+  {
+    "id": "value-numbering-codes-collapse",
+    "construct": "compile-time algorithm run by the compiler: expression value numbering",
+    "file": "Sources/SwiftTLA/ExpressionOutlining.swift",
+    "find": "            codes[key] = codes.count + 1\n            return codes.count",
+    "replace": "            codes[key] = 1\n            return 1",
+    "expect_layer": "tests",
+    "expect_test": "ConfiguredWideIntegerOutcomeTests",
+    "why": "The adapter gives every shareable operation and type the same code, so the ValueNumbering machine puts trees of different operations in one class (x + y and x * y) and the outlining shares one definition between them."
   }
 ]
