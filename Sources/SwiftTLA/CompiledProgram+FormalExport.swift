@@ -96,14 +96,14 @@ extension CompiledProgram {
                 }
             }
         }
-        func plusCal(_ profile: CompiledFairnessProfile?) throws -> Result<String, CompilationDiagnostic>? {
+        func plusCal(_ profile: CompiledFairnessProfile?) throws -> Result<TLAModuleSource, CompilationDiagnostic>? {
             do { return try renderAuthoredPlusCal(declarations: module, fairnessProfile: profile).map { .success($0) } }
             catch let diagnostic as CompilationDiagnostic { return .failure(diagnostic) }
         }
-        var profiles: [String: Result<String, CompilationDiagnostic>] = [:]
+        var profiles: [String: Result<TLAModuleSource, CompilationDiagnostic>] = [:]
         for profile in behavior.fairnessProfiles { profiles[profile.name] = try plusCal(profile) }
         let config = module.configuration
-        var result = try RenderedSpecification(_generatedModule: module.moduleName, source: module.renderedModuleSource,
+        var result = try RenderedSpecification(_generatedModule: module.source,
             compilationIdentity: identity.value, declarations: config.declarations, _generatedConstants: module.constantValues,
             checkDeadlock: config.checkDeadlock, _generatedIntegerBitWidth: Int.bitWidth,
             _generatedIntrinsicInvariants: config.intrinsicInvariants, invariants: config.invariants,

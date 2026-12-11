@@ -230,7 +230,7 @@ private struct PlainArraySteps: Equatable {
     }
 }
 
-/// The generated commit of each action whose collection writes change the collection in place, by action name.
+/// The one step body of each action whose collection writes change the collection in place, by action name.
 private func inPlaceCommits<Model>(_ model: Model.Type) throws -> [String: String] {
     let compilation = try syntaxSpecification(model, in: "InPlaceCollectionStepFixtures.swift")
     let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
@@ -242,7 +242,7 @@ private func inPlaceCommits<Model>(_ model: Model.Type) throws -> [String: Strin
     var commits: [String: String] = [:]
     for action in program.behavior.actions {
         guard case .inPlace = emitter.stepPath(for: action) else { continue }
-        if let commit = functions["_commit\(action.id.ordinal)"] {
+        if let commit = functions["_step\(action.id.ordinal)"] {
             commits[program.layout.actions[action.id.ordinal].declaration.name] = commit
         }
     }
@@ -320,7 +320,7 @@ struct InPlaceCollectionStepTests {
         #expect(machine.state.row == [5, 3, 8])
 
         let commits = try inPlaceCommits(InPlaceArraySteps.self)
-        // `replaceOrSwap` writes under a condition, so it assigns a whole new array and has no in-place commit.
+        // `replaceOrSwap` writes under a condition, so its path is not `.inPlace` (its body still writes in place in each arm).
         #expect(Set(commits.keys) == ["replace", "replaceSum", "copyNext", "swap", "swapSum"])
         let replace = try #require(commits["replace"])
         #expect(replace.contains("checkSequenceIndex(") && !replace.contains("sequenceReplacing"))

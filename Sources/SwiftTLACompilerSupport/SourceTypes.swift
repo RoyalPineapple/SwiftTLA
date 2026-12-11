@@ -42,12 +42,16 @@ package struct SourceTypeMetadata: Sendable {
     package let structs: [String: StructDeclSyntax]
     package let enums: [SourceEnum]
     package let actionNamespace: String?
+    /// The model's type parameters, such as `Key` in `enum Closure<Key: Hashable & Sendable>`.
+    package let typeParameters: [String]
     package init(aliases: [String: TypeSyntax] = [:],
-                 structs: [String: StructDeclSyntax] = [:], enums: [SourceEnum] = [], actionNamespace: String? = nil) {
+                 structs: [String: StructDeclSyntax] = [:], enums: [SourceEnum] = [], actionNamespace: String? = nil,
+                 typeParameters: [String] = []) {
         self.aliases = aliases
         self.structs = structs
         self.enums = enums
         self.actionNamespace = actionNamespace
+        self.typeParameters = typeParameters
     }
 }
 
@@ -201,6 +205,12 @@ package final class SourceTypeResolver {
         if let reference = type.as(IdentifierTypeSyntax.self) {
             name = reference.name.sourceIdentifierName
             arguments = reference.genericArgumentClause
+            if metadata.typeParameters.contains(name) {
+                guard arguments == nil else {
+                    throw CompiledValueType.diagnostic("types.\(name)", "a type parameter does not accept generic arguments")
+                }
+                return .init(type: .parameter(name), view: .unsupported("type parameter \(name)"))
+            }
             if arguments == nil, let namespace, nominalNames[namespace + "." + name] != nil {
                 return try named(type, resolving: resolving, lookup: namespace + "." + name)
             }

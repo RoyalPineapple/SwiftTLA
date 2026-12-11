@@ -155,7 +155,7 @@ struct CheckedViewKindMismatchTests {
         }.first { $0.name.text == "NestedCheckedSequenceView" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         _ = try #require(try emitter.machineMembers().first {
-            $0.as(FunctionDeclSyntax.self)?.name.text.hasPrefix("_visitUpdates") == true
+            $0.as(FunctionDeclSyntax.self)?.name.text.hasPrefix("_step") == true
                 && $0.description.contains("NativeMachineEvaluationError.noMatchingCase")
         })
     }
@@ -185,7 +185,7 @@ struct CheckedViewKindMismatchTests {
         }.first { $0.name.text == "NestedCheckedSetView" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         _ = try #require(try emitter.machineMembers().first {
-            $0.as(FunctionDeclSyntax.self)?.name.text.hasPrefix("_visitUpdates") == true
+            $0.as(FunctionDeclSyntax.self)?.name.text.hasPrefix("_step") == true
                 && $0.description.contains("NativeMachineEvaluationError.noMatchingCase")
         })
     }

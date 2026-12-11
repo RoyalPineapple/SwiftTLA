@@ -9,10 +9,15 @@ public enum VariableInitialization: Sendable, Equatable {
   case value(TLAValue)
   case expression(StateExpr)
   case memberOf(StateExpr)
+  /// The value of a closed expression. The lowerer folds it to a literal with its own operators, so the variable
+  /// compiles, renders and identifies exactly as `.value` of that literal.
+  case closed(StateExpr)
 
   var normalized: Self {
-    if case .expression(.value(let value)) = self { return .value(value) }
-    return self
+    switch self {
+    case .expression(.value(let value)), .closed(.value(let value)): return .value(value)
+    default: return self
+    }
   }
 }
 
@@ -59,6 +64,7 @@ public struct NamedVar: Sendable, CustomStringConvertible, Equatable {
     case .value(let value): return "\(name) = \(value)"
     case .expression(let expression): return "\(name) = \(expression)"
     case .memberOf(let set): return "\(name) \\in \(set)"
+    case .closed(let expression): return "\(name) = \(expression)"
     }
   }
 }
@@ -328,6 +334,9 @@ public struct TLASpec: Sendable {
   /// Actions of a straight-line Int algorithm. Their additions report an overflow at the failing assignment.
   var orderedIntActionNames: Set<String> = []
   package var diagnostics: [SourceParseDiagnostic] = []
+  /// The authored State's default start, one closed expression per field. The lowerer folds each to a value for
+  /// the generated `makeMachine()`; it is not part of the formal specification or its identity.
+  package var preferredStart: [(field: String, value: StateExpr)]?
 
   package init(
     name: String, variables: [NamedVar], constants: [ConstantDecl] = [],

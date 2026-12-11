@@ -53,7 +53,7 @@ struct TypedActionParameterTests {
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
         var emitter = NativeSwiftEmitter(model: compiled)
         let members = try emitter.machineMembers()
-        #expect(members.contains { $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0" })
+        #expect(members.contains { $0.as(FunctionDeclSyntax.self)?.name.text == "_step0" })
         let api = try #require(compiled.api.actions.first)
 
         let module = try program.renderModule().renderedModuleSource

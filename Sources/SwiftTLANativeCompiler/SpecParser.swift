@@ -392,7 +392,8 @@ package final class ParserSession {
         var scopeReceiver: String?
         var configurationReceiver: String?
         var fields: [Field] = []
-        var preferredStart: [(String, CompiledValue, CompiledValueType)]?
+        /// The default start: each field's closed expression, which the lowerer folds, and its type.
+        var preferredStart: [(field: String, value: StateExpr, type: CompiledValueType)]?
     }
 
     let authoredState: AuthoredStateBinding
@@ -3265,7 +3266,8 @@ package enum SpecParser {
         package let configurationFields: [AuthoredStateField]
         package let configurationParameters: [String: (reference: ParameterReference, type: CompiledValueType)]
         package let authoredStateFields: [ParserSession.AuthoredStateBinding.Field]
-        package let preferredStart: [(String, CompiledValue, CompiledValueType)]?
+        /// The type of each field of the default start, whose values the specification carries.
+        package let preferredStart: [(field: String, type: CompiledValueType)]?
         /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
         package let branchLocations: [Int: String]
         package let declarationLocations: DeclarationLocations
@@ -3294,9 +3296,11 @@ package enum SpecParser {
         var specification = parser.parseSpecClosure(named: input.name, input.closure)
         if let diagnostic = specification.diagnostics.first { throw diagnostic }
         specification.observesTransitionEffects = input.observesTransitionEffects
+        specification.preferredStart = authoredState.preferredStart?.map { ($0.field, $0.value) }
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
-            authoredStateFields: authoredState.fields, preferredStart: authoredState.preferredStart,
+            authoredStateFields: authoredState.fields,
+            preferredStart: authoredState.preferredStart?.map { ($0.field, $0.type) },
             branchLocations: parser.branchLocations, declarationLocations: parser.declarationLocations)
     }
 

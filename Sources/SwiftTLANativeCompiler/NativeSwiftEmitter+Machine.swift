@@ -189,22 +189,17 @@ extension NativeSwiftEmitter {
             }
             """)
         }
-        // `collections`: the commit is the action's only step code. `commits`: every action `send` commits in place.
-        var collections: Set<ActionID> = []
-        var commits: Set<ActionID> = []
+        // The step body of each action with one outcome at most: the checker, `send` and the run all take it.
+        var bodies: [ActionID: StepBody] = [:]
         for action in program.behavior.actions where emittedActionIDs.contains(action.id) {
             let implementation = try actionImplementation(action, configurationParameters: appendedParameters)
             declarations += implementation.declarations
-            switch implementation.commit {
-            case .none: break
-            case .only: collections.insert(action.id); commits.insert(action.id)
-            case .besideVisitor: commits.insert(action.id)
-            }
+            bodies[action.id] = implementation.body
         }
         declarations += try enabledDeclarations(configurationParameters: appendedParameters, configurationArguments: appendedArguments,
-            collectionActions: collections)
+            bodies: bodies)
         try appendPublicActionMembers(to: &declarations, parameters: appendedParameters, arguments: appendedArguments,
-            collections: collections, commits: commits)
+            bodies: bodies)
         declarations += try propertyDeclarations(configurationParameters: appendedParameters)
         declarations += try refinementDeclarations(nested: nested)
         return declarations
@@ -212,16 +207,16 @@ extension NativeSwiftEmitter {
 
     private mutating func appendPublicActionMembers(
         to declarations: inout [DeclSyntax], parameters appendedParameters: String, arguments appendedArguments: String,
-        collections: Set<ActionID>, commits: Set<ActionID>
+        bodies: [ActionID: StepBody]
     ) throws {
         let api = model.api
-        let routesCommits = api.actions.contains { commits.contains($0.compiledAction) }
+        let routesCommits = api.actions.contains { bodies[$0.compiledAction] != nil }
         for apiAction in api.actions {
             let action = program[apiAction.compiledAction]
             declarations.append(try successorFunction(action, api: apiAction, configurationParameters: appendedParameters,
-                configurationArguments: appendedArguments, usesCollectionCommit: collections.contains(action.id)))
+                configurationArguments: appendedArguments, body: bodies[action.id]))
         }
-        declarations += try dispatchDeclarations(configurationArguments: appendedArguments, commits: commits)
+        declarations += try dispatchDeclarations(configurationArguments: appendedArguments, bodies: bodies)
         if !api.actions.isEmpty {
             let entry = DeclSyntax(stringLiteral: """
             public mutating func send(_ action: Action) throws {
@@ -230,7 +225,7 @@ extension NativeSwiftEmitter {
             }
             """)
             declarations.append(entry)
-            declarations += try runToCompletionDeclarations()
+            declarations += try runToCompletionDeclarations(bodies: bodies)
         }
         if let effects = model.effectsType {
             guard let slot = program.layout.variables.first(where: { $0.declaration.origin == .compiler &&
@@ -1311,44 +1306,25 @@ extension NativeSwiftEmitter {
         """
     }
 
-    /// The in-place commit `send` uses for an action, if it has one.
-    enum ActionCommit {
-        case none
-        /// The commit is the action's only step code. The successor visitor runs it on a copy of the state.
-        case only
-        /// The commit has the same step text as the successor visitor, which stays for checking.
-        case besideVisitor
-    }
-
+    /// The declarations of an action's step, and its one body when the step has one outcome at most.
     mutating func actionImplementation(_ action: CompiledAction, configurationParameters: String) throws
-        -> (declarations: [DeclSyntax], commit: ActionCommit) {
+        -> (declarations: [DeclSyntax], body: StepBody?) {
         let previous = checkingContextName
         checkingContextName = "context"
         defer { checkingContextName = previous }
         let signature = try updateSignature(action, configurationParameters: configurationParameters)
         let guards = action.guardOutlining.flatMap { $0.calls.isEmpty ? nil : NativeCheckingGuards($0) }
+        let name = model.api.actions.first { $0.compiledAction == action.id }?.swiftIdentifier
+            ?? program.layout.actions[action.id.ordinal].declaration.name
+        if let steps = inlineSteps(of: action) {
+            let body = try stepBody(action, steps: steps, name: name.filter { $0 != "`" })
+            return ([body.declaration], body)
+        }
         switch stepPath(for: action) {
-        case .inPlace(let steps, let site):
-            let helper = try collectionCommit(site, steps: steps, action: action,
-                configurationParameters: configurationParameters)
-            return ([helper], .only)
-        case .straightLine(let steps, let commits):
-            let name = model.api.actions.first { $0.compiledAction == action.id }?.swiftIdentifier
-                ?? program.layout.actions[action.id.ordinal].declaration.name
+        case .straightLine(let steps, _):
             let declaration = try compactTransition(steps, signature: signature, name: name, guards: guards)
-            let visitor = guards?.outlining(declaration) ?? declaration
-            guard commits else { return ([visitor], .none) }
-            // `send` has no checking context. An operand that needs one fails in the commit as it does in the visitor.
-            checkingContextName = nil
-            let payload = try action.bindings.map {
-                ", \(binder($0.binder)): \(try swiftType(program.bindingTypes[$0.binder]!))"
-            }.joined()
-            let parameters = "_ state: inout Snapshot\(payload)\(configurationParameters)"
-            let commit = try compactTransition(steps, signature: """
-                private static func _commit\(action.id.ordinal)(\(parameters)) throws -> \(nativeBoolType)
-                """, name: name, guards: nil, commitsInPlace: true)
-            return ([visitor, commit], .besideVisitor)
-        case .tree: break
+            return ([guards?.outlining(declaration) ?? declaration], nil)
+        case .inPlace, .tree: break
         }
         let fragments = NativeExpressionFragments()
         // Every action part reads the visitor's one snapshot `state`.
@@ -1369,7 +1345,7 @@ extension NativeSwiftEmitter {
         let parsed = fragments.assemble(skeleton)
         guard !parsed.hasError else { throw unsupported("invalid generated action operand") }
         let declaration = DeclSyntax(sharingActionLeaves(parsed, branchEntries: parts.branchEntries))
-        return ([guards?.outlining(declaration) ?? declaration], .none)
+        return ([guards?.outlining(declaration) ?? declaration], nil)
     }
 
     mutating func actionDomain(_ binding: CompiledActionBinding, state: String) throws -> String {
@@ -1380,7 +1356,7 @@ extension NativeSwiftEmitter {
         return try expression(binding.domain, state: state)
     }
 
-    mutating func enabledDeclarations(configurationParameters: String, configurationArguments: String, collectionActions: Set<ActionID>) throws -> [DeclSyntax] {
+    mutating func enabledDeclarations(configurationParameters: String, configurationArguments: String, bodies: [ActionID: StepBody]) throws -> [DeclSyntax] {
         guard !enabledActionIDs.isEmpty else { return [] }
         var declarations: [DeclSyntax] = []
         for index in program.behavior.enabledActionIndices {
@@ -1417,10 +1393,15 @@ extension NativeSwiftEmitter {
                 closing += "}\n"
                 arguments.append("\(name): \(name)")
             }
-            let step = collectionActions.contains(action.id) ? """
-                var candidate = state
-                if try _commit\(action.id.ordinal)(&candidate\(arguments.map { ", " + $0 }.joined())\(configurationArguments)) { return true }
-                """ : """
+            let step = try bodies[action.id].map { body in
+                // The step body runs on copies of the variables it writes.
+                let copies = try body.variables.filter(\.writes).map { "var \(variable($0.id)) = \(try stateValue($0.id))" }
+                let arm = body.tracksArm ? ["var _arm: \(nativeIntType)? = nil"] : []
+                let call = try stepBodyCall(body, action: action, value: { id, writes in
+                    try writes ? variable(id) : stateValue(id)
+                }, context: "context", arm: "_arm")
+                return (copies + arm + ["if \(call) { return true }"]).joined(separator: "\n")
+            } ?? """
                 var enabled = false
                 let failures = try _visitUpdates\(action.id.ordinal)(from: state\(arguments.isEmpty ? "" : ", " + arguments.joined(separator: ", "))\(configurationArguments), checking: &context) { _ in enabled = true }
                 if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) { throw failure }
@@ -1458,7 +1439,7 @@ extension NativeSwiftEmitter {
         return declarations
     }
 
-    func successorFunction(_ action: CompiledAction, api: GeneratedMachineAPI.Action, configurationParameters: String, configurationArguments: String, usesCollectionCommit: Bool) throws -> DeclSyntax {
+    func successorFunction(_ action: CompiledAction, api: GeneratedMachineAPI.Action, configurationParameters: String, configurationArguments: String, body stepBody: StepBody?) throws -> DeclSyntax {
         let parameters = try action.bindings.map { binding in
             "\(binder(binding.binder)): \(try swiftType(program.bindingTypes[binding.binder]!))"
         }.joined(separator: ", ")
@@ -1472,20 +1453,30 @@ extension NativeSwiftEmitter {
         yields?.append(.init(arm: \(origin), retained: retained))
         if retained { try visit(candidate) }
         """
-        let commitArguments = (arguments.isEmpty ? "" : ", " + arguments) + configurationArguments
-        let body = usesCollectionCommit ? """
-        var candidate = state
-        do {
-            guard try Self._commit\(action.id.ordinal)(&candidate\(commitArguments)) else { return [] }
-        } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-            return [failure]
-        }
-        defer {
-            if context?._recordsBranchYields == true { context?._appendBranchYields([.init(arm: nil, retained: true)]) }
-        }
-        try visit(candidate)
-        return []
-        """ : """
+        // The step body runs on copies of the variables it writes; the successor is built from them.
+        let body = try stepBody.map { stepBody in
+            let copies = try stepBody.variables.filter(\.writes).map { "var \(variable($0.id)) = \(try stateValue($0.id))" }
+            let call = try stepBodyCall(stepBody, action: action, value: { id, writes in
+                try writes ? variable(id) : stateValue(id)
+            }, context: "context", arm: "_arm")
+            let successor = try executionState { try stepBody.written.contains($0) ? variable($0) : stateValue($0) }
+            let locals = copies + (stepBody.tracksArm ? ["var _arm: \(nativeIntType)? = nil"] : [])
+            return """
+            \(locals.joined(separator: "\n"))
+            do {
+                guard \(call) else { return [] }
+            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+                return [failure]
+            }
+            defer {
+                if context?._recordsBranchYields == true {
+                    context?._appendBranchYields([.init(arm: \(stepBody.tracksArm ? "_arm" : "nil"), retained: true)])
+                }
+            }
+            try visit(\(successor))
+            return []
+            """
+        } ?? """
         \(single ? "" : "var emitted = SwiftTLA._NativeMachineOperations.CandidateSet<Snapshot>()")
         var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil
         defer { if let yields { context?._appendBranchYields(yields) } }
@@ -1501,7 +1492,7 @@ extension NativeSwiftEmitter {
         """)
     }
 
-    mutating func dispatchDeclarations(configurationArguments: String, commits: Set<ActionID>) throws -> [DeclSyntax] {
+    mutating func dispatchDeclarations(configurationArguments: String, bodies: [ActionID: StepBody]) throws -> [DeclSyntax] {
         guard !model.api.actions.isEmpty else {
             return try nativeDeclarations("""
             public func actionCandidates() throws -> [Action] { [] }
@@ -1598,12 +1589,29 @@ extension NativeSwiftEmitter {
                 \(visitorValidations.joined(separator: "\n"))
                 return try Self._visitSuccessors\(action.id.ordinal)(from: _execution\(invocation.isEmpty ? "" : ", " + invocation.joined(separator: ", "))\(configurationArguments), checking: &context, visit)
             """)
-            if commits.contains(action.id) {
+            if let body = bodies[action.id] {
                 // A value outside the action's domain has no successor, as on the visitor.
+                // The machine's variables the step writes move into locals, and back after the step. A buffer
+                // the step changes in place leaves `_execution` meanwhile, so the local is its only holder.
+                let moves = try body.variables.filter(\.writes).map {
+                    "var \(variable($0.id)) = \(try stateValue($0.id, prefix: "_execution."))"
+                }
+                let release = body.empties.isEmpty ? "" : try "_execution = " + executionState {
+                    try body.empties[$0] ?? stateValue($0, prefix: "_execution.")
+                }
+                let store = try "_execution = " + executionState {
+                    try body.written.contains($0) ? variable($0) : stateValue($0, prefix: "_execution.")
+                }
+                let call = try stepBodyCall(body, action: action, value: { id, writes in
+                    try writes ? variable(id) : stateValue(id, prefix: "_execution.")
+                }, payload: invocation, context: "context", arm: "_arm")
+                let setup = commitValidations + moves + [release, "defer { \(store) }",
+                    body.usesContext ? "var context: CheckingContext<CheckingRegisters>? = nil" : "",
+                    body.tracksArm ? "var _arm: \(nativeIntType)? = nil" : ""].filter { !$0.isEmpty }
                 commitCases.append("""
                 case \(label):
-                    \(commitValidations.joined(separator: "\n"))
-                    guard try Self._commit\(action.id.ordinal)(&_execution\(invocation.map { ", " + $0 }.joined())\(configurationArguments)) else {
+                    \(setup.joined(separator: "\n"))
+                    guard \(call) else {
                         throw GeneratedMachineError.noMatchingSuccessor
                     }
                     return true
@@ -2202,6 +2210,24 @@ enum CompactStep {
         if case .write(let id, _, _) = self { return id }
         return nil
     }
+
+    /// Whether an operand of the step asks whether an action is enabled.
+    var readsEnabledness: Bool {
+        let root: CompiledExpression
+        switch self {
+        case .binding(_, let value, _), .write(_, let value, _), .predicate(let value, _), .condition(let value, _),
+             .choice(_, let value): root = value
+        case .otherwise, .end: return false
+        }
+        var pending = [root]
+        var seen: Set<CompiledExpression> = []
+        while let node = pending.popLast() {
+            guard seen.insert(node).inserted else { continue }
+            if case .enabledAction = node.operation { return true }
+            pending.append(contentsOf: node.children)
+        }
+        return false
+    }
 }
 
 extension NativeSwiftEmitter {
@@ -2297,7 +2323,9 @@ extension NativeSwiftEmitter {
         case .tree(let reason): return .tree(reason)
         case .straightLine(let steps):
             // `send` reaches an action through the public API. Converted storage is applied by a throwing function.
+            // The one body reads the state's variables, not a snapshot; enabledness reads a whole snapshot.
             let sendable = model.api.actions.contains { $0.compiledAction == action.id } && !convertsAuthoredStorage
+                && !steps.contains(where: \.readsEnabledness)
             if sendable, let write = CollectionWrite(steps, usesSwiftStorage: {
                    nativeSetIdentity(for: $0) == nil && nativeDictionaryIdentities(for: $0) == nil
                }) {
@@ -2318,8 +2346,7 @@ extension NativeSwiftEmitter {
     }
 
     fileprivate mutating func compactTransition(
-        _ steps: [CompactStep], signature: String, name actionName: String, guards: NativeCheckingGuards?,
-        commitsInPlace: Bool = false
+        _ steps: [CompactStep], signature: String, name actionName: String, guards: NativeCheckingGuards?
     ) throws -> DeclSyntax {
         guard var method = try nativeDeclarations(signature + " {}").first?.as(FunctionDeclSyntax.self) else {
             throw unsupported("transition signature")
@@ -2332,7 +2359,7 @@ extension NativeSwiftEmitter {
             let canThrow: Bool
         }
         let operands = NativeExpressionFragments()
-        // Every operand reads the one snapshot `state`: the visitor's parameter, or the commit's borrowed copy.
+        // Every operand reads the one snapshot `state`, the visitor's parameter.
         let projection = enterStateProjection()
         defer { leaveStateProjection() }
         var choice: Choice?
@@ -2368,13 +2395,13 @@ extension NativeSwiftEmitter {
                     if guardStep { try guards?.record(predicate, source: operand.source, emitter: self) }
                     canThrow = canThrow || operand.tokens.contains("try")
                     if guardStep {
-                        lines.append("guard \(source) else { return \(commitsInPlace || choice != nil ? "nil" : "[]") }")
+                        lines.append("guard \(source) else { return \(choice != nil ? "nil" : "[]") }")
                     } else {
                         lines.append("if \(source) {")
                     }
                 }
-                // The arm names the outcome's origin for a checking run. A commit has no such reader.
-                if guardStep, !commitsInPlace, let offset = predicate.authoredArmOffset {
+                // The arm names the outcome's origin for a checking run.
+                if guardStep, let offset = predicate.authoredArmOffset {
                     mutable = true
                     lines.append("updates = updates.entering(\(offset))")
                 }
@@ -2411,20 +2438,7 @@ extension NativeSwiftEmitter {
         let initialise = "\(mutable ? "var" : "let") updates = _Updates()"
         let projections = try stateProjectionDeclarations(projection).map { $0 + "\n" }.joined()
         let code: String
-        if commitsInPlace {
-            // A failed operand throws before the assignment, so the state stays the one before the step.
-            // An operand may hold an escaping closure, which cannot capture the `inout` state. `prepare` borrows it.
-            code = """
-            func prepare(_ state: Snapshot) throws -> _Updates? {
-                \(projections)\(initialise)
-                \(evaluation)
-                return updates
-            }
-            guard let updates = try prepare(state) else { return false }
-            state = updates.applying(to: state)
-            return true
-            """
-        } else if let choice {
+        if let choice {
             let prepare = choice.preparation + "\nchoices = " + operands.insert(choice.domain.syntax)
             code = """
             \(projections)let choices: [\(choice.element)]

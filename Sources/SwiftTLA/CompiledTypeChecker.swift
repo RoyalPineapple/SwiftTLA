@@ -1196,7 +1196,9 @@ package struct CompiledTypeChecker: Sendable {
             result = expected
         } else {
             do { result = try CompiledValueType.merge(existing, expected) }
-            catch {
+            catch let diagnostic as CompilationDiagnostic where diagnostic.code == .unsupportedTypeParameterOperation {
+                throw diagnostic
+            } catch {
                 let representation: CompiledValueType? = if case .named(let name) = existing { namedRepresentations[name] } else { nil }
                 throw CompiledValueType.diagnostic("binding[\(id.ordinal)]", "stored \(existing), requested \(expected); known representation \(String(describing: representation))")
             }
@@ -2100,7 +2102,12 @@ package struct CompiledTypeChecker: Sendable {
                     case .powerSet: result = .set(source)
                     case .sequenceSet: result = .set(.array(try element(source)))
                     case .unionAll: result = try element(source)
-                    case .sequenceFromSet: result = .array(try element(source))
+                    case .sequenceFromSet:
+                        let member = try element(source)
+                        if member.typeParameter != nil {
+                            throw CompiledValueType.orderDependentDiagnostic("a sequence of the members", over: member)
+                        }
+                        result = .array(member)
                     default: throw CompiledValueType.diagnostic("checking", "unexpected collection operation")
                     }
                     let checked = try checkedType(result, expected: expected, operandContexts: [source])
@@ -2122,8 +2129,11 @@ package struct CompiledTypeChecker: Sendable {
                     guard let domain = results.popLast(), let count = results.popLast() else {
                         throw CompiledValueType.diagnostic("checking", "missing checked random-subset operands")
                     }
-                    guard case .set = domain else {
+                    guard case .set(let member) = domain else {
                         throw CompiledValueType.diagnostic("RandomSubset", "expected a set domain")
+                    }
+                    if member.typeParameter != nil {
+                        throw CompiledValueType.orderDependentDiagnostic("RandomSubset", over: member)
                     }
                     let checked = try checkedType(domain, expected: expected, operandContexts: [count, domain])
                     results.append(checked.type)
@@ -2133,6 +2143,9 @@ package struct CompiledTypeChecker: Sendable {
                     try { () throws in
                     guard let domain = results.popLast(), case .set(let element) = domain else {
                         throw CompiledValueType.diagnostic("RandomElement", "expected a set domain")
+                    }
+                    if element.typeParameter != nil {
+                        throw CompiledValueType.orderDependentDiagnostic("RandomElement", over: element)
                     }
                     let checked = try checkedType(element, expected: expected, operandContexts: [domain])
                     results.append(checked.type)
@@ -2148,6 +2161,9 @@ package struct CompiledTypeChecker: Sendable {
                         throw CompiledValueType.diagnostic("checking", "missing checked predicate domain")
                     }
                     let result = choosing ? try element(domain) : domain
+                    if choosing, result.typeParameter != nil {
+                        throw CompiledValueType.orderDependentDiagnostic("CHOOSE", over: result)
+                    }
                     // Preserve nominal refinements established by the predicate.
                     results.append(result)
                     try finish(.init(type: result, computationType: result, operandContexts: [domain, .bool]), in: &self)

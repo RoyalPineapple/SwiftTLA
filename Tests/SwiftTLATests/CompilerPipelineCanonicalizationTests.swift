@@ -1325,10 +1325,10 @@ struct CompilerPipelineCanonicalizationTests {
                 binderNames: program.binderNames, functions: program.functions,
                 authoredAlgorithm: program.authoredAlgorithm)
         }
-        for (label, positions, target) in [
-            ("independentTie", [1, 0, 2, 3, 4, 5], "secondIndependent"),
-            ("laterReadyLimit", [0, 2, 1, 3, 4, 5], "limit"),
-            ("newlyReadyRead", [0, 1, 2, 3, 5, 4], "lastIndependent"),
+        for (label, positions, target, ready) in [
+            ("independentTie", [1, 0, 2, 3, 4, 5], "secondIndependent", "firstIndependent"),
+            ("laterReadyLimit", [0, 2, 1, 3, 4, 5], "limit", "secondIndependent"),
+            ("newlyReadyRead", [0, 1, 2, 3, 5, 4], "lastIndependent", "derived"),
         ] {
             let altered = try reorderedProgram(program, positions: positions)
             do {
@@ -1339,6 +1339,7 @@ struct CompilerPipelineCanonicalizationTests {
                 #expect(diagnostic.stage == .validation)
                 #expect(diagnostic.path == "variables.\(target).initialization")
                 #expect(diagnostic.expected == "the first ready variable in declaration order")
+                #expect(diagnostic.actual == "the initializer precedes ready variable \(ready)")
             }
         }
 
@@ -1394,6 +1395,7 @@ struct CompilerPipelineCanonicalizationTests {
             #expect(diagnostic.stage == .validation)
             #expect(diagnostic.path == "variables.secondIndependent.initialization")
             #expect(diagnostic.expected == "the first ready variable in declaration order")
+            #expect(diagnostic.actual == "the initializer precedes ready variable firstIndependent")
         }
     }
 

@@ -532,7 +532,7 @@ private enum ReachableInvariantFailure {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "CheckedSubtractionOverflow")))
         let swiftAction = try #require(try emitter.machineMembers().first {
-            $0.description.contains("private static func _visitUpdates0(")
+            $0.description.contains("private static func _step0(")
         }?.description)
         let expectedSwift = try scalarArithmeticWitness(operation: "subtract", operand: -1)
         let actualTokens = Array(Parser.parse(source: swiftAction).tokens(viewMode: .sourceAccurate)).map(\.text)
@@ -601,7 +601,7 @@ private enum ReachableInvariantFailure {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "CheckedMultiplicationOverflow")))
         let swiftAction = try #require(try emitter.machineMembers().first {
-            $0.description.contains("private static func _visitUpdates0(")
+            $0.description.contains("private static func _step0(")
         }?.description)
         let expectedSwift = try scalarArithmeticWitness(operation: "multiply", operand: 2)
         #expect(Array(Parser.parse(source: swiftAction).tokens(viewMode: .sourceAccurate)).map(\.text)
@@ -673,9 +673,9 @@ private enum ReachableInvariantFailure {
 
     @Test("generated TLA export rejects a different target Int width")
     func rejectsCrossWidthExport() throws {
-        let source = "---- MODULE WidthMismatch ----\n====\n"
+        let source = TLAModuleSource(name: "WidthMismatch", extends: [], body: [])
         do {
-            _ = try RenderedSpecification(_generatedModule: "WidthMismatch", source: source,
+            _ = try RenderedSpecification(_generatedModule: source,
                 compilationIdentity: "width-mismatch", declarations: [], _generatedConstants: [], checkDeadlock: false,
                 _generatedIntegerBitWidth: Int.bitWidth - 1, _generatedIntrinsicInvariants: [],
                 invariants: [], reachabilityProperties: [], properties: [], refinements: [],
@@ -767,24 +767,24 @@ extension NativeExecutionBoundaryTests {
 
     private func scalarArithmeticWitness(operation: String, operand: Int) throws -> String {
         nativeWitnessSource("""
-        private static func _visitUpdates0(from state: Snapshot, checking context: inout CheckingContext<CheckingRegisters>?,
-            _ _emit: (_Updates) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            var updates = _Updates()
-            do {
-                guard (state._value_pc_1 == _ControlLocation.location0) else { return [] }
+        @inline(__always)
+        private static func _step0(_ _value_count_0: inout Int, _ _value_pc_1: inout _ControlLocation) throws -> Bool {
+            @inline(__always) func evaluate(_ _value_count_0: Int, _ _value_pc_1: _ControlLocation) throws -> (Int, _ControlLocation)? {
+                guard (_value_pc_1 == _ControlLocation.location0) else { return nil }
                 let ___atomic_0_0 = (try { () throws -> Int in
-                    let _arithmetic0: Int = state.state.count
+                    let _arithmetic0: Int = _value_count_0
                     let _arithmetic1: Int = \(operand)
                     let _arithmetic2: Int = try SwiftTLA._NativeMachineOperations.\(operation)(_arithmetic0, _arithmetic1)
                     return _arithmetic2
                 }())
-                updates._value_count_0 = ___atomic_0_0
-                updates._value_pc_1 = _ControlLocation.location1
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-                return [failure]
+                let _next0: Int = ___atomic_0_0
+                let _next1: _ControlLocation = _ControlLocation.location1
+                return (_next0, _next1)
             }
-            try _emit(updates)
-            return []
+            guard case let (_next0, _next1)? = try evaluate(_value_count_0, _value_pc_1) else { return false }
+            _value_count_0 = _next0
+            _value_pc_1 = _next1
+            return true
         }
         """)
     }
@@ -813,7 +813,7 @@ extension NativeExecutionBoundaryTests {
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let members = try emitter.machineMembers()
         _ = try #require(members.first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates2"
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_step2"
         })
     }
 }

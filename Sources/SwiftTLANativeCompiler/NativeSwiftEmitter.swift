@@ -252,6 +252,7 @@ struct NativeSwiftEmitter {
         case .string: return nativeStringValueType
         case .modelValue: return "_ModelValue"
         case .controlLocation: return "_ControlLocation"
+        case .parameter: throw unsupported("a generic model is not emitted yet")
         case .named(let name):
             if name.hasSuffix("?") { return "Swift.Optional<\(try swiftType(.named(String(name.dropLast()))))>" }
             return sourceNominalPrefix.map { name.contains(".") ? name : "\($0).`\(name)`" } ?? name
@@ -768,6 +769,7 @@ struct NativeSwiftEmitter {
         case .string: body = "return lhs < rhs"
         case .bool: body = "return !lhs && rhs"
         case .controlLocation, .modelValue: body = "return lhs.rawValue < rhs.rawValue"
+        case .parameter: throw unsupported("a generic model is not emitted yet")
         case .finite(let members):
             let cases = members.indices.map { "case .\(finiteCaseName(members, index: $0)): return \($0)" }.joined(separator: "\n")
             let rank = rankFunction(type: name, cases: cases)

@@ -108,6 +108,11 @@ machine to completion with `Model.run(_:)` (`TerminatingAlgorithm`), and maps th
 numbers back. Today the lowerer orders variable initializations with
 `DependencyOrder` (first ready in declaration order) and finds recursive local
 operators with `ShortestTraceSearch` run with no goal (the states it reaches).
+It orders actions by their ENABLED reads with `DependencyOrder` and closes
+those reads with `ShortestTraceSearch` run with no goal from each action's
+reads. `InitializationCertificate` certifies the resolved initialization plan;
+it shares nothing with `DependencyOrder`, whose order it checks.
+`ExpressionOutlining` numbers shareable expression trees with `ValueNumbering`.
 The module linker finds the module closure and checks a bundle's closure with
 `PostOrderClosure` (depth-first post-order from roots, or the first cycle),
 takes each entry's sub-closure with `ShortestTraceSearch`, and folds the

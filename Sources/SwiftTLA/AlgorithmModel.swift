@@ -171,7 +171,7 @@ package struct AlgorithmModel: Sendable {
 
         func initialization(_ value: VariableInitialization) -> VariableInitialization {
             switch value {
-            case .value: return value
+            case .value, .closed: return value
             case .expression(let initial): return .expression(expression(initial))
             case .memberOf(let set): return .memberOf(expression(set))
             }

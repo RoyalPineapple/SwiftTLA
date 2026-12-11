@@ -45,7 +45,7 @@ package enum SourceDeclarationTypes {
 
     package static func metadata(
         in members: MemberBlockItemListSyntax,
-        enums: [SourceEnum]? = nil, actionNamespace: String? = nil
+        enums: [SourceEnum]? = nil, actionNamespace: String? = nil, typeParameters: [String] = []
     ) throws -> SourceTypeMetadata {
         let enums = try enums ?? collectEnumVariables(from: members)
         var typeNames = Set<String>()
@@ -55,7 +55,7 @@ package enum SourceDeclarationTypes {
             else if let declaration = member.decl.as(StructDeclSyntax.self) { name = declaration.name }
             else if let declaration = member.decl.as(EnumDeclSyntax.self) { name = declaration.name }
             else { name = nil }
-            if let name, !typeNames.insert(name.sourceIdentifierName).inserted {
+            if let name, !typeNames.insert(name.sourceIdentifierName).inserted || typeParameters.contains(name.sourceIdentifierName) {
                 throw ModelMacroError.duplicateTypeDeclaration(typeName: name.sourceIdentifierName)
             }
         }
@@ -77,7 +77,8 @@ package enum SourceDeclarationTypes {
             if let labels = try actionLabels(in: action) { allEnums.append(labels) }
             allEnums += try collectEnumVariables(from: action.memberBlock.members, prefix: actionNamespace + ".")
         }
-        return SourceTypeMetadata(aliases: aliases, structs: structs, enums: allEnums, actionNamespace: actionNamespace)
+        return SourceTypeMetadata(aliases: aliases, structs: structs, enums: allEnums, actionNamespace: actionNamespace,
+            typeParameters: typeParameters)
     }
 
     /// Qualified spellings must name the module that owns the recognized type.
