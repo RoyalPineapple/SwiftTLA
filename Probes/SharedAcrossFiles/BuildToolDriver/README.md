@@ -47,4 +47,4 @@ swift build --configuration debug -Xswiftc -assert-config -Xswiftc Debug -Xswift
 | Build-tool route: shared types file touched | 46.8 s |
 | Build-tool route: an ordinary Swift file in the target touched (no rerun) | 5.2 s |
 | The tool alone, debug, 2 models + shared types | 37.8 s |
-| Clean cold build of this whole probe (SwiftTLA, swift-syntax, swift-crypto, tool, all targets) | see `../REPORT.md` |
+| Clean cold build of this whole probe (SwiftTLA, swift-syntax, swift-crypto, tool, all targets) | 225 s |

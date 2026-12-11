@@ -111,7 +111,7 @@ Probe: `BuildToolDriver/`. It runs on the real German protocol models and builds
     the tool alone, and a shared-types edit takes 46.8 s.
   - An edit to an ordinary Swift file does not rerun it (5.2 s).
   - A clean cold build of the whole probe (SwiftTLA, swift-syntax, swift-crypto, the tool and three model
-    targets) takes COLD_BUILD_TIME.
+    targets) takes 225 s.
 - **Pure/byte-identical:** yes. It is the same passes, run once over the target.
 - **What breaks:**
   - The macros go ("One Way"): `@TLAModel`, `#spec` and the leaf macros stop being Swift macros, and every
