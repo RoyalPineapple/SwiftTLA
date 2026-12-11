@@ -183,8 +183,9 @@ struct MachineValidationTests {
 
     @Test("a generated-machine graph retains labeled edges and terminal states")
     func exposesCompleteLabeledGraph() throws {
-        let graph = try MachineValidationGraph(
-            initialMachines: ReachabilityExportModel.Machine.initialMachines(), maximumStates: 3)
+        let graph = try ReachabilityGraph(
+            initialMachines: ReachabilityExportModel.Machine.initialMachines(), maximumStates: 3,
+            checking: .init(properties: [], checkDeadlock: false))
         let transitions = graph.transitions
         #expect(Set(graph.initialStates.map(\.state.value)) == [0])
         #expect(Set(transitions.keys.map(\.state.value)) == [0, 1, 2])

@@ -85,7 +85,7 @@ private struct Running<Machine: StateMachine> where Machine.Snapshot: Equatable 
     let isTerminating: (Machine.Action) -> Bool
     let run: (inout Machine, Int) throws -> Int
 
-    private enum End: Equatable {
+    enum End: Equatable {
         case finished, deadlock, ambiguous
         case failed(NativeMachineEvaluationError)
         case other(String)
@@ -93,16 +93,20 @@ private struct Running<Machine: StateMachine> where Machine.Snapshot: Equatable 
 
     /// Steps `start` through `successors()`, the list a checking run reads, and requires
     /// `runToCompletion` to take the same steps, stop for the same reason and hold the same state.
-    func check(_ start: Machine) throws {
+    /// A run limited to fewer steps stops at its limit, holding the state after that many steps.
+    @discardableResult
+    func check(_ start: Machine) throws -> End? {
         var walker = start
         var steps = 0
         var end: End?
+        var visited = [start.snapshot]
         while end == nil {
             do {
                 let all = try walker.successors()
                 let moves = all.filter { !isTerminating($0.action) }
                 if moves.count == 1 {
                     walker = moves[0].machine
+                    visited.append(walker.snapshot)
                     steps += 1
                 } else if moves.isEmpty {
                     end = all.isEmpty ? .deadlock : .finished
@@ -130,6 +134,17 @@ private struct Running<Machine: StateMachine> where Machine.Snapshot: Equatable 
         }
         #expect(actual == end)
         #expect(machine.snapshot == walker.snapshot)
+        for limit in 0..<steps {
+            var limited = start
+            #expect {
+                _ = try run(&limited, limit)
+            } throws: { error in
+                guard case RunToCompletionError.stepLimitExceeded(let reported, _) = error else { return false }
+                return reported == limit
+            }
+            #expect(limited.snapshot == visited[limit])
+        }
+        return end
     }
 }
 
@@ -198,6 +213,39 @@ private struct PlainScan: Equatable {
 }
 
 private let sortInputs: [[Int]] = [[], [4], [2, 1], [3, 1, 2], [2, 2, 1, 3, 1], [5, 4, 3, 2, 1, 0]]
+
+/// Every array over 0...2 with at most four elements.
+private let smallArrays: [[Int]] = {
+    var all: [[Int]] = [[]]
+    var longest: [[Int]] = [[]]
+    for _ in 0..<4 {
+        longest = longest.flatMap { array in (0...2).map { array + [$0] } }
+        all += longest
+    }
+    return all
+}()
+
+/// Graphs of one to six states from a fixed seed, with repeated edges and repeated initial states,
+/// each searched for every reachable state and for one goal.
+private func searchGraphs() -> [BreadthFirstTraceSearch.Configuration] {
+    var seed: UInt64 = 0x5EED
+    func next(_ bound: Int) -> Int {
+        seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return Int((seed >> 33) % UInt64(bound))
+    }
+    var graphs: [BreadthFirstTraceSearch.Configuration] = []
+    for _ in 0..<120 {
+        let states = 1 + next(6)
+        var lists = [[Int]](repeating: [], count: states)
+        for _ in 0..<next(12) { lists[next(states)].append(1 + next(states)) }
+        let offsets = lists.indices.reduce(into: [0]) { offsets, state in offsets.append(offsets.last! + lists[state].count) }
+        let initial = (0..<(1 + next(2))).map { _ in 1 + next(states) }
+        for goal in [0, 1 + next(states)] {
+            graphs.append(.init(stateCount: states, offsets: offsets, targets: lists.flatMap { $0 }, initial: initial, goal: goal))
+        }
+    }
+    return graphs
+}
 
 private let mergeInputs: [(left: [Int], right: [Int])] = [
     ([], []), ([1], []), ([], [2, 2]), ([1, 3, 5], [2, 4, 6]), ([1, 1, 2, 7], [1, 2, 2, 9, 9]), ([-3, 0, 0], [-3, 8])
@@ -343,11 +391,49 @@ struct SendAgreesWithSuccessorsTests {
         }
         let merge = Running<SortedMerge.Machine>(isTerminating: { $0 == .Terminating },
             run: { try $0.runToCompletion(maximumSteps: $1) })
-        for (left, right) in mergeInputs {
+        let sorted = smallArrays.filter { $0 == $0.sorted() && $0.count <= 3 }
+        for (left, right) in mergeInputs + sorted.flatMap({ left in sorted.map { (left, $0) } }) {
             for start in try SortedMerge.Machine.initialMachines(configuration: .init(left: left, right: right)) {
                 try merge.check(start)
             }
         }
+        let search = Running<BreadthFirstTraceSearch.Machine>(isTerminating: { $0 == .Terminating },
+            run: { try $0.runToCompletion(maximumSteps: $1) })
+        var traces = 0
+        for configuration in searchGraphs() {
+            for start in try BreadthFirstTraceSearch.Machine.initialMachines(configuration: configuration) {
+                #expect(try search.check(start) == .finished)
+                var machine = start
+                try machine.runToCompletion(maximumSteps: configuration.stepBound)
+                if !machine.state.trace.isEmpty { traces += 1 }
+            }
+        }
+        // Some searches find their goal and walk back a trace.
+        #expect(traces > 0)
+        // Writes in one arm of a condition, some of which fail, and an overflow after the arms.
+        let writes = Running<ConditionalCollectionWrites.Machine>(isTerminating: { $0 == .Terminating },
+            run: { try $0.runToCompletion(maximumSteps: $1) })
+        let entries = [Int.min, 0, 2, 6, 7, 8, 11, 13, 14]
+        var scripts: [[Int]] = [[]]
+        var longest: [[Int]] = [[]]
+        for _ in 0..<3 {
+            longest = longest.flatMap { script in entries.map { script + [$0] } }
+            scripts += longest
+        }
+        var ends: [String: Int] = [:]
+        for script in scripts {
+            for start in try ConditionalCollectionWrites.Machine.initialMachines(configuration: .init(script: script)) {
+                switch try writes.check(start) {
+                case .finished: ends["finished", default: 0] += 1
+                case .failed(.indexOutOfBounds): ends["index", default: 0] += 1
+                case .failed(.integerOverflow): ends["overflow", default: 0] += 1
+                default: ends["other", default: 0] += 1
+                }
+            }
+        }
+        // The scripts reach every kind of end: the last step, an index past the end in an arm, an overflow.
+        #expect(ends["finished", default: 0] > 0 && ends["index", default: 0] > 0 && ends["overflow", default: 0] > 0)
+        #expect(ends["other"] == nil)
         let bubble = Running<BubbleSort.Machine>(isTerminating: { $0 == .Terminating },
             run: { try $0.runToCompletion(maximumSteps: $1) })
         let insertion = Running<InsertionSort.Machine>(isTerminating: { $0 == .Terminating },
@@ -356,7 +442,7 @@ struct SendAgreesWithSuccessorsTests {
             run: { try $0.runToCompletion(maximumSteps: $1) })
         let mergeSort = Running<MergeSort.Machine>(isTerminating: { $0 == .Terminating },
             run: { try $0.runToCompletion(maximumSteps: $1) })
-        for input in sortInputs {
+        for input in sortInputs + smallArrays {
             for start in try BubbleSort.Machine.initialMachines(configuration: .init(input: input)) { try bubble.check(start) }
             for start in try InsertionSort.Machine.initialMachines(configuration: .init(input: input)) { try insertion.check(start) }
             for start in try SelectionSort.Machine.initialMachines(configuration: .init(input: input)) { try selection.check(start) }
@@ -371,6 +457,13 @@ struct SendAgreesWithSuccessorsTests {
         let members = Running<SequentialTwoMemberChoice.Machine>(isTerminating: { $0 == .Terminating },
             run: { try $0.runToCompletion(maximumSteps: $1) })
         for start in try SequentialTwoMemberChoice.Machine.initialMachines() { try members.check(start) }
+        // A step sent between inline steps, which then write the buffers the machine held during the send.
+        let between = Running<SequentialSendBetweenInlineSteps.Machine>(isTerminating: { $0 == .Terminating },
+            run: { try $0.runToCompletion(maximumSteps: $1) })
+        for start in try SequentialSendBetweenInlineSteps.Machine.initialMachines() {
+            #expect(try between.check(start) == .finished)
+            #expect(start.state.items.isEmpty)
+        }
         let blocked = Running<SequentialBlockedStep.Machine>(isTerminating: { $0 == .Terminating },
             run: { try $0.runToCompletion(maximumSteps: $1) })
         for start in try SequentialBlockedStep.Machine.initialMachines() { try blocked.check(start) }

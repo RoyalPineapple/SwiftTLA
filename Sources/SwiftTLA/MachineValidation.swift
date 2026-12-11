@@ -137,6 +137,8 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     /// Ordered typed events only when exhaustive visits captured every failure callback.
     /// An empty sequence is a checked absence of action failures. A nil value is unavailable.
     package let orderedActionFailureHistory: [ValidationActionFailureOccurrence]?
+    /// A run that retains a graph returns the first failure of a fairness query here instead of throwing it.
+    package let fairnessFailure: (any Error)?
 }
 
 public struct MachineValidationTiming: Sendable {
@@ -301,8 +303,10 @@ public enum MachineValidator {
     ) throws -> MachineValidationSummary<Machine.Property> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let startedAt = DispatchTime.now().uptimeNanoseconds
+        let retainsGraph = checking.retainsGraph
+        let stopsOnEvaluationFailure = stopOnViolation || retainsGraph
         let supported = Set(Machine.invariantProperties).union(Machine.reachabilityProperties)
-        if let unsupported = checking.properties.subtracting(supported)
+        if !retainsGraph, let unsupported = checking.properties.subtracting(supported)
             .map({ Machine.formalPropertyNames[$0] ?? String(reflecting: $0) }).sorted().first {
             throw ExplorationError.unsupportedValidationProperty(unsupported)
         }
@@ -324,7 +328,7 @@ public enum MachineValidator {
         var deadlockFound = false
         var firstEvaluationFailure = initialFailure
         var orderedActionFailureHistory: [ValidationActionFailureOccurrence]? =
-            !stopOnViolation && !stopOnReachability && initialFailure == nil ? [] : nil
+            !stopOnViolation && !stopOnReachability && !retainsGraph && initialFailure == nil ? [] : nil
         var successorNanoseconds: UInt64 = 0
         var invariantNanoseconds: UInt64 = 0
         var reachabilityNanoseconds: UInt64 = 0
@@ -360,7 +364,8 @@ public enum MachineValidator {
                     configurationNanoseconds: configurationNanoseconds,
                     eventNanoseconds: eventNanoseconds,
                     successorCalls: successorCalls),
-                  orderedActionFailureHistory: orderedActionFailureHistory)
+                  orderedActionFailureHistory: orderedActionFailureHistory,
+                  fairnessFailure: retainsGraph ? fairnessFailure : nil)
         }
 
         func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil) throws {
@@ -425,8 +430,11 @@ public enum MachineValidator {
                 guard reachability.contains(property) else {
                     throw ExplorationError.undeclaredReachabilityProperty(String(reflecting: property))
                 }
-                guard reached.insert(property).inserted else { continue }
-                found = true
+                if reached.insert(property).inserted {
+                    found = true
+                } else if !retainsGraph {
+                    continue
+                }
                 try emitEvent(.reachability(property: property, snapshot: machine.snapshot,
                                        predecessor: predecessor, action: action), level: level, identity: identity)
             }
@@ -594,7 +602,7 @@ public enum MachineValidator {
                         try control.send(.recordEvaluationFailure)
                     }
                     try emitEvent(.evaluationFailure(source: source, action: action, reason: reason))
-                    if stopOnViolation {
+                    if stopsOnEvaluationFailure {
                         decision = .evaluationFailure(reason)
                         return false
                     }
@@ -633,7 +641,7 @@ public enum MachineValidator {
                         return true
                     }, onEvaluationFailure: { action, reason in
                         outcomes.append((action, .failure(reason)))
-                        return !stopOnViolation
+                        return !stopsOnEvaluationFailure
                     })
                     hasSuccessor = foundSuccessor
                     outcomeLoop: for (action, outcome) in outcomes {
@@ -695,7 +703,7 @@ public enum MachineValidator {
                 released += expanded
             }
         }
-        if firstEvaluationFailure == nil, let fairnessFailure { throw fairnessFailure }
+        if !retainsGraph, firstEvaluationFailure == nil, let fairnessFailure { throw fairnessFailure }
         // The machine decides how an exhausted run ends: a recorded failure makes it a failure.
         try control.send(control.state.failureRecorded ? .exhaustAfterFailure : .exhaust)
         guard control.state.outcome == .evaluationFailure, let firstEvaluationFailure else { return summary(.exhausted) }

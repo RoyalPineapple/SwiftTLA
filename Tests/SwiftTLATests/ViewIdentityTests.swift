@@ -1,5 +1,5 @@
 import Testing
-import SwiftTLA
+@testable import SwiftTLA
 
 struct ViewIdentityTests {
     @Test("a configured view uses one typed identity for native exploration and TLC export")
@@ -29,9 +29,9 @@ struct ViewIdentityTests {
         let projection = try scenario.formalIdentityProjection(of: initial.snapshot, using: initial,
             atLevel: 1)
         #expect(projection.value(for: token) == .int(0))
-        #expect(throws: ExplorationError.viewRequiresStreamingValidation) {
-            try scenario.explore(maximumStates: 3)
-        }
+        let explored = try scenario.explore(maximumStates: 3)
+        #expect(explored.transitions.count == 2)
+        #expect(explored.states.map(\.state.history) == [0, 1])
     }
 
     @Test("a view containing the checking level retains revisits at later depths")

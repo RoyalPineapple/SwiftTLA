@@ -139,7 +139,7 @@ package enum NativeValidationRunner {
     private static func report<Scenario: ModelValidationScenario>(
         scenario: Scenario, preparation: Preparation<Scenario>,
         batch: MachineValidationSummary<Scenario.Property>,
-        capture: MachineValidationGraphCapture<Scenario.Machine>, maximumStates: Int
+        capture: ReachabilityGraphCapture<Scenario.Machine>, maximumStates: Int
     ) throws -> NativeValidationReport {
         let names = preparation.names
         let decisive = preparation.decisive
@@ -161,11 +161,13 @@ package enum NativeValidationRunner {
             guard let enabledness = batch.fairnessEnabledness else {
                 throw NativeValidationRunnerError.unavailable("fairness enabledness")
             }
-            var complete = try MachineValidationGraph(machine: preparation.first, capture: capture,
+            // The properties that need the whole graph: the selected ones that are neither invariants nor goals.
+            let complete = try ReachabilityGraph(machine: preparation.first, capture: capture,
+                checking: .init(properties: scenario.checking.properties.subtracting(preparation.safety),
+                    checkDeadlock: false),
                 behavior: scenario.behavior, fairness: preparation.fairness, enabledness: enabledness)
-            temporalResults = try complete.temporalResults(checking: scenario.checking.properties)
-            refinementFailures = try preparation.first.validationRefinementFailures(
-                in: &complete, checking: scenario.checking.properties)
+            temporalResults = complete.temporalResults
+            refinementFailures = complete.refinementFailures
         }
         var properties: [String: ValidationVerdict] = [:]
         for property in scenario.checking.properties.sorted(by: { names[$0]! < names[$1]! }) {
@@ -227,7 +229,7 @@ package enum NativeValidationRunner {
                 to: directory)
         }
         let preparation = try prepare(scenario, rendered: rendered)
-        var capture = MachineValidationGraphCapture<Scenario.Machine>()
+        var capture = ReachabilityGraphCapture<Scenario.Machine>()
         let observe: ((MachineValidationEvent<Scenario.Machine>) throws -> Void)? = preparation.needsGraph ? { event in
             try capture.observe(event)
         } : nil
@@ -262,7 +264,7 @@ package enum NativeValidationRunner {
                 "native check runs exhaustive scenarios only; \(scenario.checkingMode.rawValue) needs native run")
         }
         let preparation = try prepare(scenario, rendered: rendered)
-        var capture = MachineValidationGraphCapture<Scenario.Machine>()
+        var capture = ReachabilityGraphCapture<Scenario.Machine>()
         let needsGraph = preparation.needsGraph
         let searchStartedAt = DispatchTime.now().uptimeNanoseconds
         let batch = try scenario.runValidation(

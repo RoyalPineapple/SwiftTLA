@@ -228,17 +228,31 @@ public enum MachineSimulator {
             try control.send(.finishInconclusive)
             return .inconclusive(trace: trace, reason: reason)
         }
-        var transitions = Dictionary(uniqueKeysWithValues: Set(trace.map(\.state)).map {
-            ($0, [(action: Machine.Action, target: Machine.Snapshot)]())
-        })
+        // The trace as a graph: states numbered in the order the trace first visits them.
+        var ids: [Machine.Snapshot: Int] = [:]
+        var states: [Machine.Snapshot] = []
+        for step in trace where ids[step.state] == nil {
+            ids[step.state] = states.count
+            states.append(step.state)
+        }
+        var edges = Array(repeating: [(action: Machine.Action, target: Int)](), count: states.count)
         for index in trace.indices.dropFirst() {
             guard let action = trace[index].action else { throw ExplorationError.configurationMismatch }
-            transitions[trace[index - 1].state, default: []].append((action, trace[index].state))
+            edges[ids[trace[index - 1].state]!].append((action, ids[trace[index].state]!))
         }
-        let graph = try MachineValidationGraph(machine: first, initialStates: [trace[0].state],
-            transitions: transitions, behavior: behavior,
-            fairness: fairness, enabledness: enabledness)
-        let results = try graph.temporalResults(checking: checking.properties)
+        var capture = ReachabilityGraphCapture<Machine>()
+        for (id, state) in states.enumerated() {
+            try capture.observe(.state(id: id, snapshot: state, initial: id == 0, predecessor: nil, action: nil))
+        }
+        for (source, successors) in edges.enumerated() {
+            for edge in successors { try capture.observe(.edge(source: source, action: edge.action, target: edge.target)) }
+        }
+        let graph = try ReachabilityGraph(machine: first, capture: capture,
+            checking: .init(properties: Set(selected.keys), checkDeadlock: false), behavior: behavior,
+            fairness: fairness, enabledness: enabledness.map { values in
+                fairness.indices.map { scope in states.map { values[scope]![$0]! } }
+            })
+        let results = graph.temporalResults
         for property in selected.keys.sorted(by: {
             (Machine.formalPropertyNames[$0] ?? String(reflecting: $0))
                 < (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))

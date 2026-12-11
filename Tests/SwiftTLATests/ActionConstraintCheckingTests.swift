@@ -106,13 +106,23 @@ struct ActionConstraintCheckingTests {
         }
     }
 
-    @Test("A later branch evaluation failure precedes the state limit on an earlier successor")
-    func finishesEnumerationBeforeDiscoveringSuccessors() throws {
+    // The one search admits each successor as it is generated, as TLC does. An earlier successor that
+    // exceeds the state limit therefore ends the search before a later branch of the same step is evaluated.
+    @Test("An earlier successor over the state limit ends the search before a later branch's evaluation failure")
+    func stateLimitOnAnEarlierSuccessorPrecedesALaterBranchFailure() throws {
+        let initial = try ActionConstrainedMixedOutcomeModel.Machine.makeMachine()
+        #expect(throws: ExplorationError.stateLimitExceeded(1)) {
+            try ReachabilityGraph(initialMachines: [initial], maximumStates: 1)
+        }
+    }
+
+    @Test("With room for the earlier successor, the later branch's evaluation failure is reported")
+    func laterBranchFailureIsReportedWithinTheStateLimit() throws {
         let initial = try ActionConstrainedMixedOutcomeModel.Machine.makeMachine()
         let failure = MachineActionEvaluationFailure<ActionConstrainedMixedOutcomeModel.Action>(
             action: .pick, reason: .divisionByZero)
         #expect(throws: failure) {
-            try ReachabilityGraph(initialMachines: [initial], maximumStates: 1)
+            try ReachabilityGraph(initialMachines: [initial], maximumStates: 100)
         }
     }
 }
