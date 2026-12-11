@@ -215,27 +215,28 @@ public struct TLAModuleBundle: Sendable, Equatable {
       }
     }
 
-    var visited: Set<String> = []
-    var active: [String] = []
-    func visit(_ name: String) throws {
-      if let cycleStart = active.firstIndex(of: name) {
-        throw TLAModuleBundleIntegrityError.cyclicModule(
-          module: name,
-          path: Array(active[cycleStart...]) + [name]
-        )
-      }
-      guard visited.insert(name).inserted else { return }
-      active.append(name)
-      defer { active.removeLast() }
-      for dependency in dependencies where dependency.importingModule == name {
-        try visit(dependency.importedModule)
-      }
+    // The modules numbered by name; the search reads each module's dependencies in list order.
+    let names = sources.keys.sorted()
+    let numbers = Dictionary(uniqueKeysWithValues: names.enumerated().map { ($1, $0 + 1) })
+    var successors = [[Int]](repeating: [], count: names.count)
+    for dependency in dependencies {
+      guard let from = numbers[dependency.importingModule], let to = numbers[dependency.importedModule] else { continue }
+      successors[from - 1].append(to)
     }
-
-    try visit(root.name)
-    if let unreachable = Set(sources.keys).subtracting(visited).min() {
+    guard let rootNumber = numbers[root.name] else {
+      throw TLAModuleBundleIntegrityError.missingModule(module: root.name, importedBy: root.name, line: 0)
+    }
+    var machine = try PostOrderClosure.Machine.makeMachine(configuration: .init(successors: successors, root: rootNumber))
+    _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
+    if let module = machine.state.cycle.last {
+      throw TLAModuleBundleIntegrityError.cyclicModule(
+        module: names[module - 1],
+        path: machine.state.cycle.map { names[$0 - 1] }
+      )
+    }
+    if let unreachable = names.indices.first(where: { machine.state.discovered[$0] == 0 }) {
       throw TLAModuleBundleIntegrityError.unreachableModule(
-        module: unreachable,
+        module: names[unreachable],
         root: root.name
       )
     }

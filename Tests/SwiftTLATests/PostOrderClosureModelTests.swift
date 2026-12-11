@@ -121,6 +121,26 @@ struct PostOrderClosureModelTests {
         }
     }
 
+    @Test("a bundle reports the cycle the search meets first, after a finished branch, and the smallest unreachable module")
+    func bundleReportsCycleAndUnreachableModule() {
+        func file(_ name: String) -> TLAModuleFile { TLAModuleFile(name: name, tla: "---- MODULE \(name) ----\n====\n") }
+        func dependency(_ from: String, _ to: String) -> TLAModuleBundle.ModuleDependency {
+            .init(importingModule: from, importedModule: to, structuralPath: [from, to])
+        }
+        let cyclic = TLAModuleBundle.external(
+            root: file("Root"), imports: ["A", "B", "C", "D"].map(file),
+            dependencies: [dependency("Root", "C"), dependency("Root", "A"), dependency("A", "B"),
+                           dependency("B", "C"), dependency("B", "A"), dependency("C", "D")])
+        #expect(throws: TLAModuleBundleIntegrityError.cyclicModule(module: "A", path: ["A", "B", "A"])) {
+            try cyclic.validateDeclaredClosure()
+        }
+        let unreachable = TLAModuleBundle.external(
+            root: file("Root"), imports: ["Z", "B", "A"].map(file), dependencies: [dependency("Root", "Z")])
+        #expect(throws: TLAModuleBundleIntegrityError.unreachableModule(module: "A", root: "Root")) {
+            try unreachable.validateDeclaredClosure()
+        }
+    }
+
     @Test("a check rejects an edge or a root that names no node")
     func rejectsMalformedGraphs() throws {
         for configuration in [PostOrderClosure.Configuration(count: 1, offsets: [0, 1], targets: [2], root: 1),
