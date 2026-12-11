@@ -209,7 +209,7 @@ package final class SourceTypeResolver {
                 guard arguments == nil else {
                     throw CompiledValueType.diagnostic("types.\(name)", "a type parameter does not accept generic arguments")
                 }
-                return .init(type: .parameter(name), view: .unsupported("type parameter \(name)"))
+                return .init(type: .parameter(name), view: .unsupported("type parameter \(name)"), authored: .parameter(name))
             }
             if arguments == nil, let namespace, nominalNames[namespace + "." + name] != nil {
                 return try named(type, resolving: resolving, lookup: namespace + "." + name)

@@ -10,6 +10,8 @@ package indirect enum AuthoredSwiftType: Hashable, Sendable {
     case formalString
     /// An enum or struct the model declares, by its qualified name.
     case nominal(String)
+    /// A type parameter of a generic model.
+    case parameter(String)
     case optional(AuthoredSwiftType)
     case array(AuthoredSwiftType)
     case swiftSet(AuthoredSwiftType)
