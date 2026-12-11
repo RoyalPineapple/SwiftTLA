@@ -14,13 +14,26 @@ extension NativeSwiftEmitter {
         program.layout.parameters.isEmpty ? [] : ["configuration"]
     }
 
+    /// The configuration field `field` is stored as a Swift type other than the one generated code computes with.
+    func needsConfigurationProjection(_ field: String) -> Bool {
+        guard let authored = model.authoredConfigurationTypes[field],
+              let parameter = program.layout.parameters.first(where: { $0.reference.name == field }),
+              let type = program.bindingTypes[parameter.binder] else { return false }
+        if case .builder = authored { return false }
+        return authored != computedSwiftType(type)
+    }
+
+    var projectsConfiguration: Bool {
+        program.layout.parameters.contains { needsConfigurationProjection($0.reference.name) }
+    }
+
     func nativeConfigurationValue(_ value: String, field: String, type: CompiledValueType) throws -> String {
-        guard model.projectedConfigurationFields.contains(field) else { return value }
+        guard needsConfigurationProjection(field) else { return value }
         return "(try SwiftTLA._NativeMachineOperations.checkedProjection(\(value)) as \(try swiftType(type)))"
     }
 
     func authoredConfigurationValue(_ value: String, field: String, type: CompiledValueType) throws -> String {
-        guard model.projectedConfigurationFields.contains(field) else { return value }
+        guard needsConfigurationProjection(field) else { return value }
         return "try SwiftTLA._NativeMachineOperations.checkedProjection((\(value)) as \(try swiftType(type)))"
     }
 

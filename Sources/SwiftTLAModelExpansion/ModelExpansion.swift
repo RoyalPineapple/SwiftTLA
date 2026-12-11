@@ -189,7 +189,7 @@ extension ModelExpansion {
 
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax, conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         if let action = declaration.as(EnumDeclSyntax.self), node.attributeName.trimmedDescription == "_TLAActionPayloads" {
-            var members = AuthoredIdentityMembers.actions(action, formalPayloads: AuthoredIdentityMembers.payloads(in: node))
+            var members = IdentityMembers.actions(action, formalPayloads: IdentityMembers.payloads(in: node))
             if let labels = try SourceDeclarationTypes.actionLabels(in: action) {
                 let cases = labels.cases.compactMap { entry -> String? in
                     guard case .string(let value) = entry.value else { return nil }

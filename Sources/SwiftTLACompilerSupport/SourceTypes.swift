@@ -59,8 +59,8 @@ package struct SourceTypeMetadata: Sendable {
 private struct ResolvedSourceType {
     let type: CompiledValueType
     let view: FormalValueShape
-    var authoredCollectionStorage: AuthoredCollectionStorage? = nil
-    var usesNativeScalarStorage = false
+    /// The author's Swift spelling, with typealiases expanded.
+    let authored: AuthoredSwiftType
 }
 
 /// Resolves each source spelling and its dependencies once within an expansion stage.
@@ -119,9 +119,12 @@ package final class SourceTypeResolver {
         return (spelling, needsWitness ? resolved : nil)
     }
 
-    package func authoredCollectionStorage(for type: TypeSyntax) throws -> AuthoredCollectionStorage? {
-        try resolveType(type, resolving: []).authoredCollectionStorage
+    package func authoredSwiftType(for type: TypeSyntax) throws -> AuthoredSwiftType {
+        try resolveType(type, resolving: []).authored
     }
+
+    /// The author's Swift spelling of each field of each record resolved so far, by the record's qualified name.
+    package private(set) var authoredRecordFields: [String: [String: AuthoredSwiftType]] = [:]
 
     package func formalShape(for source: String) throws -> FormalValueShape {
         try resolveType(source).view
@@ -181,22 +184,21 @@ package final class SourceTypeResolver {
                 throw CompiledValueType.diagnostic("type", "a modeled optional requires a NoneEncodedOptionalElement")
             }
             let identity = name + "?"
-            return .init(type: .named(identity), view: .finite(typeName: identity, values: [.string("none")] + declaration.cases.map(\.value)))
+            return .init(type: .named(identity), view: .finite(typeName: identity, values: [.string("none")] + declaration.cases.map(\.value)),
+                authored: .optional(wrapped.authored))
         }
         if let syntax = type.as(OptionalTypeSyntax.self) {
             return try optional(resolveType(syntax.wrappedType, resolving: resolving, sourceLocated: sourceLocated))
         }
         if let array = type.as(ArrayTypeSyntax.self) {
             let element = try resolveType(array.element, resolving: resolving, sourceLocated: sourceLocated)
-            return .init(type: .array(element.type), view: .sequence(element.view),
-                usesNativeScalarStorage: element.usesNativeScalarStorage)
+            return .init(type: .array(element.type), view: .sequence(element.view), authored: .array(element.authored))
         }
         if let dictionary = type.as(DictionaryTypeSyntax.self) {
             let key = try resolveType(dictionary.key, resolving: resolving, sourceLocated: sourceLocated)
             let value = try resolveType(dictionary.value, resolving: resolving, sourceLocated: sourceLocated)
-            let direct = key.usesNativeScalarStorage && value.usesNativeScalarStorage
             return .init(type: .dictionary(key.type, value.type), view: .function(key: key.view, value: value.view),
-                authoredCollectionStorage: direct ? .swiftNativeDictionary : .swiftDictionary, usesNativeScalarStorage: direct)
+                authored: .swiftDictionary(key.authored, value.authored))
         }
         let name: String
         let arguments: GenericArgumentClauseSyntax?
@@ -207,7 +209,7 @@ package final class SourceTypeResolver {
                 guard arguments == nil else {
                     throw CompiledValueType.diagnostic("types.\(name)", "a type parameter does not accept generic arguments")
                 }
-                return .init(type: .parameter(name), view: .unsupported("type parameter \(name)"))
+                return .init(type: .parameter(name), view: .unsupported("type parameter \(name)"), authored: .parameter(name))
             }
             if arguments == nil, let namespace, nominalNames[namespace + "." + name] != nil {
                 return try named(type, resolving: resolving, lookup: namespace + "." + name)
@@ -259,50 +261,55 @@ package final class SourceTypeResolver {
         case "Int", "Bool", "String", "FormalString", "_NativeString":
             _ = try resolveArguments(expecting: 0)
             switch name {
-            case "Int": return .init(type: .int, view: .integer, usesNativeScalarStorage: true)
-            case "Bool": return .init(type: .bool, view: .boolean, usesNativeScalarStorage: true)
-            default: return .init(type: .string, view: .string)
+            case "Int": return .init(type: .int, view: .integer, authored: .int)
+            case "Bool": return .init(type: .bool, view: .boolean, authored: .bool)
+            case "String": return .init(type: .string, view: .string, authored: .swiftString)
+            default: return .init(type: .string, view: .string, authored: .formalString)
             }
         case "Optional": return try optional(resolveArguments(expecting: 1)[0])
         case "Set", "SetExpr", "FormalSet":
             let element = try resolveArguments(expecting: 1)[0]
-            return .init(type: .set(element.type), view: .set(element.view),
-                usesNativeScalarStorage: name == "Set" && element.usesNativeScalarStorage)
+            let authored: AuthoredSwiftType = switch name {
+            case "Set": .swiftSet(element.authored)
+            case "FormalSet": .formalSet(element.authored)
+            default: .builder(name)
+            }
+            return .init(type: .set(element.type), view: .set(element.view), authored: authored)
         case "Array", "TupleExpr":
             let element = try resolveArguments(expecting: 1)[0]
             return .init(type: .array(element.type), view: .sequence(element.view),
-                usesNativeScalarStorage: name == "Array" && element.usesNativeScalarStorage)
+                authored: name == "Array" ? .array(element.authored) : .builder(name))
         case "ZeroBasedSequence":
             let element = try resolveArguments(expecting: 1)[0]
             return .init(type: .dictionary(.int, element.type), view: .unsupported(source),
-                authoredCollectionStorage: .zeroBasedSequence)
+                authored: .zeroBasedSequence(element.authored))
         case "Function", "Dictionary", "FormalDictionary", "FunctionExpr", "PartialFunction":
             let parts = try resolveArguments(expecting: 2)
             let view: FormalValueShape = name == "Function"
                 ? .unsupported("total Function view")
                 : .function(key: parts[0].view, value: parts[1].view)
-            let direct = name == "Dictionary" && parts.allSatisfy(\.usesNativeScalarStorage)
-            let storage: AuthoredCollectionStorage?
-            switch name {
-            case "Dictionary": storage = direct ? .swiftNativeDictionary : .swiftDictionary
-            case "FormalDictionary": storage = .formalDictionary
-            default: storage = nil
+            let authored: AuthoredSwiftType = switch name {
+            case "Dictionary": .swiftDictionary(parts[0].authored, parts[1].authored)
+            case "FormalDictionary": .formalDictionary(parts[0].authored, parts[1].authored)
+            default: .builder(name)
             }
-            return .init(type: .dictionary(parts[0].type, parts[1].type), view: view,
-                authoredCollectionStorage: storage, usesNativeScalarStorage: direct)
+            return .init(type: .dictionary(parts[0].type, parts[1].type), view: view, authored: authored)
         case "Pair":
             let parts = try resolveArguments(expecting: 2)
-            return .init(type: .tuple(parts.map(\.type)), view: .tuple(parts.map(\.view)))
+            return .init(type: .tuple(parts.map(\.type)), view: .tuple(parts.map(\.view)), authored: .tuple(parts.map(\.authored)))
         case "Triple":
             let parts = try resolveArguments(expecting: 3)
-            return .init(type: .tuple(parts.map(\.type)), view: .tuple(parts.map(\.view)))
+            return .init(type: .tuple(parts.map(\.type)), view: .tuple(parts.map(\.view)), authored: .tuple(parts.map(\.authored)))
+        case "Quadruple":
+            let parts = try resolveArguments(expecting: 4)
+            return .init(type: .tuple(parts.map(\.type)), view: .tuple(parts.map(\.view)), authored: .tuple(parts.map(\.authored)))
         case "Quintuple":
             let parts = try resolveArguments(expecting: 5)
-            return .init(type: .tuple(parts.map(\.type)), view: .tuple(parts.map(\.view)))
+            return .init(type: .tuple(parts.map(\.type)), view: .tuple(parts.map(\.view)), authored: .tuple(parts.map(\.authored)))
         case "OneOf":
             let parts = try resolveArguments(expecting: 2)
             return .init(type: try CompiledValueType.preservingUnion(parts[0].type, parts[1].type, namedDomains: namedDomains),
-                view: .union(parts[0].view, parts[1].view))
+                view: .union(parts[0].view, parts[1].view), authored: .oneOf(parts[0].authored, parts[1].authored))
         default:
             guard arguments == nil else {
                 throw CompiledValueType.diagnostic("types.\(name)",
@@ -334,6 +341,7 @@ package final class SourceTypeResolver {
             }
             var fields: [CompiledFieldType] = []
             var views: [FormalValueShape.Field] = []
+            var authoredFields: [String: AuthoredSwiftType] = [:]
             for member in declaration.memberBlock.members {
                 if let initializer = member.decl.as(InitializerDeclSyntax.self) {
                     throw located(CompiledValueType.diagnostic("types.\(name)",
@@ -377,10 +385,13 @@ package final class SourceTypeResolver {
                         pending.append(contentsOf: component.components)
                     }
                     fields.append(.init(name: field, type: value.type))
+                    authoredFields[field] = value.authored
                     views.append(.init(name: field, shape: value.view))
                 }
             }
-            return .init(type: .nominalRecord(Self.qualifiedName(of: declaration), fields), view: .record(views))
+            let qualified = Self.qualifiedName(of: declaration)
+            authoredRecordFields[qualified] = authoredFields
+            return .init(type: .nominalRecord(qualified, fields), view: .record(views), authored: .nominal(qualified))
         }
         let view: FormalValueShape
         if let declaration = metadata.enums.first(where: { $0.typeName == name && $0.isFiniteDomain }) {
@@ -394,7 +405,7 @@ package final class SourceTypeResolver {
         } else {
             view = .unsupported(name)
         }
-        return .init(type: .named(name), view: view)
+        return .init(type: .named(name), view: view, authored: .nominal(name))
     }
 
     private func located(_ diagnostic: CompilationDiagnostic, at source: some SyntaxProtocol) -> CompilationDiagnostic {

@@ -2086,7 +2086,7 @@ extension TLASpec {
             return NamedVar(name: variable.name, initialization: .value(value), tlaName: variable.tlaName,
                 displayLabel: variable.displayLabel, generatedSwiftType: variable.generatedSwiftType,
                 resolvedValueType: variable.resolvedValueType,
-                authoredCollectionStorage: variable.authoredCollectionStorage, origin: variable.origin)
+                authoredSwiftType: variable.authoredSwiftType, origin: variable.origin)
         }
         return folded
     }
