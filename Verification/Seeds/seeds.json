@@ -340,5 +340,15 @@
     "expect_layer": "tests",
     "expect_test": "SequenceFoldExportTests",
     "why": "The export writes FoldRight(op, base, seq) instead of FoldRight(op, seq, base): TLC folds over the base's domain, or fails, while the generated Swift folds the sequence. The renderer compiles and the Swift machine is unchanged; only the hand-written export text sees it."
+  },
+  {
+    "id": "fold-export-prints-fold-left",
+    "construct": "TLA+ renderer: sequence fold printed as FoldRight",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "parts.append(\"\\(foldRightNames[\"FoldRight\"]!)(LAMBDA",
+    "replace": "parts.append(\"FoldLeft(LAMBDA",
+    "expect_layer": "tests",
+    "expect_test": "SequenceFoldExportTests|TypedCollectionOperatorTests",
+    "why": "The export calls the fold FoldLeft. Swift Fold is a right fold, so for an order-dependent body such as element - accumulated the name promises the other order: TypedCollectionOperatorTests pins the machine's right-fold result (2 for <<1, 2, 2, 3>> from base 4) beside the exported FoldRight call."
   }
 ]
