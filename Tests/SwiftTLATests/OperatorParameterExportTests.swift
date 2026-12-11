@@ -107,7 +107,7 @@ struct OperatorParameterExportTests {
         }
         let program = try Self.program(spec)
         let module = try program.renderModule()
-        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module))
+        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
         // The module extends Functions, which declares these names, so the root's typed copies take a suffix. The
         // typed copy of `CHOOSE x \in s : TRUE` is the least member, as the generated Swift chooses.
         let least = "(LET __ImportedFold_choiceCandidates0 == {x \\in s : TRUE} IN (CHOOSE x \\in __ImportedFold_choiceCandidates0 : "
