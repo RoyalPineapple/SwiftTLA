@@ -570,5 +570,25 @@
     "expect_layer": "tests",
     "expect_test": "OperatorParameterExportTests",
     "why": "The resolver no longer records which calls go through an operator parameter, so the export writes `op(a, b)` as a call to the callback's per-instance function, which has no definition: the body reads __Module_resolvedFunctionN(a, b) instead of op(a, b). The Swift machine is unchanged; only the hand-written export text sees it."
+  },
+  {
+    "id": "helper-call-lambda-loses-its-parameter",
+    "construct": "TLA+ renderer: a LAMBDA passed for a helper's closure parameter",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "        return \"LAMBDA \\(parameters.joined(separator: \", \")) : \\(value)\"",
+    "replace": "        return \"LAMBDA \\(parameters.dropFirst().joined(separator: \", \")) : \\(value)\"",
+    "expect_layer": "tests",
+    "expect_test": "HelperFunctionContractTests",
+    "why": "The LAMBDA written at each call of a helper drops its first parameter: `total(shelves, LAMBDA  : level)` reads an unbound name. The Swift machine is unchanged; only the hand-written export text sees it (OperatorParameterExportTests too)."
+  },
+  {
+    "id": "helper-reduce-folds-last-element-first",
+    "construct": "Parser: Swift reduce inside a helper function",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser+HelperFunctions.swift",
+    "find": "            .tupleDynamicAccess(.variable(sequence), .subtract(.add(length, .int(1)), .variable(index)))))",
+    "replace": "            .tupleDynamicAccess(.variable(sequence), .variable(index))))",
+    "expect_layer": "tests",
+    "expect_test": "HelperFunctionContractTests",
+    "why": "`reduce` is no longer the fold of the reversed sequence, so it combines the last element first. `digits([1, 2])` is 21 in the machine and the export instead of 12: the machine test reads 21, and the checked graph violates AuditReadsTheShelvesInOrder."
   }
 ]
