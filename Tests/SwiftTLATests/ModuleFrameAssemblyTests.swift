@@ -71,9 +71,10 @@ struct ModuleFrameAssemblyTests {
         let check = try #require(rendered.publicActionChecks.first)
         let name = check.bundle.root.name
         let lines = check.bundle.tla.split(separator: "\n", omittingEmptySubsequences: false)
-        #expect(Array(lines.prefix(4)) == ["---- MODULE \(name) ----", Substring(ConfiguredInt64.declaration),
-            "EXTENDS \(rendered.tlaBundle.root.name), TLC", "VARIABLE \(name)Sent"])
-        #expect(lines[4].hasPrefix("\(name)Init == ("))
+        // The fixture's state holds encoded strings, so both declarations follow the MODULE line, Int64 first.
+        #expect(Array(lines.prefix(5)) == ["---- MODULE \(name) ----", Substring(ConfiguredInt64.declaration),
+            Substring(FormalStringEncoding.declaration), "EXTENDS \(rendered.tlaBundle.root.name), TLC", "VARIABLE \(name)Sent"])
+        #expect(lines[5].hasPrefix("\(name)Init == ("))
         #expect(Array(lines.suffix(5)).map(String.init).enumerated().allSatisfy { index, line in
             [index == 0 ? line.hasPrefix("\(name)Next == ~\(name)Sent /\\ ") : true,
              index == 1 ? line.hasPrefix("\(check.invariant) == IF \(name)Sent THEN (") : true,
