@@ -258,6 +258,8 @@ struct NativeSwiftEmitter {
         case .parameter(let name): return name
         case .named(let name):
             if name.hasSuffix("?") { return "Swift.Optional<\(try swiftType(.named(String(name.dropLast()))))>" }
+            // A shared declaration of a linked module is a top-level type, not a member of the model.
+            if model.sharedTypeNames.contains(name) { return name }
             return sourceNominalPrefix.map { name.contains(".") ? name : "\($0).`\(name)`" } ?? name
         case .oneOf(let first, let second):
             if let name = typeDeclarations.names[type] { return name }

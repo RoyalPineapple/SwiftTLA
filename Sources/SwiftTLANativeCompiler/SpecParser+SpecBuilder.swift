@@ -1231,8 +1231,7 @@ extension ParserSession {
             }
             components.imports.append(module)
             if call.arguments.contains(where: { $0.label?.text == "configuring" }) {
-                guard let provider = formalModuleProvider(from: argument),
-                      let configuration = parseFormalModuleConfiguration(call, provider: provider)
+                guard let configuration = parseFormalModuleConfiguration(call, importing: module)
                 else {
                     components.diagnostics.append(.init(
                         message: "Import configuration requires a supported typed module configuration.",
@@ -1672,17 +1671,19 @@ extension ParserSession {
         return names
     }
 
+    /// The one supported configuration is `ZSequences.boundedNaturalNumbers(through:)`. The configuration's type
+    /// must name the same registry entry as the imported module, and that entry must be the ZSequences module.
     private func parseFormalModuleConfiguration(
         _ call: FunctionCallExprSyntax,
-        provider: FormalModuleProvider
+        importing module: TLASpec
     ) -> FormalModuleConfiguration? {
         guard let argument = call.arguments.first(where: { $0.label?.text == "configuring" })?.expression
         else { return nil }
-        guard provider == .zeroBasedSequences,
+        guard module.name == ZSequences.module.name,
               let call = argument.as(FunctionCallExprSyntax.self),
               let member = call.calledExpression.as(MemberAccessExprSyntax.self),
               let configurationType = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName,
-              FormalModuleProvider(sourceType: configurationType) == provider,
+              importedModules[configurationType]?.name == module.name,
               member.declName.baseName.sourceIdentifierName == "boundedNaturalNumbers",
               call.arguments.count == 1,
               call.arguments.first?.label?.text == "through",
@@ -1690,14 +1691,6 @@ extension ParserSession {
               let upperBound = decodeTypedFacadeValue(bounds, scope: sourceScope)
         else { return nil }
         return ZSequences.boundedNaturalNumbers(through: Expr<Int>(upperBound))
-    }
-
-    private func formalModuleProvider(from expression: ExprSyntax) -> FormalModuleProvider? {
-        guard let member = expression.as(MemberAccessExprSyntax.self),
-              member.declName.baseName.sourceIdentifierName == "module",
-              let sourceType = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName
-        else { return nil }
-        return FormalModuleProvider(sourceType: sourceType)
     }
 
     private func formalModule(
@@ -1710,7 +1703,7 @@ extension ParserSession {
         guard let member = expression.as(MemberAccessExprSyntax.self),
               member.declName.baseName.sourceIdentifierName == "module",
               let type = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName else { return nil }
-        return FormalModuleProvider(sourceType: type)?.module ?? importedModules[type]
+        return importedModules[type]
     }
 
     func mergeVariableDeclaration(

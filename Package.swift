@@ -41,8 +41,17 @@ let package = Package(
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
         ], swiftSettings: settings),
+        // Writes an author's model plugin (`@TLAModelPlugin`). Syntax only, so the expansion library can declare it.
+        .macro(name: "SwiftTLAModelPluginMacro", dependencies: [
+            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            .product(name: "SwiftDiagnostics", package: "swift-syntax"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
+        ], swiftSettings: settings),
         .target(name: "SwiftTLAModelExpansion", dependencies: [
-            "SwiftTLA", "SwiftTLANativeCompiler", "SwiftTLACompilerSupport",
+            "SwiftTLA", "SwiftTLANativeCompiler", "SwiftTLACompilerSupport", "SwiftTLAModelPluginMacro",
+            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
@@ -100,14 +109,17 @@ if hasPorts {
     package.targets += [
         .target(name: "UpstreamFormalModules", dependencies: ["SwiftTLA"],
             path: "Ports/Sources/UpstreamPorts/KeyValueStore/Modules", swiftSettings: settings),
+        // The German protocol's shared types (@TLAShared), linked by UpstreamModelPlugin.
+        .target(name: "GermanProtocolTypes", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
+            path: "Ports/Sources/GermanProtocolTypes", swiftSettings: settings),
         .macro(name: "UpstreamModelPlugin", dependencies: [
-            "SwiftTLAModelExpansion", "UpstreamFormalModules",
+            "SwiftTLA", "SwiftTLAModelExpansion", "UpstreamFormalModules", "GermanProtocolTypes",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], path: "Ports/Plugins/UpstreamModelPlugin", swiftSettings: settings),
-        .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "UpstreamFormalModules", "UpstreamModelPlugin"],
+        .target(name: "UpstreamPorts", dependencies: ["SwiftTLA", "SwiftTLAMacros", "UpstreamFormalModules", "GermanProtocolTypes", "UpstreamModelPlugin"],
             path: "Ports/Sources/UpstreamPorts", exclude: ["KeyValueStore/Modules", "AGENTS.md"], swiftSettings: settings),
-        .target(name: "PortRegistry", dependencies: ["SwiftTLA", "UpstreamPorts", "UpstreamFormalModules", "UpstreamParity"],
+        .target(name: "PortRegistry", dependencies: ["SwiftTLA", "UpstreamPorts", "UpstreamFormalModules", "GermanProtocolTypes", "UpstreamParity"],
             path: "Ports/Sources/PortRegistry", swiftSettings: settings),
         .executableTarget(name: "tlc-validate", dependencies: ["PortRegistry", "SwiftTLAPortChecker"],
             path: "Ports/Sources/TLCValidate"),
@@ -127,12 +139,16 @@ if hasPorts {
 }
 
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests") {
+    // Shared declarations in their own module, for the tests of models that name them.
+    package.targets.append(.target(name: "SharedTypeFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
+        path: "Tests/SharedTypeFixtures", swiftSettings: settings))
     let portTestDependencies: [Target.Dependency] = hasPorts ? ["PortTestScope", "UpstreamPorts", "UpstreamFormalModules"] : []
     package.targets.append(
         .testTarget(name: "SwiftTLATests", dependencies: [
             "SwiftTLA",
             "SwiftTLAMacros",
             "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
+            "SharedTypeFixtures",
             "SwiftTLANativeCompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity",

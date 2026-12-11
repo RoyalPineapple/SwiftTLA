@@ -10,7 +10,7 @@ import SwiftTLA
 package enum MacroExpansionHost {
     // The same one-line macro types the compiler plugin declares.
     package struct ModelMacro: ModelExpansion {
-        package static let formalModules: [String: TLASpec] = [:]
+        package static var linked: [any TLALinked.Type] { TLAStandardLibrary.linked }
     }
     package struct AuthoredConfigurationMacro: AuthoredConfigurationExpansion {}
     package struct ConfigurationDomainMacro: ConfigurationDomainExpansion {}
@@ -21,6 +21,7 @@ package enum MacroExpansionHost {
     package struct ValueEnumMacro: ValueEnumExpansion {}
     package struct RecordValueMacro: RecordValueExpansion {}
     package struct SpecExpressionMacro: SpecExpressionExpansion {}
+    package struct SharedTypeMacro: SharedTypeExpansion {}
 
     package static let macros: [String: MacroSpec] = [
         "TLAModel": MacroSpec(type: ModelMacro.self,
@@ -34,6 +35,7 @@ package enum MacroExpansionHost {
         "TLAName": MacroSpec(type: FormalNameMacro.self),
         "TLADomain": MacroSpec(type: ConfigurationDomainMacro.self),
         "TLAEffects": MacroSpec(type: EffectsMacro.self),
-        "spec": MacroSpec(type: SpecExpressionMacro.self)
+        "spec": MacroSpec(type: SpecExpressionMacro.self),
+        "TLAShared": MacroSpec(type: SharedTypeMacro.self, conformances: ["TLALinked", "FiniteTLAValueDomain", "_GeneratedRecordValue"])
     ]
 }

@@ -174,28 +174,6 @@ package final class ParserSession {
         declarationLocations.properties["validation.\(scenario).fairness", default: []].append(
             value.positionAfterSkippingLeadingTrivia.utf8Offset)
     }
-    enum FormalModuleProvider: Equatable {
-        case folds
-        case functions
-        case zeroBasedSequences
-
-        init?(sourceType: String) {
-            switch sourceType {
-            case "Folds": self = .folds
-            case "FunctionsModule": self = .functions
-            case "ZSequences": self = .zeroBasedSequences
-            default: return nil
-            }
-        }
-
-        var module: TLASpec {
-            switch self {
-            case .folds: Folds.module
-            case .functions: FunctionsModule.module
-            case .zeroBasedSequences: ZSequences.module
-            }
-        }
-    }
 
     /// The lexical bindings visible while decoding one typed facade expression.
     package struct TypedFacadeScope: Sendable {

@@ -32,9 +32,10 @@ private final class AssumedRecordTypeUse: SyntaxVisitor {
     }
 }
 
-/// Macro plugins may supply their own compiled formal modules by Swift declaration name.
+/// A model macro, written once here. A plugin supplies only its linked list: the formal modules and shared declarations
+/// its models may name. `@TLAModelPlugin` writes it from the plugin's attribute.
 public protocol ModelExpansion: MemberMacro, MemberAttributeMacro, ExtensionMacro {
-    static var formalModules: [String: TLASpec] { get }
+    static var linked: [any TLALinked.Type] { get }
 }
 
 private struct DeclarationFacts {
@@ -65,10 +66,10 @@ private struct DeclarationFacts {
 
 extension ModelExpansion {
     /// What the attribute and extension roles need from the compiled model. Each role is a separate callback, so
-    /// each compiles the declaration again: the facts are a function of the declaration and the plugin's modules.
+    /// each compiles the declaration again: the facts are a function of the declaration and the plugin's linked list.
     fileprivate static func declarationFacts(_ declaration: some DeclGroupSyntax) -> DeclarationFacts? {
         guard declaration.asProtocol(NamedDeclSyntax.self) != nil,
-              let model = try? TLASpecVerifier.parseAndVerify(declaration, modules: formalModules) else { return nil }
+              let model = try? TLASpecVerifier.parseAndVerify(declaration, linked: linked) else { return nil }
         return DeclarationFacts(model, types: NativeTypeDeclarations(model: model))
     }
 
@@ -158,33 +159,14 @@ extension ModelExpansion {
             }
             return ["@_TLARecordValue"]
         }
-        guard let enumDeclaration = member.as(EnumDeclSyntax.self),
-              let inheritance = enumDeclaration.inheritanceClause
-        else { return [] }
-        let inheritedNames = SourceDeclarationTypes.inheritedTypeNames(in: inheritance)
-        if SourceDeclarationTypes.infersFiniteEnumConformance(inheritedNames) {
-            guard declarationFacts(declaration)?.enums.contains(enumDeclaration.name.sourceIdentifierName) == true
-            else { return [] }
-            return ["@_TLAFiniteEnum"]
+        guard let enumDeclaration = member.as(EnumDeclSyntax.self), enumDeclaration.inheritanceClause != nil,
+              let value = NestedValueMacro(enumDeclaration) else { return [] }
+        if SourceDeclarationTypes.infersFiniteEnumConformance(
+            SourceDeclarationTypes.inheritedTypeNames(in: enumDeclaration.inheritanceClause)),
+           declarationFacts(declaration)?.enums.contains(enumDeclaration.name.sourceIdentifierName) != true {
+            return []
         }
-        let memberNames = Set(enumDeclaration.memberBlock.members.compactMap {
-            if let variable = $0.decl.as(VariableDeclSyntax.self) {
-                return variable.bindings.compactMap {
-                    $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
-                }.first
-            }
-            return nil
-        })
-        if inheritedNames.contains("FormalCollectionElement") { return ["@_TLAFiniteEnum"] }
-        if inheritedNames.contains("FiniteTLAValueDomain"),
-           !memberNames.contains("defaultValue"),
-           !memberNames.contains("finiteValues") {
-            return ["@_TLAFiniteEnum"]
-        }
-        if inheritedNames.contains("TLAValueType"), !memberNames.contains("defaultValue") {
-            return ["@_TLAValueEnum"]
-        }
-        return []
+        return [value.attribute]
     }
 
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax, conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
@@ -206,7 +188,7 @@ extension ModelExpansion {
         }
         let helpers = TLASpecVerifier.helperOverloads(in: declaration)
         do {
-            let model = try TLASpecVerifier.parseAndVerify(declaration, modules: formalModules) { arm in
+            let model = try TLASpecVerifier.parseAndVerify(declaration, linked: linked) { arm in
                 guard let endToken = arm.rightParen,
                       let start = context.location(of: arm.calledExpression, at: .afterLeadingTrivia, filePathMode: .filePath),
                       let end = context.location(of: endToken, at: .beforeTrailingTrivia, filePathMode: .filePath),

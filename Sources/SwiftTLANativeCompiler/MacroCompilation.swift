@@ -18,6 +18,8 @@ package struct GeneratedSurface: Sendable {
     /// The author's Swift type of each configuration field, by field name.
     package var authoredConfigurationTypes: [String: AuthoredSwiftType] = [:]
     package var sourceSetIdentities: Set<String> = []
+    /// The shared declarations (`@TLAShared`) of linked modules the model names. Each is a top-level Swift type.
+    package var sharedTypeNames: Set<String> = []
     /// The author's Swift type of each field of each record the model declares, by the record's type.
     package var authoredRecordFields: [CompiledValueType: [String: AuthoredSwiftType]] = [:]
     /// The qualified names of the model's enums and structs that declare their own `==` or `hash(into:)`.
@@ -214,6 +216,7 @@ package final class MacroCompilation: Sendable {
     var authoredStorageRecords: Set<CompiledValueType> { Set(surface.authoredRecordFields.keys) }
     var authoredRecordFields: [CompiledValueType: [String: AuthoredSwiftType]] { surface.authoredRecordFields }
     var sourceSetIdentities: Set<String> { surface.sourceSetIdentities }
+    var sharedTypeNames: Set<String> { surface.sharedTypeNames }
     var constrainedConfigurationFields: Set<String> { surface.constrainedConfigurationFields }
     var authoredConfigurationTypes: [String: AuthoredSwiftType] { surface.authoredConfigurationTypes }
     var preferredStart: [(String, CompiledValue, CompiledValueType)]? { surface.preferredStart }
