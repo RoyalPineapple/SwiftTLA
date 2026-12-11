@@ -42,7 +42,7 @@ struct SequenceMembershipTests {
         #expect(machine.state.result)
         let compilation = try syntaxSpecification(SequenceMembershipModel.self, in: "SequenceMembershipFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "SequenceMembershipModel", program: program))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "SequenceMembershipModel")))
         let source = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!source.contains("_NativeMachineOperations.functionSet("))
         #expect(try compiledFixture(SequenceMembershipModel.self, in: "SequenceMembershipFixtures.swift").render(configuration: SequenceMembershipModel.Configuration(maximum: 100, length: 100, __zeroBasedSequenceIndex_1: 1))

@@ -449,27 +449,16 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }.withFormalDeclarations([Variable(value, 0)])
 
+        // No step calls either procedure: like an unused definition, they are accepted and not compiled.
         let source = try loweredSourceSpecification(algorithm)
-        #expect(source.actions.map(\.isTermination) == [false, false, false, true])
+        #expect(source.actions.map(\.isTermination) == [false, true])
         let compilation = try source.compile()
-        let description = compilation.description
+        #expect(compilation.description.procedures.isEmpty)
+        #expect(compilation.description.controlLocations.map(\.sourceName) == ["start", "Done"])
+        let uncalledExport = try compilation.productExport(registering: [CompilerPipelineNode.self])
+        #expect(!uncalledExport.tlaBundle.root.tla.contains("procedure"))
+        #expect(!uncalledExport.tlaBundle.root.tla.contains("stack"))
 
-        #expect(description.procedures.map { "\($0.algorithm).\($0.name)" } == [
-            "ControlLayout.first",
-            "ControlLayout.second"
-        ])
-        #expect(description.controlLocations.map(\.sourceName) == ["start", "start", "start", "Done"])
-        #expect(description.controlLocations.map(\.renderedName) == ["start", "procedure.first.start", "procedure.second.start", "Done"])
-        #expect(description.controlLocations.map(\.owner) == [
-            .process(algorithm: "ControlLayout", declarationOrder: 0, typeName: "CompilerPipelineNode"),
-            .procedure(algorithm: "ControlLayout", name: "first"),
-            .procedure(algorithm: "ControlLayout", name: "second"),
-            .generated(algorithm: "ControlLayout", purpose: "Done")
-        ])
-        let scopedStarts = compilation.layout.controlLocations.filter { $0.sourceName == "start" }
-        #expect(Set(scopedStarts.map(\.formalName)).count == scopedStarts.count)
-        // The export has no stack frame type for procedures that no step calls, so it refuses this model.
-        #expect(throws: CompilationDiagnostic.self) { try compilation.productExport(registering: [CompilerPipelineNode.self]) }
         let called = Algorithm("ControlLayout") {
             Each(CompilerPipelineNode.all) { _ in
                 Do(TestControlLabel.start) { Call(CompilerPipelineProcedure.first) }
@@ -487,23 +476,39 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }.withFormalDeclarations([Variable(value, 0)])
         let calledCompilation = try loweredSourceSpecification(called).compile()
+        let description = calledCompilation.description
+        #expect(description.procedures.map { "\($0.algorithm).\($0.name)" } == [
+            "ControlLayout.first",
+            "ControlLayout.second"
+        ])
+        #expect(description.controlLocations.map(\.sourceName) == ["start", "changed", "start", "start", "Done"])
+        #expect(description.controlLocations.map(\.renderedName)
+            == ["start", "changed", "procedure.first.start", "procedure.second.start", "Done"])
+        #expect(description.controlLocations.map(\.owner) == [
+            .process(algorithm: "ControlLayout", declarationOrder: 0, typeName: "CompilerPipelineNode"),
+            .process(algorithm: "ControlLayout", declarationOrder: 0, typeName: "CompilerPipelineNode"),
+            .procedure(algorithm: "ControlLayout", name: "first"),
+            .procedure(algorithm: "ControlLayout", name: "second"),
+            .generated(algorithm: "ControlLayout", purpose: "Done")
+        ])
+        let scopedStarts = calledCompilation.layout.controlLocations.filter { $0.sourceName == "start" }
+        #expect(scopedStarts.count == 3)
+        #expect(Set(scopedStarts.map(\.formalName)).count == scopedStarts.count)
         let outputs = try calledCompilation.productExport(registering: [CompilerPipelineNode.self])
         let tla = outputs.tlaBundle.root.tla
         let plusCal = try outputs.plusCalBundle().root.tla
-        let calledStarts = calledCompilation.layout.controlLocations.filter { $0.sourceName == "start" }
-        #expect(calledStarts.count == 3)
-        for location in calledStarts {
+        for location in scopedStarts {
             #expect(tla.contains("\"\(location.formalName)\""))
             #expect(plusCal.contains("\(location.formalName):"))
         }
-        let processStart = try #require(compilation.layout.controlLocations.first {
+        let processStart = try #require(calledCompilation.layout.controlLocations.first {
             $0.owner == .process(algorithm: "ControlLayout", ordinal: 0, typeName: "CompilerPipelineNode")
                 && $0.sourceName == "start"
         }?.id)
-        let firstProcedureStart = try #require(compilation.layout.controlLocations.first {
+        let firstProcedureStart = try #require(calledCompilation.layout.controlLocations.first {
             $0.owner == .procedure(algorithm: "ControlLayout", name: "first") && $0.sourceName == "start"
         }?.id)
-        let secondProcedureStart = try #require(compilation.layout.controlLocations.first {
+        let secondProcedureStart = try #require(calledCompilation.layout.controlLocations.first {
             $0.owner == .procedure(algorithm: "ControlLayout", name: "second") && $0.sourceName == "start"
         }?.id)
         #expect(Set([processStart, firstProcedureStart, secondProcedureStart]).count == 3)
@@ -1320,10 +1325,10 @@ struct CompilerPipelineCanonicalizationTests {
                 binderNames: program.binderNames, functions: program.functions,
                 authoredAlgorithm: program.authoredAlgorithm)
         }
-        for (label, positions, target) in [
-            ("independentTie", [1, 0, 2, 3, 4, 5], "secondIndependent"),
-            ("laterReadyLimit", [0, 2, 1, 3, 4, 5], "limit"),
-            ("newlyReadyRead", [0, 1, 2, 3, 5, 4], "lastIndependent"),
+        for (label, positions, target, ready) in [
+            ("independentTie", [1, 0, 2, 3, 4, 5], "secondIndependent", "firstIndependent"),
+            ("laterReadyLimit", [0, 2, 1, 3, 4, 5], "limit", "secondIndependent"),
+            ("newlyReadyRead", [0, 1, 2, 3, 5, 4], "lastIndependent", "derived"),
         ] {
             let altered = try reorderedProgram(program, positions: positions)
             do {
@@ -1334,6 +1339,7 @@ struct CompilerPipelineCanonicalizationTests {
                 #expect(diagnostic.stage == .validation)
                 #expect(diagnostic.path == "variables.\(target).initialization")
                 #expect(diagnostic.expected == "the first ready variable in declaration order")
+                #expect(diagnostic.actual == "the initializer precedes ready variable \(ready)")
             }
         }
 
@@ -1389,6 +1395,7 @@ struct CompilerPipelineCanonicalizationTests {
             #expect(diagnostic.stage == .validation)
             #expect(diagnostic.path == "variables.secondIndependent.initialization")
             #expect(diagnostic.expected == "the first ready variable in declaration order")
+            #expect(diagnostic.actual == "the initializer precedes ready variable firstIndependent")
         }
     }
 

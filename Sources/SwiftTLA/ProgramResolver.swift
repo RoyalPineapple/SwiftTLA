@@ -118,7 +118,7 @@ private final class ProgramResolver {
             _ = action.map { expressionRoots.append($0); return $0 }
         }
         expressionRoots += (behavior.invariants + behavior.reachabilityProperties).map { $0.predicate.expression }
-        let outlines = ExpressionOutlining(roots: expressionRoots,
+        let outlines = try ExpressionOutlining(roots: expressionRoots,
             parameters: Set(checked.layout.parameters.map(\.binder)))
         let program = CompiledProgram(identity: checked.identity, moduleMetadata: checked.moduleMetadata,
             moduleImports: checked.moduleImports, formalModuleReplacements: replacements,
@@ -225,33 +225,18 @@ private final class ProgramResolver {
         return definitions
     }
 
-    /// The operator's name for each function that is a specialised copy of a named operator: an instance that
-    /// takes a callback (its operator parameter is fixed, so its parameters are fewer than the author's), or a
-    /// copy of an operator of an imported module. A LAMBDA passed as a callback takes the name of the operator
-    /// parameter it is passed as (the first in name order when it is passed as several); a LAMBDA applied in
-    /// place has no name, so its function keeps a generated one.
+    /// The operator's name for each function that is the root's copy of an operator of an imported module.
+    /// The export writes a copy it does not call by name under this name, suffixed where the name is taken.
+    /// Instances of the module's own definitions with a callback, and LAMBDA functions, keep generated names:
+    /// higher-order operators are exported as written by the typed renderer's fold support.
     func specializedFunctionNames() -> [ResolvedFunctionID: String] {
         let translated = plusCalTranslationNames()
-        var parameterNames: [OperatorID: Set<String>] = [:]
-        for key in functionIDs.keys {
-            for (parameter, callback) in key.callbacks {
-                guard case .lambda(let lambda, _) = callback.operation, let name = operatorNames[parameter] else { continue }
-                parameterNames[lambda, default: []].insert(name)
-            }
-        }
         var names: [ResolvedFunctionID: String] = [:]
         for (key, id) in functionIDs {
-            let qualified: String
-            switch key.operation {
-            case .reference(let operation, _):
-                guard !key.callbacks.isEmpty || (authoredNames[operation] == nil && !localOperators.contains(operation)),
-                      let name = operatorNames[operation] else { continue }
-                qualified = name
-            case .lambda(let lambda, _):
-                guard let name = parameterNames[lambda]?.min() else { continue }
-                qualified = name
-            }
-            guard let name = qualified.split(separator: "!").last.map(String.init),
+            guard case .reference(let operation, _) = key.operation,
+                  authoredNames[operation] == nil, !localOperators.contains(operation),
+                  let qualified = operatorNames[operation],
+                  let name = qualified.split(separator: "!").last.map(String.init),
                   isTLADeclarationName(name), !name.hasPrefix("_"),
                   translated.map({ $0.allows(name) }) ?? true else { continue }
             names[id] = name

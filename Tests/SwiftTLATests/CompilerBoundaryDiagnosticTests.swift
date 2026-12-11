@@ -1099,8 +1099,8 @@ struct CompilerBoundaryDiagnosticTests {
         }
     }
 
-    @Test("An algorithm whose procedures are never called is rejected with the reason")
-    func uncalledProceduresAreRejectedWithTheReason() throws {
+    @Test("An algorithm whose procedures are never called compiles and exports without them")
+    func uncalledProceduresAreAcceptedAndNotExported() throws {
         let source = #"""
         import SwiftTLA
         import SwiftTLAMacros
@@ -1129,12 +1129,11 @@ struct CompilerBoundaryDiagnosticTests {
         try source.write(to: url, atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        do {
-            _ = try CompiledModel(contentsOf: url, declarationNamed: "UncalledProcedureMachine")
-            Issue.record("Expected the uncalled procedure to be rejected")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .unresolvedGeneratedValueShape)
-            #expect(diagnostic.actual == "the algorithm declares procedures but no step calls one")
-        }
+        // Like a definition nothing uses, a procedure no step calls is accepted and neither compiled nor exported.
+        let model = try CompiledModel(contentsOf: url, declarationNamed: "UncalledProcedureMachine")
+        #expect(model.specification.description.procedures.isEmpty)
+        let module = try model.render().tlaBundle.root.tla
+        #expect(!module.contains("enter") && !module.contains("stack"))
+        #expect(module.contains("start =="))
     }
 }

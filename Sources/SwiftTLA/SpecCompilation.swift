@@ -1331,10 +1331,12 @@ private extension TLASpec {
     }
 }
 
-public extension TLASpec {
+extension TLASpec {
     /// Validates and identifies this specification before it reaches a formal
     /// consumer. Structural module linking is added to this gate by the linker.
-    func compile() throws -> CompiledSpecification {
+    /// A specification built at run time is not an export input: a model reaches TLA+ through its Swift
+    /// source (`CompiledModel`), so this gate is for the package's own compiler and tests.
+    package func compile() throws -> CompiledSpecification {
         try validateSourceDeclarationNames()
         return try loweredSourceModel().compileLowered()
     }
@@ -1350,7 +1352,7 @@ public extension TLASpec {
         let moduleDeclarations = Set(closure.entries.flatMap { $0.module.renderedDeclarationNames() })
         for entry in closure.entries {
             let source = try entry.id == closure.root.id ? self : entry.module.loweredSourceModel()
-            let context = closure.planContext(for: entry)
+            let context = try closure.planContext(for: entry)
             let visible = source.importedOperatorNames(in: closure, exports: exportedOperators, instances: [])
             let compiled = try source.compileModule(in: context.closure,
                 incomingModuleParameters: context.incomingModuleParameters, importedOperatorNames: visible,
@@ -2452,7 +2454,9 @@ extension CompiledProgram {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
         }
         let defineSection = plusCalDefineSection(renderer.functionsReadingStateByName)
-        let prelude = try constants + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))
+        // An instance called by name is declared before the definitions that call it.
+        let instances = instancesCalledByName(exported).map { $0.declaration(moduleNames: declarations.moduleNames) }
+        let prelude = try constants + instances + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))
             + formalModuleReplacements.map(renderer.formalModuleReplacement) + renderer.assumptions(behavior)
         let define = try defineSection.filter {
             !exported.withoutDefinition.contains($0) && renderer.localDefinitions.captures[$0] == nil
@@ -2581,7 +2585,7 @@ extension CompiledProgram {
             for name in differing.keys { merged[name] = nil }
         }
         // Instances of one name whose texts differ keep the author's name with a numeric suffix, in resolution order;
-        // so does each specialised copy of a named operator that is not called by its own name.
+        // so does each copy of an imported operator that is not called by its own name.
         var separate = instances.filter { _, ids in ids.contains { result.names[$0] == nil } }
         for (id, name) in specializedFunctionNames where result.names[id] == nil {
             separate[name, default: []].append(id)
@@ -2619,13 +2623,20 @@ extension CompiledProgram {
     /// stays a definition of the root; the comparison is repeated without it until nothing changes, so that
     /// copies which call each other are replaced only together. Not replaced: copies with a capture or a
     /// callback, copies that take the state as parameters, operators of a configured module or of a module
-    /// with a CommunityModules name, instances with a substitution that calls a definition or binds a name,
-    /// and every copy in a model with a PlusCal algorithm (the PlusCal module declares no instances).
+    /// with a CommunityModules name, and instances with a substitution that calls a definition or binds a
+    /// name. In a model with a PlusCal algorithm both modules write the same calls; the PlusCal module writes
+    /// the INSTANCE lines in its prelude, before the algorithm declares the variables, so there an instance
+    /// whose substitution reads a state variable, or whose name the PlusCal translator declares, keeps copies.
     var importedFunctionsByName: ExportedFunctions {
-        guard authoredAlgorithm == nil, !importedFunctionDefinitions.isEmpty else { return .init() }
+        guard !importedFunctionDefinitions.isEmpty else { return .init() }
         let readingByName = functionsReadingStateByName
+        let translatorNames = plusCalTranslatorNames
         var candidates = importedFunctionDefinitions.filter { id, definition in
-            (definition.instance.map { importedInstances[$0] != nil } ?? true)
+            (definition.instance.map { instance in
+                guard let imported = importedInstances[instance] else { return false }
+                return authoredAlgorithm == nil
+                    || (!imported.readsState && !translatorNames.contains(imported.formalName))
+            } ?? true)
                 && (readingByName.contains(id) || !readsState(id))
         }
         while !candidates.isEmpty {
@@ -2642,6 +2653,15 @@ extension CompiledProgram {
             for id in differing.keys { candidates[id] = nil }
         }
         return .init()
+    }
+
+    /// The names that the PlusCal translator declares beside the model's definitions.
+    private var plusCalTranslatorNames: Set<String> {
+        guard let authoredAlgorithm else { return [] }
+        return Set(["pc", "stack", "self", "ProcSet", "Init", "Next", "Spec", "vars", "Termination",
+            "defaultInitValue", "Done", "Error", authoredAlgorithm.name]
+            + authoredAlgorithm.processes.map(\.name) + layout.controlLocations.map(\.formalName)
+            + layout.procedures.map(\.name) + layout.variables.map(\.formalName))
     }
 
     /// The named instances that the export calls by name, in declaration order.
@@ -2795,6 +2815,11 @@ extension CompiledProgram {
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
         renderer.localDefinitions = localDefinitionPlacement(exported)
+        // A generated refinement's mappings are written into this module after it is rendered
+        // (`renderGeneratedModelValue`), so a fold there calls this module's FoldRight.
+        if generatedRefinements.contains(where: { ($0.parameters + $0.state).contains { $0.value.expression.containsFold } }) {
+            renderer.declareFoldRight()
+        }
         if structuralPath.isEmpty && allowConfiguredIntegers && isEligibleForConfiguredInt64 {
             let occupied = reserved.union(binderNames.values).union(modelValues)
                 .union(layout.actions.map(\.renderedName)).union(moduleNames.values)
@@ -2897,10 +2922,7 @@ extension CompiledProgram {
             }
         }
         replacements = uniqueReplacements
-        let instanceLines = calledInstances.map { instance in
-            "\(instance.formalName) == INSTANCE \(moduleNames[instance.module] ?? instance.module)"
-                + (instance.substitutions.isEmpty ? "" : " WITH \(instance.substitutions)")
-        }
+        let instanceLines = calledInstances.map { $0.declaration(moduleNames: moduleNames) }
         var result = try metadata.assembleModule(behavior: behavior, renderer: renderer,
             definitions: [], definitionsBeforeInstances: instanceLines, definitionsAfterInstances: [], instances: instances,
             recursiveFunctions: renderer.resolvedFunctionDefinitions(), renderedRefinements: renderedRefinements,
@@ -3095,7 +3117,8 @@ private extension CompiledModuleMetadata {
         return RenderedModule(
             moduleName: name, moduleNames: renderer.moduleNames,
             renderedModuleSource: source, constantValues: constants,
-            localDefinitions: renderer.outlineDefinitions + (renderer.shapeOperators?.definitions ?? []),
+            localDefinitions: (renderer.foldRightDefinition().map { [$0] } ?? []) + renderer.outlineDefinitions
+                + (renderer.shapeOperators?.definitions ?? []),
             evaluationFailureDeclarations: directOutput.evaluationFailureDeclarations,
             initialEvaluationFailure: directOutput.initialFailureAggregate,
             initialEvaluationFailureRecord: directOutput.initialFailureRecord,
@@ -3193,6 +3216,10 @@ private extension CompiledModuleMetadata {
             }
             if let stringOrder = renderer.stringOrderDefinition() {
                 completed.insert(contentsOf: [stringOrder, ""], at: stringOrderOffset)
+            }
+            // Outlined definitions can contain a fold, so FoldRight comes first.
+            if let foldRight = renderer.foldRightDefinition() {
+                completed.insert(contentsOf: [foldRight, ""], at: stringOrderOffset)
             }
             return FormalStringEncoding.declare(in: completed.joined(separator: "\n") + "\n")
         }

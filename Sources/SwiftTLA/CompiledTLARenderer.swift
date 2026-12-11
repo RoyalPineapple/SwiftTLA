@@ -424,6 +424,7 @@ private enum FiniteCandidateMembers {
 private final class FiniteCandidateCache {
     var members: [CompiledExpression: FiniteCandidateMembers] = [:]
     var usesStringOrder = false
+    var usesFoldRight = false
 }
 
 /// Module-local operators over one operand. Keep the whole predicate, including field order,
@@ -1214,6 +1215,43 @@ struct CompiledTLARenderer {
         var name = "__SwiftTLAStringLE"
         while occupied.contains(where: { $0.hasPrefix(name) }) { name += "_" }
         return name
+    }
+
+    /// The names in the module's FoldRight definition, each one that the module does not declare.
+    private var foldRightNames: [String: String] {
+        let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
+            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
+            .union(layout.properties.map(\.formalName)).union(layout.actions.map(\.renderedName))
+            .union(moduleNames.values)
+        var names: [String: String] = [:]
+        for name in ["FoldRight", "op", "seq", "base", "iter", "s", "x", "m", "n"] {
+            var candidate = name
+            while occupied.contains(candidate) { candidate += "_" }
+            names[name] = candidate
+        }
+        return names
+    }
+
+    /// Makes the module define FoldRight for an expression that is rendered into it afterwards.
+    func declareFoldRight() { finiteCandidateCache.usesFoldRight = true }
+
+    /// CommunityModules' `FoldRight` (SequencesExt.tla), with its `MapThenFoldSet` and `Min` calls written out.
+    /// The module carries the text itself: TLC replaces operators of a module named SequencesExt or Folds by
+    /// Java code when the CommunityModules jar is on its class path (see `communityModuleNamesWithOverrides`).
+    /// The definition is local, so a module that extends or instantiates this one does not see the name.
+    func foldRightDefinition() -> String? {
+        guard finiteCandidateCache.usesFoldRight else { return nil }
+        let names = foldRightNames
+        let fold = names["FoldRight"]!, op = names["op"]!, seq = names["seq"]!, base = names["base"]!
+        let iter = names["iter"]!, s = names["s"]!, x = names["x"]!, m = names["m"]!, n = names["n"]!
+        return """
+        LOCAL \(fold)(\(op)(_, _), \(seq), \(base)) ==
+            LET RECURSIVE \(iter)(_)
+                \(iter)(\(s)) == IF \(s) = {} THEN \(base)
+                           ELSE LET \(x) == CHOOSE \(m) \\in \(s) : \\A \(n) \\in \(s) : \(m) <= \(n)
+                                IN \(op)(\(seq)[\(x)], \(iter)(\(s) \\ {\(x)}))
+            IN \(iter)(DOMAIN \(seq))
+        """
     }
 
     func stringOrderDefinition() -> String? {
@@ -2373,25 +2411,11 @@ struct CompiledTLARenderer {
                     guard binders.count == 2, expression.children.count == 3 else {
                         throw CompiledValueType.diagnostic("rendering.fold", "sequence fold requires two parameters, a body, a base, and a sequence")
                     }
-                    let sequence = localName("foldSequence")
-                    let base = localName("foldBase")
-                    let combine = localName("foldCombine")
-                    let fold = localName("foldSuffix")
-                    let index = localName("foldIndex")
-                    let setup = localName("foldSetup")
-                    let arguments = localName("foldArguments")
-                    let result = localName("foldResult")
-                    let next = localName("foldNext")
-                    let parameters = try binders.map(binderName).joined(separator: ", ")
-                    // Evaluate setup and each suffix before passing concrete values to the by-name operator.
-                    parts.append("(LET \(sequence) == ")
-                    schedule([.expression(expression.children[2]), .text(" \(base) == "), .expression(expression.children[1]),
-                        .text(" \(combine)(\(parameters)) == "), .expression(expression.children[0]),
-                        .text(" IN (CHOOSE \(result) \\in {(LET \(fold)[\(index) \\in 1..(Len(\(setup)[1]) + 1)] == "
-                            + "IF \(index) > Len(\(setup)[1]) THEN \(setup)[2] "
-                            + "ELSE (CHOOSE \(next) \\in {\(combine)(\(arguments)[1], \(arguments)[2]) : "
-                            + "\(arguments) \\in {<<\(setup)[1][\(index)], \(fold)[\(index) + 1]>>}} : TRUE) "
-                            + "IN \(fold)[1]) : \(setup) \\in {<<\(sequence), \(base)>>}} : TRUE))")])
+                    // The Swift fold combines the last element first: FoldRight(op, seq, base) = op(s1, op(s2, ... op(sn, base))).
+                    finiteCandidateCache.usesFoldRight = true
+                    parts.append("\(foldRightNames["FoldRight"]!)(LAMBDA \(try binders.map(binderName).joined(separator: ", ")) : ")
+                    let (body, base, sequence) = (expression.children[0], expression.children[1], expression.children[2])
+                    schedule([.expression(body), .text(", "), .expression(sequence), .text(", "), .expression(base), .text(")")])
                 case .choose(let binder) where expression.resultType == .int || expression.resultType == .bool
                     || expression.resultType == .array(.int) || expression.resultType == .array(.bool)
                     || expression.resultType == .string || choiceMembers(expression) != nil:
@@ -2898,5 +2922,17 @@ extension CompiledTLARenderer {
             pending += expression.children
         }
         return result
+    }
+}
+
+extension CompiledExpression {
+    /// Whether the expression holds a sequence fold, outside the bodies of the functions it calls.
+    var containsFold: Bool {
+        var pending = [self]
+        while let expression = pending.popLast() {
+            if case .foldFunction = expression.operation { return true }
+            pending += expression.children
+        }
+        return false
     }
 }

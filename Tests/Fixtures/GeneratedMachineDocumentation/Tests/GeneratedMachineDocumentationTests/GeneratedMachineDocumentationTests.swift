@@ -146,8 +146,6 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("clockSafety selects the clock’s single validTime declaration")
     func clockSafetySelection() throws {
-        let built = try ClockModel.spec.compile()
-        #expect(built.description.invariants == ["validTime"])
         #expect(ClockModel.Machine.Property.allCases == [.validTime])
         #expect(ClockModel.Machine.formalPropertyNames == [.validTime: "validTime"])
 

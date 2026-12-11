@@ -57,7 +57,7 @@ struct ResolvedFunctionRenderingTests {
             #expect(diagnostic.code == .unsupportedGeneratedValueShape)
             #expect(diagnostic.path == "export.UnsupportedClosure")
         }
-        var native = NativeSwiftEmitter(model: try MacroCompilation(typeName: "UnsupportedClosure", program: program))
+        var native = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "UnsupportedClosure")))
         let members = try native.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!members.contains("public static func render("))
         #expect(!members.contains("Resolve the complete module closure before typed export."))
@@ -89,7 +89,7 @@ struct ResolvedFunctionRenderingTests {
         #expect(module.renderedModuleSource.contains("advance == count' = Increment(count)"))
         #expect(module.renderedModuleSource.contains("Increment(\(parameter)) == (\(parameter) + 1)"))
         #expect(!module.renderedModuleSource.contains("__ResolvedCalls_resolvedFunction"))
-        var native = NativeSwiftEmitter(model: try MacroCompilation(typeName: "ResolvedCalls", program: program))
+        var native = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ResolvedCalls")))
         let members = try native.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!members.contains("public static func render("))
         #expect(!members.contains(".compile("))

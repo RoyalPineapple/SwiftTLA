@@ -15,7 +15,7 @@ struct CandidateTraversalTests {
             .init(typeName: "Member", cases: [(name: "one", value: .int(1)), (name: "two", value: .int(2))])
         ]))
         let program = try CompiledProgram(inputs: types.resolve(in: compilation))
-        let emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "CheckedCandidate", program: program))
+        let emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "CheckedCandidate")))
         let view = try emitter.checkedView("member", from: .int, to: .named("Member"))
         let conversions = try emitter.sharedHelperDeclarations().compactMap { $0.as(FunctionDeclSyntax.self) }
         let conversion = try #require(conversions.first { view.contains("CheckedCandidate." + $0.name.text + "(member)") })
