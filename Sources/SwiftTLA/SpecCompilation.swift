@@ -405,7 +405,7 @@ struct CompiledModuleImports: Sendable {
         }
         let selected = selectedNames(directImports)
         for module in modules where selected.contains(module.metadata.name) {
-            let rendered = try module.metadata.renderModule(module, moduleNames: moduleNames)
+            let rendered = try module.metadata.renderImportedModule(module, moduleNames: moduleNames)
             result.imports.append(.init(name: moduleNames[module.metadata.name] ?? module.metadata.name,
                 tla: rendered.renderedModuleSource))
         }
@@ -451,138 +451,6 @@ public struct CompiledSpecification: Sendable {
     fileprivate let module: CompiledModule
     fileprivate let imports: [CompiledModule]
     fileprivate let provenance: TLAModuleBundle.Provenance
-
-    private func resolvedScalarProgramForRendering(allowingProgramCounter: Bool) -> CompiledProgram? {
-        let control = layout.programCounterID()
-        guard imports.isEmpty, refinements.isEmpty,
-              layout.parameters.isEmpty, layout.checkingRegisters.isEmpty,
-              !layout.variables.isEmpty,
-              layout.variables.allSatisfy({ variable in
-                  if allowingProgramCounter, variable.id == control { return true }
-                  return switch variable.resolvedValueType {
-                  case .int?, .bool?: true
-                  case nil: variable.generatedSwiftType == "Int" || variable.generatedSwiftType == "Bool"
-                  default: false
-                  }
-              }) else { return nil }
-        // Nominal type information lives in the macro. This route needs only built-in scalars.
-        guard let inputs = try? CompiledTypeInputs(compilation: self,
-            types: CompiledTypeContext(enums: .init(), formalNames: [:]),
-            resolveSourceType: { name in
-                switch name {
-                case "Int": .int
-                case "Bool": .bool
-                default: throw CompiledValueType.diagnostic("rendering.int64", "expected a scalar type")
-                }
-            }),
-            let program = try? CompiledProgram(inputs: inputs),
-            program.configuredInt64Requirement != nil
-        else { return nil }
-        return program
-    }
-
-    /// Render verification artifacts from the existing program without compiling it again.
-    public func render() throws -> RenderedSpecification {
-        if authoredAlgorithm == nil,
-           let program = resolvedScalarProgramForRendering(allowingProgramCounter: false),
-           program.isEligibleForConfiguredInt64 {
-            return try render(using: program)
-        }
-        return try render(using: nil)
-    }
-
-    /// Render a standalone scalar specification in the runtime checking representation.
-    public func renderConfigured() throws -> RenderedSpecification {
-        guard let program = resolvedScalarProgramForRendering(allowingProgramCounter: true) else {
-            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .rendering,
-                path: "export.configured", expected: "a supported standalone scalar specification",
-                actual: "configured rendering needs types or constructs outside the standalone scalar route",
-                nextSafeAction: "Render through the generated model's typed export.")
-        }
-        return try render(using: program)
-    }
-
-    private func render(using scalarProgram: CompiledProgram?) throws -> RenderedSpecification {
-        guard module.generatedRefinements.isEmpty else {
-            throw CompilationDiagnostic(code: .unsupportedRefinementTarget, stage: .rendering,
-                path: "generatedRefinements", expected: "typed generated-model linking",
-                actual: "CompiledSpecification has no generated target type",
-                nextSafeAction: "Render through the generated model's typed export.")
-        }
-        let metadata = module.metadata
-        let moduleNames = moduleImports.names(for: imports.map { $0.metadata.name },
-            rootName: metadata.name, namespace: false, configured: false, reserving: [])
-        let rootModule: RenderedModule
-        if let program = scalarProgram {
-            rootModule = try program.renderModule()
-        } else {
-            rootModule = try metadata.renderModule(module, moduleNames: moduleNames)
-        }
-        guard rootModule.symbolicActions.isEmpty else {
-            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .rendering,
-                path: "export.\(metadata.name).actions",
-                expected: "configured action invocation metadata", actual: "symbolic action domains",
-                nextSafeAction: "Export through the generated model with its typed configuration.")
-        }
-        guard case .compiled(let identity, let ownership, let dependencies) = provenance else {
-            preconditionFailure("Compiler-owned modules require compiled provenance")
-        }
-        let renderedProvenance = TLAModuleBundle.Provenance.compiled(identity: identity,
-            ownership: ownership.map {
-                .init(moduleName: moduleNames[$0.moduleName] ?? $0.moduleName,
-                    owningRoot: moduleNames[$0.owningRoot] ?? $0.owningRoot, structuralPath: $0.structuralPath)
-            }, dependencies: dependencies.map {
-                .init(importingModule: moduleNames[$0.importingModule] ?? $0.importingModule,
-                    importedModule: moduleNames[$0.importedModule] ?? $0.importedModule, structuralPath: $0.structuralPath)
-            })
-        let renderedBundle = TLAModuleBundle(
-            root: .init(name: rootModule.moduleName, tla: rootModule.renderedModuleSource, cfg: try rootModule.configuration.render(usesSymmetryReduction: false)),
-            imports: try imports.map { imported in
-                let plan = try imported.metadata.renderModule(imported, moduleNames: moduleNames)
-                return .init(name: plan.moduleName, tla: plan.renderedModuleSource, cfg: nil)
-            },
-            provenance: renderedProvenance
-        )
-        try renderedBundle.validateDeclaredClosure()
-        let renderer = CompiledTLARenderer(moduleName: rootModule.moduleName,
-            reservedNames: metadata.modelValueNames.union(metadata.modelValueSymbols.values)
-                .union(metadata.constants.map(\.name)).union(metadata.formalParameters.map(\.name)),
-            layout: module.layout, bindings: module.bindings,
-            operators: module.semantics.operators, actions: module.semantics.behavior.actions, functions: [], moduleNames: moduleNames,
-            parameterDomains: module.semantics.behavior.parameterDomains, modelValueSymbols: metadata.modelValueSymbols)
-        let plusCalBundle = try module.authoredAlgorithm.map { authored in
-            // The authored PlusCal translator still uses mathematical integers.
-            let declarations = try scalarProgram == nil ? rootModule : metadata.renderModule(module, moduleNames: moduleNames)
-            let algorithm = try metadata.authoredPlusCalModule(
-                algorithm: authored.plan, declarationOrder: authored.declarations,
-                layout: module.layout, declarations: declarations,
-                parameterNames: try module.layout.parameters.map { try renderer.binderName($0.binder) }
-            )
-            let bundle = TLAModuleBundle(
-                root: .init(name: rootModule.moduleName,
-                    tla: try AlgorithmPlusCalRenderer(module: algorithm, formalRenderer: renderer).render(),
-                    cfg: try declarations.configuration.render(usesSymmetryReduction: false)),
-                imports: renderedBundle.imports, provenance: renderedProvenance
-            )
-            try bundle.validateDeclaredClosure()
-            return bundle
-        }
-        return try RenderedSpecification(
-            tlaBundle: renderedBundle,
-            configuration: rootModule.configuration, constantValues: metadata.constants, parameterNames: [],
-            initialEvaluationFailure: rootModule.initialEvaluationFailure,
-            initialEvaluationFailureRecord: rootModule.initialEvaluationFailureRecord,
-            actionFailureOperators: rootModule.actionFailureOperators, orderedActionFailures: rootModule.orderedActionFailures,
-            actions: rootModule.renderedActions, renderedPlusCalModuleBundle: plusCalBundle.map { .success($0) },
-            fairnessProfileOperators: Dictionary(uniqueKeysWithValues: module.semantics.behavior.fairnessProfiles.map {
-                ($0.name, $0.operatorName)
-            }),
-            temporalObligations: Dictionary(uniqueKeysWithValues: module.semantics.behavior.temporalProperties.compactMap { property in
-                guard property.bindings.isEmpty, let obligations = rootModule.temporalObligations[property.id] else { return nil }
-                return (property.name, obligations)
-            })
-        )
-    }
 }
 
 /// Verification output rendered once and reusable by exporters and TLC checks.
@@ -3068,21 +2936,23 @@ extension CompiledProgram {
 }
 
 private extension CompiledModuleMetadata {
-    func renderModule(_ module: CompiledModule, moduleNames: [String: String]) throws -> RenderedModule {
+    /// The text of an imported module. An imported module has no model of its own, so it is written from its
+    /// lowered semantics as the author wrote it; the root that imports it is written from its typed program.
+    func renderImportedModule(_ module: CompiledModule, moduleNames: [String: String]) throws -> RenderedModule {
         var metadata = self
         metadata.name = moduleNames[name] ?? name
         metadata.imports = imports.map { moduleNames[$0] ?? $0 }
-        return try metadata.renderModuleContents(module, moduleNames: moduleNames)
+        return try metadata.renderImportedModuleContents(module, moduleNames: moduleNames)
     }
 
-    func renderModuleContents(_ module: CompiledModule, moduleNames: [String: String]) throws -> RenderedModule {
+    private func renderImportedModuleContents(_ module: CompiledModule, moduleNames: [String: String]) throws -> RenderedModule {
         let layout = module.layout
         guard layout.parameters.isEmpty else {
             throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,
                 path: "export.\(name).parameters",
-                expected: "configuration-aware export from the resolved typed program",
-                actual: "the legacy renderer has no model parameter bindings",
-                nextSafeAction: "Use native execution until configuration-aware TLA+ export is implemented.")
+                expected: "an imported module without model parameters",
+                actual: "an imported module's text has no model parameter bindings",
+                nextSafeAction: "Declare the parameters on the model that imports the module.")
         }
         let bindings = module.bindings
         let semantics = module.semantics
