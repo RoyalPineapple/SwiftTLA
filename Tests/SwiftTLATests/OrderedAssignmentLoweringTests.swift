@@ -270,12 +270,32 @@ struct OrderedAssignmentLoweringTests {
         """
     }
 
+    /// Every model build used to run this witness inside the compiler. It now runs in tests, on the engine and
+    /// example models as well as the fixtures below.
+    @Test("The engine and example models' Int initializers and ordered steps agree with an independent reading",
+          arguments: [
+            ("Sources/SwiftTLAEngineModels/EffectDelivery.swift", "EffectDelivery"),
+            ("Sources/SwiftTLAEngineModels/ExplorationControl.swift", "ExplorationControl"),
+            ("Sources/SwiftTLAEngineModels/SimulationControl.swift", "SimulationControl"),
+            ("Examples/ApplePlatformExamples/Sources/SortAlgorithms/SortModels.swift", "BubbleSort"),
+            ("Examples/ApplePlatformExamples/Sources/SortAlgorithms/SortModels.swift", "InsertionSort"),
+            ("Examples/ApplePlatformExamples/Sources/SortAlgorithms/SortModels.swift", "SelectionSort"),
+            ("Examples/ApplePlatformExamples/Sources/SortAlgorithms/SortModels.swift", "MergeSort"),
+            ("Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift", "SortedMerge"),
+          ])
+    func productModelsAgreeWithWitness(_ path: String, _ name: String) throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+        try OrderedIntSourceWitness.verify(source: source, declarationNamed: name)
+    }
+
     @Test("Authored sequential Int syntax agrees with its parsed initial values and ordered steps")
     func authoredSequentialIntSyntaxRejectsDrift() throws {
         let source = sequentialSource
         let original = try orderedSource(source)
         try #require(original.parsed.diagnostics.isEmpty)
-        try OrderedIntSourceSyntaxCheck.verify(original.closure, parsed: original.parsed, enums: original.enums,
+        try OrderedIntSourceWitness.verify(original.closure, parsed: original.parsed, enums: original.enums,
             authoredState: original.state, header: original.header)
         _ = try original.parsed.compile()
         for secondName in ["second", "pc_1"] {
@@ -288,7 +308,7 @@ struct OrderedAssignmentLoweringTests {
                 let collision = try orderedSource(authored, fields: ["pc", secondName])
                 let parsedControl = collision.parsed
                 try #require(parsedControl.diagnostics.isEmpty)
-                try OrderedIntSourceSyntaxCheck.verify(collision.closure, parsed: parsedControl, enums: collision.enums,
+                try OrderedIntSourceWitness.verify(collision.closure, parsed: parsedControl, enums: collision.enums,
                     authoredState: collision.state, header: collision.header)
                 let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsedControl.compile()))
                 let userPC = try #require(program.layout.variables.first {
@@ -311,7 +331,7 @@ struct OrderedAssignmentLoweringTests {
             let cases = "case copy = \"\(label)\"; case finish"
             let labeled = try orderedSource(source, actionCases: cases)
             try #require(labeled.parsed.diagnostics.isEmpty)
-            try OrderedIntSourceSyntaxCheck.verify(labeled.closure, parsed: labeled.parsed, enums: labeled.enums,
+            try OrderedIntSourceWitness.verify(labeled.closure, parsed: labeled.parsed, enums: labeled.enums,
                 authoredState: labeled.state, header: labeled.header)
             let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: labeled.parsed.compile()))
             let output = try program.renderModule().renderedModuleSource
@@ -357,14 +377,14 @@ struct OrderedAssignmentLoweringTests {
             let authored = try orderedSource(spelling(source))
             try #require(authored.parsed.diagnostics.isEmpty)
             _ = try authored.parsed.compile()
-            try OrderedIntSourceSyntaxCheck.verify(authored.closure, parsed: authored.parsed, enums: authored.enums,
+            try OrderedIntSourceWitness.verify(authored.closure, parsed: authored.parsed, enums: authored.enums,
                 authoredState: authored.state, header: authored.header)
             for (index, changed) in changedSteps.enumerated() {
                 let candidate = try parseSpecTestClosure(spelling(changed))
                 try #require(!candidate.description.utf8.elementsEqual(authored.closure.description.utf8))
                 #expect(throws: CompilationDiagnostic.self,
                     "mutation \(index + 1), escaped identifier: \(escaped)") {
-                    try OrderedIntSourceSyntaxCheck.verify(candidate, parsed: authored.parsed, enums: authored.enums,
+                    try OrderedIntSourceWitness.verify(candidate, parsed: authored.parsed, enums: authored.enums,
                         authoredState: authored.state, header: authored.header)
                 }
             }
@@ -391,7 +411,7 @@ struct OrderedAssignmentLoweringTests {
         let input = try orderedSource(body, fields: fields)
         let parsed = try altered.map { try orderedSource($0, fields: fields).parsed } ?? input.parsed
         try #require(parsed.diagnostics.isEmpty)
-        try OrderedIntSourceSyntaxCheck.verify(input.closure, parsed: parsed, enums: input.enums,
+        try OrderedIntSourceWitness.verify(input.closure, parsed: parsed, enums: input.enums,
                                                authoredState: input.state, header: input.header)
         return try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsed.compile()))
     }

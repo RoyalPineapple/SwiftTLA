@@ -1,11 +1,17 @@
-import SwiftTLACompilerSupport
 import Foundation
+import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxBuilder
-import SwiftTLA
+import SwiftTLACompilerSupport
+@testable import SwiftTLA
+@testable import SwiftTLANativeCompiler
 
-package enum OrderedIntSourceSyntaxCheck {
-    private typealias Component = _OrderedIntSourceComponent
+/// An independent reading of straight-line Int algorithms and Int initializers in authored `#spec` syntax.
+///
+/// Tests compare the syntax parser's specification with this hand-written reading. It is a witness, not part of
+/// the compiler: no product build runs it.
+enum OrderedIntSourceWitness {
+    private typealias Component = OrderedIntSourceComponent
 
     // Compare the same algorithm body for a binding-inferred name and an inline literal name.
     private static func algorithm(in item: CodeBlockItemSyntax)
@@ -24,6 +30,24 @@ package enum OrderedIntSourceSyntaxCheck {
               call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Algorithm"
         else { return nil }
         return (name, call)
+    }
+
+    /// Compares the parser's reading of one model in a source file with this witness.
+    static func verify(source: String, declarationNamed name: String) throws {
+        let file = Parser.parse(source: source)
+        let declaration = file.statements.lazy.compactMap { item -> MemberBlockItemListSyntax? in
+            if let model = item.item.as(EnumDeclSyntax.self), model.name.text == name { return model.memberBlock.members }
+            if let model = item.item.as(StructDeclSyntax.self), model.name.text == name { return model.memberBlock.members }
+            return nil
+        }.first
+        guard let members = declaration,
+              let specification = try ModelSpecificationSyntax.find(in: members, defaultName: name) else {
+            throw SourceParseDiagnostic(message: "No #spec in \(name).", source: file)
+        }
+        let parsed = try CompiledModel(source: source, declarationNamed: name).parsedSpecification
+        let metadata = try SourceDeclarationTypes.metadata(in: members, actionNamespace: specification.header?.actions)
+        try verify(specification.closure, parsed: parsed, enums: metadata.enums, sourceTypes: metadata,
+            authoredState: specification.header?.state.flatMap { metadata.structs[$0] }, header: specification.header)
     }
 
     static func verify(_ syntax: ClosureExprSyntax, parsed: TLASpec, enums: [SourceEnum],
@@ -119,11 +143,6 @@ package enum OrderedIntSourceSyntaxCheck {
     private static func expressionInitializer(_ value: StateExpr) -> VariableInitialization {
         if case .value(let literal) = value { return .value(literal) }
         return .expression(value)
-    }
-
-    package static func authoredIntegerInitializer(_ expression: ExprSyntax, state: String,
-                                                   fields: Set<String>) -> VariableInitialization? {
-        readInitializer(.value(expression), state: state, isAvailable: fields.contains)
     }
 
     private static func readInitializer(_ input: InitialInput, state: String?,
@@ -414,5 +433,37 @@ package enum OrderedIntSourceSyntaxCheck {
         case .value(.int), .variable: return true
         default: return false
         }
+    }
+}
+
+/// What the witness reads from authored syntax for a straight-line Int algorithm.
+enum OrderedIntSourceComponent {
+    case variable(root: String, initialization: VariableInitialization)
+    case step(label: String, assignments: [(root: String, value: StateExpr)])
+}
+
+extension AlgorithmModel {
+    func matchesOrderedIntSource(_ expected: [OrderedIntSourceComponent]) -> Bool {
+        guard components.count == expected.count else { return false }
+        for (source, actual) in zip(expected, components) {
+            switch (source, actual) {
+            case (.variable(let root, let initialization), .shared(let state)):
+                guard state.root == root, state.initialization == initialization else { return false }
+                if case .value = initialization {
+                    guard state.swiftTypeName == "Int" else { return false }
+                } else {
+                    guard state.swiftTypeName == nil || state.swiftTypeName == "Int" else { return false }
+                }
+            case (.step(let label, let assignments), .step(let step)):
+                guard step.label.name == label, step.loopCondition == nil,
+                      step.statements.count == assignments.count else { return false }
+                for (source, actual) in zip(assignments, step.statements) {
+                    guard case .set(.root(let root), let value) = actual,
+                          root == source.root, value == source.value else { return false }
+                }
+            default: return false
+            }
+        }
+        return true
     }
 }
