@@ -468,4 +468,45 @@ struct SendAgreesWithSuccessorsTests {
             run: { try $0.runToCompletion(maximumSteps: $1) })
         for start in try SequentialBlockedStep.Machine.initialMachines() { try blocked.check(start) }
     }
+
+    /// The engine's machines the product runs, on every graph their model tests enumerate: each graph of up
+    /// to three states with every set of initial states and every goal, and every graph of up to three
+    /// nodes with every set of seeds (closure) or with its dependencies (order).
+    @Test("the engine's run to completion takes the steps the successor list gives, on every small graph",
+          arguments: 0...3)
+    func engineRunsAgreeWithSuccessors(count: Int) throws {
+        let search = Running<ShortestTraceSearch.Machine>(isTerminating: { $0 == .Terminating },
+            run: { try $0.runToCompletion(maximumSteps: $1) })
+        let closure = Running<ReachableClosure.Machine>(isTerminating: { $0 == .Terminating },
+            run: { try $0.runToCompletion(maximumSteps: $1) })
+        let order = Running<DependencyOrder.Machine>(isTerminating: { $0 == .Terminating },
+            run: { try $0.runToCompletion(maximumSteps: $1) })
+        var runs = 0
+        for graph in NumberedDependencies.all(count: count) {
+            let offsets = graph.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) }
+            let targets = Array(graph.joined())
+            for chosen in 0..<(1 << count) {
+                let subset = (0..<count).filter { chosen & (1 << $0) != 0 }.map { $0 + 1 }
+                for goal in 0...count {
+                    let configuration = ShortestTraceSearch.Configuration(stateCount: count, offsets: offsets,
+                        targets: targets, initial: subset, goal: goal)
+                    for start in try ShortestTraceSearch.Machine.initialMachines(configuration: configuration) {
+                        #expect(try search.check(start) == .finished, "\(graph), initial \(subset), goal \(goal)")
+                        runs += 1
+                    }
+                }
+                for start in try ReachableClosure.Machine.initialMachines(
+                    configuration: .init(successors: graph, seeds: subset)) {
+                    #expect(try closure.check(start) == .finished, "\(graph), seeds \(subset)")
+                    runs += 1
+                }
+            }
+            for start in try DependencyOrder.Machine.initialMachines(configuration: .init(dependencies: graph)) {
+                #expect(try order.check(start) == .finished, "\(graph)")
+                runs += 1
+            }
+        }
+        let graphs = 1 << (count * count)
+        #expect(runs == graphs * (1 << count) * (count + 2) + graphs)
+    }
 }
