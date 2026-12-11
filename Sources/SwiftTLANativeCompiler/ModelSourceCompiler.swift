@@ -66,9 +66,9 @@ package enum TLASpecVerifier {
         let members: MemberBlockItemListSyntax
         let source: ModelSpecificationSyntax.Specification
         let sourceMetadata: SourceTypeMetadata
-        let parser: ParserSession
-        let specification: TLASpec
-        let branchLocations: [Int: String]
+        let parsed: SpecParser.ParsedSource
+        var specification: TLASpec { parsed.specification }
+        var sourceTypeResolver: SourceTypeResolver { SourceTypeResolver(metadata: sourceMetadata) }
     }
 
     static func parsedModel(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:], armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> ParsedModel {
@@ -85,8 +85,10 @@ package enum TLASpecVerifier {
         }
 
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: memberList, actionNamespace: source.header?.actions)
-        let parser = ParserSession(sourceTypes: sourceMetadata, importedModules: modules)
-        parser.sourceModelTypeName = typeName
+        var input = SpecParser.ParseInput(name: source.name, closure: source.closure)
+        input.modelTypeName = typeName
+        input.sourceTypes = sourceMetadata
+        input.importedModules = modules
         if let header = source.header {
             if let action = header.actions, !memberList.contains(where: { $0.decl.as(EnumDeclSyntax.self)?.name.text == action }) {
                 throw SourceParseDiagnostic(message: "#spec actions must name a nested Swift enum.", source: source.closure)
@@ -95,43 +97,26 @@ package enum TLASpecVerifier {
                 guard let state = sourceMetadata.structs[stateName] else {
                     throw SourceParseDiagnostic(message: "#spec state must name a nested Swift struct.", source: source.closure)
                 }
-                try parser.bindAuthoredState(header, state: state, closure: source.closure)
+                input.authoredState = (header, state)
             } else {
                 let names = ModelSpecificationSyntax.parameterNames(in: source.closure)
                 guard names.count == 1 else {
                     throw SourceParseDiagnostic(message: "Name the configuration argument.", source: source.closure)
                 }
-                parser.configurationReceiver = names[0]
+                input.configurationReceiver = names[0]
             }
             if let name = header.configuration {
                 guard let configuration = sourceMetadata.structs[name] else {
                     throw SourceParseDiagnostic(message: "Declare the registered Configuration as a nested struct.", source: source.closure)
                 }
-                parser.configurationFields = try AuthoredStateField.read(configuration, configuration: true)
-                guard !parser.configurationFields.isEmpty else {
-                    throw SourceParseDiagnostic(message: "Omit Configuration for a parameterless model.", source: configuration)
-                }
+                input.configuration = configuration
             }
         }
-        var branchLocations: [Int: String] = [:]
-        if let armLocation {
-            // An arm's key is its ordinal among the model's arms in the order the parser meets them,
-            // which depends on the model's structure only. Its location stays a source location.
-            var armKeys: [[Int]: Int] = [:]
-            parser.locateArm = { arm in
-                guard let location = armLocation(arm) else { return nil }
-                let path = structuralPath(of: arm)
-                let key = armKeys[path] ?? armKeys.count
-                armKeys[path] = key
-                branchLocations[key] = location
-                return key
-            }
-        }
-        parser.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last
-        var parsed = parser.parseSpecClosure(named: source.name, source.closure)
-        parsed.observesTransitionEffects = source.effects != nil
+        input.armLocation = armLocation
+        input.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last
+        input.observesTransitionEffects = source.effects != nil
         return ParsedModel(typeName: typeName, members: memberList, source: source, sourceMetadata: sourceMetadata,
-            parser: parser, specification: parsed, branchLocations: branchLocations)
+            parsed: try SpecParser.parse(input))
     }
 
     private static func verifiedModel<Evidence>(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
@@ -150,8 +135,8 @@ package enum TLASpecVerifier {
         }
         let read = try parsedModel(declaration, modules: modules, armLocation: armLocation)
         let typeName = read.typeName, memberList = read.members, source = read.source
-        let sourceMetadata = read.sourceMetadata, parser = read.parser, parsed = read.specification
-        let branchLocations = read.branchLocations
+        let sourceMetadata = read.sourceMetadata, facts = read.parsed, parsed = read.specification
+        let resolver = read.sourceTypeResolver
         let enumInfos = sourceMetadata.enums
         let recordIdentities = sourceMetadata.structs.values
             .filter { SourceDeclarationTypes.inheritedTypeNames(in: $0.inheritanceClause).contains("FormalCollectionElement") }
@@ -163,12 +148,12 @@ package enum TLASpecVerifier {
             if parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
                 throw ModelMacroError.emptyState
             }
-            let program = try CompiledProgram(inputs: parser.sourceTypeResolver.resolve(in: compilation))
+            let program = try CompiledProgram(inputs: resolver.resolve(in: compilation))
             if let header = source.header, header.state == nil,
                !program.layout.variables.isEmpty || !program.behavior.actions.isEmpty {
                 throw SourceParseDiagnostic(message: "Register State for a specification with machine behavior.", source: source.closure)
             }
-            var actionNames = parser.authoredActionNames
+            var actionNames = facts.authoredActionNames
             if let action = source.header?.actions,
                let labels = enumInfos.first(where: { $0.typeName == action || $0.typeName == action + ".Label" }) {
                 // Implicit control steps have no Do site from which to recover their Swift spelling.
@@ -193,9 +178,9 @@ package enum TLASpecVerifier {
                 }
             }
             let authoredRecordStorage = NativeTypeDeclarations.recordsUsingFormalStorage(
-                in: sourceMetadata, resolver: parser.sourceTypeResolver, authoredStateTypes: parser.authoredStateFields.map(\.type))
-            let projectedConfigurationFields = Set(parser.configurationFields.compactMap { field -> String? in
-                guard let syntax = field.annotatedType, let type = parser.configurationParameters[field.name]?.type,
+                in: sourceMetadata, resolver: resolver, authoredStateTypes: facts.authoredStateFields.map(\.type))
+            let projectedConfigurationFields = Set(facts.configurationFields.compactMap { field -> String? in
+                guard let syntax = field.annotatedType, let type = facts.configurationParameters[field.name]?.type,
                       NativeTypeDeclarations.configurationNeedsProjection(type, written: syntax, aliases: sourceMetadata.aliases)
                 else { return nil }
                 return field.name
@@ -203,15 +188,15 @@ package enum TLASpecVerifier {
             let model = try MacroCompilation(
                 typeName: typeName, namespace: declaration.is(EnumDeclSyntax.self), program: program, hasPublicActionDeclarations: !parsed.publicActionDeclarations.isEmpty,
                 authoredActionNames: actionNames, payloadLabels: payloadLabels,
-                constrainedConfigurationFields: Set(parser.configurationFields.filter(\.hasExplicitDomain).map(\.name)),
+                constrainedConfigurationFields: Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name)),
                 projectedConfigurationFields: projectedConfigurationFields,
                 sourceSetIdentities: Set(enumInfos.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities),
                 authoredStorageRecords: authoredRecordStorage.records,
                 authoredSwiftStringFields: authoredRecordStorage.swiftStringFields,
                 authoredSwiftSetFields: authoredRecordStorage.swiftSetFields,
                 isParameterlessRefinementTarget: isParameterlessRefinementTarget(declaration),
-                branchLocations: branchLocations,
-                effectsType: source.effects, authoredHeader: source.header, preferredStart: parser.preferredStart,
+                branchLocations: facts.branchLocations,
+                effectsType: source.effects, authoredHeader: source.header, preferredStart: facts.preferredStart,
                 publicActionArguments: Dictionary(parsed.publicActionDeclarations.compactMap { declaration in
                     (declaration.declaration as? ParsedPublicAction).map { ($0.reference.name, $0.arguments) }
                 }, uniquingKeysWith: { first, _ in first })
@@ -219,13 +204,7 @@ package enum TLASpecVerifier {
             return (model, evidence)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
-            located.sourceOffset = located.sourceOffset
-                ?? parser.stateDeclarationOffset(for: located.path)
-                ?? parser.actionDeclarationOffset(for: located.path)
-                ?? parser.processDomainOffset(for: located.path)
-                ?? parser.propertyDeclarationOffset(for: located.path)
-                ?? parser.formalDependencyOffset(for: located.path)
-                ?? parser.symmetryDeclarationOffset(for: located.path)
+            located.sourceOffset = located.sourceOffset ?? facts.declarationLocations.offset(for: located.path)
             throw located
         }
     }

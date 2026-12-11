@@ -33,18 +33,19 @@ import SwiftTLAMacros
         enums: [SourceEnum] = [],
         sourceTypes: SourceTypeMetadata = .init()
     ) -> TLASpec {
-        let parser = ParserSession(sourceTypes: .init(
+        let metadata = SourceTypeMetadata(
             aliases: sourceTypes.aliases, structs: sourceTypes.structs,
             enums: [controlLabels] + enums + sourceTypes.enums
-        ))
+        )
         do {
+            var authoredState = ParserSession.AuthoredStateBinding()
             if let expansion = closure.parent?.as(MacroExpansionExprSyntax.self),
                let file = closure.root.as(SourceFileSyntax.self),
                let state = file.statements.first?.item.as(StructDeclSyntax.self),
                let header = try SpecTypeHeader.read(expansion.arguments) {
-                try parser.bindAuthoredState(header, state: state, closure: closure)
+                authoredState = try ParserSession(sourceTypes: metadata).authoredStateBinding(header, state: state, closure: closure)
             }
-            return parser.parseSpecClosure(named: name, closure)
+            return ParserSession(sourceTypes: metadata, authoredState: authoredState).parseSpecClosure(named: name, closure)
         } catch {
             var spec = TLASpec(name: name, variables: [], actions: [], invariants: [])
             spec.diagnostics.append(.init(message: String(describing: error), source: closure))
