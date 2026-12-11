@@ -41,6 +41,17 @@ public func _refinementInteger<Target: RawRepresentable>(_ value: Int) throws ->
     try _NativeMachineOperations.refinementRawValue(value)
 }
 
+/// A concrete enum case mapped into the abstract model: the same value when the field has the same type, or the
+/// abstract case with the same raw value. A case the abstract enum lacks throws at that value.
+@inlinable
+public func _refinementCase<Value>(_ value: Value) throws -> Value { value }
+
+@inlinable
+public func _refinementCase<Source: RawRepresentable, Target: RawRepresentable>(_ value: Source) throws -> Target
+where Source.RawValue == Target.RawValue {
+    try _NativeMachineOperations.refinementRawValue(value.rawValue)
+}
+
 /// A failed value operation while executing a generated Swift machine.
 public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStringConvertible {
     public enum IntegerOperation: String, Equatable, Sendable {

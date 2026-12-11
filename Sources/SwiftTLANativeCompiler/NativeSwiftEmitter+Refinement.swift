@@ -161,20 +161,8 @@ extension NativeSwiftEmitter {
             return ("SwiftTLA._refinementInteger(\(value))", true)
         case .string:
             return ("SwiftTLA._refinementString(\(value))", true)
-        case .named(let name):
-            guard let cases = program.enums.cases[name] else { throw unsupported("refinement mapping of \(name)") }
-            // An optional's `none` has no case in an abstract enum without one: the mapping fails at that value.
-            let optional = name.hasSuffix("?")
-            let arms = cases.map { entry -> String in
-                let member = enumMember(entry.name, of: name)
-                if optional && entry.name == "$nil" {
-                    return "case .\(member): throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: \(String(reflecting: name)))"
-                }
-                return "case .\(member): .\(optional ? "`\(entry.name)`" : member)"
-            }
-            // A throwing arm makes the mapping throw; the switch itself calls nothing, so it takes no `try`.
-            let body = try mapping("switch _refinementValue { \(arms.joined(separator: " ")) }", throws: false)
-            return (body.code, optional)
+        case .named:
+            return ("SwiftTLA._refinementCase(\(value))", true)
         case .modelValue:
             return ("SwiftTLA._NativeMachineOperations.refinementRawValue(\(value).rawValue)", true)
         case .nominalRecord(_, let fields), .record(let fields):
