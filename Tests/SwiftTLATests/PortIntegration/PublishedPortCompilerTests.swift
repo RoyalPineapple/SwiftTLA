@@ -5,6 +5,7 @@ import SwiftSyntax
 import SwiftTLACompilerSupport
 import Testing
 import PortRegistry
+import UpstreamFormalModules
 import UpstreamPorts
 @testable import SwiftTLA
 @testable import SwiftTLANativeCompiler
