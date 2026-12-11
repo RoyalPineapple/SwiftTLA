@@ -240,11 +240,17 @@ enum ValueNumbering {
                                         state.cursors[state.cursors.count] += 1
                                         Goto(Action.descend)
                                     } else: {
-                                        state.cursors[state.cursors.count] += 1
-                                        state.visited[config.targets[state.cursors[state.cursors.count]]].set(true)
-                                        state.frames.append(config.targets[state.cursors[state.cursors.count]])
-                                        state.cursors.append(config.offsets[config.targets[state.cursors[state.cursors.count]]])
-                                        Goto(Action.descend)
+                                        // A step assigns each variable once, as a PlusCal label does: the cursor advances
+                                        // and the child's frame is pushed in one assignment.
+                                        let _swiftTLASaved_child = config.targets[state.cursors[state.cursors.count] + 1]
+                                        Let(_swiftTLASaved_child, file: "SwiftTLA/ValueNumbering.swift", line: 134, column: 25) { child  in
+
+                                                                    state.visited[child].set(true)
+                                                                    state.frames.append(child)
+                                                                    state.cursors.set(state.cursors.prefix(length: state.cursors.count - 1)
+                                                                        .appending(state.cursors[state.cursors.count] + 1).appending(config.offsets[child]))
+                                                                    Goto(Action.descend)
+                                        }
                                     }
                                 }
                                 Do(Action.number) {
@@ -392,7 +398,7 @@ enum ValueNumbering {
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
         fileprivate static var _configurationIdentity: String {
-            "3e1f09af3a669a4162fe46bbc8b2003a9e8a6ac555bf1fa4a6967072244dd63a"
+            "5fb72a59a788a282df08f05b5839b1aeee68e4be726021bb7c6fb3254aa965d8"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -446,7 +452,7 @@ enum ValueNumbering {
             }
             public typealias Property = ValueNumbering.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "3e1f09af3a669a4162fe46bbc8b2003a9e8a6ac555bf1fa4a6967072244dd63a"
+                "5fb72a59a788a282df08f05b5839b1aeee68e4be726021bb7c6fb3254aa965d8"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1384,10 +1390,9 @@ enum ValueNumbering {
                             updates._value_pc_12 = _ControlLocation.location2
                         }
                     } else {
-                        let ___atomic_11_18 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            let _sequenceValue = state.state.cursors
-                            let _firstOperand = (state.state.cursors.count)
-                            let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let ___atomic_11_18 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _sequenceValue = configuration.`targets`
+                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                             let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                             let _sequenceValue = state.state.cursors
                             let _sequenceIndex = (state.state.cursors.count)
@@ -1397,48 +1402,46 @@ enum ValueNumbering {
                                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                             return _arithmetic2
                                     }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
+                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                             }())
                         let ___atomic_12_19 = (try { () throws -> [SwiftTLA.TLAValue.BooleanLiteralType] in
                             let _sequenceValue = state.state.visited
-                            let _firstOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = configuration.`targets`
-                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = ___atomic_11_18
-                            let _sequenceIndex = (___atomic_11_18.count)
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }())
+                            let _firstOperand = ___atomic_11_18
                             let _secondOperand = true
                             return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
                             }())
                         let ___atomic_13_20 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                             let _sequenceValue: [SwiftTLA.TLAValue.IntegerLiteralType] = state.state.frames
-                            let _appendedValue: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = configuration.`targets`
-                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = ___atomic_11_18
-                            let _sequenceIndex = (___atomic_11_18.count)
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }())
+                            let _appendedValue: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_11_18
                             return SwiftTLA._NativeMachineOperations.sequenceAppend(_sequenceValue, _appendedValue)
                             }())
                         let ___atomic_14_21 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            let _sequenceValue: [SwiftTLA.TLAValue.IntegerLiteralType] = ___atomic_11_18
+                            let _sequenceValue: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
+                            let _sequenceValue: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
+                            let _sequenceValue = state.state.cursors
+                            let _prefixLength = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (state.state.cursors.count)
+                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
+                            return _arithmetic2
+                                                    }())
+                            return try SwiftTLA._NativeMachineOperations.sequencePrefix(_sequenceValue, length: _prefixLength)
+                                            }())
                             let _appendedValue: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = configuration.`offsets`
-                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = configuration.`targets`
-                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = ___atomic_11_18
-                            let _sequenceIndex = (___atomic_11_18.count)
+                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _sequenceValue = state.state.cursors
+                            let _sequenceIndex = (state.state.cursors.count)
                             return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                                     }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                            return _arithmetic2
                                             }())
+                            return SwiftTLA._NativeMachineOperations.sequenceAppend(_sequenceValue, _appendedValue)
+                                    }())
+                            let _appendedValue: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _sequenceValue = configuration.`offsets`
+                            let _sequenceIndex = ___atomic_11_18
                             return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                     }())
                             return SwiftTLA._NativeMachineOperations.sequenceAppend(_sequenceValue, _appendedValue)
@@ -1637,10 +1640,9 @@ enum ValueNumbering {
                             updates._value_pc_12 = _ControlLocation.location2
                         }
                     } else {
-                        let ___atomic_11_18 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            let _sequenceValue = state.state.cursors
-                            let _firstOperand = (state.state.cursors.count)
-                            let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        let ___atomic_11_18 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _sequenceValue = configuration.`targets`
+                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                             let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                             let _sequenceValue = state.state.cursors
                             let _sequenceIndex = (state.state.cursors.count)
@@ -1650,48 +1652,46 @@ enum ValueNumbering {
                                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                             return _arithmetic2
                                     }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
+                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                             }())
                         let ___atomic_12_19 = (try { () throws -> [SwiftTLA.TLAValue.BooleanLiteralType] in
                             let _sequenceValue = state.state.visited
-                            let _firstOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = configuration.`targets`
-                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = ___atomic_11_18
-                            let _sequenceIndex = (___atomic_11_18.count)
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }())
+                            let _firstOperand = ___atomic_11_18
                             let _secondOperand = true
                             return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
                             }())
                         let ___atomic_13_20 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                             let _sequenceValue: [SwiftTLA.TLAValue.IntegerLiteralType] = state.state.frames
-                            let _appendedValue: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = configuration.`targets`
-                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = ___atomic_11_18
-                            let _sequenceIndex = (___atomic_11_18.count)
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                    }())
+                            let _appendedValue: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_11_18
                             return SwiftTLA._NativeMachineOperations.sequenceAppend(_sequenceValue, _appendedValue)
                             }())
                         let ___atomic_14_21 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            let _sequenceValue: [SwiftTLA.TLAValue.IntegerLiteralType] = ___atomic_11_18
+                            let _sequenceValue: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
+                            let _sequenceValue: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
+                            let _sequenceValue = state.state.cursors
+                            let _prefixLength = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (state.state.cursors.count)
+                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
+                            return _arithmetic2
+                                                    }())
+                            return try SwiftTLA._NativeMachineOperations.sequencePrefix(_sequenceValue, length: _prefixLength)
+                                            }())
                             let _appendedValue: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = configuration.`offsets`
-                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = configuration.`targets`
-                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = ___atomic_11_18
-                            let _sequenceIndex = (___atomic_11_18.count)
+                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _sequenceValue = state.state.cursors
+                            let _sequenceIndex = (state.state.cursors.count)
                             return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                                     }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                            return _arithmetic2
                                             }())
+                            return SwiftTLA._NativeMachineOperations.sequenceAppend(_sequenceValue, _appendedValue)
+                                    }())
+                            let _appendedValue: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _sequenceValue = configuration.`offsets`
+                            let _sequenceIndex = ___atomic_11_18
                             return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                     }())
                             return SwiftTLA._NativeMachineOperations.sequenceAppend(_sequenceValue, _appendedValue)
@@ -3390,10 +3390,9 @@ enum ValueNumbering {
                                         _next12 = _ControlLocation.location2
                                     }
                                 } else {
-                                    let ___atomic_11_18 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                                        let _sequenceValue = _value_cursors_3
-                                        let _firstOperand = (_value_cursors_3.count)
-                                        let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                    let ___atomic_11_18 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                        let _sequenceValue = configuration.`targets`
+                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                         let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                         let _sequenceValue = _value_cursors_3
                                         let _sequenceIndex = (_value_cursors_3.count)
@@ -3403,48 +3402,46 @@ enum ValueNumbering {
                                                     let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                                         return _arithmetic2
                                                 }())
-                                        return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
+                                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                         }())
                                     let ___atomic_12_19 = (try { () throws -> [SwiftTLA.TLAValue.BooleanLiteralType] in
                                         let _sequenceValue = _value_visited_0
-                                        let _firstOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                        let _sequenceValue = configuration.`targets`
-                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                        let _sequenceValue = ___atomic_11_18
-                                        let _sequenceIndex = (___atomic_11_18.count)
-                                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                        }())
-                                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }())
+                                        let _firstOperand = ___atomic_11_18
                                         let _secondOperand = true
                                         return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
                                         }())
                                     let ___atomic_13_20 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                                         let _sequenceValue: [SwiftTLA.TLAValue.IntegerLiteralType] = _value_frames_2
-                                        let _appendedValue: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                        let _sequenceValue = configuration.`targets`
-                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                        let _sequenceValue = ___atomic_11_18
-                                        let _sequenceIndex = (___atomic_11_18.count)
-                                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                        }())
-                                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }())
+                                        let _appendedValue: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_11_18
                                         return SwiftTLA._NativeMachineOperations.sequenceAppend(_sequenceValue, _appendedValue)
                                         }())
                                     let ___atomic_14_21 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                                        let _sequenceValue: [SwiftTLA.TLAValue.IntegerLiteralType] = ___atomic_11_18
+                                        let _sequenceValue: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
+                                        let _sequenceValue: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
+                                        let _sequenceValue = _value_cursors_3
+                                        let _prefixLength = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (_value_cursors_3.count)
+                                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
+                                        return _arithmetic2
+                                                                }())
+                                        return try SwiftTLA._NativeMachineOperations.sequencePrefix(_sequenceValue, length: _prefixLength)
+                                                        }())
                                         let _appendedValue: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                        let _sequenceValue = configuration.`offsets`
-                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                        let _sequenceValue = configuration.`targets`
-                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                        let _sequenceValue = ___atomic_11_18
-                                        let _sequenceIndex = (___atomic_11_18.count)
+                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                        let _sequenceValue = _value_cursors_3
+                                        let _sequenceIndex = (_value_cursors_3.count)
                                         return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                                                 }())
-                                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                                        return _arithmetic2
                                                         }())
+                                        return SwiftTLA._NativeMachineOperations.sequenceAppend(_sequenceValue, _appendedValue)
+                                                }())
+                                        let _appendedValue: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                        let _sequenceValue = configuration.`offsets`
+                                        let _sequenceIndex = ___atomic_11_18
                                         return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                                 }())
                                         return SwiftTLA._NativeMachineOperations.sequenceAppend(_sequenceValue, _appendedValue)
