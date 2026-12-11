@@ -2489,6 +2489,7 @@ extension CompiledProgram {
         renderer.functionNames = exported.names
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
+        renderer.operatorParameters = operatorParameters
         renderer.localDefinitions = localDefinitionPlacement(exported)
         let constants = metadata.constants.sorted { $0.name < $1.name }.map {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
@@ -2546,6 +2547,7 @@ extension CompiledProgram {
         renderer.functionNames = exported.names
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
+        renderer.operatorParameters = operatorParameters
         return renderer
     }
 
@@ -2596,6 +2598,17 @@ extension CompiledProgram {
     /// those modules. Functions that share a name and differ in text keep a generated name each.
     var exportedFunctions: ExportedFunctions {
         var result = importedFunctionsByName
+        if let plan = operatorParameters {
+            // An enclosed local is written in its owner's LET, under its local name where no top-level name has it.
+            let others = { (names: [ResolvedFunctionID: String]) in names.filter { plan.owners[$0.key] == nil }.values }
+            let taken = occupiedNames.union(others(authoredFunctionNames)).union(others(localFunctionNames))
+                .union(others(specializedFunctionNames))
+            for (id, name) in plan.localNames {
+                var candidate = name
+                while taken.contains(candidate) { candidate += "_" }
+                result.names[id] = candidate
+            }
+        }
         var instances: [String: [ResolvedFunctionID]] = [:]
         for (id, name) in authoredFunctionNames { instances[name, default: []].append(id) }
         if !localFunctionNames.isEmpty {
@@ -2624,10 +2637,30 @@ extension CompiledProgram {
             }
             for name in differing.keys { merged[name] = nil }
         }
+        // Copies of one imported operator with operator parameters differ only in their callbacks, which the export
+        // writes at each call; copies with the same text are one definition.
+        var aliases: [ResolvedFunctionID: ResolvedFunctionID] = [:]
+        if let plan = operatorParameters {
+            let copies = Dictionary(grouping: specializedFunctionNames.filter {
+                plan.signatures[$0.key] != nil && result.names[$0.key] == nil
+            }, by: \.value).mapValues { $0.map(\.key).sorted { $0.ordinal < $1.ordinal } }.filter { $0.value.count > 1 }
+            if !copies.isEmpty {
+                var candidate = result
+                for (name, ids) in copies { for id in ids { candidate.names[id] = name } }
+                let renderer = expressionRenderer(candidate)
+                for ids in copies.values {
+                    guard let texts = try? ids.map(renderer.resolvedFunctionDefinition), Set(texts).count == 1 else { continue }
+                    for id in ids.dropFirst() {
+                        aliases[id] = ids[0]
+                        result.withoutDefinition.insert(id)
+                    }
+                }
+            }
+        }
         // Instances of one name whose texts differ keep the author's name with a numeric suffix, in resolution order;
         // so does each copy of an imported operator that is not called by its own name.
         var separate = instances.filter { _, ids in ids.contains { result.names[$0] == nil } }
-        for (id, name) in specializedFunctionNames where result.names[id] == nil {
+        for (id, name) in specializedFunctionNames where result.names[id] == nil && aliases[id] == nil {
             separate[name, default: []].append(id)
         }
         if !separate.isEmpty {
@@ -2650,6 +2683,7 @@ extension CompiledProgram {
                 }
             }
         }
+        for (copy, first) in aliases { result.names[copy] = result.names[first] }
         return result
     }
 
@@ -2854,6 +2888,7 @@ extension CompiledProgram {
         renderer.functionNames = exported.names
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
+        renderer.operatorParameters = operatorParameters
         renderer.localDefinitions = localDefinitionPlacement(exported)
         // A generated refinement's mappings are written into this module after it is rendered
         // (`renderGeneratedModelValue`), so a fold there calls this module's FoldRight.

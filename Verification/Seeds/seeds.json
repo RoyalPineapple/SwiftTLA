@@ -550,5 +550,25 @@
     "expect_layer": "tests",
     "expect_test": "ModuleFrameAssemblyTests",
     "why": "The obligation's cfg names the model's own specification instead of the restricted behaviour: TLC checks the property from every initial state, not from the states the claim's condition selects, and reports a violation the native checker does not. The module text is unchanged; only the cfg differs."
+  },
+  {
+    "id": "fold-export-prints-fold-left",
+    "construct": "TLA+ renderer: sequence fold printed as FoldRight",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "parts.append(\"\\(foldRightNames[\"FoldRight\"]!)(LAMBDA",
+    "replace": "parts.append(\"FoldLeft(LAMBDA",
+    "expect_layer": "tests",
+    "expect_test": "SequenceFoldExportTests|TypedCollectionOperatorTests",
+    "why": "The export calls the fold FoldLeft. Swift Fold is a right fold, so for an order-dependent body such as element - accumulated the name promises the other order: TypedCollectionOperatorTests pins the machine's right-fold result (2 for <<1, 2, 2, 3>> from base 4) beside the exported FoldRight call."
+  },
+  {
+    "id": "operator-parameter-call-written-as-callback-copy",
+    "construct": "TLA+ renderer: definitions with operator parameters written as authored",
+    "file": "Sources/SwiftTLA/ProgramResolver.swift",
+    "find": "            parameterCalls[function, default: [:]][target] = origin",
+    "replace": "            directCalls[function, default: []].insert(target)",
+    "expect_layer": "tests",
+    "expect_test": "OperatorParameterExportTests",
+    "why": "The resolver no longer records which calls go through an operator parameter, so the export writes `op(a, b)` as a call to the callback's per-instance function, which has no definition: the body reads __Module_resolvedFunctionN(a, b) instead of op(a, b). The Swift machine is unchanged; only the hand-written export text sees it."
   }
 ]

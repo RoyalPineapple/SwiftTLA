@@ -510,6 +510,10 @@ struct CompiledTLARenderer {
     var functionsReadingStateByName: Set<ResolvedFunctionID> = []
     /// Local functions written as a LET at the top of the definition that declares them.
     var localDefinitions = LocalDefinitionPlacement()
+    /// Definitions with operator parameters written as the author did, when the program has a plan for them.
+    var operatorParameters: OperatorParameterExport?
+    /// The function whose definition is being written: a call through one of its operator parameters is `op(...)`.
+    private var renderingFunction: ResolvedFunctionID?
     /// The local functions whose LET encloses the text being rendered.
     private var localsInScope: Set<ResolvedFunctionID> = []
     /// Captured parameters of a local function in place, read from its declaring function's binders.
@@ -625,24 +629,73 @@ struct CompiledTLARenderer {
     }
 
     func resolvedFunctionDefinitions(excluding excluded: Set<ResolvedFunctionID> = []) throws -> [String] {
-        let written = functions.indices.map(ResolvedFunctionID.init(ordinal:))
-            .filter { !functionsWithoutDefinition.contains($0) && localDefinitions.captures[$0] == nil && !excluded.contains($0) }
+        // A LAMBDA is written where it is passed.
+        let lambdas = operatorParameters?.lambdas ?? []
+        let written = functions.indices.map(ResolvedFunctionID.init(ordinal:)).filter { id in
+            !functionsWithoutDefinition.contains(id) && localDefinitions.captures[id] == nil && !excluded.contains(id)
+                && !lambdas.contains(id)
+        }
         guard !written.isEmpty else { return [] }
-        let signatures = try written.map { id in
+        // TLA+ has no RECURSIVE operator with an operator parameter. Those definitions come first, each after the
+        // ones it calls; they may call the recursive definitions, which the RECURSIVE line declares before them.
+        let higherOrder = orderedByCalls(written.filter { operatorParameters?.signatures[$0] != nil })
+        let recursive = written.filter { operatorParameters?.signatures[$0] == nil }
+        let signatures = try recursive.map { id in
             let name = try resolvedFunctionName(id)
             let captures = try functionStateParameters(id)
-            let slots = Array(repeating: "_", count: functions[id.ordinal].parameters.count + captures.count)
-                .joined(separator: ", ")
+            let parameters = functions[id.ordinal].parameters.count - (operatorParameters?.callbackCaptureCounts[id] ?? 0)
+            let slots = Array(repeating: "_", count: parameters + captures.count).joined(separator: ", ")
             return name + (slots.isEmpty ? "" : "(\(slots))")
         }
-        return try ["RECURSIVE " + signatures.joined(separator: ", ")] + written.map(resolvedFunctionDefinition)
+        return try (signatures.isEmpty ? [] : ["RECURSIVE " + signatures.joined(separator: ", ")])
+            + (higherOrder + recursive).map(resolvedFunctionDefinition)
+    }
+
+    /// The functions, each after every function in the list that it reaches through calls or the callbacks it passes.
+    private func orderedByCalls(_ ids: [ResolvedFunctionID]) -> [ResolvedFunctionID] {
+        let members = Set(ids)
+        var ordered: [ResolvedFunctionID] = []
+        var visited: Set<ResolvedFunctionID> = []
+        for start in ids.sorted(by: { $0.ordinal < $1.ordinal }) where !visited.contains(start) {
+            // Post-order over the call graph: (function, whether its callees are done).
+            var pending = [(start, false)]
+            while let (current, expanded) = pending.popLast() {
+                if expanded {
+                    if members.contains(current) { ordered.append(current) }
+                    continue
+                }
+                guard visited.insert(current).inserted else { continue }
+                pending.append((current, true))
+                for callee in exportedCallees(current).sorted(by: { $0.ordinal > $1.ordinal }) where !visited.contains(callee) {
+                    pending.append((callee, false))
+                }
+            }
+        }
+        return ordered
+    }
+
+    /// The functions whose text a function's definition calls or holds: its callees, and the callbacks it passes.
+    private func exportedCallees(_ id: ResolvedFunctionID) -> Set<ResolvedFunctionID> {
+        var callees: Set<ResolvedFunctionID> = []
+        var pending = [functions[id.ordinal].body] + (functions[id.ordinal].domainGuard.map { [$0] } ?? [])
+        while let expression = pending.popLast() {
+            if case .call(let callee) = expression.operation {
+                callees.insert(callee)
+                callees.formUnion(operatorParameters?.arguments[callee]?.values.map { $0 } ?? [])
+            }
+            pending += expression.children
+        }
+        return callees
     }
 
     func resolvedFunctionDefinition(_ id: ResolvedFunctionID) throws -> String {
         let name = try resolvedFunctionName(id)
         let function = functions[id.ordinal]
         var renderer = self
+        renderer.renderingFunction = id
         var ownParameters = function.parameters
+        // Values captured by a callback are read where its LAMBDA is written.
+        ownParameters.removeLast(operatorParameters?.callbackCaptureCounts[id] ?? 0)
         if let captured = localDefinitions.captures[id] {
             // In place, the local reads its owner's binders where the lifted form took them as parameters.
             ownParameters.removeLast(captured.count)
@@ -655,7 +708,13 @@ struct CompiledTLARenderer {
         let captures = try renderer.functionStateParameters(id)
         let names = try captures.map { try renderer.stateCaptureName($0) }
         let substitutions = Dictionary(uniqueKeysWithValues: zip(captures, names))
-        let parameters = try (ownParameters.map { try renderer.binderName($0.binder) } + names).joined(separator: ", ")
+        var parameterNames = try ownParameters.map { try renderer.binderName($0.binder) }
+        if let slots = operatorParameters?.signatures[id] {
+            parameterNames = try declaredParameters(slots, values: parameterNames) { parameter, arity in
+                "\(try operatorParameters!.parameterName(parameter))(\(Array(repeating: "_", count: arity).joined(separator: ", ")))"
+            }
+        }
+        let parameters = (parameterNames + names).joined(separator: ", ")
         let body = try renderer.state(function.body, stateNames: substitutions)
         var value = try function.domainGuard.map {
             "CASE \(try renderer.state($0, stateNames: substitutions)) -> (\(body))"
@@ -665,6 +724,7 @@ struct CompiledTLARenderer {
                 let definition = try renderer.resolvedFunctionDefinition(local)
                 guard localDefinitions.recursive.contains(local) else { return definition }
                 let slots = functions[local.ordinal].parameters.count - (localDefinitions.captures[local]?.count ?? 0)
+                    - (operatorParameters?.callbackCaptureCounts[local] ?? 0)
                 let declaration = "RECURSIVE \(try resolvedFunctionName(local))"
                     + (slots == 0 ? "" : "(" + Array(repeating: "_", count: slots).joined(separator: ", ") + ")")
                 return declaration + "\n     " + definition
@@ -672,6 +732,43 @@ struct CompiledTLARenderer {
             value = "(LET " + definitions.joined(separator: "\n     ") + " IN " + value + ")"
         }
         return name + (parameters.isEmpty ? "" : "(\(parameters))") + " == " + value
+    }
+
+    /// The declared parameters in order: each value parameter from `values`, each operator parameter from `operation`.
+    private func declaredParameters<Value>(
+        _ slots: [OperatorParameterExport.Slot], values: [Value], operation: (OperatorID, Int) throws -> Value
+    ) throws -> [Value] {
+        var remaining = values[...]
+        var result: [Value] = []
+        for slot in slots {
+            switch slot {
+            case .value:
+                guard let value = remaining.popFirst() else {
+                    throw CompiledValueType.diagnostic("rendering.operatorParameter", "missing value parameter")
+                }
+                result.append(value)
+            case .operator(let parameter, let arity):
+                result.append(try operation(parameter, arity))
+            }
+        }
+        return result + remaining
+    }
+
+    /// The text of a callback passed at a call: the operator's name, or a LAMBDA with the body of its instance.
+    private func callbackText(_ id: ResolvedFunctionID?, stateNames: [VariableID: String]) throws -> String {
+        guard let id, let plan = operatorParameters else { throw missing("callback", 0) }
+        let function = functions[id.ordinal]
+        let own = plan.ownParameterCounts[id] ?? function.parameters.count
+        if !plan.lambdas.contains(id), own == function.parameters.count, function.domainGuard == nil,
+           localDefinitions.captures[id] == nil, try functionStateParameters(id, stateNames: stateNames).isEmpty {
+            return try resolvedFunctionName(id)
+        }
+        var renderer = self
+        renderer.renderingFunction = id
+        let parameters = try function.parameters.prefix(own).map { try renderer.binderName($0.binder) }
+        let body = try renderer.state(function.body, stateNames: stateNames)
+        let value = try function.domainGuard.map { "CASE \(try renderer.state($0, stateNames: stateNames)) -> (\(body))" } ?? body
+        return "LAMBDA \(parameters.joined(separator: ", ")) : \(value)"
     }
 
     /// The state variables that a call passes to the function after its own arguments.
@@ -702,7 +799,16 @@ struct CompiledTLARenderer {
             while let expression = expressions.popLast() {
                 switch expression.operation {
                 case .stateVariable(let variable): variables.insert(variable)
-                case .call(let callee): pending.append(callee)
+                case .call(let callee):
+                    if let plan = operatorParameters {
+                        // A call through an operator parameter reads what its LAMBDA reads, where the LAMBDA is written.
+                        if plan.parameterCalls[current]?[callee] != nil { break }
+                        for (parameter, callback) in plan.arguments[callee] ?? [:]
+                        where plan.forwarded[current]?[callee]?[parameter] == nil {
+                            pending.append(callback)
+                        }
+                    }
+                    pending.append(callee)
                 default: break
                 }
                 expressions.append(contentsOf: expression.children)
@@ -2312,6 +2418,39 @@ struct CompiledTLARenderer {
                         throw missing("resolved function arguments", id.ordinal)
                     }
                     var passed = expression.children
+                    if let plan = operatorParameters {
+                        // Values captured by a callback are read where its LAMBDA is written.
+                        passed.removeLast(plan.callbackCaptureCounts[id] ?? 0)
+                        if let context = renderingFunction, let parameter = plan.parameterCalls[context]?[id] {
+                            parts.append(try plan.parameterName(parameter) + "(")
+                            var arguments: [StateRenderingTask] = []
+                            for (index, child) in passed.prefix(plan.ownParameterCounts[id] ?? passed.count).enumerated() {
+                                if index > 0 { arguments.append(.text(", ")) }
+                                arguments.append(.expression(child))
+                            }
+                            schedule(arguments + [.text(")")])
+                            continue
+                        }
+                        if let slots = plan.signatures[id] {
+                            let values = passed.map(StateRenderingTask.expression)
+                            let arguments = try declaredParameters(slots, values: values) { parameter, _ in
+                                if let context = renderingFunction, let forwarded = plan.forwarded[context]?[id]?[parameter] {
+                                    return .text(try plan.parameterName(forwarded))
+                                }
+                                return .text(try callbackText(plan.arguments[id]?[parameter], stateNames: stateNames))
+                            } + (try functionStateParameters(id, stateNames: stateNames)).map {
+                                StateRenderingTask.text(try stateNames[$0] ?? variableName($0))
+                            }
+                            parts.append(name + "(")
+                            var separated: [StateRenderingTask] = []
+                            for (index, argument) in arguments.enumerated() {
+                                if index > 0 { separated.append(.text(", ")) }
+                                separated.append(argument)
+                            }
+                            schedule(separated + [.text(")")])
+                            continue
+                        }
+                    }
                     if let captured = localDefinitions.captures[id] {
                         guard localsInScope.contains(id) else {
                             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,

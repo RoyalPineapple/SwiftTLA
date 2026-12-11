@@ -34,6 +34,8 @@ package struct CompiledProgram: Sendable {
     package var moduleName: String { moduleMetadata.name }
     package let layout: CompiledLayout
     package var expressionOutlining = ExpressionOutlining()
+    /// How the export writes definitions with operator parameters, when every higher-order function fits.
+    var operatorParameters: OperatorParameterExport?
     package let behavior: CompiledBehavior
     package let refinements: [CompiledRefinementProgram]
     package let generatedRefinements: [CompiledGeneratedModelRefinement]
