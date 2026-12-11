@@ -30,58 +30,75 @@ extension CompiledProgram {
             }
         }
 
-        var initialized: Set<VariableID> = []
-        var effects: [VariableID: InitializationReadEffect] = [:]
+        // Variables are numbered from one: the declared ones in declaration order, then any other one the
+        // plan names. The generated machine certifies the plan over the numbers.
+        var effects: [(variable: VariableID, effect: InitializationReadEffect)] = []
+        var malformed: (any Error)?
         for entry in behavior.initializations {
             let expression: CompiledExpression
             switch entry.initialization {
             case .value(let value), .memberOf(let value): expression = value
             }
-            let effect = try initializationReadEffect(expression, functionEffects: functionEffects)
-            let name = layout.variables.first { $0.id == entry.variable }?.declaration.name ?? "unknown"
-            guard !effect.requiresCompleteState else {
-                throw CompilationDiagnostic(code: .actionEnablednessInInitializer, stage: .validation,
-                    path: "variables.\(name).initialization",
-                    expected: "an initializer independent of complete-state checking",
-                    actual: "the resolved initializer reads checking state or action enabledness",
-                    nextSafeAction: "Initialize from values and previously initialized variables.")
+            do {
+                effects.append((entry.variable, try initializationReadEffect(expression, functionEffects: functionEffects)))
+            } catch {
+                malformed = error
+                break
             }
-            let unavailable = effect.variables.subtracting(initialized)
-            guard unavailable.isEmpty, !initialized.contains(entry.variable) else {
-                let missing = unavailable.compactMap { variable in
-                    layout.variables.first { $0.id == variable }?.declaration.name
-                }.sorted()
-                throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
-                    path: "variables.\(name).initialization",
-                    expected: "a unique initializer reading only previously initialized variables",
-                    actual: "unavailable variables \(missing.joined(separator: ", "))",
-                    nextSafeAction: "Report this compiler dependency-ordering failure.")
-            }
-            effects[entry.variable] = effect
-            initialized.insert(entry.variable)
         }
-        guard initialized == Set(layout.variables.map(\.id)) else {
+        var numbers = Dictionary(layout.variables.enumerated().map { ($1.id, $0 + 1) }) { first, _ in first }
+        let named = effects.flatMap { [$0.variable] + $0.effect.variables }
+        for variable in Set(named.filter { numbers[$0] == nil }).sorted(by: { $0.ordinal < $1.ordinal }) {
+            numbers[variable] = numbers.count + 1
+        }
+        let declared = layout.variables.count
+        let numbered = effects.map { variable, effect in
+            (variable: numbers[variable] ?? 0, reads: effect.variables.compactMap { numbers[$0] }.sorted(),
+             complete: effect.requiresCompleteState, independent: effect.hasIndependentReadSet)
+        }
+        var machine = try InitializationCertificate.Machine.makeMachine(
+            configuration: .init(count: numbers.count, declared: declared, entries: numbered))
+        _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
+        func name(_ number: Int) -> String {
+            number >= 1 && number <= declared ? layout.variables[number - 1].declaration.name : "unknown"
+        }
+        let certificate = machine.state
+        let entry = certificate.offendingEntry
+        switch certificate.reason {
+        case 1:
+            throw CompilationDiagnostic(code: .actionEnablednessInInitializer, stage: .validation,
+                path: "variables.\(name(numbered[entry - 1].variable)).initialization",
+                expected: "an initializer independent of complete-state checking",
+                actual: "the resolved initializer reads checking state or action enabledness",
+                nextSafeAction: "Initialize from values and previously initialized variables.")
+        case 2:
+            let missing = numbered[entry - 1].reads.filter { certificate.position[$0 - 1] == 0 && $0 <= declared }
+                .map(name).sorted()
+            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+                path: "variables.\(name(numbered[entry - 1].variable)).initialization",
+                expected: "a unique initializer reading only previously initialized variables",
+                actual: "unavailable variables \(missing.joined(separator: ", "))",
+                nextSafeAction: "Report this compiler dependency-ordering failure.")
+        default:
+            break
+        }
+        // An initializer the certificate could not read fails after the entries before it were admitted.
+        if let malformed { throw malformed }
+        switch certificate.reason {
+        case 3:
             throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
                 path: "variables.initializations",
                 expected: "one initializer for every state variable",
                 actual: "the resolved initialization plan omits a state variable",
                 nextSafeAction: "Report this compiler initialization-plan failure.")
-        }
-        var remaining = initialized
-        for entry in behavior.initializations {
-            let earlier = layout.variables.prefix { $0.id != entry.variable }.first { candidate in
-                guard remaining.contains(candidate.id), let effect = effects[candidate.id] else { return false }
-                return effect.hasIndependentReadSet && effect.variables.isDisjoint(with: remaining)
-            }
-            if let earlier {
-                let name = layout.variables.first { $0.id == entry.variable }?.declaration.name ?? "unknown"
-                throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
-                    path: "variables.\(name).initialization",
-                    expected: "the first ready variable in declaration order",
-                    actual: "the initializer precedes ready variable \(earlier.declaration.name)",
-                    nextSafeAction: "Report this compiler dependency-ordering failure.")
-            }
-            remaining.remove(entry.variable)
+        case 4:
+            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+                path: "variables.\(name(numbered[entry - 1].variable)).initialization",
+                expected: "the first ready variable in declaration order",
+                actual: "the initializer precedes ready variable \(name(certificate.offender))",
+                nextSafeAction: "Report this compiler dependency-ordering failure.")
+        default:
+            break
         }
     }
 
