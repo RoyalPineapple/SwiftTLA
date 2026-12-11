@@ -354,43 +354,30 @@ package struct FormalModuleClosure: Sendable {
     )
   }
 
+  /// The recursive functions and operator definitions the root sees, its own last, each imported one
+  /// with its import's replacements and each instance's qualified by its namespace.
+  ///
+  /// Entries are dependency-first: they are the post-order of the module closure search
+  /// (`PostOrderClosure`), and a sub-closure keeps that order. So a fold in entry order meets every
+  /// related module before the modules that relate to it, and keeps for each module what its
+  /// relationships contribute. A module reached along two paths contributes along each.
   private static func makeLinkedOperatorPlan(
     root: Entry,
     entries: [Entry],
     edges: [Edge]
   ) -> LinkedOperatorPlan {
     let modules = Dictionary(uniqueKeysWithValues: entries.map { ($0.module.name, $0.module) })
+    let edgesByModule = Dictionary(grouping: edges) { $0.fromModule }
+    var importedFunctions: [String: [RecursiveFunc]] = [:]
+    var importedDefinitions: [String: [FormalOperatorDefinition]] = [:]
+
     func recursiveFunctions(
       named name: String,
       replacements: [FormalModuleReplacement]
     ) -> [RecursiveFunc] {
       guard let module = modules[name] else { return [] }
-      var functions: [RecursiveFunc] = []
-      for edge in edges where edge.fromModule == name {
-        switch edge.kind {
-        case .importModule(let configuration):
-          functions += recursiveFunctions(
-            named: edge.toModule,
-            replacements: configuration?.replacements ?? []
-          )
-        case .namedInstance(let namespace, let arguments):
-          let imported = recursiveFunctions(named: edge.toModule, replacements: [])
-          let localNames = Set(imported.map(\.name))
-          let values = Dictionary(uniqueKeysWithValues: arguments.map { ($0.parameter, $0.value) })
-          functions += imported.map { function in
-            let scoped = function.substitutingVariables(values)
-            return RecursiveFunc(
-              name: "\(namespace)!\(function.name)", params: scoped.params,
-              body: StateExpr.renamingRecursiveCalls(in: scoped.body) {
-                localNames.contains($0) ? "\(namespace)!\($0)" : $0
-              }
-            )
-          }
-        }
-      }
       let values = Dictionary(uniqueKeysWithValues: replacements.map { ($0.operatorName, $0.expression) })
-      functions += module.recursiveFuncs.map { $0.substitutingVariables(values) }
-      return functions
+      return importedFunctions[name, default: []] + module.recursiveFuncs.map { $0.substitutingVariables(values) }
     }
 
     func formalOperatorDefinitions(
@@ -398,32 +385,47 @@ package struct FormalModuleClosure: Sendable {
       replacements: [FormalModuleReplacement]
     ) -> [FormalOperatorDefinition] {
       guard let module = modules[name] else { return [] }
+      let values = Dictionary(uniqueKeysWithValues: replacements.map { ($0.operatorName, $0.expression) })
+      return importedDefinitions[name, default: []]
+        + module.formalOperatorDefinitions.map { $0.substitutingVariables(values) }
+    }
+
+    for entry in entries {
+      var functions: [RecursiveFunc] = []
       var definitions: [FormalOperatorDefinition] = []
-      for edge in edges where edge.fromModule == name {
+      for edge in edgesByModule[entry.module.name, default: []] {
         switch edge.kind {
         case .importModule(let configuration):
-          definitions += formalOperatorDefinitions(
-            edge.toModule,
-            replacements: configuration?.replacements ?? []
-          )
+          functions += recursiveFunctions(named: edge.toModule, replacements: configuration?.replacements ?? [])
+          definitions += formalOperatorDefinitions(edge.toModule, replacements: configuration?.replacements ?? [])
         case .namedInstance(let namespace, let arguments):
-          let imported = formalOperatorDefinitions(edge.toModule, replacements: [])
-          let localNames = Set(imported.map(\.name))
           let values = Dictionary(uniqueKeysWithValues: arguments.map { ($0.parameter, $0.value) })
-          definitions += imported.map { definition in
+          let instanceFunctions = recursiveFunctions(named: edge.toModule, replacements: [])
+          let functionNames = Set(instanceFunctions.map(\.name))
+          functions += instanceFunctions.map { function in
+            let scoped = function.substitutingVariables(values)
+            return RecursiveFunc(
+              name: "\(namespace)!\(function.name)", params: scoped.params,
+              body: StateExpr.renamingRecursiveCalls(in: scoped.body) {
+                functionNames.contains($0) ? "\(namespace)!\($0)" : $0
+              }
+            )
+          }
+          let instanceDefinitions = formalOperatorDefinitions(edge.toModule, replacements: [])
+          let definitionNames = Set(instanceDefinitions.map(\.name))
+          definitions += instanceDefinitions.map { definition in
             let scoped = definition.substitutingVariables(values)
             return FormalOperatorDefinition(
               name: "\(namespace)!\(definition.name)", parameters: scoped.parameters,
               body: StateExpr.renamingRecursiveCalls(in: scoped.body) {
-                localNames.contains($0) ? "\(namespace)!\($0)" : $0
+                definitionNames.contains($0) ? "\(namespace)!\($0)" : $0
               }
             )
           }
         }
       }
-      let values = Dictionary(uniqueKeysWithValues: replacements.map { ($0.operatorName, $0.expression) })
-      definitions += module.formalOperatorDefinitions.map { $0.substitutingVariables(values) }
-      return definitions
+      importedFunctions[entry.module.name] = functions
+      importedDefinitions[entry.module.name] = definitions
     }
 
     return .init(
