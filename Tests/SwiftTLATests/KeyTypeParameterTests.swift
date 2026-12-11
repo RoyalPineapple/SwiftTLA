@@ -119,17 +119,17 @@ struct KeyTypeParameterTests {
         #expect(message == nil, "\(message ?? "")")
     }
 
-    @Test("a type parameter must be ModelKey and nothing more",
+    @Test("a type parameter must be TLAKey and nothing more",
           arguments: [
-            ("<Key: Hashable & Sendable>", "must be declared <Key: ModelKey>"),
-            ("<Key>", "must be declared <Key: ModelKey>"),
-            ("<Key: ModelKey & Comparable>", "no order"),
-            ("<Key: Comparable & SwiftTLA.ModelKey>", "no order"),
-            ("<Key: ModelKey & Numeric>", "equality only"),
-            ("<Key: ModelKey> where Key: Comparable", "where clause")
+            ("<Key: Hashable & Sendable>", "must be declared <Key: TLAKey>"),
+            ("<Key>", "must be declared <Key: TLAKey>"),
+            ("<Key: TLAKey & Comparable>", "no order"),
+            ("<Key: Comparable & SwiftTLA.TLAKey>", "no order"),
+            ("<Key: TLAKey & Numeric>", "equality only"),
+            ("<Key: TLAKey> where Key: Comparable", "where clause")
           ])
     func parameterConstraints(clause: String, rule: String) throws {
-        let source = try keyedVisit(replacing: "<Key: ModelKey>", with: clause)
+        let source = try keyedVisit(replacing: "<Key: TLAKey>", with: clause)
         let message = try #require(try rejection(source), "\(clause)")
         #expect(message.contains(rule), "\(message)")
     }

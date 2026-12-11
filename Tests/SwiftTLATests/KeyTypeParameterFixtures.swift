@@ -8,7 +8,7 @@ import Testing
 /// A model generic over its keys. `insert` adds one configured key to `seen` and to the end of `last`,
 /// once. Its states are the sequences of distinct keys.
 @TLAModel
-enum KeyedVisit<Key: ModelKey> {
+enum KeyedVisit<Key: TLAKey> {
     struct Configuration: Sendable {
         let keys: Set<Key>
     }

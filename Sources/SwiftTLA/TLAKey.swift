@@ -1,18 +1,18 @@
-/// A type a model can take as its key type parameter: `enum Closure<Key: ModelKey>`.
+/// A type a model can take as its key type parameter: `enum Closure<Key: TLAKey>`.
 ///
 /// Inside the model a key supports equality, set membership, use as a dictionary key and use as a
 /// sequence element, and nothing else: the compiler rejects ordering, arithmetic and any result that
 /// depends on the order of a set of keys. So the model behaves the same for every key type, and a check
 /// over a few `ModelValue`s, which TLA+ writes as model values, covers `String`, `Int` and every other
 /// key type.
-public protocol ModelKey: TLAValueType, Hashable {}
+public protocol TLAKey: TLAValueType, Hashable {}
 
-extension String: ModelKey {}
-extension Int: ModelKey {}
+extension String: TLAKey {}
+extension Int: TLAKey {}
 
 /// An abstract key: a TLA+ model value. Two model values are equal when their names are, and nothing
 /// else is known about them. The checker runs a generic model over model values, as TLC does.
-public struct ModelValue: ModelKey, CustomStringConvertible {
+public struct ModelValue: TLAKey, CustomStringConvertible {
     public let name: String
 
     public init(_ name: String) {
@@ -40,7 +40,7 @@ public struct ModelValue: ModelKey, CustomStringConvertible {
     }
 }
 
-extension ModelKey {
+extension TLAKey {
     /// Every value of this key type: the model's `CONSTANT` set of keys, named after its type parameter.
     /// Generated code spells the domain of a key-typed configuration input with it.
     public static func all(named parameter: String) -> Expr<Set<Self>> {

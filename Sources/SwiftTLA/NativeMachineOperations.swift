@@ -518,7 +518,7 @@ public enum _NativeMachineOperations: Sendable {
         throw NativeMachineEvaluationError.nonEnumerableStringDomain
     }
 
-    public static func typeParameterValues<Key: ModelKey>(of type: Key.Type) throws -> Set<Key> {
+    public static func typeParameterValues<Key: TLAKey>(of type: Key.Type) throws -> Set<Key> {
         throw NativeMachineEvaluationError.nonEnumerableKeyDomain
     }
 

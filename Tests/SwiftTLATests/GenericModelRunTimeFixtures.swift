@@ -85,7 +85,7 @@ enum NumberedClosure {
 /// The same algorithm over keys: a set of reached keys and a dictionary from each key to its successors.
 /// Each step matches the step of the same name in `NumberedClosure`.
 @TLAModel
-enum KeyedClosure<Key: ModelKey> {
+enum KeyedClosure<Key: TLAKey> {
     struct Configuration: Sendable {
         let successors: [Key: [Key]]
         let seeds: [Key]

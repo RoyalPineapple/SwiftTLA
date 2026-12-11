@@ -1,11 +1,11 @@
 import SwiftSyntax
 import SwiftTLA
 
-/// The type parameters of a model declaration, such as `Key` in `enum Closure<Key: ModelKey>`.
+/// The type parameters of a model declaration, such as `Key` in `enum Closure<Key: TLAKey>`.
 ///
-/// Each one must be `ModelKey` and nothing more: a key supports equality only. A model that cannot see
+/// Each one must be `TLAKey` and nothing more: a key supports equality only. A model that cannot see
 /// what its keys are, or order them, behaves the same for every key type, so a check over a few model
-/// values covers every key type. (`ModelKey` is `Hashable & Sendable` plus the formal projection the
+/// values covers every key type. (`TLAKey` is `Hashable & Sendable` plus the formal projection the
 /// generated machine needs to compare runs with TLC.)
 package enum ModelTypeParameters {
     package static func read(_ declaration: some DeclGroupSyntax) throws -> [String] {
@@ -13,29 +13,29 @@ package enum ModelTypeParameters {
               let clause = generic.genericParameterClause else { return [] }
         if let condition = clause.genericWhereClause ?? whereClause(of: declaration) {
             throw SourceParseDiagnostic(
-                message: "A model's type parameters take no where clause: declare each one as <Key: ModelKey>.",
+                message: "A model's type parameters take no where clause: declare each one as <Key: TLAKey>.",
                 source: condition)
         }
         return try clause.parameters.map { parameter in
             let name = parameter.name.sourceIdentifierName
             guard parameter.specifier == nil else {
                 throw SourceParseDiagnostic(
-                    message: "A model's type parameter \(name) must be a type declared as <\(name): ModelKey>.",
+                    message: "A model's type parameter \(name) must be a type declared as <\(name): TLAKey>.",
                     source: parameter)
             }
             let protocols = parameter.inheritedType.map(protocolNames) ?? []
             if protocols.contains("Comparable") {
                 throw SourceParseDiagnostic(
-                    message: "A model's type parameter \(name) has no order: declare it ModelKey, without Comparable.",
+                    message: "A model's type parameter \(name) has no order: declare it TLAKey, without Comparable.",
                     source: parameter)
             }
-            guard protocols.contains("ModelKey") else {
+            guard protocols.contains("TLAKey") else {
                 throw SourceParseDiagnostic(
-                    message: "A model's type parameter \(name) must be declared <\(name): ModelKey>.", source: parameter)
+                    message: "A model's type parameter \(name) must be declared <\(name): TLAKey>.", source: parameter)
             }
-            if let extra = protocols.first(where: { $0 != "ModelKey" }) {
+            if let extra = protocols.first(where: { $0 != "TLAKey" }) {
                 throw SourceParseDiagnostic(
-                    message: "A model's type parameter \(name) supports equality only: declare it ModelKey, without \(extra).",
+                    message: "A model's type parameter \(name) supports equality only: declare it TLAKey, without \(extra).",
                     source: parameter)
             }
             return name
