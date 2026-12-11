@@ -2509,6 +2509,7 @@ extension CompiledProgram {
         let selectedAlgorithm = fairnessProfile.map { authoredAlgorithm.selecting($0, layout: layout) }
             ?? authoredAlgorithm
         let views = try behavior.validationViews.map { "__SwiftTLAView\($0.index) == \(try renderer.state($0.expression))" }
+        let typeInvariant = typeOK(configuredIntegers: false)
         let postconditions = try behavior.validationScenarios.compactMap { scenario in
             try scenario.postcondition.map {
                 "\(scenario.postconditionName!) == \(try renderer.state($0))"
@@ -2517,8 +2518,9 @@ extension CompiledProgram {
         let module = try metadata.authoredPlusCalModule(algorithm: selectedAlgorithm,
             layout: layout, declarations: declarations,
             prelude: prelude, define: define,
-            postTranslation: declarations.instances + views + postconditions + (typeOK(configuredIntegers: false)?.definitions ?? []),
-            parameterNames: layout.parameters.map { binderNames[$0.binder]! }, requiredModules: requiredStandardModules)
+            postTranslation: declarations.instances + views + postconditions + (typeInvariant.map { [$0.definition] } ?? []),
+            parameterNames: layout.parameters.map { binderNames[$0.binder]! },
+            requiredModules: requiredStandardModules.union(typeInvariant?.modules ?? []))
         return try AlgorithmPlusCalRenderer(module: module, formalRenderer: renderer).render()
     }
 
@@ -3009,14 +3011,14 @@ extension CompiledProgram {
         // instances does not repeat them.
         let typeInvariant = structuralPath.isEmpty ? typeOK(configuredIntegers: renderer.configuredInt64 != nil) : nil
         var result = try metadata.assembleModule(behavior: behavior, renderer: renderer,
-            definitions: [], definitionsBeforeInstances: instanceLines + (typeInvariant?.definitions ?? []),
+            definitions: [], definitionsBeforeInstances: instanceLines + (typeInvariant.map { [$0.definition] } ?? []),
             definitionsAfterInstances: [], instances: instances,
             recursiveFunctions: renderer.resolvedFunctionDefinitions(), renderedRefinements: renderedRefinements,
             renderedFormalModuleReplacements: formalModuleReplacements.map(renderer.formalModuleReplacement),
             configuration: metadata.tlcConfiguration(specificationName: layout.specificationName, behavior: behavior, replacements: replacements,
                 refinementNames: refinements.map(\.name), hasState: !layout.variables.isEmpty)
                 .includingIntrinsicInvariant(typeInvariant?.name),
-            requiredStandardModules: requiredStandardModules,
+            requiredStandardModules: requiredStandardModules.union(typeInvariant?.modules ?? []),
             importedNames: metadata.imports.map { moduleNames[$0] ?? $0 }, instancesAfterBehavior: true)
         result.moduleReplacements = replacements
         result.imports = imports

@@ -116,17 +116,30 @@ extension CompiledProgram {
         var source = module.source
         // A model that declares its own symmetry, links a refinement or is a refinement's target keeps it;
         // an assumption module has no graph to reduce.
-        let symmetry = derivingKeySymmetry && moduleMetadata.symmetrySets.isEmpty && refinements.isEmpty
+        let plusCalSources = ([plusCalModule] + Array(profiles.values)).compactMap { try? $0?.get() }
+        var symmetry = derivingKeySymmetry && moduleMetadata.symmetrySets.isEmpty && refinements.isEmpty
             && generatedRefinements.isEmpty && !config.assumptionsOnly && !source.declaresConfiguredInt64
             ? DerivedKeySymmetry.derive(parameters: parameters, keys: keys, typeParameters: typeParameters,
-                fixed: exportedModelValueNames,
-                sources: [source.text] + ([plusCalModule] + Array(profiles.values)).compactMap { try? $0?.get().text })
+                fixed: exportedModelValueNames, sources: ([source] + plusCalSources).map(\.text))
             : nil
+        // The definitions read TLC's `Permutations`, so each module they join extends TLC, unless a name TLC
+        // exports could clash with one of its own.
+        func extendingTLC(_ module: TLAModuleSource) -> TLAModuleSource? {
+            guard module.extends(StandardModule.tlc.rawValue) || DerivedKeySymmetry.words(in: module.text)
+                .isDisjoint(with: StandardModule.tlc.exportedDeclarationNames) else { return nil }
+            return module.extending(StandardModule.tlc.rawValue)
+        }
+        if symmetry != nil, extendingTLC(source) == nil || plusCalSources.contains(where: { extendingTLC($0) == nil }) {
+            symmetry = nil
+        }
         if let symmetry {
             // The PlusCal modules share the root's configuration, so they define the operator it selects.
-            source = source.appending(symmetry.definitions)
-            plusCalModule = plusCalModule.map { $0.map { $0.appending(symmetry.definitions) } }
-            profiles = profiles.mapValues { $0.map { $0.appending(symmetry.definitions) } }
+            func adding(_ module: TLAModuleSource) -> TLAModuleSource {
+                (extendingTLC(module) ?? module).appending(symmetry.definitions)
+            }
+            source = adding(source)
+            plusCalModule = plusCalModule.map { $0.map(adding) }
+            profiles = profiles.mapValues { $0.map(adding) }
             if let classes = symmetry.classes { parameters.append(classes) }
         }
         var result = try RenderedSpecification(_generatedModule: source,

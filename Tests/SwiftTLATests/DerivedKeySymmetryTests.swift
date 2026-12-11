@@ -33,8 +33,11 @@ struct DerivedKeySymmetryTests {
         let bundle = try keyedVisitExport(keys: 3)
         #expect(bundle.cfg.contains("SYMMETRY KeySymmetry"), "\(bundle.cfg)")
         #expect(bundle.tla.contains("KeySymmetry == "), "\(bundle.tla)")
-        #expect(bundle.tla.contains("Permutations(Key)"), "\(bundle.tla)")
+        #expect(bundle.tla.contains("KeySymmetry == Permutations(Key)"), "\(bundle.tla)")
         #expect(!bundle.tla.contains("KeySymmetryClasses"), "\(bundle.tla)")
+        // `Permutations` comes from TLC through the module's EXTENDS: the root module instances no module.
+        #expect(bundle.tla.split(separator: "\n").contains { $0.hasPrefix("EXTENDS ") && $0.contains("TLC") }, "\(bundle.tla)")
+        #expect(!bundle.tla.contains("INSTANCE"), "\(bundle.tla)")
         #expect(try declaredKeySymmetryClasses(bundle) == [["k1", "k2", "k3"]])
     }
 

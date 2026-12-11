@@ -27,18 +27,18 @@ private var authoredStorageSource: URL {
 struct ExportedTypeOKTests {
     @Test("each value type gives a predicate, never a set to enumerate",
           arguments: [
-            (CompiledValueType.int, "x \\in TIntegers!Int"),
+            (CompiledValueType.int, "x \\in Int"),
             (.bool, "x \\in BOOLEAN"),
             (.string, "x \\in STRING"),
             (.parameter("Key"), "x \\in Key"),
             (.finite([.string("b"), .string("a")]), "x \\in {\"a\", \"b\"}"),
-            (.set(.int), "\\A T0 \\in x : T0 \\in TIntegers!Int"),
-            (.array(.bool), "DOMAIN x = TIntegers!..(1, TSequences!Len(x)) /\\ \\A T0 \\in DOMAIN x : (x[T0] \\in BOOLEAN)"),
-            (.array(.modelValue), "DOMAIN x = TIntegers!..(1, TSequences!Len(x))"),
+            (.set(.int), "\\A T0 \\in x : T0 \\in Int"),
+            (.array(.bool), "DOMAIN x = 1..Len(x) /\\ \\A T0 \\in DOMAIN x : (x[T0] \\in BOOLEAN)"),
+            (.array(.modelValue), "DOMAIN x = 1..Len(x)"),
             (.dictionary(.parameter("Key"), .set(.string)),
              "\\A T0 \\in DOMAIN x : (T0 \\in Key) /\\ (\\A T1 \\in x[T0] : T1 \\in STRING)"),
             (.record([.init(name: "count", type: .int), .init(name: "label", type: .string)]),
-             "DOMAIN x = {\"count\", \"label\"} /\\ (x[\"count\"] \\in TIntegers!Int) /\\ (x[\"label\"] \\in STRING)"),
+             "DOMAIN x = {\"count\", \"label\"} /\\ (x[\"count\"] \\in Int) /\\ (x[\"label\"] \\in STRING)"),
             (.tuple([.bool, .modelValue]), "DOMAIN x = {1, 2} /\\ (x[1] \\in BOOLEAN)")
           ])
     func predicateForEachType(type: CompiledValueType, expected: String) {
@@ -56,7 +56,7 @@ struct ExportedTypeOKTests {
     func configuredIntegers() {
         #expect(predicate(.int, configuredIntegers: true) == nil)
         #expect(predicate(.finite([.integer(1), .integer(2)]), configuredIntegers: true) == nil)
-        #expect(predicate(.array(.int), configuredIntegers: true) == "DOMAIN x = TIntegers!..(1, TSequences!Len(x))")
+        #expect(predicate(.array(.int), configuredIntegers: true) == "DOMAIN x = 1..Len(x)")
     }
 
     @Test("a named enumeration gives membership in its cases")
@@ -89,11 +89,10 @@ struct ExportedTypeOKTests {
         #expect(module.tla.contains("""
             TypeOK ==
                 /\\ \\A __SwiftTLATypeOK0 \\in seen : __SwiftTLATypeOK0 \\in Key
-                /\\ DOMAIN last = __SwiftTLATypeOKIntegers!..(1, __SwiftTLATypeOKSequences!Len(last)) \
-            /\\ \\A __SwiftTLATypeOK0 \\in DOMAIN last : (last[__SwiftTLATypeOK0] \\in Key)
+                /\\ DOMAIN last = 1..Len(last) /\\ \\A __SwiftTLATypeOK0 \\in DOMAIN last : (last[__SwiftTLATypeOK0] \\in Key)
             """), "\(module.tla)")
-        #expect(module.tla.contains("LOCAL __SwiftTLATypeOKIntegers == INSTANCE Integers"), "\(module.tla)")
-        #expect(module.tla.contains("LOCAL __SwiftTLATypeOKSequences == INSTANCE Sequences"), "\(module.tla)")
+        // `Len` comes from the module's own EXTENDS: the root module instances no module.
+        #expect(!module.tla.contains("INSTANCE"), "\(module.tla)")
     }
 
     @Test("every scenario selects TypeOK, including one that selects no other check")
