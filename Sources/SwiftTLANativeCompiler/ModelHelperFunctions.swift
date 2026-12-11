@@ -7,9 +7,10 @@ import SwiftTLACompilerSupport
 /// `#spec` calls, directly or through another helper.
 ///
 /// A helper is one formal definition. Its body is `let` declarations followed by one returned expression; each
-/// closure parameter is an operator parameter. A helper cannot recurse: recursion is written as a procedure.
+/// closure parameter is an operator parameter. A helper may call itself, directly or through other helpers, as a TLA+
+/// `RECURSIVE` operator may, but not through a closure.
 package struct ModelHelperFunctions {
-    /// One called helper and the helpers its body calls.
+    /// One called helper and the helpers its body calls outside its own cycle of recursion.
     package struct Helper {
         package let declaration: FunctionDeclSyntax
         package let callees: [String]
@@ -58,10 +59,12 @@ package struct ModelHelperFunctions {
         return called
     }
 
-    /// Reads the helpers `closure` calls and orders them so that each comes after the helpers it calls.
+    /// Reads the helpers `closure` calls and orders them so that each comes after the helpers it calls. A helper on a
+    /// cycle of calls (direct or mutual recursion) comes after the helpers it calls outside the cycle.
     ///
-    /// Throws when a called name names more than one static function, or when a helper calls itself, directly or
-    /// through other helpers.
+    /// A helper may recurse, as a TLA+ `RECURSIVE` operator may: nothing proves that the recursion ends, and the
+    /// machine stops a runaway recursion at the evaluation depth limit. Throws when a called name names more than
+    /// one static function, or when a helper recurses through a closure.
     package static func read(in members: MemberBlockItemListSyntax, closure: ClosureExprSyntax) throws(SourceParseDiagnostic) -> Self {
         let called = calledFunctions(in: members, closure: closure)
         guard !called.isEmpty else { return .empty }
@@ -76,31 +79,112 @@ package struct ModelHelperFunctions {
             (function.name.sourceIdentifierName,
              function.body.map { referencedNames(in: $0).filter(names.contains) } ?? [])
         })
-        // Depth-first, callees first. A name met again while it is still open closes a cycle.
+        for function in called { try checkRecursionThroughClosures(function, callees: callees) }
+        // Depth-first, callees first. A name met again while it is still open closes a cycle: it is already placed
+        // or being placed, so the walk does not enter it again.
         var ordered: [Helper] = []
         var open: [String] = []
         var done = Set<String>()
-        func visit(_ function: FunctionDeclSyntax) throws(SourceParseDiagnostic) {
+        func visit(_ function: FunctionDeclSyntax) {
             let name = function.name.sourceIdentifierName
-            if done.contains(name) { return }
-            if let start = open.firstIndex(of: name) {
-                let cycle = (open[start...] + [name]).joined(separator: " -> ")
-                throw SourceParseDiagnostic(
-                    message: "Helper function '\(name)' calls itself (\(cycle)); helper functions cannot recurse. "
-                        + "Write the recursion as a procedure.",
-                    source: function.name)
-            }
+            if done.contains(name) || open.contains(name) { return }
             open.append(name)
             for callee in callees[name] ?? [] {
                 guard let declaration = called.first(where: { $0.name.sourceIdentifierName == callee }) else { continue }
-                try visit(declaration)
+                visit(declaration)
             }
             open.removeLast()
             done.insert(name)
-            ordered.append(Helper(declaration: function, callees: callees[name] ?? []))
+            // The helpers of its own cycle are declared with it on the module's RECURSIVE line, not before it.
+            let cycleMembers = Set(cycle(through: name, callees: callees))
+            ordered.append(Helper(declaration: function, callees: (callees[name] ?? []).filter { !cycleMembers.contains($0) }))
         }
-        for function in called { try visit(function) }
+        for function in called { visit(function) }
         return Self(helpers: ordered)
+    }
+
+    /// The helpers on a cycle of calls through `name`, in the order the walk meets them, starting with `name`; empty
+    /// when `name` does not reach itself.
+    static func cycle(through name: String, callees: [String: [String]]) -> [String] {
+        func reachable(from start: String) -> [String] {
+            var seen: [String] = []
+            var pending = callees[start] ?? []
+            while !pending.isEmpty {
+                let next = pending.removeFirst()
+                guard !seen.contains(next) else { continue }
+                seen.append(next)
+                pending += callees[next] ?? []
+            }
+            return seen
+        }
+        let forward = reachable(from: name)
+        guard forward.contains(name) else { return [] }
+        return [name] + forward.filter { $0 != name && reachable(from: $0).contains(name) }
+    }
+
+    static func recursionThroughClosureRule(_ name: String, cycle: [String], reason: String) -> String {
+        "Helper function '\(name)' recurses through a closure (\((cycle + [name]).joined(separator: " -> "))): \(reason). "
+            + "Native specialization exceeds the compiler limit when a helper calls itself through a callback, and a "
+            + "TLA+ RECURSIVE operator takes no operator parameter. Give the recursive helpers value parameters only, "
+            + "and call them directly."
+    }
+
+    /// A recursive helper takes no closure, passes no helper of its cycle as a callback, and calls no helper of its
+    /// cycle from inside a closure. The type checker specialises a helper once for each callback it receives; through
+    /// a callback, a recursion would ask for a new specialisation at every call.
+    private static func checkRecursionThroughClosures(_ function: FunctionDeclSyntax,
+                                                      callees: [String: [String]]) throws(SourceParseDiagnostic) {
+        let name = function.name.sourceIdentifierName
+        let members = cycle(through: name, callees: callees)
+        guard !members.isEmpty else { return }
+        if let parameter = function.signature.parameterClause.parameters.first(where: { closureType($0.type) != nil }) {
+            let local = (parameter.secondName ?? parameter.firstName).text
+            throw SourceParseDiagnostic(
+                message: recursionThroughClosureRule(name, cycle: members, reason: "it takes the closure parameter '\(local)'"),
+                source: parameter)
+        }
+        guard let body = function.body else { return }
+        let collector = CycleReferenceCollector(members: Set(members), viewMode: .sourceAccurate)
+        collector.walk(body)
+        if let (reference, reason) = collector.rejection {
+            throw SourceParseDiagnostic(message: recursionThroughClosureRule(name, cycle: members, reason: reason), source: reference)
+        }
+    }
+}
+
+/// The first reference to a helper of a cycle that is not a direct call: a helper passed as a value, or a call
+/// inside a closure.
+private final class CycleReferenceCollector: SyntaxVisitor {
+    let members: Set<String>
+    var rejection: (DeclReferenceExprSyntax, String)?
+
+    init(members: Set<String>, viewMode: SyntaxTreeViewMode) {
+        self.members = members
+        super.init(viewMode: viewMode)
+    }
+
+    override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+        let name = node.baseName.sourceIdentifierName
+        guard rejection == nil, members.contains(name),
+              node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id else { return .visitChildren }
+        let isCallee = node.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id == node.id
+        if !isCallee {
+            rejection = (node, "it passes '\(name)' as a callback")
+        } else if Self.isInsideClosure(node) {
+            rejection = (node, "it calls '\(name)' inside a closure")
+        }
+        return .visitChildren
+    }
+
+    /// Whether a closure encloses `node`. A helper is a member of the model, never inside a closure itself.
+    private static func isInsideClosure(_ node: some SyntaxProtocol) -> Bool {
+        var parent = node.parent
+        while let current = parent {
+            if current.is(ClosureExprSyntax.self) { return true }
+            if current.is(FunctionDeclSyntax.self) { return false }
+            parent = current.parent
+        }
+        return false
     }
 }
 
