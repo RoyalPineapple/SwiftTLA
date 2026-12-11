@@ -1201,7 +1201,9 @@ package struct CompiledTypeChecker: Sendable {
             result = expected
         } else {
             do { result = try CompiledValueType.merge(existing, expected) }
-            catch {
+            catch let diagnostic as CompilationDiagnostic where diagnostic.code == .unsupportedTypeParameterOperation {
+                throw diagnostic
+            } catch {
                 let representation: CompiledValueType? = if case .named(let name) = existing { namedRepresentations[name] } else { nil }
                 throw CompiledValueType.diagnostic("binding[\(id.ordinal)]", "stored \(existing), requested \(expected); known representation \(String(describing: representation))")
             }
