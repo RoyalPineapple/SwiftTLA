@@ -36,6 +36,11 @@ let package = Package(
         .macro(name: "GeneratedPlugin", dependencies: ["ProbeExpansion", "ProbeKit", "SharedFormal"] + syntax,
             swiftSettings: settings),
         .executableTarget(name: "GeneratedPluginApp", dependencies: ["GeneratedPlugin"], swiftSettings: settings),
+        // One authored file for the library and its plugin: the plugin target reaches it through a symbolic link.
+        .target(name: "OneFileLibrary", dependencies: ["ProbeKit"], swiftSettings: settings),
+        .macro(name: "OneFilePlugin", dependencies: ["ProbeKit", "ProbeExpansion"] + syntax,
+            swiftSettings: settings + [.define("TLA_MODEL_PLUGIN")]),
+        .executableTarget(name: "OneFileApp", dependencies: ["OneFileLibrary", "OneFilePlugin"], swiftSettings: settings),
         // Option 2: a build-tool plugin that sees the target's and its dependencies' source files.
         .executableTarget(name: "SourceScanTool", swiftSettings: settings),
         .plugin(name: "SourceScanPlugin", capability: .buildTool(), dependencies: ["SourceScanTool"]),
@@ -63,4 +68,11 @@ if ProcessInfo.processInfo.environment["PROBE_CYCLE"] == "1" {
         .macro(name: "CyclePlugin", dependencies: ["CycleModels"] + syntax, swiftSettings: settings),
         .target(name: "CycleModels", dependencies: ["CyclePlugin"], swiftSettings: settings),
     ]
+}
+
+// Two targets that name the same source folder: SwiftPM rejects the overlap, so the probe uses a symbolic link.
+//   PROBE_OVERLAP=1 swift build --target OverlapPlugin
+if ProcessInfo.processInfo.environment["PROBE_OVERLAP"] == "1" {
+    package.targets.append(.macro(name: "OverlapPlugin", dependencies: ["ProbeKit", "ProbeExpansion"] + syntax,
+        path: "Sources/OneFileLibrary", swiftSettings: settings + [.define("TLA_MODEL_PLUGIN")]))
 }
