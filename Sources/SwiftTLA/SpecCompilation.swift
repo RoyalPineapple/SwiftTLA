@@ -2689,6 +2689,32 @@ extension CompiledProgram {
             }
             for name in differing.keys { merged[name] = nil }
         }
+        // Instances of one name whose texts differ keep the author's name with a numeric suffix, in resolution order;
+        // so does each specialised copy of a named operator that is not called by its own name.
+        var separate = instances.filter { _, ids in ids.contains { result.names[$0] == nil } }
+        for (id, name) in specializedFunctionNames where result.names[id] == nil {
+            separate[name, default: []].append(id)
+        }
+        if !separate.isEmpty {
+            // An author's own name is declared; every other name in the module stays taken.
+            var taken = occupiedNames.subtracting(instances.keys.filter { separate[$0] != nil })
+                .union(result.names.values)
+                .union(instances.keys.filter { separate[$0] == nil })
+                .union(layout.controlLocations.map(\.formalName)).union(layout.procedures.map(\.name))
+            for (name, ids) in separate.sorted(by: { $0.key < $1.key }) {
+                var suffix = 0
+                for id in ids.sorted(by: { $0.ordinal < $1.ordinal }) where result.names[id] == nil {
+                    var candidate = suffix == 0 ? name : "\(name)_\(suffix)"
+                    while taken.contains(candidate) || moduleImports.module(declaring: candidate) != nil {
+                        suffix += 1
+                        candidate = "\(name)_\(suffix)"
+                    }
+                    result.names[id] = candidate
+                    taken.insert(candidate)
+                    suffix += 1
+                }
+            }
+        }
         return result
     }
 
@@ -2729,7 +2755,11 @@ extension CompiledProgram {
 
     /// The named instances that the export calls by name, in declaration order.
     func instancesCalledByName(_ exported: ExportedFunctions) -> [ImportedInstance] {
-        let used = Set(exported.names.keys.compactMap { importedFunctionDefinitions[$0]?.instance })
+        // A copy written under its own (suffixed) name calls nothing by name; only the operator's own name does.
+        let used = Set(exported.names.compactMap { id, name -> ModuleInstanceID? in
+            guard let definition = importedFunctionDefinitions[id], definition.name == name else { return nil }
+            return definition.instance
+        })
         return layout.moduleInstances.filter { used.contains($0.id) }.compactMap { importedInstances[$0.id] }
     }
 

@@ -290,5 +290,25 @@
     "expect_layer": "tests",
     "expect_test": "LocalOperatorNameExportTests",
     "why": "A LET operator without parameters, named in an invariant, is a call with no arguments. Checked as a plain value it falls outside the native subset and the whole product export throws (G3)."
+  },
+  {
+    "id": "export-repeated-author-name-loses-its-suffix",
+    "construct": "export names: instances of one author's name whose texts differ",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "                    result.names[id] = candidate\n",
+    "replace": "                    result.names[id] = name\n",
+    "expect_layer": "tests",
+    "expect_test": "LocalOperatorNameExportTests",
+    "why": "Two different definitions written under one name: the module declares the name twice (SANY rejects it) or a call reaches the wrong body."
+  },
+  {
+    "id": "export-suffixed-copy-counts-as-instance-call",
+    "construct": "named instance: a typed copy written under a suffixed name",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "            guard let definition = importedFunctionDefinitions[id], definition.name == name else { return nil }\n",
+    "replace": "            guard let definition = importedFunctionDefinitions[id] else { return nil }\n",
+    "expect_layer": "tests",
+    "expect_test": "FormalOperatorTests",
+    "why": "A copy of an instance operator written under its own suffixed name calls nothing through the instance. Counting it writes an INSTANCE line and bundles a module that nothing uses; in a PlusCal model the INSTANCE line is also out of place."
   }
 ]

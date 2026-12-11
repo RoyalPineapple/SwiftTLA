@@ -70,16 +70,16 @@ struct LocalOperatorNameExportTests {
         #expect(!source.contains("resolvedFunction"))
     }
 
-    @Test("two local operators with one name and different text keep their generated names")
-    func keepsGeneratedNamesForRepeatedLocalName() throws {
+    @Test("two local operators with one name and different text keep the name with a numeric suffix")
+    func suffixesRepeatedLocalName() throws {
         let source = try source(named: "Repeated", assigning: .add(
             .letIn([increment("Step", by: 1)], call("Step", .int(1))),
             .letIn([increment("Step", by: 2)], call("Step", .int(1)))))
-        #expect(source.contains("\nRECURSIVE __Repeated_resolvedFunction0(_), __Repeated_resolvedFunction1(_)\n"
-            + "__Repeated_resolvedFunction0(number) == (number + 1)\n"
-            + "__Repeated_resolvedFunction1(number) == (number + 2)\n"))
-        #expect(source.contains("\nadvance == count' = (__Repeated_resolvedFunction0(1) + __Repeated_resolvedFunction1(1))\n"))
-        #expect(!source.contains("Step"))
+        #expect(source.contains("\nRECURSIVE Step(_), Step_1(_)\n"
+            + "Step(number) == (number + 1)\n"
+            + "Step_1(number) == (number + 2)\n"))
+        #expect(source.contains("\nadvance == count' = (Step(1) + Step_1(1))\n"))
+        #expect(!source.contains("resolvedFunction"))
     }
 
     @Test("a local name that the module declares keeps the generated name")
@@ -129,6 +129,20 @@ struct LocalOperatorNameExportTests {
             invariants: [.init(name: "Check", body: .and(local, .lessOrEqual(.variable("count"), .int(1))))]))
         #expect(module.contains("item == TRUE"))
         #expect(module.contains("Check == (IF item THEN (count <= 1) ELSE FALSE)"))
+    }
+
+    @Test("two locals of one name in one root keep the name with a numeric suffix")
+    func siblingLocalsKeepDistinctNames() throws {
+        let local = StateExpr.letIn([LocalOperator("item", body: .bool(true))], .variable("item"))
+        let other = StateExpr.letIn([LocalOperator("item", body: .lessOrEqual(.variable("count"), .int(1)))],
+            .variable("item"))
+        let module = try rootLines(TLASpec(name: "SiblingLocals", variables: [.init(name: "count", initial: .int(0))],
+            actions: [.init(name: "advance", body: .assign(.named("count"), .int(1)))],
+            invariants: [.init(name: "Check", body: .and(local, other))]))
+        #expect(module.contains("item == TRUE"))
+        #expect(module.contains("item_1 == (count <= 1)"))
+        #expect(module.contains("Check == ((IF item THEN item_1 ELSE FALSE)) /\\ (count = count)"))
+        #expect(!module.contains { $0.contains("resolvedFunction") })
     }
 
     @Test("locals in an action and in an initial value are called by the local's name")
