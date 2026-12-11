@@ -360,5 +360,15 @@
     "expect_layer": "tests",
     "expect_test": "ImportedModuleByNameExportTests",
     "why": "The PlusCal module writes INSTANCE lines in its prelude, before the translation declares the variables; WITH Base <- value there names an undeclared variable."
+  },
+  {
+    "id": "lowering-keeps-uncalled-procedures",
+    "construct": "procedure that no step calls",
+    "file": "Sources/SwiftTLA/TLASpec+Building.swift",
+    "find": "    let sourceAlgorithms = sourceAlgorithms.map { $0.droppingUncalledProcedures() }\n",
+    "replace": "    let sourceAlgorithms = sourceAlgorithms\n",
+    "expect_layer": "tests",
+    "expect_test": "CompilerBoundaryDiagnosticTests",
+    "why": "A procedure that no step calls gives the call stack no frame type, and the model is refused. Like an unused definition, it must be accepted and left out of the compilation and the export."
   }
 ]

@@ -144,6 +144,12 @@ extension TLASpec {
       )
     }
     try validateAlgorithmPlacements()
+    // A procedure that no step calls is accepted and not compiled, the same as a definition nothing uses.
+    // It is still validated as written.
+    if algorithmPhase == .source {
+      for algorithm in sourceAlgorithms { try algorithm.requireValid() }
+    }
+    let sourceAlgorithms = sourceAlgorithms.map { $0.droppingUncalledProcedures() }
     var variables = variables
     var actions = actions
     var invariants = invariants
