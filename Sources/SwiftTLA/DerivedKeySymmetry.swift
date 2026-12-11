@@ -12,7 +12,7 @@
 struct DerivedKeySymmetry: Sendable {
     /// The operator the module defines and the `.cfg` selects with `SYMMETRY`.
     let operatorName: String
-    /// The definitions written after the module's body.
+    /// The definitions written after the module's body. The module must extend TLC for `Permutations`.
     let definitions: [String]
     /// The configured constant that holds the classes, when the operator does not permute every key.
     let classes: (name: String, value: TLAValue)?
@@ -69,19 +69,22 @@ struct DerivedKeySymmetry: Sendable {
         }
         let operatorName = available((eligible.count == 1 ? eligible[0] : "TypeParameter") + "Symmetry")
         let prefix = available("__SwiftTLAKeySymmetry")
-        let library = "\(prefix)TLC"
-        let instance = "LOCAL \(library) == INSTANCE TLC"
+        // `Permutations` comes from TLC, which the module then extends.
         if eligible.count == 1, classes.count == 1, Set(classes[0]) == keys[eligible[0]] {
             return Self(operatorName: operatorName,
-                definitions: [instance, "\(operatorName) == \(library)!Permutations(\(eligible[0]))"], classes: nil)
+                definitions: ["\(operatorName) == Permutations(\(eligible[0]))"], classes: nil)
         }
         let constant = available(operatorName + "Classes")
         let (permutation, member, key) = (prefix + "P", prefix + "C", prefix + "K")
         return Self(operatorName: operatorName, definitions: [
             "CONSTANT \(constant)",
-            instance,
-            "\(operatorName) == {\(permutation) \\in \(library)!Permutations(UNION \(constant)) :\n"
+            "\(operatorName) == {\(permutation) \\in Permutations(UNION \(constant)) :\n"
                 + "    \\A \(member) \\in \(constant) : \\A \(key) \\in \(member) : \(permutation)[\(key)] \\in \(member)}"
         ], classes: (constant, .set(Set(classes.map { .set(Set($0)) }))))
+    }
+
+    /// The identifiers in `text`.
+    static func words(in text: String) -> Set<String> {
+        Set(text.split { !($0.isLetter || $0.isNumber || $0 == "_") }.map(String.init))
     }
 }

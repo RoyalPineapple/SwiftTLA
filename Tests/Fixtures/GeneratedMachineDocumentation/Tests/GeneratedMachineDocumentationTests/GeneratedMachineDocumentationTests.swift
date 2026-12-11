@@ -167,7 +167,7 @@ struct GeneratedMachineDocumentationTests {
             #expect(module.tla.split(separator: "\n").filter { $0.hasPrefix("validTime ==") } == [Substring(predicate)])
             let cfg = try #require(module.cfg)
             #expect(cfg.split(separator: "\n").filter { $0.hasPrefix("INVARIANT ") } == [
-                "INVARIANT __SwiftTLAEvaluationOK", "INVARIANT validTime"
+                "INVARIANT TypeOK", "INVARIANT __SwiftTLAEvaluationOK", "INVARIANT validTime"
             ])
         }
     }
