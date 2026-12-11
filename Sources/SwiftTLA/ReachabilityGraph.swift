@@ -831,7 +831,7 @@ extension ReachabilityGraph {
                 let enabled = Set(projections.indices.compactMap { id in
                     taken[projections[id]]?.isEmpty == false ? id : nil
                 })
-                if let witness = checker.fairnessViolation(initialStates: initialIDs,
+                if let witness = try checker.fairnessViolation(initialStates: initialIDs,
                     isStrong: condition.isStrong, enabledStates: enabled,
                     takesAction: { source, target in
                         taken[projections[source]]?.contains(projections[target]) == true
