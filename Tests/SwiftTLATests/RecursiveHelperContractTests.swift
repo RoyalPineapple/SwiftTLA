@@ -72,6 +72,22 @@ struct RecursiveHelperContractTests {
         #expect(!source.contains("resolvedFunction"))
     }
 
+    /// ZSequences' `IsLexLeq` as a helper. Fails if a computed index `first[index]` is read without the shift from
+    /// Swift's 0 to the formal 1 (the comparison reads the wrong elements, or leaves the domain).
+    @Test("a recursive helper over an index computes Swift's lexicographic order")
+    func lexicographicOrderAgreesWithSwift() throws {
+        typealias Order = LexicographicOrderHelper
+        var machine = try Order.Machine.makeMachine()
+        try machine.send(.compare)
+        #expect(machine.state.ordered == Order.isLexLeq([1, 2], [1, 3, 0], 0))
+        #expect(machine.state.ordered)
+        try machine.send(.exchange)
+        try machine.send(.compare)
+        #expect(machine.state.left == [1, 3, 0])
+        #expect(machine.state.ordered == Order.isLexLeq([1, 3, 0], [1, 2], 0))
+        #expect(!machine.state.ordered)
+    }
+
     // MARK: - The rules of a recursive helper
 
     @Test("a helper that calls itself, directly or through another helper, compiles", arguments: [

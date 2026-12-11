@@ -129,3 +129,38 @@ enum DeepRecursiveHelper {
         }
     }
 }
+
+/// ZSequences' `IsLexLeq`, written as a recursive helper over Swift arrays: the first index where the arrays
+/// differ decides, and a prefix comes first. The recursive call is last, with the index moving up.
+@TLAModel
+enum LexicographicOrderHelper {
+    struct State {
+        var left: [Int] = [1, 2]
+        var right: [Int] = [1, 3, 0]
+        var ordered: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compare
+        case exchange
+    }
+
+    static func isLexLeq(_ lhs: [Int], _ rhs: [Int], _ index: Int) -> Bool {
+        index == lhs.count || index == rhs.count
+            ? lhs.count <= rhs.count
+            : (lhs[index] < rhs[index] ? true
+                : (lhs[index] > rhs[index] ? false : isLexLeq(lhs, rhs, index + 1)))
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "LexicographicOrderHelper") { state in
+            Do(Action.compare) {
+                state.ordered.set(isLexLeq(state.left, state.right, 0))
+            }
+            Do(Action.exchange) {
+                state.left.set(state.right)
+                state.right.set(state.left)
+            }
+        }
+    }
+}
