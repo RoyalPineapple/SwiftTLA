@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 import SwiftTLA
 import UpstreamParity
@@ -6,13 +7,17 @@ private enum NativeCommandError: Error, CustomStringConvertible {
     case usage
     case unknownScenario(String)
     case outputExists(String)
+    case noStateSearch(String)
 
     var description: String {
         switch self {
         case .usage:
-            return "Usage: tlc-validate native list | native run --case <id-or-all> --output <directory> --maximum-states <positive-integer>"
+            return "Usage: tlc-validate native list"
+                + " | native run --case <id-or-all> --output <directory> --maximum-states <positive-integer>"
+                + " | native check --case <id-or-all> --maximum-states <positive-integer>"
         case .unknownScenario(let id): return "unknown scenario: \(id)"
         case .outputExists(let path): return "output already exists: \(path)"
+        case .noStateSearch(let id): return "\(id) checks assumptions only; it has no state search to check"
         }
     }
 }
@@ -25,6 +30,7 @@ func runNative(arguments: [String]) -> Never {
             print(String(decoding: try JSONEncoder().encode(scenarios.map(\.id) + assumptions.map(\.id)), as: UTF8.self))
             exit(0)
         }
+        if arguments.first == "check" { runNativeCheck(arguments: arguments) }
         guard arguments.count == 7, arguments[0] == "run", arguments[1] == "--case",
               arguments[3] == "--output", arguments[5] == "--maximum-states",
               let maximumStates = Int(arguments[6]), maximumStates > 0 else {
@@ -76,4 +82,61 @@ func runNative(arguments: [String]) -> Never {
         writeDiagnostic("native: \(error)\n")
         exit(2)
     }
+}
+
+/// The exhaustive search without evidence: one line per case with the verdicts, the counts and the
+/// search's own wall time. Scenario construction and rendering are reported separately.
+private func runNativeCheck(arguments: [String]) -> Never {
+    do {
+        guard arguments.count == 5, arguments[1] == "--case", arguments[3] == "--maximum-states",
+              let maximumStates = Int(arguments[4]), maximumStates > 0 else {
+            throw NativeCommandError.usage
+        }
+        let loadStartedAt = DispatchTime.now().uptimeNanoseconds
+        let selected = try modelValidationScenarios(caseID: arguments[2] == "all" ? nil : arguments[2])
+        let loadNanoseconds = DispatchTime.now().uptimeNanoseconds - loadStartedAt
+        guard !selected.isEmpty else {
+            if arguments[2] != "all", try !assumptionValidationScenarios(caseID: arguments[2]).isEmpty {
+                throw NativeCommandError.noStateSearch(arguments[2])
+            }
+            throw NativeCommandError.unknownScenario(arguments[2])
+        }
+        print("native check: scenarios loaded in \(seconds(loadNanoseconds)) s")
+        var batch = CorpusRenderBatch()
+        var failures = 0
+        for (id, scenario) in selected {
+            do {
+                let renderStartedAt = DispatchTime.now().uptimeNanoseconds
+                let rendered = try batch.render(scenario)
+                let renderNanoseconds = DispatchTime.now().uptimeNanoseconds - renderStartedAt
+                let measured = try NativeValidationRunner.check(scenario: scenario, rendered: rendered,
+                    maximumStates: maximumStates)
+                print("native check \(id): \(nativeCheckVerdicts(measured.report)); "
+                    + "states=\(measured.report.states) edges=\(measured.report.edges); "
+                    + "search=\(seconds(measured.searchNanoseconds)) s "
+                    + "prepare=\(seconds(renderNanoseconds + measured.preparationNanoseconds)) s")
+            } catch {
+                failures += 1
+                writeDiagnostic("native check \(id): \(error)\n")
+            }
+        }
+        exit(failures == 0 ? 0 : 2)
+    } catch {
+        writeDiagnostic("native: \(error)\n")
+        exit(2)
+    }
+}
+
+private func seconds(_ nanoseconds: UInt64) -> String {
+    String(format: "%.3f", Double(nanoseconds) / 1_000_000_000)
+}
+
+private func nativeCheckVerdicts(_ report: NativeValidationReport) -> String {
+    var parts = report.properties.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value.rawValue)" }
+    if let deadlock = report.deadlock { parts.append("deadlock=\(deadlock.rawValue)") }
+    if let name = report.postconditionName, let verdict = report.postcondition {
+        parts.append("\(name)=\(verdict.rawValue)")
+    }
+    if let initial = report.initialEvaluationFailure { parts.append("initialEvaluationFailure=\(initial.rawValue)") }
+    return parts.isEmpty ? "no checks selected" : parts.joined(separator: " ")
 }
