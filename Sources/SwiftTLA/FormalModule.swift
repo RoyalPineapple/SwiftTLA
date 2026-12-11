@@ -428,10 +428,6 @@ package struct FormalModuleClosure: Sendable {
   }
 
   static func resolve(root: TLASpec) throws -> FormalModuleClosure {
-    var entries: [Entry] = []
-    var edges: [Edge] = []
-    var sourceByName: [String: CompilationIdentity] = [:]
-    var active: [String] = []
 
     func diagnostic(
       _ code: CompilationDiagnostic.Code,
@@ -565,71 +561,98 @@ package struct FormalModuleClosure: Sendable {
       }
     }
 
-    func visit(_ sourceModule: TLASpec, path: [String]) throws {
-      let module = try sourceModule.loweredSourceModel()
-      try validateDeclaredRelationships(module, path: path)
-      let source = module.compilationIdentity
-      if let previousSource = sourceByName[module.name] {
-        guard previousSource == source else {
-          throw diagnostic(
-            .conflictingFormalModuleSource,
-            path: path,
-            expected: "one canonical source for module '\(module.name)'",
-            actual: "a second source with the same module name",
-            nextSafeAction: "Rename one module or import the same canonical source, then compile again."
-          )
-        }
-        if let cycleStart = active.firstIndex(of: module.name) {
-          throw diagnostic(
-            .cyclicFormalModule,
-            path: path,
-            expected: "an acyclic formal module graph",
-            actual: Array(active[cycleStart...]).joined(separator: " -> ") + " -> \(module.name)",
-            nextSafeAction: "Break the import or instance cycle, then compile again."
-          )
-        }
-        return
+    // One node for each module name and canonical source, numbered in the order they are met. A module
+    // that does not lower is a node of its own with no relationships: the search reports it if it gets there.
+    struct Source: Hashable {
+      let name: String
+      let identity: CompilationIdentity
+    }
+    struct Link {
+      let from: Int
+      let toModule: String
+      let label: [String]
+      let kind: EdgeKind
+    }
+    var modules: [Result<TLASpec, any Error>] = []
+    var numbers: [Source: Int] = [:]
+    func number(_ sourceModule: TLASpec) -> Int {
+      let lowered = Result { try sourceModule.loweredSourceModel() }
+      if case .success(let module) = lowered {
+        let source = Source(name: module.name, identity: module.compilationIdentity)
+        if let known = numbers[source] { return known }
+        numbers[source] = modules.count + 1
       }
-
-      sourceByName[module.name] = source
-      active.append(module.name)
-      defer { active.removeLast() }
-
+      modules.append(lowered)
+      return modules.count
+    }
+    _ = number(root)
+    var successors: [[Int]] = []
+    var links: [Link] = []
+    while successors.count < modules.count {
+      let node = successors.count + 1
+      guard case .success(let module) = modules[node - 1] else {
+        successors.append([])
+        continue
+      }
+      var targets: [Int] = []
       for imported in module.imports {
         let configuration = module.importConfigurations.first { $0.moduleName == imported.name }
-        let edgePath = path + [imported.name]
-        edges.append(Edge(
-          owningRoot: root.name,
-          fromModule: module.name,
-          toModule: imported.name,
-          structuralPath: edgePath,
-          kind: .importModule(configuration: configuration)
-        ))
-        try visit(imported, path: edgePath)
+        links.append(Link(from: node, toModule: imported.name, label: [imported.name],
+          kind: .importModule(configuration: configuration)))
+        targets.append(number(imported))
       }
       for instance in module.moduleInstances {
-        let edgePath = path + [instance.name, instance.module.name]
-        edges.append(Edge(
-          owningRoot: root.name,
-          fromModule: module.name,
-          toModule: instance.module.name,
-          structuralPath: edgePath,
-          kind: .namedInstance(namespace: instance.name, arguments: module.instanceArguments(for: instance))
-        ))
-        try visit(instance.module, path: edgePath)
+        links.append(Link(from: node, toModule: instance.module.name, label: [instance.name, instance.module.name],
+          kind: .namedInstance(namespace: instance.name, arguments: module.instanceArguments(for: instance))))
+        targets.append(number(instance.module))
       }
-
-      entries.append(
-        Entry(
-          id: .init(ordinal: entries.count),
-          module: module,
-          owningRoot: root.name,
-          structuralPath: path
-        )
-      )
+      successors.append(targets)
     }
 
-    try visit(root, path: [root.name])
+    var machine = try PostOrderClosure.Machine.makeMachine(configuration: .init(successors: successors, root: 1))
+    _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
+
+    // The search entered modules in this order; each one is lowered and checked when it is entered.
+    var paths = [[String]](repeating: [], count: modules.count)
+    func edgePath(_ position: Int) -> [String] {
+      paths[links[position - 1].from - 1] + links[position - 1].label
+    }
+    var sourceByName: [String: CompilationIdentity] = [:]
+    for node in machine.state.preorder {
+      let foundBy = machine.state.foundBy[node - 1]
+      let path = foundBy == 0 ? [root.name] : edgePath(foundBy)
+      paths[node - 1] = path
+      let module = try modules[node - 1].get()
+      try validateDeclaredRelationships(module, path: path)
+      guard sourceByName[module.name] == nil else {
+        throw diagnostic(
+          .conflictingFormalModuleSource,
+          path: path,
+          expected: "one canonical source for module '\(module.name)'",
+          actual: "a second source with the same module name",
+          nextSafeAction: "Rename one module or import the same canonical source, then compile again."
+        )
+      }
+      sourceByName[module.name] = module.compilationIdentity
+    }
+    if let closing = machine.state.edges.last, !machine.state.cycle.isEmpty {
+      let names = try machine.state.cycle.map { try modules[$0 - 1].get().name }
+      throw diagnostic(
+        .cyclicFormalModule,
+        path: edgePath(closing),
+        expected: "an acyclic formal module graph",
+        actual: names.joined(separator: " -> "),
+        nextSafeAction: "Break the import or instance cycle, then compile again."
+      )
+    }
+    let entries = try machine.state.order.enumerated().map { ordinal, node in
+      Entry(id: .init(ordinal: ordinal), module: try modules[node - 1].get(), owningRoot: root.name,
+        structuralPath: paths[node - 1])
+    }
+    let edges = try machine.state.edges.map { position in
+      Edge(owningRoot: root.name, fromModule: try modules[links[position - 1].from - 1].get().name,
+        toModule: links[position - 1].toModule, structuralPath: edgePath(position), kind: links[position - 1].kind)
+    }
     try Self.validateImportedSymbols(entries: entries, edges: edges, diagnostic: diagnostic)
     guard let rootEntry = entries.last else {
       throw diagnostic(
