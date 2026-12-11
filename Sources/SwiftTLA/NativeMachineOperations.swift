@@ -1,3 +1,5 @@
+import Foundation
+
 /// A failed value operation while executing a generated Swift machine.
 public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStringConvertible {
     public enum IntegerOperation: String, Equatable, Sendable {
@@ -483,6 +485,30 @@ public enum _NativeMachineOperations: Sendable {
             throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: _NativeSet<TargetMember>.self))
         }
         return target
+    }
+
+    /// The author's `Swift.String` for a formal string a record field stores as `String`.
+    ///
+    /// A Swift string reads back in canonical composition, so a formal string that is not composed
+    /// that way has no `String` that keeps it, and is rejected.
+    public static func authoredString(_ value: _NativeString) throws -> String {
+        let text = value.formalString
+        guard text.precomposedStringWithCanonicalMapping.utf8.elementsEqual(text.utf8) else {
+            throw TLAStateProjectionDiagnostic.invalidValue(path: "Swift.String")
+        }
+        return text
+    }
+
+    /// The author's Swift `Set` for a set computed with formal identity, which a record field stores as `Set`.
+    ///
+    /// Two members the formal identity keeps apart and Swift equality merges are rejected.
+    public static func authoredSet<Identity: _NativeSetIdentity>(_ value: _NativeSet<Identity>) throws -> Set<Identity.IdentifiedValue>
+    where Identity.IdentifiedValue: Hashable {
+        let members = Set(value)
+        guard members.count == value.count else {
+            throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Set<Identity.IdentifiedValue>.self))
+        }
+        return members
     }
 
     public static func stringSet() throws -> Set<FormalString> {

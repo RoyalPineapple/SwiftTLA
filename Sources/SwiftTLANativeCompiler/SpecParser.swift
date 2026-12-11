@@ -377,11 +377,11 @@ package final class ParserSession {
 
     /// The model's registered State: its fields, how the closure names it, and its preferred start.
     package struct AuthoredStateBinding {
-        /// One State field: its declaration, resolved type, collection storage, initializer and whether that is a domain.
+        /// One State field: its declaration, resolved type, authored Swift type, initializer and whether that is a domain.
         package struct Field {
             let field: AuthoredStateField
             package let type: CompiledValueType
-            let collection: AuthoredCollectionStorage?
+            let authored: AuthoredSwiftType?
             let input: ExprSyntax
             let isDomain: Bool
         }
@@ -1537,8 +1537,8 @@ package final class ParserSession {
                     elements.append(element)
                 }
                 return literalType.name == "TupleExpr" ? .tupleLiteral(elements) : formalZeroBasedSequence(elements)
-            case "Pair", "Triple", "Quintuple":
-                let count = literalType.name == "Pair" ? 2 : literalType.name == "Triple" ? 3 : 5
+            case "Pair", "Triple", "Quadruple", "Quintuple":
+                let count = ["Pair": 2, "Triple": 3, "Quadruple": 4][literalType.name] ?? 5
                 guard call.arguments.count == count else { return nil }
                 let elements = call.arguments.compactMap { decodeTypedFacadeValue($0.expression, scope: scope) }
                 guard elements.count == count else { return nil }
@@ -2716,6 +2716,7 @@ package final class ParserSession {
         switch name {
         case "Pair": return (["first", "second"], initializer)
         case "Triple": return (["first", "second", "third"], initializer)
+        case "Quadruple": return (["first", "second", "third", "fourth"], initializer)
         case "Quintuple": return (["first", "second", "third", "fourth", "fifth"], initializer)
         default: return nil
         }

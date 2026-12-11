@@ -45,7 +45,7 @@ extension AuthoredConfigurationExpansion {
             "public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] { \(owner)._configurationFields }",
             "public func formalParameters() throws -> SwiftTLA.TLAStateProjection { try \(owner)._projectConfiguration(self) }",
             "fileprivate func _validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType?) -> SwiftTLA.ValidationDeclaration { SwiftTLA.Validation(name, label: label) { \(raw: bindings) } }",
-        ] + AuthoredIdentityMembers.record(fields: fields.map(\.name), formalFields: AuthoredIdentityMembers.fields(in: node))
+        ] + IdentityMembers.record(fields: fields.map(\.name), formalFields: IdentityMembers.fields(in: node))
     }
 
     public static func expansion(of _: AttributeSyntax, attachedTo _: some DeclGroupSyntax,

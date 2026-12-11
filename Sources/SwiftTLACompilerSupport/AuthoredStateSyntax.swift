@@ -28,9 +28,9 @@ package struct AuthoredStateField {
         case .inferred(let type): type
         }
     }
-    package func authoredCollectionStorage(using resolver: SourceTypeResolver) throws -> AuthoredCollectionStorage? {
+    package func authoredSwiftType(using resolver: SourceTypeResolver) throws -> AuthoredSwiftType? {
         guard case .annotated(let type) = fieldType else { return nil }
-        return try resolver.authoredCollectionStorage(for: type)
+        return try resolver.authoredSwiftType(for: type)
     }
 
     package let initial: ExprSyntax?

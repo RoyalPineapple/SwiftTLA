@@ -570,5 +570,25 @@
     "expect_layer": "tests",
     "expect_test": "OperatorParameterExportTests",
     "why": "The resolver no longer records which calls go through an operator parameter, so the export writes `op(a, b)` as a call to the callback's per-instance function, which has no definition: the body reads __Module_resolvedFunctionN(a, b) instead of op(a, b). The Swift machine is unchanged; only the hand-written export text sees it."
+  },
+  {
+    "id": "emitter-mirrors-an-authored-record-again",
+    "construct": "authored record: the author's struct is the only storage",
+    "file": "Sources/SwiftTLANativeCompiler/NativeTypeDeclarations.swift",
+    "find": "                if !Self.supportsPublicValueType(type) && !authoredRecords.contains(type) {\n",
+    "replace": "                if !Self.supportsPublicValueType(type) {\n",
+    "expect_layer": "tests",
+    "expect_test": "AuthoredStorageTests",
+    "why": "A record with a String field, in State or only an action payload, gets a generated NativeRecordN mirror again, and every read and write of it converts between the mirror and the author's struct."
+  },
+  {
+    "id": "emitter-computes-swift-collections-with-formal-identity",
+    "construct": "authored collection: a Swift Set or Dictionary of the model's own types is computed as the author spelled it",
+    "file": "Sources/SwiftTLANativeCompiler/MacroCompilation.swift",
+    "find": "            if members.allSatisfy({ swiftEqualityIsFormal($0, program: program, surface: surface) }) { swift.insert(type) }\n",
+    "replace": "            if members.allSatisfy({ swiftEqualityIsFormal($0, program: program, surface: surface) }) { formal.insert(type) }\n",
+    "expect_layer": "tests",
+    "expect_test": "AuthoredStorageTests",
+    "why": "An authored [Node: Set<Node>] is computed as FormalDictionary of FormalSet again, so every read and write of the State field is projected between the two dictionary types."
   }
 ]

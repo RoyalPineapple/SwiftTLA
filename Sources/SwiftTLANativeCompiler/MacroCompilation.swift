@@ -15,11 +15,13 @@ package struct GeneratedSurface: Sendable {
     package var authoredActionNames: [String: String] = [:]
     package var payloadLabels: [String: [String]] = [:]
     package var constrainedConfigurationFields: Set<String> = []
-    package var projectedConfigurationFields: Set<String> = []
+    /// The author's Swift type of each configuration field, by field name.
+    package var authoredConfigurationTypes: [String: AuthoredSwiftType] = [:]
     package var sourceSetIdentities: Set<String> = []
-    package var authoredStorageRecords: Set<CompiledValueType> = []
-    package var authoredSwiftStringFields: [CompiledValueType: Set<String>] = [:]
-    package var authoredSwiftSetFields: [CompiledValueType: Set<String>] = [:]
+    /// The author's Swift type of each field of each record the model declares, by the record's type.
+    package var authoredRecordFields: [CompiledValueType: [String: AuthoredSwiftType]] = [:]
+    /// The qualified names of the model's enums and structs that declare their own `==` or `hash(into:)`.
+    package var customEqualityTypes: Set<String> = []
     package var isParameterlessRefinementTarget = false
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]
@@ -41,12 +43,117 @@ package final class MacroCompilation: Sendable {
     package let program: CompiledProgram
     package let surface: GeneratedSurface
     let api: GeneratedMachineAPI
+    /// The set and dictionary types that generated code computes with as the author's Swift `Set` and
+    /// `Dictionary`, and those it computes with as `FormalSet` and `FormalDictionary`, where the author's
+    /// spelling decides. Every other collection type keeps the default: formal identity exactly when its
+    /// members contain one of the model's own types.
+    package let swiftCollections: Set<CompiledValueType>
+    package let formalCollections: Set<CompiledValueType>
 
     package init(program: CompiledProgram, surface: GeneratedSurface) throws {
         self.program = program
         self.surface = surface
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
+        (swiftCollections, formalCollections) = Self.collectionSpellings(program: program, surface: surface)
+    }
+
+    private enum CollectionSpelling { case swift, formal }
+
+    /// Collects the author's spelling of every set and dictionary type in the model's State, Configuration and
+    /// records. A type spelled one way everywhere is computed that way, when its Swift form is sound: a Swift
+    /// `Set` or `Dictionary` only of members whose Swift equality is their formal equality.
+    private static func collectionSpellings(program: CompiledProgram, surface: GeneratedSurface)
+        -> (swift: Set<CompiledValueType>, formal: Set<CompiledValueType>) {
+        var spellings: [CompiledValueType: Set<CollectionSpelling>] = [:]
+        var visitedRecords: Set<CompiledValueType> = []
+        func walk(_ type: CompiledValueType, _ authored: AuthoredSwiftType) {
+            switch (type, authored) {
+            case (.set(let element), .swiftSet(let member)):
+                spellings[type, default: []].insert(.swift)
+                walk(element, member)
+            case (.set(let element), .formalSet(let member)):
+                spellings[type, default: []].insert(.formal)
+                walk(element, member)
+            case (.dictionary(let key, let value), .swiftDictionary(let keyType, let valueType)):
+                spellings[type, default: []].insert(.swift)
+                walk(key, keyType)
+                walk(value, valueType)
+            case (.dictionary(let key, let value), .formalDictionary(let keyType, let valueType)):
+                spellings[type, default: []].insert(.formal)
+                walk(key, keyType)
+                walk(value, valueType)
+            case (.dictionary(_, let value), .zeroBasedSequence(let element)):
+                walk(value, element)
+            case (.array(let element), .array(let member)):
+                walk(element, member)
+            case (.tuple(let elements), .tuple(let members)) where elements.count == members.count:
+                for (element, member) in zip(elements, members) { walk(element, member) }
+            case (.oneOf(let first, let second), .oneOf(let firstType, let secondType)):
+                walk(first, firstType)
+                walk(second, secondType)
+            case (.nominalRecord(_, let fields), .nominal):
+                guard visitedRecords.insert(type).inserted, let authoredFields = surface.authoredRecordFields[type] else { return }
+                for field in fields {
+                    if let fieldType = authoredFields[field.name] { walk(field.type, fieldType) }
+                }
+            default: break
+            }
+        }
+        if surface.authoredHeader?.state != nil {
+            for variable in program.layout.variables {
+                if let authored = variable.authoredSwiftType, let type = program.variableTypes[variable.id] { walk(type, authored) }
+            }
+        }
+        for parameter in program.layout.parameters {
+            if let authored = surface.authoredConfigurationTypes[parameter.reference.name],
+               let type = program.bindingTypes[parameter.binder] { walk(type, authored) }
+        }
+        for record in surface.authoredRecordFields.keys { walk(record, .nominal("")) }
+        var swift: Set<CompiledValueType> = [], formal: Set<CompiledValueType> = []
+        for (type, spelled) in spellings where spelled.count == 1 {
+            if spelled == [.formal] {
+                formal.insert(type)
+                continue
+            }
+            let members: [CompiledValueType]
+            switch type {
+            case .set(let element): members = [element]
+            case .dictionary(let key, let value): members = [key, value]
+            default: continue
+            }
+            if members.allSatisfy({ swiftEqualityIsFormal($0, program: program, surface: surface) }) { swift.insert(type) }
+        }
+        return (swift, formal)
+    }
+
+    /// Swift `==` and `hash(into:)` of the Swift type the model stores for `type` agree with formal equality.
+    private static func swiftEqualityIsFormal(_ type: CompiledValueType, program: CompiledProgram, surface: GeneratedSurface) -> Bool {
+        switch type {
+        case .int, .bool, .string: return true
+        case .named(let name):
+            // Two cases with one formal value are distinct Swift values.
+            guard !surface.customEqualityTypes.contains(name), let cases = program.enums.cases[name] else { return false }
+            return Set(cases.map(\.value)).count == cases.count
+        case .nominalRecord(let name, let fields):
+            // A Swift `String` compares canonically equivalent spellings as equal.
+            guard !surface.customEqualityTypes.contains(name), let authored = surface.authoredRecordFields[type],
+                  !authored.values.contains(.swiftString) else { return false }
+            return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface) }
+        case .array(let element), .set(let element):
+            return swiftEqualityIsFormal(element, program: program, surface: surface)
+        case .dictionary(let key, let value):
+            return swiftEqualityIsFormal(key, program: program, surface: surface)
+                && swiftEqualityIsFormal(value, program: program, surface: surface)
+        case .tuple(let elements):
+            return elements.allSatisfy { swiftEqualityIsFormal($0, program: program, surface: surface) }
+        case .oneOf(let first, let second):
+            // Two alternatives never equal in Swift must never hold one formal value.
+            return swiftEqualityIsFormal(first, program: program, surface: surface)
+                && swiftEqualityIsFormal(second, program: program, surface: surface)
+                && (try? CompiledValueType.preservingUnion(first, second, namedDomains: program.enums.domains)) != nil
+        default: return false
+        }
     }
 
     var branchLocations: [Int: String] { surface.branchLocations }
@@ -56,12 +163,12 @@ package final class MacroCompilation: Sendable {
     var hasPublicActionDeclarations: Bool { surface.hasPublicActionDeclarations }
     var publicActionArguments: [String: String] { surface.publicActionArguments }
     package var isParameterlessRefinementTarget: Bool { surface.isParameterlessRefinementTarget }
-    var authoredStorageRecords: Set<CompiledValueType> { surface.authoredStorageRecords }
-    var authoredSwiftStringFields: [CompiledValueType: Set<String>] { surface.authoredSwiftStringFields }
-    var authoredSwiftSetFields: [CompiledValueType: Set<String>] { surface.authoredSwiftSetFields }
+    /// Every record the model declares is stored as the author's own struct.
+    var authoredStorageRecords: Set<CompiledValueType> { Set(surface.authoredRecordFields.keys) }
+    var authoredRecordFields: [CompiledValueType: [String: AuthoredSwiftType]] { surface.authoredRecordFields }
     var sourceSetIdentities: Set<String> { surface.sourceSetIdentities }
     var constrainedConfigurationFields: Set<String> { surface.constrainedConfigurationFields }
-    var projectedConfigurationFields: Set<String> { surface.projectedConfigurationFields }
+    var authoredConfigurationTypes: [String: AuthoredSwiftType] { surface.authoredConfigurationTypes }
     var preferredStart: [(String, CompiledValue, CompiledValueType)]? { surface.preferredStart }
     var authoredHeader: SpecTypeHeader? { surface.authoredHeader }
     var effectsType: String? { surface.effectsType }

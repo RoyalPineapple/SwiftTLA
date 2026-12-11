@@ -282,7 +282,7 @@ struct InPlaceCollectionStepTests {
         let commits = try inPlaceCommits(InPlacePairedSteps.self, in: fixtures)
         #expect(Set(commits.keys) == ["record", "retire", "recordSum"])
         let record = try #require(commits["record"])
-        #expect(record.contains(".insert(") && record.contains(".index(forKey:"))
+        #expect(record.contains(".insert(") && record.contains(".replaceValue("))
         let retire = try #require(commits["retire"])
         #expect(retire.contains(".remove(") && retire.contains(".append("))
     }
