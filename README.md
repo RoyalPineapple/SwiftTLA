@@ -269,4 +269,4 @@ The Apple examples use `@TLAEffects` to describe work the app performs after a t
 ## Requirements
 
 - **Linux.** The portable Swift package and its macro client build on Ubuntu 24.04 with the runner’s installed Swift toolchain. SwiftPM resolves SwiftSyntax and swift-crypto.
-- **macOS.** The package declares macOS 14 or later. CI runs the SwiftUI client and Apple framework examples on macOS 15 with Xcode 26.3.
+- **macOS.** The package declares macOS 14 or later. CI runs the SwiftUI client and Apple framework examples with Xcode 27.2.
