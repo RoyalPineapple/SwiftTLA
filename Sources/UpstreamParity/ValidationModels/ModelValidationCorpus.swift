@@ -63,7 +63,7 @@ package struct CorpusRenderBatch {
             throw CocoaError(.fileReadInapplicableStringEncoding)
         }
         let model = try CompiledModel(source: source, declarationNamed: declaration, fileName: file.path,
-            modules: withImports ? catalog.formalModules : TLAStandardLibrary.formalModules)
+            linked: withImports ? catalog.linked : TLAStandardLibrary.linked)
         models[key] = (bytes, model)
         return model
     }

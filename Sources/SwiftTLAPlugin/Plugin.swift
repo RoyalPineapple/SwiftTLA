@@ -6,7 +6,7 @@ import SwiftTLAModelExpansion
 // The compiler finds a macro by plugin module and type name, so the types are declared here.
 // Their implementations are in SwiftTLAModelExpansion, shared with swifttla-generate.
 public struct ModelMacro: ModelExpansion {
-    public static let formalModules = TLAStandardLibrary.formalModules
+    public static var linked: [any TLALinked.Type] { TLAStandardLibrary.linked }
 }
 public struct AuthoredConfigurationMacro: AuthoredConfigurationExpansion {}
 public struct ConfigurationDomainMacro: ConfigurationDomainExpansion {}

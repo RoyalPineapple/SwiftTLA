@@ -58,16 +58,17 @@ public struct PortCatalog: Sendable {
 
     package let referenceTuples: [String: [String: TupleRecord]]
     package let referenceRecords: [String: IndexedRecord]
-    package let formalModules: [String: TLASpec]
+    /// The declarations the ports' model plugin links, so the corpus compiles each port as its plugin does.
+    package let linked: [any TLALinked.Type]
 
     public init(modelDirectory: String = "", models: [PortModel] = [], assumptions: [PortAssumptions] = [],
-                refinements: [String: String] = [:], formalModules: [String: TLASpec] = TLAStandardLibrary.formalModules,
+                refinements: [String: String] = [:], linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
                 referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:]) {
         self.modelDirectory = modelDirectory
         self.models = models
         self.assumptions = assumptions
         self.refinements = refinements
-        self.formalModules = formalModules
+        self.linked = linked
         self.referenceRecords = referenceRecords
         self.referenceTuples = referenceTuples
     }

@@ -8,7 +8,7 @@ import UpstreamFormalModules
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition)
-private macro ImportedModel() = #externalMacro(module: "UpstreamModelPlugin", type: "ImportedModelMacro")
+private macro ImportedModel() = #externalMacro(module: "UpstreamModelPlugin", type: "UpstreamModelPlugin.ModelMacro")
 
 /// The bounded KeyValueStore snapshot-isolation model from the upstream
 /// PlusCal corpus.

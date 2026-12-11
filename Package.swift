@@ -41,8 +41,17 @@ let package = Package(
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
         ], swiftSettings: settings),
+        // Writes an author's model plugin (`@TLAModelPlugin`). Syntax only, so the expansion library can declare it.
+        .macro(name: "SwiftTLAModelPluginMacro", dependencies: [
+            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            .product(name: "SwiftDiagnostics", package: "swift-syntax"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
+        ], swiftSettings: settings),
         .target(name: "SwiftTLAModelExpansion", dependencies: [
-            "SwiftTLA", "SwiftTLANativeCompiler", "SwiftTLACompilerSupport",
+            "SwiftTLA", "SwiftTLANativeCompiler", "SwiftTLACompilerSupport", "SwiftTLAModelPluginMacro",
+            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
@@ -101,7 +110,7 @@ if hasPorts {
         .target(name: "UpstreamFormalModules", dependencies: ["SwiftTLA"],
             path: "Ports/Sources/UpstreamPorts/KeyValueStore/Modules", swiftSettings: settings),
         .macro(name: "UpstreamModelPlugin", dependencies: [
-            "SwiftTLAModelExpansion", "UpstreamFormalModules",
+            "SwiftTLA", "SwiftTLAModelExpansion", "UpstreamFormalModules",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], path: "Ports/Plugins/UpstreamModelPlugin", swiftSettings: settings),

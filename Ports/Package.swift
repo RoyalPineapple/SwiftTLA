@@ -17,7 +17,7 @@ let package = Package(
         .target(name: "UpstreamFormalModules", dependencies: [.product(name: "SwiftTLA", package: "SwiftTLA")],
             path: "Sources/UpstreamPorts/KeyValueStore/Modules", swiftSettings: settings),
         .macro(name: "UpstreamModelPlugin", dependencies: [
-            .product(name: "SwiftTLAModelExpansion", package: "SwiftTLA"), "UpstreamFormalModules",
+            .product(name: "SwiftTLA", package: "SwiftTLA"), .product(name: "SwiftTLAModelExpansion", package: "SwiftTLA"), "UpstreamFormalModules",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], path: "Plugins/UpstreamModelPlugin", swiftSettings: settings),

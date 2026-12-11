@@ -10,7 +10,7 @@ import SwiftTLA
 package enum MacroExpansionHost {
     // The same one-line macro types the compiler plugin declares.
     package struct ModelMacro: ModelExpansion {
-        package static let formalModules = TLAStandardLibrary.formalModules
+        package static var linked: [any TLALinked.Type] { TLAStandardLibrary.linked }
     }
     package struct AuthoredConfigurationMacro: AuthoredConfigurationExpansion {}
     package struct ConfigurationDomainMacro: ConfigurationDomainExpansion {}

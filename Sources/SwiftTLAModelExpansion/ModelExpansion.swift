@@ -32,9 +32,10 @@ private final class AssumedRecordTypeUse: SyntaxVisitor {
     }
 }
 
-/// Macro plugins may supply their own compiled formal modules by Swift declaration name.
+/// A model macro, written once here. A plugin supplies only its linked list: the formal modules and shared declarations
+/// its models may name. `@TLAModelPlugin` writes it from the plugin's attribute.
 public protocol ModelExpansion: MemberMacro, MemberAttributeMacro, ExtensionMacro {
-    static var formalModules: [String: TLASpec] { get }
+    static var linked: [any TLALinked.Type] { get }
 }
 
 private struct DeclarationFacts {
@@ -65,10 +66,10 @@ private struct DeclarationFacts {
 
 extension ModelExpansion {
     /// What the attribute and extension roles need from the compiled model. Each role is a separate callback, so
-    /// each compiles the declaration again: the facts are a function of the declaration and the plugin's modules.
+    /// each compiles the declaration again: the facts are a function of the declaration and the plugin's linked list.
     fileprivate static func declarationFacts(_ declaration: some DeclGroupSyntax) -> DeclarationFacts? {
         guard declaration.asProtocol(NamedDeclSyntax.self) != nil,
-              let model = try? TLASpecVerifier.parseAndVerify(declaration, modules: formalModules) else { return nil }
+              let model = try? TLASpecVerifier.parseAndVerify(declaration, linked: linked) else { return nil }
         return DeclarationFacts(model, types: NativeTypeDeclarations(model: model))
     }
 
@@ -206,7 +207,7 @@ extension ModelExpansion {
         }
         let helpers = TLASpecVerifier.helperOverloads(in: declaration)
         do {
-            let model = try TLASpecVerifier.parseAndVerify(declaration, modules: formalModules) { arm in
+            let model = try TLASpecVerifier.parseAndVerify(declaration, linked: linked) { arm in
                 guard let endToken = arm.rightParen,
                       let start = context.location(of: arm.calledExpression, at: .afterLeadingTrivia, filePathMode: .filePath),
                       let end = context.location(of: endToken, at: .beforeTrailingTrivia, filePathMode: .filePath),
