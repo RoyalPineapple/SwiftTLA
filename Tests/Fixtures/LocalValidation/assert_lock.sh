@@ -73,14 +73,14 @@ assert_static_started() {
 start_lock_holder() {
     : > "$lock_file"
     rm -f -- "$holder_ready_file"
+    # Hold until released. The EXIT trap removes the ready file, and a holder
+    # whose test is gone lets go, so no fixed lifetime is needed.
     /usr/bin/lockf -s -k -w -t 0 "$lock_file" sh -c '
         touch "$1"
-        for _ in $(seq 1 150); do
-            [ -e "$1" ] || exit 0
+        while [ -e "$1" ] && kill -0 "$2" 2>/dev/null; do
             sleep 0.1
         done
-        exit 1
-    ' sh "$holder_ready_file" &
+    ' sh "$holder_ready_file" "$$" &
     holder_pid=$!
     for _ in {1..20}; do
         [[ -f "$holder_ready_file" ]] && return
@@ -92,6 +92,35 @@ start_lock_holder() {
 release_lock_holder() {
     rm -f -- "$holder_ready_file"
     wait "$holder_pid"
+}
+
+# Background wrapper jobs prepare for an unbounded time before their command
+# starts (port-build hashes sources and asks xcrun for the toolchain). Wait for
+# the command's marker or for the job to exit. The wrapper's own lock and
+# capacity waits time out after 30s with a message, so the 60s limit only
+# catches a hang, and it lists what the job was running.
+await_started() {
+    local marker="$1" job_pid="$2" log="$3" job="$4" started=$SECONDS job_status=0
+    until [[ -s "$marker" ]]; do
+        if ! kill -0 "$job_pid" 2>/dev/null && [[ ! -s "$marker" ]]; then
+            wait "$job_pid" || job_status=$?
+            fail "$job exited with status $job_status before its command started; log: $(<"$log")"
+        fi
+        if ((SECONDS - started >= 60)); then
+            fail "$job did not start its command within 60s; log: $(<"$log"); processes:
+$(ps -axo pid=,ppid=,etime=,command= | awk -v root="$job_pid" '
+    { line[$1] = $0; parent[$1] = $2 }
+    END {
+        tree[root] = 1
+        do {
+            changed = 0
+            for (pid in parent) if ((parent[pid] in tree) && !(pid in tree)) { tree[pid] = 1; changed = 1 }
+        } while (changed)
+        for (pid in tree) if (pid in line) print line[pid]
+    }')"
+        fi
+        sleep 0.1
+    done
 }
 
 start_lock_holder
@@ -119,6 +148,8 @@ mkdir -p "$tmp/bin"
 printf '#!/bin/sh\necho xcode-probe-ran\n' > "$tmp/bin/xcodebuild"
 chmod +x "$tmp/bin/xcodebuild"
 export PATH="$tmp/bin:$PATH"
+# Stubs that hold a job open run until the test removes `hold` or the test is gone.
+export ASSERT_LOCK_TEST_PID=$$
 touch "$repo/Package.swift"
 
 start_lock_holder
@@ -153,8 +184,7 @@ cat > "$tmp/bin/xcodebuild" <<'STUB'
 set -eu
 while [ "$1" != -derivedDataPath ]; do shift; done
 printf '%s\n' "$2" > started
-for i in $(seq 1 300); do
-    [ ! -f hold ] && break
+while [ -f hold ] && kill -0 "$ASSERT_LOCK_TEST_PID" 2>/dev/null; do
     sleep 0.1
 done
 [ ! -f hold ] && echo xcode-probe-ran
@@ -177,8 +207,7 @@ for n in 1 2 3; do
     touch "$repo/pkg$n/hold"
     (cd "$repo/pkg$n" && exec "$runner" xcode-test Probe/test) > "$tmp/pkg$n.log" 2>&1 &
     probe_pids+=("$!")
-    for _ in {1..100}; do [[ -s "$repo/pkg$n/started" ]] && break; sleep 0.1; done
-    [[ -s "$repo/pkg$n/started" ]] || fail "xcode-test in pkg$n did not start within 100 polls; log: $(<"$tmp/pkg$n.log")"
+    await_started "$repo/pkg$n/started" "$!" "$tmp/pkg$n.log" "xcode-test in pkg$n"
     if [[ "$n" == 1 ]]; then
         probe_package="$repo/pkg4" PROBE_FREE_PERCENT=10 run_validation xcode-test Probe/test
         [[ "$status" -eq 64 && "$output" == *"waiting for validation capacity"* && ! -e "$repo/pkg4/started" ]]
@@ -225,16 +254,15 @@ mkdir -p "$cache"
 touch "$cache/tlc-validate"
 chmod +x "$cache/tlc-validate"
 echo "$cache" > cache-path
-for _ in {1..100}; do [[ ! -e hold ]] && exit 0; sleep 0.1; done
-exit 1
+while [[ -e hold ]] && kill -0 "$ASSERT_LOCK_TEST_PID" 2>/dev/null; do sleep 0.1; done
+[[ ! -e hold ]]
 STUB
 chmod +x "$tmp/bin/swift"
 start_lock_holder
 touch "$repo/hold"
 (cd "$repo" && exec "$runner" port-build) > "$tmp/product.log" 2>&1 &
 product_pid=$!
-for _ in {1..80}; do [[ -s "$repo/cache-path" ]] && break; sleep 0.1; done
-[[ -s "$repo/cache-path" ]] || fail "port-build did not reach swift build within 80 polls; log: $(<"$tmp/product.log")"
+await_started "$repo/cache-path" "$product_pid" "$tmp/product.log" "port-build"
 run_validation swiftpm-test Probe
 [[ "$status" -eq 64 && "$output" == *"waiting for validation lock"* && "$output" != *product-test-ran* ]]
 probe_package="$tmp/peer" PROBE_FREE_PERCENT=10 run_validation port-build
