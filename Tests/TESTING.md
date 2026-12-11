@@ -55,17 +55,25 @@ and temporal/symmetry conformance checks:
 ## What hosted CI runs
 
 `ci.yml` runs on every pull request into `main`, every push to `main`, and
-nightly on `main`. The `swift-tests` job passes only when all of these pass:
+nightly on `main`. Each run compiles the package once in debug (`swift-build`)
+and once in release (the corpus job's `prepare`); the other jobs use those
+builds. The `swift-tests` job passes only when all of these pass:
 
-- `swift-test-suites (ordinary)`: both test targets in debug, except
-  `UpstreamParityTests` and `ScenarioValidationTests`. The same leg then runs
-  `TransitionEffectDeliveryTests/cameraRequestParity` against pinned TLC and
-  exports the canonical PlusCal corpus.
-- `swift-test-suites (upstream)`: `UpstreamParityTests` in release.
-- `swift-test-suites (scenarios)`: `ScenarioValidationTests` in release. It runs
-  every registered validation scenario through the native checker and has a
-  longer time limit than the other legs. It runs on pushes to `main`, nightly
-  and on manual runs, not on pull requests.
+- `swift-build`: `swift build --build-tests` in debug with CI's flags. The
+  build directory is uploaded for the test legs. On the nightly run, and on a
+  dispatch with `upstream_examples`, it includes the upstream ports.
+- `swift-test-suites (ordinary)`: `SwiftTLATests` from that build
+  (`swift test --skip-build`); with the ports it includes the port integration
+  tests. The same leg then runs `TransitionEffectDeliveryTests/cameraRequestParity`
+  against pinned TLC.
+- `swift-test-suites (parity)`, nightly and with `upstream_examples` only:
+  `SwiftTLAParityTests` from the same build, including `UpstreamParityTests`.
+- `corpus`: `validation-pipeline.yml`. One release build of `tlc-validate` and
+  `swifttla-generate`; `scripts/generate-engine-machines.sh --check` on it; the
+  PlusCal corpus export; then each case against TLC on its own runner. Pull
+  requests and pushes run the cases whose `timeoutSeconds` is at most 60; the
+  nightly run runs every case, which also checks every registered validation
+  scenario's declared outcome (`native run` and `compare run`).
 - `portable-spec`: two tests of `Tests/Fixtures/GeneratedMachineDocumentation` on Ubuntu.
 - `apple-client`: the whole `GeneratedMachineDocumentation` package through
   `xcodebuild` on macOS.
@@ -74,9 +82,8 @@ Each test leg fails if its filter selects no tests. The suites build the valid
 and invalid external-consumer targets that the tests exercise. Tests gated on
 `FINITE_GRAPH_TOOL_ROOT` other than `cameraRequestParity` report as skipped in CI.
 
-`ci.yml` also runs `apple-platform-examples` and the corpus export check as
-separate jobs, and `build`, which compiles the products only so a compile error
-shows early.
+`ci.yml` also runs `apple-platform-examples` and `canonical-corpus-export`,
+which checks the corpus job's export, as separate jobs.
 
 No Swift test reads prose. `scripts/check-documentation.py` checks that the Swift
 examples in `README.md` and `Documentation/GeneratedMachines.md` equal the
@@ -87,9 +94,9 @@ local links resolve. The `documentation` job runs it on every change, and
 A pull request is prose-only when every file it touches is Markdown outside
 `Ports/`, `Tests/` and `.github/`. For a prose-only pull request the `changes`
 job reports it, the build and test jobs are skipped, and `swift-tests` passes
-only if `documentation` passed and all three suites were skipped for that reason. `validation-pipeline.yml` runs a smoke set
-of TLC comparisons on each pull request and the full matrix nightly and per
-release (see `Documentation/ProductionReadiness.md`). The `swiftlint` job in `ci.yml`
+only if `documentation` passed and the build, the suites and the corpus were skipped for that reason.
+`validation-pipeline.yml` can also be dispatched for release admission or a focused
+diagnostic (see `Documentation/ProductionReadiness.md`). The `swiftlint` job in `ci.yml`
 rejects new SwiftLint violations in `Sources/`, and the required `swift-tests` check depends on it. The same check runs before each commit
 once a clone turns the hook on: `git config core.hooksPath .githooks`.
 
