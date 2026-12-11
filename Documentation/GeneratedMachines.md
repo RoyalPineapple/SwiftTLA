@@ -321,8 +321,9 @@ is inconclusive, never proof of a property or graph completion. The simulator
 rejects checks it cannot establish.
 
 `ReachabilityGraph(initialMachines: Model.initialMachines(), maximumStates: limit)`
-explores those native successors without compiling or interpreting expressions
-and without invoking TLC. Supply initial machines from one finite configuration.
+explores those native successors with `MachineValidator`, the one exhaustive
+search, and keeps the graph its events describe. It does not compile or interpret
+expressions and does not invoke TLC. Supply initial machines from one finite configuration.
 
 The graph retains all initial snapshots and labeled transitions. Snapshot identity
 includes control state: two equal public `State` values can still have different
@@ -330,8 +331,9 @@ successors. Exploration throws on exhaustion of the state limit or cancellation;
 it never returns a truncated graph as complete. Exploration evaluates generated
 assumptions and invariant predicates. It retains invariant and deadlock failures in `safetyViolations` while completing the graph;
 Deadlock reporting is enabled by default; normal algorithm termination is
-not a deadlock. `trace(to:)` reconstructs a
-shortest native execution from the discovery predecessors. False assumptions and
+not a deadlock. `trace(to:)` finds a
+shortest native execution by breadth-first search in discovery order, so it ends with the
+edge that first discovered the target. False assumptions and
 evaluation errors throw. Temporal checking and independent equivalence validation
 remain separate; empty safety results do not establish liveness or equivalence.
 
@@ -349,7 +351,8 @@ machine's current snapshot, including its control state. To explore from several
 starts together, pass them to `ReachabilityGraph.check(initialMachines:maximumStates:checking:)`.
 If the model already declares
 a safety scenario, `scenario.check(maximumStates:)` uses that scenario's
-initial machines and selected checks.
+initial machines, selected checks and VIEW. With a VIEW, states with the same view
+value are one state; the graph keeps the first complete state found for each.
 
 `start.replay(witness)` returns the generated machine at the last recorded
 snapshot. Step zero checks the starting snapshot and configuration. Each later

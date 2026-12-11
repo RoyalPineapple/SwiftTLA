@@ -476,10 +476,10 @@ package struct NativeCanonicalStates<Snapshot: Hashable & Sendable>: Sendable {
 
     package init<Machine: StateMachine>(_ native: ReachabilityGraph<Machine>) throws
         where Machine.Snapshot == Snapshot {
-        var keys = NativeCanonicalKeyIndex<Snapshot>(reservingCapacity: native.transitions.count)
+        var keys = NativeCanonicalKeyIndex<Snapshot>(reservingCapacity: native.stateCount)
         var states: [CanonicalStateKey: CanonicalState] = [:]
-        states.reserveCapacity(native.transitions.count)
-        for snapshot in native.transitions.keys {
+        states.reserveCapacity(native.stateCount)
+        for snapshot in native.states {
             let state = try CanonicalState(native.formalProjection(of: snapshot))
             guard states.updateValue(state, forKey: state.key) == nil else {
                 throw CanonicalGraphError.duplicateState(state.key)
@@ -569,7 +569,7 @@ package struct CanonicalGraph: Equatable, Sendable {
         _ native: ReachabilityGraph<Machine>, projectedStates: NativeCanonicalStates<Machine.Snapshot>,
         renderedActionNames: [String: String] = [:]
     ) throws {
-        guard projectedStates.states.count == native.transitions.count else {
+        guard projectedStates.states.count == native.stateCount else {
             throw CanonicalGraphError.missingNativeSnapshot
         }
         var actionNames: [Machine.Action: String] = [:]
@@ -581,13 +581,11 @@ package struct CanonicalGraph: Equatable, Sendable {
             return name
         }
         var edgeIndex = CanonicalEdgeIndex(stateKeys: projectedStates.sortedKeys,
-            reservingCapacity: native.transitions.values.reduce(0) { $0 + $1.count })
-        for (source, successors) in native.transitions {
-            let sourceID = try projectedStates.idForKnownSnapshot(source, in: native)
-            for successor in successors {
-                edgeIndex.insert(source: sourceID, action: try actionName(successor.action),
-                                 target: try projectedStates.idForKnownSnapshot(successor.target, in: native))
-            }
+            reservingCapacity: native.edgeCount)
+        try native.forEachEdge { source, action, target in
+            edgeIndex.insert(source: try projectedStates.idForKnownSnapshot(source, in: native),
+                             action: try actionName(action),
+                             target: try projectedStates.idForKnownSnapshot(target, in: native))
         }
         try self.init(initialStateKeys: Set(try native.initialStates.map { try projectedStates.key(for: $0, in: native) }),
                       stateTable: projectedStates.states, edgeIndex: edgeIndex)

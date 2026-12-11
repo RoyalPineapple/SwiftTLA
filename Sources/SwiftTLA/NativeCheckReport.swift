@@ -4,7 +4,8 @@ extension StateMachine {
 
     public func checkReport(properties: Set<Property>, checkDeadlock: Bool, maximumStates: Int) throws -> NativeCheckReport<Self> {
         try NativeCheckReport(initial: [self], checking: .init(properties: properties, checkDeadlock: checkDeadlock),
-                              maximumStates: maximumStates, behavior: .specification, fairness: nil, scenario: nil)
+                              maximumStates: maximumStates, behavior: .specification, fairness: nil, scenario: nil,
+                              search: ReachabilityGraph.search([self], maximumStates: maximumStates))
     }
 }
 
@@ -49,7 +50,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
 
     init(initial: [Machine], checking: ModelChecks<Machine.Property>, maximumStates: Int,
          behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?, scenario: String?, profile: String? = nil,
-         publicActions: [PublicActionResult] = []) throws {
+         publicActions: [PublicActionResult] = [], search: ReachabilityGraph<Machine>.Search) throws {
         self.publicActions = publicActions
         guard let machine = initial.first else { throw ExplorationError.noInitialStates }
         self.checking = checking
@@ -57,11 +58,11 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         startingSnapshots = initial.map(\.snapshot)
         do {
             switch try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,
-                checking: checking, behavior: behavior, fairness: fairness, reportingLimit: true) {
+                checking: checking, behavior: behavior, fairness: fairness, search: search) {
             case .counterexample(let witness): outcome = .counterexample(witness)
             case .exhausted(let graph): outcome = .exhausted(graph)
             }
-        } catch is NativeReportLimit {
+        } catch ExplorationError.stateLimitExceeded(maximumStates) {
             outcome = .incomplete
         }
 
@@ -117,7 +118,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                     switch graph.reachabilityResults[property] {
                     case .reached(let state):
                         let path = try graph.trace(to: state)
-                        let boundary = graph.transitions[state] == nil
+                        let boundary = !graph.contains(state)
                         goals[property] = .reached(path: path, atConstraintBoundary: boundary)
                         lines.append(label + "  REACHED" + (path.count == 1 ? " at start" : "") + (boundary ? " · matched at constraint boundary" : ""))
                         if let first = path.first { lines.append(try "From \(machine.describeForReport(first.state))") }

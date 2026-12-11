@@ -104,13 +104,14 @@ struct EWD840CorpusExecutionTests {
         let scenario = try #require(EWD840Checks.scenarios.first { $0.name == "EWD840" })
         let initial = try scenario.initialMachines()
         let machine = try #require(initial.first)
-        var concrete = try MachineValidationGraph(initialMachines: initial, maximumStates: 1_000)
+        var concrete = try ReachabilityGraph(initialMachines: initial, maximumStates: 1_000,
+            checking: .init(properties: [], checkDeadlock: false))
         #expect(scenario.checking.properties.contains(.TDSpec))
         let abstractConfiguration = SyncTerminationDetectionModel.Machine.Configuration(nodeCount: 3)
         let abstract = try SyncTerminationDetectionModel.Machine.initialMachines(configuration: abstractConfiguration)
         let abstractStart = try #require(abstract.first)
         #expect(try abstractStart.fairnessConditions().count == 1)
-        let failures = try machine.validationRefinementFailures(in: &concrete,
+        let failures = try machine.refinementFailures(in: &concrete,
             checking: scenario.checking.properties)
         #expect(failures[.TDSpec] == nil)
     }
