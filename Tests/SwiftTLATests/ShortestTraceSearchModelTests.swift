@@ -233,7 +233,7 @@ struct ShortestTraceSearchModelTests {
         let source = packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/ShortestTraceSearch.swift")
         let program = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch").program
         let report = SwiftNativeCompiler.executionReport(
-            for: try MacroCompilation(typeName: "ShortestTraceSearch", program: program))
+            for: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ShortestTraceSearch")))
         #expect(report.runToCompletion == .available)
         // startTrace makes the two trace arrays anew; the steps that write one element write it in place.
         let inPlace: Set = ["admitState", "discover", "extendTrace"]
