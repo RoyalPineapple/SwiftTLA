@@ -136,12 +136,16 @@ if hasPorts {
 }
 
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests") {
+    // Shared declarations in their own module, for the tests of models that name them.
+    package.targets.append(.target(name: "SharedTypeFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
+        path: "Tests/SharedTypeFixtures", swiftSettings: settings))
     let portTestDependencies: [Target.Dependency] = hasPorts ? ["PortTestScope", "UpstreamPorts", "UpstreamFormalModules"] : []
     package.targets.append(
         .testTarget(name: "SwiftTLATests", dependencies: [
             "SwiftTLA",
             "SwiftTLAMacros",
             "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
+            "SharedTypeFixtures",
             "SwiftTLANativeCompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity",

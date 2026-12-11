@@ -1,0 +1,128 @@
+import SharedTypeFixtures
+import Testing
+@testable import SwiftTLA
+@testable import SwiftTLANativeCompiler
+
+/// A struct or enum declared once with `@TLAShared` in another module, and named by models whose plugin links it.
+struct SharedDeclarationTests {
+    private static let linked: [any TLALinked.Type] = TLAStandardLibrary.linked + [SharedPhase.self, SharedTicket.self]
+
+    /// A model that names the shared types. `types` declares them nested instead, for the comparison below.
+    private static func queue(named name: String, types: String = "") -> String {
+        """
+        @TLAModel
+        enum \(name) {
+            \(types)
+            struct State {
+                var phase: SharedPhase = SharedPhase.idle
+                var tickets: FormalSet<SharedTicket>
+            }
+            enum Action: String, CaseIterable, Sendable { case start, stop }
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+                    let state = State.initially(in: scope, tickets: .value(FormalSet<SharedTicket>()))
+                    Do(Action.start) {
+                        Guard(state.phase == SharedPhase.idle)
+                        state.phase.set(SharedPhase.busy)
+                        state.tickets.insert(SharedTicket.expression(owner: SharedPhase.busy, count: 1))
+                    }
+                    Do(Action.stop) {
+                        Guard(state.phase == SharedPhase.busy)
+                        state.phase.set(SharedPhase.idle)
+                    }
+                }
+            }
+        }
+        """
+    }
+
+    private static let nestedTypes = """
+        enum SharedPhase: String, CaseIterable, Sendable, FormalCollectionElement {
+            case idle, busy = "Busy"
+        }
+        struct SharedTicket: Sendable, Hashable, FormalCollectionElement {
+            let owner: SharedPhase
+            let count: Int
+        }
+        """
+
+    @Test("a shared enum and record carry their declaration without attributes, access or trivia")
+    func carriesDeclarationSource() {
+        // Hand-written: the declarations above as the plugin reads them.
+        #expect(SharedPhase._tlaSource == """
+            enum SharedPhase: String, CaseIterable, Sendable, FormalCollectionElement {
+                case idle, busy = "Busy"
+            }
+            """)
+        #expect(SharedTicket._tlaSource == """
+            struct SharedTicket: Sendable, Hashable, FormalCollectionElement {
+                public let owner: SharedPhase
+                public let count: Int
+            }
+            """)
+        #expect(SharedPhase.tlaSwiftName == "SharedPhase")
+        #expect(SharedTicket.tlaSwiftName == "SharedTicket")
+    }
+
+    @Test("a model exports a shared enum's raw values and a shared record's fields")
+    func exportsSharedFormalValues() throws {
+        let tla = try CompiledModel(source: Self.queue(named: "SharedQueue"), declarationNamed: "SharedQueue",
+            linked: Self.linked).render().tlaBundle.tla
+        // Hand-written expectation: the enum is its raw strings, the record a TLA+ record of its two fields.
+        #expect(tla.contains(#"phase = "idle""#))
+        #expect(tla.contains(#"phase' = "Busy""#))
+        #expect(tla.contains(#"[owner |-> "Busy", count |-> 1]"#))
+    }
+
+    @Test("a shared type exports the formal values of the same declaration nested in the model")
+    func sharedMatchesNested() throws {
+        let shared = try CompiledModel(source: Self.queue(named: "Queue"), declarationNamed: "Queue",
+            linked: Self.linked).render().tlaBundle.tla
+        let nested = try CompiledModel(source: Self.queue(named: "Queue", types: Self.nestedTypes),
+            declarationNamed: "Queue", linked: Self.linked).render().tlaBundle.tla
+        #expect(shared == nested)
+    }
+
+    @Test("two models in different modules name one shared type")
+    func twoModelsShareOneType() throws {
+        let first = try CompiledModel(source: Self.queue(named: "FirstQueue"), declarationNamed: "FirstQueue",
+            linked: Self.linked)
+        let second = try CompiledModel(source: Self.queue(named: "SecondQueue"), declarationNamed: "SecondQueue",
+            linked: Self.linked)
+        for model in [first, second] {
+            let swift = try model.nativeMembers().map(\.description).joined(separator: "\n")
+            #expect(swift.contains("SharedPhase"))
+            #expect(!swift.contains("enum SharedPhase"))
+            #expect(!swift.contains("struct SharedTicket"))
+        }
+    }
+
+    @Test("generated Swift names a shared type at top level, not as a member of the model")
+    func namesSharedTypeAtTopLevel() throws {
+        let swift = try CompiledModel(source: Self.queue(named: "TopLevelQueue"), declarationNamed: "TopLevelQueue",
+            linked: Self.linked).nativeMembers().map(\.description).joined(separator: "\n")
+        #expect(!swift.contains("TopLevelQueue.`SharedPhase`"))
+        #expect(!swift.contains("TopLevelQueue.SharedPhase"))
+        #expect(!swift.contains("TopLevelQueue.`SharedTicket`"))
+        #expect(!swift.contains("TopLevelQueue.SharedTicket"))
+    }
+
+    @Test("a model that does not name a linked type compiles as if it were not linked")
+    func unnamedLinkedTypeChangesNothing() throws {
+        let source = """
+            @TLAModel struct Counter {
+                struct State { var count = 0 }
+                enum Step: String, CaseIterable, Sendable { case tick }
+                static var spec: TLASpec {
+                    #spec(State.self, actions: Step.self) { state in
+                        Do(Step.tick) { state.count.set(state.count + 1) }
+                    }
+                }
+            }
+            """
+        let linked = try CompiledModel(source: source, declarationNamed: "Counter", linked: Self.linked)
+        let standard = try CompiledModel(source: source, declarationNamed: "Counter")
+        #expect(try linked.render().tlaBundle.tla == standard.render().tlaBundle.tla)
+        #expect(try linked.nativeMembers().map(\.description) == standard.nativeMembers().map(\.description))
+    }
+}
