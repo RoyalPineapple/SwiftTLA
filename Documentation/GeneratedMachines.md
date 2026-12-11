@@ -132,10 +132,11 @@ Use `isEnabled(_:)` to control user actions. Handle each error from
 A machine generated from one sequential algorithm also has
 `runToCompletion(maximumSteps:)`. It takes the algorithm's one possible step
 until the algorithm terminates, and returns the number of steps. Each step
-reaches the state `send(_:)` reaches. A step with one outcome at most runs
-inline, over the state held in local variables for the whole run, and a
+reaches the state `send(_:)` reaches. A step with one outcome at most has one
+generated body, which the model checker, `send(_:)` and the run all take; the
+run calls it over the state held in local variables for the whole run, and a
 collection it changes by one element changes in its own storage. Any other step
-goes through `send(_:)`. It throws `RunToCompletionError` when more than one step is possible,
+goes through `send(_:)`, which takes it only when it has exactly one outcome. It throws `RunToCompletionError` when more than one step is possible,
 when no step is possible before the end, or when the step limit is reached. It
 throws `CancellationError` when the current task is cancelled, and rethrows the
 evaluation error of a step. After an error the machine holds the state after
