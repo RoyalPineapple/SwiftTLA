@@ -179,11 +179,6 @@ struct SimulationCheckingTests {
         #expect(Set(retained.transitions.keys.map { $0.state.value }) == [0])
         #expect(retained.temporalResults[.EventuallyOne]?.status == .satisfied)
 
-        let captured = try MachineValidationGraph(initialMachines: initial, maximumStates: 4)
-        #expect(Set(captured.transitions.keys.map { $0.state.value }) == [0])
-        let capturedResults = try captured.temporalResults(checking: [.EventuallyOne])
-        #expect(capturedResults[.EventuallyOne]?.status == .satisfied)
-
         let exhaustive = SampledFairTemporalModel.Machine.ValidationScenario(
             name: scenario.name, displayName: scenario.displayName, interactions: scenario.interactions,
             checking: scenario.checking,

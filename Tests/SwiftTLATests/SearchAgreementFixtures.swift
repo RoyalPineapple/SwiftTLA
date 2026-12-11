@@ -125,3 +125,30 @@ enum SearchAgreementViewedCounter {
         }
     }
 }
+
+/// A view on `phase` merges the third complete state into the first. The state that breaks
+/// `historyBelowTwo` is therefore never a new view state; `phaseStaysZero` breaks in the second state.
+@TLAModel
+enum SearchAgreementViewedInvariants {
+    struct State {
+        var phase: Int = 0
+        var history: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "SearchAgreementViewedInvariants") { state in
+            Do(Action.advance, when: state.history < 2) {
+                Assign(state.phase, to: 1 - state.phase)
+                Assign(state.history, to: state.history + 1)
+            }
+            let historyBelowTwo = Invariant { state.history < 2 }
+            let phaseStaysZero = Invariant { state.phase == 0 }
+            Validation("merged") { }.viewing(state.phase).checking(only: [historyBelowTwo]).checkingDeadlock(false)
+            Validation("separate") { }.viewing(state.phase).checking(only: [phaseStaysZero]).checkingDeadlock(false)
+        }
+    }
+}

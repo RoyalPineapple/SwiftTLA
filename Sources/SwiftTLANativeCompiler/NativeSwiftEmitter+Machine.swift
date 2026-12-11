@@ -2308,11 +2308,12 @@ extension NativeSwiftEmitter {
         }
     }
 
-    mutating func compactOperand(_ value: CompiledExpression) throws -> CompactOperand {
+    /// `state` prefixes each state variable read; with an empty prefix a read names the local `variable(id)`.
+    mutating func compactOperand(_ value: CompiledExpression, state: String = "state.") throws -> CompactOperand {
         let fragments = NativeExpressionFragments()
         expressionFragments = fragments
         defer { expressionFragments = nil }
-        return try CompactOperand(expression(value), fragments: fragments)
+        return try CompactOperand(expression(value, state: state), fragments: fragments)
     }
 
     fileprivate mutating func compactTransition(

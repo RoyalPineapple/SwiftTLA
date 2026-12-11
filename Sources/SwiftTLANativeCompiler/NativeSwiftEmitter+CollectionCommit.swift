@@ -83,14 +83,70 @@ struct CollectionWrite {
         /// The step that evaluates the operands, and the step that assigns the collection.
         let evaluation: Int
         let assignment: Int
+
+        /// The empty collection that stands in for the target while its buffer is written.
+        var empty: String {
+            switch mutation {
+            case .update, .insertKey, .removeKey: "[:]"
+            case .append, .insert, .remove, .replaceElement, .swapElements: "[]"
+            }
+        }
+
+        /// The staged operands, `key` or `element`, in the order the whole-value write evaluates them.
+        var operands: [(role: Operand, value: CompiledExpression)] {
+            switch mutation {
+            // A sequence write evaluates its index first. A key insert evaluates its key first:
+            // the key is in the literal's domain, the value in its body.
+            case .replaceElement, .swapElements, .insertKey:
+                return (key.map { [(.key, $0)] } ?? []) + [(.element, element)]
+            // EXCEPT evaluates its replacement before the key, even when the key is absent.
+            case .append, .insert, .remove, .update, .removeKey:
+                return [(.element, element)] + (key.map { [(.key, $0)] } ?? [])
+            }
+        }
+
+        /// The staged operands that are one-based sequence indices, checked before any write.
+        var checkedIndices: [Operand] {
+            switch mutation {
+            case .replaceElement: [.key]
+            case .swapElements: [.key, .element]
+            default: []
+            }
+        }
+
+        /// The statement that changes `buffer` with the staged operands `key` and `element`.
+        func mutation(of buffer: String, key: String, element: String) -> String {
+            switch mutation {
+            case .append: "\(buffer).append(\(element))"
+            // A member already present leaves the set equal to the whole-value union.
+            case .insert: "\(buffer).insert(\(element))"
+            // A member already absent leaves the set equal to the whole-value difference.
+            case .remove: "\(buffer).remove(\(element))"
+            // Like `functionUpdated`, an absent key leaves the dictionary unchanged.
+            case .update: "if let _index = \(buffer).index(forKey: \(key)) { \(buffer).values[_index] = \(element) }"
+            // An absent key is added; a present key keeps its place and takes the new value.
+            case .insertKey: "\(buffer).updateValue(\(element), forKey: \(key))"
+            // A key already absent leaves the dictionary equal to the whole-value literal.
+            case .removeKey: "\(buffer).removeValue(forKey: \(element))"
+            case .replaceElement: "\(buffer)[\(key) - 1] = \(element)"
+            case .swapElements: "\(buffer).swapAt(\(key) - 1, \(element) - 1)"
+            }
+        }
     }
 
-    /// Every eligible write, in step order. Each one targets a different variable.
+    enum Operand: String {
+        case key, element
+    }
+
+    /// Every eligible write, in step order. Without conditions each one targets a different variable;
+    /// with them, two arms can each write the same variable.
     let sites: [Site]
     let unusedBindings: Set<BinderID>
 
     /// `usesSwiftStorage` tells whether a set or dictionary type is stored in Swift's own `Set` or `Dictionary`.
-    init?(_ steps: [CompactStep], usesSwiftStorage: (CompiledValueType) -> Bool) {
+    /// `allowingConditions` accepts a line with `If` arms. Each site then counts only on the path that reaches
+    /// its assignment, so its writer must stage it until the step has evaluated every operand on that path.
+    init?(_ steps: [CompactStep], allowingConditions: Bool = false, usesSwiftStorage: (CompiledValueType) -> Bool) {
         var definitions: [BinderID: (Int, CompiledExpression)] = [:]
         // The number of steps that read each binding.
         var readers: [BinderID: Int] = [:]
@@ -98,7 +154,10 @@ struct CollectionWrite {
         for (index, step) in steps.enumerated() {
             let root: CompiledExpression
             switch step {
-            case .predicate(let predicate, _) where predicate.authoredArmOffset == nil: root = predicate
+            case .predicate(let predicate, _) where predicate.authoredArmOffset == nil || allowingConditions:
+                root = predicate
+            case .condition(let predicate, _) where allowingConditions: root = predicate
+            case .otherwise where allowingConditions, .end where allowingConditions: continue
             case .binding(let id, let rhs, _):
                 definitions[id] = (index, rhs)
                 root = rhs
@@ -203,38 +262,8 @@ extension NativeSwiftEmitter {
             buffers[site.target] = buffer
             let current = try stateValue(site.target)
             takes.append("var \(buffer) = \(current)")
-            switch site.mutation {
-            case .append:
-                empties[site.target] = "[]"
-                mutations.append("\(buffer).append(\(element))")
-            case .insert:
-                // A member already present leaves the set equal to the whole-value union.
-                empties[site.target] = "[]"
-                mutations.append("\(buffer).insert(\(element))")
-            case .remove:
-                // A member already absent leaves the set equal to the whole-value difference.
-                empties[site.target] = "[]"
-                mutations.append("\(buffer).remove(\(element))")
-            case .update:
-                // Like `functionUpdated`, an absent key leaves the dictionary unchanged.
-                empties[site.target] = "[:]"
-                mutations.append(
-                    "if let _index = \(buffer).index(forKey: _key\(suffix)) { \(buffer).values[_index] = \(element) }")
-            case .insertKey:
-                // An absent key is added; a present key keeps its place and takes the new value.
-                empties[site.target] = "[:]"
-                mutations.append("\(buffer).updateValue(\(element), forKey: _key\(suffix))")
-            case .removeKey:
-                // A key already absent leaves the dictionary equal to the whole-value literal.
-                empties[site.target] = "[:]"
-                mutations.append("\(buffer).removeValue(forKey: \(element))")
-            case .replaceElement:
-                empties[site.target] = "[]"
-                mutations.append("\(buffer)[_key\(suffix) - 1] = \(element)")
-            case .swapElements:
-                empties[site.target] = "[]"
-                mutations.append("\(buffer).swapAt(_key\(suffix) - 1, \(element) - 1)")
-            }
+            empties[site.target] = site.empty
+            mutations.append(site.mutation(of: buffer, key: "_key\(suffix)", element: element))
         }
         var prefix: [String] = []
         var operands: [(name: String, type: String)] = []
@@ -250,28 +279,18 @@ extension NativeSwiftEmitter {
         defer { if projecting { leaveStateProjection() } }
         for (index, step) in steps.enumerated() {
             if let site = evaluations[index] {
-                // EXCEPT evaluates its replacement before the key, even when the key is absent.
                 switch step {
                 case .binding, .write: break
                 default: throw unsupported("collection operand outside an assignment")
                 }
                 let suffix = site.target.ordinal
-                switch site.mutation {
-                case .replaceElement, .swapElements:
-                    // The operands evaluate in source order. Then each index is checked, so a step that fails writes nothing.
-                    guard let key = site.key else { throw unsupported("sequence element write without an index") }
-                    try stage("_key\(suffix)", key, compactOperand(key))
-                    try stage("_element\(suffix)", site.element, compactOperand(site.element))
-                    let count = "\(try stateValue(site.target)).count"
-                    let indices = site.mutation == .replaceElement ? ["_key\(suffix)"] : ["_key\(suffix)", "_element\(suffix)"]
-                    prefix += indices.map { "try SwiftTLA._NativeMachineOperations.checkSequenceIndex(\($0), count: \(count))" }
-                case .insertKey:
-                    // A key insert evaluates its key first: the key is in the literal's domain, the value in its body.
-                    if let key = site.key { try stage("_key\(suffix)", key, compactOperand(key)) }
-                    try stage("_element\(suffix)", site.element, compactOperand(site.element))
-                case .append, .insert, .remove, .update, .removeKey:
-                    try stage("_element\(suffix)", site.element, compactOperand(site.element))
-                    if let key = site.key { try stage("_key\(suffix)", key, compactOperand(key)) }
+                // The operands evaluate in source order. Then each index is checked, so a step that fails writes nothing.
+                for operand in site.operands {
+                    try stage("_\(operand.role)\(suffix)", operand.value, compactOperand(operand.value))
+                }
+                let count = "\(try stateValue(site.target)).count"
+                prefix += site.checkedIndices.map {
+                    "try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_\($0)\(suffix), count: \(count))"
                 }
             } else if !assignments.contains(index) {
                 switch step {

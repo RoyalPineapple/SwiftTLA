@@ -63,10 +63,21 @@ public func FairnessProfile<Label: CaseIterable & RawRepresentable & Sendable>(
 public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     public let properties: Set<Property>
     public let checkDeadlock: Bool
+    /// The caller keeps a `ReachabilityGraph` from the run's events. The search then reports every
+    /// state that matches a goal, ends at the first evaluation failure, returns a fairness failure
+    /// with its summary instead of throwing it, and leaves temporal and refinement properties to the
+    /// graph. Generated scenarios pass the value through unchanged, so a VIEW keeps working.
+    package private(set) var retainsGraph = false
 
     public init(properties: Set<Property>, checkDeadlock: Bool = true) {
         self.properties = properties
         self.checkDeadlock = checkDeadlock
+    }
+
+    package var retainingGraph: Self {
+        var checks = self
+        checks.retainsGraph = true
+        return checks
     }
 }
 
@@ -250,10 +261,17 @@ extension ModelValidationScenario {
     }
 
     private func nativeCheckInputs() throws -> ([Machine], [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?) {
-        guard !usesView else { throw ExplorationError.viewRequiresStreamingValidation }
         let initial = try initialMachines()
         let fairness = behavior == .specification ? try initial.first.map { try fairnessConditions(on: $0) } : nil
         return (initial, fairness)
+    }
+
+    /// The scenario's own run of the search, so a selected VIEW decides state identity.
+    private func search(_ initial: [Machine], maximumStates: Int) -> ReachabilityGraph<Machine>.Search {
+        { checking, stopOnViolation, stopOnReachability, fairness, emit in
+            try runValidation(initialMachines: initial, maximumStates: maximumStates, checking: checking,
+                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
+        }
     }
 
     public func check(maximumStates: Int) throws -> NativeCheckResult<Machine> {
@@ -263,7 +281,8 @@ extension ModelValidationScenario {
             throw PublicActionCheckFailure(result: failure)
         }
         return try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,
-                                    checking: checking, behavior: behavior, fairness: fairness)
+            checking: checking, behavior: behavior, fairness: fairness,
+            search: search(initial, maximumStates: maximumStates))
     }
 
     public func checkReport(maximumStates: Int) throws -> NativeCheckReport<Machine> {
@@ -271,15 +290,14 @@ extension ModelValidationScenario {
         let (initial, fairness) = try nativeCheckInputs()
         return try NativeCheckReport(initial: initial, checking: checking, maximumStates: maximumStates,
                                      behavior: behavior, fairness: fairness, scenario: displayName, profile: selectedFairnessProfileName,
-                                     publicActions: checkPublicActions())
+                                     publicActions: checkPublicActions(), search: search(initial, maximumStates: maximumStates))
     }
 
     public func explore(maximumStates: Int) throws -> ReachabilityGraph<Machine> {
-        guard !usesView else { throw ExplorationError.viewRequiresStreamingValidation }
-        let initial = try initialMachines()
-        let fairness = behavior == .specification ? try initial.first.map { try fairnessConditions(on: $0) } : nil
+        let (initial, fairness) = try nativeCheckInputs()
         return try ReachabilityGraph(initialMachines: initial, maximumStates: maximumStates,
-            checking: checking, behavior: behavior, fairness: fairness)
+            checking: checking, behavior: behavior, fairness: fairness,
+            search: search(initial, maximumStates: maximumStates))
     }
 
     public func simulate<Generator: RandomNumberGenerator>(
