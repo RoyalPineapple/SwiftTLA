@@ -198,8 +198,8 @@ struct CanonicalBinaryStateTests {
             } else if duplicate == "function" {
                 let entries = [(key: 0, value: 1), (key: 0, value: 2)]
                 try sink.field(field, entries) { pairs, out in
-                    try out.constantFunction(pairs, key: { _ in .constant("same") },
-                        value: { value, child in try child.projected(.int(value)) })
+                    try out.function(pairs, key: { _, child in try child.literal(_NativeFormalLiteral(.constant("same"))) },
+                        value: { value, child in try child.integer(value) })
                 }
             }
             return true
@@ -247,6 +247,105 @@ struct CanonicalBinaryStateTests {
         var complete = CanonicalBinaryState.Encoder()
         try complete.encode(visit: visit, projection: { projection })
         #expect(try Data(complete.bytes) == CanonicalBinaryState.encode(projection))
+    }
+
+    @Test("typed leaves and functions write the bytes of their formal values", arguments: [false, true])
+    func typedLeafEncoding(reversed: Bool) throws {
+        let atom = _NativeFormalLiteral(.constant("h1"))
+        let kind = _NativeFormalLiteral(.string("send"))
+        let expected: [(String, TLAValue)] = [
+            ("count", .int(-3)), ("flag", .bool(true)), ("label", .string("é")), ("atom", .constant("h1")),
+            ("pair", .tuple([.int(1), .string("send")])), ("history", .tuple([.int(2), .int(1)])),
+            ("empty", .tuple([])),
+            ("sequence", .function([.int(2): .bool(false), .int(1): .bool(true)])),
+            ("single", .function([.int(1): .bool(true)])),
+            ("sparse", .function([.int(1): .bool(true), .int(3): .bool(false)])),
+            ("negative", .function([.int(-1): .bool(true)])),
+            ("noIntegers", .function([:])),
+            ("named", .function([.string("b"): .int(2), .string("a"): .int(1)])),
+            ("noNames", .function([:])),
+            ("mapping", .function([.constant("h2"): .int(2), .constant("h1"): .int(1)])),
+            ("noMapping", .function([:]))
+        ]
+        let integers: [String: [Int: Bool]] = [
+            "sequence": [2: false, 1: true], "single": [1: true], "sparse": [1: true, 3: false],
+            "negative": [-1: true], "noIntegers": [:]
+        ]
+        let names: [String: [String: Int]] = ["named": ["b": 2, "a": 1], "noNames": [:]]
+        let mappings: [String: [String: Int]] = ["mapping": ["h2": 2, "h1": 1], "noMapping": [:]]
+        func visit<S: _NativeProjectionSink>(_ sink: inout S) throws -> Bool {
+            let order = reversed ? Array(expected.indices.reversed()) : Array(expected.indices)
+            for index in order {
+                let name = expected[index].0
+                let token = try #require(TLAStateProjection.Token(validating: name))
+                switch name {
+                case "count": try sink.field(token, -3) { value, out in try out.integer(value) }
+                case "flag": try sink.field(token, true) { value, out in try out.boolean(value) }
+                case "label": try sink.field(token, "é") { value, out in try out.string(value) }
+                case "atom": try sink.field(token, atom) { value, out in try out.literal(value) }
+                case "pair":
+                    try sink.field(token, 1) { value, out in
+                        try out.tuple(2) { position, child in
+                            if position == 0 { try child.integer(value) } else { try child.literal(kind) }
+                        }
+                    }
+                case "history", "empty":
+                    try sink.field(token, name == "empty" ? [] : [2, 1]) { values, out in
+                        try out.sequence(values) { value, child in try child.integer(value) }
+                    }
+                case _ where integers[name] != nil:
+                    try sink.field(token, integers[name]!) { entries, out in
+                        try out.integerFunction(entries) { value, child in try child.boolean(value) }
+                    }
+                case _ where names[name] != nil:
+                    try sink.field(token, names[name]!) { entries, out in
+                        try out.stringFunction(entries, key: { $0 }) { value, child in try child.integer(value) }
+                    }
+                default:
+                    try sink.field(token, mappings[name]!) { entries, out in
+                        try out.function(entries, key: { key, child in try child.literal(_NativeFormalLiteral(.constant(key))) },
+                            value: { value, child in try child.integer(value) })
+                    }
+                }
+            }
+            return true
+        }
+        let witness = try state(expected)
+        var collected = _NativeProjectionCollector()
+        _ = try visit(&collected)
+        #expect(try collected.projection() == witness)
+        var typed = CanonicalBinaryState.Encoder()
+        var materialized = false
+        try typed.encode(visit: visit, projection: {
+            materialized = true
+            return witness
+        })
+        #expect(!materialized)
+        #expect(try Data(typed.bytes) == CanonicalBinaryState.encode(witness))
+    }
+
+    @Test("an evaluated VIEW writes the bytes of its formal value, and falls back for an invalid literal")
+    func typedViewEncoding() throws {
+        let view = try #require(TLAStateProjection.Token(validating: "View"))
+        var key = CanonicalBinaryState.Encoder()
+        var materialized = false
+        try key.encode(view: EvaluatedIntegerView(value: 5), projection: {
+            materialized = true
+            return try TLAStateProjection(validating: [.init(token: view, value: .int(5))])
+        })
+        #expect(!materialized)
+        let witness = try TLAStateProjection(validating: [.init(token: view, value: .int(5))])
+        #expect(try Data(key.bytes) == CanonicalBinaryState.encode(witness, viewed: true))
+        struct InvalidLiteral: _NativeFormalValue {
+            func _visitFormalValue<Sink: _NativeProjectionSink>(into sink: inout Sink) throws {
+                try sink.literal(_NativeFormalLiteral(.constant("1invalid")))
+            }
+        }
+        #expect(throws: TLAStateProjectionDiagnostic.invalidConstant(path: "View")) {
+            try key.encode(view: InvalidLiteral(), projection: {
+                try TLAStateProjection(validating: [.init(token: view, value: .constant("1invalid"))])
+            })
+        }
     }
 
     private func state(_ bindings: [(String, TLAValue)]) throws -> TLAStateProjection {

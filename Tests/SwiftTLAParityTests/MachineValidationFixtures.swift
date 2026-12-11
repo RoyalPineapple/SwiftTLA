@@ -63,3 +63,12 @@ struct CollidingReachabilityMachine: StateMachine {
         }
     }
 }
+
+/// An evaluated VIEW whose value is one integer.
+struct EvaluatedIntegerView: _NativeFormalValue {
+    let value: Int
+
+    func _visitFormalValue<Sink: _NativeProjectionSink>(into sink: inout Sink) throws {
+        try sink.integer(value)
+    }
+}

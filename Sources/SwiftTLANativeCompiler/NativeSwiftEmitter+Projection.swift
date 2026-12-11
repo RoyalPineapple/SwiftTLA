@@ -5,6 +5,7 @@ import SwiftTLACompilerSupport
 
 extension NativeSwiftEmitter {
     /// Serialize resolved native values only at the independent validation boundary.
+    /// Every model gets the typed walk; the materialised projection is its fallback.
     func formalProjectionDeclarations() throws -> [DeclSyntax] {
         let fields = try program.layout.variables.map { variable in
             let name = variable.formalName
@@ -12,10 +13,8 @@ extension NativeSwiftEmitter {
                 throw unsupported("invalid formal state identifier: \(name)")
             }
             let read = try stateValue(variable.id, prefix: "snapshot.")
-            let route = stateMemberNames[variable.id].map { "snapshot.state.\($0)" }
-                ?? "snapshot.\(self.variable(variable.id))"
             let type = program.variableTypes[variable.id]!
-            return (formalName: name, route: route, read: read, type: type)
+            return (formalName: name, read: read, type: type)
         }
         let tokens = fields.map { field in
             "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: field.formalName)))!"
@@ -23,19 +22,43 @@ extension NativeSwiftEmitter {
         let table = DeclSyntax(stringLiteral: """
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [\(tokens)]
         """)
+        // Fields are visited in the projection's canonical order: the UTF-8 order of their formal names.
+        let order = fields.indices.sorted { fields[$0].formalName.utf8.lexicographicallyPrecedes(fields[$1].formalName.utf8) }
+        let visits = try order.map { index in
+            let field = fields[index]
+            let token = "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))"
+            return "try sink.field(\(token), \(field.read), \(try formalVisit(field.type)))"
+        }
+        var sinkType = "__SwiftTLAProjectionSink"
+        while fields.contains(where: { field in (try? swiftType(field.type))?.contains(sinkType) ?? false }) { sinkType += "_" }
+        let walk = DeclSyntax(stringLiteral: """
+        public func _visitFormalProjection<\(sinkType): SwiftTLA._NativeProjectionSink>(
+            of snapshot: Snapshot, into sink: inout \(sinkType)) throws -> \(nativeBoolType) {
+            \(visits.joined(separator: "\n"))
+            return true
+        }
+        """)
+        let projection: DeclSyntax
         if fields.contains(where: { hasConstantFunctionDomain($0.type) }) {
-            return try sharedProjectionDeclarations(table: table, fields: fields)
+            projection = DeclSyntax(stringLiteral: """
+            public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
+                var sink = SwiftTLA._NativeProjectionCollector()
+                _ = try _visitFormalProjection(of: snapshot, into: &sink)
+                return try sink.projection()
+            }
+            """)
+        } else {
+            let entries = try fields.enumerated().map { index, field in
+                let value = try formalValue(field.read, type: field.type, receiver: "Self")
+                return "SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: \(index), value: \(value))"
+            }.joined(separator: ",\n")
+            projection = DeclSyntax(stringLiteral: """
+            public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
+                try SwiftTLA._nativeFormalProjection([\(entries)])
+            }
+            """)
         }
-        let projected = try fields.map { (formalName: $0.formalName, route: $0.route, type: $0.type, value: try formalValue($0.read, type: $0.type, receiver: "Self")) }
-        let entries = projected.enumerated().map { index, field in
-            "SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: \(index), value: \(field.value))"
-        }.joined(separator: ",\n")
-        let declarations = [table, DeclSyntax(stringLiteral: """
-        public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([\(entries)])
-        }
-        """)]
-        return declarations
+        return [table, projection, walk]
     }
 
     func formalValueExpression(_ value: String, type: CompiledValueType) throws -> String {
@@ -219,70 +242,139 @@ extension NativeSwiftEmitter {
         return cases.allSatisfy { if case .constant = $0.value { true } else { false } }
     }
 
-    private func sharedProjectionDeclarations(table: DeclSyntax,
-        fields: [(formalName: String, route: String, read: String, type: CompiledValueType)]) throws -> [DeclSyntax] {
-        var layouts: [DeclSyntax] = []
-        var functions: [(name: String, input: String, body: String)] = []
-        var types: [CompiledValueType] = []
-        func helper(_ type: CompiledValueType) throws -> String {
-            if let index = types.firstIndex(of: type) { return "projectValue\(index)" }
-            let name = "projectValue\(types.count)"
-            types.append(type)
-            let expression: String
+    /// How a function's keys project, decided from the key type alone.
+    private enum FormalKeys {
+        /// Never an integer or a string: the formal value is always a mapping.
+        case mapping
+        case integers
+        /// Formal strings, read by the expression for `key`.
+        case strings((String) throws -> String)
+        /// Unknown until the keys are seen.
+        case mixed
+    }
+
+    private func formalKeys(_ type: CompiledValueType) throws -> FormalKeys {
+        func literals(_ values: [CompiledValue]) throws -> [TLAValue] {
+            try values.map { try $0.rendered(using: program.layout) }
+        }
+        func classify(_ values: [TLAValue], cases: [String]) -> FormalKeys {
+            if values.allSatisfy({ if case .int = $0 { false } else if case .string = $0 { false } else { true } }) { return .mapping }
+            let strings = values.compactMap { if case .string(let text) = $0 { text } else { nil } }
+            guard strings.count == values.count else { return .mixed }
+            return .strings { key in
+                "{ () -> \(nativeStringType) in switch \(key) {\n" + zip(cases, strings).map {
+                    "case .\($0.0): return \(String(reflecting: $0.1))"
+                }.joined(separator: "\n") + "\n} }()"
+            }
+        }
+        switch type {
+        case .int: return .integers
+        case .string: return .strings { "\($0).formalString" }
+        case .controlLocation:
+            let locations = program.layout.controlLocations
+            return classify(locations.map { .string($0.formalName) }, cases: locations.map { "location\($0.id.ordinal)" })
+        case .bool, .modelValue, .set, .array, .tuple, .record, .nominalRecord, .dictionary: return .mapping
+        case .named(let name):
+            guard let members = program.enums.cases[name], !members.isEmpty else { return .mixed }
+            return classify(try literals(members.map(\.value)), cases: members.map { enumMember($0.name, of: name) })
+        case .finite(let members):
+            guard !members.isEmpty else { return .mixed }
+            return classify(try literals(members), cases: members.indices.map { finiteCaseName(members, index: $0) })
+        case .union, .oneOf:
+            for alternative in type.unionAlternatives ?? [] {
+                guard case .mapping = try formalKeys(alternative) else { return .mixed }
+            }
+            return .mapping
+        case .unknown: return .mixed
+        }
+    }
+
+    /// A compile-time formal value written as a shared literal, or projected when it is not a valid projection value.
+    private func formalLiteralVisit(_ value: TLAValue) -> String {
+        guard (try? TLAStateProjection.validate(value, at: "")) != nil else {
+            return "try out.projected(\(renderedLiteral(value)))"
+        }
+        let literal = sharedConstant("_nativeFormalLiteral", type: "SwiftTLA._NativeFormalLiteral",
+            value: "SwiftTLA._NativeFormalLiteral(\(renderedLiteral(value)))")
+        return "try out.literal(\(literal))"
+    }
+
+    /// The typed formal walk of one value: a reference to a shared `(value, &sink)` function.
+    /// It writes the same formal value as `formalValue`, without building it.
+    func formalVisit(_ type: CompiledValueType) throws -> String {
+        try sharedFormalVisit(type) {
             switch type {
-            case .dictionary(let key, let member) where hasConstantFunctionDomain(type):
-                expression = "try out.constantFunction(value, key: { key in \(try formalValue("key", type: key)) }, value: \(try helper(member)))"
-            case .set(let member):
-                expression = "try out.members(value, \(try helper(member)))"
-            case .record(let fields), .nominalRecord(_, let fields):
-                let layout = "__swifttlaProjectionRecord\(layouts.count)"
-                let names = fields.map { String(reflecting: $0.name) }.joined(separator: ", ")
-                layouts.append(DeclSyntax(stringLiteral: "private static let \(layout) = SwiftTLA._NativeProjectionRecord([\(names)])"))
-                let cases = try fields.enumerated().map { index, field in
-                    "case \(index): try \(try helper(field.type))(\(fieldRead("value", type: type, index: index)), &child)"
+            case .int: return "try out.integer(value)"
+            case .bool: return "try out.boolean(value)"
+            case .string: return "try out.string(value.formalString)"
+            case .modelValue:
+                let cases = typeDeclarations.modelValueCases.sorted { $0.key < $1.key }
+                guard !cases.isEmpty else { throw unsupported("model value without cases") }
+                return "switch value {\n" + cases.map {
+                    "case .\($0.value): \(formalLiteralVisit(.constant($0.key)))"
+                }.joined(separator: "\n") + "\n}"
+            case .controlLocation:
+                return "switch value {\n" + program.layout.controlLocations.map {
+                    "case .location\($0.id.ordinal): \(formalLiteralVisit(.string($0.formalName)))"
+                }.joined(separator: "\n") + "\n}"
+            case .named(let name):
+                guard let members = program.enums.cases[name] else { throw unsupported("unresolved formal enum: \(name)") }
+                return "switch value {\n" + (try members.map {
+                    "case .\(enumMember($0.name, of: name)): \(formalLiteralVisit(try $0.value.rendered(using: program.layout)))"
+                }).joined(separator: "\n") + "\n}"
+            case .finite(let members):
+                return "switch value {\n" + (try members.indices.map {
+                    "case .\(finiteCaseName(members, index: $0)): \(formalLiteralVisit(try members[$0].rendered(using: program.layout)))"
+                }).joined(separator: "\n") + "\n}"
+            case .union, .oneOf:
+                let cases = try (type.unionAlternatives ?? []).enumerated().map { index, member in
+                    "case .\(unionCase(type, index: index))(let item): try \(try formalVisit(member))(item, &out)"
                 }
-                expression = """
-                try out.record(Self.\(layout)) { ordinal, child in
+                return "switch value {\n\(cases.joined(separator: "\n"))\n}"
+            case .set(let member):
+                return "try out.members(value, \(try formalVisit(member)))"
+            case .array(let element):
+                return "try out.sequence(value, \(try formalVisit(element)))"
+            case .tuple(let elements):
+                let cases = try elements.enumerated().map { index, element in
+                    "case \(index): try \(try formalVisit(element))(\(fieldRead("value", type: type, index: index)), &child)"
+                }
+                return """
+                try out.tuple(\(elements.count)) { position, child in
+                    switch position {
+                    \(cases.joined(separator: "\n"))
+                    default: throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "tuple position")
+                    }
+                }
+                """
+            case .record(let fields), .nominalRecord(_, let fields):
+                let names = fields.map { String(reflecting: $0.name) }.joined(separator: ", ")
+                let layout = sharedConstant("_nativeFormalRecord", type: "SwiftTLA._NativeProjectionRecord",
+                    value: "SwiftTLA._NativeProjectionRecord([\(names)])")
+                let cases = try fields.enumerated().map { index, field in
+                    "case \(index): try \(try formalVisit(field.type))(\(fieldRead("value", type: type, index: index)), &child)"
+                }
+                return """
+                try out.record(\(layout)) { ordinal, child in
                     switch ordinal {
                     \(cases.joined(separator: "\n"))
                     default: throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                     }
                 }
                 """
-            case .oneOf, .union:
-                let cases = try (type.unionAlternatives ?? []).enumerated().map { index, member in
-                    "case .\(unionCase(type, index: index))(let item): try \(try helper(member))(item, &out)"
+            case .dictionary(let key, let member):
+                switch try formalKeys(key) {
+                case .mapping:
+                    return "try out.function(value, key: \(try formalVisit(key)), value: \(try formalVisit(member)))"
+                case .integers:
+                    return "try out.integerFunction(value, value: \(try formalVisit(member)))"
+                case .strings(let read):
+                    return "try out.stringFunction(value, key: { key in \(try read("key")) }, value: \(try formalVisit(member)))"
+                case .mixed:
+                    return "try out.projected(\(try formalValue("value", type: type)))"
                 }
-                expression = "switch value {\n\(cases.joined(separator: "\n"))\n}"
-            default:
-                expression = "try out.projected(\(try formalValue("value", type: type)))"
+            case .unknown: throw unsupported("unresolved formal projection type")
             }
-            functions.append((name, try swiftType(type), expression))
-            return name
         }
-        let readers = try fields.map { try helper($0.type) }
-        var sinkType = "__SwiftTLAProjectionSink"
-        while functions.contains(where: { $0.input.contains(sinkType) }) { sinkType += "_" }
-        let helpers = functions.map {
-            "func \($0.name)(_ value: \($0.input), _ out: inout \(sinkType)) throws {\n\($0.body)\n}"
-        }
-        let visits = fields.enumerated().map { index, field in
-            "try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index)), \(field.read), \(readers[index]))"
-        }
-        let walk = DeclSyntax(stringLiteral: """
-        public func _visitFormalProjection<\(sinkType): SwiftTLA._NativeProjectionSink>(of snapshot: Snapshot, into sink: inout \(sinkType)) throws -> Swift.Bool {
-            \(helpers.joined(separator: "\n"))
-            \(visits.joined(separator: "\n"))
-            return true
-        }
-        """)
-        let projection = DeclSyntax(stringLiteral: """
-        public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _visitFormalProjection(of: snapshot, into: &sink)
-            return try sink.projection()
-        }
-        """)
-        return [table, projection, walk] + layouts
     }
 }
