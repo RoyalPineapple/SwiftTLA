@@ -130,9 +130,12 @@ Use `isEnabled(_:)` to control user actions. Handle each error from
 `send(_:)` because application events can arrive after the view changes.
 
 A machine generated from one sequential algorithm also has
-`runToCompletion(maximumSteps:)`. It takes the algorithm's one possible step,
-through `send(_:)`, until the algorithm terminates, and returns the number of
-steps. It throws `RunToCompletionError` when more than one step is possible,
+`runToCompletion(maximumSteps:)`. It takes the algorithm's one possible step
+until the algorithm terminates, and returns the number of steps. Each step
+reaches the state `send(_:)` reaches. A step with one outcome at most runs
+inline, over the state held in local variables for the whole run, and a
+collection it changes by one element changes in its own storage. Any other step
+goes through `send(_:)`. It throws `RunToCompletionError` when more than one step is possible,
 when no step is possible before the end, or when the step limit is reached. It
 throws `CancellationError` when the current task is cancelled, and rethrows the
 evaluation error of a step. After an error the machine holds the state after
@@ -456,7 +459,7 @@ compares the native value with its TLA+ output.
 | Generated `Action` | Represents declared actions and their typed parameters. |
 | Generated `state` | Reads the complete current generated state. |
 | Generated `send(_:)` | Applies one typed action or throws. |
-| Generated `runToCompletion(maximumSteps:)` | Runs one sequential algorithm to its end, one `send(_:)` step at a time. |
+| Generated `runToCompletion(maximumSteps:)` | Runs one sequential algorithm to its end, one step at a time, each step reaching the state `send(_:)` reaches. |
 | `RunToCompletionError` | Reports why a run stopped before the algorithm's end. |
 | Generated `isEnabled(_:)` | Tests whether one typed action is currently permitted. |
 | Generated `Actor` | Serializes access to one generated machine. |

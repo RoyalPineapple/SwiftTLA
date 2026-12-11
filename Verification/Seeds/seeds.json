@@ -185,8 +185,8 @@
     "id": "dictionary-in-place-insert-keeps-present-value",
     "construct": "dictionary key insertion committed in place",
     "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+CollectionCommit.swift",
-    "find": "mutations.append(\"\\(buffer).updateValue(\\(element), forKey: _key\\(suffix))\")",
-    "replace": "mutations.append(\"if \\(buffer)[_key\\(suffix)] == nil { \\(buffer)[_key\\(suffix)] = \\(element) }\")",
+    "find": "case .insertKey: \"\\(buffer).updateValue(\\(element), forKey: \\(key))\"",
+    "replace": "case .insertKey: \"if \\(buffer)[\\(key)] == nil { \\(buffer)[\\(key)] = \\(element) }\"",
     "expect_layer": "tests",
     "expect_test": "DictionaryKeyInsertionAndRemovalTests",
     "why": "send inserts an absent key in place but leaves the old value of a present one, so it disagrees with successors."
@@ -195,8 +195,8 @@
     "id": "dictionary-in-place-remove-removes-nothing",
     "construct": "dictionary key removal committed in place",
     "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+CollectionCommit.swift",
-    "find": "mutations.append(\"\\(buffer).removeValue(forKey: \\(element))\")",
-    "replace": "mutations.append(\"if \\(buffer)[\\(element)] == nil { \\(buffer).removeValue(forKey: \\(element)) }\")",
+    "find": "case .removeKey: \"\\(buffer).removeValue(forKey: \\(element))\"",
+    "replace": "case .removeKey: \"if \\(buffer)[\\(element)] == nil { \\(buffer).removeValue(forKey: \\(element)) }\"",
     "expect_layer": "tests",
     "expect_test": "DictionaryKeyInsertionAndRemovalTests",
     "why": "send removes a key in place only when it is absent, so it removes nothing and disagrees with successors."
@@ -225,8 +225,8 @@
     "id": "array-swap-in-place-copies-one-element",
     "construct": "array element swap",
     "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+CollectionCommit.swift",
-    "find": "mutations.append(\"\\(buffer).swapAt(_key\\(suffix) - 1, \\(element) - 1)\")",
-    "replace": "mutations.append(\"\\(buffer)[_key\\(suffix) - 1] = \\(buffer)[\\(element) - 1]\")",
+    "find": "case .swapElements: \"\\(buffer).swapAt(\\(key) - 1, \\(element) - 1)\"",
+    "replace": "case .swapElements: \"\\(buffer)[\\(key) - 1] = \\(buffer)[\\(element) - 1]\"",
     "expect_layer": "tests",
     "expect_test": "ArraySortingAlgorithmTests",
     "why": "The in-place commit of a swap copies the second element over the first and keeps the second. A sort that runs to completion holds a value twice and loses another."
