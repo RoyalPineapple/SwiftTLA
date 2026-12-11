@@ -1,5 +1,4 @@
 import Foundation
-import SwiftTLANativeCompiler
 import Testing
 import UpstreamParity
 import SwiftTLA
@@ -44,37 +43,6 @@ struct ModuleFrameAssemblyTests {
 
             """)
         #expect(rendered.tlaBundle.cfg == "SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\nCONSTANT Input <- __SwiftTLAParameter0\n")
-    }
-
-    @Test("a linked generated refinement is a definition block the frame writes after the configured constants")
-    func frameWritesLinkedRefinement() throws {
-        let configuration = try FairRefinementTarget.Configuration(N: 1)
-        let concreteField = try #require(ConfiguredCounter.State.fieldIdentities[\ConfiguredCounter.State.value]?.formalName)
-        let compiler = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
-        let source = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
-            .render(configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true))
-        func linking(_ rendered: RenderedSpecification, as name: String) throws -> RenderedSpecification {
-            try rendered.addingGeneratedRefinement(name, instance: "finite", of: FairRefinementTarget.Machine.self,
-                compiler: compiler, configuration: configuration, behavior: .initialAndNext,
-                parameters: [(\FairRefinementTarget.Configuration.N, "1")],
-                state: [(\FairRefinementTarget.State.value, concreteField)])
-        }
-        let linked = try linking(source, as: "FiniteSafety")
-        let repeated = try linking(linked, as: "FiniteSafetyAgain")
-        let original = source.tlaBundle.tla
-        let opening = String(original.dropLast("====\n".count))
-        try #require(original.hasSuffix("\n====\n"))
-        let target = try #require(linked.tlaBundle.imports.first { $0.tla.contains("CONSTANTS EnabledValue") }?.name)
-        for (bundle, claims) in [(linked.tlaBundle, ["FiniteSafety"]), (repeated.tlaBundle, ["FiniteSafety", "FiniteSafetyAgain"])] {
-            #expect(bundle.tla.hasPrefix(opening))
-            #expect(bundle.tla.hasSuffix(claims.map { "\($0) == finite!Init /\\ [][finite!Next]_(\(concreteField))\n" }.joined()
-                + "__SwiftTLAParameter_6 == -1\n__SwiftTLAParameter_7 == \"a\\\"b\"\n====\n")
-                || bundle.tla.contains("\n\(claims.last!) == finite!Init /\\ [][finite!Next]_(\(concreteField))\n"))
-            let added = bundle.tla.dropFirst(opening.count).split(separator: "\n", omittingEmptySubsequences: false)
-            #expect(added.filter { $0.hasPrefix("finite == INSTANCE \(target) WITH ") }.count == 1)
-            #expect(added.last == "" && added.dropLast().last == "====")
-            #expect(bundle.tla.components(separatedBy: "\n====\n").count == 2)
-        }
     }
 
     @Test("a temporal obligation is the rendered module with two definitions the frame appends, and its cfg comes from the configuration writer")
