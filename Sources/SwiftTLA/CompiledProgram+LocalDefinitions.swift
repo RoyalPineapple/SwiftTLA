@@ -30,7 +30,15 @@ extension CompiledProgram {
     /// the local's binders apart from every binder in scope where the author wrote the LET, which include the
     /// owner's parameters.
     func localDefinitionPlacement(_ exported: ExportedFunctions) -> LocalDefinitionPlacement {
-        guard !localFunctionScopes.isEmpty else { return .init() }
+        var placement = LocalDefinitionPlacement()
+        // A local that calls an operator parameter of its owner is always in the owner's LET, where the parameter is
+        // in scope (`OperatorParameterExport`).
+        for (id, owner) in operatorParameters?.owners.sorted(by: { $0.key.ordinal < $1.key.ordinal }) ?? [] {
+            placement.locals[owner, default: []].append(id)
+            placement.captures[id] = operatorParameters?.capturedBinders[id] ?? []
+            if Self.calls(in: [self[id].body]).contains(where: { $0.operation == .call(id) }) { placement.recursive.insert(id) }
+        }
+        guard !localFunctionScopes.isEmpty else { return placement }
         var callers: [ResolvedFunctionID: Set<ResolvedFunctionID>] = [:]
         var capturedArguments: [ResolvedFunctionID: [ResolvedFunctionID: Set<[CompiledExpression]>]] = [:]
         var callees: [ResolvedFunctionID: Set<ResolvedFunctionID>] = [:]
@@ -63,7 +71,6 @@ extension CompiledProgram {
             }
             return false
         }
-        var placement = LocalDefinitionPlacement()
         for (id, scope) in localFunctionScopes.sorted(by: { $0.key.ordinal < $1.key.ordinal }) {
             guard let name = exported.names[id], name == localFunctionNames[id], nameCounts[name] == 1,
                   !exported.withoutDefinition.contains(id), !calledFromRoots.contains(id),
