@@ -51,7 +51,8 @@ struct KeyTypeParameterTests {
         // The renderer writes `CONSTANT Key` and the emitter writes `Machine<Key>` in the next steps.
         // Then this check runs the generated machine over three model values and TLC over {k1, k2, k3}.
         withKnownIssue("the TLA+ renderer and the Swift emitter do not yet write a generic model") {
-            _ = try SwiftNativeCompiler.artifacts(for: compiled)
+            _ = try compiled.program.renderModule()
+            _ = try SwiftNativeCompiler.members(for: compiled)
         }
     }
 
@@ -110,11 +111,11 @@ struct KeyTypeParameterTests {
         #expect(found.actual.contains("type parameter Key supports equality only"), "\(found)")
     }
 
-    @Test("CHOOSE over a set of keys is rejected: the choice depends on an order the keys do not have")
+    @Test("an order made by iterating a set of keys with CHOOSE is rejected: the order is the set's, which the keys do not have")
     func chooseOverKeysRejected() throws {
         let source = try keyedVisit(
             replacing: "Assign(state.last, to: state.last.appending(key))",
-            with: "Assign(state.last, to: state.last.appending(Select(from: config.keys) { other in other != key }))")
+            with: "Assign(state.last, to: state.last.appending(Select(from: config.keys) { other in !state.seen.contains(other) }))")
         let found = try #require(try diagnostic(source))
         #expect(found.code == .orderDependentTypeParameterUse, "\(found)")
         #expect(found.actual.contains("CHOOSE over a set of Key"), "\(found)")
