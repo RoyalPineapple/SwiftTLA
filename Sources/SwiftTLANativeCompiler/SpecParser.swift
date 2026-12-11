@@ -202,6 +202,8 @@ package final class ParserSession {
         private enum Meaning: Sendable {
             case value(StateExpr)
             case recursiveOperator(String)
+            /// A closure parameter of a helper function: an operator parameter of its definition.
+            case operatorParameter(String, arity: Int)
             case checkingScope
         }
 
@@ -276,6 +278,17 @@ package final class ParserSession {
                   case .recursiveOperator(let name) = binding.meaning
             else { return nil }
             return name
+        }
+
+        func operatorParameter(for reference: DeclReferenceExprSyntax) -> (name: String, arity: Int)? {
+            guard let binding = bindings.last(where: { $0.sourceName?.utf8.elementsEqual(reference.baseName.sourceIdentifierName.utf8) == true }),
+                  case .operatorParameter(let name, let arity) = binding.meaning
+            else { return nil }
+            return (name, arity)
+        }
+
+        func extending(operatorParameter sourceName: String, arity: Int) -> Self {
+            Self(bindings: bindings + [Binding(sourceName: sourceName, meaning: .operatorParameter(sourceName, arity: arity), shape: nil)])
         }
 
         func shape(for reference: DeclReferenceExprSyntax) -> CompiledValueType? {
@@ -445,6 +458,8 @@ package final class ParserSession {
     var specBindings = SpecBindings()
     var algorithmParseFailure: String?
     var algorithmSourceDiagnostic: SourceParseDiagnostic?
+    /// The helper functions the model calls, by name. Set before the walk starts and not changed by it.
+    var helperSignatures: [String: HelperSignature] = [:]
 
     /// Every input of the walk. A whole model is parsed through `SpecParser.parse(_:)`; parser tests decode one
     /// expression in a session with a constant environment, unbound-name rule and outer scope of their choosing.
@@ -1025,7 +1040,7 @@ package final class ParserSession {
         return predicate
     }
 
-    private func scopedClosureResult(_ closure: ClosureExprSyntax, scope: TypedFacadeScope) -> (ExprSyntax, TypedFacadeScope)? {
+    func scopedClosureResult(_ closure: ClosureExprSyntax, scope: TypedFacadeScope) -> (ExprSyntax, TypedFacadeScope)? {
         guard let finalStatement = closure.statements.last else { return nil }
         var bodyScope = scope
         for statement in closure.statements.dropLast() {
@@ -1174,6 +1189,7 @@ package final class ParserSession {
         expectedEnumType: String?
     ) -> StateExpr? {
         let expression = ExprSyntax(call)
+        if let helperCall = decodeHelperFunctionCall(call, scope: scope) { return helperCall }
         if let value = decodeZSequencesCall(call, decode: { decodeTypedFacadeValue($0, scope: scope) }) {
             return value
         }
@@ -1699,6 +1715,8 @@ package final class ParserSession {
         case "updatingValue", "removingValue":
             return decodeDictionaryKeyChange(access.declName.baseName.sourceIdentifierName, base: base,
                 arguments: call.arguments, type: baseType, scope: scope)
+        case "reduce":
+            return decodeSequenceReduce(call, base: base, baseType: baseType, scope: scope)
         case "overriding":
             guard let selectorSyntax = call.arguments.first?.expression,
                   let selection = typedSelection(of: base, type: baseType, at: selectorSyntax, scope: scope),
@@ -3250,6 +3268,8 @@ package enum SpecParser {
         package var observesTransitionEffects = false
         /// The source location of a choice arm, written into the generated machine.
         package var armLocation: ((FunctionCallExprSyntax) -> String?)?
+        /// The helper functions the closure calls, each after the helpers it calls.
+        package var helperFunctions = ModelHelperFunctions.empty
 
         package init(name: String, closure: ClosureExprSyntax) {
             self.name = name
@@ -3292,8 +3312,10 @@ package enum SpecParser {
             }
         }
         let parser = session(authoredState, configurationFields: configurationFields)
+        let helpers = try parser.helperDefinitions(input.helperFunctions)
         var specification = parser.parseSpecClosure(named: input.name, input.closure)
         if let diagnostic = specification.diagnostics.first { throw diagnostic }
+        try specification.addHelperDefinitions(helpers, declarations: input.helperFunctions)
         specification.observesTransitionEffects = input.observesTransitionEffects
         specification.preferredStart = authoredState.preferredStart?.map { ($0.field, $0.value) }
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,

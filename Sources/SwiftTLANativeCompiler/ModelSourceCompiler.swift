@@ -114,6 +114,7 @@ package enum TLASpecVerifier {
             }
         }
         input.armLocation = armLocation
+        input.helperFunctions = try ModelHelperFunctions.read(in: memberList, closure: source.closure)
         input.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last
         input.observesTransitionEffects = source.effects != nil
         return ParsedModel(typeName: typeName, members: memberList, source: source, sourceMetadata: sourceMetadata,
@@ -230,6 +231,14 @@ package enum TLASpecVerifier {
     }
 
     // MARK: - Helpers
+
+    /// The overloads that let Swift type-check the model's helper calls in `#spec`. Read from syntax alone, so the
+    /// macro emits them even when the model does not compile.
+    package static func helperOverloads(in declaration: some DeclGroupSyntax) -> [DeclSyntax] {
+        let members = declaration.memberBlock.members
+        guard let source = try? findSpec(in: members) else { return [] }
+        return ModelHelperFunctions.modelExpressionOverloads(in: members, closure: source.closure)
+    }
 
     package static func findSpec(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws -> ModelSpecificationSyntax.Specification? {
         do {
