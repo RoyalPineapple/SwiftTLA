@@ -1,4 +1,3 @@
-import Foundation
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
@@ -64,27 +63,13 @@ private struct DeclarationFacts {
     }
 }
 
-// Macro roles are separate callbacks. Retain one declaration's location-independent facts per worker.
-private struct LastDeclaration {
-    let source: [UInt8]
-    let owner: [UInt8]
-    let facts: DeclarationFacts
-}
-
 extension ModelExpansion {
-    fileprivate static func declarationFacts(_ declaration: some DeclGroupSyntax, compiled: MacroCompilation? = nil, sharedTypes: NativeTypeDeclarations? = nil) -> DeclarationFacts? {
-        guard let host = declaration.asProtocol(NamedDeclSyntax.self) else { return nil }
-        let cache = Thread.current.threadDictionary
-        let key = "SwiftTLA.ModelMacro.lastDeclaration.\(String(reflecting: Self.self))"
-        let source = Array(declaration.description.utf8)
-        let owner = Array(SourceTypeResolver.qualifiedName(of: host).utf8)
-        if let prior = cache[key] as? LastDeclaration, prior.source == source, prior.owner == owner {
-            return prior.facts
-        }
-        guard let model = compiled ?? (try? TLASpecVerifier.parseAndVerify(declaration, modules: formalModules)) else { return nil }
-        let facts = DeclarationFacts(model, types: sharedTypes ?? NativeTypeDeclarations(model: model))
-        cache[key] = LastDeclaration(source: source, owner: owner, facts: facts)
-        return facts
+    /// What the attribute and extension roles need from the compiled model. Each role is a separate callback, so
+    /// each compiles the declaration again: the facts are a function of the declaration and the plugin's modules.
+    fileprivate static func declarationFacts(_ declaration: some DeclGroupSyntax) -> DeclarationFacts? {
+        guard declaration.asProtocol(NamedDeclSyntax.self) != nil,
+              let model = try? TLASpecVerifier.parseAndVerify(declaration, modules: formalModules) else { return nil }
+        return DeclarationFacts(model, types: NativeTypeDeclarations(model: model))
     }
 
     public static func expansion(
@@ -226,9 +211,7 @@ extension ModelExpansion {
                       let end = context.location(of: endToken, at: .beforeTrailingTrivia, filePathMode: .filePath) else { return nil }
                 return ".init(file: \(start.file), line: \(start.line), column: \(start.column), endLine: \(end.line), endColumn: \(end.column))"
             }
-            let types = NativeTypeDeclarations(model: model)
-            _ = declarationFacts(declaration, compiled: model, sharedTypes: types)
-            return try SwiftNativeCompiler.members(for: model, sharedTypes: types)
+            return try SwiftNativeCompiler.members(for: model)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
             return []
