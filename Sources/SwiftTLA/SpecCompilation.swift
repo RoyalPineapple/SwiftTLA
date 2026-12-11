@@ -2583,7 +2583,7 @@ extension CompiledProgram {
             for name in differing.keys { merged[name] = nil }
         }
         // Instances of one name whose texts differ keep the author's name with a numeric suffix, in resolution order;
-        // so does each specialised copy of a named operator that is not called by its own name.
+        // so does each copy of an imported operator that is not called by its own name.
         var separate = instances.filter { _, ids in ids.contains { result.names[$0] == nil } }
         for (id, name) in specializedFunctionNames where result.names[id] == nil {
             separate[name, default: []].append(id)
