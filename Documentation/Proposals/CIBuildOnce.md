@@ -121,9 +121,24 @@ Causes, in order of weight:
 2. All scenarios run in one test process, one after another; memory of earlier cases
    (`btree-bounded` took the process to about 6 GB) is not necessarily returned to the OS
    before the next large case.
-3. `sailfish-1` itself: measured below.
+3. `sailfish-1` itself: measured below; it is small.
 
-Measurement of `sailfish-1`: pending (release `tlc-validate` building in the lane container); a follow-up commit records it.
+Measurement (lane container, 4 cores, Swift 6.4.3, release `tlc-validate` built with CI's
+flags in 1,440 s): `tlc-validate native check --case sailfish-1 --maximum-states 10000000`
+— the same `runValidation` search the pipeline's `native run` uses, which keeps a graph here
+because `Liveness` is temporal — explored 109,604 states and 300,491 edges in 522 s, all
+four checks satisfied, with a **peak RSS of 206 MiB**. `native list` confirms the order:
+`…graph13, …graphdh, sailfish-1, diagnostic-sailfish-fournodes`.
+
+So `sailfish-1` is not large in itself. The 14+ GB the test process reached comes from the
+test's route, not from the case: `NativeScenarioRun` (`ReachabilityGraph.check`, then
+`NativeModelRun` and the fairness evaluation over the retained graph) for a liveness case
+with 300k edges, on top of whatever the process kept from `btree-bounded` (about 6 GB
+before `sailfish-1` started). I did not build the release test target to separate the two
+(it needs a 13 GB compiler process for `SwiftTLATests`, as the CI log shows); either way the
+fix is the same: run the scenarios as the pipeline does, one case per runner on the
+streaming path. A 70× gap between the two routes for the same search is worth its own
+look; it is outside this lane.
 
 ## 4. Design
 
@@ -220,7 +235,7 @@ Recommendation: keep caching dependencies only; revisit if build time still domi
 
 Artifact sizes: product debug `.build` ≈ 0.9–1.0 GB compressed (the dependency cache,
 which holds the same tree, is 938 MB); ports debug `.build` estimated 2–3 GB compressed
-(not measured; the build job prints the size); release `tlc-validate` measured in the follow-up commit.
+(not measured; the build job prints the size); release `tlc-validate` 276 MiB uncompressed (the whole release `.build` is 1.8 GB).
 The repository is public, so artifact storage is not billed; retention is 1 day for build
 artifacts.
 
