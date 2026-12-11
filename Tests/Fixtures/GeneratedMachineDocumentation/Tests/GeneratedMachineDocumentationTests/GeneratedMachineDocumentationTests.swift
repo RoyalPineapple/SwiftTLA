@@ -17,7 +17,7 @@ struct GeneratedMachineDocumentationTests {
                 static var spec: TLASpec {
                     #spec(State.self, actions: Action.self) { state in
                         Do(Action.copy) { Assign(state.value, to: 3) }
-                        let control = Algorithm("control") {
+                        let control = Algorithm {
                             Do(Action.resetThenCopy) { Assign(state.value, to: 4) }
                         }
                         control
@@ -169,7 +169,7 @@ struct GeneratedMachineDocumentationTests {
         let selectedModule = try compiledClock.render(validation: selected).tlaBundle.root
         let predicate = "validTime == (IF (IF (IF (hour >= 0) THEN (hour <= 23) ELSE FALSE) THEN (IF (minute >= 0) THEN (minute <= 59) ELSE FALSE) ELSE FALSE) THEN (IF (second >= 0) THEN (second <= 59) ELSE FALSE) ELSE FALSE)"
         for module in [defaultModule, selectedModule] {
-            #expect(module.tla.split(separator: "\n").filter { $0.hasPrefix("validTime ==") } == [predicate])
+            #expect(module.tla.split(separator: "\n").filter { $0.hasPrefix("validTime ==") } == [Substring(predicate)])
             let cfg = try #require(module.cfg)
             #expect(cfg.split(separator: "\n").filter { $0.hasPrefix("INVARIANT ") } == [
                 "INVARIANT __SwiftTLAEvaluationOK", "INVARIANT validTime"
