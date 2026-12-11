@@ -12,7 +12,8 @@ extension CompiledProgram {
         }
         var program = try ProgramResolver(checked: checked, types: inputs.types, authoredNames: authoredNames,
             operatorNames: inputs.bindings.operatorNames, importedDefinitions: inputs.importedDefinitions(),
-            nextBinder: (inputs.bindings.binders.keys.map(\.ordinal).max() ?? -1) + 1).resolve()
+            nextBinder: (inputs.bindings.binders.keys.map(\.ordinal).max() ?? -1) + 1,
+            plusCalDefineOperators: inputs.plusCalDefineOperators).resolve()
         if !program.importedFunctionDefinitions.isEmpty { program.importedInstances = inputs.importedInstances() }
         self = program
     }
@@ -56,6 +57,8 @@ private final class ProgramResolver {
     let operatorNames: [OperatorID: String]
     /// The operators of imported modules, with the text a call by name would mean.
     let importedDefinitions: [OperatorID: ImportedDefinition]
+    /// The module's own definitions that the author placed in the PlusCal `define` section.
+    let plusCalDefineOperators: Set<OperatorID>
     /// The local operators declared in a LET of this module's own text: in a root expression, in one of the
     /// module's own definitions, or in another such local operator.
     var localOperators: Set<OperatorID> = []
@@ -72,8 +75,10 @@ private final class ProgramResolver {
     var binderNames: [BinderID: String]
 
     init(checked: CompiledProgram, types: CompiledTypeContext, authoredNames: [OperatorID: String],
-         operatorNames: [OperatorID: String], importedDefinitions: [OperatorID: ImportedDefinition], nextBinder: Int) {
+         operatorNames: [OperatorID: String], importedDefinitions: [OperatorID: ImportedDefinition], nextBinder: Int,
+         plusCalDefineOperators: Set<OperatorID> = []) {
         self.nextBinder = nextBinder
+        self.plusCalDefineOperators = plusCalDefineOperators
         self.importedDefinitions = importedDefinitions
         self.authoredNames = authoredNames
         self.operatorNames = operatorNames
@@ -125,6 +130,12 @@ private final class ProgramResolver {
             functions: resolvedFunctions, authoredFunctionNames: authoredFunctionNames(),
             localFunctionNames: localFunctionNames(), localFunctionScopes: localFunctionScopes(),
             importedFunctionDefinitions: importedFunctionDefinitions(),
+            specializedFunctionNames: specializedFunctionNames(),
+            plusCalDefineFunctions: Set(functionIDs.compactMap { key, id -> ResolvedFunctionID? in
+                guard case .reference(let operation, _) = key.operation, plusCalDefineOperators.contains(operation),
+                      key.captures.isEmpty, key.callbacks.isEmpty else { return nil }
+                return id
+            }),
             authoredAlgorithm: authoredAlgorithm)
         try program.validateInitializationDependencies()
         for register in checked.layout.checkingRegisters {
@@ -212,6 +223,40 @@ private final class ProgramResolver {
             definitions[id] = definition
         }
         return definitions
+    }
+
+    /// The operator's name for each function that is a specialised copy of a named operator: an instance that
+    /// takes a callback (its operator parameter is fixed, so its parameters are fewer than the author's), or a
+    /// copy of an operator of an imported module. A LAMBDA passed as a callback takes the name of the operator
+    /// parameter it is passed as (the first in name order when it is passed as several); a LAMBDA applied in
+    /// place has no name, so its function keeps a generated one.
+    func specializedFunctionNames() -> [ResolvedFunctionID: String] {
+        let translated = plusCalTranslationNames()
+        var parameterNames: [OperatorID: Set<String>] = [:]
+        for key in functionIDs.keys {
+            for (parameter, callback) in key.callbacks {
+                guard case .lambda(let lambda, _) = callback.operation, let name = operatorNames[parameter] else { continue }
+                parameterNames[lambda, default: []].insert(name)
+            }
+        }
+        var names: [ResolvedFunctionID: String] = [:]
+        for (key, id) in functionIDs {
+            let qualified: String
+            switch key.operation {
+            case .reference(let operation, _):
+                guard !key.callbacks.isEmpty || (authoredNames[operation] == nil && !localOperators.contains(operation)),
+                      let name = operatorNames[operation] else { continue }
+                qualified = name
+            case .lambda(let lambda, _):
+                guard let name = parameterNames[lambda]?.min() else { continue }
+                qualified = name
+            }
+            guard let name = qualified.split(separator: "!").last.map(String.init),
+                  isTLADeclarationName(name), !name.hasPrefix("_"),
+                  translated.map({ $0.allows(name) }) ?? true else { continue }
+            names[id] = name
+        }
+        return names
     }
 
     /// Where each function with a local name was declared, and how many of its parameters are captured values.

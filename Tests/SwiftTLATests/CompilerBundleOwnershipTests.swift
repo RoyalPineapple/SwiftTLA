@@ -40,6 +40,8 @@ struct CompilerBundleOwnershipTests {
     let configuration = ZSequences.boundedNaturalNumbers(through: 2)
     let root = TLASpec("Root") {
       Import(ZSequences.module, configuring: configuration)
+      Var("count", 0)
+      Action("stay") { ActionExpr.unchanged(.named("count")) }
     }
 
     let closure = try FormalModuleClosure.resolve(root: root)

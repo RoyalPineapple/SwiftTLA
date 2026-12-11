@@ -340,5 +340,65 @@
     "expect_layer": "tests",
     "expect_test": "StronglyConnectedComponentsModelTests",
     "why": "The run step `leave` of the committed machine the liveness checker runs no longer lowers the parent's lowlink to the child's when the search goes back up, so a cycle closed through a descendant is split into one component per state. The liveness checker then sees no fair cycle through that component and can report a violated property as satisfied. Only the run (what runToCompletion executes) is edited; the checker's successor code is not, so the model check alone does not see it. The witness tests run the machine and compare it with the hand-written Tarjan search."
+  },
+  {
+    "id": "type-checker-nullary-local-reference-is-not-a-call",
+    "construct": "local operator: a nullary LET operator named in a root expression",
+    "file": "Sources/SwiftTLA/CompiledTypeChecker.swift",
+    "find": "                        pending.append(.call(expression, .reference(id, arity: 0), [], expected: expected))\n",
+    "replace": "                        throw CompiledValueType.diagnostic(\"expression\", \"operator reference \\(id.ordinal)\")\n",
+    "expect_layer": "tests",
+    "expect_test": "LocalOperatorNameExportTests",
+    "why": "A LET operator without parameters, named in an invariant, is a call with no arguments. Checked as a plain value it falls outside the native subset and the whole product export throws (G3)."
+  },
+  {
+    "id": "export-root-without-behavior-writes-an-empty-module",
+    "construct": "export: a root that declares only definitions",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "                || behavior.assume != nil || authoredAlgorithm != nil else {\n",
+    "replace": "                || behavior.assume != nil || authoredAlgorithm != nil || true else {\n",
+    "expect_layer": "tests",
+    "expect_test": "TLAModuleBundleTests",
+    "why": "A library module exported as a root has no behaviour and no reachable definition: the export is an empty module that TLC accepts and checks nothing. It must be refused with a diagnostic."
+  },
+  {
+    "id": "export-repeated-author-name-loses-its-suffix",
+    "construct": "export names: instances of one author's name whose texts differ",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "                    result.names[id] = candidate\n",
+    "replace": "                    result.names[id] = name\n",
+    "expect_layer": "tests",
+    "expect_test": "LocalOperatorNameExportTests",
+    "why": "Two different definitions written under one name: the module declares the name twice (SANY rejects it) or a call reaches the wrong body."
+  },
+  {
+    "id": "export-invariant-level-counts-ignored-arguments",
+    "construct": "invariant witness: a call whose operator ignores its state argument",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "                for (index, argument) in expression.children.enumerated() where callee.parameters.contains(index) {\n",
+    "replace": "                for (index, argument) in expression.children.enumerated() where index >= 0 {\n",
+    "expect_layer": "tests",
+    "expect_test": "ConstantStateClaimsTests",
+    "why": "SANY gives F(x) the level of F's body when F ignores its parameter, so Instance!Never(value) is a constant and TLC folds the invariant before it registers it. The export must add the state witness there, as it does for any constant invariant."
+  },
+  {
+    "id": "export-refinement-of-module-without-behavior-names-nothing",
+    "construct": "refinement: an abstract module that declares no behaviour",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "            guard !refinement.abstract.layout.variables.isEmpty || !refinement.abstract.behavior.actions.isEmpty else {\n",
+    "replace": "            guard true else {\n",
+    "expect_layer": "tests",
+    "expect_test": "RefinementDeclarationTests",
+    "why": "The abstract module is written from its typed program, which holds only what its behaviour uses. Without a behaviour the nested module is empty and the root's Refines == Instance!Spec names nothing; SANY rejects the module."
+  },
+  {
+    "id": "export-suffixed-copy-counts-as-instance-call",
+    "construct": "named instance: a typed copy written under a suffixed name",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "            guard let definition = importedFunctionDefinitions[id], definition.name == name else { return nil }\n",
+    "replace": "            guard let definition = importedFunctionDefinitions[id] else { return nil }\n",
+    "expect_layer": "tests",
+    "expect_test": "FormalOperatorTests",
+    "why": "A copy of an instance operator written under its own suffixed name calls nothing through the instance. Counting it writes an INSTANCE line and bundles a module that nothing uses; in a PlusCal model the INSTANCE line is also out of place."
   }
 ]

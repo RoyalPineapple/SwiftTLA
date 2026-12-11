@@ -35,10 +35,12 @@ let violations = graph.safetyViolations
 ## Render the formal bundle
 
 The generated export contains the TLA+ module and its configuration. It uses
-the same model as the generated machine.
+the same model as the generated machine. A verification tool reads the model's
+Swift source with `CompiledModel` from `SwiftTLANativeCompiler`.
 
 ```swift
-let rendered = try BoundedCounter.render()
+let counter = try CompiledModel(contentsOf: sourceURL, declarationNamed: "BoundedCounter")
+let rendered = try counter.render()
 let bundle = rendered.tlaBundle
 let rootModule = bundle.root
 let importedModules = bundle.imports

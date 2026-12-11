@@ -291,7 +291,7 @@ struct CompilerPipelineCanonicalizationTests {
     @Test("compiled binder rendered names remain distinct from declarations")
     func compiledBinderRenderedNamesRemainDistinctFromDeclarations() throws {
         let spec = TLASpec("BinderCollision") {
-            Var("value", 1)
+            Var("value", Set([1]))
             Invariant("Safe") {
                 .forAll(
                     .variable("value"),
@@ -301,7 +301,7 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }
 
-        let module = try spec.compile().render().tlaBundle.root.tla
+        let module = try spec.compile().productExport().tlaBundle.root.tla
 
         #expect(module.contains("VARIABLES value"))
         #expect(module.contains("\\A value_1 \\in value"))
@@ -348,9 +348,11 @@ struct CompilerPipelineCanonicalizationTests {
             .int(1),
             .letValue("value", .variable("value"), .variable("value"))
         )
-        let compilation = try TLASpec("NestedBinderIdentity") {
-            FormalDefinition("Value", parameters: [], body: expression)
-        }.compile()
+        let compilation = try TLASpec(name: "NestedBinderIdentity",
+            variables: [.init(name: "used", initialization: .expression(
+                .operatorApplication(.reference("Value", arity: 0), [])), origin: .source)],
+            actions: [], invariants: [],
+            formalOperatorDefinitions: [.init(name: "Value", parameters: [], body: expression)]).compile()
         let definitionID = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
     let definition = try #require(compilation.semantics.operators[definitionID])
         guard case .letValue(let outer) = definition.body.operation,
@@ -360,7 +362,7 @@ struct CompilerPipelineCanonicalizationTests {
             Issue.record("Expected nested compiled value binders")
             return
         }
-        let module = try compilation.render().tlaBundle.root.tla
+        let module = try compilation.productExport().tlaBundle.root.tla
 
         #expect(Set([outer, inner]).count == 2)
         #expect(outerReference == outer)
@@ -466,10 +468,31 @@ struct CompilerPipelineCanonicalizationTests {
         ])
         let scopedStarts = compilation.layout.controlLocations.filter { $0.sourceName == "start" }
         #expect(Set(scopedStarts.map(\.formalName)).count == scopedStarts.count)
-        let outputs = try compilation.render()
+        // The export has no stack frame type for procedures that no step calls, so it refuses this model.
+        #expect(throws: CompilationDiagnostic.self) { try compilation.productExport(registering: [CompilerPipelineNode.self]) }
+        let called = Algorithm("ControlLayout") {
+            Each(CompilerPipelineNode.all) { _ in
+                Do(TestControlLabel.start) { Call(CompilerPipelineProcedure.first) }
+                Do(TestControlLabel.changed) { Call(CompilerPipelineProcedure.second) }
+            }
+            Procedure(CompilerPipelineProcedure.first) {
+                Do(TestControlLabel.start) {
+                    Return()
+                }
+            }
+            Procedure(CompilerPipelineProcedure.second) {
+                Do(TestControlLabel.start) {
+                    Return()
+                }
+            }
+        }.withFormalDeclarations([Variable(value, 0)])
+        let calledCompilation = try loweredSourceSpecification(called).compile()
+        let outputs = try calledCompilation.productExport(registering: [CompilerPipelineNode.self])
         let tla = outputs.tlaBundle.root.tla
         let plusCal = try outputs.plusCalBundle().root.tla
-        for location in scopedStarts {
+        let calledStarts = calledCompilation.layout.controlLocations.filter { $0.sourceName == "start" }
+        #expect(calledStarts.count == 3)
+        for location in calledStarts {
             #expect(tla.contains("\"\(location.formalName)\""))
             #expect(plusCal.contains("\(location.formalName):"))
         }

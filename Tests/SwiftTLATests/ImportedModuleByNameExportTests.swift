@@ -100,8 +100,9 @@ struct ImportedModuleByNameExportTests {
         }).renderedModuleSource
         #expect(!source.contains("INSTANCE"))
         #expect(!source.contains("Math!"))
-        #expect(source.contains("__CalledBase_resolvedFunction0(number) == (number + Two)\n"))
-        #expect(source.contains("\nAddsBase == (__CalledBase_resolvedFunction0(value) = 5)\n"))
+        // The copy takes the operator's name with a suffix: an imported module declares the bare name.
+        #expect(source.contains("\nAddBase_1(number) == (number + Two)\n"))
+        #expect(source.contains("\nAddsBase == (AddBase_1(value) = 5)\n"))
     }
 
     @Test("an operator of a module with a CommunityModules name keeps the root's own definition")
@@ -116,7 +117,7 @@ struct ImportedModuleByNameExportTests {
             Action("Stay") { value.stateExpr == 3 }
             Invariant("Doubles") { .equal(call("Twice", [value.stateExpr]), .int(6)) }
         }).renderedModuleSource
-        #expect(source.contains("__Community_resolvedFunction0(number) == (number * 2)\n"))
-        #expect(source.contains("\nDoubles == (__Community_resolvedFunction0(value) = 6)\n"))
+        #expect(source.contains("\nTwice_1(number) == (number * 2)\n"))
+        #expect(source.contains("\nDoubles == (Twice_1(value) = 6)\n"))
     }
 }

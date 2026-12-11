@@ -102,6 +102,7 @@ package final class CompiledTypeInputs: Sendable {
     let semantics: CompiledSemantics
     let bindings: CompiledBindingTable
     let authoredAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan?
+    let plusCalDefineOperators: Set<OperatorID>
     package let variableTypes: [VariableID: CompiledValueType]
     package let checkingRegisterTypes: [CheckingRegisterID: CompiledValueType]
     package let bindingTypes: [BinderID: CompiledValueType]
@@ -128,6 +129,7 @@ package final class CompiledTypeInputs: Sendable {
         semantics = compilation.semantics
         bindings = compilation.bindings
         authoredAlgorithm = compilation.authoredAlgorithm
+        plusCalDefineOperators = compilation.plusCalDefineOperators
         self.types = types
         checkingRegisterTypes = try Dictionary(uniqueKeysWithValues: layout.checkingRegisters.map {
             ($0.id, try resolveSourceType($0.swiftType))

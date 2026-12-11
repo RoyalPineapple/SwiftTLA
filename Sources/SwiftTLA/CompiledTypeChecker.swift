@@ -733,7 +733,7 @@ package struct CompiledTypeChecker: Sendable {
         if let call = annotation.call {
             let origin: OperatorID?
             switch expression.operation {
-            case .operatorApplication(.reference(let id, _), _): origin = id
+            case .operatorApplication(.reference(let id, _), _), .operatorReference(let id): origin = id
             case .functionApply: origin = expression.children[0].referencedOperator
             default: origin = nil
             }
@@ -1140,6 +1140,8 @@ package struct CompiledTypeChecker: Sendable {
             return try checkWorklist(startingWith: .boundValue(id, check, expected: expected))
         case .sequenceSelect, .foldFunction, .setSum, .enabledAction, .randomSubset, .randomElement, .nextState, .stutteringStep, .setCheckingRegister, .printT, .printReturning, .in, .caseExpr, .letValue, .letIn, .and, .or, .not, .ifThenElse, .functionLiteral, .recordLiteral, .tupleLiteral, .assertView, .except, .recordAccess, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleHead, .tupleTail, .tupleRemoving, .tuplePrefix, .setMap, .setFilter, .choose, .forAll, .exists, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .integerRange, .equal, .notEqual, .subset, .union, .intersection, .setDifference, .setLiteral, .cardinality, .powerSet, .sequenceSet, .unionAll, .sequenceFromSet, .functionSet, .tupleAppend, .tupleConcatenate, .operatorApplication, .functionApply, .domain, .sequenceFromFunction:
             return try checkWorklist(startingWith: .check(expression, expected: expected))
+        case .operatorReference:
+            return try checkWorklist(startingWith: .check(expression, expected: expected))
         case .tupleReplacing, .tupleSwapping:
             return try checkWorklist(startingWith: .check(expression, expected: expected))
         default: break
@@ -1492,6 +1494,11 @@ package struct CompiledTypeChecker: Sendable {
                         ancestors.append(expression)
                         operandFrames.append([:])
                         pending.append(.call(expression, operation, arguments, expected: expected))
+                    case .operatorReference(let id):
+                        // A nullary operator named in value position, such as a local of a LET, is a call without arguments.
+                        ancestors.append(expression)
+                        operandFrames.append([:])
+                        pending.append(.call(expression, .reference(id, arity: 0), [], expected: expected))
                     case .functionApply where expression.children[0].referencedOperator != nil:
                 let id = expression.children[0].referencedOperator!
                 let argument = expression.children[1]
