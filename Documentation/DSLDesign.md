@@ -595,6 +595,17 @@ The three-process liveness run also selects the temporal property
 `DeadlockFreedom` and applies `NonCriticalMayStutter`. The two runs bind their
 own process populations.
 
+The export also writes a `TypeOK` invariant from the resolved type of each state
+variable and selects it in every scenario's `.cfg`. The author writes nothing,
+and there is no flag. Swift's type checker proves that the generated machine
+keeps those types; TLC then checks that the rendered `Init` and `Next` keep them
+too, so a translation that writes a sequence as a set, drops a record field or
+leaves an enumeration is caught in every TLC run. The invariant is a predicate
+(`\A e \in s : ...`), never an enumeration of `SUBSET Int` or `Seq(Int)`. A type
+whose rendered form depends on more than the type, such as a union, gives no
+conjunct. When the author already names an invariant `TypeOK`, the export's is
+`TypeOK_`.
+
 ### Property display labels
 
 A property declaration accepts an optional display label.

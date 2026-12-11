@@ -2516,7 +2516,8 @@ extension CompiledProgram {
         }
         let module = try metadata.authoredPlusCalModule(algorithm: selectedAlgorithm,
             layout: layout, declarations: declarations,
-            prelude: prelude, define: define, postTranslation: declarations.instances + views + postconditions,
+            prelude: prelude, define: define,
+            postTranslation: declarations.instances + views + postconditions + (typeOK(configuredIntegers: false)?.definitions ?? []),
             parameterNames: layout.parameters.map { binderNames[$0.binder]! }, requiredModules: requiredStandardModules)
         return try AlgorithmPlusCalRenderer(module: module, formalRenderer: renderer).render()
     }
@@ -2556,7 +2557,7 @@ extension CompiledProgram {
     }
 
     /// The names that the module declares at its top level before any resolved function is named.
-    private var declaredNames: Set<String> {
+    var declaredNames: Set<String> {
         var reserved = Set(layout.declarations.filter { $0.kind != .variable }.map(\.name))
             .union(layout.variables.map(\.formalName)).union(layout.properties.map(\.formalName))
         reserved.formUnion(moduleMetadata.constants.map(\.name))
@@ -3164,9 +3165,11 @@ private extension CompiledModuleMetadata {
                     ? try renderer.actionReference(compiled.id) : nil
             )
         }
+        // The root module states the types of its state variables; a module it instances does not repeat them.
+        let typeInvariant = structuralPath.isEmpty ? typeOK(configuredIntegers: renderer.configuredInt64 != nil) : nil
         let directOutput = try renderedDirectModuleSource(
             definitionsBeforeInstances: definitionsBeforeInstances,
-            definitionsAfterInstances: definitionsAfterInstances,
+            definitionsAfterInstances: definitionsAfterInstances + (typeInvariant?.definitions ?? []),
             renderedInstances: instances,
             recursiveFunctions: recursiveFunctions,
             renderedInvariants: invariants.map(\.1),
@@ -3185,6 +3188,7 @@ private extension CompiledModuleMetadata {
             instancesAfterBehavior: instancesAfterBehavior
         )
         let renderedConfiguration = configuration.includingIntrinsicInvariant(directOutput.evaluationInvariant)
+            .includingIntrinsicInvariant(typeInvariant?.name)
         return RenderedModule(
             moduleName: name, moduleNames: renderer.moduleNames,
             source: directOutput.source, constantValues: constants,
