@@ -470,14 +470,12 @@ struct SendAgreesWithSuccessorsTests {
     }
 
     /// The engine's machines the product runs, on every graph their model tests enumerate: each graph of up
-    /// to three states with every set of initial states and every goal, and every graph of up to three
-    /// nodes with every set of seeds (closure) or with its dependencies (order).
+    /// to three states with every set of initial states and every goal (search; with goal zero it is also the
+    /// reachable-set closure), and every graph of up to three nodes with its dependencies (order).
     @Test("the engine's run to completion takes the steps the successor list gives, on every small graph",
           arguments: 0...3)
     func engineRunsAgreeWithSuccessors(count: Int) throws {
         let search = Running<ShortestTraceSearch.Machine>(isTerminating: { $0 == .Terminating },
-            run: { try $0.runToCompletion(maximumSteps: $1) })
-        let closure = Running<ReachableClosure.Machine>(isTerminating: { $0 == .Terminating },
             run: { try $0.runToCompletion(maximumSteps: $1) })
         let order = Running<DependencyOrder.Machine>(isTerminating: { $0 == .Terminating },
             run: { try $0.runToCompletion(maximumSteps: $1) })
@@ -495,11 +493,6 @@ struct SendAgreesWithSuccessorsTests {
                         runs += 1
                     }
                 }
-                for start in try ReachableClosure.Machine.initialMachines(
-                    configuration: .init(successors: graph, seeds: subset)) {
-                    #expect(try closure.check(start) == .finished, "\(graph), seeds \(subset)")
-                    runs += 1
-                }
             }
             for start in try DependencyOrder.Machine.initialMachines(configuration: .init(dependencies: graph)) {
                 #expect(try order.check(start) == .finished, "\(graph)")
@@ -507,6 +500,6 @@ struct SendAgreesWithSuccessorsTests {
             }
         }
         let graphs = 1 << (count * count)
-        #expect(runs == graphs * (1 << count) * (count + 2) + graphs)
+        #expect(runs == graphs * (1 << count) * (count + 1) + graphs)
     }
 }
