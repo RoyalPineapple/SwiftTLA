@@ -395,8 +395,8 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
     }
 
     /// The shortest trace to a numbered state over the edges captured so far.
-    fileprivate func trace(to goal: Int, offsets: [Int]) -> [(action: Machine.Action?, state: Machine.Snapshot)]? {
-        guard let found = shortestTrace(offsets: offsets, targets: targets, initial: initialIDs, goal: goal) else {
+    fileprivate func trace(to goal: Int, offsets: [Int]) throws -> [(action: Machine.Action?, state: Machine.Snapshot)]? {
+        guard let found = try shortestTrace(offsets: offsets, targets: targets, initial: initialIDs, goal: goal) else {
             return nil
         }
         return [(nil, snapshots[found.start])] + found.edges.map { (actions[$0], snapshots[targets[$0]]) }
@@ -406,11 +406,11 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
         let offsets = completedOffsets
         switch finding {
         case .deadlock(let state):
-            guard let trace = trace(to: state, offsets: offsets) else { throw ExplorationError.traceTargetNotReachable }
+            guard let trace = try trace(to: state, offsets: offsets) else { throw ExplorationError.traceTargetNotReachable }
             return trace
         case .arrival(let snapshot, let arrival, _):
             guard let source = arrival.source, let action = arrival.action else { return [(nil, snapshot)] }
-            guard let prefix = trace(to: source, offsets: offsets) else { throw ExplorationError.traceTargetNotReachable }
+            guard let prefix = try trace(to: source, offsets: offsets) else { throw ExplorationError.traceTargetNotReachable }
             return prefix + [(action, snapshot)]
         }
     }
@@ -700,7 +700,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             goal = source
             boundary = (action, target)
         }
-        guard let found = shortestTrace(offsets: offsets, targets: targets, initial: initialIDs, goal: goal) else {
+        guard let found = try shortestTrace(offsets: offsets, targets: targets, initial: initialIDs, goal: goal) else {
             throw ExplorationError.traceTargetNotReachable
         }
         var path: [(action: Machine.Action?, state: Machine.Snapshot)] = [(nil, snapshots[found.start])]

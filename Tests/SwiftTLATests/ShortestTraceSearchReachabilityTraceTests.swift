@@ -2,71 +2,54 @@ import SwiftTLA
 import Testing
 @testable import SwiftTLAEngineModels
 
-/// An explored graph in the numbering `ShortestTraceSearch` reads: state `n` is `snapshots[n - 1]` and edge
-/// position `p` is `actions[p - 1]`. This adapter is test code; the trace function on the numbered graph
-/// will own it.
-private struct NumberedExploration<Machine: StateMachine> {
-    var snapshots: [Machine.Snapshot] = []
-    var number: [Machine.Snapshot: Int] = [:]
-    var offsets = [0]
-    var targets: [Int] = []
-    var actions: [Machine.Action] = []
-    var initial: [Int] = []
-
-    init(_ graph: ReachabilityGraph<Machine>, initialMachines: [Machine]) {
-        // The order `ReachabilityGraph` keeps privately as `initialOrder`.
-        let initialOrder = initialMachines.map(\.snapshot).filter(graph.initialStates.contains)
-        // Any numbering will do; this is the one `temporalChecker()` uses, then any target that is not a source.
-        for snapshot in graph.transitions.keys { numbered(snapshot) }
-        for edges in graph.transitions.values { for edge in edges { numbered(edge.target) } }
-        for snapshot in snapshots {
-            for edge in graph.transitions[snapshot] ?? [] {
-                targets.append(number[edge.target] ?? 0)
-                actions.append(edge.action)
-            }
-            offsets.append(targets.count)
-        }
-        initial = initialOrder.map { number[$0] ?? 0 }
-    }
-
-    private mutating func numbered(_ snapshot: Machine.Snapshot) {
-        guard number[snapshot] == nil else { return }
-        snapshots.append(snapshot)
-        number[snapshot] = snapshots.count
-    }
-
-    /// The trace the generated search machine finds, mapped back to snapshots and actions. Nil when the
-    /// search does not find the target.
-    func searchTrace(to target: Machine.Snapshot) throws -> [(action: Machine.Action?, state: Machine.Snapshot)]? {
-        let configuration = ShortestTraceSearch.Configuration(
-            stateCount: snapshots.count, offsets: offsets, targets: targets, initial: initial, goal: number[target] ?? 0)
-        var machine = try ShortestTraceSearch.Machine.makeMachine(configuration: configuration)
-        _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
-        guard machine.state.found else { return nil }
-        return zip(machine.state.trace, machine.state.traceEdges).map { state, edge in
-            (edge == 0 ? nil : actions[edge - 1], snapshots[state - 1])
+/// A shortest trace found by a breadth-first search written here in plain Swift, over the graph's public
+/// edges: initial states in order, sources in queue order, edges in list order, the first way found.
+/// This is the witness; it shares no code with the generated search the product runs.
+private func plainTrace<Machine: StateMachine>(
+    _ graph: ReachabilityGraph<Machine>, initialMachines: [Machine], to target: Machine.Snapshot
+) -> [(action: Machine.Action?, state: Machine.Snapshot)]? {
+    var queue = initialMachines.map(\.snapshot).filter(graph.initialStates.contains)
+    var visited = Set(queue)
+    var foundFrom: [Machine.Snapshot: (source: Machine.Snapshot, action: Machine.Action)] = [:]
+    var index = 0
+    search: while !visited.contains(target), index < queue.count {
+        let source = queue[index]
+        index += 1
+        for edge in graph.transitions[source] ?? [] where visited.insert(edge.target).inserted {
+            foundFrom[edge.target] = (source, edge.action)
+            if edge.target == target { break search }
+            queue.append(edge.target)
         }
     }
+    guard visited.contains(target) else { return nil }
+    var trace: [(action: Machine.Action?, state: Machine.Snapshot)] = []
+    var current = target
+    while let step = foundFrom[current] {
+        trace.append((step.action, current))
+        current = step.source
+    }
+    trace.append((nil, current))
+    return trace.reversed()
 }
 
-/// Expects the generated search to choose, for every state of the graph, the trace `trace(to:)` chooses.
+/// Expects `trace(to:)`, which runs the generated search, to choose the plain search's trace to every state.
 private func expectSameTraces<Machine: StateMachine>(_ graph: ReachabilityGraph<Machine>, initialMachines: [Machine],
                                                      _ comment: Comment, sourceLocation: SourceLocation = #_sourceLocation)
     throws where Machine.Action: Equatable {
-    let numbered = NumberedExploration(graph, initialMachines: initialMachines)
     for target in graph.transitions.keys {
-        let expected = try graph.trace(to: target)
-        let found = try #require(try numbered.searchTrace(to: target), comment, sourceLocation: sourceLocation)
+        let found = try graph.trace(to: target)
+        let expected = try #require(plainTrace(graph, initialMachines: initialMachines, to: target), comment,
+                                    sourceLocation: sourceLocation)
         #expect(found.map(\.state) == expected.map(\.state), comment, sourceLocation: sourceLocation)
         #expect(found.map(\.action) == expected.map(\.action), comment, sourceLocation: sourceLocation)
     }
 }
 
-/// The generated search machine, given an explored graph as numbers, chooses the same trace as
-/// `ReachabilityGraph.trace(to:)`: initial states in order, sources in queue order, edges in list order,
-/// the first way found.
+/// `ReachabilityGraph.trace(to:)` runs the search machine generated from the `ShortestTraceSearch` model.
+/// It chooses the trace a plain breadth-first search chooses: initial states in order, sources in queue
+/// order, edges in list order, the first way found.
 struct ShortestTraceSearchReachabilityTraceTests {
-    @Test("the search chooses the trace trace(to:) chooses to every state of the converging frontiers",
+    @Test("trace(to:) chooses the plain search's trace to every state of the converging frontiers",
           arguments: [false, true])
     func convergingFrontiers(additionalRoot: Bool) throws {
         var initial = [try ConvergingFrontiers.Machine.makeMachine(.init(node: 1))]
@@ -75,7 +58,7 @@ struct ShortestTraceSearchReachabilityTraceTests {
         try expectSameTraces(graph, initialMachines: initial, "additional root \(additionalRoot)")
     }
 
-    @Test("the search chooses the trace trace(to:) chooses on edge-list graphs with repeated edges and repeated initial states")
+    @Test("trace(to:) chooses the plain search's trace on edge-list graphs with repeated edges and repeated initial states")
     func edgeListGraphs() throws {
         var generator = SeededGenerator(state: 0x7_2ACE)
         var graphs: [NumberedGraph] = [
