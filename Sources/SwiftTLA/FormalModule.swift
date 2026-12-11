@@ -747,39 +747,111 @@ package struct FormalModuleClosure: Sendable {
       CompilationDiagnostic.Code, [String], String, String, String
     ) -> CompilationDiagnostic
   ) throws {
+    // Modules numbered in entry order, which is dependency order; a relationship to a module that is
+    // not an earlier entry shows nothing.
+    let numbers = Dictionary(entries.enumerated().map { ($1.module.name, $0 + 1) }) { _, last in last }
     let importsByModule = Dictionary(grouping: edges) { $0.fromModule }
-    var exportedSymbols: [String: Set<String>] = [:]
-
-    for entry in entries {
-      var symbols = Set(entry.module.recursiveFuncs.map(\.name))
-      symbols.formUnion(entry.module.formalOperatorDefinitions.map(\.name))
-      let localSymbols = entry.module.recursiveFuncs.map(\.name) + entry.module.formalOperatorDefinitions.map(\.name)
-      if let duplicate = Self.firstDuplicate(in: localSymbols) {
-        throw diagnostic(.duplicateFormalModuleSymbol, entry.structuralPath + [duplicate], "one local symbol named '\(duplicate)'", "multiple local declarations", "Rename or remove the duplicate declaration, then compile again.")
+    var related: [[Edge]] = []
+    let scopes = entries.enumerated().map { offset, entry -> SymbolScope in
+      let kept = importsByModule[entry.module.name, default: []].filter { edge in
+        numbers[edge.toModule].map { $0 <= offset } ?? false
       }
-      for edge in importsByModule[entry.module.name, default: []] {
-        if case .namedInstance(let namespace, _) = edge.kind, let imported = exportedSymbols[edge.toModule] {
-          let instanceSymbols = imported.map { "\(namespace)!\($0)" }
-          if let duplicate = instanceSymbols.first(where: { symbols.contains($0) }) {
-            throw diagnostic(.duplicateFormalModuleSymbol, edge.structuralPath, "one visible symbol named '\(duplicate)'", "a local or imported symbol has the same qualified name", "Rename the instance or conflicting symbol, then compile again.")
-          }
-          symbols.formUnion(instanceSymbols)
-          continue
+      related.append(kept)
+      return SymbolScope(
+        locals: entry.module.recursiveFuncs.map(\.name) + entry.module.formalOperatorDefinitions.map(\.name),
+        relationships: kept.compactMap { edge -> (module: Int, namespace: String?)? in
+          guard let module = numbers[edge.toModule] else { return nil }
+          if case .namedInstance(let namespace, _) = edge.kind { return (module, namespace) }
+          return (module, nil)
         }
-        guard case .importModule = edge.kind, let imported = exportedSymbols[edge.toModule] else { continue }
-        if let duplicate = imported.first(where: { symbols.contains($0) }) {
-          throw diagnostic(
-            .duplicateFormalModuleSymbol,
-            edge.structuralPath,
-            "one visible imported symbol named '\(duplicate)'",
-            "multiple imports expose that symbol",
-            "Qualify one relationship with an instance or remove the ambiguous import, then compile again."
-          )
-        }
-        symbols.formUnion(imported)
-      }
-      exportedSymbols[entry.module.name] = symbols
+      )
     }
+    switch try firstSymbolClash(scopes) {
+    case nil:
+      return
+    case .local(let module, let duplicate):
+      throw diagnostic(
+        .duplicateFormalModuleSymbol,
+        entries[module - 1].structuralPath + [duplicate],
+        "one local symbol named '\(duplicate)'",
+        "multiple local declarations",
+        "Rename or remove the duplicate declaration, then compile again."
+      )
+    case .relationship(let module, let index, let duplicate):
+      let edge = related[module - 1][index - 1]
+      if case .namedInstance = edge.kind {
+        throw diagnostic(
+          .duplicateFormalModuleSymbol,
+          edge.structuralPath,
+          "one visible symbol named '\(duplicate)'",
+          "a local or imported symbol has the same qualified name",
+          "Rename the instance or conflicting symbol, then compile again."
+        )
+      }
+      throw diagnostic(
+        .duplicateFormalModuleSymbol,
+        edge.structuralPath,
+        "one visible imported symbol named '\(duplicate)'",
+        "multiple imports expose that symbol",
+        "Qualify one relationship with an instance or remove the ambiguous import, then compile again."
+      )
+    }
+  }
+
+  /// One module of the symbol fold: its local symbols in declaration order, and each relationship's
+  /// module (numbered from one in dependency order) and namespace, nil for an import.
+  struct SymbolScope: Sendable, CustomStringConvertible {
+    let locals: [String]
+    let relationships: [(module: Int, namespace: String?)]
+
+    var description: String { "\(locals) \(relationships)" }
+  }
+
+  /// The first symbol a module shows twice: a local symbol declared twice, or a symbol that relationship
+  /// `index` of the module (from one) makes visible again.
+  enum SymbolClash: Sendable, Equatable {
+    case local(module: Int, name: String)
+    case relationship(module: Int, index: Int, name: String)
+  }
+
+  /// The `VisibleSymbols` configuration for `scopes`, and the name of each atom. A name is split at
+  /// each `!` into atoms, so two symbols are equal exactly when their names are.
+  static func symbolConfiguration(_ scopes: [SymbolScope]) -> (configuration: VisibleSymbols.Configuration, atoms: [String]) {
+    var atoms: [String] = []
+    var atomNumbers: [String: Int] = [:]
+    // Chain one is empty: an import qualifies nothing.
+    var chains: [[Int]] = [[]]
+    func chain(_ name: String) -> Int {
+      chains.append(name.split(separator: "!", omittingEmptySubsequences: false).map { part in
+        if let known = atomNumbers[String(part)] { return known }
+        atoms.append(String(part))
+        atomNumbers[String(part)] = atoms.count
+        return atoms.count
+      })
+      return chains.count
+    }
+    let locals = scopes.map { $0.locals.map(chain) }
+    let edges = scopes.map { scope in
+      scope.relationships.map { (module: $0.module, chain: $0.namespace.map(chain) ?? 1) }
+    }
+    return (.init(atomCount: atoms.count, chains: chains, locals: locals, edges: edges), atoms)
+  }
+
+  /// Folds the symbols each module shows, in dependency order, with the generated `VisibleSymbols`
+  /// machine, and returns the first clash.
+  static func firstSymbolClash(_ scopes: [SymbolScope]) throws -> SymbolClash? {
+    let (configuration, atoms) = symbolConfiguration(scopes)
+    var machine = try VisibleSymbols.Machine.makeMachine(configuration: configuration)
+    _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
+    let state = machine.state
+    guard state.clash > 0 else { return nil }
+    func name(_ symbol: Int) -> String {
+      guard symbol > atoms.count else { return atoms[symbol - 1] }
+      return name(state.pairAtoms[symbol - atoms.count - 1]) + "!" + name(state.pairSymbols[symbol - atoms.count - 1])
+    }
+    guard state.fromEdge else { return .local(module: state.module, name: name(state.clash)) }
+    return .relationship(module: state.module, index: state.edge - configuration.edgeOffsets[state.module - 1],
+      name: name(state.clash))
   }
 }
 
