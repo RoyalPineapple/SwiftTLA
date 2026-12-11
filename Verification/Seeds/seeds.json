@@ -610,5 +610,15 @@
     "expect_layer": "tests",
     "expect_test": "HelperFunctionContractTests",
     "why": "`reduce` is no longer the fold of the reversed sequence, so it combines the last element first. `digits([1, 2])` is 21 in the machine and the export instead of 12: the machine test reads 21, and the checked graph violates AuditReadsTheShelvesInOrder."
+  },
+  {
+    "id": "helper-conditional-swaps-its-branches",
+    "construct": "Parser: Swift's conditional `c ? a : b` in a helper function",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser.swift",
+    "find": "            return .ifThenElse(condition, yes, no)",
+    "replace": "            return .ifThenElse(condition, no, yes)",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveHelperContractTests",
+    "why": "`c ? a : b` becomes IF c THEN b ELSE a. The recursive `total` then returns 0 for any non-empty array: the machine settles a balance of 0 instead of 3, and the checked graph violates BalanceNeverExceedsTheEntries (`length` is 0)."
   }
 ]
