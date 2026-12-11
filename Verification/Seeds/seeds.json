@@ -340,5 +340,25 @@
     "expect_layer": "tests",
     "expect_test": "FormalOperatorTests",
     "why": "A copy of an instance operator written under its own suffixed name calls nothing through the instance. Counting it writes an INSTANCE line and bundles a module that nothing uses; in a PlusCal model the INSTANCE line is also out of place."
+  },
+  {
+    "id": "pluscal-module-omits-called-instance",
+    "construct": "named instance called by name in a model with a PlusCal algorithm",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "        let prelude = try constants + instances + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))\n",
+    "replace": "        let prelude = try constants + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))\n",
+    "expect_layer": "tests",
+    "expect_test": "ImportedModuleByNameExportTests",
+    "why": "The PlusCal module calls Math!AddBase by name like the direct module, so it must declare Math == INSTANCE ... itself; without the line SANY rejects the PlusCal module."
+  },
+  {
+    "id": "pluscal-prelude-instance-reads-state",
+    "construct": "named instance whose substitution reads a state variable, in a model with a PlusCal algorithm",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "                    || (!imported.readsState && !translatorNames.contains(imported.formalName))\n",
+    "replace": "                    || !translatorNames.contains(imported.formalName)\n",
+    "expect_layer": "tests",
+    "expect_test": "ImportedModuleByNameExportTests",
+    "why": "The PlusCal module writes INSTANCE lines in its prelude, before the translation declares the variables; WITH Base <- value there names an undeclared variable."
   }
 ]

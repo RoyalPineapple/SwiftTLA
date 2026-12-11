@@ -2452,7 +2452,9 @@ extension CompiledProgram {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
         }
         let defineSection = plusCalDefineSection(renderer.functionsReadingStateByName)
-        let prelude = try constants + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))
+        // An instance called by name is declared before the definitions that call it.
+        let instances = instancesCalledByName(exported).map { $0.declaration(moduleNames: declarations.moduleNames) }
+        let prelude = try constants + instances + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))
             + formalModuleReplacements.map(renderer.formalModuleReplacement) + renderer.assumptions(behavior)
         let define = try defineSection.filter {
             !exported.withoutDefinition.contains($0) && renderer.localDefinitions.captures[$0] == nil
@@ -2619,13 +2621,20 @@ extension CompiledProgram {
     /// stays a definition of the root; the comparison is repeated without it until nothing changes, so that
     /// copies which call each other are replaced only together. Not replaced: copies with a capture or a
     /// callback, copies that take the state as parameters, operators of a configured module or of a module
-    /// with a CommunityModules name, instances with a substitution that calls a definition or binds a name,
-    /// and every copy in a model with a PlusCal algorithm (the PlusCal module declares no instances).
+    /// with a CommunityModules name, and instances with a substitution that calls a definition or binds a
+    /// name. In a model with a PlusCal algorithm both modules write the same calls; the PlusCal module writes
+    /// the INSTANCE lines in its prelude, before the algorithm declares the variables, so there an instance
+    /// whose substitution reads a state variable, or whose name the PlusCal translator declares, keeps copies.
     var importedFunctionsByName: ExportedFunctions {
-        guard authoredAlgorithm == nil, !importedFunctionDefinitions.isEmpty else { return .init() }
+        guard !importedFunctionDefinitions.isEmpty else { return .init() }
         let readingByName = functionsReadingStateByName
+        let translatorNames = plusCalTranslatorNames
         var candidates = importedFunctionDefinitions.filter { id, definition in
-            (definition.instance.map { importedInstances[$0] != nil } ?? true)
+            (definition.instance.map { instance in
+                guard let imported = importedInstances[instance] else { return false }
+                return authoredAlgorithm == nil
+                    || (!imported.readsState && !translatorNames.contains(imported.formalName))
+            } ?? true)
                 && (readingByName.contains(id) || !readsState(id))
         }
         while !candidates.isEmpty {
@@ -2642,6 +2651,15 @@ extension CompiledProgram {
             for id in differing.keys { candidates[id] = nil }
         }
         return .init()
+    }
+
+    /// The names that the PlusCal translator declares beside the model's definitions.
+    private var plusCalTranslatorNames: Set<String> {
+        guard let authoredAlgorithm else { return [] }
+        return Set(["pc", "stack", "self", "ProcSet", "Init", "Next", "Spec", "vars", "Termination",
+            "defaultInitValue", "Done", "Error", authoredAlgorithm.name]
+            + authoredAlgorithm.processes.map(\.name) + layout.controlLocations.map(\.formalName)
+            + layout.procedures.map(\.name) + layout.variables.map(\.formalName))
     }
 
     /// The named instances that the export calls by name, in declaration order.
@@ -2897,10 +2915,7 @@ extension CompiledProgram {
             }
         }
         replacements = uniqueReplacements
-        let instanceLines = calledInstances.map { instance in
-            "\(instance.formalName) == INSTANCE \(moduleNames[instance.module] ?? instance.module)"
-                + (instance.substitutions.isEmpty ? "" : " WITH \(instance.substitutions)")
-        }
+        let instanceLines = calledInstances.map { $0.declaration(moduleNames: moduleNames) }
         var result = try metadata.assembleModule(behavior: behavior, renderer: renderer,
             definitions: [], definitionsBeforeInstances: instanceLines, definitionsAfterInstances: [], instances: instances,
             recursiveFunctions: renderer.resolvedFunctionDefinitions(), renderedRefinements: renderedRefinements,
