@@ -335,8 +335,8 @@
     "id": "liveness-components-lowlink-not-passed-to-parent-in-committed-machine",
     "construct": "warm algorithm run by the liveness checker: strongly connected components",
     "file": "Sources/SwiftTLA/Generated/StronglyConnectedComponents.swift",
-    "find": "                        let (_key0, _element0) = _pending\n                        _value_lowlink_1[_key0 - 1] = _element0",
-    "replace": "                        let (_key0, _element0) = _pending\n                        _ = (_key0, _element0)",
+    "find": "                let (_key0, _element0) = _pending\n                _value_lowlink_1[_key0 - 1] = _element0",
+    "replace": "                let (_key0, _element0) = _pending\n                _ = (_key0, _element0)",
     "expect_layer": "tests",
     "expect_test": "StronglyConnectedComponentsModelTests",
     "why": "The run step `leave` of the committed machine the liveness checker runs no longer lowers the parent's lowlink to the child's when the search goes back up, so a cycle closed through a descendant is split into one component per state. The liveness checker then sees no fair cycle through that component and can report a violated property as satisfied. Only the run (what runToCompletion executes) is edited; the checker's successor code is not, so the model check alone does not see it. The witness tests run the machine and compare it with the hand-written Tarjan search."
@@ -425,18 +425,18 @@
     "id": "module-closure-cycle-left-open-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: post-order closure",
     "file": "Sources/SwiftTLA/Generated/PostOrderClosure.swift",
-    "find": "                        let _element1 = _pending\n                        _value_cycle_12.append(_element1)\n                    }\n                case .location6:",
-    "replace": "                        let _element1 = _pending\n                        _ = _element1\n                    }\n                case .location6:",
+    "find": "                let _element1 = _pending\n                _value_cycle_12.append(_element1)\n            }\n            return true\n        }\n        private static func _visitUpdates6(",
+    "replace": "                let _element1 = _pending\n                _ = _element1\n            }\n            return true\n        }\n        private static func _visitUpdates6(",
     "expect_layer": "tests",
     "expect_test": "PostOrderClosureModelTests",
-    "why": "The in-place run of the committed machine the module closures run (runToCompletion, a third copy of every step) does not close the cycle it reports: a bundle or module cycle is reported as `A -> B` instead of `A -> B -> A`. Valid models still compile; the run disagrees with the recursive-search witness and with the bundle test. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
+    "why": "The single step body of the committed machine the module closures run (the one body the checker, send and the run share, a third copy of every step) does not close the cycle it reports: a bundle or module cycle is reported as `A -> B` instead of `A -> B -> A`. Valid models still compile; the run disagrees with the recursive-search witness and with the bundle test. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
   },
   {
     "id": "visible-symbols-local-not-recorded-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: visible symbol fold",
     "file": "Sources/SwiftTLA/Generated/VisibleSymbols.swift",
-    "find": "                                _next1 = ___atomic_28_39\n                                _next14 = _ControlLocation.location2",
-    "replace": "                                _next1 = Array(___atomic_28_39.dropLast())\n                                _next14 = _ControlLocation.location2",
+    "find": "                        _next1 = ___atomic_28_39\n                        _next14 = _ControlLocation.location2",
+    "replace": "                        _next1 = Array(___atomic_28_39.dropLast())\n                        _next14 = _ControlLocation.location2",
     "expect_layer": "tests",
     "expect_test": "VisibleSymbolsModelTests",
     "why": "The in-place run of the committed machine the module linker runs (runToCompletion) forgets each local symbol it adds: a module that declares a symbol twice, or imports one it declares, links without the duplicate-symbol diagnostic. The run disagrees with the hand-written fold kept as witness. The model's check does not see it (the successor code is not edited)."
