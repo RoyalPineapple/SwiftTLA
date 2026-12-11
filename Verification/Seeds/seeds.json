@@ -185,8 +185,8 @@
     "id": "dictionary-in-place-insert-keeps-present-value",
     "construct": "dictionary key insertion committed in place",
     "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+CollectionCommit.swift",
-    "find": "mutations.append(\"\\(buffer).updateValue(\\(element), forKey: _key\\(suffix))\")",
-    "replace": "mutations.append(\"if \\(buffer)[_key\\(suffix)] == nil { \\(buffer)[_key\\(suffix)] = \\(element) }\")",
+    "find": "case .insertKey: \"\\(buffer).updateValue(\\(element), forKey: \\(key))\"",
+    "replace": "case .insertKey: \"if \\(buffer)[\\(key)] == nil { \\(buffer)[\\(key)] = \\(element) }\"",
     "expect_layer": "tests",
     "expect_test": "DictionaryKeyInsertionAndRemovalTests",
     "why": "send inserts an absent key in place but leaves the old value of a present one, so it disagrees with successors."
@@ -195,8 +195,8 @@
     "id": "dictionary-in-place-remove-removes-nothing",
     "construct": "dictionary key removal committed in place",
     "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+CollectionCommit.swift",
-    "find": "mutations.append(\"\\(buffer).removeValue(forKey: \\(element))\")",
-    "replace": "mutations.append(\"if \\(buffer)[\\(element)] == nil { \\(buffer).removeValue(forKey: \\(element)) }\")",
+    "find": "case .removeKey: \"\\(buffer).removeValue(forKey: \\(element))\"",
+    "replace": "case .removeKey: \"if \\(buffer)[\\(element)] == nil { \\(buffer).removeValue(forKey: \\(element)) }\"",
     "expect_layer": "tests",
     "expect_test": "DictionaryKeyInsertionAndRemovalTests",
     "why": "send removes a key in place only when it is absent, so it removes nothing and disagrees with successors."
@@ -225,8 +225,8 @@
     "id": "array-swap-in-place-copies-one-element",
     "construct": "array element swap",
     "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+CollectionCommit.swift",
-    "find": "mutations.append(\"\\(buffer).swapAt(_key\\(suffix) - 1, \\(element) - 1)\")",
-    "replace": "mutations.append(\"\\(buffer)[_key\\(suffix) - 1] = \\(buffer)[\\(element) - 1]\")",
+    "find": "case .swapElements: \"\\(buffer).swapAt(\\(key) - 1, \\(element) - 1)\"",
+    "replace": "case .swapElements: \"\\(buffer)[\\(key) - 1] = \\(buffer)[\\(element) - 1]\"",
     "expect_layer": "tests",
     "expect_test": "ArraySortingAlgorithmTests",
     "why": "The in-place commit of a swap copies the second element over the first and keeps the second. A sort that runs to completion holds a value twice and loses another."
@@ -280,6 +280,56 @@
     "expect_layer": "tests",
     "expect_test": "NativeAuthoredStateStorageTests",
     "why": "A state dictionary whose authored type is the computing type is converted through the untyped value again at its reads. The search then pays a whole-variable conversion where a plain read is enough: nano-medium took 50 minutes."
+  },
+  {
+    "id": "emitter-initial-selection-nests-the-rest",
+    "construct": "initial states: one nesting level per variable",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Machine.swift",
+    "find": "                    + [CodeBlockItemSyntax(item: .stmt(selection)).with(\\.leadingTrivia, .newlines(1))]\n                    + body\n",
+    "replace": "                    + [CodeBlockItemSyntax(item: .stmt(selection)).with(\\.leadingTrivia, .newlines(1))]\n                    + [CodeBlockItemSyntax(item: .stmt(StmtSyntax(DoStmtSyntax(body: CodeBlockSyntax(statements: CodeBlockItemListSyntax(body))))))]\n",
+    "expect_layer": "tests",
+    "expect_test": "GeneratedInitialStateNestingTests",
+    "why": "The rest of the initial-state code after each variable is one block deeper, as it was before the code was made straight-line. The meaning is unchanged, but a model with sixteen variables nests past SwiftParser's debug limit of 20 levels, and swifttla-generate stops on it: before the tool checked, it took minutes and gigabytes."
+  },
+  {
+    "id": "emitter-initial-guard-runs-into-next-statement",
+    "construct": "initial states: a selection's guard is followed by the rest of the branch on a new line",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Machine.swift",
+    "find": "                    body[0] = first.with(\\.leadingTrivia, .newlines(1) + first.leadingTrivia)\n",
+    "replace": "                    body[0] = first\n",
+    "expect_layer": "tests",
+    "expect_test": "NativeCodeGenerationTests",
+    "why": "The statement after `guard ... else { return }` is written on the guard's line, and the generated initial-state code does not parse."
+  },
+  {
+    "id": "mapped-sequence-binder-named-by-offset",
+    "construct": "compiler-generated binder name",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser.swift",
+    "find": "let binder = structuralBinderName(.expression, of: closure)",
+    "replace": "let binder = \"__binder_\\(closure.positionAfterSkippingLeadingTrivia.utf8Offset)_e0\"",
+    "expect_layer": "tests",
+    "expect_test": "SourceLayoutIndependentOutputTests",
+    "why": "A mapped sequence's binder is named from its byte offset, so a comment earlier in the model changes the exported TLA+."
+  },
+  {
+    "id": "compile-time-order-reversed-in-committed-machine",
+    "construct": "compile-time algorithm run by the compiler: dependency order",
+    "file": "Sources/SwiftTLA/Generated/DependencyOrder.swift",
+    "find": "_buffer2.append(_element2)",
+    "replace": "_buffer2.insert(_element2, at: 0)",
+    "expect_layer": "tests",
+    "expect_test": "DependencyOrderModelTests",
+    "why": "The committed machine the lowerer runs to order variable initializations puts each placed declaration first instead of last, so its order is reversed. Only the step a run takes (the commit) is edited; the checker's successor code is not. The compiler itself now runs this machine, so the build of any model whose variables depend on each other fails: the independent certification in validateInitializationDependencies rejects the order (outcome caught-at-build). DependencyOrderModelTests and generate-engine-machines.sh --check catch it too."
+  },
+  {
+    "id": "compile-time-cycle-left-open-in-committed-machine",
+    "construct": "compile-time algorithm run by the compiler: dependency order",
+    "file": "Sources/SwiftTLA/Generated/DependencyOrder.swift",
+    "find": "updates._value_cycle_8 = ___atomic_14_20\n                updates._value_pc_9 = _ControlLocation.location1\n            }\n            return updates",
+    "replace": "updates._value_cycle_8 = Array(___atomic_14_20.dropLast())\n                updates._value_pc_9 = _ControlLocation.location1\n            }\n            return updates",
+    "expect_layer": "tests",
+    "expect_test": "DependencyOrderModelTests",
+    "why": "The run step of the committed machine the lowerer runs does not close the cycle it reports: a cyclic initialization is reported as `first -> second` instead of `first -> second -> first`. Valid models still compile, so the build passes; the run disagrees with the hand-written witness. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
   },
   {
     "id": "type-checker-nullary-local-reference-is-not-a-call",

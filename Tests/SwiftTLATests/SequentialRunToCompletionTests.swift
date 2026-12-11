@@ -168,22 +168,22 @@ struct SequentialRunToCompletionTests {
             #expect(SwiftNativeCompiler.executionReport(for: model.model) == model.executionReport())
         }
         // Two processes each have a control location, so there is no single next step.
-        let processes = try emitter(GeneratedAlgorithmCounter.self, in: "GeneratedStateMachineFixtures.swift")
+        var processes = try emitter(GeneratedAlgorithmCounter.self, in: "GeneratedStateMachineFixtures.swift")
         #expect(processes.executionReport().runToCompletion == .unavailable(.controlLocationPerProcess)) // UNCONFIRMED
         #expect(try processes.runToCompletionDeclarations().isEmpty)
         // An endless loop of one step has no control location.
         let endless = try emitter(GuardedEndlessLoop.self, in: "SequentialLoopControlFixtures.swift")
         #expect(endless.executionReport().runToCompletion == .unavailable(.noControlLocation)) // UNCONFIRMED
-        let plain = try emitter(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift")
+        var plain = try emitter(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift")
         #expect(plain.executionReport().runToCompletion == .unavailable(.noControlLocation))
         #expect(try plain.runToCompletionDeclarations().isEmpty)
 
-        let sum = try emitter(SequentialInputSum.self)
+        var sum = try emitter(SequentialInputSum.self)
         let names = try sum.runToCompletionDeclarations().compactMap { $0.as(FunctionDeclSyntax.self)?.name.text }
         // Each step of the sum has a commit, which the run calls directly.
         #expect(names == ["runToCompletion"])
         // A step with two arms has none. The run sends its action.
-        let arms = try emitter(SequentialTwoArmStep.self)
+        var arms = try emitter(SequentialTwoArmStep.self)
         let armNames = try arms.runToCompletionDeclarations().compactMap { $0.as(FunctionDeclSyntax.self)?.name.text }
         #expect(armNames == ["runToCompletion", "_runStep"])
     }
@@ -212,6 +212,39 @@ struct SequentialRunToCompletionTests {
         let members = try emitter(SequentialTwoMemberChoice.self).executionReport()
         #expect(path("prepare", in: members) == .straightLine(commitsInPlace: true))
         #expect(path("pick", in: members) == .straightLine(commitsInPlace: false))
+    }
+
+    @Test("the report gives how the run takes each step: inline over its locals, or through send")
+    func reportsRunSteps() throws {
+        func run(_ name: String, in report: MachineExecutionReport) -> MachineExecutionReport.RunStep? {
+            report.actions.first { $0.name == name }?.run
+        }
+        let sum = try emitter(SequentialInputSum.self).executionReport()
+        // `add` assigns the whole tail. `record` appends to the log in its own buffer.
+        #expect(run("add", in: sum) == .inline(changesInPlace: false))
+        #expect(run("record", in: sum) == .inline(changesInPlace: true))
+        // The run ends at the terminating action's location without taking it.
+        #expect(run("Terminating", in: sum) == nil)
+
+        // A step with two outcomes goes through `send`; so does a choice.
+        let arms = try emitter(SequentialTwoArmStep.self).executionReport()
+        #expect(run("prepare", in: arms) == .inline(changesInPlace: false))
+        #expect(run("fork", in: arms) == .send)
+        let members = try emitter(SequentialTwoMemberChoice.self).executionReport()
+        #expect(run("pick", in: members) == .send)
+        let between = try emitter(SequentialSendBetweenInlineSteps.self).executionReport()
+        #expect(run("pick", in: between) == .send)
+        #expect(run("mark", in: between) == .inline(changesInPlace: true))
+
+        // Writes in the arms of a condition change the collections in their own buffers in the run,
+        // while `send` builds the next state as a value.
+        let writes = try emitter(ConditionalCollectionWrites.self).executionReport()
+        #expect(run("apply", in: writes) == .inline(changesInPlace: true))
+        #expect(path("apply", in: writes) == .straightLine(commitsInPlace: true))
+
+        // Without a run, no action has a run step.
+        let plain = try emitter(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift").executionReport()
+        #expect(plain.actions.allSatisfy { $0.run == nil })
     }
 
     @Test("the step classifier names the first thing that makes a step a tree")

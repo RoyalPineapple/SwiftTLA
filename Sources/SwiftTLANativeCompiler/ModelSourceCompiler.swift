@@ -115,11 +115,16 @@ package enum TLASpecVerifier {
         }
         var branchLocations: [Int: String] = [:]
         if let armLocation {
+            // An arm's key is its ordinal among the model's arms in the order the parser meets them,
+            // which depends on the model's structure only. Its location stays a source location.
+            var armKeys: [[Int]: Int] = [:]
             parser.locateArm = { arm in
                 guard let location = armLocation(arm) else { return nil }
-                let offset = arm.positionAfterSkippingLeadingTrivia.utf8Offset
-                branchLocations[offset] = location
-                return offset
+                let path = structuralPath(of: arm)
+                let key = armKeys[path] ?? armKeys.count
+                armKeys[path] = key
+                branchLocations[key] = location
+                return key
             }
         }
         parser.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last

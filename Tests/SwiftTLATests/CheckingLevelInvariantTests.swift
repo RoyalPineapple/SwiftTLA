@@ -2,21 +2,23 @@ import Testing
 @testable import SwiftTLA
 
 struct CheckingLevelInvariantTests {
-    @Test("A snapshot that passed as an initial state can violate the same invariant at a later level")
-    func rechecksAnInitialSnapshotReachedAtALaterLevel() throws {
+    // A state is checked when it is first found, at the level it is found at, as TLC does. Reaching it
+    // again along a longer behaviour does not check it again, also for an invariant that reads the level.
+    @Test("A state that passed as an initial state is not checked again when it is reached at a later level")
+    func doesNotRecheckAnInitialSnapshotReachedAtALaterLevel() throws {
         let initial = try CheckingLevelInvariantModel.Machine.makeMachine()
         var otherInitial = initial
         try otherInitial.send(.advance)
         try otherInitial.send(.advance)
+        #expect(try otherInitial.violatedInvariants(atLevel: 1).isEmpty)
+        #expect(try otherInitial.violatedInvariants(atLevel: 3) == [.BeforeThirdState])
 
         let result = try ReachabilityGraph.check(initialMachines: [initial, otherInitial], maximumStates: 3,
             checking: .init(properties: [.BeforeThirdState], checkDeadlock: false))
-        guard case .counterexample(let failure) = result else {
-            Issue.record("The third level must violate BeforeThirdState")
+        guard case .exhausted = result else {
+            Issue.record("The state was checked at level 1 only; found \(result)")
             return
         }
-        #expect(failure.violations == [.invariant(.BeforeThirdState)])
-        #expect(failure.trace.last?.state == otherInitial.snapshot)
     }
 
     @Test("Native invariant evaluation uses the discovered state's BFS level")

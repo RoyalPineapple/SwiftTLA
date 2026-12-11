@@ -130,9 +130,12 @@ Use `isEnabled(_:)` to control user actions. Handle each error from
 `send(_:)` because application events can arrive after the view changes.
 
 A machine generated from one sequential algorithm also has
-`runToCompletion(maximumSteps:)`. It takes the algorithm's one possible step,
-through `send(_:)`, until the algorithm terminates, and returns the number of
-steps. It throws `RunToCompletionError` when more than one step is possible,
+`runToCompletion(maximumSteps:)`. It takes the algorithm's one possible step
+until the algorithm terminates, and returns the number of steps. Each step
+reaches the state `send(_:)` reaches. A step with one outcome at most runs
+inline, over the state held in local variables for the whole run, and a
+collection it changes by one element changes in its own storage. Any other step
+goes through `send(_:)`. It throws `RunToCompletionError` when more than one step is possible,
 when no step is possible before the end, or when the step limit is reached. It
 throws `CancellationError` when the current task is cancelled, and rethrows the
 evaluation error of a step. After an error the machine holds the state after
@@ -321,8 +324,9 @@ is inconclusive, never proof of a property or graph completion. The simulator
 rejects checks it cannot establish.
 
 `ReachabilityGraph(initialMachines: Model.initialMachines(), maximumStates: limit)`
-explores those native successors without compiling or interpreting expressions
-and without invoking TLC. Supply initial machines from one finite configuration.
+explores those native successors with `MachineValidator`, the one exhaustive
+search, and keeps the graph its events describe. It does not compile or interpret
+expressions and does not invoke TLC. Supply initial machines from one finite configuration.
 
 The graph retains all initial snapshots and labeled transitions. Snapshot identity
 includes control state: two equal public `State` values can still have different
@@ -330,8 +334,9 @@ successors. Exploration throws on exhaustion of the state limit or cancellation;
 it never returns a truncated graph as complete. Exploration evaluates generated
 assumptions and invariant predicates. It retains invariant and deadlock failures in `safetyViolations` while completing the graph;
 Deadlock reporting is enabled by default; normal algorithm termination is
-not a deadlock. `trace(to:)` reconstructs a
-shortest native execution from the discovery predecessors. False assumptions and
+not a deadlock. `trace(to:)` finds a
+shortest native execution by breadth-first search in discovery order, so it ends with the
+edge that first discovered the target. False assumptions and
 evaluation errors throw. Temporal checking and independent equivalence validation
 remain separate; empty safety results do not establish liveness or equivalence.
 
@@ -349,7 +354,8 @@ machine's current snapshot, including its control state. To explore from several
 starts together, pass them to `ReachabilityGraph.check(initialMachines:maximumStates:checking:)`.
 If the model already declares
 a safety scenario, `scenario.check(maximumStates:)` uses that scenario's
-initial machines and selected checks.
+initial machines, selected checks and VIEW. With a VIEW, states with the same view
+value are one state; the graph keeps the first complete state found for each.
 
 `start.replay(witness)` returns the generated machine at the last recorded
 snapshot. Step zero checks the starting snapshot and configuration. Each later
@@ -453,7 +459,7 @@ compares the native value with its TLA+ output.
 | Generated `Action` | Represents declared actions and their typed parameters. |
 | Generated `state` | Reads the complete current generated state. |
 | Generated `send(_:)` | Applies one typed action or throws. |
-| Generated `runToCompletion(maximumSteps:)` | Runs one sequential algorithm to its end, one `send(_:)` step at a time. |
+| Generated `runToCompletion(maximumSteps:)` | Runs one sequential algorithm to its end, one step at a time, each step reaching the state `send(_:)` reaches. |
 | `RunToCompletionError` | Reports why a run stopped before the algorithm's end. |
 | Generated `isEnabled(_:)` | Tests whether one typed action is currently permitted. |
 | Generated `Actor` | Serializes access to one generated machine. |

@@ -30,8 +30,8 @@ struct TypedSelectionTests {
         }
         #expect(choice.children.count == 2)
         let module = try compiledFixture(IncreasingSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        // Binder names are normalised: the parser names them after source offsets.
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
+        // Binder names are normalised: the parser names them after the model's structure.
+        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures_[0-9]+_[0-9]+|(?:[0-9]+_)+[esm][0-9]+)"#)
         let renderedAction = try #require(module.replacing(binder, with: "__SELECT_MEMBER__").split(separator: "\n")
             .first { $0.hasPrefix("advance ==") })
         #expect(renderedAction == #"advance == (IF (\E __SELECT_MEMBER__ \in {1, 2, 3} : (__SELECT_MEMBER__ > position)) THEN (LET __atomic_0 == (LET __IncreasingSelection_choiceCandidates0 == {__SELECT_MEMBER__ \in {1, 2, 3} : (__SELECT_MEMBER__ > position)} IN (CHOOSE __SELECT_MEMBER__ \in __IncreasingSelection_choiceCandidates0 : (\A __IncreasingSelection_choiceOther1 \in __IncreasingSelection_choiceCandidates0 : __SELECT_MEMBER__ <= __IncreasingSelection_choiceOther1))) IN (TRUE /\ position' = __atomic_0)) ELSE FALSE)"#)
@@ -89,8 +89,8 @@ struct TypedSelectionTests {
         #expect(machine.snapshot == completed)
 
         let module = try compiledFixture(BooleanSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        // Binder names are normalised: the parser names them after source offsets.
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
+        // Binder names are normalised: the parser names them after the model's structure.
+        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures_[0-9]+_[0-9]+|(?:[0-9]+_)+[esm][0-9]+)"#)
         let renderedAction = try #require(module.replacing(binder, with: "__SELECT_MEMBER__").split(separator: "\n")
             .first { $0.hasPrefix("select ==") })
         #expect(renderedAction == #"select == (((pc = "select")) = TRUE /\ (IF (\E __SELECT_MEMBER__ \in {FALSE, TRUE} : TRUE) THEN (LET __atomic_0 == (LET __BooleanSelection_choiceCandidates0 == {__SELECT_MEMBER__ \in {FALSE, TRUE} : TRUE} IN (CHOOSE __SELECT_MEMBER__ \in __BooleanSelection_choiceCandidates0 : (\A __BooleanSelection_choiceOther1 \in __BooleanSelection_choiceCandidates0 : (__SELECT_MEMBER__ = FALSE \/ __BooleanSelection_choiceOther1 = TRUE)))) IN ((TRUE /\ flag' = __atomic_0) /\ pc' = "Done")) ELSE FALSE))"#)
@@ -206,8 +206,8 @@ struct TypedSelectionTests {
         #expect(machine.state.selected == [1])
 
         let module = try compiledFixture(SequenceSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        // Binder names are normalised: the parser names them after source offsets.
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
+        // Binder names are normalised: the parser names them after the model's structure.
+        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures_[0-9]+_[0-9]+|(?:[0-9]+_)+[esm][0-9]+)"#)
         let renderedAction = try #require(module.replacing(binder, with: "__SELECT_MEMBER__").split(separator: "\n")
             .first { $0.hasPrefix("select ==") })
         #expect(renderedAction == #"select == (((pc = "select")) = TRUE /\ (IF (\E __SELECT_MEMBER__ \in {<<1, 0>>, <<1>>, <<2>>} : TRUE) THEN (LET __atomic_0 == (LET __SequenceSelection_choiceCandidates0 == {__SELECT_MEMBER__ \in {<<1, 0>>, <<1>>, <<2>>} : TRUE} IN (CHOOSE __SELECT_MEMBER__ \in __SequenceSelection_choiceCandidates0 : (\A __SequenceSelection_choiceOther1 \in __SequenceSelection_choiceCandidates0 : (CASE __SELECT_MEMBER__ = <<1>> -> 0 [] __SELECT_MEMBER__ = <<1, 0>> -> 1 [] __SELECT_MEMBER__ = <<2>> -> 2) <= (CASE __SequenceSelection_choiceOther1 = <<1>> -> 0 [] __SequenceSelection_choiceOther1 = <<1, 0>> -> 1 [] __SequenceSelection_choiceOther1 = <<2>> -> 2)))) IN ((TRUE /\ selected' = __atomic_0) /\ pc' = "Done")) ELSE FALSE))"#)

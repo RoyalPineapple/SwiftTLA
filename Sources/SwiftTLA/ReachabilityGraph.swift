@@ -43,7 +43,6 @@ public protocol StateMachine: Sendable {
     static var refinementProperties: [Property] { get }
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property]
     func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>) throws -> [Property: RefinementFailure<Snapshot, Action>]
-    func validationRefinementFailures(in graph: inout MachineValidationGraph<Self>, checking: Set<Property>) throws -> [Property: RefinementFailure<Snapshot, Action>]
     func successors() throws -> [(action: Action, machine: Self)]
     /// Finds a successor of an application action by its complete execution snapshot.
     func successor(for action: Action, matching target: Snapshot) throws -> Self?
@@ -263,6 +262,13 @@ public enum ExplorationError: Error, Equatable, Sendable {
     case unsupportedActionSampling
 }
 
+/// A concrete state or edge that does not satisfy its declared abstraction.
+public enum RefinementFailure<State: Hashable & Sendable, Action: Hashable & Sendable>: Equatable, Sendable {
+    case initialState(State)
+    case fairness(scope: String, witness: FairLassoWitness<State, Action?>)
+    case transition(source: State, action: Action, target: State)
+}
+
 public enum ReachabilityOutcome<Snapshot: Hashable & Sendable>: Equatable, Sendable {
     case reached(Snapshot)
     case unreachable
@@ -300,21 +306,138 @@ public enum NativeCheckResult<Machine: StateMachine>: Sendable {
     case exhausted(ReachabilityGraph<Machine>)
 }
 
-struct NativeReportLimit: Error {}
+/// Collects a numbered graph and the checking findings from `MachineValidator`'s events.
+/// State numbers are the search's own: discovery order, initial states first.
+package struct ReachabilityGraphCapture<Machine: StateMachine> {
+    /// How a checked state was first reached. Both fields are nil for an initial state.
+    fileprivate struct Arrival: Sendable {
+        let source: Int?
+        let action: Machine.Action?
+    }
 
-private struct NativeCheckStopped<Machine: StateMachine>: Error {
-    let counterexample: SafetyCounterexample<Machine>
-}
+    /// A finding that can end a decisive run: a checked arrival, or a deadlocked state.
+    fileprivate enum Finding {
+        case arrival(Machine.Snapshot, Arrival, [SafetyViolation<Machine.Property>])
+        case deadlock(state: Int)
+    }
 
-private struct NativeReachabilityFound<Machine: StateMachine>: Error {
-    let trace: [(action: Machine.Action?, state: Machine.Snapshot)]
+    fileprivate private(set) var snapshots: [Machine.Snapshot] = []
+    fileprivate private(set) var ids: [Machine.Snapshot: Int] = [:]
+    fileprivate private(set) var initialIDs: [Int] = []
+    fileprivate private(set) var targets: [Int] = []
+    fileprivate private(set) var actions: [Machine.Action] = []
+    /// Edge positions of each source seen so far; sources after the last one with edges have none yet.
+    fileprivate private(set) var offsets: [Int] = [0]
+    /// Invariants violated at the first arrival at each state, in the order the machine reports them.
+    fileprivate private(set) var violations: [Machine.Snapshot: [SafetyViolation<Machine.Property>]] = [:]
+    fileprivate private(set) var deadlocked: [Int] = []
+    fileprivate private(set) var goalWitnesses: [Machine.Property: Machine.Snapshot] = [:]
+    fileprivate private(set) var goalStates: [Machine.Property: Set<Machine.Snapshot>] = [:]
+    fileprivate private(set) var arrivals: [Machine.Snapshot: Arrival] = [:]
+    fileprivate private(set) var firstEvaluationFailure: MachineActionEvaluationFailure<Machine.Action>?
+    fileprivate private(set) var lastViolation: Finding?
+    fileprivate private(set) var lastGoal: Finding?
+    /// The arrival whose invariant failures arrive now, and whether it is the first at its state.
+    private var currentArrival: (snapshot: Machine.Snapshot, arrival: Arrival, recorded: Bool)?
+
+    package init() {}
+
+    package mutating func observe(_ event: MachineValidationEvent<Machine>) throws {
+        switch event {
+        case .state(let id, let snapshot, let initial, _, _):
+            guard id == snapshots.count, ids.updateValue(id, forKey: snapshot) == nil else {
+                throw ExplorationError.configurationMismatch
+            }
+            snapshots.append(snapshot)
+            if initial { initialIDs.append(id) }
+        case .edge(let source, let action, let target):
+            guard snapshots.indices.contains(source), snapshots.indices.contains(target),
+                  source >= offsets.count - 1 else {
+                throw ExplorationError.configurationMismatch
+            }
+            while offsets.count <= source { offsets.append(targets.count) }
+            targets.append(target)
+            actions.append(action)
+        case .invariantFailure(let property, let snapshot, let predecessor, let action):
+            let arrival = Arrival(source: predecessor, action: action)
+            // One check reports each failed invariant of one arrival in a row.
+            if let current = currentArrival, current.snapshot == snapshot,
+               current.arrival.source == predecessor, current.arrival.action == action,
+               case .arrival(_, _, let failures)? = lastViolation {
+                lastViolation = .arrival(snapshot, arrival, failures + [.invariant(property)])
+            } else {
+                currentArrival = (snapshot, arrival, violations[snapshot] == nil)
+                lastViolation = .arrival(snapshot, arrival, [.invariant(property)])
+            }
+            if currentArrival?.recorded == true { violations[snapshot, default: []].append(.invariant(property)) }
+            if arrivals.index(forKey: snapshot) == nil { arrivals[snapshot] = arrival }
+        case .deadlock(let state):
+            guard snapshots.indices.contains(state) else { throw ExplorationError.configurationMismatch }
+            deadlocked.append(state)
+            currentArrival = nil
+            lastViolation = .deadlock(state: state)
+        case .reachability(let property, let snapshot, let predecessor, let action):
+            let arrival = Arrival(source: predecessor, action: action)
+            goalStates[property, default: []].insert(snapshot)
+            if goalWitnesses[property] == nil { goalWitnesses[property] = snapshot }
+            if arrivals.index(forKey: snapshot) == nil { arrivals[snapshot] = arrival }
+            lastGoal = .arrival(snapshot, arrival, [])
+        case .evaluationFailure(_, let action, let reason):
+            if firstEvaluationFailure == nil { firstEvaluationFailure = .init(action: action, reason: reason) }
+        }
+    }
+
+    /// Offsets for every captured state: a state not yet expanded has no edges.
+    fileprivate var completedOffsets: [Int] {
+        var completed = offsets
+        while completed.count <= snapshots.count { completed.append(targets.count) }
+        return completed
+    }
+
+    /// The shortest trace to a numbered state over the edges captured so far.
+    fileprivate func trace(to goal: Int, offsets: [Int]) throws -> [(action: Machine.Action?, state: Machine.Snapshot)]? {
+        guard let found = try shortestTrace(offsets: offsets, targets: targets, initial: initialIDs, goal: goal) else {
+            return nil
+        }
+        return [(nil, snapshots[found.start])] + found.edges.map { (actions[$0], snapshots[targets[$0]]) }
+    }
+
+    fileprivate func trace(to finding: Finding) throws -> [(action: Machine.Action?, state: Machine.Snapshot)] {
+        let offsets = completedOffsets
+        switch finding {
+        case .deadlock(let state):
+            guard let trace = try trace(to: state, offsets: offsets) else { throw ExplorationError.traceTargetNotReachable }
+            return trace
+        case .arrival(let snapshot, let arrival, _):
+            guard let source = arrival.source, let action = arrival.action else { return [(nil, snapshot)] }
+            guard let prefix = try trace(to: source, offsets: offsets) else { throw ExplorationError.traceTargetNotReachable }
+            return prefix + [(action, snapshot)]
+        }
+    }
 }
 
 /// A complete reachable graph with native safety and temporal results for one finite configuration.
+/// It is built from the events of the one exhaustive search, `MachineValidator`; with a VIEW its
+/// states are the search's representatives.
 public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
+    /// One run of the search: the checks, whether a violation or a goal ends it, the fairness whose
+    /// enabledness it records, and the receiver of its events.
+    package typealias Search = (
+        _ checking: ModelChecks<Machine.Property>, _ stopOnViolation: Bool, _ stopOnReachability: Bool,
+        _ fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        _ emit: (MachineValidationEvent<Machine>) throws -> Void
+    ) throws -> MachineValidationSummary<Machine.Property>
+
     private let machine: Machine
-    private let predecessors: [Machine.Snapshot: (source: Machine.Snapshot, action: Machine.Action)]
-    private let initialOrder: [Machine.Snapshot]
+    /// Numbered topology: states in discovery order, and the edges of state `s` at
+    /// positions `offsets[s]..<offsets[s + 1]` of `targets` and `actions`.
+    private let snapshots: [Machine.Snapshot]
+    private let ids: [Machine.Snapshot: Int]
+    private let initialIDs: [Int]
+    private let offsets: [Int]
+    private let targets: [Int]
+    private let actions: [Machine.Action]
+    private let arrivals: [Machine.Snapshot: ReachabilityGraphCapture<Machine>.Arrival]
     public let safetyViolations: [Machine.Snapshot: [SafetyViolation<Machine.Property>]]
     /// States with no executable successor, before constraint filtering or check selection.
     public let deadlockedStates: Set<Machine.Snapshot>
@@ -322,14 +445,37 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     package let reachabilityTargets: [Machine.Property: Set<Machine.Snapshot>]
     public private(set) var refinementFailures: [Machine.Property: RefinementFailure<Machine.Snapshot, Machine.Action>] = [:]
     public private(set) var temporalResults: [Machine.Property: TemporalAnalysis<Machine.Snapshot, Machine.Action?>] = [:]
-    private var checker: LivenessChecker<Machine.Snapshot, Machine.Action, Int>?
+    private var checker: LivenessChecker<Int, Machine.Action, Int>?
     let selectedFairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
-    private let fairnessEnabledness: [Int: [Machine.Snapshot: Bool]]
+    /// Selected fairness scope, then state number.
+    private let fairnessEnabledness: [[Bool]]?
     let fairnessFailure: (any Error)?
-    public let initialStates: Set<Machine.Snapshot>
-    public let transitions: [Machine.Snapshot: [(action: Machine.Action, target: Machine.Snapshot)]]
     public let checking: ModelChecks<Machine.Property>
     public let behavior: ModelBehavior
+
+    public var initialStates: Set<Machine.Snapshot> { Set(initialIDs.map { snapshots[$0] }) }
+
+    /// Snapshot-labeled view for callers; the graph itself keeps state numbers.
+    public var transitions: [Machine.Snapshot: [(action: Machine.Action, target: Machine.Snapshot)]] {
+        Dictionary(uniqueKeysWithValues: snapshots.indices.map { source in
+            (snapshots[source], (offsets[source]..<offsets[source + 1]).map { (actions[$0], snapshots[targets[$0]]) })
+        })
+    }
+
+    package var stateCount: Int { snapshots.count }
+    package var edgeCount: Int { targets.count }
+    /// States in discovery order.
+    package var states: [Machine.Snapshot] { snapshots }
+
+    package func contains(_ snapshot: Machine.Snapshot) -> Bool { ids.index(forKey: snapshot) != nil }
+
+    package func forEachEdge(_ body: (Machine.Snapshot, Machine.Action, Machine.Snapshot) throws -> Void) rethrows {
+        for source in snapshots.indices {
+            for position in offsets[source]..<offsets[source + 1] {
+                try body(snapshots[source], actions[position], snapshots[targets[position]])
+            }
+        }
+    }
 
     public init(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>? = nil,
         behavior: ModelBehavior = .specification) throws {
@@ -340,7 +486,19 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     package init(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>?,
         behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?) throws {
         try self.init(initialMachines: initialMachines, maximumStates: maximumStates, checking: checking,
-            behavior: behavior, fairness: fairness, stopOnViolation: false)
+            behavior: behavior, fairness: fairness, search: Self.search(initialMachines, maximumStates: maximumStates))
+    }
+
+    package init(
+        initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>?,
+        behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
+        search: Search) throws {
+        guard case .exhausted(let graph) = try Self.run(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: checking, behavior: behavior, fairness: fairness, stopOnViolation: false,
+            stopOnReachability: nil, search: search) else {
+            throw ExplorationError.configurationMismatch
+        }
+        self = graph
     }
 
     /// Checks generated transitions in breadth-first order and stops at a safety violation.
@@ -350,14 +508,25 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             checking: checking, behavior: behavior, fairness: nil)
     }
 
-    package static func check(initialMachines: [Machine], maximumStates: Int,
+    package static func check(
+        initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Machine.Property>?, behavior: ModelBehavior,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?, reportingLimit: Bool = false) throws -> NativeCheckResult<Machine> {
-        do {
-            return .exhausted(try Self(initialMachines: initialMachines, maximumStates: maximumStates,
-                                      checking: checking, behavior: behavior, fairness: fairness, stopOnViolation: true, reportingLimit: reportingLimit))
-        } catch let stopped as NativeCheckStopped<Machine> {
-            return .counterexample(stopped.counterexample)
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?) throws -> NativeCheckResult<Machine> {
+        try check(initialMachines: initialMachines, maximumStates: maximumStates, checking: checking,
+            behavior: behavior, fairness: fairness, search: Self.search(initialMachines, maximumStates: maximumStates))
+    }
+
+    package static func check(
+        initialMachines: [Machine], maximumStates: Int,
+        checking: ModelChecks<Machine.Property>?, behavior: ModelBehavior,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
+        search: Search) throws -> NativeCheckResult<Machine> {
+        switch try run(initialMachines: initialMachines, maximumStates: maximumStates, checking: checking,
+            behavior: behavior, fairness: fairness, stopOnViolation: true, stopOnReachability: nil,
+            search: search) {
+        case .exhausted(let graph): return .exhausted(graph)
+        case .counterexample(let counterexample): return .counterexample(counterexample)
+        case .goal: throw ExplorationError.configurationMismatch
         }
     }
 
@@ -366,26 +535,39 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         guard Machine.reachabilityProperties.contains(property) else {
             throw ExplorationError.undeclaredReachabilityProperty(String(reflecting: property))
         }
-        do {
-            _ = try Self(initialMachines: initialMachines, maximumStates: maximumStates,
-                checking: .init(properties: [property], checkDeadlock: false), behavior: .initialAndNext,
-                fairness: nil, stopOnViolation: false, stopOnReachability: property)
-            return nil
-        } catch let found as NativeReachabilityFound<Machine> {
-            return found.trace
+        switch try run(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: .init(properties: [property], checkDeadlock: false), behavior: .initialAndNext,
+            fairness: nil, stopOnViolation: false, stopOnReachability: property,
+            search: search(initialMachines, maximumStates: maximumStates)) {
+        case .exhausted: return nil
+        case .goal(let trace): return trace
+        case .counterexample: throw ExplorationError.configurationMismatch
         }
     }
 
-    private init(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>?,
-        behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
-        stopOnViolation: Bool, stopOnReachability: Machine.Property? = nil, reportingLimit: Bool = false) throws {
+    /// The search over plain initial machines, without a VIEW.
+    package static func search(_ initialMachines: [Machine], maximumStates: Int) -> Search {
+        { checking, stopOnViolation, stopOnReachability, fairness, emit in
+            try MachineValidator.run(initialMachines: initialMachines, maximumStates: maximumStates,
+                checking: checking, stopOnViolation: stopOnViolation,
+                stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
+        }
+    }
+
+    private enum Ending {
+        case exhausted(ReachabilityGraph<Machine>)
+        case counterexample(SafetyCounterexample<Machine>)
+        case goal([(action: Machine.Action?, state: Machine.Snapshot)])
+    }
+
+    private static func run(
+        initialMachines: [Machine], maximumStates: Int,
+        checking: ModelChecks<Machine.Property>?, behavior: ModelBehavior,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
+        stopOnViolation: Bool, stopOnReachability: Machine.Property?, search: Search) throws -> Ending {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         guard let initialMachine = initialMachines.first else { throw ExplorationError.noInitialStates }
-        var context = CheckingContext(registers: try initialMachine.initialCheckingRegisters())
         let checking = checking ?? ModelChecks(properties: Set(Machine.Property.allCases), checkDeadlock: Machine.checksDeadlock)
-        self.checking = checking
-        self.behavior = behavior
-        let properties = try initialMachine.temporalProperties(checking: checking.properties)
         var scopes: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = []
         var fairnessFailure: (any Error)?
         // Later refinement queries still need the original raw enabledness.
@@ -393,244 +575,150 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             do { scopes = try fairness ?? initialMachine.fairnessConditions() }
             catch { fairnessFailure = error }
         }
-        selectedFairness = scopes
-        var enabledness = Dictionary(uniqueKeysWithValues: scopes.indices.map {
-            ($0, [Machine.Snapshot: Bool]())
-        })
-        machine = initialMachine
-        var transitions: [Machine.Snapshot: [(action: Machine.Action, target: Machine.Snapshot)]] = [:]
-        var pending: [Machine] = []
-        var currentLayer: [Machine] = []
-        var predecessors: [Machine.Snapshot: (source: Machine.Snapshot, action: Machine.Action)] = [:]
-        var violations: [Machine.Snapshot: [SafetyViolation<Machine.Property>]] = [:]
-        var deadlockedStates: Set<Machine.Snapshot> = []
-        var reachabilityWitnesses: [Machine.Property: Machine.Snapshot] = [:]
-        let reachabilityProperties = Set(Machine.reachabilityProperties).intersection(checking.properties)
-        var reachabilityTargets = Dictionary(uniqueKeysWithValues: reachabilityProperties.map { ($0, Set<Machine.Snapshot>()) })
-        let initialRoots = Set(initialMachines.map(\.snapshot))
-        let retainPredecessors = stopOnViolation || stopOnReachability != nil
-        let locations = stopOnViolation ? Machine.authoredBranchLocations : [:]
-        let recordsBranches = !locations.isEmpty
-        var incomingArms: [Machine.Snapshot: Int] = [:]
-        var candidateArm: Int?
-        func path(to snapshot: Machine.Snapshot,
-                  from predecessor: (source: Machine.Snapshot, action: Machine.Action)? = nil)
-            -> [(action: Machine.Action?, state: Machine.Snapshot)] {
-            var path: [(action: Machine.Action?, state: Machine.Snapshot)] = []
-            var current = snapshot
-            if let predecessor {
-                path.append((predecessor.action, current))
-                current = predecessor.source
-            }
-            while let previous = predecessors[current] {
-                path.append((previous.action, current))
-                current = previous.source
-            }
-            path.append((nil, current))
-            return path.reversed()
+        var capture = ReachabilityGraphCapture<Machine>()
+        let summary = try search(checking.retainingGraph, stopOnViolation, stopOnReachability != nil, scopes) {
+            try capture.observe($0)
         }
-        func stop(_ snapshot: Machine.Snapshot, failures: [SafetyViolation<Machine.Property>],
-                  from predecessor: (source: Machine.Snapshot, action: Machine.Action)? = nil) throws {
-            guard stopOnViolation, !failures.isEmpty else { return }
-            let trace = path(to: snapshot, from: predecessor)
-            var witness = SafetyCounterexample<Machine>(violations: failures, trace: trace, checking: checking,
+        switch summary.completion {
+        case .exhausted:
+            return .exhausted(try Self(machine: initialMachine, capture: capture, checking: checking,
+                behavior: behavior, fairness: scopes, enabledness: summary.fairnessEnabledness,
+                fairnessFailure: fairnessFailure ?? summary.fairnessFailure))
+        case .evaluationFailure(let reason):
+            // A failing step ends the run; the error names the action, as the step itself throws it.
+            if let failure = capture.firstEvaluationFailure { throw failure }
+            throw reason
+        case .decisiveViolation:
+            guard let finding = capture.lastViolation else { throw ExplorationError.configurationMismatch }
+            let violations: [SafetyViolation<Machine.Property>]
+            switch finding {
+            case .arrival(_, _, let failures): violations = failures
+            case .deadlock: violations = [.deadlock]
+            }
+            let trace = try capture.trace(to: finding)
+            var witness = SafetyCounterexample<Machine>(violations: violations, trace: trace, checking: checking,
                                                         configurationSource: initialMachine)
-            if recordsBranches {
+            let locations = Machine.authoredBranchLocations
+            if !locations.isEmpty {
                 witness.locations = locations
-                for index in trace.indices.dropFirst() {
-                    witness.branchIDs[index] = index == trace.count - 1 && predecessor != nil
-                        ? candidateArm : incomingArms[trace[index].state]
-                }
+                witness.branchIDs = try authoredArms(along: trace, from: initialMachines)
             }
-            throw NativeCheckStopped(counterexample: witness)
+            return .counterexample(witness)
+        case .decisiveReachability:
+            guard let finding = capture.lastGoal else { throw ExplorationError.configurationMismatch }
+            return .goal(try capture.trace(to: finding))
         }
-        func checkDiscoveredState(_ machine: Machine, atLevel level: Int,
-                                  from predecessor: (source: Machine.Snapshot, action: Machine.Action)? = nil) throws {
-            guard machine.hasSameConfiguration(as: initialMachine) else { throw ExplorationError.configurationMismatch }
-            if let property = stopOnReachability,
-               try machine.matchedReachabilityProperties(checking: [property]).contains(property) {
-                throw NativeReachabilityFound<Machine>(trace: path(to: machine.snapshot, from: predecessor))
-            }
-            guard stopOnViolation else { return }
-            try stop(machine.snapshot,
-                     failures: machine.violatedInvariants(checking: checking.properties, atLevel: level).map(SafetyViolation.invariant),
-                     from: predecessor)
+    }
+
+    /// The authored arm of each step of a trace, by executing the trace again from its initial machine.
+    /// A step whose successors do not match one to one with the recorded branch yields has no arm.
+    private static func authoredArms(
+        along trace: [(action: Machine.Action?, state: Machine.Snapshot)],
+        from initialMachines: [Machine]) throws -> [Int: Int] {
+        guard let start = trace.first, let first = initialMachines.first,
+              var machine = initialMachines.first(where: { $0.snapshot == start.state }) else { return [:] }
+        var context = CheckingContext(registers: try first.initialCheckingRegisters())
+        var arms: [Int: Int] = [:]
+        for index in trace.indices.dropFirst() {
+            try context.advanceLevel()
+            context.startRecordingBranchYields()
+            let successors = try? machine.successors(checking: &context)
+            let origins = context.finishRecordingBranchYields().filter(\.retained)
+            guard let successors, let position = successors.firstIndex(where: {
+                $0.action == trace[index].action && $0.machine.snapshot == trace[index].state
+            }) else { break }
+            if origins.count == successors.count, let arm = origins[position].arm { arms[index] = arm }
+            machine = successors[position].machine
         }
-        func recordReachability(_ machine: Machine, from predecessor: (source: Machine.Snapshot, action: Machine.Action)? = nil) throws {
-            for property in try machine.matchedReachabilityProperties(checking: checking.properties) {
-                guard reachabilityProperties.contains(property) else {
-                    throw ExplorationError.undeclaredReachabilityProperty(String(reflecting: property))
-                }
-                reachabilityTargets[property, default: []].insert(machine.snapshot)
-                guard reachabilityWitnesses[property] == nil else { continue }
-                reachabilityWitnesses[property] = machine.snapshot
-                if !initialRoots.contains(machine.snapshot), predecessors[machine.snapshot] == nil {
-                    predecessors[machine.snapshot] = predecessor
-                }
-            }
-        }
-        func recordBoundaryViolations(_ machine: Machine, atLevel level: Int, from predecessor: (source: Machine.Snapshot, action: Machine.Action)? = nil) throws {
-            guard machine.hasSameConfiguration(as: initialMachine) else { throw ExplorationError.configurationMismatch }
-            try recordReachability(machine, from: predecessor)
-            guard !stopOnViolation else { return }
-            let failures = try machine.violatedInvariants(checking: checking.properties, atLevel: level).map(SafetyViolation.invariant)
-            guard !failures.isEmpty, violations[machine.snapshot] == nil else { return }
-            violations[machine.snapshot] = failures
-            if !initialRoots.contains(machine.snapshot), predecessors[machine.snapshot] == nil { predecessors[machine.snapshot] = predecessor }
-        }
-        func discover(_ machine: Machine, from predecessor: (source: Machine.Snapshot, action: Machine.Action)? = nil) throws -> Machine.Snapshot {
-            guard machine.hasSameConfiguration(as: initialMachine) else { throw ExplorationError.configurationMismatch }
-            let snapshot = machine.snapshot
-            if let index = transitions.index(forKey: snapshot) {
-                return transitions.keys[index]
-            }
-            guard transitions.count < maximumStates else {
-                if reportingLimit { throw NativeReportLimit() }
-                throw ExplorationError.stateLimitExceeded(maximumStates)
-            }
-            transitions[snapshot] = []
-            if retainPredecessors { predecessors[snapshot] = predecessor }
-            if recordsBranches, predecessor != nil { incomingArms[snapshot] = candidateArm }
-            try recordReachability(machine)
-            pending.append(machine)
-            return snapshot
-        }
-        for machine in initialMachines {
-            guard machine.hasSameConfiguration(as: initialMachine) else { throw ExplorationError.configurationMismatch }
-            guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
-            try checkDiscoveredState(machine, atLevel: 1)
-            guard try machine.satisfiesStateConstraint() else {
-                try recordBoundaryViolations(machine, atLevel: 1)
-                continue
-            }
-            _ = try discover(machine)
-        }
-        let initialStates = Set(transitions.keys)
-        guard !initialStates.isEmpty else { throw ExplorationError.noInitialStates }
-        self.initialStates = initialStates
-        initialOrder = initialMachines.map(\.snapshot).filter(initialStates.contains)
-        while !currentLayer.isEmpty || !pending.isEmpty {
-            if currentLayer.isEmpty {
-                try context.advanceLevel()
-                swap(&currentLayer, &pending)
-                currentLayer.reverse()
-            }
-            let machine = currentLayer.removeLast()
-            try Task.checkCancellation()
-            if recordsBranches { context.startRecordingBranchYields() }
-            var successors = try machine.successors(checking: &context)
-            let origins = recordsBranches ? context.finishRecordingBranchYields().filter(\.retained) : []
-            candidateArm = nil
-            var originIndex = 0
-            var acceptedArms: [Int?] = []
-            let hasOrigins = recordsBranches && !origins.isEmpty && origins.count == successors.count
-            // In decisive mode discovery already checked this snapshot at its expansion level.
-            var failures: [SafetyViolation<Machine.Property>] = []
-            if !stopOnViolation {
-                failures = try machine.violatedInvariants(checking: checking.properties, atLevel: context.level).map(SafetyViolation.invariant)
-            }
-            if successors.isEmpty {
-                deadlockedStates.insert(machine.snapshot)
-                if checking.checkDeadlock { failures.append(.deadlock) }
-            }
-            if !failures.isEmpty { violations[machine.snapshot] = failures }
-            try stop(machine.snapshot, failures: failures)
-            let (successorLevel, overflow) = context.level.addingReportingOverflow(1)
-            guard !overflow else { throw ExplorationError.levelOverflow }
-            // Fairness observes all enabled actions, including successors excluded by a constraint.
-            let enabledSuccessors = fairnessFailure == nil && !scopes.isEmpty ? successors : []
-            try successors.removeAll { successor in
-                if hasOrigins { candidateArm = origins[originIndex].arm; originIndex += 1 }
-                try checkDiscoveredState(successor.machine, atLevel: successorLevel, from: (machine.snapshot, successor.action))
-                guard try machine.satisfiesActionConstraint(to: successor.machine, checking: &context) else {
-                    try recordBoundaryViolations(successor.machine, atLevel: successorLevel,
-                        from: (machine.snapshot, successor.action))
-                    return true
-                }
-                guard try successor.machine.satisfiesStateConstraint() else {
-                    try recordBoundaryViolations(successor.machine, atLevel: successorLevel, from: (machine.snapshot, successor.action))
-                    return true
-                }
-                if hasOrigins { acceptedArms.append(candidateArm) }
-                return false
-            }
-            originIndex = 0
-            let edges = try successors.map { successor in
-                if hasOrigins { candidateArm = acceptedArms[originIndex]; originIndex += 1 }
-                return (action: successor.action,
-                 target: try discover(successor.machine, from: (machine.snapshot, successor.action)))
-            }
-            transitions[machine.snapshot] = edges
-            if fairnessFailure == nil {
-                do {
-                    for (scope, condition) in scopes.enumerated() {
-                        enabledness[scope, default: [:]][machine.snapshot] = try enabledSuccessors.contains {
-                            try condition.matches($0.action) && (condition.changes?(machine.snapshot,
-                                $0.machine.snapshot) ?? (machine.snapshot != $0.machine.snapshot))
-                        }
-                    }
-                } catch { fairnessFailure = error }
+        return arms
+    }
+
+    package init(
+        machine: Machine, capture: ReachabilityGraphCapture<Machine>,
+        checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        enabledness: [[Bool]]?, fairnessFailure: (any Error)? = nil) throws {
+        guard !capture.initialIDs.isEmpty else { throw ExplorationError.noInitialStates }
+        if let enabledness {
+            guard enabledness.count == fairness.count,
+                  enabledness.allSatisfy({ $0.count == capture.snapshots.count }) else {
+                throw ExplorationError.configurationMismatch
             }
         }
-        self.transitions = transitions
+        self.machine = machine
+        snapshots = capture.snapshots
+        ids = capture.ids
+        initialIDs = capture.initialIDs
+        offsets = capture.completedOffsets
+        targets = capture.targets
+        actions = capture.actions
+        arrivals = capture.arrivals
+        var violations = capture.violations
+        if checking.checkDeadlock {
+            for state in capture.deadlocked { violations[capture.snapshots[state], default: []].append(.deadlock) }
+        }
+        safetyViolations = violations
+        deadlockedStates = Set(capture.deadlocked.map { capture.snapshots[$0] })
+        let goals = Set(Machine.reachabilityProperties).intersection(checking.properties)
+        reachabilityTargets = Dictionary(uniqueKeysWithValues: goals.map { ($0, capture.goalStates[$0] ?? []) })
+        reachabilityResults = Dictionary(uniqueKeysWithValues: goals.map { property in
+            (property, capture.goalWitnesses[property].map(ReachabilityOutcome.reached) ?? .unreachable)
+        })
+        self.checking = checking
+        self.behavior = behavior
+        selectedFairness = fairness
         fairnessEnabledness = enabledness
         self.fairnessFailure = fairnessFailure
-        self.predecessors = predecessors
-        safetyViolations = violations
-        self.deadlockedStates = deadlockedStates
-        self.reachabilityTargets = reachabilityTargets
-        reachabilityResults = Dictionary(uniqueKeysWithValues: reachabilityProperties.map { property in
-            (property, reachabilityWitnesses[property].map(ReachabilityOutcome.reached) ?? .unreachable)
-        })
+        let properties = try machine.temporalProperties(checking: checking.properties)
         if !properties.isEmpty {
             let checker = try temporalChecker()
-            let fairness = selectedFairness
-            temporalResults = try properties.mapValues {
-                try checker.analyze($0, initialStates: Array(initialStates), renderScope: { fairness[$0].name })
+            let snapshots = snapshots
+            let initialIDs = initialIDs
+            temporalResults = try properties.mapValues { condition in
+                let indexed = condition.map { predicate -> @Sendable (Int, Int) throws -> Bool in
+                    { source, target in try predicate(snapshots[source], snapshots[target]) }
+                }
+                return try checker.analyze(indexed, initialStates: initialIDs,
+                    renderScope: { fairness[$0].name }).map(state: { snapshots[$0] }, action: { $0 })
             }
         }
-        refinementFailures = try initialMachine.refinementFailures(in: &self, checking: checking.properties)
+        refinementFailures = try machine.refinementFailures(in: &self, checking: checking.properties)
         checker = nil
     }
 
     /// A shortest native execution trace, including its initial state.
     public func trace(to target: Machine.Snapshot) throws -> [(action: Machine.Action?, state: Machine.Snapshot)] {
-        guard transitions.index(forKey: target) != nil || safetyViolations.index(forKey: target) != nil || reachabilityResults.values.contains(.reached(target)) else { throw ExplorationError.traceTargetNotReachable }
-        let inGraph = transitions.index(forKey: target) != nil
-        let root = inGraph ? target : predecessors[target]?.source
-        guard let root else { return [(nil, target)] }
-        var queue = initialOrder
-        var visited = Set(queue)
-        var paths: [Machine.Snapshot: (source: Machine.Snapshot, action: Machine.Action)] = [:]
-        var index = 0
-        while !visited.contains(root), index < queue.count {
-            let source = queue[index]
-            index += 1
-            for edge in transitions[source] ?? [] where visited.insert(edge.target).inserted {
-                paths[edge.target] = (source, edge.action)
-                if edge.target == root { break }
-                queue.append(edge.target)
+        guard isReported(target) else { throw ExplorationError.traceTargetNotReachable }
+        let goal: Int
+        var boundary: (action: Machine.Action?, state: Machine.Snapshot)?
+        if let id = ids[target] {
+            goal = id
+        } else {
+            guard let arrival = arrivals[target], let source = arrival.source, let action = arrival.action else {
+                return [(nil, target)]
             }
+            goal = source
+            boundary = (action, target)
         }
-        guard visited.contains(root) else { throw ExplorationError.traceTargetNotReachable }
-        var path: [(action: Machine.Action?, state: Machine.Snapshot)] = []
-        var current = root
-        while let previous = paths[current] {
-            path.append((previous.action, current))
-            current = previous.source
+        guard let found = try shortestTrace(offsets: offsets, targets: targets, initial: initialIDs, goal: goal) else {
+            throw ExplorationError.traceTargetNotReachable
         }
-        path.append((nil, current))
-        path.reverse()
-        if !inGraph, let boundary = predecessors[target] {
-            path.append((boundary.action, target))
-        }
+        var path: [(action: Machine.Action?, state: Machine.Snapshot)] = [(nil, snapshots[found.start])]
+        path += found.edges.map { (actions[$0], snapshots[targets[$0]]) }
+        if let boundary { path.append(boundary) }
         return path
+    }
+
+    /// A graph state, a violating state, or a goal witness.
+    private func isReported(_ snapshot: Machine.Snapshot) -> Bool {
+        ids.index(forKey: snapshot) != nil || safetyViolations.index(forKey: snapshot) != nil
+            || reachabilityResults.values.contains(.reached(snapshot))
     }
 }
 
 extension ReachabilityGraph {
     package func formalProjection(of snapshot: Machine.Snapshot) throws -> TLAStateProjection {
-        guard transitions.index(forKey: snapshot) != nil || safetyViolations.index(forKey: snapshot) != nil || reachabilityResults.values.contains(.reached(snapshot)) else { throw ExplorationError.traceTargetNotReachable }
+        guard isReported(snapshot) else { throw ExplorationError.traceTargetNotReachable }
         return try machine.formalProjection(of: snapshot)
     }
 
@@ -638,41 +726,125 @@ extension ReachabilityGraph {
         try machine.formalCall(for: action)
     }
 
-    mutating func temporalChecker() throws -> LivenessChecker<Machine.Snapshot, Machine.Action, Int> {
+    mutating func temporalChecker() throws -> LivenessChecker<Int, Machine.Action, Int> {
         if let fairnessFailure { throw fairnessFailure }
         if let checker { return checker }
-        let snapshots = Array(transitions.keys)
-        let stateOrder = Dictionary(uniqueKeysWithValues: snapshots.enumerated().map { ($0.element, $0.offset) })
-        let actionNames = Dictionary(uniqueKeysWithValues: Set(transitions.values.flatMap { $0.map(\.action) }).map {
-            ($0, String(describing: $0))
-        })
-        let fairness = selectedFairness
-        let progress: [[Machine.Snapshot: Set<Machine.Snapshot>]?] = try fairness.map { condition in
+        let checker = try livenessChecker(fairness: selectedFairness, enabledness: fairnessEnabledness)
+        self.checker = checker
+        return checker
+    }
+
+    private func livenessChecker(
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        enabledness: [[Bool]]?) throws -> LivenessChecker<Int, Machine.Action, Int> {
+        let snapshots = snapshots
+        let offsets = offsets
+        let targets = targets
+        let actions = actions
+        let names = Dictionary(uniqueKeysWithValues: Set(actions).map { ($0, String(describing: $0)) })
+        let progress: [[Int: Set<Int>]?] = try fairness.map { condition in
             guard let changes = condition.changes else { return nil }
-            return try Dictionary(uniqueKeysWithValues: transitions.map { source, successors in
-                (source, Set(try successors.filter {
-                    try condition.matches($0.action) && changes(source, $0.target)
-                }.map(\.target)))
+            return try Dictionary(uniqueKeysWithValues: snapshots.indices.map { source in
+                (source, Set(try (offsets[source]..<offsets[source + 1]).compactMap { position in
+                    try condition.matches(actions[position])
+                        && changes(snapshots[source], snapshots[targets[position]]) ? targets[position] : nil
+                }))
             })
         }
-        let checker = LivenessChecker<Machine.Snapshot, Machine.Action, Int>(
-            states: Set(snapshots),
-            transitions: Dictionary(uniqueKeysWithValues: transitions.map { source, successors in
-                (source, successors.map { successor in
-                    GraphEdge(source: source, action: successor.action, target: successor.target)
+        let indexedEnabledness = enabledness.map { selected in
+            Dictionary(uniqueKeysWithValues: selected.enumerated().map { scope, values in
+                (scope, Dictionary(uniqueKeysWithValues: values.enumerated().map { ($0.offset, $0.element) }))
+            })
+        }
+        return LivenessChecker<Int, Machine.Action, Int>(
+            states: Set(snapshots.indices),
+            transitions: Dictionary(uniqueKeysWithValues: snapshots.indices.map { source in
+                (source, (offsets[source]..<offsets[source + 1]).map { position in
+                    GraphEdge(source: source, action: actions[position], target: targets[position])
                 })
             }),
             fairness: fairness.indices.map { ($0, fairness[$0].isStrong) },
             matches: { action, scope in fairness[scope].matches(action) },
             changes: { source, target, scope in
-                guard let projected = progress[scope] else { return source != target }
+                guard let projected = progress[scope] else { return snapshots[source] != snapshots[target] }
                 return projected[source]?.contains(target) == true
             },
-            actionOrder: { actionNames[$0]! < actionNames[$1]! },
-            stateOrder: { stateOrder[$0]! < stateOrder[$1]! },
-            enabledness: fairnessEnabledness
-        )
-        self.checker = checker
-        return checker
+            actionOrder: { names[$0]! < names[$1]! },
+            stateOrder: { $0 < $1 },
+            enabledness: indexedEnabledness)
+    }
+
+    /// Checks a native abstraction with stuttering, including its fairness.
+    public mutating func refinementFailure<Abstract: StateMachine>(
+        initialMachines: [Abstract], abstractBehavior: ModelBehavior = .specification,
+        mapping: (Machine.Snapshot) throws -> Abstract
+    ) throws -> RefinementFailure<Machine.Snapshot, Machine.Action>? {
+        guard let initial = initialMachines.first else { throw ExplorationError.noInitialStates }
+        let fairness = abstractBehavior == .specification ? try initial.fairnessConditions() : []
+        for machine in initialMachines {
+            guard machine.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
+            guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
+        }
+        let abstractInitial = Set(initialMachines.map(\.snapshot))
+        let mapped = try snapshots.map { state in
+            let value = try mapping(state)
+            guard value.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
+            return value
+        }
+        for id in initialIDs where !abstractInitial.contains(mapped[id].snapshot) {
+            return .initialState(snapshots[id])
+        }
+        var successors: [Abstract.Snapshot: [Abstract.Snapshot: Set<Abstract.Action>]] = [:]
+        func abstractSuccessors(_ machine: Abstract) throws -> [Abstract.Snapshot: Set<Abstract.Action>] {
+            if let known = successors[machine.snapshot] { return known }
+            let result = try machine.successors().reduce(into: [Abstract.Snapshot: Set<Abstract.Action>]()) {
+                $0[$1.machine.snapshot, default: []].insert($1.action)
+            }
+            successors[machine.snapshot] = result
+            return result
+        }
+        for source in snapshots.indices {
+            try Task.checkCancellation()
+            let abstract = mapped[source]
+            for position in offsets[source]..<offsets[source + 1] {
+                let target = mapped[targets[position]].snapshot
+                if target == abstract.snapshot { continue }
+                if try abstractSuccessors(abstract)[target] == nil {
+                    return .transition(source: snapshots[source], action: actions[position],
+                        target: snapshots[targets[position]])
+                }
+            }
+        }
+        if !fairness.isEmpty {
+            // Enabledness includes all abstract successors, even targets absent from the concrete graph.
+            for abstract in mapped { _ = try abstractSuccessors(abstract) }
+            let projections = mapped.map(\.snapshot)
+            let checker = try temporalChecker()
+            for condition in fairness {
+                try Task.checkCancellation()
+                let taken = try Dictionary(uniqueKeysWithValues: successors.map { source, edges in
+                    (source, Set(try edges.compactMap { target, actions in
+                        try actions.contains(where: condition.matches)
+                            && (condition.changes?(source, target) ?? (source != target)) ? target : nil
+                    }))
+                })
+                let enabled = Set(projections.indices.compactMap { id in
+                    taken[projections[id]]?.isEmpty == false ? id : nil
+                })
+                if let witness = checker.fairnessViolation(initialStates: initialIDs,
+                    isStrong: condition.isStrong, enabledStates: enabled,
+                    takesAction: { source, target in
+                        taken[projections[source]]?.contains(projections[target]) == true
+                    }) {
+                    let snapshots = snapshots
+                    return .fairness(scope: condition.name,
+                        witness: .init(prefix: witness.prefix.map { snapshots[$0] },
+                            cycle: witness.cycle.map { snapshots[$0] },
+                            prefixActions: witness.prefixActions,
+                            cycleActions: witness.cycleActions))
+                }
+            }
+        }
+        return nil
     }
 }

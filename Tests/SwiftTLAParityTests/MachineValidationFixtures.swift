@@ -39,8 +39,6 @@ struct CollidingReachabilityMachine: StateMachine {
     }
     func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>) throws
         -> [Property: RefinementFailure<Snapshot, Action>] { [:] }
-    func validationRefinementFailures(in graph: inout MachineValidationGraph<Self>, checking: Set<Property>) throws
-        -> [Property: RefinementFailure<Snapshot, Action>] { [:] }
     func successors() throws -> [(action: Action, machine: Self)] {
         try base.successors().map { ($0.action, Self(base: $0.machine)) }
     }

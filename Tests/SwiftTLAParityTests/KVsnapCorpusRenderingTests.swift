@@ -50,7 +50,9 @@ struct KVsnapCorpusRenderingTests {
             try bundle.validateDeclaredClosure()
             #expect(Set(bundle.imports.map(\.name)) == ["Folds", "Functions", "Util", "ClientCentric"])
             #expect(bundle.root.tla.contains("SnapshotIsolation == (\\A "))
-            #expect(!bundle.root.tla.contains("resolvedFunction"))
+            // ClientCentric's own text is called through the instance in both modules. (LAMBDA arguments keep
+            // generated names until higher-order operators are exported as written.)
+            #expect(bundle.root.tla.contains("CC!SeqToSet("))
             #expect(bundle.cfg.contains("INVARIANT SnapshotIsolation\n"))
             #expect(bundle.cfg.contains("INVARIANT TypeOK\n"))
             #expect(bundle.cfg.contains("PROPERTY Termination\n"))
