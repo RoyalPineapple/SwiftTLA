@@ -315,28 +315,28 @@
     "id": "compile-time-order-reversed-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: dependency order",
     "file": "Sources/SwiftTLA/Generated/DependencyOrder.swift",
-    "find": "_buffer2.append(_element2)",
-    "replace": "_buffer2.insert(_element2, at: 0)",
+    "find": "_value_order_2.append(_element0)",
+    "replace": "_value_order_2.insert(_element0, at: 0)",
     "expect_layer": "tests",
     "expect_test": "DependencyOrderModelTests",
-    "why": "The committed machine the lowerer runs to order variable initializations puts each placed declaration first instead of last, so its order is reversed. Only the step a run takes (the commit) is edited; the checker's successor code is not. The compiler itself now runs this machine, so the build of any model whose variables depend on each other fails: the independent certification in validateInitializationDependencies rejects the order (outcome caught-at-build). DependencyOrderModelTests and generate-engine-machines.sh --check catch it too."
+    "why": "The committed machine the lowerer runs to order variable initializations puts each placed declaration first instead of last, so its order is reversed. The edit is in `place`'s one step body, which the run, send and the checker all take. The compiler itself runs this machine, so the build of any model whose variables depend on each other fails: the independent certification in validateInitializationDependencies rejects the order (outcome caught-at-build). DependencyOrderModelTests (the hand-written ordering) and generate-engine-machines.sh --check catch it too."
   },
   {
     "id": "compile-time-cycle-left-open-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: dependency order",
     "file": "Sources/SwiftTLA/Generated/DependencyOrder.swift",
-    "find": "updates._value_cycle_8 = ___atomic_14_20\n                updates._value_pc_9 = _ControlLocation.location1\n            }\n            return updates",
-    "replace": "updates._value_cycle_8 = Array(___atomic_14_20.dropLast())\n                updates._value_pc_9 = _ControlLocation.location1\n            }\n            return updates",
+    "find": "_value_cycle_8.append(_element1)",
+    "replace": "_ = _element1",
     "expect_layer": "tests",
     "expect_test": "DependencyOrderModelTests",
-    "why": "The run step of the committed machine the lowerer runs does not close the cycle it reports: a cyclic initialization is reported as `first -> second` instead of `first -> second -> first`. Valid models still compile, so the build passes; the run disagrees with the hand-written witness. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
+    "why": "The committed machine the lowerer runs does not close the cycle it reports: `copy`'s one step body drops the final append of the first declaration, so a cyclic initialization is reported as `first -> second` instead of `first -> second -> first`. Valid models still compile, so the build passes; the run disagrees with the hand-written witness in DependencyOrderModelTests. The checker takes the same body, so the model's own check explores the edited step; generate-engine-machines.sh --check also catches it."
   },
   {
     "id": "liveness-components-lowlink-not-passed-to-parent-in-committed-machine",
     "construct": "warm algorithm run by the liveness checker: strongly connected components",
     "file": "Sources/SwiftTLA/Generated/StronglyConnectedComponents.swift",
-    "find": "                        let (_key0, _element0) = _pending\n                        _value_lowlink_1[_key0 - 1] = _element0",
-    "replace": "                        let (_key0, _element0) = _pending\n                        _ = (_key0, _element0)",
+    "find": "                let (_key0, _element0) = _pending\n                _value_lowlink_1[_key0 - 1] = _element0",
+    "replace": "                let (_key0, _element0) = _pending\n                _ = (_key0, _element0)",
     "expect_layer": "tests",
     "expect_test": "StronglyConnectedComponentsModelTests",
     "why": "The run step `leave` of the committed machine the liveness checker runs no longer lowers the parent's lowlink to the child's when the search goes back up, so a cycle closed through a descendant is split into one component per state. The liveness checker then sees no fair cycle through that component and can report a violated property as satisfied. Only the run (what runToCompletion executes) is edited; the checker's successor code is not, so the model check alone does not see it. The witness tests run the machine and compare it with the hand-written Tarjan search."
@@ -425,18 +425,18 @@
     "id": "module-closure-cycle-left-open-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: post-order closure",
     "file": "Sources/SwiftTLA/Generated/PostOrderClosure.swift",
-    "find": "                        let _element1 = _pending\n                        _value_cycle_12.append(_element1)\n                    }\n                case .location6:",
-    "replace": "                        let _element1 = _pending\n                        _ = _element1\n                    }\n                case .location6:",
+    "find": "                let _element1 = _pending\n                _value_cycle_12.append(_element1)\n            }\n            return true\n        }\n        private static func _visitUpdates6(",
+    "replace": "                let _element1 = _pending\n                _ = _element1\n            }\n            return true\n        }\n        private static func _visitUpdates6(",
     "expect_layer": "tests",
     "expect_test": "PostOrderClosureModelTests",
-    "why": "The in-place run of the committed machine the module closures run (runToCompletion, a third copy of every step) does not close the cycle it reports: a bundle or module cycle is reported as `A -> B` instead of `A -> B -> A`. Valid models still compile; the run disagrees with the recursive-search witness and with the bundle test. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
+    "why": "The single step body of the committed machine the module closures run (the one body the checker, send and the run share, a third copy of every step) does not close the cycle it reports: a bundle or module cycle is reported as `A -> B` instead of `A -> B -> A`. Valid models still compile; the run disagrees with the recursive-search witness and with the bundle test. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
   },
   {
     "id": "visible-symbols-local-not-recorded-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: visible symbol fold",
     "file": "Sources/SwiftTLA/Generated/VisibleSymbols.swift",
-    "find": "                                _next1 = ___atomic_28_39\n                                _next14 = _ControlLocation.location2",
-    "replace": "                                _next1 = Array(___atomic_28_39.dropLast())\n                                _next14 = _ControlLocation.location2",
+    "find": "                        _next1 = ___atomic_28_39\n                        _next14 = _ControlLocation.location2",
+    "replace": "                        _next1 = Array(___atomic_28_39.dropLast())\n                        _next14 = _ControlLocation.location2",
     "expect_layer": "tests",
     "expect_test": "VisibleSymbolsModelTests",
     "why": "The in-place run of the committed machine the module linker runs (runToCompletion) forgets each local symbol it adds: a module that declares a symbol twice, or imports one it declares, links without the duplicate-symbol diagnostic. The run disagrees with the hand-written fold kept as witness. The model's check does not see it (the successor code is not edited)."
@@ -500,5 +500,55 @@
     "expect_layer": "tests",
     "expect_test": "KeyTypeParameterTests",
     "why": "CHOOSE over a set of keys is accepted, and a filter over a set of keys is rejected instead. The choice depends on the set's iteration order, which differs between Swift runs and TLC, so generated output would not be byte-identical. KeyTypeParameterTests (CHOOSE over keys, filtering over keys) catch both halves."
+  },
+  {
+    "id": "enabled-action-closure-skips-transitive-reads",
+    "construct": "compile-time algorithm run by the compiler: ENABLED dependency closure",
+    "file": "Sources/SwiftTLA/CompiledLowerer.swift",
+    "find": "try ShortestTraceSearch.run(.init(successors: dependencies, initial: dependencies[index]))",
+    "replace": "try ShortestTraceSearch.run(.init(successors: dependencies, initial: []))",
+    "expect_layer": "tests",
+    "expect_test": "EnabledActionDependencyOrderTests",
+    "why": "The lowerer runs ShortestTraceSearch with no goal for each action from no seeds instead of the action's own ENABLED reads, so every action's transitive ENABLED reads are empty while the actions keep their order. The macro plugin runs the same lowerer, so a test model whose state query tests an action that tests another (ArgumentDomainShapes) expands to Swift that calls an enabledness helper the emitter no longer writes, and the test build fails (outcome caught-at-build, measured on Linux). EnabledActionDependencyOrderTests compares the closed reads of a compiled three-action chain with the hand-written expectation when the build gets that far."
+  },
+  {
+    "id": "initialization-certificate-skips-the-tie-break",
+    "construct": "compile-time algorithm run by the compiler: initialization certificate",
+    "file": "Sources/SwiftTLA/CompiledProgram+InitializationDependencies.swift",
+    "find": "complete: effect.requiresCompleteState, independent: effect.hasIndependentReadSet)",
+    "replace": "complete: effect.requiresCompleteState, independent: false)",
+    "expect_layer": "tests",
+    "expect_test": "CompilerPipelineCanonicalizationTests",
+    "why": "The adapter tells the InitializationCertificate machine that no initializer has an independent read set, so the certificate never checks the first-ready tie-break. Every valid model still compiles; a plan that puts a variable before one declared earlier that was ready is certified. CompilerPipelineCanonicalizationTests reorders resolved plans and expects the tie-break diagnostic."
+  },
+  {
+    "id": "value-numbering-codes-collapse",
+    "construct": "compile-time algorithm run by the compiler: expression value numbering",
+    "file": "Sources/SwiftTLA/ExpressionOutlining.swift",
+    "find": "            codes[key] = codes.count + 1\n            return codes.count",
+    "replace": "            codes[key] = 1\n            return 1",
+    "expect_layer": "tests",
+    "expect_test": "ExpressionOutliningSharingTests",
+    "why": "The adapter gives every shareable operation and type the same code, so the ValueNumbering machine puts trees of different operations in one class (x + y and x * y) and the outlining shares one definition between them. No model in the test fixtures that ConfiguredWideIntegerOutcomeTests compiles has two such trees, so that suite passes with the seed in place (measured: survived). ExpressionOutliningSharingTests outlines two trees that differ only in their last operation and expects no definition."
+  },
+  {
+    "id": "closed-initial-value-identity-unfolded",
+    "construct": "Compiler: identity of a specification with a closed initial value",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "let identity = folding(module.foldedInitializations).compilationIdentity",
+    "replace": "let identity = compilationIdentity",
+    "expect_layer": "tests",
+    "expect_test": "ClosedInitialValueFoldingTests",
+    "why": "The identity names the unfolded closed expression instead of the literal it folds to, so a model written Var(\"x\", 4 / 2 + 1) gets a different identity from Var(\"x\", 3) although its TLA+ and generated machine are the same. The identity literal in generated Swift would change for every non-literal initial value."
+  },
+  {
+    "id": "temporal-obligation-checks-every-initial-state",
+    "construct": "temporal obligation: a property claimed only from a partition of the initial states",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "                ? .specification(behaviorName) : .initialAndNext(initial: behaviorName, next: \"Next\"),\n",
+    "replace": "                ? .specification(configuration.specificationName) : .initialAndNext(initial: behaviorName, next: \"Next\"),\n",
+    "expect_layer": "tests",
+    "expect_test": "ModuleFrameAssemblyTests",
+    "why": "The obligation's cfg names the model's own specification instead of the restricted behaviour: TLC checks the property from every initial state, not from the states the claim's condition selects, and reports a violation the native checker does not. The module text is unchanged; only the cfg differs."
   }
 ]

@@ -118,7 +118,7 @@ private final class ProgramResolver {
             _ = action.map { expressionRoots.append($0); return $0 }
         }
         expressionRoots += (behavior.invariants + behavior.reachabilityProperties).map { $0.predicate.expression }
-        let outlines = ExpressionOutlining(roots: expressionRoots,
+        let outlines = try ExpressionOutlining(roots: expressionRoots,
             parameters: Set(checked.layout.parameters.map(\.binder)))
         let program = CompiledProgram(identity: checked.identity, moduleMetadata: checked.moduleMetadata,
             moduleImports: checked.moduleImports, formalModuleReplacements: replacements,

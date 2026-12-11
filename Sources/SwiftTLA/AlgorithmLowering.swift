@@ -192,7 +192,7 @@ enum AlgorithmLowerer {
                 switch state.initialization {
                 case .memberOf(let domain):
                     initialization = .memberOf(.functionSet(process.domain, domain))
-                case .value, .expression:
+                case .value, .expression, .closed:
                     let initial = deterministicInitialization(
                         state.initialization,
                         path: "processes.\(process.typeName).locals.\(state.root)"
@@ -758,7 +758,7 @@ enum AlgorithmLowerer {
     ) -> StateExpr {
         switch initialization {
         case .value(let value): return .value(value)
-        case .expression(let expression): return expression
+        case .expression(let expression), .closed(let expression): return expression
         case .memberOf:
             return .sourceIssue(.formalDeclaration(
                 kind: "process-local initializer",

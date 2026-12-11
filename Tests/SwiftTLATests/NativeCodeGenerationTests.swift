@@ -23,11 +23,12 @@ struct NativeCodeGenerationTests {
         let methods = runtime.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         for name in ["record", "cancelRecording"] {
             let action = try #require(model.api.actions.first { $0.swiftIdentifier == name })
-            let method = try #require(methods.first { $0.name.text == "_visitUpdates\(action.compiledAction.ordinal)" })
+            // The step's one body: one evaluation, no tree of action parts.
+            let method = try #require(methods.first { $0.name.text == "_step\(action.compiledAction.ordinal)" })
             let body = try #require(method.body)
             let tokens = body.tokens(viewMode: .sourceAccurate).map(\.text)
             #expect(!tokens.contains { $0.hasPrefix("_actionPart") })
-            #expect(tokens.filter { $0 == "_emit" }.count == 1)
+            #expect(tokens.filter { $0 == "evaluate" }.count == 2)
         }
     }
 
@@ -271,7 +272,7 @@ struct NativeCodeGenerationTests {
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!generated.contains("let _updatedKey"))
         #expect(!generated.contains("let _originalValue"))
-        #expect(generated.contains("_ = state.state.record"))
+        #expect(generated.contains("_ = _value_record_0"))
         #expect(generated.contains("let _replacementValue"))
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)
     }
@@ -316,7 +317,7 @@ struct NativeCodeGenerationTests {
         let membersSyntax = try model.nativeMembers()
         let machine = try #require(membersSyntax.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
         try #require(ConfiguredInt64.isDeclared(in: tla.renderedModuleSource))
-        let renderedPlusCal = try program.renderAuthoredPlusCal(declarations: tla)
+        let renderedPlusCal = try program.renderAuthoredPlusCal(declarations: tla)?.text
         let plusCal = try #require(renderedPlusCal)
         #expect(!ConfiguredInt64.isDeclared(in: plusCal))
         #expect(!plusCal.contains("__\(name)_Int64"))
@@ -459,8 +460,12 @@ struct NativeCodeGenerationTests {
         for action in [ready, advance] {
             #expect(generated.contains("func _isEnabled\(action.ordinal)("))
             #expect(generated.contains("try Self._isEnabled\(action.ordinal)(in: state)"))
-            #expect(generated.contains("func _visitUpdates\(action.ordinal)("))
         }
+        // `ready` has one step body. `advance` asks whether `ready` is enabled, which reads a whole snapshot,
+        // so it stays on the successor visitor and `send` collects its outcomes.
+        #expect(generated.contains("func _step\(ready.ordinal)("))
+        #expect(generated.contains("func _visitUpdates\(advance.ordinal)("))
+        #expect(!generated.contains("func _step\(advance.ordinal)("))
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)
         let temporal = try #require(program.behavior.temporalProperties.first)
         guard case .always(let predicate) = temporal.expression else {
@@ -679,7 +684,7 @@ struct NativeCodeGenerationTests {
             $0.declaration.name == "advance"
         })
         #expect(!generated.contains("func isTerminated()"))
-        #expect(generated.contains("func _visitUpdates\(advance.id.ordinal)("))
+        #expect(generated.contains("func _step\(advance.id.ordinal)("))
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)
         print("native-code-generation model=counter declarations=\(members.count) sourceBytes=\(generated.utf8.count)")
     }

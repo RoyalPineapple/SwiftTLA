@@ -16,52 +16,46 @@ package struct ExpressionOutlining: Sendable {
 
     init() {}
 
-    init(roots: [CompiledExpression], parameters: Set<BinderID>) {
-        struct Key: Hashable {
+    init(roots: [CompiledExpression], parameters: Set<BinderID>) throws {
+        // The distinct trees under the roots are numbered from one, and each operation and type that can
+        // be shared gets a code. The generated machine numbers their values.
+        struct Code: Hashable {
             let operation: CompiledOperation
             let type: CompiledValueType
-            let children: [Int]
         }
-        var numbers: [Key: Int] = [:]
-        var values: [CompiledExpression: Int] = [:]
-        var visited: Set<CompiledExpression> = []
-        var groups: [[CompiledExpression]] = []
-        var costs: [Int] = []
-        var counts: [Int] = []
-        var pending = roots.reversed().map { ($0, false) }
-        while let (node, expanded) = pending.popLast() {
-            if !expanded {
-                if !visited.insert(node).inserted {
-                    if let number = values[node] { counts[number] += 1 }
-                    continue
-                }
-                pending.append((node, true))
-                pending.append(contentsOf: node.children.reversed().map { ($0, false) })
-                continue
-            }
-            guard node.resultType == .int || node.resultType == .bool else { continue }
+        var nodes: [CompiledExpression] = []
+        var numbers: [CompiledExpression: Int] = [:]
+        var work = roots
+        while let node = work.popLast() {
+            guard numbers[node] == nil else { continue }
+            numbers[node] = nodes.count + 1
+            nodes.append(node)
+            work.append(contentsOf: node.children)
+        }
+        var codes: [Code: Int] = [:]
+        let code = nodes.map { node -> Int in
+            guard node.resultType == .int || node.resultType == .bool else { return 0 }
             switch node.operation {
             case .value(.integer), .value(.boolean), .stateVariable: break
             case .boundValue(let id) where parameters.contains(id): break
             case .add, .subtract, .multiply, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .ifThenElse: break
-            default: continue
+            default: return 0
             }
-            let children = node.children.compactMap { values[$0] }
-            guard children.count == node.children.count else { continue }
-            let key = Key(operation: node.operation, type: node.resultType, children: children)
-            let number: Int
-            if let existing = numbers[key] {
-                number = existing
-            } else {
-                number = groups.count
-                numbers[key] = number
-                groups.append([])
-                counts.append(0)
-                costs.append(children.reduce(children.isEmpty ? 0 : 1) { min(4, $0 + costs[$1]) })
-            }
-            values[node] = number
-            groups[number].append(node)
-            counts[number] += 1
+            let key = Code(operation: node.operation, type: node.resultType)
+            if let existing = codes[key] { return existing }
+            codes[key] = codes.count + 1
+            return codes.count
+        }
+        let numbering = try ValueNumbering.run(.init(
+            code: code, children: nodes.map { $0.children.compactMap { numbers[$0] } },
+            roots: roots.compactMap { numbers[$0] }))
+        let counts = numbering.counts
+        let costs = numbering.costs
+        var values: [CompiledExpression: Int] = [:]
+        var groups = Array(repeating: [CompiledExpression](), count: counts.count)
+        for node in numbering.order {
+            values[nodes[node - 1]] = numbering.value[node - 1] - 1
+            groups[numbering.value[node - 1] - 1].append(nodes[node - 1])
         }
         // A single primitive or a cheap comparison costs less inline than a new definition.
         for number in groups.indices where counts[number] >= 2 && costs[number] >= 4 {

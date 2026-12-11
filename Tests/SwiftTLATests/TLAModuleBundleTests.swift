@@ -145,7 +145,7 @@ struct TLAModuleBundleTests {
     #expect(program.moduleName == name)
     let module = try program.renderModule()
     #expect(module.renderedModuleSource.hasPrefix("---- MODULE \(expected) ----\n"))
-    #expect(try #require(try program.renderAuthoredPlusCal(declarations: module))
+    #expect(try #require(try program.renderAuthoredPlusCal(declarations: module)).text
       .hasPrefix("---- MODULE \(expected) ----\n"))
   }
 

@@ -79,7 +79,7 @@ func checkedSum(_ left: Int, _ right: Int) -> Result<Int, NativeMachineEvaluatio
     return result.overflow ? .failure(.integerOverflow(.addition, operands: [left, right])) : .success(result.partialValue)
 }
 
-/// The generated commit of each action whose collection writes change the collection in place, by action name.
+/// The one step body of each action whose collection writes change the collection in place, by action name.
 func inPlaceCommits<Model>(_ model: Model.Type, in fixtures: String) throws -> [String: String] {
     let compilation = try syntaxSpecification(model, in: fixtures)
     let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
@@ -91,7 +91,7 @@ func inPlaceCommits<Model>(_ model: Model.Type, in fixtures: String) throws -> [
     var commits: [String: String] = [:]
     for action in program.behavior.actions {
         guard case .inPlace = emitter.stepPath(for: action) else { continue }
-        if let commit = functions["_commit\(action.id.ordinal)"] {
+        if let commit = functions["_step\(action.id.ordinal)"] {
             commits[program.layout.actions[action.id.ordinal].declaration.name] = commit
         }
     }

@@ -11,19 +11,35 @@ extension CompiledFormalModuleReplacement {
     }
 }
 
-extension ModelBehavior {
-    func directives(specificationName: String) -> [String] {
+/// The behaviour directive that opens a `.cfg`.
+package enum TLCStart: Equatable, Sendable {
+    case specification(String)
+    case initialAndNext(initial: String, next: String)
+    /// The declarations already hold the behaviour directive, as an upstream reference configuration does.
+    case declared
+
+    init(behavior: ModelBehavior, specificationName: String) {
+        switch behavior {
+        case .specification: self = .specification(specificationName)
+        case .initialAndNext: self = .initialAndNext(initial: "Init", next: "Next")
+        }
+    }
+
+    var directives: [String] {
         switch self {
-        case .specification: ["SPECIFICATION \(specificationName)"]
-        case .initialAndNext: ["INIT Init", "NEXT Next"]
+        case .specification(let name): ["SPECIFICATION \(name)"]
+        case .initialAndNext(let initial, let next): ["INIT \(initial)", "NEXT \(next)"]
+        case .declared: []
         }
     }
 }
 
 /// TLC directives retained separately so validation can select checks without reparsing output.
+/// This is the one writer of `.cfg` text.
 package struct TLCConfiguration: Equatable, Sendable {
     package let behavior: ModelBehavior
     package let specificationName: String
+    let start: TLCStart
     package let assumptionsOnly: Bool
     package let declarations: [String]
     package let checkDeadlock: Bool
@@ -45,6 +61,34 @@ package struct TLCConfiguration: Equatable, Sendable {
         reachabilityProperties: [String] = [], properties: [String], refinements: [String] = [], initialAndNextRefinements: Set<String> = [], symmetry: [String],
         viewOperators: [String] = [], view: String? = nil,
         postconditionOperators: [String] = [], postcondition: String? = nil) {
+        self.init(start: .init(behavior: behavior, specificationName: specificationName), behavior: behavior,
+            specificationName: specificationName, assumptionsOnly: assumptionsOnly, declarations: declarations,
+            checkDeadlock: checkDeadlock, intrinsicInvariants: intrinsicInvariants, invariants: invariants,
+            reachabilityProperties: reachabilityProperties, properties: properties, refinements: refinements,
+            initialAndNextRefinements: initialAndNextRefinements, symmetry: symmetry, viewOperators: viewOperators,
+            view: view, postconditionOperators: postconditionOperators, postcondition: postcondition)
+    }
+
+    /// A configuration for a module that is not the model's own behaviour: a wrapper module, an obligation, or an
+    /// upstream reference module whose declarations carry their own behaviour directive.
+    package init(start: TLCStart, declarations: [String], checkDeadlock: Bool, invariants: [String],
+                 properties: [String], symmetry: [String], postcondition: String? = nil) {
+        let behavior: ModelBehavior
+        if case .initialAndNext = start { behavior = .initialAndNext } else { behavior = .specification }
+        let specificationName: String
+        if case .specification(let name) = start { specificationName = name } else { specificationName = "Spec" }
+        self.init(start: start, behavior: behavior, specificationName: specificationName, assumptionsOnly: false,
+            declarations: declarations, checkDeadlock: checkDeadlock, intrinsicInvariants: [], invariants: invariants,
+            reachabilityProperties: [], properties: properties, refinements: [], initialAndNextRefinements: [],
+            symmetry: symmetry, viewOperators: [], view: nil, postconditionOperators: [], postcondition: postcondition)
+    }
+
+    private init(start: TLCStart, behavior: ModelBehavior, specificationName: String, assumptionsOnly: Bool,
+                 declarations: [String], checkDeadlock: Bool, intrinsicInvariants: [String], invariants: [String],
+                 reachabilityProperties: [String], properties: [String], refinements: [String],
+                 initialAndNextRefinements: Set<String>, symmetry: [String], viewOperators: [String], view: String?,
+                 postconditionOperators: [String], postcondition: String?) {
+        self.start = start
         self.behavior = behavior
         self.specificationName = specificationName
         self.assumptionsOnly = assumptionsOnly
@@ -82,7 +126,9 @@ package struct TLCConfiguration: Equatable, Sendable {
                 nextSafeAction: "Select checks declared by this model."
             )
         }
-        return Self(behavior: behavior ?? self.behavior,
+        let start = behavior == nil && specificationName == nil ? start
+            : TLCStart(behavior: behavior ?? self.behavior, specificationName: specificationName ?? self.specificationName)
+        return Self(start: start, behavior: behavior ?? self.behavior,
             specificationName: specificationName ?? self.specificationName, assumptionsOnly: assumptionsOnly,
             declarations: declarations, checkDeadlock: checkDeadlock, intrinsicInvariants: intrinsicInvariants,
             invariants: invariants.filter(checks.contains),
@@ -102,7 +148,7 @@ package struct TLCConfiguration: Equatable, Sendable {
             }
             try validateSymmetryChecks()
         }
-        return Self(behavior: behavior, specificationName: specificationName, assumptionsOnly: assumptionsOnly,
+        return Self(start: start, behavior: behavior, specificationName: specificationName, assumptionsOnly: assumptionsOnly,
             declarations: declarations, checkDeadlock: checkDeadlock, intrinsicInvariants: intrinsicInvariants,
             invariants: invariants, reachabilityProperties: reachabilityProperties,
             properties: properties, refinements: refinements, initialAndNextRefinements: initialAndNextRefinements,
@@ -116,7 +162,7 @@ package struct TLCConfiguration: Equatable, Sendable {
                 path: "view selection", expected: "a declared view operator", actual: name,
                 nextSafeAction: "Select a view declared by this model.")
         }
-        return Self(behavior: behavior, specificationName: specificationName, assumptionsOnly: assumptionsOnly,
+        return Self(start: start, behavior: behavior, specificationName: specificationName, assumptionsOnly: assumptionsOnly,
             declarations: declarations, checkDeadlock: checkDeadlock, intrinsicInvariants: intrinsicInvariants,
             invariants: invariants, reachabilityProperties: reachabilityProperties,
             properties: properties, refinements: refinements, initialAndNextRefinements: initialAndNextRefinements, symmetry: symmetry,
@@ -130,7 +176,7 @@ package struct TLCConfiguration: Equatable, Sendable {
                 path: "postcondition selection", expected: "a declared postcondition operator", actual: name,
                 nextSafeAction: "Select a postcondition declared by this model.")
         }
-        return Self(behavior: behavior, specificationName: specificationName, assumptionsOnly: assumptionsOnly,
+        return Self(start: start, behavior: behavior, specificationName: specificationName, assumptionsOnly: assumptionsOnly,
             declarations: declarations, checkDeadlock: checkDeadlock, intrinsicInvariants: intrinsicInvariants,
             invariants: invariants, reachabilityProperties: reachabilityProperties,
             properties: properties, refinements: refinements, initialAndNextRefinements: initialAndNextRefinements, symmetry: symmetry,
@@ -169,7 +215,7 @@ package struct TLCConfiguration: Equatable, Sendable {
 
     func includingIntrinsicInvariant(_ name: String?) -> Self {
         guard let name else { return self }
-        return Self(behavior: behavior, specificationName: specificationName, assumptionsOnly: assumptionsOnly,
+        return Self(start: start, behavior: behavior, specificationName: specificationName, assumptionsOnly: assumptionsOnly,
             declarations: declarations, checkDeadlock: checkDeadlock,
             intrinsicInvariants: intrinsicInvariants + [name], invariants: invariants,
             reachabilityProperties: reachabilityProperties, properties: properties,
@@ -181,7 +227,7 @@ package struct TLCConfiguration: Equatable, Sendable {
         if assumptionsOnly {
             return declarations.joined(separator: "\n") + (declarations.isEmpty ? "" : "\n")
         }
-        let header = behavior.directives(specificationName: specificationName)
+        let header = start.directives
             + [checkDeadlock ? "CHECK_DEADLOCK TRUE" : "CHECK_DEADLOCK FALSE"]
         let checks = (intrinsicInvariants + invariants + reachabilityProperties).map { "INVARIANT \($0)" }
             + (properties + refinements).map { "PROPERTY \($0)" }

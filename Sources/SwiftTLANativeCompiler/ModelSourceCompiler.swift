@@ -159,7 +159,8 @@ package enum TLASpecVerifier {
                !program.layout.variables.isEmpty || !program.behavior.actions.isEmpty {
                 throw SourceParseDiagnostic(message: "Register State for a specification with machine behavior.", source: source.closure)
             }
-            return (try MacroCompilation(program: program, surface: surface(of: read, declaration: declaration)), evidence)
+            return (try MacroCompilation(program: program, surface: surface(of: read, declaration: declaration,
+                preferredStart: compilation.preferredStart)), evidence)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)
@@ -168,7 +169,10 @@ package enum TLASpecVerifier {
     }
 
     /// The facts the generated Swift takes from the model's source, all read from the parse.
-    private static func surface(of read: ParsedModel, declaration: some DeclGroupSyntax) -> GeneratedSurface {
+    private static func surface(
+        of read: ParsedModel, declaration: some DeclGroupSyntax,
+        preferredStart: [(field: String, value: CompiledValue)]?
+    ) -> GeneratedSurface {
         let facts = read.parsed, source = read.source, metadata = read.sourceMetadata, parsed = read.specification
         var surface = GeneratedSurface(typeName: read.typeName)
         surface.namespace = declaration.is(EnumDeclSyntax.self)
@@ -216,7 +220,9 @@ package enum TLASpecVerifier {
         surface.branchLocations = facts.branchLocations
         surface.effectsType = source.effects
         surface.authoredHeader = source.header
-        surface.preferredStart = facts.preferredStart
+        surface.preferredStart = facts.preferredStart.flatMap { types in
+            preferredStart.map { values in zip(values, types).map { ($0.field, $0.value, $1.type) } }
+        }
         surface.publicActionArguments = Dictionary(parsed.publicActionDeclarations.compactMap { declaration in
             (declaration.declaration as? ParsedPublicAction).map { ($0.reference.name, $0.arguments) }
         }, uniquingKeysWith: { first, _ in first })
@@ -382,8 +388,11 @@ public struct CompiledModel: Sendable {
 
 extension RenderedSpecification {
     /// Links another generated model's compiled TLA at the final export boundary.
-    @_documentation(visibility: internal)
-    public func addingGeneratedRefinement<Abstract: ConfiguredGeneratedModel>(
+    ///
+    /// The mapped values are TLA+ expressions over the concrete model, written by the caller. A model states its
+    /// refinements in `#spec`, where each mapping is a typed state query that the renderer writes; this entry
+    /// point stays inside the package for tests of the linking step.
+    package func addingGeneratedRefinement<Abstract: ConfiguredGeneratedModel>(
         _ name: String, instance: String, of abstract: Abstract.Type,
         compiler: CompiledModel, linking targets: [CompiledModel] = [],
         configuration abstractConfiguration: Abstract.Configuration,

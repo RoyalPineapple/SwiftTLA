@@ -712,7 +712,7 @@ package struct FormalModuleClosure: Sendable {
     var freeNames = module.variables.reduce(into: Set<String>()) { names, variable in
       switch variable.initialization {
       case .value: break
-      case .expression(let expression), .memberOf(let expression):
+      case .expression(let expression), .memberOf(let expression), .closed(let expression):
         names.formUnion(expression.freeVariableNames)
       }
     }

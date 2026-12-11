@@ -175,7 +175,7 @@ struct ArrayValueTests {
             .first { $0.name.text == "ArrayReadOutsideDomainMachine" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         _ = try #require(try emitter.machineMembers().first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_step0"
         })
         #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK"))
     }
@@ -206,11 +206,11 @@ struct ArrayValueTests {
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let visitors = try emitter.machineMembers().compactMap { member -> FunctionDeclSyntax? in
             guard let function = member.as(FunctionDeclSyntax.self),
-                function.name.text.hasPrefix("_visitUpdates") else { return nil }
+                function.name.text.hasPrefix("_step") else { return nil }
             return function
         }
         #expect(visitors.count == 2)
-        for name in ["_visitUpdates0", "_visitUpdates1"] {
+        for name in ["_step0", "_step1"] {
             _ = try #require(visitors.first { $0.name.text == name })
         }
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
@@ -291,11 +291,11 @@ struct ArrayValueTests {
             .first { $0.name.text == "EmptySequenceReadMachine" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let visitors = try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self) }
-            .filter { $0.name.text.hasPrefix("_visitUpdates") }
+            .filter { $0.name.text.hasPrefix("_step") }
         #expect(visitors.count == 2)
         for visitor in visitors {
             switch visitor.name.text {
-            case "_visitUpdates0", "_visitUpdates1": break
+            case "_step0", "_step1": break
             default:
                 Issue.record("Unexpected generated action visitor: \(visitor.name.text)")
                 return
