@@ -331,14 +331,7 @@ extension NativeSwiftEmitter {
                 || (includingPublicState && !snapshotPublicFields().isEmpty) else { return [] }
         let bodies = try structuralIdentityBodies(fields: fields, cases: cases,
             includingPublicState: includingPublicState)
-        return try nativeDeclarations("""
-        public static func == (lhs: Self, rhs: Self) -> \(nativeBoolType) {
-            \(bodies.equality)
-        }
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            \(bodies.hashing)
-        }
-        """)
+        return IdentityMembers.members(bodies)
     }
 
     private func structuralEquivalence(_ type: CompiledValueType) throws -> String {
@@ -381,42 +374,19 @@ extension NativeSwiftEmitter {
         if let value {
             equality = "return " + equal(value, "lhs", "rhs")
             hashing = hash(value, "value", into: "hasher")
-        } else if cases.isEmpty {
-            let publicFields = includingPublicState ? snapshotPublicFields() : []
-            let stateComparisons = publicFields.isEmpty
-                ? (includingPublicState ? ["lhs.state == rhs.state"] : [])
-                : publicFields.map {
-                    let path = "state." + member($0.name)
-                    return $0.formal ? AuthoredIdentityMembers.formalEquality("lhs." + path, "rhs." + path)
-                        : "lhs.\(path) == rhs.\(path)"
-                }
-            let comparisons = stateComparisons + fields.map {
-                equal($0.type, "lhs." + member($0.name), "rhs." + member($0.name))
-            }
-            equality = (comparisons.map { "guard \($0) else { return false }" } + ["return true"]).joined(separator: "\n")
-            let stateHashes = publicFields.isEmpty ? (includingPublicState ? ["hasher.combine(state)"] : [])
-                : publicFields.map {
-                    let path = "state." + member($0.name)
-                    return $0.formal ? AuthoredIdentityMembers.formalHash(path) : "hasher.combine(\(path))"
-                }
-            hashing = (stateHashes + fields.map { hash($0.type, "self." + member($0.name), into: "hasher") })
-                .joined(separator: "\n")
         } else {
-            func pattern(_ name: String, _ types: [CompiledValueType], _ prefix: String) -> String {
-                "." + name + (types.isEmpty ? "" : "(" + types.indices.map { "let \(prefix)\($0)" }.joined(separator: ", ") + ")")
+            func typed(_ type: CompiledValueType) -> IdentityMembers.Comparison {
+                .init(equal: { equal(type, $0, $1) }, hash: { hash(type, $0, into: "hasher") })
             }
-            equality = "switch (lhs, rhs) {\n" + cases.map { value in
-                let comparisons = value.types.enumerated().map {
-                    equal($0.element, "_lhs\($0.offset)", "_rhs\($0.offset)")
-                }.joined(separator: " && ")
-                return "case (\(pattern(value.name, value.types, "_lhs")), \(pattern(value.name, value.types, "_rhs"))): return \(comparisons.isEmpty ? "true" : comparisons)"
-            }.joined(separator: "\n") + (cases.count > 1 ? "\ndefault: return false" : "") + "\n}"
-            hashing = "switch self {\n" + cases.enumerated().map { offset, value in
-                let payload = value.types.enumerated().map {
-                    hash($0.element, "_value\($0.offset)", into: "hasher")
-                }.joined(separator: "\n")
-                return "case \(pattern(value.name, value.types, "_value")): hasher.combine(\(offset))\n\(payload)"
-            }.joined(separator: "\n") + "\n}"
+            if cases.isEmpty {
+                let publicFields = includingPublicState ? snapshotPublicFields() : []
+                let state: [(path: String, comparison: IdentityMembers.Comparison)] = publicFields.isEmpty
+                    ? (includingPublicState ? [("state", .swift)] : [])
+                    : publicFields.map { ("state." + member($0.name), $0.formal ? .formal : .swift) }
+                (equality, hashing) = IdentityMembers.structBodies(state + fields.map { (member($0.name), typed($0.type)) })
+            } else {
+                (equality, hashing) = IdentityMembers.enumBodies(cases.map { ($0.name, $0.types.map(typed)) })
+            }
         }
         var equalityHelpers: [String] = []
         var hashHelpers: [String] = []
