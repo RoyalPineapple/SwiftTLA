@@ -43,7 +43,7 @@ enum AuthoredStorageModel {
             }
             Do(Action.Label.link, over: Node.all) { from in
                 Guard(state.links[from].cardinality == 0)
-                Assign(state.links[from], to: SetExpr<Node>(Node.b))
+                Assign(state.links[from], to: Set<Node>([.b]))
             }
             Do(Action.Label.mark, over: SetExpr<Tag>(Tag(name: "t"))) { tag in
                 Guard(state.note.count == 0 && tag.name == "t")
