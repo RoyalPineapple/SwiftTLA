@@ -731,8 +731,8 @@ enum DependencyOrder {
                     evaluatingInitializerOrdinal = 0
                     let _value_rank_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`count`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
                                         return lhs < rhs
-                                    }).map { (___binder_SpecParser_68_0_3: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_SpecParser_68_0_3, 0)
+                                    }).map { (___binder_0_2_2_0_0_4_e0_3: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
+                                    (___binder_0_2_2_0_0_4_e0_3, 0)
                                 })))
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.rank == _value_rank_0 else {
@@ -744,8 +744,8 @@ enum DependencyOrder {
                     evaluatingInitializerOrdinal = 1
                     let _value_onPath_1: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`count`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
                                         return lhs < rhs
-                                    }).map { (___binder_SpecParser_150_0_4: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_SpecParser_150_0_4, 0)
+                                    }).map { (___binder_1_2_2_0_0_4_e0_4: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
+                                    (___binder_1_2_2_0_0_4_e0_4, 0)
                                 })))
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.onPath == _value_onPath_1 else {
@@ -2385,7 +2385,7 @@ enum DependencyOrder {
                                         }())) else {
                                     return true
                                 }
-                            return try bounds.allSatisfy { (___binder_SpecParser_9147_0_24: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return try bounds.allSatisfy { (___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_11_0_4_1_0_0_2_2_0_0_2_e0_24: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                     (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                             func _predicate31() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                                 return try _predicate29() && _predicate30()
@@ -2395,7 +2395,7 @@ enum DependencyOrder {
                                                 let _sequenceValue = state.state.rank
                                                 let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                                 let _sequenceValue = configuration.`targets`
-                                                let _sequenceIndex = ___binder_SpecParser_9147_0_24
+                                                let _sequenceIndex = ___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_11_0_4_1_0_0_2_2_0_0_2_e0_24
                                                 return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                                                 }())
                                                 return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
@@ -2406,7 +2406,7 @@ enum DependencyOrder {
                                                 let _sequenceValue = state.state.rank
                                                 let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                                 let _sequenceValue = configuration.`targets`
-                                                let _sequenceIndex = ___binder_SpecParser_9147_0_24
+                                                let _sequenceIndex = ___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_11_0_4_1_0_0_2_2_0_0_2_e0_24
                                                 return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                                                 }())
                                                 return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
@@ -2486,7 +2486,7 @@ enum DependencyOrder {
                                                                 }())) else {
                                                             return true
                                                         }
-                                                return try bounds.allSatisfy { (___binder_SpecParser_9931_0_27: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                                return try bounds.allSatisfy { (___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_12_0_4_1_0_0_2_2_0_0_2_2_0_0_0_2_1_2_e0_27: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                                             (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                                                     func _predicate40() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                                                         return try _predicate38() && _predicate39()
@@ -2496,7 +2496,7 @@ enum DependencyOrder {
                                                                         let _sequenceValue = state.state.rank
                                                                         let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                                                         let _sequenceValue = configuration.`targets`
-                                                                        let _sequenceIndex = ___binder_SpecParser_9931_0_27
+                                                                        let _sequenceIndex = ___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_12_0_4_1_0_0_2_2_0_0_2_2_0_0_0_2_1_2_e0_27
                                                                         return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                                                                         }())
                                                                         return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
@@ -2507,7 +2507,7 @@ enum DependencyOrder {
                                                                         let _sequenceValue = state.state.rank
                                                                         let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                                                         let _sequenceValue = configuration.`targets`
-                                                                        let _sequenceIndex = ___binder_SpecParser_9931_0_27
+                                                                        let _sequenceIndex = ___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_12_0_4_1_0_0_2_2_0_0_2_2_0_0_0_2_1_2_e0_27
                                                                         return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                                                                         }())
                                                                         return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
@@ -2610,12 +2610,12 @@ enum DependencyOrder {
                                                         }())) else {
                                                     return true
                                                 }
-                                        return try bounds.allSatisfy { (___binder_SpecParser_11233_0_30: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                        return try bounds.allSatisfy { (___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_14_0_4_1_0_0_0_4_1_0_0_0_4_2_2_0_0_0_4_1_2_e0_30: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                                     ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                                         let _sequenceValue = state.state.rank
                                                         let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                                         let _sequenceValue = configuration.`targets`
-                                                        let _sequenceIndex = ___binder_SpecParser_11233_0_30
+                                                        let _sequenceIndex = ___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_14_0_4_1_0_0_0_4_1_0_0_0_4_2_2_0_0_0_4_1_2_e0_30
                                                         return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                                                     }())
                                                         return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
@@ -2706,7 +2706,7 @@ enum DependencyOrder {
                                             }())) else {
                                         return false
                                     }
-                                return try bounds.contains { (___binder_SpecParser_11840_0_33: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                return try bounds.contains { (___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_14_0_4_1_0_0_0_4_1_0_0_0_8_2_2_0_0_2_e0_33: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                         (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                                 func _predicate59() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                                     return try _predicate57() && _predicate58()
@@ -2714,7 +2714,7 @@ enum DependencyOrder {
                                                 func _predicate57() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                                     return ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                                     let _sequenceValue = configuration.`targets`
-                                                    let _sequenceIndex = ___binder_SpecParser_11840_0_33
+                                                    let _sequenceIndex = ___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_14_0_4_1_0_0_0_4_1_0_0_0_8_2_2_0_0_2_e0_33
                                                     return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                                             }()) == (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                                     let _sequenceValue = state.state.path
@@ -2743,7 +2743,7 @@ enum DependencyOrder {
                                                                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                                                     return _arithmetic2
                                                                     }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = ___binder_SpecParser_11840_0_33
+                                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = ___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_14_0_4_1_0_0_0_4_1_0_0_0_8_2_2_0_0_2_e0_33
                                                                         let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
                                                                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
                                                     return _arithmetic2
@@ -2882,10 +2882,10 @@ enum DependencyOrder {
                                             }())) else {
                                         return false
                                     }
-                                return try bounds.contains { (___binder_SpecParser_13280_0_37: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                return try bounds.contains { (___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_15_0_4_1_0_0_0_4_1_0_0_0_14_2_2_0_0_2_e0_37: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                         ((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                             let _sequenceValue = configuration.`targets`
-                                            let _sequenceIndex = ___binder_SpecParser_13280_0_37
+                                            let _sequenceIndex = ___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_15_0_4_1_0_0_0_4_1_0_0_0_14_2_2_0_0_2_e0_37
                                             return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                                 }()) == (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                             let _sequenceValue = state.state.cycle
