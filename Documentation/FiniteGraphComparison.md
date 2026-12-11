@@ -169,6 +169,13 @@ cache for original TLC executions. Changing the Swift port can reuse them.
 Changing a reference module, configuration, tool pin, or TLC invocation requires
 a new capture. Cached captures retain their original process records and logs.
 
+To time the search itself, run `tlc-validate native check --case <id-or-all>
+--maximum-states <n>`. It runs the same exhaustive search and the same selected
+checks as `native run`, through the scenario's `runValidation`, but writes no
+evidence. For each case it prints the verdicts, the state and edge counts, the
+search's wall time, and the preparation time separately. It rejects decisive
+and simulation scenarios; use `native run` for those.
+
 ## Hosted admission
 
 Run the complete corpus on demand for a chosen commit. In GitHub Actions, select
