@@ -267,6 +267,7 @@ extension TLASpec {
     lowered.initialInvariantSelections = initialInvariantSelections
     lowered.algorithmPhase = .lowered
     lowered.orderedIntActionNames = orderedIntActionNames
+    lowered.preferredStart = preferredStart
     return lowered
   }
 
