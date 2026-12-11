@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 import SwiftTLANativeCompiler
 import Foundation
 @testable import SwiftTLA
@@ -236,4 +237,27 @@ func syntaxSpecification<Model>(_ model: Model.Type, in path: String, relativeTo
 /// machine was compiled from, not the runtime value of `Model.spec`.
 func syntaxSource<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> TLASpec {
     try compiledFixture(model, in: path, relativeTo: testFile).parsedSpecification
+}
+
+extension CompiledSpecification {
+    /// The product export of a specification built at run time: the resolved program renders it,
+    /// as `CompiledModel.render(validation:linking:)` does for a model read from source.
+    ///
+    /// `CompiledModel` reads the model's Swift types from its source. A specification built at
+    /// run time has none, so a test names the finite domains its state and processes use.
+    func productExport(registering domains: [any FiniteTLAValueDomain.Type] = []) throws -> RenderedSpecification {
+        try productExport(sourceEnums: domains.map { registeredDomain($0) })
+    }
+
+    /// The same export for a specification parsed from source text with these enum declarations.
+    func productExport(sourceEnums: [SourceEnum]) throws -> RenderedSpecification {
+        let metadata = SourceTypeMetadata(enums: sourceEnums)
+        return try CompiledProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: self)).render(validation: nil)
+    }
+}
+
+private func registeredDomain<Domain: FiniteTLAValueDomain>(_ domain: Domain.Type) -> SourceEnum {
+    SourceEnum(typeName: String(describing: domain),
+        cases: domain.finiteValues.map { (name: String(describing: $0), value: $0.tlaValue) },
+        isFiniteDomain: true)
 }

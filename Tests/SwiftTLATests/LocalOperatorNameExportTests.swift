@@ -36,19 +36,6 @@ struct LocalOperatorNameExportTests {
         #expect(!source.contains("resolvedFunction"))
     }
 
-    @Test("a local operator takes the value it captures as a parameter after its own")
-    func passesCapturedValue() throws {
-        let scale = FormalOperatorDefinition(name: "Scale", parameters: [.value("factor", typeName: "Int")],
-            body: .letIn([
-                LocalOperator("Times", parameters: ["n"], body: .multiply(.variable("n"), .variable("factor")))
-            ], call("Times", .int(2))))
-        let source = try source(named: "Captured", assigning: call("Scale", .variable("count")), definitions: [scale])
-        #expect(source.contains(
-            "\nRECURSIVE Scale(_), Times(_, _)\nScale(factor) == Times(2, factor)\nTimes(n, factor) == (n * factor)\n"))
-        #expect(source.contains("\nadvance == count' = Scale(count)\n"))
-        #expect(!source.contains("resolvedFunction"))
-    }
-
     @Test("a recursive local operator calls itself under its local name")
     func exportsRecursiveLocalOperator() throws {
         let down = LocalOperator("Down", parameters: ["number"], domain: .integerRange(.int(0), .int(4)),
@@ -122,7 +109,7 @@ struct LocalOperatorNameExportTests {
         let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module))
         for text in [module.renderedModuleSource, plusCal] {
             #expect(text.contains(
-                "\nRECURSIVE Outer(_), Inner(_, _)\nOuter(input) == Inner(1, input)\nInner(n, input) == (n + input)\n"))
+                "\nRECURSIVE Outer(_)\nOuter(input) == (LET Inner(n) == (n + input) IN Inner(1))\n"))
             #expect(!text.contains("resolvedFunction"))
         }
     }

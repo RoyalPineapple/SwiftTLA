@@ -211,7 +211,8 @@ struct CompilerPipelineCanonicalizationTests {
             Var("value", SecondGeneratedSurfaceValue.value)
         }.compile()
 
-        #expect(try first.render().tlaBundle.tla == second.render().tlaBundle.tla)
+        #expect(try first.productExport(registering: [FirstGeneratedSurfaceValue.self]).tlaBundle.tla
+            == second.productExport(registering: [SecondGeneratedSurfaceValue.self]).tlaBundle.tla)
         #expect(first.layout.variables.filter { $0.declaration.origin == .source }.map(\.generatedSwiftType) == ["FirstGeneratedSurfaceValue"])
         #expect((first.identity == second.identity) == false)
 
@@ -230,7 +231,8 @@ struct CompilerPipelineCanonicalizationTests {
             ) { StateExpr.value(.bool(true)) }
         }.compile()
 
-        #expect(try firstAction.render().tlaBundle.tla == secondAction.render().tlaBundle.tla)
+        #expect(try firstAction.productExport(registering: [FirstGeneratedSurfaceValue.self]).tlaBundle.tla
+            == secondAction.productExport(registering: [SecondGeneratedSurfaceValue.self]).tlaBundle.tla)
         #expect((firstAction.identity == secondAction.identity) == false)
 
         let firstBinding = ActionParameter("choice", values: FirstGeneratedSurfaceValue.finiteValues).actionBinding
@@ -253,8 +255,8 @@ struct CompilerPipelineCanonicalizationTests {
         let first = try sourceModel().compile()
         _ = sourceModel()
         let second = try sourceModel().compile()
-        let firstModule = try first.render().tlaBundle.root.tla
-        let secondModule = try second.render().tlaBundle.root.tla
+        let firstModule = try first.productExport().tlaBundle.root.tla
+        let secondModule = try second.productExport().tlaBundle.root.tla
 
         #expect(first.identity == second.identity)
         #expect(firstModule == secondModule)
@@ -279,7 +281,7 @@ struct CompilerPipelineCanonicalizationTests {
             Issue.record("Expected nested compiled quantifiers")
             return
         }
-        let module = try compilation.render().tlaBundle.root.tla
+        let module = try compilation.productExport().tlaBundle.root.tla
 
         #expect(Set([first, second]).count == 2)
         #expect(module.contains("\\A value \\in"))
@@ -319,7 +321,7 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }
 
-        let module = try spec.compile().render().tlaBundle.root.tla
+        let module = try spec.compile().productExport().tlaBundle.root.tla
 
         #expect(spec.temporalProperties.map(\.name) == ["value"])
         #expect(module.contains("\\A value_1 \\in"))
@@ -334,7 +336,7 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }
 
-        let module = try spec.compile().render().tlaBundle.root.tla
+        let module = try spec.compile().productExport().tlaBundle.root.tla
 
         #expect(module.contains("stay(_process_1) =="))
     }
@@ -909,10 +911,12 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("scoped Algorithm declarations reach generated execution through one identity")
     func scopedAlgorithmMatchesGeneratedExecution() throws {
-        let compilation = try syntaxSpecification(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
-        let repeated = try syntaxSpecification(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
-        let rendered = try compilation.render().tlaBundle.tla
-        let repeatedRendered = try repeated.render().tlaBundle.tla
+        let model = try compiledFixture(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
+        let repeatedModel = try compiledFixture(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
+        let compilation = model.specification
+        let repeated = repeatedModel.specification
+        let rendered = try model.render().tlaBundle.tla
+        let repeatedRendered = try repeatedModel.render().tlaBundle.tla
         var machine = try CompilerPipelineAlgorithmModel.Machine.makeMachine()
         let transitionBefore = machine.state
         try machine.send(.increment)
@@ -995,7 +999,7 @@ struct CompilerPipelineCanonicalizationTests {
         let compilation = try spec.compile()
 
         #expect(alphaKey(sum) == expectedKey)
-        #expect(try compilation.render().tlaBundle.tla.contains("PositiveSum == (\(expectedSum) > 0)"))
+        #expect(try compilation.productExport().tlaBundle.tla.contains("PositiveSum == (\(expectedSum) > 0)"))
     }
 
     @Test("state identity traverses structured expressions and preserves lexical scope")
@@ -1205,10 +1209,12 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("macro-generated consumers and rendering retain the compiled identity")
     func macroGeneratedConsumersUseCompiledPayload() throws {
-        let compilation = try syntaxSpecification(CompilerPipelineGeneratedModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
-        let repeated = try syntaxSpecification(CompilerPipelineGeneratedModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
-        let rendered = try compilation.render().tlaBundle.tla
-        let repeatedRendered = try repeated.render().tlaBundle.tla
+        let model = try compiledFixture(CompilerPipelineGeneratedModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
+        let repeatedModel = try compiledFixture(CompilerPipelineGeneratedModel.self, in: "CompilerPipelineCanonicalizationTests.swift")
+        let compilation = model.specification
+        let repeated = repeatedModel.specification
+        let rendered = try model.render().tlaBundle.tla
+        let repeatedRendered = try repeatedModel.render().tlaBundle.tla
 
         #expect(repeated.identity == compilation.identity)
         #expect(rendered == repeatedRendered)
@@ -2136,7 +2142,7 @@ struct CompilerPipelineCanonicalizationTests {
             "procedure_work_enter",
             "procedure_work_enter__2"
         ])
-        let source = try compilation.render().tlaBundle.tla
+        let source = try compilation.productExport().tlaBundle.tla
         #expect(source.contains("procedure_work_enter =="))
         #expect(source.contains("procedure_work_enter__2 =="))
     }

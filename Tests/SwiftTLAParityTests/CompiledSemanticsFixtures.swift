@@ -23,7 +23,7 @@ func renderedActionExpression(_ expression: ActionExpr) throws -> String {
     variables: [NamedVar(name: "x", initial: .int(0))],
     actions: [NamedAction(name: "Rendered", body: expression)],
     invariants: []
-  ).compile().render().tlaBundle.tla
+  ).compile().productExport().tlaBundle.tla
 }
 
 enum PartialFunctionKey: Int, CaseIterable, FiniteTLAValueDomain {
