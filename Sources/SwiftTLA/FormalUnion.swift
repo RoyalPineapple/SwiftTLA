@@ -8,6 +8,7 @@ public enum OneOf<First: TLAValueType, Second: TLAValueType>: TLAValueType, Send
     case second(Second)
 
     public static var formalValueShape: FormalValueShape { .union(First.formalValueShape, Second.formalValueShape) }
+    @inlinable public static var _formalKind: _FormalKind { First._formalKind.union(Second._formalKind) }
 
     public static var defaultValue: Self { .first(First.defaultValue) }
 
@@ -70,8 +71,10 @@ extension OneOf {
         case (.first(let left), .first(let right)): return First._formallyEqual(left, right)
         case (.second(let left), .second(let right)): return Second._formallyEqual(left, right)
         default:
-            // A model's alternatives never share a formal value, so this is false there. Elsewhere
-            // only values whose canonical inputs hash alike can be equal, and their formal values decide.
+            // Alternatives whose kinds are disjoint never share a formal value. A model's alternatives
+            // are disjoint, and their kinds usually say so. Otherwise only values whose canonical
+            // inputs hash alike can be equal, and their formal values decide.
+            guard First._formalKind.mayShareValue(with: Second._formalKind) else { return false }
             var left = Hasher()
             var right = Hasher()
             _formalHash(lhs, into: &left)

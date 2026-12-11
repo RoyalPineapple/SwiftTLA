@@ -797,9 +797,7 @@ enum EffectDelivery {
             do {
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanOr({ try _predicate0()
-                            }, { try _predicate1()
-                            })
+                        return try _predicate0() || _predicate1()
                     }
                     func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -812,17 +810,13 @@ enum EffectDelivery {
                             }())
                     }
                     func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate3()
-                            }, { try _predicate4()
-                            })
+                        return try _predicate3() && _predicate4()
                     }
                     func _predicate3() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return ((state.state.outerIssued.count) < configuration.`maximumNesting`)
                     }
                     func _predicate4() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanOr({ try _predicate5()
-                            }, { try _predicate6()
-                            })
+                        return try _predicate5() || _predicate6()
                     }
                     func _predicate5() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -835,9 +829,7 @@ enum EffectDelivery {
                             }())
                     }
                     func _predicate6() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate7()
-                            }, { try _predicate8()
-                            })
+                        return try _predicate7() && _predicate8()
                     }
                     func _predicate7() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -902,9 +894,7 @@ enum EffectDelivery {
             var updates = _Updates()
             guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanOr({ try _predicate0()
-                            }, { try _predicate1()
-                            })
+                        return try _predicate0() || _predicate1()
                     }
                     func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -917,17 +907,13 @@ enum EffectDelivery {
                             }())
                     }
                     func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate3()
-                            }, { try _predicate4()
-                            })
+                        return try _predicate3() && _predicate4()
                     }
                     func _predicate3() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return ((state.state.outerIssued.count) < configuration.`maximumNesting`)
                     }
                     func _predicate4() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanOr({ try _predicate5()
-                            }, { try _predicate6()
-                            })
+                        return try _predicate5() || _predicate6()
                     }
                     func _predicate5() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -940,9 +926,7 @@ enum EffectDelivery {
                             }())
                     }
                     func _predicate6() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate7()
-                            }, { try _predicate8()
-                            })
+                        return try _predicate7() && _predicate8()
                     }
                     func _predicate7() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -1010,9 +994,7 @@ enum EffectDelivery {
             do {
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     func _predicate11() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate9()
-                            }, { try _predicate10()
-                            })
+                        return try _predicate9() && _predicate10()
                     }
                     func _predicate9() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -1050,9 +1032,7 @@ enum EffectDelivery {
             var updates = _Updates()
             guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     func _predicate11() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate9()
-                            }, { try _predicate10()
-                            })
+                        return try _predicate9() && _predicate10()
                     }
                     func _predicate9() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -1311,9 +1291,7 @@ enum EffectDelivery {
             do {
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     func _predicate14() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate12()
-                            }, { try _predicate13()
-                            })
+                        return try _predicate12() && _predicate13()
                     }
                     func _predicate12() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -1351,9 +1329,7 @@ enum EffectDelivery {
             var updates = _Updates()
             guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     func _predicate14() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate12()
-                            }, { try _predicate13()
-                            })
+                        return try _predicate12() && _predicate13()
                     }
                     func _predicate12() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -1394,9 +1370,7 @@ enum EffectDelivery {
             do {
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     func _predicate17() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate15()
-                            }, { try _predicate16()
-                            })
+                        return try _predicate15() && _predicate16()
                     }
                     func _predicate15() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -1491,9 +1465,7 @@ enum EffectDelivery {
             var updates = _Updates()
             guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     func _predicate17() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanAnd({ try _predicate15()
-                            }, { try _predicate16()
-                            })
+                        return try _predicate15() && _predicate16()
                     }
                     func _predicate15() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -2069,18 +2041,10 @@ enum EffectDelivery {
         }
         private static func _invariant0(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             func _predicate20() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                        try _predicate18()
-                    }, {
-                        try _predicate19()
-                    })
+                return try _predicate18() && _predicate19()
             }
             func _predicate18() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                        try _predicate21()
-                    }, {
-                        try _predicate22()
-                    })
+                return try _predicate21() && _predicate22()
             }
             func _predicate21() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (state.state.issued <= configuration.`maximumRequests`)
@@ -2098,11 +2062,7 @@ enum EffectDelivery {
         }
         private static func _invariant2(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             func _predicate25() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanOr({
-                        try _predicate23()
-                    }, {
-                        try _predicate24()
-                    })
+                return try _predicate23() || _predicate24()
             }
             func _predicate23() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -2121,18 +2081,10 @@ enum EffectDelivery {
         }
         private static func _invariant3(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             func _predicate28() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanOr({
-                        try _predicate26()
-                    }, {
-                        try _predicate27()
-                    })
+                return try _predicate26() || _predicate27()
             }
             func _predicate26() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                        try _predicate29()
-                    }, {
-                        try _predicate30()
-                    })
+                return try _predicate29() && _predicate30()
             }
             func _predicate29() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -2155,18 +2107,10 @@ enum EffectDelivery {
                     }())
             }
             func _predicate27() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                        try _predicate31()
-                    }, {
-                        try _predicate32()
-                    })
+                return try _predicate31() && _predicate32()
             }
             func _predicate31() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                        try _predicate33()
-                    }, {
-                        try _predicate34()
-                    })
+                return try _predicate33() && _predicate34()
             }
             func _predicate33() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (state.state.issued == 0)
@@ -2181,11 +2125,7 @@ enum EffectDelivery {
         }
         private static func _invariant4(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             func _predicate37() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanOr({
-                        try _predicate35()
-                    }, {
-                        try _predicate36()
-                    })
+                return try _predicate35() || _predicate36()
             }
             func _predicate35() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -2204,11 +2144,7 @@ enum EffectDelivery {
         }
         private static func _invariant5(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             func _predicate40() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanOr({
-                        try _predicate38()
-                    }, {
-                        try _predicate39()
-                    })
+                return try _predicate38() || _predicate39()
             }
             func _predicate38() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -2227,11 +2163,7 @@ enum EffectDelivery {
         }
         private static func _invariant6(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             func _predicate43() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanOr({
-                        try _predicate41()
-                    }, {
-                        try _predicate42()
-                    })
+                return try _predicate41() || _predicate42()
             }
             func _predicate41() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -2244,11 +2176,7 @@ enum EffectDelivery {
                     }())
             }
             func _predicate42() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                        try _predicate44()
-                    }, {
-                        try _predicate45()
-                    })
+                return try _predicate44() && _predicate45()
             }
             func _predicate44() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (state.state.lastIssued == 0)
@@ -2260,11 +2188,7 @@ enum EffectDelivery {
         }
         private static func _invariant7(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             func _predicate48() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanOr({
-                        try _predicate46()
-                    }, {
-                        try _predicate47()
-                    })
+                return try _predicate46() || _predicate47()
             }
             func _predicate46() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -2277,11 +2201,7 @@ enum EffectDelivery {
                     }())
             }
             func _predicate47() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                        try _predicate49()
-                    }, {
-                        try _predicate50()
-                    })
+                return try _predicate49() && _predicate50()
             }
             func _predicate49() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 return (state.state.lastIssued == 0)
@@ -2342,11 +2262,7 @@ enum EffectDelivery {
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     func _predicate53() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try SwiftTLA._NativeMachineOperations.booleanAnd({
-                                try _predicate51()
-                            }, {
-                                try _predicate52()
-                            })
+                        return try _predicate51() && _predicate52()
                     }
                     func _predicate51() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (configuration.`maximumRequests` > 0)

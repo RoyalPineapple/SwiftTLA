@@ -34,6 +34,7 @@ package func nativeRecordValueMembers(fields: [String], access: String) -> Strin
     }
     \(access)static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType { _formallyEqual(lhs, rhs) }
     \(access)static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) { _formalHash(value, into: &hasher) }
+    \(access)static var _formalKind: SwiftTLA._FormalKind { .record(namesWord: \(namesWord)) }
     \(access)static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
         \(fieldNames)
         return nil

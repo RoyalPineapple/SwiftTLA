@@ -1,6 +1,7 @@
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
+import SwiftTLANativeCompiler
 
 private enum UnionMember: String, FiniteTLAValueDomain {
     case first
@@ -76,7 +77,7 @@ private enum RecordUnionFieldModel {
         var message: OneOf<Token, Payload>
         var queue: [Pair<Int, OneOf<Token, Int>>] = []
     }
-    enum Action: String, CaseIterable, Sendable { case consume, inspect, hasTokenFields, hasPayloadFields }
+    enum Action: String, CaseIterable, Sendable { case consume, inspect, hasTokenFields, hasPayloadFields, hasSharedField, hasAbsentField }
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "RecordUnionField") { (initialScope: SpecificationScope) in
@@ -93,6 +94,12 @@ private enum RecordUnionFieldModel {
                 state.queue.append(Pair<Int, OneOf<Token, Int>>.literal(1, OneOf<Token, Int>.first(token)))
                 Assign(state.message, to: OneOf<Token, Payload>.second(
                     Payload.expression(type: "pl", src: OneOf<Token, Int>.first(Token.expression(type: "original", q: 2)))))
+            }
+            Do(Action.hasSharedField) {
+                Guard(state.message.recordFields.contains("type"))
+            }
+            Do(Action.hasAbsentField) {
+                Guard(state.message.recordFields.contains("absent"))
             }
             Do(Action.inspect) {
                 Guard(state.message.recordFields.contains("src"))
@@ -159,5 +166,27 @@ struct FormalUnionTests {
         #expect(machine.state.message == .second(.init(type: "pl", src: .first(.init(type: "original", q: 2)))))
         #expect(try machine.isEnabled(.inspect))
         #expect(try !machine.isEnabled(.consume))
+    }
+
+    @Test("a field-name test on a record union is true exactly for the alternatives that declare the field")
+    func recordUnionFieldMembership() throws {
+        var machine = try RecordUnionFieldModel.Machine.makeMachine()
+        for _ in 0..<2 {
+            #expect(try machine.isEnabled(.hasSharedField))
+            #expect(try !machine.isEnabled(.hasAbsentField))
+            if case .first = machine.state.message { try machine.send(.consume) }
+        }
+        #expect(machine.state.message == .second(.init(type: "pl", src: .first(.init(type: "original", q: 2)))))
+    }
+
+    @Test("a field-name test on a record union switches on the alternative and builds no set of names")
+    func recordUnionFieldMembershipSource() throws {
+        let compiled = try compiledFixture(RecordUnionFieldModel.self, in: "FormalUnionTests.swift")
+        let members = try compiled.nativeMembers().map(\.description).joined(separator: "\n")
+        #expect(!members.contains("_nativeRecordKeys"))
+        // "q" belongs to the first alternative, "src" to the second, "type" to both and "absent" to neither.
+        let pattern = #/switch state\.state\.message \{ case \.first\(_\): return (true|false)\s*case \.second\(_\): return (true|false)/#
+        let answers = members.matches(of: pattern).map { [String($0.output.1), String($0.output.2)] }
+        #expect(Set(answers) == Set([["true", "false"], ["false", "true"], ["true", "true"], ["false", "false"]]))
     }
 }

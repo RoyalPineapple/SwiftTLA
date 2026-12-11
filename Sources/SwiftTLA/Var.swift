@@ -7,6 +7,8 @@ public protocol TLAValueType: TLAValueConvertible, TypedExpression, Sendable whe
   static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool
   /// Feeds the canonical input of the value's formal value (see `_FormalHash`).
   static func _formalHash(_ value: Self, into hasher: inout Hasher)
+  /// The formal values this type can have (see `_FormalKind`).
+  static var _formalKind: _FormalKind { get }
 }
 
 /// A formal value whose alternatives are records.
@@ -60,6 +62,7 @@ extension Bool: TLAValueType {
   }
 }
 extension String: TLAValueType {
+  @inlinable public static var _formalKind: _FormalKind { .string }
   public static var formalValueShape: FormalValueShape { .string }
   public static var defaultValue: String { "" }
   public init?(formalValue: TLAValue) {

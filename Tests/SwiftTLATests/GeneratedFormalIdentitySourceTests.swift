@@ -2,6 +2,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
 import Testing
+@testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
 
 /// Generated identities compare and hash each field through its type's typed formal identity
@@ -30,6 +31,7 @@ struct GeneratedFormalIdentitySourceTests {
             }
             package static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType { _formallyEqual(lhs, rhs) }
             package static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) { _formalHash(value, into: &hasher) }
+            package static var _formalKind: SwiftTLA._FormalKind { .record(namesWord: 0xd11cd6c797eb4ac2) }
             package
             """))
         #expect(!identity.contains("tlaValue"))
@@ -42,6 +44,25 @@ struct GeneratedFormalIdentitySourceTests {
         #expect(identity.contains("-> SwiftTLA.TLAValue.BooleanLiteralType {\n    true\n}"))
         #expect(identity.contains("SwiftTLA._FormalHash.record(namesWord: 0x7bd3144f29c0cc9e, into: &hasher)\n}"))
         #expect(!identity.contains("tlaValue"))
+    }
+
+    @Test("a finite enum states the kind its declared encoding gives every case, and nothing otherwise")
+    func finiteEnumKind() throws {
+        func kind(_ source: String) throws -> String? {
+            let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
+            return finiteEnumFormalKind(declaration)
+        }
+        #expect(try kind("enum A: String, CaseIterable, FiniteTLAValueDomain { case a, b\nvar tlaValue: TLAValue { .constant(rawValue) } }") == ".constant")
+        #expect(try kind("enum A: String, CaseIterable, FiniteTLAValueDomain { case a = \"x\"\nvar tlaValue: TLAValue { .string(rawValue) } }") == ".string")
+        #expect(try kind("enum A: Int, CaseIterable, FiniteTLAValueDomain { case a, b\nvar tlaValue: TLAValue { .int(rawValue) } }") == ".integer")
+        // Cases encoded to two different cases of `TLAValue`.
+        #expect(try kind("""
+            enum A: String, CaseIterable, FiniteTLAValueDomain { case a, b
+            var tlaValue: TLAValue { switch self { case .a: .string(rawValue)\ncase .b: .constant(rawValue) } } }
+            """) == nil)
+        // An encoding the compiler does not read, and no encoding in the body.
+        #expect(try kind("enum A: Int, CaseIterable, FiniteTLAValueDomain { case a\nvar tlaValue: TLAValue { .string(\"a\") } }") == nil)
+        #expect(try kind("enum A: String, CaseIterable, FiniteTLAValueDomain { case a, b }") == nil)
     }
 
     @Test("authored state compares fields holding source types formally and other fields with Swift equality")
