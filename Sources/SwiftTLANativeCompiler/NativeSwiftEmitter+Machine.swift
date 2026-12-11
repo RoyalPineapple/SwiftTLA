@@ -847,8 +847,7 @@ extension NativeSwiftEmitter {
                        case .set(.dictionary) = expression.computation.resultType {
                         let from = try self.expression(operands.domain.children[0], state: "")
                         let to = try self.expression(operands.domain.children[1], state: "")
-                        let forming = containsSourceNominal(expression.computation.resultType)
-                            ? ", forming: \(try swiftType(expression.computation.resultType)).self" : ""
+                        let forming = ", forming: \(try swiftType(expression.computation.resultType)).self"
                         sample = "try SwiftTLA._NativeMachineOperations.randomFunctionSubset(upTo: \(name)_sampleLimit, from: \(from), to: \(to)\(forming))"
                         exhaustive = "try SwiftTLA._NativeMachineOperations.randomFunctionInitialSupport(upTo: \(name)_sampleLimit, from: \(from), to: \(to)\(forming))"
                     } else {

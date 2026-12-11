@@ -1862,16 +1862,16 @@ struct NativeSwiftEmitter {
         case .sequenceFromFunction:
             return "(try SwiftTLA._NativeMachineOperations.sequenceElements(\(try emit(0))))"
         case .powerSet:
-            let forming = containsSourceNominal(node.resultType) ? ", forming: \(try swiftType(node.resultType)).self" : ""
+            let forming = ", forming: \(try swiftType(node.resultType)).self"
             return "(try SwiftTLA._NativeMachineOperations.powerSet(\(try emit(0))\(forming)))"
         case .sequenceSet:
-            let forming = containsSourceNominal(node.resultType) ? ", forming: \(try swiftType(node.resultType)).self" : ""
+            let forming = ", forming: \(try swiftType(node.resultType)).self"
             return "(try SwiftTLA._NativeMachineOperations.sequenceSet(\(try emit(0))\(forming)))"
         case .unionAll:
             guard case .set = node.resultType else { throw unsupported("UNION result") }
             return "(\(try emit(0)).reduce(into: \(try swiftType(node.resultType))()) { $0.formUnion($1) })"
         case .functionSet:
-            let forming = containsSourceNominal(node.resultType) ? ", forming: \(try swiftType(node.resultType)).self" : ""
+            let forming = ", forming: \(try swiftType(node.resultType)).self"
             return "(try SwiftTLA._NativeMachineOperations.functionSet(\(try emit(0)), \(try emit(1))\(forming)))"
         case .randomSubset:
             if case .functionSet = node.children[1].operation,
@@ -1879,7 +1879,7 @@ struct NativeSwiftEmitter {
                 let functionSet = node.children[1]
                 let domain = try self.expression(functionSet.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
                 let range = try self.expression(functionSet.children[1], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-                let forming = containsSourceNominal(node.resultType) ? ", forming: \(try swiftType(node.resultType)).self" : ""
+                let forming = ", forming: \(try swiftType(node.resultType)).self"
                 return "(try SwiftTLA._NativeMachineOperations.randomFunctionSubset(upTo: \(try emit(0)), from: \(domain), to: \(range)\(forming)))"
             }
             return "(try SwiftTLA._NativeMachineOperations.randomSubset(upTo: \(try emit(0)), from: \(try emit(1))))"
