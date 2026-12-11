@@ -513,12 +513,17 @@
         {
           "file": "Tests/SwiftTLATests/AlternativeTraversalTests.swift",
           "suite": "AlternativeTraversalTests",
-          "test": "mixedOutcomes"
+          "test": "operationalErrorsAreNotModelFailures"
         },
         {
           "file": "Tests/SwiftTLATests/AlternativeTraversalTests.swift",
           "suite": "AlternativeTraversalTests",
-          "test": "callbackFailure"
+          "test": "executionLimitWithholdsUnfinishedAlternative"
+        },
+        {
+          "file": "Tests/SwiftTLATests/AlternativeTraversalTests.swift",
+          "suite": "AlternativeTraversalTests",
+          "test": "consumerErrorIsNotAModelFailure"
         },
         {
           "file": "Tests/SwiftTLATests/InitialBranchFailureTests.swift",
