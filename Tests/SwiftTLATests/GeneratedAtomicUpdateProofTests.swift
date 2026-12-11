@@ -548,7 +548,8 @@ struct GeneratedAtomicUpdateProofTests {
             "Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift")
         let model = try CompiledModel(contentsOf: owner, declarationNamed: "GeneratedScalarConditionalProofModel")
         let native = try model.nativeMembers().map { $0.formatted().description }.joined(separator: "\n")
-        #expect(native.contains("updates._value_selected_"))
+        // Both arms stage `selected`; the step body writes it once, after the condition.
+        #expect(native.contains(try Regex(#"_value_selected_\d+ = _next\b"#)))
 
         let machines = try GeneratedScalarConditionalProofModel.Machine.initialMachines()
         #expect(machines.count == 2)

@@ -367,7 +367,7 @@ private enum MissingFunctionKey {
         }.first { $0.name.text == "MissingFunctionKey" })
         var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         _ = try #require(try emitter.machineMembers().first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_step0"
         })
     }
 

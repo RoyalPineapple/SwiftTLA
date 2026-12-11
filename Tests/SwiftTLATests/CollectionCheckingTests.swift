@@ -92,7 +92,7 @@ struct CollectionCheckingTests {
         var emitter = NativeSwiftEmitter(model: model)
         let members = try emitter.machineMembers()
         let action = try #require(program.behavior.actions.first)
-        #expect(members.contains { $0.as(FunctionDeclSyntax.self)?.name.text == "_commit\(action.id.ordinal)" })
+        #expect(members.contains { $0.as(FunctionDeclSyntax.self)?.name.text == "_step\(action.id.ordinal)" })
         #expect(members.contains { $0.as(FunctionDeclSyntax.self)?.name.text == "send" })
         _ = try compiledFixture(ArrayStepMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
     }

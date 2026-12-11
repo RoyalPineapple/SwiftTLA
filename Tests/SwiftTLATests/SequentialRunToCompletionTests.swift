@@ -11,6 +11,11 @@ private func emitter<Model>(_ model: Model.Type, in file: String = fixtures) thr
     return NativeSwiftEmitter(model: try MacroCompilation(typeName: String(describing: model), program: program))
 }
 
+/// The names of the functions the machine of `emitter`'s model declares.
+private func functionNames(_ emitter: inout NativeSwiftEmitter) throws -> Set<String> {
+    Set(try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self)?.name.text })
+}
+
 private func path(_ name: String, in report: MachineExecutionReport) -> MachineExecutionReport.StepPath? {
     report.actions.first { $0.name == name }?.path
 }
@@ -170,22 +175,23 @@ struct SequentialRunToCompletionTests {
         // Two processes each have a control location, so there is no single next step.
         var processes = try emitter(GeneratedAlgorithmCounter.self, in: "GeneratedStateMachineFixtures.swift")
         #expect(processes.executionReport().runToCompletion == .unavailable(.controlLocationPerProcess)) // UNCONFIRMED
-        #expect(try processes.runToCompletionDeclarations().isEmpty)
+        #expect(try !functionNames(&processes).contains("runToCompletion"))
         // An endless loop of one step has no control location.
         let endless = try emitter(GuardedEndlessLoop.self, in: "SequentialLoopControlFixtures.swift")
         #expect(endless.executionReport().runToCompletion == .unavailable(.noControlLocation)) // UNCONFIRMED
         var plain = try emitter(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift")
         #expect(plain.executionReport().runToCompletion == .unavailable(.noControlLocation))
-        #expect(try plain.runToCompletionDeclarations().isEmpty)
+        #expect(try !functionNames(&plain).contains("runToCompletion"))
 
         var sum = try emitter(SequentialInputSum.self)
-        let names = try sum.runToCompletionDeclarations().compactMap { $0.as(FunctionDeclSyntax.self)?.name.text }
-        // Each step of the sum has a commit, which the run calls directly.
-        #expect(names == ["runToCompletion"])
+        let names = try functionNames(&sum)
+        // Each step of the sum has one body, which the run calls; the run sends no action.
+        #expect(names.contains("runToCompletion") && !names.contains("_runStep"))
+        #expect(names.isSuperset(of: ["_step0", "_step1"]))
         // A step with two arms has none. The run sends its action.
         var arms = try emitter(SequentialTwoArmStep.self)
-        let armNames = try arms.runToCompletionDeclarations().compactMap { $0.as(FunctionDeclSyntax.self)?.name.text }
-        #expect(armNames == ["runToCompletion", "_runStep"])
+        let armNames = try functionNames(&arms)
+        #expect(armNames.contains("runToCompletion") && armNames.contains("_runStep"))
     }
 
     @Test("the report gives each action's step path")

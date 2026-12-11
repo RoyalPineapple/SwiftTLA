@@ -315,20 +315,20 @@
     "id": "compile-time-order-reversed-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: dependency order",
     "file": "Sources/SwiftTLA/Generated/DependencyOrder.swift",
-    "find": "_buffer2.append(_element2)",
-    "replace": "_buffer2.insert(_element2, at: 0)",
+    "find": "_value_order_2.append(_element0)",
+    "replace": "_value_order_2.insert(_element0, at: 0)",
     "expect_layer": "tests",
     "expect_test": "DependencyOrderModelTests",
-    "why": "The committed machine the lowerer runs to order variable initializations puts each placed declaration first instead of last, so its order is reversed. Only the step a run takes (the commit) is edited; the checker's successor code is not. The compiler itself now runs this machine, so the build of any model whose variables depend on each other fails: the independent certification in validateInitializationDependencies rejects the order (outcome caught-at-build). DependencyOrderModelTests and generate-engine-machines.sh --check catch it too."
+    "why": "The committed machine the lowerer runs to order variable initializations puts each placed declaration first instead of last, so its order is reversed. The edit is in `place`'s one step body, which the run, send and the checker all take. The compiler itself runs this machine, so the build of any model whose variables depend on each other fails: the independent certification in validateInitializationDependencies rejects the order (outcome caught-at-build). DependencyOrderModelTests (the hand-written ordering) and generate-engine-machines.sh --check catch it too."
   },
   {
     "id": "compile-time-cycle-left-open-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: dependency order",
     "file": "Sources/SwiftTLA/Generated/DependencyOrder.swift",
-    "find": "updates._value_cycle_8 = ___atomic_14_20\n                updates._value_pc_9 = _ControlLocation.location1\n            }\n            return updates",
-    "replace": "updates._value_cycle_8 = Array(___atomic_14_20.dropLast())\n                updates._value_pc_9 = _ControlLocation.location1\n            }\n            return updates",
+    "find": "_value_cycle_8.append(_element1)",
+    "replace": "_ = _element1",
     "expect_layer": "tests",
     "expect_test": "DependencyOrderModelTests",
-    "why": "The run step of the committed machine the lowerer runs does not close the cycle it reports: a cyclic initialization is reported as `first -> second` instead of `first -> second -> first`. Valid models still compile, so the build passes; the run disagrees with the hand-written witness. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
+    "why": "The committed machine the lowerer runs does not close the cycle it reports: `copy`'s one step body drops the final append of the first declaration, so a cyclic initialization is reported as `first -> second` instead of `first -> second -> first`. Valid models still compile, so the build passes; the run disagrees with the hand-written witness in DependencyOrderModelTests. The checker takes the same body, so the model's own check explores the edited step; generate-engine-machines.sh --check also catches it."
   }
 ]

@@ -115,7 +115,7 @@ struct DictionaryKeyInsertionAndRemovalTests {
         let move = try #require(commits["move"])
         #expect(move.contains(".updateValue(") && move.contains(".removeValue(forKey:"))
         // The presence guard asks the dictionary; it does not build the set of keys.
-        #expect(move.contains("functionDomain(state.state.table, contains: state.state.cursor)"))
+        #expect(move.contains(try Regex(#"functionDomain\(_value_table_\d+, contains: _value_cursor_\d+\)"#)))
     }
 
     @Test("a dictionary grows and shrinks one key at a time and its key count follows the counter")

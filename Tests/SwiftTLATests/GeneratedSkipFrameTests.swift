@@ -35,10 +35,11 @@ struct GeneratedSkipFrameTests {
 
         var emitter = NativeSwiftEmitter(model: model)
         let members = try emitter.machineMembers()
-        let visitUpdates = try #require(members.first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
+        // The step body stages no write: the successor keeps every variable.
+        let step = try #require(members.first {
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_step0"
         })
-        #expect(visitUpdates.description.contains("let updates = _Updates()"))
+        #expect(step.description.contains("return ()"))
 
         _ = try compiledFixture(GeneratedSkipFrameModel.self, in: "GeneratedSkipFrameFixtures.swift").render().tlaBundle.root.tla
 
