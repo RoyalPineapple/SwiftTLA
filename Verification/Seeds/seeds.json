@@ -275,8 +275,8 @@
     "id": "emitter-native-authored-storage-is-projected-again",
     "construct": "state read: authored storage of the computing type is read directly",
     "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift",
-    "find": "        if storage == .formalDictionary { return !isFormalSourceType(.dictionary(key, value)) }\n",
-    "replace": "        if storage == .formalDictionary { return true }\n",
+    "find": "        default: return authored != computedSwiftType(type)\n",
+    "replace": "        default: return true\n",
     "expect_layer": "tests",
     "expect_test": "NativeAuthoredStateStorageTests",
     "why": "A state dictionary whose authored type is the computing type is converted through the untyped value again at its reads. The search then pays a whole-variable conversion where a plain read is enough: nano-medium took 50 minutes."
