@@ -630,5 +630,25 @@
     "expect_layer": "tests",
     "expect_test": "RecursiveHelperContractTests",
     "why": "`c ? a : b` becomes IF c THEN b ELSE a. The recursive `total` then returns 0 for any non-empty array: the machine settles a balance of 0 instead of 3, and the checked graph violates BalanceNeverExceedsTheEntries (`length` is 0)."
+  },
+  {
+    "id": "derived-key-symmetry-ignores-the-configuration",
+    "construct": "TLA+ export: symmetry derived from a key type parameter",
+    "file": "Sources/SwiftTLA/DerivedKeySymmetry.swift",
+    "find": "                if configuration.allSatisfy({ RenderedSpecification.renamingModelValues($0, names: swap) == $0 }) {",
+    "replace": "                if configuration.prefix(0).allSatisfy({ RenderedSpecification.renamingModelValues($0, names: swap) == $0 }) {",
+    "expect_layer": "tests",
+    "expect_test": "DerivedKeySymmetryTests",
+    "why": "The derivation no longer compares the configured values, so a key the configuration names (RootedVisit's first: Key, KeyedClosure's ordered seeds) is treated as interchangeable and TLC gets Permutations(Key): an unsound reduction. The class tests read one class, and the commutation witness finds a renaming that moves `first` and does not commute with the generated machine's steps."
+  },
+  {
+    "id": "typeok-drops-a-record-field",
+    "construct": "TLA+ export: TypeOK from the state variables' resolved types",
+    "file": "Sources/SwiftTLA/TypeOKRendering.swift",
+    "find": "            let names = fields.map { TLAValue.string($0.name).description }",
+    "replace": "            let names = fields.dropLast().map { TLAValue.string($0.name).description }",
+    "expect_layer": "tests",
+    "expect_test": "ExportedTypeOKTests",
+    "why": "TypeOK forgets a record's last field: DOMAIN note = {\"count\"} rejects every state TLC reaches, and no field predicate checks label. The predicate-text and AuthoredStorageModel tests read the missing field."
   }
 ]

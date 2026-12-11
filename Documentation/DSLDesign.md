@@ -61,6 +61,22 @@ Apply these rules when designing a feature, authoring a port, or reviewing a gen
 6. **Let the run choose its question.** A model owns the configuration type and the meaning of its predicates. A peer checks declaration supplies concrete values, selected claims, and expectations. Pass that same run to native checking and TLA+ export. See [the camera's selected checks](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraChecks.swift).
 7. **Preserve observable behavior across representations.** Compare complete initial states, labeled transitions, ordered requests, reached failures with their operands and preceding bindings, and selected checking outcomes. For an upstream port, keep the published configuration and document any representation mapping in the comparator. Report bounded runs with their limits. An exhaustive comparison establishes agreement for that configuration. Proving preservation for every accepted program also requires a checked connection to both compiler outputs.
 
+### Types first
+
+SwiftTLA exists to use Swift's type system to make TLA+ better. Every feature
+answers one question: what can a Swift type prove, so that TLC has less to check
+or checks more soundly? Types already replace TLA+'s `TypeOK`, prove that a
+`switch` over an enum covers every case, give actions and properties typed
+handles, and, through a generic model's equality-only `Key: TLAKey`, prove that
+the model cannot tell one key from another. The line is the one aphyr's
+[Typing the technical interview](https://aphyr.com/posts/342-typing-the-technical-interview)
+draws by crossing it: types carry structure and proofs about structure; the
+search stays in the generated machine and in TLC. The type checker does no
+arithmetic, no search and nothing undecidable, and a broken rule is reported as
+a readable model diagnostic, not as a page of unsolved constraints. A fact
+proved by a type is used once, by the compiler, for both the generated machine
+and the TLA+ export.
+
 ## 2. Architecture
 
 ```mermaid
@@ -626,6 +642,17 @@ The three-process liveness run also selects the temporal property
 `DeadlockFreedom` and applies `NonCriticalMayStutter`. The two runs bind their
 own process populations.
 
+The export also writes a `TypeOK` invariant from the resolved type of each state
+variable and selects it in every scenario's `.cfg`. The author writes nothing,
+and there is no flag. Swift's type checker proves that the generated machine
+keeps those types; TLC then checks that the rendered `Init` and `Next` keep them
+too, so a translation that writes a sequence as a set, drops a record field or
+leaves an enumeration is caught in every TLC run. The invariant is a predicate
+(`\A e \in s : ...`), never an enumeration of `SUBSET Int` or `Seq(Int)`. A type
+whose rendered form depends on more than the type, such as a union, gives no
+conjunct. When the author already names an invariant `TypeOK`, the export's is
+`TypeOK_`.
+
 ### Property display labels
 
 A property declaration accepts an optional display label.
@@ -807,7 +834,8 @@ Fairness belongs to behavior because it changes allowed executions.
 
 ### Explicit finite symmetry
 
-Symmetry is never inferred from a process population or a value type. In
+Symmetry is never inferred from a process population or a value type. The one
+exception is a model's key type parameter, below. In
 `#spec`, an immutable `let` binding owns each finite symmetry declaration, and
 the author registers that binding once:
 
@@ -972,7 +1000,10 @@ Hosted translation and complete graph comparison remain required evidence for ex
 
 The checker must treat collection members as distinct unless the author explicitly
 declares them interchangeable. It must not discover or enable symmetry reduction
-automatically. A typed collection does not imply interchangeability.
+automatically. A typed collection does not imply interchangeability. The
+exception is a key type parameter, whose keys the compiler proves
+interchangeable; see [Derived symmetry over a key type
+parameter](#derived-symmetry-over-a-key-type-parameter).
 
 An explicit symmetry declaration permits a reduction; it does not require the
 checker to use it. The checker must still enforce the restrictions of the chosen
@@ -985,6 +1016,38 @@ non-interchangeable. An explicit declaration does not excuse an unsound reductio
 The bound finite-set syntax, scenario selection, and their validation rules are
 specified above. Other reductions are not part of this DSL contract;
 independent parity evidence is still required for an explicitly selected reduction.
+
+### Derived symmetry over a key type parameter
+
+A model generic over a key type, `enum M<Key: TLAKey>`, cannot tell two keys
+apart unless its configuration does: the compiler rejects ordering, arithmetic,
+`CHOOSE` and `RandomElement` over keys, and a generic body cannot write a key
+literal. So a renaming of keys commutes with every step, every initial state and
+every invariant. Interchangeability here is proved by the compiler, not guessed
+from a collection's type, and the export derives the symmetry. The author writes
+nothing.
+
+- Keys `a` and `b` are interchangeable when swapping them leaves every configured
+  value unchanged. The classes of that relation are found with n(n-1)/2
+  comparisons of configured values. A key that the configuration names, such as
+  `first: Key` or a key in an ordered `seeds: [Key]`, is in no class. A key the
+  module itself writes (an algorithm procedure's `Key` parameter starts at
+  `Key.defaultValue`) is in no class either.
+- Every safety-only scenario's `.cfg` selects `SYMMETRY KeySymmetry`. The module
+  defines `KeySymmetry` as `Permutations(Key)` when one class holds every key,
+  and otherwise as the permutations that keep each class of a configured
+  `KeySymmetryClasses` constant in place. When every key is told apart, the
+  export writes no symmetry.
+- Only keys that export as model values are permuted: `String` and `Int` keys
+  get no symmetry. The product sets no limit on a class's size; a bound on TLC's
+  work (its canonical form costs work in proportion to the group) belongs to the
+  validation tooling, per case.
+- A scenario that selects a temporal property, and a model that declares an
+  explicit symmetry or links a refinement, gets no derived symmetry.
+- Native checking stays unreduced. Every comparison of a native graph with a TLC
+  graph runs both sides unreduced unless it asks for the reduction.
+
+Explicit `Symmetry(...)` over enum members stays opt-in.
 
 ## 6. Validation scenarios beside the model
 
@@ -1974,7 +2037,7 @@ Hosted equivalence is separate from settling the syntax and semantics.
 | B-01 | Settled: typed parameter-dependent domains and model-owned finite scenario bindings use the same resolved parameter identities and generated `Configuration`; `Each` and dictionary state use stable member IDs, not application objects. Runner limits stop validation and never constrain the model. The fixed `ModelCollection` authoring API is removed. Acceptance still requires source-aligned tests and hosted parity for applicable configurations |
 | B-02 | Settled: name-bearing declarations use their specified immutable Swift binding or typed enum identity; `Algorithm("name")` and `Validation("name")` register inline. Declaring a named component also registers it. Inline control statements need no extra identity. Optional `label:` is presentation-only |
 | B-03 | Settled: typed `.expect(property, .violated)` and `.expectDeadlock(.violated)` change scenario admission only; checking retains its default selections and typed result shapes |
-| B-04 | Settled for this DSL surface: only the explicit bound-step, `Next`, process-member, and projected fairness forms above declare obligations; inner process steps have no independent handles. Finite symmetry is opt-in for a registered, immutable binding, and only a safety-only TLC scenario may select it. Native checking remains unreduced. Unsupported scopes and reductions fail rather than silently changing meaning; independent parity evidence is still required |
+| B-04 | Settled for this DSL surface: only the explicit bound-step, `Next`, process-member, and projected fairness forms above declare obligations; inner process steps have no independent handles. Explicit finite symmetry is opt-in for a registered, immutable binding; symmetry over a key type parameter is derived from the configuration. Only a safety-only TLC scenario may select either. Native checking remains unreduced. Unsupported scopes and reductions fail rather than silently changing meaning; independent parity evidence is still required |
 | B-05 | Bounded current contract: ordinary supported Swift values and the typed operations above retain their types; immutable local expressions, bound `Macro` statements and helper functions (a `static func` of the model whose body is `let`s and one expression, recursive like a TLA+ `RECURSIVE` operator when its parameters are values; its Swift meaning runs in the generated machine and its TLA+ meaning is one definition with an operator parameter for each closure parameter and a `LAMBDA` at each call; named cases: kvsnap and the SwiftTLA libraries) are the supported reuse forms, not arbitrary Swift function bodies. Inference must resolve completely before emission; checked `Int` arithmetic and other specified evaluation failures must agree in generated Swift and TLA+, including failure identity and evaluation order. Reachable overflow is a checking failure, not a compile-time rejection. One-based DSL sequence indices apply. Additional value or helper forms require a named case and a new native/formal contract |
 | B-06 | Settled for the present acceptance set: ordered assignments, procedures, recursion, typed configured populations, and bound generated-model `Instance` refinement share the one compiled model path. The concrete scenario determines the abstract instance configuration and typed mappings. Unspecified general composition is not inferred or routed through a second backend; add it only for a named upstream configuration |
 
