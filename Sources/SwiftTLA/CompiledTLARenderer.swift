@@ -2392,6 +2392,7 @@ struct CompiledTLARenderer {
                     parts.append(try state(expression, stateNames: stateNames))
                 case .integerSet: parts.append("Int")
                 case .stringSet: parts.append("STRING")
+                case .typeParameterValues(let name): parts.append(name)
                 case .checkingRegister(let id): parts.append("TLCGet(\(id.ordinal))")
                 case .checkingLevel: parts.append("TLCGet(\"level\")")
                 case .checkingDiameter: parts.append("TLCGet(\"stats\").diameter")

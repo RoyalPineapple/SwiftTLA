@@ -40,6 +40,7 @@ extension CompiledProgram {
         }
         var bindings = CompiledBindings()
         var parameters: [(name: String, value: TLAValue)] = []
+        var keys: [String: Set<TLAValue>] = [:]
         for parameter in layout.parameters {
             guard let name = binderNames[parameter.binder], let type = bindingTypes[parameter.binder],
                   let domain = behavior.parameterDomains[parameter.binder] else {
@@ -55,10 +56,17 @@ extension CompiledProgram {
             }
             let membership = CompiledExpression(operation: .in, resultType: .bool, children: [.init(operation: .boundValue(parameter.binder), resultType: type, children: []), domain])
             bindings = bindings.binding(value, to: parameter.binder)
-            guard try evaluate(membership, in: bindings) == .boolean(true) else {
+            // A key type's set is bound below to exactly the keys the configuration holds, so a domain
+            // over keys holds every configured value.
+            guard try type.typeParameter != nil || evaluate(membership, in: bindings) == .boolean(true) else {
                 throw CompiledValueType.diagnostic("configuration.\(name)", "value outside the declared domain")
             }
-            parameters.append((name, try value.rendered(using: layout)))
+            let rendered = try value.rendered(using: layout)
+            parameters.append((name, rendered))
+            Self.collectKeys(rendered, of: type, into: &keys)
+        }
+        for name in typeParameters {
+            parameters.append((name, .set(keys[name, default: []])))
         }
         let module = try renderModule()
         func visit(_ parameters: ArraySlice<CompiledActionBinding>, _ scope: CompiledBindings, _ values: [TLAValue],
@@ -173,5 +181,23 @@ extension CompiledProgram {
             publicActions: publicActions)
         selected.compiledValidation = (scenario.name, identity)
         return selected
+    }
+}
+
+extension CompiledProgram {
+    /// The values of each key type that `value`, of type `type`, holds.
+    static func collectKeys(_ value: TLAValue, of type: CompiledValueType, into keys: inout [String: Set<TLAValue>]) {
+        var pending = [(value, type)]
+        while let (value, type) = pending.popLast() {
+            switch (type, value) {
+            case (.parameter(let name), _): keys[name, default: []].insert(value)
+            case (.set(let element), .set(let members)): pending += members.map { ($0, element) }
+            case (.array(let element), .tuple(let members)): pending += members.map { ($0, element) }
+            case (.tuple(let elements), .tuple(let members)): pending += zip(members, elements).map { ($0, $1) }
+            case (.dictionary(let key, let element), .function(let entries)):
+                pending += entries.flatMap { [($0.key, key), ($0.value, element)] }
+            default: break
+            }
+        }
     }
 }

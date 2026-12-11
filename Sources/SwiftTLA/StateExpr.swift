@@ -267,6 +267,8 @@ public indirect enum StateExpr: Hashable, Sendable {
     case value(TLAValue)
     case integerSet
     case stringSet
+    /// Every value of the model's type parameter with this name: TLA+'s `CONSTANT` set of keys.
+    case typeParameterValues(String)
     case variable(String)
     case parameter(ParameterReference)
     case checkingRegister(CheckingRegisterReference)

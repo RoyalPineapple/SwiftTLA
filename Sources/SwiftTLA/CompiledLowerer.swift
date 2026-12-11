@@ -1340,6 +1340,8 @@ struct CompiledLowerer {
                 case .sourceIssue(let issue): throw issue.compilationDiagnostic(stage: .lowering, path: path)
                 case .stringSet:
                     lowered.append(.init(expression: .init(operation: .stringSet, children: []), operatorReferences: []))
+                case .typeParameterValues(let name):
+                    lowered.append(.init(expression: .init(operation: .typeParameterValues(name), children: []), operatorReferences: []))
                 case .integerSet:
                     try { () throws in
                     requiredStandardModules.insert(.integers)

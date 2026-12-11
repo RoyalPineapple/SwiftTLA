@@ -25,6 +25,7 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
     case nonEnumerableSequenceDomain
     case nonEnumerableIntegerDomain
     case nonEnumerableStringDomain
+    case nonEnumerableKeyDomain
     case integerOverflow(IntegerOperation, operands: [Int])
     case divisionByZero
     case negativeModuloDivisor(Int)
@@ -41,7 +42,7 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
     @_documentation(visibility: internal)
     public var isModelEvaluationFailure: Bool {
         switch self {
-        case .nonEnumerableIntegerDomain, .nonEnumerableStringDomain, .nonEnumerableSequenceDomain,
+        case .nonEnumerableIntegerDomain, .nonEnumerableStringDomain, .nonEnumerableKeyDomain, .nonEnumerableSequenceDomain,
              .collectionCardinalityOverflow, .powerSetTooLarge,
              .recursionDepthExceeded, .checkingContextRequired:
             false
@@ -72,6 +73,8 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
             return "The mathematical integer domain cannot be exhaustively enumerated"
         case .nonEnumerableStringDomain:
             return "The mathematical string domain cannot be exhaustively enumerated"
+        case .nonEnumerableKeyDomain:
+            return "Every value of a key type cannot be enumerated: bind the keys in the configuration"
         case .divisionByZero: return "Division by zero"
         case .negativeModuloDivisor(let divisor): return "Modulo requires a positive divisor; received \(divisor)"
         case .indexOutOfBounds(let index, let count): return "Index \(index) out of bounds (1..\(count))"
@@ -513,6 +516,10 @@ public enum _NativeMachineOperations: Sendable {
 
     public static func stringSet() throws -> Set<FormalString> {
         throw NativeMachineEvaluationError.nonEnumerableStringDomain
+    }
+
+    public static func typeParameterValues<Key: TLAKey>(of type: Key.Type) throws -> Set<Key> {
+        throw NativeMachineEvaluationError.nonEnumerableKeyDomain
     }
 
     public static func integerSet() throws -> Set<Int> {

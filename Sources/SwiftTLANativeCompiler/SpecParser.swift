@@ -3307,7 +3307,8 @@ package enum SpecParser {
         } ?? .init()
         var configurationFields: [AuthoredStateField] = []
         if let configuration = input.configuration {
-            configurationFields = try AuthoredStateField.read(configuration, configuration: true)
+            configurationFields = try AuthoredStateField.read(configuration, configuration: true,
+                typeParameters: input.sourceTypes.typeParameters)
             guard !configurationFields.isEmpty else {
                 throw SourceParseDiagnostic(message: "Omit Configuration for a parameterless model.", source: configuration)
             }
