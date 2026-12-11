@@ -106,7 +106,7 @@ struct PublishedPortCompilerTests {
             let output = try compiled.render(validation: scenario)
             let other = try #require(scenarios.first { $0.name != scenario.name })
             #expect(throws: EvidenceFormatError.self) { try renderCorpusValidation(other, rendered: output) }
-            #expect(SHA256.hex(Data(output.tlaBundle.tla.utf8)) == "f808fb54afd20fc27a421511c308db43398f1cb11ae06e17ab048249c417dd11")
+            #expect(SHA256.hex(Data(output.tlaBundle.tla.utf8)) == "53043c29f81963fa043d41fcf203fe7d9fa995014cb7ab4138a18796da2fa630")
             #expect(SHA256.hex(Data(output.tlaBundle.cfg.utf8)) == configurations[scenario.name])
             #expect(output.checkNames == Set(scenario.checking.properties.compactMap { scenario.formalPropertyNames[$0] }))
             let machine = try #require(try scenario.initialMachines().first)
@@ -174,14 +174,28 @@ struct PublishedPortCompilerTests {
       #expect(try compiledValue(permutations, formalOperators: util) == .set([
         .tuple([.int(1), .int(2)]), .tuple([.int(2), .int(1)])
       ]))
-      #expect(try KeyValueStoreUtil.module.compile().render().tlaBundle.tla.contains(
-        "ReduceSet(op(_, _),"
-      ))
+      // A library module reaches TLA+ as an import of a model that uses it.
+      let imported = try #require(try utilUser(reduced).compile().productExport().tlaBundle.imports
+        .first { $0.name == "Util" })
+      #expect(imported.tla.contains("ReduceSet(op(_, _),"))
+    }
+
+    /// A model that imports the bundled Util module and assigns the value to its one variable.
+    private func utilUser(_ value: StateExpr) -> TLASpec {
+      TLASpec("UtilUser") {
+        Import(KeyValueStoreUtil.module)
+        Var("total", 0)
+        Action("reduce") { ActionExpr.assign(.named("total"), value) }
+      }
     }
 
     @Test("the bundled KeyValueStore Util module preserves its upstream imports")
     func bundledUtilModulePreservesImports() throws {
-        let bundle = try KeyValueStoreUtil.module.compile().productExport().tlaBundle
-        #expect(bundle.imports.map(\.name) == ["Folds", "Functions"])
+        let add = FormalOperator.lambda(.init(parameters: ["left", "right"],
+          body: .add(.variable("left"), .variable("right"))))
+        let reduced = StateExpr.operatorApplication(.reference("ReduceSet", arity: 3),
+          [.operator(add), .value(.setLiteral([.int(1), .int(2)])), .value(.int(0))])
+        let bundle = try utilUser(reduced).compile().productExport().tlaBundle
+        #expect(bundle.imports.map(\.name) == ["Folds", "Functions", "Util"])
     }
 }

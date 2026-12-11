@@ -14,6 +14,7 @@ func nativeTypeKey(_ type: CompiledValueType) -> String {
     case .modelValue: return typeKeyNode("modelValue")
     case .controlLocation: return typeKeyNode("controlLocation")
     case .named(let name): return typeKeyNode("named", [name])
+    case .parameter(let name): return typeKeyNode("parameter", [name])
     case .finite(let values): return typeKeyNode("finite", values.map(typeValueKey))
     case .union(let types): return typeKeyNode("union", types.map(nativeTypeKey))
     case .oneOf(let first, let second): return typeKeyNode("oneOf", [nativeTypeKey(first), nativeTypeKey(second)])

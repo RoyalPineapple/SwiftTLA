@@ -14,8 +14,8 @@ struct FormalDeclarationOrderingTests {
     }
   }
 
-  @Test("operator dependencies render before their use")
-  func rendersDependencyBeforeUse() throws {
+  @Test("operator dependencies are declared before any definition that uses them")
+  func declaresDependencyBeforeUse() throws {
     let specification = TLASpec("FormalDependency") {
       FormalDefinition("SafeAt", taking: Int.self) { _ in true }
       let safeAt: Expr<Bool> = FormalCall("SafeAt", 1)
@@ -25,12 +25,12 @@ struct FormalDeclarationOrderingTests {
         body: safeAt,
         dependsOn: ["SafeAt"]
       )
+      Invariant("Typed") { FormalCall(as: Bool.self, "TypeOK") }
     }
 
-    let source = try specification.compile().render().tlaBundle.tla
-    let dependency = try #require(source.range(of: "SafeAt(value0) == TRUE"))
-    let use = try #require(source.range(of: "TypeOK == SafeAt(1)"))
-    #expect(dependency.lowerBound < use.lowerBound)
+    // The export declares every definition in one RECURSIVE line first, so a definition may follow its use.
+    let source = try specification.compile().productExport().tlaBundle.tla
+    #expect(source.contains("\nRECURSIVE TypeOK, SafeAt(_)\nTypeOK == SafeAt(1)\nSafeAt(value0) == TRUE\n"))
   }
 
   @Test("declaration cycles fail before rendering")

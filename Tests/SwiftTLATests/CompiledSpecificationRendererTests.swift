@@ -211,11 +211,11 @@ struct CompiledSpecificationRendererTests {
     func avoidsModelValueCapture() throws {
         let body = StateExpr.forAll(.value(.set([.constant("d2")])), "d1",
             .equal(.variable("d1"), .value(.constant("d1"))))
-        let compiled = try TLASpec(name: "Capture", variables: [], actions: [], invariants: [],
-            formalOperatorDefinitions: [.init(name: "Check", parameters: [], body: body)]).compile()
+        let compiled = try TLASpec(name: "Capture", variables: [], actions: [],
+            invariants: [.init(name: "Check", body: body)]).compile()
         let name = try #require(compiled.bindings.binders.values.first)
         #expect(name != "d1")
-        #expect(try compiled.render().tlaBundle.tla.contains("(\(name) = d1)"))
+        #expect(try compiled.productExport().tlaBundle.tla.contains("(\(name) = d1)"))
     }
 
     @Test("Model values in nested literals are declared and assigned once", arguments: [
@@ -517,8 +517,10 @@ struct CompiledSpecificationRendererTests {
         let specification = TLASpec(name: "SiblingOperators", variables: [], actions: [], invariants: [
             .init(name: "Check", body: .and(local, local))
         ])
-        let rendered = try specification.compile().render().tlaBundle.tla
-        #expect(rendered.contains("Check == (IF (LET item == TRUE\nIN item) THEN (LET item == TRUE\nIN item) ELSE FALSE)"))
+        // A root's locals are top-level definitions; two locals of one name and text are one definition.
+        let rendered = try specification.compile().productExport().tlaBundle.tla.split(separator: "\n")
+        #expect(rendered.filter { $0.hasPrefix("item ==") } == ["item == TRUE"])
+        #expect(rendered.contains("Check == (IF item THEN item ELSE FALSE)"))
     }
 
     @Test("Nested checked views render their operands once without capturing source names")
@@ -603,9 +605,10 @@ struct CompiledSpecificationRendererTests {
         let support = TLASpec(name: "Support", variables: [], actions: [], invariants: [])
         let left = TLASpec(name: "Left", variables: [], actions: [], invariants: [], imports: [support])
         let right = TLASpec(name: "Right", variables: [], actions: [], invariants: [], imports: [support])
-        let root = TLASpec(name: "Root", variables: [], actions: [], invariants: [], imports: [left, right])
+        let root = TLASpec(name: "Root", variables: [.init(name: "count", initial: .int(0))], actions: [],
+            invariants: [], imports: [left, right])
 
-        let bundle = try root.compile().render().tlaBundle
+        let bundle = try root.compile().productExport().tlaBundle
 
         #expect(bundle.files.map(\.name) == ["Support", "Left", "Right", "Root"])
         #expect(Set(bundle.files.map(\.name)).count == bundle.files.count)
@@ -613,8 +616,10 @@ struct CompiledSpecificationRendererTests {
             Issue.record("A compiled renderer produced an external bundle.")
             return
         }
+        // The root is listed first, with the empty path; each import's path starts at the root.
+        #expect(ownership.map(\.moduleName) == ["Root", "Support", "Left", "Right"])
         #expect(ownership.map(\.structuralPath) == [
-            ["Root", "Left", "Support"], ["Root", "Left"], ["Root", "Right"], ["Root"]
+            [], ["Root", "Left", "Support"], ["Root", "Left"], ["Root", "Right"]
         ])
         #expect(dependencies.map(\.importingModule) == ["Root", "Left", "Root", "Right"])
         #expect(dependencies.map(\.importedModule) == ["Left", "Support", "Right", "Support"])

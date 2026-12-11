@@ -40,11 +40,13 @@ struct CompilerBundleOwnershipTests {
     let configuration = ZSequences.boundedNaturalNumbers(through: 2)
     let root = TLASpec("Root") {
       Import(ZSequences.module, configuring: configuration)
+      Var("count", 0)
+      Action("stay") { ActionExpr.unchanged(.named("count")) }
     }
 
     let closure = try FormalModuleClosure.resolve(root: root)
     let imported = try #require(closure.entries.first { $0.module.name == ZSequences.module.name })
-    let context = closure.planContext(for: imported)
+    let context = try closure.planContext(for: imported)
     let bundle = try root.compile().productExport().tlaBundle
 
     #expect(context.closure.entries.map(\.module.name) == ["ZSequences"])

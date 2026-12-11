@@ -69,7 +69,8 @@ struct RefinementExportTests {
         #expect(module.renderedModuleSource.contains("\(marker) <- \(marker)"))
         #expect(module.configuration.declarations.contains("CONSTANT \(marker) = \(marker)"))
         #expect(try #require(module.imports.first).tla.contains("CONSTANTS \([limitName, "Marker", marker].sorted().joined(separator: ", "))\n"))
-        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module))
+        let plusCalSource = try #require(try program.renderAuthoredPlusCal(declarations: module))
+        let plusCal = plusCalSource.text
         #expect(plusCal.contains(rootDeclaration))
         #expect(plusCal.contains("Abstract == INSTANCE \(rootName)__Refinement0"))
         #expect(plusCal.contains("\(limitName) <- -2"))
@@ -78,7 +79,7 @@ struct RefinementExportTests {
         let instancePosition = try #require(plusCal.range(of: "Abstract == INSTANCE"))
         let claimPosition = try #require(plusCal.range(of: "Refines == Abstract!Spec"))
         #expect(instancePosition.lowerBound < claimPosition.lowerBound)
-        try validateBundle(module, name: program.moduleName, identity: program.identity, plusCal: plusCal)
+        try validateBundle(module, name: program.moduleName, identity: program.identity, plusCal: plusCalSource)
     }
 
     @Test("specialization substitutes parameters through nested refinement mappings")
@@ -144,8 +145,8 @@ struct RefinementExportTests {
             Refinement(_name: "FirstClaim", instance: first, mappings: [.init(value, from: count)])
         }
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
-        let artifacts = try SwiftNativeCompiler.artifacts(for: MacroCompilation(typeName: "ConcreteTargets", program: program))
-        let module = artifacts.tla
+        let swiftMembers = try SwiftNativeCompiler.members(for: MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ConcreteTargets")))
+        let module = try program.renderModule()
         #expect(module.configuration.refinements == ["SecondClaim", "FirstClaim"])
         #expect(module.imports.map(\.name) == ["ConcreteTargets__Refinement1", "ConcreteTargets__Refinement0"])
         #expect(module.renderedModuleSource.contains("Second == INSTANCE ConcreteTargets__Refinement1 WITH value <- (count + 1)"))
@@ -153,7 +154,7 @@ struct RefinementExportTests {
         #expect(module.renderedModuleSource.contains("SecondClaim == Second!Spec"))
         #expect(module.importedOwnership.map(\.structuralPath) == [["Second"], ["First"]])
         try validateBundle(module, name: program.moduleName, identity: program.identity)
-        let native = artifacts.swiftMembers.map(\.description).joined(separator: "\n")
+        let native = swiftMembers.map(\.description).joined(separator: "\n")
         #expect(!native.contains("_generatedImports:"))
         #expect(!native.contains(".compile("))
     }
@@ -211,9 +212,9 @@ struct RefinementExportTests {
         try validateBundle(module, name: program.moduleName, identity: program.identity)
     }
 
-    private func validateBundle(_ module: RenderedModule, name: String, identity: CompilationIdentity, plusCal: String? = nil) throws {
+    private func validateBundle(_ module: RenderedModule, name: String, identity: CompilationIdentity, plusCal: TLAModuleSource? = nil) throws {
         let configuration = module.configuration
-        let rendered = try RenderedSpecification(_generatedModule: name, source: module.renderedModuleSource,
+        let rendered = try RenderedSpecification(_generatedModule: module.source,
             compilationIdentity: identity.value, declarations: configuration.declarations,
             _generatedConstants: module.constantValues,
             checkDeadlock: configuration.checkDeadlock,

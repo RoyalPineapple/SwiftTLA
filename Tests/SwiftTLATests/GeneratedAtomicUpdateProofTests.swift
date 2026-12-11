@@ -55,7 +55,7 @@ struct GeneratedAtomicUpdateProofTests {
         }.first { $0.name.text == modelName })
         let compilation = try TLASpecVerifier.parseAndVerify(declaration)
         let program = compilation.program
-        let module = try SwiftNativeCompiler.artifacts(for: compilation).tla
+        let module = try compilation.program.renderModule()
         let action = try #require(program.behavior.actions.first)
         let name = "__SwiftTLAActionFailureHistory\(action.id.ordinal) == "
         let histories = module.renderedModuleSource.split(separator: "\n").filter { $0.hasPrefix(name) }
@@ -135,7 +135,7 @@ struct GeneratedAtomicUpdateProofTests {
         let tla = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render().tlaBundle.root.tla
         #expect(tla == rendered.renderedModuleSource)
 
-        let compilation = try MacroCompilation(typeName: "GeneratedMixedPrefixOverflowModel", program: program)
+        let compilation = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "GeneratedMixedPrefixOverflowModel"))
         var emitter = NativeSwiftEmitter(model: compilation)
         _ = try emitter.machineMembers().map(\.description).joined(separator: "\n")
     }
@@ -316,7 +316,7 @@ struct GeneratedAtomicUpdateProofTests {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == modelName })
         let compilation = try TLASpecVerifier.parseAndVerify(declaration)
-        let tla = try SwiftNativeCompiler.artifacts(for: compilation).tla.renderedModuleSource
+        let tla = try compilation.program.renderModule().renderedModuleSource
         let history = tla.split(separator: "\n").filter { $0.hasPrefix("__SwiftTLAActionFailureHistory0 == ") }
         #expect(history.count == 1)
 

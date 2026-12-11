@@ -530,8 +530,7 @@ private enum ReachableInvariantFailure {
             return
         }
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(
-            typeName: "CheckedSubtractionOverflow", program: program))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "CheckedSubtractionOverflow")))
         let swiftAction = try #require(try emitter.machineMembers().first {
             $0.description.contains("private static func _step0(")
         }?.description)
@@ -600,8 +599,7 @@ private enum ReachableInvariantFailure {
         }
 
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(
-            typeName: "CheckedMultiplicationOverflow", program: program))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "CheckedMultiplicationOverflow")))
         let swiftAction = try #require(try emitter.machineMembers().first {
             $0.description.contains("private static func _step0(")
         }?.description)
@@ -675,9 +673,9 @@ private enum ReachableInvariantFailure {
 
     @Test("generated TLA export rejects a different target Int width")
     func rejectsCrossWidthExport() throws {
-        let source = "---- MODULE WidthMismatch ----\n====\n"
+        let source = TLAModuleSource(name: "WidthMismatch", extends: [], body: [])
         do {
-            _ = try RenderedSpecification(_generatedModule: "WidthMismatch", source: source,
+            _ = try RenderedSpecification(_generatedModule: source,
                 compilationIdentity: "width-mismatch", declarations: [], _generatedConstants: [], checkDeadlock: false,
                 _generatedIntegerBitWidth: Int.bitWidth - 1, _generatedIntrinsicInvariants: [],
                 invariants: [], reachabilityProperties: [], properties: [], refinements: [],

@@ -161,7 +161,7 @@ struct PropertyDeclarationNamesTests {
         let formalName = try #require(selected.first)
         #expect(!["Len", "Spec"].contains(formalName))
         #expect(module.renderedModuleSource.contains("\(formalName) =="))
-        let emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "LabelIdentity", program: program))
+        let emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "LabelIdentity")))
         let nativeNames = try emitter.propertyIdentityDeclarations().map(\.description).joined(separator: "\n")
         #expect(nativeNames.contains(".\(name): \"\(formalName)\""))
         #expect(module.renderedModuleSource.split(separator: "\n").filter { $0.hasPrefix("Spec ==") }.count == 1)

@@ -100,8 +100,9 @@ struct ImportedModuleByNameExportTests {
         }).renderedModuleSource
         #expect(!source.contains("INSTANCE"))
         #expect(!source.contains("Math!"))
-        #expect(source.contains("__CalledBase_resolvedFunction0(number) == (number + Two)\n"))
-        #expect(source.contains("\nAddsBase == (__CalledBase_resolvedFunction0(value) = 5)\n"))
+        // The copy takes the operator's name with a suffix: an imported module declares the bare name.
+        #expect(source.contains("\nAddBase_1(number) == (number + Two)\n"))
+        #expect(source.contains("\nAddsBase == (AddBase_1(value) = 5)\n"))
     }
 
     @Test("an operator of a module with a CommunityModules name keeps the root's own definition")
@@ -116,7 +117,55 @@ struct ImportedModuleByNameExportTests {
             Action("Stay") { value.stateExpr == 3 }
             Invariant("Doubles") { .equal(call("Twice", [value.stateExpr]), .int(6)) }
         }).renderedModuleSource
-        #expect(source.contains("__Community_resolvedFunction0(number) == (number * 2)\n"))
-        #expect(source.contains("\nDoubles == (__Community_resolvedFunction0(value) = 6)\n"))
+        #expect(source.contains("\nTwice_1(number) == (number * 2)\n"))
+        #expect(source.contains("\nDoubles == (Twice_1(value) = 6)\n"))
+    }
+
+    // A model with a PlusCal algorithm calls instance operators by name too. The PlusCal module writes the
+    // INSTANCE line in its prelude, before the algorithm, so a substitution there can read no state variable.
+
+    @Test("a model with an algorithm writes the INSTANCE line in both modules and calls the operator by name")
+    func writesInstanceInPlusCalModule() throws {
+        let arithmetic = arithmetic("ParameterizedArithmetic")
+        let value = value
+        let rendered = try TLASpec("AlgorithmInstance") {
+            let math = Instance("Math", of: arithmetic, with: [ModuleArgument("Base", value: 2)])
+            math
+            Algorithm("AlgorithmInstance") {
+                Do(TestControlLabel.done) { Stop() }
+            }.withFormalDeclarations([Variable(value, 3)])
+            Invariant("AddsBase") { math.call("AddBase", value.stateExpr) == 5 }
+        }.compile().productExport()
+        let direct = rendered.tlaBundle.root.tla
+        let plusCal = try rendered.plusCalBundle().root.tla
+        for source in [direct, plusCal] {
+            #expect(source.contains("\nMath == INSTANCE ParameterizedArithmetic WITH Base <- 2\n"), "\(source)")
+            #expect(source.contains("\nAddsBase == (Math!AddBase(value) = 5)\n"))
+            #expect(!source.contains("AddBase_1") && !source.contains("resolvedFunction"))
+        }
+        let instance = try #require(plusCal.range(of: "\nMath == INSTANCE"))
+        let algorithm = try #require(plusCal.range(of: "(*--algorithm AlgorithmInstance {"))
+        #expect(instance.lowerBound < algorithm.lowerBound)
+        #expect(rendered.tlaBundle.imports.map(\.name) == ["ParameterizedArithmetic"])
+        #expect(try rendered.plusCalBundle().imports.map(\.name) == ["ParameterizedArithmetic"])
+    }
+
+    @Test("a model with an algorithm keeps the copy of an instance whose substitution reads the state")
+    func keepsCopyForStateSubstitutionInPlusCalModel() throws {
+        let arithmetic = arithmetic("VariableArithmetic", kind: .variable)
+        let value = value
+        let rendered = try TLASpec("AlgorithmStateInstance") {
+            let math = Instance("Math", of: arithmetic, with: [ModuleArgument("Base", value: value.stateExpr)])
+            math
+            Algorithm("AlgorithmStateInstance") {
+                Do(TestControlLabel.done) { Stop() }
+            }.withFormalDeclarations([Variable(value, 3)])
+            Invariant("AddsItsState") { math.call("AddBase", value.stateExpr) == 6 }
+        }.compile().productExport()
+        for source in [rendered.tlaBundle.root.tla, try rendered.plusCalBundle().root.tla] {
+            #expect(!source.contains("INSTANCE"), "\(source)")
+            #expect(!source.contains("Math!"))
+        }
+        #expect(rendered.tlaBundle.imports.isEmpty)
     }
 }

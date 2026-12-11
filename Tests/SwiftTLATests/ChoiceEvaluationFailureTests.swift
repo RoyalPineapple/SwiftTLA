@@ -507,7 +507,7 @@ struct ChoiceEvaluationFailureTests {
         #expect(regions.allSatisfy { $0.bindings.filter { $0.binder == prefix }.map(\.target) == [selected]
             && $0.bindings.first?.binder == prefix })
 
-        let macro = try MacroCompilation(typeName: variant.name.text, program: program)
+        let macro = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: variant.name.text))
         var emitter = NativeSwiftEmitter(model: macro)
         let visitor = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(action.id.ordinal)"

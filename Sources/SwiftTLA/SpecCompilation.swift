@@ -154,7 +154,8 @@ package struct RenderedModule: Sendable, Equatable {
     package var dependencies: [TLAModuleBundle.ModuleDependency] = []
     package let moduleName: String
     let moduleNames: [String: String]
-    package let renderedModuleSource: String
+    package let source: TLAModuleSource
+    package var renderedModuleSource: String { source.text }
     package let constantValues: [ConstantDecl]
     let localDefinitions: [String]
     package let evaluationFailureDeclarations: [String]
@@ -211,6 +212,17 @@ public struct RenderedCheckSelection: Sendable, Equatable {
         tlcPropertyNames = configuration.properties + configuration.refinements
         checkDeadlock = configuration.checkDeadlock
     }
+}
+
+/// The assembler's module and the failure operators it declared.
+struct DirectModuleOutput {
+    let source: TLAModuleSource
+    let evaluationFailureDeclarations: [String]
+    let evaluationInvariant: String?
+    let initialFailureAggregate: String?
+    let initialFailureRecord: String?
+    let actionFailures: [String: String]
+    let orderedActionFailures: [String: [RenderedActionFailureSite]]
 }
 
 struct DirectModuleAction: Sendable, Equatable {
@@ -329,6 +341,9 @@ fileprivate struct CompiledModule: Sendable {
     let requiredStandardModules: Set<StandardModule>
     let definitionsBeforeInstances: [Int]
     let definitionsAfterInstances: [Int]
+    /// The literal each closed initial value folded to, by variable name.
+    let foldedInitializations: [String: TLAValue]
+    let preferredStart: [(field: String, value: CompiledValue)]?
 }
 
 /// Formal dependencies retain compiled declarations until the export boundary.
@@ -405,7 +420,7 @@ struct CompiledModuleImports: Sendable {
         }
         let selected = selectedNames(directImports)
         for module in modules where selected.contains(module.metadata.name) {
-            let rendered = try module.metadata.renderModule(module, moduleNames: moduleNames)
+            let rendered = try module.metadata.renderImportedModule(module, moduleNames: moduleNames)
             result.imports.append(.init(name: moduleNames[module.metadata.name] ?? module.metadata.name,
                 tla: rendered.renderedModuleSource))
         }
@@ -439,141 +454,20 @@ public struct CompiledSpecification: Sendable {
     var refinements: [CompiledRefinement] { module.refinements }
     var generatedRefinements: [CompiledGeneratedModelRefinement] { module.generatedRefinements }
     var authoredAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan? { module.authoredAlgorithm?.plan }
+    /// The module's own definitions that the author placed in the PlusCal `define` section.
+    var plusCalDefineOperators: Set<OperatorID> {
+        guard let order = module.authoredAlgorithm?.declarations else { return [] }
+        let definitions = semantics.operators.formalDefinitionIDs.prefix(moduleMetadata.formalDefinitionCount)
+        return Set(order.define.compactMap { reference -> OperatorID? in
+            guard case .definition(let index) = reference, definitions.indices.contains(index) else { return nil }
+            return definitions[index]
+        })
+    }
+    /// The authored State's default start, each field's closed expression folded by the lowerer.
+    package var preferredStart: [(field: String, value: CompiledValue)]? { module.preferredStart }
     fileprivate let module: CompiledModule
     fileprivate let imports: [CompiledModule]
     fileprivate let provenance: TLAModuleBundle.Provenance
-
-    private func resolvedScalarProgramForRendering(allowingProgramCounter: Bool) -> CompiledProgram? {
-        let control = layout.programCounterID()
-        guard imports.isEmpty, refinements.isEmpty,
-              layout.parameters.isEmpty, layout.checkingRegisters.isEmpty,
-              !layout.variables.isEmpty,
-              layout.variables.allSatisfy({ variable in
-                  if allowingProgramCounter, variable.id == control { return true }
-                  return switch variable.resolvedValueType {
-                  case .int?, .bool?: true
-                  case nil: variable.generatedSwiftType == "Int" || variable.generatedSwiftType == "Bool"
-                  default: false
-                  }
-              }) else { return nil }
-        // Nominal type information lives in the macro. This route needs only built-in scalars.
-        guard let inputs = try? CompiledTypeInputs(compilation: self,
-            types: CompiledTypeContext(enums: .init(), formalNames: [:]),
-            resolveSourceType: { name in
-                switch name {
-                case "Int": .int
-                case "Bool": .bool
-                default: throw CompiledValueType.diagnostic("rendering.int64", "expected a scalar type")
-                }
-            }),
-            let program = try? CompiledProgram(inputs: inputs),
-            program.configuredInt64Requirement != nil
-        else { return nil }
-        return program
-    }
-
-    /// Render verification artifacts from the existing program without compiling it again.
-    public func render() throws -> RenderedSpecification {
-        if authoredAlgorithm == nil,
-           let program = resolvedScalarProgramForRendering(allowingProgramCounter: false),
-           program.isEligibleForConfiguredInt64 {
-            return try render(using: program)
-        }
-        return try render(using: nil)
-    }
-
-    /// Render a standalone scalar specification in the runtime checking representation.
-    public func renderConfigured() throws -> RenderedSpecification {
-        guard let program = resolvedScalarProgramForRendering(allowingProgramCounter: true) else {
-            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .rendering,
-                path: "export.configured", expected: "a supported standalone scalar specification",
-                actual: "configured rendering needs types or constructs outside the standalone scalar route",
-                nextSafeAction: "Render through the generated model's typed export.")
-        }
-        return try render(using: program)
-    }
-
-    private func render(using scalarProgram: CompiledProgram?) throws -> RenderedSpecification {
-        guard module.generatedRefinements.isEmpty else {
-            throw CompilationDiagnostic(code: .unsupportedRefinementTarget, stage: .rendering,
-                path: "generatedRefinements", expected: "typed generated-model linking",
-                actual: "CompiledSpecification has no generated target type",
-                nextSafeAction: "Render through the generated model's typed export.")
-        }
-        let metadata = module.metadata
-        let moduleNames = moduleImports.names(for: imports.map { $0.metadata.name },
-            rootName: metadata.name, namespace: false, configured: false, reserving: [])
-        let rootModule: RenderedModule
-        if let program = scalarProgram {
-            rootModule = try program.renderModule()
-        } else {
-            rootModule = try metadata.renderModule(module, moduleNames: moduleNames)
-        }
-        guard rootModule.symbolicActions.isEmpty else {
-            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .rendering,
-                path: "export.\(metadata.name).actions",
-                expected: "configured action invocation metadata", actual: "symbolic action domains",
-                nextSafeAction: "Export through the generated model with its typed configuration.")
-        }
-        guard case .compiled(let identity, let ownership, let dependencies) = provenance else {
-            preconditionFailure("Compiler-owned modules require compiled provenance")
-        }
-        let renderedProvenance = TLAModuleBundle.Provenance.compiled(identity: identity,
-            ownership: ownership.map {
-                .init(moduleName: moduleNames[$0.moduleName] ?? $0.moduleName,
-                    owningRoot: moduleNames[$0.owningRoot] ?? $0.owningRoot, structuralPath: $0.structuralPath)
-            }, dependencies: dependencies.map {
-                .init(importingModule: moduleNames[$0.importingModule] ?? $0.importingModule,
-                    importedModule: moduleNames[$0.importedModule] ?? $0.importedModule, structuralPath: $0.structuralPath)
-            })
-        let renderedBundle = TLAModuleBundle(
-            root: .init(name: rootModule.moduleName, tla: rootModule.renderedModuleSource, cfg: try rootModule.configuration.render(usesSymmetryReduction: false)),
-            imports: try imports.map { imported in
-                let plan = try imported.metadata.renderModule(imported, moduleNames: moduleNames)
-                return .init(name: plan.moduleName, tla: plan.renderedModuleSource, cfg: nil)
-            },
-            provenance: renderedProvenance
-        )
-        try renderedBundle.validateDeclaredClosure()
-        let renderer = CompiledTLARenderer(moduleName: rootModule.moduleName,
-            reservedNames: metadata.modelValueNames.union(metadata.modelValueSymbols.values)
-                .union(metadata.constants.map(\.name)).union(metadata.formalParameters.map(\.name)),
-            layout: module.layout, bindings: module.bindings,
-            operators: module.semantics.operators, actions: module.semantics.behavior.actions, functions: [], moduleNames: moduleNames,
-            parameterDomains: module.semantics.behavior.parameterDomains, modelValueSymbols: metadata.modelValueSymbols)
-        let plusCalBundle = try module.authoredAlgorithm.map { authored in
-            // The authored PlusCal translator still uses mathematical integers.
-            let declarations = try scalarProgram == nil ? rootModule : metadata.renderModule(module, moduleNames: moduleNames)
-            let algorithm = try metadata.authoredPlusCalModule(
-                algorithm: authored.plan, declarationOrder: authored.declarations,
-                layout: module.layout, declarations: declarations,
-                parameterNames: try module.layout.parameters.map { try renderer.binderName($0.binder) }
-            )
-            let bundle = TLAModuleBundle(
-                root: .init(name: rootModule.moduleName,
-                    tla: try AlgorithmPlusCalRenderer(module: algorithm, formalRenderer: renderer).render(),
-                    cfg: try declarations.configuration.render(usesSymmetryReduction: false)),
-                imports: renderedBundle.imports, provenance: renderedProvenance
-            )
-            try bundle.validateDeclaredClosure()
-            return bundle
-        }
-        return try RenderedSpecification(
-            tlaBundle: renderedBundle,
-            configuration: rootModule.configuration, constantValues: metadata.constants, parameterNames: [],
-            initialEvaluationFailure: rootModule.initialEvaluationFailure,
-            initialEvaluationFailureRecord: rootModule.initialEvaluationFailureRecord,
-            actionFailureOperators: rootModule.actionFailureOperators, orderedActionFailures: rootModule.orderedActionFailures,
-            actions: rootModule.renderedActions, renderedPlusCalModuleBundle: plusCalBundle.map { .success($0) },
-            fairnessProfileOperators: Dictionary(uniqueKeysWithValues: module.semantics.behavior.fairnessProfiles.map {
-                ($0.name, $0.operatorName)
-            }),
-            temporalObligations: Dictionary(uniqueKeysWithValues: module.semantics.behavior.temporalProperties.compactMap { property in
-                guard property.bindings.isEmpty, let obligations = rootModule.temporalObligations[property.id] else { return nil }
-                return (property.name, obligations)
-            })
-        )
-    }
 }
 
 /// Verification output rendered once and reusable by exporters and TLC checks.
@@ -584,32 +478,34 @@ public struct RenderedSpecification: Sendable {
     public private(set) var publicActionChecks: [RenderedPublicActionCheck] = []
     private let actionFailureOperators: [String: String]
     private let orderedActionFailures: [String: [RenderedActionFailureSite]]
-    public let tlaBundle: TLAModuleBundle
+    private let root: FramedModuleBundle
+    public var tlaBundle: TLAModuleBundle { root.bundle }
     fileprivate let configuration: TLCConfiguration
     private let constantValues: [ConstantDecl]
     private let parameterNames: Set<String>
     private let configurationNamespaceSources: [String]
     private let configurationDefinitionNames: Set<String>
-    private let refinementBundle: TLAModuleBundle
+    private let refinementModule: FramedModuleBundle
     private let initialEvaluationFailure: String?
     private let initialEvaluationFailureRecord: String?
     public let actions: [RenderedAction]
-    fileprivate let renderedPlusCalModuleBundle: Result<TLAModuleBundle, CompilationDiagnostic>?
-    fileprivate let renderedPlusCalProfiles: [String: Result<TLAModuleBundle, CompilationDiagnostic>]
+    private let renderedPlusCalModule: Result<FramedModuleBundle, CompilationDiagnostic>?
+    private let renderedPlusCalProfiles: [String: Result<FramedModuleBundle, CompilationDiagnostic>]
     fileprivate let fairnessProfileOperators: [String: String]
     package let temporalObligations: [String: [_RenderedTemporalObligation]]
 
-    init(tlaBundle: TLAModuleBundle, configuration: TLCConfiguration, constantValues: [ConstantDecl],
-        parameterNames: Set<String>, configurationNamespaceSources: [String]? = nil,
-        configurationDefinitionNames: Set<String> = [],
-        refinementBundle: TLAModuleBundle? = nil,
-        initialEvaluationFailure: String? = nil, initialEvaluationFailureRecord: String? = nil,
-        actionFailureOperators: [String: String] = [:], orderedActionFailures: [String: [RenderedActionFailureSite]] = [:],
-        actions: [RenderedAction],
-        renderedPlusCalModuleBundle: Result<TLAModuleBundle, CompilationDiagnostic>?,
-        renderedPlusCalProfiles: [String: Result<TLAModuleBundle, CompilationDiagnostic>] = [:],
-        fairnessProfileOperators: [String: String] = [:],
-        temporalObligations: [String: [_RenderedTemporalObligation]] = [:]) throws {
+    private init(root tlaModule: FramedModuleBundle, configuration: TLCConfiguration, constantValues: [ConstantDecl],
+                 parameterNames: Set<String>, configurationNamespaceSources: [String]? = nil,
+                 configurationDefinitionNames: Set<String> = [],
+                 refinementModule: FramedModuleBundle? = nil,
+                 initialEvaluationFailure: String? = nil, initialEvaluationFailureRecord: String? = nil,
+                 actionFailureOperators: [String: String] = [:], orderedActionFailures: [String: [RenderedActionFailureSite]] = [:],
+                 actions: [RenderedAction],
+                 renderedPlusCalModule: Result<FramedModuleBundle, CompilationDiagnostic>?,
+                 renderedPlusCalProfiles: [String: Result<FramedModuleBundle, CompilationDiagnostic>] = [:],
+                 fairnessProfileOperators: [String: String] = [:],
+                 temporalObligations: [String: [_RenderedTemporalObligation]] = [:]) throws {
+        let tlaBundle = tlaModule.bundle
         var constantValues = constantValues
         let knownNames = Set(constantValues.map(\.name))
         for declaration in configuration.declarations where declaration.hasPrefix("CONSTANT ") {
@@ -630,12 +526,12 @@ public struct RenderedSpecification: Sendable {
             namespaceSources = configurationNamespaceSources
         } else {
             namespaceSources = tlaBundle.files.map(\.tla)
-            if case .success(let bundle)? = renderedPlusCalModuleBundle { namespaceSources += bundle.files.map(\.tla) }
+            if case .success(let module)? = renderedPlusCalModule { namespaceSources += module.bundle.files.map(\.tla) }
             for result in renderedPlusCalProfiles.values {
-                if case .success(let bundle) = result { namespaceSources += bundle.files.map(\.tla) }
+                if case .success(let module) = result { namespaceSources += module.bundle.files.map(\.tla) }
             }
         }
-        let sources = namespaceSources + (refinementBundle?.files.map(\.tla) ?? []) + constantValues.map(\.name)
+        let sources = namespaceSources + (refinementModule?.bundle.files.map(\.tla) ?? []) + constantValues.map(\.name)
         while sources.contains(where: { $0.contains(prefix) }) { prefix += "_" }
         var modelValueNames: [String: String] = [:]
         for binding in constantValues.sorted(by: { $0.name < $1.name }) {
@@ -668,41 +564,32 @@ public struct RenderedSpecification: Sendable {
             properties: configuration.properties, refinements: configuration.refinements, initialAndNextRefinements: configuration.initialAndNextRefinements,
             symmetry: configuration.symmetry, viewOperators: configuration.viewOperators, view: configuration.view,
             postconditionOperators: configuration.postconditionOperators, postcondition: configuration.postcondition)
-        func configured(_ bundle: TLAModuleBundle) throws -> TLAModuleBundle {
-            let definitions = bundle.usesConfiguredInt64 ? configuredDefinitions : mathematicalDefinitions
-            guard !definitions.isEmpty else { return bundle }
-            guard let end = bundle.root.tla.range(of: "====", options: .backwards) else {
-                throw CompilationDiagnostic(code: .unknownReference, stage: .rendering, path: "configuration",
-                    expected: "a complete rendered module", actual: "missing module terminator",
-                    nextSafeAction: "Render the resolved model before binding configuration.")
-            }
-            let source = String(bundle.root.tla[..<end.lowerBound]) + definitions.joined(separator: "\n")
-                + "\n" + bundle.root.tla[end.lowerBound...]
-            return TLAModuleBundle(root: .init(name: bundle.root.name, tla: FormalStringEncoding.declare(in: source),
-                cfg: try configuration.render(usesSymmetryReduction: false)),
-                imports: bundle.imports, provenance: bundle.provenance)
+        func configured(_ module: FramedModuleBundle) throws -> FramedModuleBundle {
+            let definitions = module.bundle.usesConfiguredInt64 ? configuredDefinitions : mathematicalDefinitions
+            guard !definitions.isEmpty else { return module }
+            return module.appending(definitions, cfg: try configuration.render(usesSymmetryReduction: false))
         }
-        func configuredResult(_ result: Result<TLAModuleBundle, CompilationDiagnostic>) throws
-            -> Result<TLAModuleBundle, CompilationDiagnostic> {
+        func configuredResult(_ result: Result<FramedModuleBundle, CompilationDiagnostic>) throws
+            -> Result<FramedModuleBundle, CompilationDiagnostic> {
             switch result {
-            case .success(let bundle): return .success(try configured(bundle))
+            case .success(let module): return .success(try configured(module))
             case .failure(let diagnostic): return .failure(diagnostic)
             }
         }
-        self.tlaBundle = try configured(tlaBundle)
+        root = try configured(tlaModule)
         self.configuration = configuration
         self.constantValues = constantValues
         self.parameterNames = parameterNames
         self.configurationNamespaceSources = namespaceSources
         self.configurationDefinitionNames = configurationDefinitionNames.union(
             constantValues.indices.map { "\(prefix)\($0)" })
-        self.refinementBundle = refinementBundle ?? tlaBundle
+        self.refinementModule = refinementModule ?? tlaModule
         self.actionFailureOperators = actionFailureOperators
         self.orderedActionFailures = orderedActionFailures
         self.initialEvaluationFailure = initialEvaluationFailure
         self.initialEvaluationFailureRecord = initialEvaluationFailureRecord
         self.actions = actions
-        self.renderedPlusCalModuleBundle = try renderedPlusCalModuleBundle.map(configuredResult)
+        self.renderedPlusCalModule = try renderedPlusCalModule.map(configuredResult)
         self.renderedPlusCalProfiles = try renderedPlusCalProfiles.mapValues(configuredResult)
         self.fairnessProfileOperators = fairnessProfileOperators
         self.temporalObligations = temporalObligations.mapValues { obligations in
@@ -712,25 +599,24 @@ public struct RenderedSpecification: Sendable {
         }
     }
 
-    /// Final artifact boundary used by generated machines; this does not compile or interpret a model.
-    @_documentation(visibility: internal)
-    public init(_generatedModule name: String, source: String, compilationIdentity: String,
-        declarations: [String], _generatedConstants: [ConstantDecl], checkDeadlock: Bool, _generatedIntegerBitWidth: Int,
-        _generatedIntrinsicInvariants: [String],
-        invariants: [String], reachabilityProperties: [String], properties: [String], refinements: [String],
-        symmetry: [String], viewOperators: [String] = [], postconditionOperators: [String] = [],
-        actions: [RenderedAction], _generatedPlusCal: Result<String, CompilationDiagnostic>? = nil,
-        _generatedPlusCalProfiles: [String: Result<String, CompilationDiagnostic>] = [:],
-        _assumptionsOnly: Bool = false, _behaviorSpecificationName: String = "Spec",
-        _generatedParameters: [(name: String, value: TLAValue)] = [],
-        _generatedImports: [(name: String, source: String, structuralPath: [String])] = [],
-        _generatedDependencies: [(importingModule: String, importedModule: String, structuralPath: [String])] = [],
-        _generatedFairnessProfileOperators: [String: String] = [:],
-        _generatedInitialEvaluationFailure: String? = nil,
-        _generatedInitialEvaluationFailureRecord: String? = nil,
-        _generatedActionFailureOperators: [String: String] = [:],
-        _generatedOrderedActionFailures: [String: [(predicate: String, operation: String?, operands: String?)]] = [:],
-        _generatedTemporalObligations: [String: [_RenderedTemporalObligation]] = [:]) throws {
+    /// The rendered program's artifacts; this does not compile or interpret a model.
+    package init(_generatedModule source: TLAModuleSource, compilationIdentity: String,
+                 declarations: [String], _generatedConstants: [ConstantDecl], checkDeadlock: Bool, _generatedIntegerBitWidth: Int,
+                 _generatedIntrinsicInvariants: [String],
+                 invariants: [String], reachabilityProperties: [String], properties: [String], refinements: [String],
+                 symmetry: [String], viewOperators: [String] = [], postconditionOperators: [String] = [],
+                 actions: [RenderedAction], _generatedPlusCal: Result<TLAModuleSource, CompilationDiagnostic>? = nil,
+                 _generatedPlusCalProfiles: [String: Result<TLAModuleSource, CompilationDiagnostic>] = [:],
+                 _assumptionsOnly: Bool = false, _behaviorSpecificationName: String = "Spec",
+                 _generatedParameters: [(name: String, value: TLAValue)] = [],
+                 _generatedImports: [(name: String, source: String, structuralPath: [String])] = [],
+                 _generatedDependencies: [(importingModule: String, importedModule: String, structuralPath: [String])] = [],
+                 _generatedFairnessProfileOperators: [String: String] = [:],
+                 _generatedInitialEvaluationFailure: String? = nil,
+                 _generatedInitialEvaluationFailureRecord: String? = nil,
+                 _generatedActionFailureOperators: [String: String] = [:],
+                 _generatedOrderedActionFailures: [String: [(predicate: String, operation: String?, operands: String?)]] = [:],
+                 _generatedTemporalObligations: [String: [_RenderedTemporalObligation]] = [:]) throws {
         guard _generatedIntegerBitWidth == Int.bitWidth else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
                 path: "generatedIntegerBitWidth", expected: "target Int width \(Int.bitWidth)",
@@ -750,8 +636,8 @@ public struct RenderedSpecification: Sendable {
             invariants: invariants, reachabilityProperties: reachabilityProperties, properties: properties, refinements: refinements,
             symmetry: symmetry, viewOperators: viewOperators,
             postconditionOperators: postconditionOperators)
-        let bundle = TLAModuleBundle(root: .init(name: name, tla: source,
-            cfg: try configuration.render(usesSymmetryReduction: false)),
+        let name = source.name
+        let module = FramedModuleBundle(source: source, cfg: try configuration.render(usesSymmetryReduction: false),
             imports: _generatedImports.map { .init(name: $0.name, tla: $0.source) }, provenance: .compiled(
                 identity: .init(value: compilationIdentity),
                 ownership: [.init(moduleName: name, owningRoot: name, structuralPath: [])]
@@ -759,20 +645,21 @@ public struct RenderedSpecification: Sendable {
                 dependencies: _generatedDependencies.map {
                     .init(importingModule: $0.importingModule, importedModule: $0.importedModule, structuralPath: $0.structuralPath)
                 }))
-        try bundle.validateDeclaredClosure()
-        func configuredPlusCal(_ result: Result<String, CompilationDiagnostic>) throws -> Result<TLAModuleBundle, CompilationDiagnostic> {
+        try module.bundle.validateDeclaredClosure()
+        func configuredPlusCal(_ result: Result<TLAModuleSource, CompilationDiagnostic>) throws
+            -> Result<FramedModuleBundle, CompilationDiagnostic> {
             switch result {
             case .failure(let diagnostic): return .failure(diagnostic)
             case .success(let source):
-                let authored = TLAModuleBundle(root: .init(name: name, tla: source, cfg: bundle.root.cfg),
-                    imports: bundle.imports, provenance: bundle.provenance)
-                try authored.validateDeclaredClosure()
+                let authored = FramedModuleBundle(source: source, cfg: module.bundle.root.cfg,
+                    imports: module.bundle.imports, provenance: module.bundle.provenance)
+                try authored.bundle.validateDeclaredClosure()
                 return .success(authored)
             }
         }
         let plusCal = try _generatedPlusCal.map(configuredPlusCal)
         let plusCalProfiles = try _generatedPlusCalProfiles.mapValues(configuredPlusCal)
-        try self.init(tlaBundle: bundle, configuration: configuration,
+        try self.init(root: module, configuration: configuration,
             constantValues: _generatedConstants + _generatedParameters.map { .init($0.name, $0.value) },
             parameterNames: Set(_generatedParameters.map(\.name)),
             initialEvaluationFailure: _generatedInitialEvaluationFailure,
@@ -781,7 +668,7 @@ public struct RenderedSpecification: Sendable {
             orderedActionFailures: _generatedOrderedActionFailures.mapValues { sites in
                 sites.map { RenderedActionFailureSite(predicate: $0.predicate, operation: $0.operation, operands: $0.operands) }
             },
-            actions: actions, renderedPlusCalModuleBundle: plusCal,
+            actions: actions, renderedPlusCalModule: plusCal,
             renderedPlusCalProfiles: plusCalProfiles,
             fairnessProfileOperators: _generatedFairnessProfileOperators,
             temporalObligations: _generatedTemporalObligations)
@@ -813,14 +700,7 @@ public struct RenderedSpecification: Sendable {
         }
         var bindings = parameters + stateBindings
         // INSTANCE substitutions are authored mathematical TLA expressions, including integer literals.
-        func refinementOperands(in bundle: TLAModuleBundle) throws -> TLAModuleBundle {
-            guard bundle.usesConfiguredInt64 else { return bundle }
-            let root = bundle.root
-            return TLAModuleBundle(root: .init(name: root.name,
-                tla: try ConfiguredInt64.checkingModuleView(root.tla), cfg: root.cfg),
-                imports: bundle.imports, provenance: bundle.provenance)
-        }
-        let target = try refinementOperands(in: renderedTarget.refinementBundle)
+        let target = try renderedTarget.refinementModule.checkingView().bundle
         guard case .compiled(let targetIdentity, let targetOwnership, let targetDependencies) = target.provenance else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
                 path: "refinements.\(name).abstract", expected: "a generated compiled abstract model",
@@ -831,7 +711,7 @@ public struct RenderedSpecification: Sendable {
         var rootConstants = constantValues
         var declarations = configuration.declarations
         var constantNames: [String] = []
-        var occupiedSources = configurationNamespaceSources + refinementBundle.files.map(\.tla)
+        var occupiedSources = configurationNamespaceSources + refinementModule.bundle.files.map(\.tla)
             + configurationDefinitionNames.sorted() + rootConstants.map(\.name)
         // shortcut: module-operator replacements still need separate import forwarding.
         for constant in abstractConstants {
@@ -885,17 +765,17 @@ public struct RenderedSpecification: Sendable {
             postcondition: configuration.postcondition)
         let instanceBody = "INSTANCE \(target.root.name)"
             + (replacement.isEmpty ? "" : " WITH " + replacement)
-        let sourceLines = refinementBundle.root.tla.split(separator: "\n")
+        let sourceLines = refinementModule.bundle.root.tla.split(separator: "\n")
         var linkedInstance = instance
         while linkedInstance == name || (occupiedSources.contains(where: { $0.contains(linkedInstance) })
             && !sourceLines.contains(Substring("\(linkedInstance) == \(instanceBody)"))) {
             linkedInstance += "_"
         }
         let existingInstance = sourceLines.contains(Substring("\(linkedInstance) == \(instanceBody)"))
-        func linked(_ original: TLAModuleBundle) throws -> TLAModuleBundle {
-            let source = try refinementOperands(in: original)
-            guard let end = source.root.tla.range(of: "====", options: .backwards),
-                  case .compiled(let rootIdentity, let rootOwnership, let rootDependencies) = source.provenance else {
+        func linked(_ original: FramedModuleBundle) throws -> FramedModuleBundle {
+            let viewed = try original.checkingView()
+            let source = viewed.bundle
+            guard case .compiled(let rootIdentity, let rootOwnership, let rootDependencies) = source.provenance else {
                 throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
                     path: "refinements.\(name).source", expected: "a complete generated concrete module",
                     actual: "an incomplete or external module", nextSafeAction: "Render the generated concrete model first.")
@@ -903,10 +783,9 @@ public struct RenderedSpecification: Sendable {
             let property = behavior == .specification
                 ? "\(linkedInstance)!\(renderedTarget.configuration.specificationName)"
                 : "\(linkedInstance)!Init /\\ [][\(linkedInstance)!Next]_\(mappedFrame ?? "\(linkedInstance)!vars")"
-            let constants = constantNames.isEmpty ? "" : "CONSTANTS \(constantNames.sorted().joined(separator: ", "))\n"
-            let definitions = constants + (existingInstance ? "" : "\(linkedInstance) == \(instanceBody)\n")
-                + "\(name) == \(property)\n"
-            let sourceText = String(source.root.tla[..<end.lowerBound]) + definitions + source.root.tla[end.lowerBound...]
+            let definitionLines = (constantNames.isEmpty ? [] : ["CONSTANTS \(constantNames.sorted().joined(separator: ", "))"])
+                + (existingInstance ? [] : ["\(linkedInstance) == \(instanceBody)"]) + ["\(name) == \(property)"]
+            let definitions = definitionLines.map { $0 + "\n" }.joined()
             var imports = source.imports
             for file in [target.root] + target.imports {
                 if let existing = imports.first(where: { $0.name == file.name }) {
@@ -931,29 +810,29 @@ public struct RenderedSpecification: Sendable {
                         structuralPath: path + $0.structuralPath)
                 }
             let dependencies = rootDependencies + linkedDependencies.filter { !rootDependencies.contains($0) }
-            let bundle = TLAModuleBundle(root: .init(name: source.root.name, tla: sourceText,
-                cfg: try selected.render(usesSymmetryReduction: false)), imports: imports,
+            let module = FramedModuleBundle(source: viewed.source.appending(definitionLines),
+                cfg: try selected.render(usesSymmetryReduction: false), imports: imports,
                 provenance: .compiled(identity: identity, ownership: ownership, dependencies: dependencies))
-            try bundle.validateDeclaredClosure()
-            return bundle
+            try module.bundle.validateDeclaredClosure()
+            return module
         }
-        func linkedResult(_ result: Result<TLAModuleBundle, CompilationDiagnostic>) throws
-            -> Result<TLAModuleBundle, CompilationDiagnostic> {
+        func linkedResult(_ result: Result<FramedModuleBundle, CompilationDiagnostic>) throws
+            -> Result<FramedModuleBundle, CompilationDiagnostic> {
             switch result {
             case .success(let bundle): return .success(try linked(bundle))
             case .failure(let diagnostic): return .failure(diagnostic)
             }
         }
-        let template = try linked(refinementBundle)
-        return try Self(tlaBundle: linked(tlaBundle), configuration: selected, constantValues: rootConstants,
+        let template = try linked(refinementModule)
+        return try Self(root: linked(root), configuration: selected, constantValues: rootConstants,
             parameterNames: parameterNames,
             configurationNamespaceSources: configurationNamespaceSources,
             configurationDefinitionNames: configurationDefinitionNames,
-            refinementBundle: template,
+            refinementModule: template,
             initialEvaluationFailure: initialEvaluationFailure,
             initialEvaluationFailureRecord: initialEvaluationFailureRecord, actionFailureOperators: actionFailureOperators,
             orderedActionFailures: orderedActionFailures, actions: actions,
-            renderedPlusCalModuleBundle: renderedPlusCalModuleBundle.map(linkedResult),
+            renderedPlusCalModule: renderedPlusCalModule.map(linkedResult),
             renderedPlusCalProfiles: renderedPlusCalProfiles.mapValues(linkedResult),
             fairnessProfileOperators: fairnessProfileOperators, temporalObligations: temporalObligations)
     }
@@ -1018,15 +897,14 @@ public struct RenderedSpecification: Sendable {
         let phase = prefix + "Sent"
         let invariant = prefix + "Outcome"
         let cardinality = prefix + "Cardinality"
-        let integerDeclaration = usesConfiguredInt64 ? "\n" + ConfiguredInt64.declaration : ""
         let expected = contract.target.map(matches) ?? "FALSE"
         // The phase separates even a genuine self-loop from its start. With an enabled
         // dispatch at every start, two distinct full states imply exactly one of each.
         let observation: String
-        let overflowDeclaration: String
+        let overflowDeclaration: [String]
         if contract.overflow != nil, actionFailureOperators[call.name] == nil, orderedActionFailures[call.name]?.isEmpty == true {
             observation = "FALSE"
-            overflowDeclaration = ""
+            overflowDeclaration = []
         } else if let overflow = contract.overflow {
             guard actionFailureOperators[call.name] != nil,
                   let sites = orderedActionFailures[call.name], !sites.isEmpty else {
@@ -1047,29 +925,26 @@ public struct RenderedSpecification: Sendable {
                 return "(IF \(condition) THEN \(matches) ELSE \(later))"
             }
             let match = prefix + "MatchesOverflow"
-            overflowDeclaration = "\(match) == \(firstFailureMatch)\n"
+            overflowDeclaration = ["\(match) == \(firstFailureMatch)"]
             // Check the emitted action independently of its failure report.
             observation = "IF \(failure) THEN (\(match) /\\ ~ENABLED (\(action))) ELSE FALSE"
         } else {
             let initialCheck = contract.target == nil ? "TRUE" : "ENABLED (\(action))"
             observation = "~(\(failure)) /\\ \(initialCheck)"
-            overflowDeclaration = ""
+            overflowDeclaration = []
         }
-        let source = """
-            ---- MODULE \(prefix) ----\(integerDeclaration)
-            EXTENDS \(base), TLC
-            VARIABLE \(phase)
-            \(prefix)Init == (\(matches(contract.start))) /\\ Init /\\ \(phase) = FALSE
-            \(overflowDeclaration)\(prefix)Next == ~\(phase) /\\ \(action) /\\ \(phase)' = TRUE
-            \(invariant) == IF \(phase) THEN (\(expected)) ELSE (\(observation))
-            \(cardinality) == TLCGet("stats").distinct = \(contract.target == nil ? 1 : 2)
-            ====
-
-            """
-        let directives = configuration.declarations.filter { $0.hasPrefix("CONSTANT ") }
-        let cfg = (directives + ["INIT \(prefix)Init", "NEXT \(prefix)Next", "CHECK_DEADLOCK FALSE",
-                                "INVARIANT \(invariant)", "POSTCONDITION \(cardinality)"]).joined(separator: "\n") + "\n"
-        let bundle = TLAModuleBundle(root: .init(name: prefix, tla: FormalStringEncoding.declare(in: source), cfg: cfg),
+        let source = TLAModuleSource(name: prefix,
+            headerComments: usesConfiguredInt64 ? [ConfiguredInt64.declaration] : [], extends: [base, "TLC"],
+            body: ["VARIABLE \(phase)", "\(prefix)Init == (\(matches(contract.start))) /\\ Init /\\ \(phase) = FALSE"]
+                + overflowDeclaration + [
+                "\(prefix)Next == ~\(phase) /\\ \(action) /\\ \(phase)' = TRUE",
+                "\(invariant) == IF \(phase) THEN (\(expected)) ELSE (\(observation))",
+                "\(cardinality) == TLCGet(\"stats\").distinct = \(contract.target == nil ? 1 : 2)"])
+        let cfg = try TLCConfiguration(start: .initialAndNext(initial: prefix + "Init", next: prefix + "Next"),
+            declarations: configuration.declarations.filter { $0.hasPrefix("CONSTANT ") }, checkDeadlock: false,
+            invariants: [invariant], properties: [], symmetry: [], postcondition: cardinality)
+            .render(usesSymmetryReduction: false)
+        let bundle = TLAModuleBundle(root: .init(name: prefix, tla: source.text, cfg: cfg),
             imports: tlaBundle.files.map { .init(name: $0.name, tla: $0.tla) },
             provenance: .compiled(identity: identity,
                 ownership: ownership + [.init(moduleName: prefix, owningRoot: prefix, structuralPath: [])],
@@ -1094,26 +969,20 @@ public struct RenderedSpecification: Sendable {
         let record = capturingRecord
             ? (initialEvaluationFailureRecord.map { "PrintT(\($0)) /\\ " } ?? "")
             : ""
-        let source = """
-            ---- MODULE \(name) ----
-            EXTENDS \(base)\(capturingRecord ? ", TLC" : "")
-            VARIABLE \(probeState)
-            ASSUME \(record)~\(initialEvaluationFailure)
-            \(probeInit) == FALSE /\\ Init /\\ \(probeState) = 0
-            \(probeNext) == FALSE /\\ \(probeState)' = \(probeState)
-            ====
-
-            """
-        let constants = configuration.declarations.filter { $0.hasPrefix("CONSTANT ") }
-        let check = (["INIT \(probeInit)", "NEXT \(probeNext)", "CHECK_DEADLOCK FALSE"]
-            + constants).joined(separator: "\n") + "\n"
+        let source = TLAModuleSource(name: name, extends: [base] + (capturingRecord ? ["TLC"] : []), body: [
+            "VARIABLE \(probeState)",
+            "ASSUME \(record)~\(initialEvaluationFailure)",
+            "\(probeInit) == FALSE /\\ Init /\\ \(probeState) = 0",
+            "\(probeNext) == FALSE /\\ \(probeState)' = \(probeState)"])
+        let check = try TLCConfiguration(start: .initialAndNext(initial: probeInit, next: probeNext),
+            declarations: configuration.declarations.filter { $0.hasPrefix("CONSTANT ") }, checkDeadlock: false,
+            invariants: [], properties: [], symmetry: []).render(usesSymmetryReduction: false)
         guard case .compiled(let identity, let ownership, let dependencies) = tlaBundle.provenance else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
                 path: "initial evaluation failure", expected: "compiled TLA+ provenance",
                 actual: "external TLA+ provenance", nextSafeAction: "Render the compiled model first.")
         }
-        let bundle = TLAModuleBundle(root: .init(name: name, tla: source,
-            cfg: check),
+        let bundle = TLAModuleBundle(root: .init(name: name, tla: source.text, cfg: check),
             imports: tlaBundle.files.map { .init(name: $0.name, tla: $0.tla) },
             provenance: .compiled(identity: identity,
                 ownership: ownership + [.init(moduleName: name, owningRoot: name, structuralPath: [])],
@@ -1126,28 +995,21 @@ public struct RenderedSpecification: Sendable {
     public func temporalObligationBundles(checking name: String) throws -> [TLAModuleBundle]? {
         _ = try configuration.selecting([name], checkDeadlock: false)
         guard let obligations = temporalObligations[name], !obligations.isEmpty else { return nil }
-        let source = tlaBundle.root.tla
-        guard let end = source.range(of: "====", options: .backwards) else {
-            throw CompilationDiagnostic(code: .unknownReference, stage: .rendering, path: "temporal obligations",
-                expected: "a complete rendered module", actual: "missing module terminator",
-                nextSafeAction: "Render the resolved model before selecting checks.")
-        }
         var prefix = "__SwiftTLAObligation"
-        let sources = [source] + tlaBundle.imports.map(\.tla)
-        while sources.contains(where: { $0.contains(prefix) }) { prefix += "_" }
+        while tlaBundle.files.contains(where: { $0.tla.contains(prefix) }) { prefix += "_" }
+        let behaviorName = prefix + "Behavior"
+        let propertyName = prefix + "Property"
+        let behavior = configuration.behavior == .specification ? configuration.specificationName : "Init"
+        let cfg = try TLCConfiguration(
+            start: configuration.behavior == .specification
+                ? .specification(behaviorName) : .initialAndNext(initial: behaviorName, next: "Next"),
+            declarations: configuration.declarations, checkDeadlock: false,
+            invariants: [], properties: [propertyName], symmetry: []).render(usesSymmetryReduction: false)
         return obligations.map { obligation in
-            let behaviorName = prefix + "Behavior"
-            let propertyName = prefix + "Property"
-            let behavior = configuration.behavior == .specification ? configuration.specificationName : "Init"
-            let definitions = "\(behaviorName) == \(behavior) /\\ (\(obligation.initialCondition))\n"
-                + "\(propertyName) == \(obligation.property)\n\n"
-            let directives = configuration.behavior == .specification
-                ? ["SPECIFICATION \(behaviorName)"] : ["INIT \(behaviorName)", "NEXT Next"]
-            let cfg = (directives + ["CHECK_DEADLOCK FALSE"] + configuration.declarations
-                + ["PROPERTY \(propertyName)"]).joined(separator: "\n") + "\n"
-            return TLAModuleBundle(root: .init(name: tlaBundle.root.name,
-                tla: String(source[..<end.lowerBound]) + definitions + source[end.lowerBound...], cfg: cfg),
-                imports: tlaBundle.imports, provenance: tlaBundle.provenance)
+            FramedModuleBundle(source: root.source.appending([
+                "\(behaviorName) == \(behavior) /\\ (\(obligation.initialCondition))",
+                "\(propertyName) == \(obligation.property)", ""]),
+                cfg: cfg, imports: tlaBundle.imports, provenance: tlaBundle.provenance).bundle
         }
     }
 
@@ -1183,24 +1045,23 @@ public struct RenderedSpecification: Sendable {
         let selected = try configuration.selecting(names, checkDeadlock: checks.checkDeadlock,
                 behavior: behavior, specificationName: profileOperator)
             .selectingSymmetry(symmetry).selectingView(view).selectingPostcondition(postcondition)
-        func bundle(_ original: TLAModuleBundle, using configuration: TLCConfiguration) throws -> TLAModuleBundle {
-            .init(root: .init(name: original.root.name, tla: original.root.tla,
-                cfg: try configuration.render(usesSymmetryReduction: symmetry != nil)), imports: original.imports, provenance: original.provenance)
+        func bundle(_ original: FramedModuleBundle, using configuration: TLCConfiguration) throws -> FramedModuleBundle {
+            original.configured(try configuration.render(usesSymmetryReduction: symmetry != nil))
         }
-        func selectedBundle(_ original: Result<TLAModuleBundle, CompilationDiagnostic>,
-            using configuration: TLCConfiguration) throws -> Result<TLAModuleBundle, CompilationDiagnostic> {
+        func selectedBundle(_ original: Result<FramedModuleBundle, CompilationDiagnostic>,
+                            using configuration: TLCConfiguration) throws -> Result<FramedModuleBundle, CompilationDiagnostic> {
             switch original {
             case .success(let value): return .success(try bundle(value, using: configuration))
             case .failure: return original
             }
         }
-        let selectedPlusCal: Result<TLAModuleBundle, CompilationDiagnostic>?
+        let selectedPlusCal: Result<FramedModuleBundle, CompilationDiagnostic>?
         if let fairnessProfile {
             let profileConfiguration = try selected.selecting(names, checkDeadlock: checks.checkDeadlock,
                 specificationName: "Spec")
             if let profile = renderedPlusCalProfiles[fairnessProfile] {
                 selectedPlusCal = try selectedBundle(profile, using: profileConfiguration)
-            } else if renderedPlusCalModuleBundle != nil {
+            } else if renderedPlusCalModule != nil {
                 selectedPlusCal = .failure(.init(code: .unsupportedFairnessProfile, stage: .rendering,
                     path: "plusCal.fairnessProfile", expected: "a compiled profile-specific PlusCal bundle",
                     actual: fairnessProfile, nextSafeAction: "Export through the generated model's typed configuration."))
@@ -1208,16 +1069,16 @@ public struct RenderedSpecification: Sendable {
                 selectedPlusCal = nil
             }
         } else {
-            selectedPlusCal = try renderedPlusCalModuleBundle.map { try selectedBundle($0, using: selected) }
+            selectedPlusCal = try renderedPlusCalModule.map { try selectedBundle($0, using: selected) }
         }
-        var result = try Self(tlaBundle: bundle(tlaBundle, using: selected), configuration: selected,
+        var result = try Self(root: bundle(root, using: selected), configuration: selected,
             constantValues: constantValues, parameterNames: parameterNames,
             configurationNamespaceSources: configurationNamespaceSources,
-            configurationDefinitionNames: configurationDefinitionNames, refinementBundle: refinementBundle,
+            configurationDefinitionNames: configurationDefinitionNames, refinementModule: refinementModule,
             initialEvaluationFailure: initialEvaluationFailure,
             initialEvaluationFailureRecord: initialEvaluationFailureRecord, actionFailureOperators: actionFailureOperators,
             orderedActionFailures: orderedActionFailures, actions: actions,
-            renderedPlusCalModuleBundle: selectedPlusCal,
+            renderedPlusCalModule: selectedPlusCal,
             renderedPlusCalProfiles: renderedPlusCalProfiles,
             fairnessProfileOperators: fairnessProfileOperators,
             temporalObligations: temporalObligations.filter { names.contains($0.key) })
@@ -1248,7 +1109,7 @@ public struct RenderedSpecification: Sendable {
 
     /// Returns the source-faithful PlusCal bundle produced by rendering.
     public func plusCalBundle() throws -> TLAModuleBundle {
-        guard let renderedPlusCalModuleBundle else {
+        guard let renderedPlusCalModule else {
             throw CompilationDiagnostic(
                 code: .invalidAuthoredPlusCalPlan,
                 stage: .rendering,
@@ -1258,7 +1119,38 @@ public struct RenderedSpecification: Sendable {
                 nextSafeAction: "Compile one source model with one canonical Algorithm per exported module."
             )
         }
-        return try renderedPlusCalModuleBundle.get()
+        return try renderedPlusCalModule.get().bundle
+    }
+}
+
+/// A rendered module bundle whose root keeps its frame, so definitions known only after rendering are written by
+/// the frame rather than spliced into the text.
+private struct FramedModuleBundle: Sendable {
+    let source: TLAModuleSource
+    private(set) var bundle: TLAModuleBundle
+
+    init(source: TLAModuleSource, cfg: String?, imports: [TLAModuleFile], provenance: TLAModuleBundle.Provenance) {
+        self.source = source
+        bundle = TLAModuleBundle(root: .init(name: source.name, tla: source.text, cfg: cfg),
+            imports: imports, provenance: provenance)
+    }
+
+    func appending(_ definitions: [String], cfg: String) -> Self {
+        .init(source: source.appending(definitions), cfg: cfg, imports: bundle.imports, provenance: bundle.provenance)
+    }
+
+    func configured(_ cfg: String) -> Self {
+        var result = self
+        result.bundle = TLAModuleBundle(root: .init(name: bundle.root.name, tla: bundle.root.tla, cfg: cfg),
+            imports: bundle.imports, provenance: bundle.provenance)
+        return result
+    }
+
+    /// The module with its configured Int64 operations read as mathematical integers.
+    func checkingView() throws -> Self {
+        let view = try source.checkingView()
+        guard view != source else { return self }
+        return .init(source: view, cfg: bundle.root.cfg, imports: bundle.imports, provenance: bundle.provenance)
     }
 }
 
@@ -1287,6 +1179,7 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case invalidFormalDeclaration
         case invalidFormalOperatorApplication
         case missingVariableInitializer
+        case invalidClosedValue
         case actionEnablednessInInitializer
         case cyclicActionEnabledness
         case cyclicVariableInitialization
@@ -1304,6 +1197,8 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case duplicateRecordField
         case compilationIdentityMismatch
         case unsupportedGeneratedValueShape
+        case unsupportedTypeParameterOperation
+        case orderDependentTypeParameterUse
         case unsupportedCanonicalCandidateOrder
         case unresolvedGeneratedValueShape
         case emptyFormalModuleClosure
@@ -1342,6 +1237,7 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case assignmentToBinder
         case duplicateBinder
         case unresolvedImportedSymbol
+        case rootWithoutBehavior
     }
 
     public let code: Code
@@ -1453,10 +1349,12 @@ private extension TLASpec {
     }
 }
 
-public extension TLASpec {
+extension TLASpec {
     /// Validates and identifies this specification before it reaches a formal
     /// consumer. Structural module linking is added to this gate by the linker.
-    func compile() throws -> CompiledSpecification {
+    /// A specification built at run time is not an export input: a model reaches TLA+ through its Swift
+    /// source (`CompiledModel`), so this gate is for the package's own compiler and tests.
+    package func compile() throws -> CompiledSpecification {
         try validateSourceDeclarationNames()
         return try loweredSourceModel().compileLowered()
     }
@@ -1472,7 +1370,7 @@ public extension TLASpec {
         let moduleDeclarations = Set(closure.entries.flatMap { $0.module.renderedDeclarationNames() })
         for entry in closure.entries {
             let source = try entry.id == closure.root.id ? self : entry.module.loweredSourceModel()
-            let context = closure.planContext(for: entry)
+            let context = try closure.planContext(for: entry)
             let visible = source.importedOperatorNames(in: closure, exports: exportedOperators, instances: [])
             let compiled = try source.compileModule(in: context.closure,
                 incomingModuleParameters: context.incomingModuleParameters, importedOperatorNames: visible,
@@ -1537,7 +1435,7 @@ public extension TLASpec {
         let imports = compiledModules
         let layout = module.layout
         let semantics = module.semantics
-        let identity = compilationIdentity
+        let identity = folding(module.foldedInitializations).compilationIdentity
         let provenance = TLAModuleBundle.Provenance.compiled(
             identity: identity,
             ownership: closure.entries.map {
@@ -1650,6 +1548,10 @@ public extension TLASpec {
             incomingModuleParameters: incomingModuleParameters, importedOperatorNames: importedOperatorNames
         )
         var semantics = try lowerer.lower(spec: self)
+        let preferredStart = try self.preferredStart?.map { start in
+            (field: start.field, value: CompiledValue(formal:
+                try lowerer.closedValue(start.value, at: "variables.\(start.field).preferredStart")))
+        }
         let authoredAlgorithm: (plan: CompiledAuthoredPlusCalAlgorithmPlan, declarations: AuthoredPlusCalDeclarationOrder)?
         if sourceAlgorithms.count == 1, let plan = authoredPlusCalAlgorithmPlan {
             authoredAlgorithm = (try lowerer.authoredPlusCalPlan(plan), try AuthoredPlusCalDeclarationOrder(source: self))
@@ -1780,7 +1682,9 @@ public extension TLASpec {
             authoredAlgorithm: authoredAlgorithm,
             requiredStandardModules: lowerer.requiredStandardModules,
             definitionsBeforeInstances: definitionOrder.beforeInstances,
-            definitionsAfterInstances: definitionOrder.afterInstances
+            definitionsAfterInstances: definitionOrder.afterInstances,
+            foldedInitializations: lowerer.foldedInitializations,
+            preferredStart: preferredStart
         )
     }
 
@@ -2170,6 +2074,21 @@ public extension TLASpec {
         }
     }
 
+    /// This specification with each closed initial value replaced by the literal it folded to. The identity names
+    /// the folded specification, the same one a literal initial value gives.
+    private func folding(_ values: [String: TLAValue]) -> TLASpec {
+        guard !values.isEmpty else { return self }
+        var folded = self
+        folded.variables = variables.map { variable in
+            guard case .closed = variable.initialization, let value = values[variable.name] else { return variable }
+            return NamedVar(name: variable.name, initialization: .value(value), tlaName: variable.tlaName,
+                displayLabel: variable.displayLabel, generatedSwiftType: variable.generatedSwiftType,
+                resolvedValueType: variable.resolvedValueType,
+                authoredCollectionStorage: variable.authoredCollectionStorage, origin: variable.origin)
+        }
+        return folded
+    }
+
     var compilationIdentity: CompilationIdentity {
         var encoder = CanonicalSpecificationEncoder()
         let source = encoder.encode(self)
@@ -2431,6 +2350,7 @@ private struct CanonicalSpecificationEncoder {
         case .value(let value): return node("value", [canonicalValue(value)])
         case .expression(let expression): return node("expression", [canonicalExpression(expression)])
         case .memberOf(let set): return node("member-of", [canonicalExpression(set)])
+        case .closed(let expression): return node("closed", [canonicalExpression(expression)])
         }
     }
 
@@ -2538,10 +2458,10 @@ private struct CanonicalSpecificationEncoder {
 extension CompiledProgram {
     package func renderAuthoredPlusCal(
         declarations rendered: RenderedModule, fairnessProfile: CompiledFairnessProfile? = nil
-    ) throws -> String? {
+    ) throws -> TLAModuleSource? {
         guard let authoredAlgorithm else { return nil }
         // PlusCal's translated program and declarations use mathematical integers.
-        let declarations = try ConfiguredInt64.isDeclared(in: rendered.renderedModuleSource)
+        let declarations = try rendered.source.declaresConfiguredInt64
             ? renderModule(named: moduleName, owningRoot: moduleName, structuralPath: [], reserving: [],
                 allowConfiguredIntegers: false)
             : rendered
@@ -2573,8 +2493,14 @@ extension CompiledProgram {
         let constants = metadata.constants.sorted { $0.name < $1.name }.map {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
         }
-        let prelude = try constants + renderer.resolvedFunctionDefinitions()
+        let defineSection = plusCalDefineSection(renderer.functionsReadingStateByName)
+        // An instance called by name is declared before the definitions that call it.
+        let instances = instancesCalledByName(exported).map { $0.declaration(moduleNames: declarations.moduleNames) }
+        let prelude = try constants + instances + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))
             + formalModuleReplacements.map(renderer.formalModuleReplacement) + renderer.assumptions(behavior)
+        let define = try defineSection.filter {
+            !exported.withoutDefinition.contains($0) && renderer.localDefinitions.captures[$0] == nil
+        }.map(renderer.resolvedFunctionDefinition)
         let selectedAlgorithm = fairnessProfile.map { authoredAlgorithm.selecting($0, layout: layout) }
             ?? authoredAlgorithm
         let views = try behavior.validationViews.map { "__SwiftTLAView\($0.index) == \(try renderer.state($0.expression))" }
@@ -2585,13 +2511,22 @@ extension CompiledProgram {
         }
         let module = try metadata.authoredPlusCalModule(algorithm: selectedAlgorithm,
             layout: layout, declarations: declarations,
-            prelude: prelude, define: [], postTranslation: declarations.instances + views + postconditions,
+            prelude: prelude, define: define, postTranslation: declarations.instances + views + postconditions,
             parameterNames: layout.parameters.map { binderNames[$0.binder]! }, requiredModules: requiredStandardModules)
         return try AlgorithmPlusCalRenderer(module: module, formalRenderer: renderer).render()
     }
 
     package func renderModule() throws -> RenderedModule {
-        try renderModule(named: moduleName, owningRoot: moduleName, structuralPath: [], reserving: [])
+        // A module of definitions alone gives TLC nothing to check; it reaches TLA+ as an import of a model.
+        guard !layout.variables.isEmpty || !behavior.actions.isEmpty || !behavior.invariants.isEmpty
+                || !behavior.reachabilityProperties.isEmpty || !behavior.temporalProperties.isEmpty
+                || behavior.assume != nil || authoredAlgorithm != nil else {
+            throw CompilationDiagnostic(code: .rootWithoutBehavior, stage: .rendering,
+                path: "export.\(moduleName)", expected: "a model with state, actions, properties or assumptions",
+                actual: "a module that declares only definitions",
+                nextSafeAction: "Export the model that imports this module; its definitions are written where the model uses them.")
+        }
+        return try renderModule(named: moduleName, owningRoot: moduleName, structuralPath: [], reserving: [])
     }
 
     package func renderGeneratedModelValue(_ value: CompiledStateQuery) throws -> String {
@@ -2689,6 +2624,32 @@ extension CompiledProgram {
             }
             for name in differing.keys { merged[name] = nil }
         }
+        // Instances of one name whose texts differ keep the author's name with a numeric suffix, in resolution order;
+        // so does each copy of an imported operator that is not called by its own name.
+        var separate = instances.filter { _, ids in ids.contains { result.names[$0] == nil } }
+        for (id, name) in specializedFunctionNames where result.names[id] == nil {
+            separate[name, default: []].append(id)
+        }
+        if !separate.isEmpty {
+            // An author's own name is declared; every other name in the module stays taken.
+            var taken = occupiedNames.subtracting(instances.keys.filter { separate[$0] != nil })
+                .union(result.names.values)
+                .union(instances.keys.filter { separate[$0] == nil })
+                .union(layout.controlLocations.map(\.formalName)).union(layout.procedures.map(\.name))
+            for (name, ids) in separate.sorted(by: { $0.key < $1.key }) {
+                var suffix = 0
+                for id in ids.sorted(by: { $0.ordinal < $1.ordinal }) where result.names[id] == nil {
+                    var candidate = suffix == 0 ? name : "\(name)_\(suffix)"
+                    while taken.contains(candidate) || moduleImports.module(declaring: candidate) != nil {
+                        suffix += 1
+                        candidate = "\(name)_\(suffix)"
+                    }
+                    result.names[id] = candidate
+                    taken.insert(candidate)
+                    suffix += 1
+                }
+            }
+        }
         return result
     }
 
@@ -2702,13 +2663,20 @@ extension CompiledProgram {
     /// stays a definition of the root; the comparison is repeated without it until nothing changes, so that
     /// copies which call each other are replaced only together. Not replaced: copies with a capture or a
     /// callback, copies that take the state as parameters, operators of a configured module or of a module
-    /// with a CommunityModules name, instances with a substitution that calls a definition or binds a name,
-    /// and every copy in a model with a PlusCal algorithm (the PlusCal module declares no instances).
+    /// with a CommunityModules name, and instances with a substitution that calls a definition or binds a
+    /// name. In a model with a PlusCal algorithm both modules write the same calls; the PlusCal module writes
+    /// the INSTANCE lines in its prelude, before the algorithm declares the variables, so there an instance
+    /// whose substitution reads a state variable, or whose name the PlusCal translator declares, keeps copies.
     var importedFunctionsByName: ExportedFunctions {
-        guard authoredAlgorithm == nil, !importedFunctionDefinitions.isEmpty else { return .init() }
+        guard !importedFunctionDefinitions.isEmpty else { return .init() }
         let readingByName = functionsReadingStateByName
+        let translatorNames = plusCalTranslatorNames
         var candidates = importedFunctionDefinitions.filter { id, definition in
-            (definition.instance.map { importedInstances[$0] != nil } ?? true)
+            (definition.instance.map { instance in
+                guard let imported = importedInstances[instance] else { return false }
+                return authoredAlgorithm == nil
+                    || (!imported.readsState && !translatorNames.contains(imported.formalName))
+            } ?? true)
                 && (readingByName.contains(id) || !readsState(id))
         }
         while !candidates.isEmpty {
@@ -2727,9 +2695,22 @@ extension CompiledProgram {
         return .init()
     }
 
+    /// The names that the PlusCal translator declares beside the model's definitions.
+    private var plusCalTranslatorNames: Set<String> {
+        guard let authoredAlgorithm else { return [] }
+        return Set(["pc", "stack", "self", "ProcSet", "Init", "Next", "Spec", "vars", "Termination",
+            "defaultInitValue", "Done", "Error", authoredAlgorithm.name]
+            + authoredAlgorithm.processes.map(\.name) + layout.controlLocations.map(\.formalName)
+            + layout.procedures.map(\.name) + layout.variables.map(\.formalName))
+    }
+
     /// The named instances that the export calls by name, in declaration order.
     func instancesCalledByName(_ exported: ExportedFunctions) -> [ImportedInstance] {
-        let used = Set(exported.names.keys.compactMap { importedFunctionDefinitions[$0]?.instance })
+        // A copy written under its own (suffixed) name calls nothing by name; only the operator's own name does.
+        let used = Set(exported.names.compactMap { id, name -> ModuleInstanceID? in
+            guard let definition = importedFunctionDefinitions[id], definition.name == name else { return nil }
+            return definition.instance
+        })
         return layout.moduleInstances.filter { used.contains($0.id) }.compactMap { importedInstances[$0.id] }
     }
 
@@ -2738,9 +2719,9 @@ extension CompiledProgram {
     /// A function keeps the state it reads as explicit parameters when a call to it can be written against
     /// substituted state: the initial-state failure predicates name the candidate value of each earlier
     /// variable, in every initializer and in the invariant selected for the initial states. The PlusCal
-    /// module declares its definitions before the algorithm's variables, so there every function keeps them.
+    /// module declares its definitions before the algorithm's variables, so in a model with an algorithm only
+    /// the functions of its `define` section read the state by name (`plusCalDefineSection`).
     var functionsReadingStateByName: Set<ResolvedFunctionID> {
-        guard authoredAlgorithm == nil else { return [] }
         var pending = behavior.initializations.map { initialization -> CompiledExpression in
             switch initialization.initialization {
             case .value(let expression), .memberOf(let expression): expression
@@ -2759,7 +2740,60 @@ extension CompiledProgram {
             }
             pending.append(contentsOf: expression.children)
         }
-        return Set(functions.indices.map(ResolvedFunctionID.init(ordinal:))).subtracting(substituted)
+        let candidates = Set(functions.indices.map(ResolvedFunctionID.init(ordinal:))).subtracting(substituted)
+        guard authoredAlgorithm != nil else { return candidates }
+        return Set(plusCalDefineSection(candidates))
+    }
+
+    /// The functions that the PlusCal module writes in its `define` section, callees first.
+    ///
+    /// The translator writes `define` after the algorithm's variables, so these functions read the state by
+    /// name; every other function is written before the algorithm and takes the state it reads as parameters.
+    /// A function goes in `define` when the author placed its definition there, it is not recursive, no
+    /// function outside the section calls it (the section comes after every other definition), and it is not
+    /// called against substituted initial-state values.
+    func plusCalDefineSection(_ candidates: Set<ResolvedFunctionID>) -> [ResolvedFunctionID] {
+        guard !plusCalDefineFunctions.isEmpty else { return [] }
+        var callees: [ResolvedFunctionID: Set<ResolvedFunctionID>] = [:]
+        for index in functions.indices {
+            let caller = ResolvedFunctionID(ordinal: index)
+            var pending = [self[caller].body] + (self[caller].domainGuard.map { [$0] } ?? [])
+            var visited: Set<CompiledExpression> = []
+            while let expression = pending.popLast() {
+                guard visited.insert(expression).inserted else { continue }
+                if case .call(let callee) = expression.operation { callees[caller, default: []].insert(callee) }
+                pending += expression.children
+            }
+        }
+        func reaches(_ target: ResolvedFunctionID, from start: ResolvedFunctionID) -> Bool {
+            var pending = Array(callees[start] ?? [])
+            var visited: Set<ResolvedFunctionID> = []
+            while let current = pending.popLast() {
+                if current == target { return true }
+                if visited.insert(current).inserted { pending += callees[current] ?? [] }
+            }
+            return false
+        }
+        var section = plusCalDefineFunctions.intersection(candidates).filter { !reaches($0, from: $0) }
+        var changed = true
+        while changed {
+            changed = false
+            for (caller, called) in callees where !section.contains(caller) {
+                let reached = called.intersection(section)
+                guard !reached.isEmpty else { continue }
+                section.subtract(reached)
+                changed = true
+            }
+        }
+        var ordered: [ResolvedFunctionID] = []
+        var placed: Set<ResolvedFunctionID> = []
+        func place(_ id: ResolvedFunctionID) {
+            guard placed.insert(id).inserted else { return }
+            for callee in (callees[id] ?? []).intersection(section).sorted(by: { $0.ordinal < $1.ordinal }) { place(callee) }
+            ordered.append(id)
+        }
+        for id in section.sorted(by: { $0.ordinal < $1.ordinal }) { place(id) }
+        return ordered
     }
 
     private var exportedModelValueNames: Set<String> {
@@ -2821,6 +2855,11 @@ extension CompiledProgram {
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
         renderer.localDefinitions = localDefinitionPlacement(exported)
+        // A generated refinement's mappings are written into this module after it is rendered
+        // (`renderGeneratedModelValue`), so a fold there calls this module's FoldRight.
+        if generatedRefinements.contains(where: { ($0.parameters + $0.state).contains { $0.value.expression.containsFold } }) {
+            renderer.declareFoldRight()
+        }
         if structuralPath.isEmpty && allowConfiguredIntegers && isEligibleForConfiguredInt64 {
             let occupied = reserved.union(binderNames.values).union(modelValues)
                 .union(layout.actions.map(\.renderedName)).union(moduleNames.values)
@@ -2853,6 +2892,14 @@ extension CompiledProgram {
                 throw CompilationDiagnostic(code: .unsupportedRefinementTarget, stage: .rendering,
                     path: "export.\(name).refinements.\(refinement.name)", expected: "a resolved specification target",
                     actual: "\(refinement.operator)", nextSafeAction: "Resolve the target behavior before typed export.")
+            }
+            // The abstract module is written from its typed program, which holds only what its behaviour uses.
+            // A module without a behaviour has no `Spec` there, so `Instance!Spec` would name nothing.
+            guard !refinement.abstract.layout.variables.isEmpty || !refinement.abstract.behavior.actions.isEmpty else {
+                throw CompilationDiagnostic(code: .unsupportedRefinementTarget, stage: .rendering,
+                    path: "export.\(name).refinements.\(refinement.name)", expected: "an abstract module with a behaviour",
+                    actual: "the abstract module declares no variables or actions",
+                    nextSafeAction: "Refine a module that declares its state and actions, or check the formula as a property.")
             }
             let importedName = "\(renderedName)__Refinement\(instance.id.ordinal)"
             let path = structuralPath + [instance.namespace]
@@ -2915,10 +2962,7 @@ extension CompiledProgram {
             }
         }
         replacements = uniqueReplacements
-        let instanceLines = calledInstances.map { instance in
-            "\(instance.formalName) == INSTANCE \(moduleNames[instance.module] ?? instance.module)"
-                + (instance.substitutions.isEmpty ? "" : " WITH \(instance.substitutions)")
-        }
+        let instanceLines = calledInstances.map { $0.declaration(moduleNames: moduleNames) }
         var result = try metadata.assembleModule(behavior: behavior, renderer: renderer,
             definitions: [], definitionsBeforeInstances: instanceLines, definitionsAfterInstances: [], instances: instances,
             recursiveFunctions: renderer.resolvedFunctionDefinitions(), renderedRefinements: renderedRefinements,
@@ -2954,21 +2998,23 @@ extension CompiledProgram {
 }
 
 private extension CompiledModuleMetadata {
-    func renderModule(_ module: CompiledModule, moduleNames: [String: String]) throws -> RenderedModule {
+    /// The text of an imported module. An imported module has no model of its own, so it is written from its
+    /// lowered semantics as the author wrote it; the root that imports it is written from its typed program.
+    func renderImportedModule(_ module: CompiledModule, moduleNames: [String: String]) throws -> RenderedModule {
         var metadata = self
         metadata.name = moduleNames[name] ?? name
         metadata.imports = imports.map { moduleNames[$0] ?? $0 }
-        return try metadata.renderModuleContents(module, moduleNames: moduleNames)
+        return try metadata.renderImportedModuleContents(module, moduleNames: moduleNames)
     }
 
-    func renderModuleContents(_ module: CompiledModule, moduleNames: [String: String]) throws -> RenderedModule {
+    private func renderImportedModuleContents(_ module: CompiledModule, moduleNames: [String: String]) throws -> RenderedModule {
         let layout = module.layout
         guard layout.parameters.isEmpty else {
             throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,
                 path: "export.\(name).parameters",
-                expected: "configuration-aware export from the resolved typed program",
-                actual: "the legacy renderer has no model parameter bindings",
-                nextSafeAction: "Use native execution until configuration-aware TLA+ export is implemented.")
+                expected: "an imported module without model parameters",
+                actual: "an imported module's text has no model parameter bindings",
+                nextSafeAction: "Declare the parameters on the model that imports the module.")
         }
         let bindings = module.bindings
         let semantics = module.semantics
@@ -3011,13 +3057,17 @@ private extension CompiledModuleMetadata {
         requiredStandardModules: Set<StandardModule>, importedNames: [String], instancesAfterBehavior: Bool = false
     ) throws -> RenderedModule {
         let layout = renderer.layout
+        let functionLevels = renderer.functionLevels()
         func statePredicate(_ expression: CompiledExpression, negated: Bool = false) throws -> String {
             let rendered = try renderer.invariantPredicate(expression)
             let predicate = negated ? "~(\(rendered))" : rendered
             // TLC folds constant operators before registering invariants. Keep their
             // truth values unchanged while making initial-state witnesses observable.
+            // A resolved function's level follows SANY: an argument it ignores does not raise the call's level.
             let requirements = expression.stateRequirements(operators: renderer.operators)
-            guard requirements.variables.isEmpty, !requirements.requiresCompleteState,
+            let readsState = renderer.functions.isEmpty ? !requirements.variables.isEmpty
+                : renderer.readsState(expression, functionLevels: functionLevels)
+            guard !readsState, !requirements.requiresCompleteState,
                   let variable = layout.variables.first else { return predicate }
             let state = try renderer.state(.stateVariable(variable.id))
             return "(\(predicate)) /\\ (\(state) = \(state))"
@@ -3094,20 +3144,11 @@ private extension CompiledModuleMetadata {
             instancesAfterBehavior: instancesAfterBehavior
         )
         let renderedConfiguration = configuration.includingIntrinsicInvariant(directOutput.evaluationInvariant)
-        var source = directOutput.source
-        if let integers = renderer.configuredInt64 {
-            var lines = source.components(separatedBy: "\n")
-            guard let imports = lines.firstIndex(where: { $0.hasPrefix("EXTENDS ") }) else {
-                throw CompiledValueType.diagnostic("rendering.int64", "expected a module declaration")
-            }
-            lines.insert(integers.definitions, at: imports + 1)
-            lines.insert(ConfiguredInt64.declaration, at: 1)
-            source = lines.joined(separator: "\n")
-        }
         return RenderedModule(
             moduleName: name, moduleNames: renderer.moduleNames,
-            renderedModuleSource: source, constantValues: constants,
-            localDefinitions: renderer.outlineDefinitions + (renderer.shapeOperators?.definitions ?? []),
+            source: directOutput.source, constantValues: constants,
+            localDefinitions: (renderer.foldRightDefinition().map { [$0] } ?? []) + renderer.outlineDefinitions
+                + (renderer.shapeOperators?.definitions ?? []),
             evaluationFailureDeclarations: directOutput.evaluationFailureDeclarations,
             initialEvaluationFailure: directOutput.initialFailureAggregate,
             initialEvaluationFailureRecord: directOutput.initialFailureRecord,
@@ -3145,16 +3186,10 @@ private extension CompiledModuleMetadata {
         requiredStandardModules: Set<StandardModule>,
         importedNames: [String],
         instancesAfterBehavior: Bool
-    ) throws -> (source: String, evaluationFailureDeclarations: [String],
-        evaluationInvariant: String?, initialFailureAggregate: String?, initialFailureRecord: String?, actionFailures: [String: String],
-        orderedActionFailures: [String: [RenderedActionFailureSite]]) {
+    ) throws -> DirectModuleOutput {
         let varNames = layout.variables.map(\.formalName)
         let varsTuple = varNames.count == 1 ? varNames[0] : "<<\(varNames.joined(separator: ", "))>>"
         let isLibraryModule = varNames.isEmpty && renderedActions.isEmpty
-        var lines: [String] = []
-
-        lines.append("---- MODULE \(name) ----")
-
         var standardModules = extendsModules
         standardModules += [.finiteSets, .sequences]
         if renderer.configuredInt64 != nil { standardModules.append(.integers) }
@@ -3164,8 +3199,7 @@ private extension CompiledModuleMetadata {
         for module in standardModules.map(\.rawValue) + importedNames where !modules.contains(module) {
             modules.append(module)
         }
-        lines.append("EXTENDS \(modules.joined(separator: ", "))")
-        lines.append("")
+        var lines = [""]
 
         let formalVariableSymbols = formalParameters
             .filter { $0.kind == .variable }
@@ -3197,7 +3231,7 @@ private extension CompiledModuleMetadata {
         }
 
         let stringOrderOffset = lines.count
-        func completedSource() -> String {
+        func completedSource() -> TLAModuleSource {
             var completed = lines
             let definitions = renderer.outlineDefinitions + (renderer.shapeOperators?.definitions ?? [])
             if !definitions.isEmpty {
@@ -3206,7 +3240,13 @@ private extension CompiledModuleMetadata {
             if let stringOrder = renderer.stringOrderDefinition() {
                 completed.insert(contentsOf: [stringOrder, ""], at: stringOrderOffset)
             }
-            return FormalStringEncoding.declare(in: completed.joined(separator: "\n") + "\n")
+            // Outlined definitions can contain a fold, so FoldRight comes first.
+            if let foldRight = renderer.foldRightDefinition() {
+                completed.insert(contentsOf: [foldRight, ""], at: stringOrderOffset)
+            }
+            return TLAModuleSource(name: name,
+                headerComments: renderer.configuredInt64 == nil ? [] : [ConfiguredInt64.declaration],
+                extends: modules, body: (renderer.configuredInt64.map { [$0.definitions] } ?? []) + completed)
         }
         for replacement in renderedFormalModuleReplacements {
             lines.append(replacement)
@@ -3440,8 +3480,9 @@ private extension CompiledModuleMetadata {
             lines.append("")
         }
         guard !isLibraryModule else {
-            lines.append("====")
-            return (completedSource(), evaluationFailureDeclarations, evaluationInvariant, nil, nil, actionFailures, orderedActionFailures)
+            return DirectModuleOutput(source: completedSource(), evaluationFailureDeclarations: evaluationFailureDeclarations,
+                evaluationInvariant: evaluationInvariant, initialFailureAggregate: nil, initialFailureRecord: nil,
+                actionFailures: actionFailures, orderedActionFailures: orderedActionFailures)
         }
 
         let initializations = Dictionary(
@@ -3865,9 +3906,9 @@ private extension CompiledModuleMetadata {
         lines.append(contentsOf: renderedTemporalProperties)
         if !renderedTemporalProperties.isEmpty { lines.append("") }
         if instancesAfterBehavior { lines += instanceDeclarations }
-        lines.append("====")
-        return (completedSource(), evaluationFailureDeclarations, evaluationInvariant,
-            initialFailureAggregate, initialFailureRecord, actionFailures, orderedActionFailures)
+        return DirectModuleOutput(source: completedSource(), evaluationFailureDeclarations: evaluationFailureDeclarations,
+            evaluationInvariant: evaluationInvariant, initialFailureAggregate: initialFailureAggregate,
+            initialFailureRecord: initialFailureRecord, actionFailures: actionFailures, orderedActionFailures: orderedActionFailures)
     }
 
     func tlcConfiguration(specificationName: String, behavior: CompiledBehavior, replacements: [TLCModuleReplacement],

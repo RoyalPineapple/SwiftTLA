@@ -70,16 +70,16 @@ struct LocalOperatorNameExportTests {
         #expect(!source.contains("resolvedFunction"))
     }
 
-    @Test("two local operators with one name and different text keep their generated names")
-    func keepsGeneratedNamesForRepeatedLocalName() throws {
+    @Test("two local operators with one name and different text keep the name with a numeric suffix")
+    func suffixesRepeatedLocalName() throws {
         let source = try source(named: "Repeated", assigning: .add(
             .letIn([increment("Step", by: 1)], call("Step", .int(1))),
             .letIn([increment("Step", by: 2)], call("Step", .int(1)))))
-        #expect(source.contains("\nRECURSIVE __Repeated_resolvedFunction0(_), __Repeated_resolvedFunction1(_)\n"
-            + "__Repeated_resolvedFunction0(number) == (number + 1)\n"
-            + "__Repeated_resolvedFunction1(number) == (number + 2)\n"))
-        #expect(source.contains("\nadvance == count' = (__Repeated_resolvedFunction0(1) + __Repeated_resolvedFunction1(1))\n"))
-        #expect(!source.contains("Step"))
+        #expect(source.contains("\nRECURSIVE Step(_), Step_1(_)\n"
+            + "Step(number) == (number + 1)\n"
+            + "Step_1(number) == (number + 2)\n"))
+        #expect(source.contains("\nadvance == count' = (Step(1) + Step_1(1))\n"))
+        #expect(!source.contains("resolvedFunction"))
     }
 
     @Test("a local name that the module declares keeps the generated name")
@@ -106,11 +106,56 @@ struct LocalOperatorNameExportTests {
         }
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         let module = try program.renderModule()
-        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module))
+        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
         for text in [module.renderedModuleSource, plusCal] {
             #expect(text.contains(
                 "\nRECURSIVE Outer(_)\nOuter(input) == (LET Inner(n) == (n + input) IN Inner(1))\n"))
             #expect(!text.contains("resolvedFunction"))
         }
+    }
+
+    // A local (LET) operator written directly in a root expression: an invariant, an action or the initial
+    // condition. A root is written into several definitions (the step, its failure predicates, guards), so its
+    // locals are written as top-level definitions under the author's local name.
+    private func rootLines(_ specification: TLASpec) throws -> [Substring] {
+        try specification.compile().productExport().tlaBundle.root.tla.split(separator: "\n")
+    }
+
+    @Test("an invariant that declares a local operator exports it under the local's name")
+    func invariantLocalOperatorExports() throws {
+        let local = StateExpr.letIn([LocalOperator("item", body: .bool(true))], .variable("item"))
+        let module = try rootLines(TLASpec(name: "InvariantLocal", variables: [.init(name: "count", initial: .int(0))],
+            actions: [.init(name: "advance", body: .assign(.named("count"), .int(1)))],
+            invariants: [.init(name: "Check", body: .and(local, .lessOrEqual(.variable("count"), .int(1))))]))
+        #expect(module.contains("item == TRUE"))
+        #expect(module.contains("Check == (IF item THEN (count <= 1) ELSE FALSE)"))
+    }
+
+    @Test("two locals of one name in one root keep the name with a numeric suffix")
+    func siblingLocalsKeepDistinctNames() throws {
+        let local = StateExpr.letIn([LocalOperator("item", body: .bool(true))], .variable("item"))
+        let other = StateExpr.letIn([LocalOperator("item", body: .lessOrEqual(.variable("count"), .int(1)))],
+            .variable("item"))
+        let module = try rootLines(TLASpec(name: "SiblingLocals", variables: [.init(name: "count", initial: .int(0))],
+            actions: [.init(name: "advance", body: .assign(.named("count"), .int(1)))],
+            invariants: [.init(name: "Check", body: .and(local, other))]))
+        #expect(module.contains("item == TRUE"))
+        #expect(module.contains("item_1 == (count <= 1)"))
+        #expect(module.contains("Check == (IF item THEN item_1 ELSE FALSE)"))
+        #expect(!module.contains { $0.contains("resolvedFunction") })
+    }
+
+    @Test("locals in an action and in an initial value are called by the local's name")
+    func actionAndInitialLocals() throws {
+        let step = StateExpr.letIn([LocalOperator("AddOne", parameters: ["n"], body: .add(.variable("n"), .int(1)))],
+            .operatorApplication(.reference("AddOne", arity: 1), [.value(.variable("count"))]))
+        let start = StateExpr.letIn([LocalOperator("Start", body: .int(2))], .variable("Start"))
+        let module = try rootLines(TLASpec(name: "ActionLocal",
+            variables: [.init(name: "count", initialization: .expression(start), origin: .source)],
+            actions: [.init(name: "advance", body: .assign(.named("count"), step))], invariants: []))
+        #expect(module.contains("Start == 2"))
+        #expect(module.contains("AddOne(n) == (n + 1)"))
+        #expect(module.contains("advance == count' = AddOne(count)"))
+        #expect(module.contains("Init == count = Start"))
     }
 }

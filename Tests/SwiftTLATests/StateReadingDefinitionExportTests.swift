@@ -60,7 +60,7 @@ struct StateReadingDefinitionExportTests {
         let program = try program(.algorithm)
         #expect(program.functionsReadingStateByName.isEmpty)
         let module = try program.renderModule()
-        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module))
+        let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
         for text in [module.renderedModuleSource, plusCal] {
             #expect(text.contains("\nRECURSIVE Successor(_)\n"))
             #expect(text.contains("\nSuccessor(__Totals_state0) == (__Totals_state0 + 1)\n"))

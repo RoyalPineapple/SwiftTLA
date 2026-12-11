@@ -109,7 +109,7 @@ private enum Algorithm: String, CaseIterable, Sendable {
         func report<Model>(_ model: Model.Type) throws -> MachineExecutionReport {
             let program = try compiledFixture(model, in: fixtures).program
             return SwiftNativeCompiler.executionReport(
-                for: try MacroCompilation(typeName: String(describing: model), program: program))
+                for: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
         }
         return switch self {
         case .bubble: try report(BubbleSort.self)

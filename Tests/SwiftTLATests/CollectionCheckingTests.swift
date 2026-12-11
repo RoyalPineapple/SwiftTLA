@@ -88,7 +88,7 @@ struct CollectionCheckingTests {
         #expect(committed.snapshot == full)
         let compilation = try syntaxSpecification(ArrayStepMachine.self, in: "CollectionCheckingFixtures.swift")
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let model = try MacroCompilation(typeName: "ArrayStepMachine", program: program)
+        let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ArrayStepMachine"))
         var emitter = NativeSwiftEmitter(model: model)
         let members = try emitter.machineMembers()
         let action = try #require(program.behavior.actions.first)

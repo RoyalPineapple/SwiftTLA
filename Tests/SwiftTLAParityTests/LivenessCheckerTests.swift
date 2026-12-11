@@ -133,7 +133,7 @@ struct LivenessCheckerTests {
     ], fairness: [(scope: "leave", isStrong: strongConcreteFairness)], matches: { $0 == $1 },
       actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
     for strongAbstractFairness in [false, true] {
-      let witness = checker.fairnessViolation(initialStates: ["start"],
+      let witness = try checker.fairnessViolation(initialStates: ["start"],
         isStrong: strongAbstractFairness, enabledStates: ["on"],
         takesAction: { $0 == "start" || $1 == "exit" })
       if strongAbstractFairness && !strongConcreteFairness {

@@ -1384,18 +1384,3 @@ private func sequenceElements(from value: CompiledValue) throws -> [CompiledValu
         throw EvalError.expected(.sequence, actual: [value])
     }
 }
-
-package func evaluateClosed(_ expression: StateExpr) throws -> TLAValue {
-    let compilation = try TLASpec(
-        name: "ClosedExpression",
-        variables: [],
-        actions: [],
-        invariants: [.init(name: "value", body: expression)]
-    ).compile()
-    guard let invariant = compilation.semantics.behavior.invariants.first else {
-        throw CompiledEvaluationError.unresolvedOperator
-    }
-    let value = try CompiledEvaluator(variableValues: [:], operators: compilation.semantics.operators)
-        .evaluate(invariant.predicate.expression)
-    return try value.rendered(using: compilation.layout)
-}
