@@ -2,7 +2,7 @@ import Foundation
 import SwiftTLANativeCompiler
 import Testing
 import UpstreamParity
-@testable import SwiftTLA
+import SwiftTLA
 
 /// Every module text and every `.cfg` comes from one frame and one configuration writer.
 /// The expected texts below are written by hand from the TLA+ module layout.
@@ -112,7 +112,7 @@ struct ModuleFrameAssemblyTests {
              index == 2 ? line == "\(check.postcondition) == TLCGet(\"stats\").distinct = 2" : true,
              index == 3 ? line == "====" : true, index == 4 ? line.isEmpty : true].allSatisfy { $0 }
         })
-        let constants = try #require(rendered.tlaBundle.cfg).split(separator: "\n").filter { $0.hasPrefix("CONSTANT ") }
+        let constants = rendered.tlaBundle.cfg.split(separator: "\n").filter { $0.hasPrefix("CONSTANT ") }
         #expect(check.bundle.cfg == (["INIT \(name)Init", "NEXT \(name)Next", "CHECK_DEADLOCK FALSE"] + constants.map(String.init)
             + ["INVARIANT \(check.invariant)", "POSTCONDITION \(check.postcondition)"]).joined(separator: "\n") + "\n")
     }
@@ -125,7 +125,7 @@ struct ModuleFrameAssemblyTests {
         let recording = try #require(try rendered.initialEvaluationFailureBundle(capturingRecord: true))
         let base = rendered.tlaBundle.root.name
         let name = base + "__InitialFailureCheck"
-        let constants = try #require(rendered.tlaBundle.cfg).split(separator: "\n").filter { $0.hasPrefix("CONSTANT ") }
+        let constants = rendered.tlaBundle.cfg.split(separator: "\n").filter { $0.hasPrefix("CONSTANT ") }
         #expect(probe.root.name == name)
         #expect(probe.tla == """
             ---- MODULE \(name) ----
