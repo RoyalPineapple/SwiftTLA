@@ -229,7 +229,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         case .always, .all, .conditional: preconditionFailure("Transition and compound conditions are checked before state liveness conditions")
         }
 
-        let components = fairComponents(in: search.cycleStates, fairness: fairness, enabled: enabled)
+        let components = try fairComponents(in: search.cycleStates, fairness: fairness, enabled: enabled)
         let witness = findWitness(
             components.fair,
             initialStates: initialStates,
@@ -259,7 +259,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         if let reason = invalidGraph(initialStates: initialStates, isComplete: isComplete) {
             return .init(status: .unavailable, reason: reason)
         }
-        let components = fairComponents(in: states, fairness: fairness, enabled: enabled)
+        let components = try fairComponents(in: states, fairness: fairness, enabled: enabled)
 
         var reachable = Set(initialStates)
         var pending = initialStates
@@ -297,13 +297,13 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
     func fairnessViolation(
         initialStates: [State], isStrong: Bool, enabledStates: Set<State>,
         takesAction: @Sendable (State, State) -> Bool
-    ) -> FairLassoWitness<State, Action?>? {
+    ) throws -> FairLassoWitness<State, Action?>? {
         guard !enabledStates.isEmpty else { return nil }
         let cycleStates = isStrong ? states : enabledStates
         func allowsEdge(_ edge: GraphEdge<State, Action>) -> Bool {
             !takesAction(edge.source, edge.target)
         }
-        let components = fairComponents(in: cycleStates, fairness: fairness, enabled: enabled,
+        let components = try fairComponents(in: cycleStates, fairness: fairness, enabled: enabled,
             allowsEdge: allowsEdge)
         return findWitness(components.fair, initialStates: initialStates,
             prefixStates: nil, prefixContinuationStates: nil,
@@ -336,19 +336,19 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         fairness: [(scope: Scope, isStrong: Bool)],
         enabled: [Scope: [State: Bool]],
         allowsEdge: (GraphEdge<State, Action>) -> Bool = { _ in true }
-    ) -> (fair: [Set<State>], rejected: [Set<State>]) {
+    ) throws -> (fair: [Set<State>], rejected: [Set<State>]) {
         var fair: [Set<State>] = []
         var rejected: [Set<State>] = []
 
-        func prune(_ candidates: Set<State>) {
-            for component in stronglyConnectedComponents(in: candidates, allowsEdge: allowsEdge) where !component.isEmpty {
+        func prune(_ candidates: Set<State>) throws {
+            for component in try stronglyConnectedComponents(in: candidates, allowsEdge: allowsEdge) where !component.isEmpty {
                 if let action = fairness.compactMap({ condition -> Scope? in
                     guard condition.isStrong else { return nil }
                     return isFair(condition, in: component, enabled: enabled, allowsEdge: allowsEdge) ? nil : condition.scope
                 }).first {
                     rejected.append(component)
                     let reduced = component.filter { enabled[action]?[$0] != true }
-                    if !reduced.isEmpty { prune(Set(reduced)) }
+                    if !reduced.isEmpty { try prune(Set(reduced)) }
                     continue
                 }
                 if fairness.contains(where: { !isFair($0, in: component, enabled: enabled, allowsEdge: allowsEdge) }) {
@@ -359,7 +359,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             }
         }
 
-        prune(states)
+        try prune(states)
         return (fair, rejected)
     }
 
@@ -548,56 +548,34 @@ extension LivenessChecker {
         return nil
     }
 
+    /// The strongly connected components of the allowed states over the allowed edges, in the order
+    /// Tarjan's algorithm finishes them: roots in state order, edges in edge order.
+    ///
+    /// The search is the machine generated from the `StronglyConnectedComponents` model, which TLC checks.
+    /// This function numbers the allowed states from one in state order, lists the targets of each one's
+    /// allowed edges in edge order (the stutter edge to the state itself changes nothing and is left out),
+    /// and maps the component numbers back.
     private func stronglyConnectedComponents(
         in allowed: Set<State>, allowsEdge: (GraphEdge<State, Action>) -> Bool = { _ in true }
-    ) -> [Set<State>] {
-        var indices: [State: Int] = [:]
-        var stack: [State] = []
-        var onStack: Set<State> = []
-        var components: [Set<State>] = []
-        var pending: [(state: State, successors: ArraySlice<State>, lowlink: Int)] = []
-
-        func discover(_ state: State) {
-            let index = indices.count
-            indices[state] = index
-            stack.append(state)
-            onStack.insert(state)
-            let successors = edges(from: state).sorted(by: edgeOrder)
-                .filter { allowed.contains($0.target) && allowsEdge($0) }
-                .map(\.target)
-            pending.append((state, ArraySlice(successors), index))
-        }
-
-        for root in allowed.sorted(by: stateOrder) where indices[root] == nil {
-            discover(root)
-            while !pending.isEmpty {
-                let current = pending.count - 1
-                if let target = pending[current].successors.popFirst() {
-                    if let targetIndex = indices[target] {
-                        if onStack.contains(target) {
-                            pending[current].lowlink = min(pending[current].lowlink, targetIndex)
-                        }
-                    } else {
-                        discover(target)
-                    }
-                    continue
-                }
-                let completed = pending.removeLast()
-                if completed.lowlink == indices[completed.state] {
-                    var component: Set<State> = []
-                    while let node = stack.popLast() {
-                        onStack.remove(node)
-                        component.insert(node)
-                        if node == completed.state { break }
-                    }
-                    components.append(component)
-                }
-                if !pending.isEmpty {
-                    let parent = pending.count - 1
-                    pending[parent].lowlink = min(pending[parent].lowlink, completed.lowlink)
-                }
+    ) throws -> [Set<State>] {
+        let ordered = allowed.sorted(by: stateOrder)
+        var numbers: [State: Int] = [:]
+        numbers.reserveCapacity(ordered.count)
+        for (position, state) in ordered.enumerated() { numbers[state] = position + 1 }
+        var offsets = [0]
+        offsets.reserveCapacity(ordered.count + 1)
+        var targets: [Int] = []
+        for state in ordered {
+            for edge in explicitEdges(from: state).sorted(by: edgeOrder) where allowsEdge(edge) {
+                if let number = numbers[edge.target] { targets.append(number) }
             }
+            offsets.append(targets.count)
         }
+        let configuration = StronglyConnectedComponents.Configuration(count: ordered.count, offsets: offsets, targets: targets)
+        var machine = try StronglyConnectedComponents.Machine.makeMachine(configuration: configuration)
+        _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
+        var components = [Set<State>](repeating: [], count: machine.state.components)
+        for (position, state) in ordered.enumerated() { components[machine.state.component[position] - 1].insert(state) }
         return components
     }
 

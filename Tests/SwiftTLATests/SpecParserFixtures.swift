@@ -73,6 +73,7 @@ enum DefinePhaseGeneratedModel {
             }
             phase
             FormalDefinition("Visible", parameters: [], body: true, plusCalPhase: .define)
+            Invariant("Shown") { FormalCall(as: Bool.self, "Visible") }
         }
     }
 }

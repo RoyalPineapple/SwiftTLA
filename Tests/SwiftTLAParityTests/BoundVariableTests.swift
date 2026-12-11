@@ -87,8 +87,9 @@ import UpstreamParity
 
   @Test("Partial function override renders a domain-preserving conditional")
   func partialFunctionOverrideRendersConditional() throws {
+    // The base function's entry gives the override its key and value types.
     let expression = StateExpr.partialFunctionOverriding(
-      .value(.function([:])), key: .int(1), value: .int(0))
+      .value(.function([.int(2): .int(5)])), key: .int(1), value: .int(0))
     let rendered = try renderedStateExpression(expression)
 
     #expect(rendered.contains("__typedPartialFunctionOverrideEntry"))
@@ -190,8 +191,12 @@ import UpstreamParity
     let fun = StateExpr.functionLiteral(p, in: domain, (p * 10).raw)
     let spec = TLASpec("FunctionLiteral") {
       FormalDefinition("Double", parameters: [], body: fun)
+      Invariant("Doubled") {
+        StateExpr.equal(.operatorApplication(.reference("Double", arity: 0), []),
+          .operatorApplication(.reference("Double", arity: 0), []))
+      }
     }
-    let tla = try spec.compile().render().tlaBundle.tla
+    let tla = try spec.compile().productExport().tlaBundle.tla
     #expect(tla.contains("Double == [p \\in {1, 2} |-> (p * 10)]"))
   }
 }

@@ -18,6 +18,7 @@ struct SymmetryExportTests {
     @Test("Declared symmetry remains available without reducing the default TLC check")
     func explicitSymmetryExportsToBothFiles() throws {
         let spec = TLASpec("ExplicitSymmetry") {
+            Variable(Var<Int>("counter"), 0)
             Symmetry("Members", Set([1, 2]))
         }
 

@@ -62,13 +62,14 @@ struct FormalOperatorTests {
     )
     let spec = TLASpec(
       name: "NullaryFormal",
-      variables: [],
+      variables: [.init(name: "counter", initialization: .expression(
+        .operatorApplication(.reference("InitialState", arity: 0), [])), origin: .source)],
       actions: [],
       invariants: [],
       formalOperatorDefinitions: [initialState]
     )
 
-    #expect(try spec.compile().render().tlaBundle.tla.contains("InitialState == 0"))
+    #expect(try spec.compile().productExport().tlaBundle.tla.contains("InitialState == 0"))
   }
 
   @Test("a #spec higher-order formal definition preserves parser and builder trees")
@@ -108,9 +109,11 @@ struct FormalOperatorTests {
       invariants: []
     )
 
-    let rendered = try spec.compile().render().tlaBundle.root.tla
+    let rendered = try spec.compile().productExport().tlaBundle.root.tla
 
-    #expect(rendered.contains("(LET value == counter IN (value + 1))"))
+    // A LAMBDA applied in place has no name: its function keeps a generated one.
+    #expect(rendered.contains("\n__LambdaApplication_resolvedFunction0(value) == (value + 1)\n"))
+    #expect(rendered.contains("\nadvance == counter' = __LambdaApplication_resolvedFunction0(counter)\n"))
   }
 
   @Test("compilation rejects formal operator arity mismatches")
@@ -285,7 +288,7 @@ struct FormalOperatorTests {
     )
 
     let compilation = try spec.compile()
-    let rendered = try compilation.render().tlaBundle.root.tla
+    let rendered = try compilation.productExport().tlaBundle.root.tla
     let operation = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
     let formalName = try #require(compilation.bindings.operatorName(operation))
     #expect(compilation.bindings.sourceOperators[name] == operation)
@@ -305,9 +308,15 @@ struct FormalOperatorTests {
                        "TRUE": "TRUE_2", "FALSE": "FALSE_2", "BOOLEAN": "BOOLEAN_2", "STRING": "STRING_2"][parameterName] {
       #expect(formalParameterName == expected)
     }
-    #expect(rendered.contains("\(formalName)(\(formalParameterName)(_),"))
     #expect(!["Len", "Spec"].contains(formalName))
-    #expect(rendered.contains("\(formalName)("))
+    // The export writes the definition once per callback, without its operator parameter: the LAMBDA is a
+    // definition named after the parameter it is passed as. A name that the binding layer prefixed with an
+    // underscore (the prefix of generated names) keeps a generated name.
+    let copy = formalName.hasPrefix("_") ? "__FormalTransition_resolvedFunction0" : formalName
+    let callback = formalParameterName.hasPrefix("_") ? "__FormalTransition_resolvedFunction1" : formalParameterName
+    #expect(rendered.contains("\n\(copy)(initial) == \(callback)(\(callback)(initial))\n"))
+    #expect(rendered.contains("\n\(callback)(value) == (value + 1)\n"))
+    #expect(rendered.contains("\nadvance == counter' = \(copy)(counter)\n"))
     #expect(rendered.split(separator: "\n").filter { $0.hasPrefix("Spec ==") }.count == 1)
   }
 
@@ -371,7 +380,7 @@ struct FormalOperatorTests {
       )
 
       let compilation = try consumer.compile()
-      let bundle = try compilation.render().tlaBundle
+      let bundle = try compilation.productExport().tlaBundle
       let operation = try #require(compilation.bindings.sourceOperators[reference])
       let formalName = try #require(compilation.bindings.operatorName(operation))
       let exportedName = try #require(formalName.split(separator: "!").last)
@@ -385,8 +394,18 @@ struct FormalOperatorTests {
       #expect(bundle.root.tla.contains("CONSTANTS Spec_1"))
       #expect(compilation.bindings.operatorNames.values.filter { $0 == formalName }.count == 1,
         "An imported operator alias must not be captured by a distinct local declaration")
-      #expect(bundle.root.tla.contains("\(formalName)("))
-      #expect(try #require(bundle.imports.first).tla.contains("\(exportedName)("))
+      // A call with a LAMBDA argument is a typed copy in the root, not a call by name: the copy takes the
+      // operator's name with a suffix (the bare name is the imported module's), the LAMBDA the parameter's name.
+      let copy = exportedName.hasPrefix("_") ? "__FormalConsumer_resolvedFunction0" : "\(exportedName)_1"
+      #expect(bundle.root.tla.contains("\n\(copy)(initial) == operation(operation(initial))\n"))
+      #expect(bundle.root.tla.contains("\noperation(value) == (value + 1)\n"))
+      #expect(bundle.root.tla.contains("\nadvance == counter' = \(copy)(counter)\n"))
+      if qualified {
+        // Nothing calls the instance by name, so the export writes neither its INSTANCE line nor its module.
+        #expect(bundle.imports.isEmpty)
+      } else {
+        #expect(try #require(bundle.imports.first).tla.contains("\(exportedName)("))
+      }
     }
   }
 
@@ -418,9 +437,15 @@ struct FormalOperatorTests {
           .linkedOperators.formalOperatorDefinitions
       ) == .int(6)
     )
-    let rendered = try Folds.module.compile().render().tlaBundle.tla
-    #expect(rendered.contains("MapThenFoldSet(op(_, _),"))
-    #expect(rendered.contains("choose(_),"))
+    // A library module reaches TLA+ as an import of a model that uses it.
+    let model = TLASpec("FoldsUser") {
+      Import(Folds.module)
+      Var("total", 0)
+      Action("fold") { ActionExpr.assign(.named("total"), expression) }
+    }
+    let folds = try #require(try model.compile().productExport().tlaBundle.imports.first { $0.name == "Folds" })
+    #expect(folds.tla.contains("MapThenFoldSet(op(_, _),"))
+    #expect(folds.tla.contains("choose(_),"))
   }
 
   @Test("Functions definitions execute through the imported formal environment")
@@ -463,7 +488,13 @@ struct FormalOperatorTests {
     #expect(try compiledValue(pointwise, formalOperators: functions) == .function([
       .int(1): .int(11), .int(2): .int(22), .int(3): .int(33)
     ]))
-    #expect(try FunctionsModule.module.compile().render().tlaBundle.tla.contains("Restrict(f, S) =="))
+    let model = TLASpec("FunctionsUser") {
+      Import(FunctionsModule.module)
+      Var("total", 0)
+      Action("restrict") { ActionExpr.assign(.named("total"), .functionApply(restrict, .int(1))) }
+    }
+    let imported = try #require(try model.compile().productExport().tlaBundle.imports.first { $0.name == "Functions" })
+    #expect(imported.tla.contains("Restrict(f, S) =="))
   }
 
 }
