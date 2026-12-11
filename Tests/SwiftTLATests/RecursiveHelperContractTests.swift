@@ -84,6 +84,7 @@ struct RecursiveHelperContractTests {
         try machine.send(.exchange)
         try machine.send(.compare)
         #expect(machine.state.left == [1, 3, 0])
+        #expect(machine.state.right == [1, 2])
         #expect(machine.state.ordered == Order.isLexLeq([1, 3, 0], [1, 2], 0))
         #expect(!machine.state.ordered)
     }

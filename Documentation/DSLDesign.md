@@ -1748,8 +1748,8 @@ enum Warehouse {
   a closure. The type checker specialises a helper for each callback, so such a
   recursion would ask for a new specialisation at every call, and a TLA+
   `RECURSIVE` operator takes no operator parameter. The diagnostic reads
-  `Helper function 'name' recurses through a closure (name -> name): ...
-  Native specialization exceeds the compiler limit when a helper calls itself
+  `Helper function 'name' recurses through a closure (name -> name): ...;
+  native specialization exceeds the compiler limit when a helper calls itself
   through a callback, ...`.
 - **Parameters.** A value parameter, or a closure that takes values and returns
   a value. A helper's parameter must not share a name with a state variable:
