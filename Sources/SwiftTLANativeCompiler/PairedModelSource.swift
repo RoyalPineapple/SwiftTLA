@@ -19,11 +19,11 @@ package enum PairedModelSource {
 
     /// The pair written in `declaration`, or nil when its `spec` is an ordinary one.
     package static func machines(in declaration: some DeclGroupSyntax & NamedDeclSyntax,
-                                 modules: [String: TLASpec] = [:]) throws -> PairedMachines? {
+                                 modules: [String: TLASpec] = TLAStandardLibrary.formalModules) throws -> PairedMachines? {
         try read(in: declaration, modules: modules)?.machines
     }
 
-    static func read(in declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:]) throws -> Reading? {
+    static func read(in declaration: some DeclGroupSyntax, modules: [String: TLASpec]) throws -> Reading? {
         let members = declaration.memberBlock.members
         guard let specification = try PairedSpecificationSyntax.find(in: members) else { return nil }
         guard let pair = declaration.as(EnumDeclSyntax.self)?.name.text,

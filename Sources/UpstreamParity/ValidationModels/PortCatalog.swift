@@ -61,7 +61,7 @@ public struct PortCatalog: Sendable {
     package let formalModules: [String: TLASpec]
 
     public init(modelDirectory: String = "", models: [PortModel] = [], assumptions: [PortAssumptions] = [],
-                refinements: [String: String] = [:], formalModules: [String: TLASpec] = [:],
+                refinements: [String: String] = [:], formalModules: [String: TLASpec] = TLAStandardLibrary.formalModules,
                 referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:]) {
         self.modelDirectory = modelDirectory
         self.models = models

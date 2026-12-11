@@ -42,7 +42,7 @@ package enum TLASpecVerifier {
         }
     }
 
-    package static func parseAndVerify(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:], armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> MacroCompilation {
+    package static func parseAndVerify(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = TLAStandardLibrary.formalModules, armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> MacroCompilation {
         try verifiedModel(declaration, modules: modules, armLocation: armLocation) { parsed in
             (try parsed.compile(), ())
         }.model
@@ -50,7 +50,7 @@ package enum TLASpecVerifier {
 
     /// Also returns the specification the syntax parser read and the compilation the model was resolved from.
     package static func parseAndVerifyRetainingSpecification(
-        _ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
+        _ declaration: some DeclGroupSyntax, modules: [String: TLASpec],
         armLocation: ((FunctionCallExprSyntax) -> String?)? = nil
     ) throws -> (model: MacroCompilation, parsed: TLASpec, specification: CompiledSpecification) {
         let verified = try verifiedModel(declaration, modules: modules, armLocation: armLocation) { parsed in
@@ -71,7 +71,7 @@ package enum TLASpecVerifier {
         var sourceTypeResolver: SourceTypeResolver { SourceTypeResolver(metadata: sourceMetadata) }
     }
 
-    static func parsedModel(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:], armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> ParsedModel {
+    static func parsedModel(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec], armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> ParsedModel {
         let typeName: String
         if let model = declaration.as(StructDeclSyntax.self) { typeName = model.name.text }
         else if let model = declaration.as(EnumDeclSyntax.self),
@@ -141,7 +141,7 @@ package enum TLASpecVerifier {
     }
 
     private static func verifiedModel<Evidence>(
-        _ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
+        _ declaration: some DeclGroupSyntax, modules: [String: TLASpec],
         armLocation: ((FunctionCallExprSyntax) -> String?)?,
         compile: (TLASpec) throws -> (CompiledSpecification, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
@@ -287,7 +287,7 @@ public struct CompiledModel: Sendable {
     /// How the generated machine runs each action, with the argument checks that build a whole domain.
     package var executionReport: MachineExecutionReport { SwiftNativeCompiler.executionReport(for: compilation) }
 
-    public init<D: DeclGroupSyntax & NamedDeclSyntax>(declaration: D, fileName: String = "<source>", modules: [String: TLASpec] = [:]) throws {
+    public init<D: DeclGroupSyntax & NamedDeclSyntax>(declaration: D, fileName: String = "<source>", modules: [String: TLASpec] = TLAStandardLibrary.formalModules) throws {
         if TLASpecVerifier.storedInstanceBinding(in: declaration) != nil {
             throw CompiledValueType.diagnostic(declaration.name.text, TLASpecVerifier.storedInstanceMessage)
         }
@@ -307,7 +307,7 @@ public struct CompiledModel: Sendable {
     }
 
     /// Selects one top-level model by its Swift declaration name.
-    public init(source: String, declarationNamed name: String, fileName: String = "<source>", modules: [String: TLASpec] = [:]) throws {
+    public init(source: String, declarationNamed name: String, fileName: String = "<source>", modules: [String: TLASpec] = TLAStandardLibrary.formalModules) throws {
         let file = Parser.parse(source: source)
         // Read each model through its statement in the file, so that its positions, and so the lines of the authored
         // arms' locations, are the file's.
@@ -326,7 +326,7 @@ public struct CompiledModel: Sendable {
         } else { throw ModelMacroError.invalidHost }
     }
 
-    public init(contentsOf file: URL, declarationNamed name: String, modules: [String: TLASpec] = [:]) throws {
+    public init(contentsOf file: URL, declarationNamed name: String, modules: [String: TLASpec] = TLAStandardLibrary.formalModules) throws {
         try self.init(source: String(contentsOf: file, encoding: .utf8), declarationNamed: name, fileName: file.path, modules: modules)
     }
 
