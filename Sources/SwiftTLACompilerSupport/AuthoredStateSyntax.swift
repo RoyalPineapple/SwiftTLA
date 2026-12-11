@@ -51,6 +51,8 @@ package struct AuthoredStateField {
         /// Every value of the model's type parameter with this name.
         case keys(String)
         case subsets(Self, storage: String?), sequences(Self)
+        /// Every function from the first domain to the second: a dictionary input.
+        case functions(Self, Self)
 
         package var swiftExpression: String {
             switch self {
@@ -62,6 +64,7 @@ package struct AuthoredStateField {
             case .subsets(let member, let storage):
                 "Subsets(of: " + member.swiftExpression + (storage.map { ".assuming(" + $0 + ".self)" } ?? "") + ")"
             case .sequences(let member): "Sequences(of: " + member.swiftExpression + ")"
+            case .functions(let key, let value): "Functions(from: " + key.swiftExpression + ", to: " + value.swiftExpression + ")"
             }
         }
 
@@ -78,6 +81,10 @@ package struct AuthoredStateField {
                 guard let shape = try? resolver.formalShape(for: storage), shape.isSupported else { return nil }
                 return .powerSet(.assertView(domain, shape))
             case .sequences(let member): return member.expression(using: resolver, enumValues: enumValues).map(StateExpr.sequenceSet)
+            case .functions(let key, let value):
+                guard let keys = key.expression(using: resolver, enumValues: enumValues),
+                      let values = value.expression(using: resolver, enumValues: enumValues) else { return nil }
+                return .functionSet(keys, values)
             }
         }
     }
@@ -111,6 +118,11 @@ package struct AuthoredStateField {
                     && (["Int", "Bool", "FormalString"].contains(element.trimmedDescription) || typeParameters.contains(element.trimmedDescription))
                 return .subsets(domain, storage: inferred ? nil : type.trimmedDescription)
             }
+        }
+        if let dictionary = type.as(DictionaryTypeSyntax.self), ModelTypeParameters.mentions(dictionary.key, typeParameters),
+           let key = configurationDomain(dictionary.key, typeParameters: typeParameters),
+           let value = configurationDomain(dictionary.value, typeParameters: typeParameters) {
+            return .functions(key, value)
         }
         if let array = type.as(ArrayTypeSyntax.self), ModelTypeParameters.mentions(array.element, typeParameters),
            let domain = configurationDomain(array.element, typeParameters: typeParameters) {

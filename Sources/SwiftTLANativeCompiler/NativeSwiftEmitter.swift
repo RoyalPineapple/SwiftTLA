@@ -137,7 +137,10 @@ struct NativeSwiftEmitter {
         if let name = shared.names[signature] { return "\(model.machineTypeName).\(name)" }
         let name = "\(prefix)\(shared.declarations.count)"
         shared.names[signature] = name
-        shared.declarations.append("private static let \(name): \(type) = \(value)")
+        // A generic type has no static stored properties; a generic machine computes its constants.
+        shared.declarations.append(program.typeParameters.isEmpty
+            ? "private static let \(name): \(type) = \(value)"
+            : "private static var \(name): \(type) { \(value) }")
         return "\(model.machineTypeName).\(name)"
     }
 
