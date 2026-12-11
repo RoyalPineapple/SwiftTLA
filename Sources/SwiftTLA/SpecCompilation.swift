@@ -2815,6 +2815,11 @@ extension CompiledProgram {
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
         renderer.localDefinitions = localDefinitionPlacement(exported)
+        // A generated refinement's mappings are written into this module after it is rendered
+        // (`renderGeneratedModelValue`), so a fold there calls this module's FoldRight.
+        if generatedRefinements.contains(where: { ($0.parameters + $0.state).contains { $0.value.expression.containsFold } }) {
+            renderer.declareFoldRight()
+        }
         if structuralPath.isEmpty && allowConfiguredIntegers && isEligibleForConfiguredInt64 {
             let occupied = reserved.union(binderNames.values).union(modelValues)
                 .union(layout.actions.map(\.renderedName)).union(moduleNames.values)
@@ -3112,7 +3117,8 @@ private extension CompiledModuleMetadata {
         return RenderedModule(
             moduleName: name, moduleNames: renderer.moduleNames,
             renderedModuleSource: source, constantValues: constants,
-            localDefinitions: renderer.outlineDefinitions + (renderer.shapeOperators?.definitions ?? []),
+            localDefinitions: (renderer.foldRightDefinition().map { [$0] } ?? []) + renderer.outlineDefinitions
+                + (renderer.shapeOperators?.definitions ?? []),
             evaluationFailureDeclarations: directOutput.evaluationFailureDeclarations,
             initialEvaluationFailure: directOutput.initialFailureAggregate,
             initialEvaluationFailureRecord: directOutput.initialFailureRecord,
@@ -3210,6 +3216,10 @@ private extension CompiledModuleMetadata {
             }
             if let stringOrder = renderer.stringOrderDefinition() {
                 completed.insert(contentsOf: [stringOrder, ""], at: stringOrderOffset)
+            }
+            // Outlined definitions can contain a fold, so FoldRight comes first.
+            if let foldRight = renderer.foldRightDefinition() {
+                completed.insert(contentsOf: [foldRight, ""], at: stringOrderOffset)
             }
             return FormalStringEncoding.declare(in: completed.joined(separator: "\n") + "\n")
         }
