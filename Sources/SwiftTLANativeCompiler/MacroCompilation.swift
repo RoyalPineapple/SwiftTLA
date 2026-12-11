@@ -57,7 +57,33 @@ package final class MacroCompilation: Sendable {
         self.surface = surface
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
-        (swiftCollections, formalCollections, zeroBasedCollections) = Self.collectionSpellings(program: program, surface: surface)
+        (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
+        try Self.rejectCustomEquality(program: program, surface: surface)
+    }
+
+    /// A value in model state compares by its formal identity, so a type whose Swift equality is the author's own
+    /// cannot be stored: generated code could not keep both.
+    private static func rejectCustomEquality(program: CompiledProgram, surface: GeneratedSurface) throws {
+        guard !surface.customEqualityTypes.isEmpty else { return }
+        var pending = Array(program.variableTypes.values) + Array(program.bindingTypes.values)
+        var visited: Set<CompiledValueType> = []
+        while let type = pending.popLast() {
+            guard visited.insert(type).inserted else { continue }
+            let name: String? = switch type {
+            case .named(let name): name.hasSuffix("?") ? String(name.dropLast()) : name
+            case .nominalRecord(let name, _): name
+            default: nil
+            }
+            if let name, surface.customEqualityTypes.contains(name)
+                || surface.customEqualityTypes.contains(String(name.split(separator: ".").last ?? "")) {
+                throw CompilationDiagnostic(code: .customEqualityInModelState, stage: .validation,
+                    path: "types.\(name)", expected: "a type that compares by its formal identity",
+                    actual: "\(name) writes its own == or hash(into:)",
+                    nextSafeAction: "Remove the hand-written == and hash(into:) from \(name); "
+                        + "model state compares every value by its formal identity.")
+            }
+            pending.append(contentsOf: type.components)
+        }
     }
 
     private enum CollectionSpelling { case swift, formal, zeroBased }
@@ -65,7 +91,7 @@ package final class MacroCompilation: Sendable {
     /// Collects the author's spelling of every set and dictionary type in the model's State, Configuration and
     /// records. A type spelled one way everywhere is computed that way, when its Swift form is sound: a Swift
     /// `Set` or `Dictionary` only of members whose Swift equality is their formal equality.
-    private static func collectionSpellings(program: CompiledProgram, surface: GeneratedSurface)
+    private static func collectionSpellings(program: CompiledProgram, surface: GeneratedSurface) throws
         -> (swift: Set<CompiledValueType>, formal: Set<CompiledValueType>, zeroBased: Set<CompiledValueType>) {
         var spellings: [CompiledValueType: Set<CollectionSpelling>] = [:]
         var visitedRecords: Set<CompiledValueType> = []
@@ -113,8 +139,22 @@ package final class MacroCompilation: Sendable {
                let type = program.bindingTypes[parameter.binder] { walk(type, authored) }
         }
         for record in surface.authoredRecordFields.keys { walk(record, .nominal("")) }
+        // The first conflict in spelling order, so the same model always reports the same one.
+        if let (type, spelled) = spellings.filter({ $0.value.count > 1 }).min(by: { $0.key.swiftType < $1.key.swiftType }) {
+            let names = spelled.map { spelling -> String in
+                switch spelling {
+                case .swift: "a Swift Set or Dictionary"
+                case .formal: "a FormalSet or FormalDictionary"
+                case .zeroBased: "a ZeroBasedSequence"
+                }
+            }.sorted()
+            throw CompilationDiagnostic(code: .mixedCollectionSpelling, stage: .validation,
+                path: "types.\(type.swiftType)", expected: "one spelling of each collection type in a model",
+                actual: names.joined(separator: " and "),
+                nextSafeAction: "Spell every \(type.swiftType) in this model's State, Configuration and records the same way.")
+        }
         var swift: Set<CompiledValueType> = [], formal: Set<CompiledValueType> = [], zeroBased: Set<CompiledValueType> = []
-        for (type, spelled) in spellings where spelled.count == 1 {
+        for (type, spelled) in spellings {
             if spelled == [.zeroBased] {
                 zeroBased.insert(type)
                 continue
