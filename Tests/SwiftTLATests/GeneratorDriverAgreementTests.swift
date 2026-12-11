@@ -1,6 +1,7 @@
 import Foundation
 import SwiftParser
 import SwiftSyntax
+import SwiftSyntaxMacroExpansion
 import Testing
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
@@ -19,15 +20,22 @@ struct GeneratorDriverAgreementTests {
     /// A unique-name scheme unlike swifttla-generate's, as the compiler's is.
     static let compilerNames = "$s15CompilerFixture"
 
+    /// Expands every macro in `file` as swifttla-generate does, with the host's unique-name scheme.
+    static func expand(_ file: SourceFileSyntax, uniqueNamePrefix: String) -> String {
+        let context = BasicMacroExpansionContext(expansionDiscriminator: uniqueNamePrefix,
+            sourceFiles: [file: .init(moduleName: "Model", fullFilePath: absolutePath)])
+        let expanded = file.expand(macroSpecs: MacroExpansionHost.macros, contextGenerator: { node in
+            BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
+        }, indentationWidth: .spaces(4))
+        #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
+        return expanded.description
+    }
+
     /// Expands every macro in `source` as swifttla-generate does, and as a host shaped like the compiler does, both
     /// given the absolute path.
     static func expansions(_ source: String) throws -> (generator: String, compiler: String) {
         let file = Parser.parse(source: source)
-        let generator = MacroExpansionHost.expand(file, filePath: absolutePath)
-        let compiler = MacroExpansionHost.expand(file, filePath: absolutePath, uniqueNamePrefix: compilerNames)
-        #expect(generator.errors.isEmpty, "\(generator.errors)")
-        #expect(compiler.errors.isEmpty, "\(compiler.errors)")
-        return (generator.source, compiler.source)
+        return (expand(file, uniqueNamePrefix: "__macro_local_"), expand(file, uniqueNamePrefix: compilerNames))
     }
 
     /// Where two lists of members' tokens first differ, with the next tokens of each.
