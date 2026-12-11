@@ -1699,13 +1699,61 @@ on syntax; they do not provide a general semantic type-query interface. See the
 [Swift macro design](https://github.com/swiftlang/swift-evolution/blob/main/visions/macros.md).
 
 The implementation must therefore define a bounded, explicit DSL type contract.
-Today, reusable statements inside `#spec` use an immutable, bound `Macro`;
-immutable local `let` declarations can name supported typed model expressions.
-These forms have model semantics in both the generated machine and TLA+ export.
-An ordinary Swift function body is not implicitly imported into either backend.
-An unsupported call fails at the call site, naming the call and its missing
-model-expression contract. A future helper-function form needs an identified
-upstream case and an explicit native/formal meaning, not a runtime fallback.
+Three reuse forms have model semantics in both the generated machine and the
+TLA+ export: an immutable, bound `Macro` for statements inside `#spec`;
+immutable local `let` declarations that name supported typed model expressions;
+and helper functions for values. Any other Swift function body is not imported
+into either backend. An unsupported call fails at the call site, naming the call
+and its missing model-expression contract.
+
+### Helper functions
+
+A `static func` declared inside the `@TLAModel` declaration is a helper function
+when `#spec` calls it, directly or through another helper:
+
+```swift
+@TLAModel
+enum Warehouse {
+    static func total<Element>(_ items: [Element], of value: (Element) -> Int) -> Int {
+        items.reduce(0) { sum, item in sum + value(item) }
+    }
+    // ...
+    Invariant("WithinCapacity") { total(state.shelves) { $0.count } <= 10 }
+}
+```
+
+- **Body.** `let` declarations followed by one returned expression, or one
+  expression. A helper does not mutate, loop, throw or recurse. Recursion is
+  written as a procedure, as in PlusCal. Iteration uses the collection forms the
+  language already has: `reduce`, `filter`, `map`, `contains(where:)` and
+  `allSatisfy` on arrays, `filter` and the quantifiers on sets. A body outside
+  these rules fails at the helper's declaration with a diagnostic that names the
+  rule.
+- **Parameters.** A value parameter, or a closure that takes values and returns
+  a value. A helper's parameter must not share a name with a state variable:
+  TLA+ does not let a definition's parameter hide a variable.
+- **Swift meaning.** The helper is an ordinary Swift function and keeps its Swift
+  meaning. The type checker specialises it for each call's argument types and
+  closures, and the generated machine runs one Swift function for each
+  specialisation.
+- **TLA+ meaning.** One definition. A value parameter is a parameter; a closure
+  parameter is an operator parameter, as in `total(items, value(_)) == ...`.
+  Each call passes a `LAMBDA` for a closure, or the name of a helper or of an
+  operator parameter that it forwards. In an authored PlusCal file the
+  definition belongs in the `define` block.
+- **`reduce`** is Swift's fold: it combines the first element first. The
+  language's fold combines the last element first (`FoldRight`), so the export
+  folds the reversed sequence, `[i \in 1..Len(s) |-> s[Len(s) + 1 - i]]`, and
+  the order is the same.
+- **Type checking in Swift.** A call in `#spec` type-checks against an overload
+  that the macro adds beside each called helper. The overload takes and returns
+  typed model expressions. The model is compiled from the call's syntax, not by
+  running that overload.
+- **Scope.** A helper is visible inside its own `@TLAModel` declaration only: an
+  attached macro sees only the declaration it is attached to.
+- **Named cases.** kvsnap's `Util` module, whose `ReduceSet` is a definition
+  with an operator parameter called with a `LAMBDA`, and the folds over arrays
+  that the SwiftTLA engine models and libraries write out at each use.
 
 ## 9. Replacement and deletion map
 
@@ -1791,14 +1839,15 @@ Hosted equivalence is separate from settling the syntax and semantics.
 | B-02 | Settled: name-bearing declarations use their specified immutable Swift binding or typed enum identity; `Algorithm("name")` and `Validation("name")` register inline. Declaring a named component also registers it. Inline control statements need no extra identity. Optional `label:` is presentation-only |
 | B-03 | Settled: typed `.expect(property, .violated)` and `.expectDeadlock(.violated)` change scenario admission only; checking retains its default selections and typed result shapes |
 | B-04 | Settled for this DSL surface: only the explicit bound-step, `Next`, process-member, and projected fairness forms above declare obligations; inner process steps have no independent handles. Finite symmetry is opt-in for a registered, immutable binding, and only a safety-only TLC scenario may select it. Native checking remains unreduced. Unsupported scopes and reductions fail rather than silently changing meaning; independent parity evidence is still required |
-| B-05 | Bounded current contract: ordinary supported Swift values and the typed operations above retain their types; immutable local expressions and bound `Macro` statements are the supported reuse forms, not arbitrary Swift function bodies. Inference must resolve completely before emission; checked `Int` arithmetic and other specified evaluation failures must agree in generated Swift and TLA+, including failure identity and evaluation order. Reachable overflow is a checking failure, not a compile-time rejection. One-based DSL sequence indices apply. Additional value or helper forms require a named case and a new native/formal contract |
+| B-05 | Bounded current contract: ordinary supported Swift values and the typed operations above retain their types; immutable local expressions, bound `Macro` statements and helper functions (a `static func` of the model whose body is `let`s and one expression; its Swift meaning runs in the generated machine and its TLA+ meaning is one definition with an operator parameter for each closure parameter and a `LAMBDA` at each call; named cases: kvsnap and the SwiftTLA libraries) are the supported reuse forms, not arbitrary Swift function bodies. Inference must resolve completely before emission; checked `Int` arithmetic and other specified evaluation failures must agree in generated Swift and TLA+, including failure identity and evaluation order. Reachable overflow is a checking failure, not a compile-time rejection. One-based DSL sequence indices apply. Additional value or helper forms require a named case and a new native/formal contract |
 | B-06 | Settled for the present acceptance set: ordered assignments, procedures, recursion, typed configured populations, and bound generated-model `Instance` refinement share the one compiled model path. The concrete scenario determines the abstract instance configuration and typed mappings. Unspecified general composition is not inferred or routed through a second backend; add it only for a named upstream configuration |
 
 The B-04 positive examples are bound `WeakFairness(anyOf: [initiate, pass])`
 and safety-only `Validation {}.usingSymmetry(memberSymmetry)`; putting
 `WeakFairness(Step.pass)` inside `Each` or selecting symmetry with a temporal
-check fails. For B-05, a bound `Macro` call inside `Do` is supported, while
-`let value = arbitrarySwiftFunction()` in `#spec` fails at the call. For B-06,
+check fails. For B-05, a bound `Macro` call inside `Do` and a call of a helper
+function are supported, while `let value = arbitrarySwiftFunction()` in `#spec`
+fails at the call and a helper that loops or recurses fails at its declaration. For B-06,
 a bound generated `Instance(of: Model.self)` with a complete typed refinement
 mapping is supported; omitting an abstract state member mapping fails generated
 consumer compilation. These are acceptance examples, not automatic proof of
