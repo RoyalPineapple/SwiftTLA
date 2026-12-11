@@ -19,6 +19,7 @@ Each negative probe must fail to compile. Build it on request only:
 PROBE_NEGATIVE=1 swift build --target SignatureOnlyWrong      # wrong guessed signature
 PROBE_NEGATIVE=1 swift build --target SignatureOnlyUnpinned   # use does not pin the type
 PROBE_NEGATIVE=1 swift build --target LinkedTypeError         # model macro reports library/type errors
+PROBE_NEGATIVE=1 swift build --target MacroDeclNegative       # a macro cannot write a macro declaration
 PROBE_CYCLE=1    swift build --target CycleModels             # plugin cannot link its own models' module
 ```
 
@@ -36,6 +37,8 @@ PROBE_CYCLE=1    swift build --target CycleModels             # plugin cannot li
 | `SignatureOnlyUnpinned` (negative) | Option 1, unconstrained use | `Tally.total(a) == Tally.total(b)` pins nothing. The macro must stop: `cannot infer the signature of Tally.total: the use does not pin its types`. |
 | `LinkedTypeError` (negative) | Design A diagnostics | With the library linked, the model macro itself reports `Tally.total expects [Int] for 'items', got Int` and `Node has no field 'name'` at the author's source position, before Swift sees generated code. |
 | `CycleModels` (negative) | a library in the model's own module | SwiftPM rejects `CycleModels -> CyclePlugin -> CycleModels`. A plugin cannot link the module whose models it expands, so in Design A a library or a shared type lives in a different module from the models that use it. |
+| `ProbeExpansion` + `GeneratedPlugin` + `GeneratedPluginApp` | an author's plugin written by a macro | An author's plugin can be 2 lines: `@main @TLAModelPlugin(Tally.self, CacheState.self, Node.self) struct CacheModelsPlugin {}`. The attached macro adds the nested model macro type, `providingMacros` and the `CompilerPlugin` conformance. The model code in `ProbeExpansion` is shared, and the plugin only supplies the list. A first attempt with a freestanding macro failed: `macro expansion cannot introduce '@main' type`. So the author must write `@main struct` themselves. |
+| `MacroDeclNegative` (negative) | the model module's macro declaration | A macro cannot write `macro TLAModel() = #externalMacro(...)`: `macro expansion cannot introduce macro`. The model module keeps that one line, written by hand. |
 | `SourceScanPlugin` + `SourceScanTool` + `ScannedApp` | Option 2 (build-tool plugin) | A build-tool plugin sees every Swift file of its target and of all recursive dependencies (here 250+ files, including swift-syntax, because macro dependencies count), and can add generated files. It cannot remove or rewrite the author's files, add attributes to their members, or add stored members. It reruns whenever any of those inputs changes. |
 
 ## Measured here (4-CPU Linux container, debug)

@@ -31,6 +31,11 @@ let package = Package(
         .executableTarget(name: "App", dependencies: ["ProbeKit", "SharedFormal", "AppModelPlugin"], swiftSettings: settings),
         // Option 1 without linking: the model macro guesses a signature and Swift checks the guess.
         .executableTarget(name: "SignatureOnly", dependencies: ["ProbeKit", "SharedFormal"], swiftSettings: settings),
+        // Can a macro write the author's model plugin? The plugin body is one `#TLAModelPlugin(...)` line.
+        .target(name: "ProbeExpansion", dependencies: ["ProbeMacros"] + syntax, swiftSettings: settings),
+        .macro(name: "GeneratedPlugin", dependencies: ["ProbeExpansion", "ProbeKit", "SharedFormal"] + syntax,
+            swiftSettings: settings),
+        .executableTarget(name: "GeneratedPluginApp", dependencies: ["GeneratedPlugin"], swiftSettings: settings),
         // Option 2: a build-tool plugin that sees the target's and its dependencies' source files.
         .executableTarget(name: "SourceScanTool", swiftSettings: settings),
         .plugin(name: "SourceScanPlugin", capability: .buildTool(), dependencies: ["SourceScanTool"]),
@@ -45,6 +50,7 @@ if ProcessInfo.processInfo.environment["PROBE_NEGATIVE"] == "1" {
     package.targets += [
         .executableTarget(name: "SignatureOnlyWrong", dependencies: ["ProbeKit", "SharedFormal"], swiftSettings: settings),
         .executableTarget(name: "SignatureOnlyUnpinned", dependencies: ["ProbeKit", "SharedFormal"], swiftSettings: settings),
+        .executableTarget(name: "MacroDeclNegative", dependencies: ["ProbeKit", "GeneratedPlugin"], swiftSettings: settings),
         .executableTarget(name: "LinkedTypeError", dependencies: ["ProbeKit", "SharedFormal", "AppModelPlugin"],
             swiftSettings: settings),
     ]

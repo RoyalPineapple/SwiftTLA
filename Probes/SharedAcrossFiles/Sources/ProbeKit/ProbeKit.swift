@@ -24,3 +24,6 @@ public struct StateMapping<Abstract>: Sendable {
 public func Map<Abstract, Value>(_ target: KeyPath<Abstract, Value>, from source: Value) -> StateMapping<Abstract> {
     StateMapping(field: "\(target)")
 }
+
+@freestanding(declaration, names: named(TLAModel))
+public macro DeclareModelMacro() = #externalMacro(module: "ProbeMacros", type: "MacroDeclarationMacro")
