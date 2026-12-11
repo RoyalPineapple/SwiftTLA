@@ -280,5 +280,15 @@
     "expect_layer": "tests",
     "expect_test": "NativeAuthoredStateStorageTests",
     "why": "A state dictionary whose authored type is the computing type is converted through the untyped value again at its reads. The search then pays a whole-variable conversion where a plain read is enough: nano-medium took 50 minutes."
+  },
+  {
+    "id": "mapped-sequence-binder-named-by-offset",
+    "construct": "compiler-generated binder name",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser.swift",
+    "find": "let binder = structuralBinderName(.expression, of: closure)",
+    "replace": "let binder = \"__binder_\\(closure.positionAfterSkippingLeadingTrivia.utf8Offset)_e0\"",
+    "expect_layer": "tests",
+    "expect_test": "SourceLayoutIndependentOutputTests",
+    "why": "A mapped sequence's binder is named from its byte offset, so a comment earlier in the model changes the exported TLA+."
   }
 ]

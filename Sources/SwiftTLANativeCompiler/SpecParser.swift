@@ -222,11 +222,11 @@ package final class ParserSession {
             }
         }
 
-        func binderName(for source: String, in closure: ClosureExprSyntax, column: UInt = 0) -> String {
+        func binderName(for source: String, in closure: ClosureExprSyntax, ordinal: Int = 0) -> String {
             if source != "_", !source.hasPrefix("$"), !containsBinding(named: source), !hasField(source) {
                 return source
             }
-            let proposed = generatedBinderName(line: UInt(closure.positionAfterSkippingLeadingTrivia.utf8Offset), column: column)
+            let proposed = structuralBinderName(.expression, of: closure, ordinal: ordinal)
             var occupied = Set(bindings.compactMap(\.sourceName))
             occupied.formUnion(bindings.compactMap(\.declaredField))
             for binding in bindings {
@@ -824,7 +824,7 @@ package final class ParserSession {
     }
 
     private func decodeFormalChoice(_ expression: ExprSyntax, scope: TypedFacadeScope = .empty) -> StateExpr? {
-        let canonicalBinding = generatedBinderName(line: UInt(expression.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0)
+        let canonicalBinding = structuralBinderName(.expression, of: expression)
         guard let call = expression.as(FunctionCallExprSyntax.self),
               call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Select",
               let candidatesSyntax = call.arguments.first(where: { $0.label?.text == "from" })?.expression,
@@ -851,7 +851,7 @@ package final class ParserSession {
     private func decodeBoundedFilteredDomain(
         _ expression: ExprSyntax, scope: TypedFacadeScope = .empty
     ) -> StateExpr? {
-        let canonicalBinding = generatedBinderName(line: UInt(expression.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0)
+        let canonicalBinding = structuralBinderName(.expression, of: expression)
         guard let call = expression.as(FunctionCallExprSyntax.self),
               call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Where"
         else { return nil }
@@ -933,7 +933,7 @@ package final class ParserSession {
                 return nil
             }
             let sourceName = parameters.isEmpty ? "$\(index)" : parameters[index]
-            let binder = bodyScope.binderName(for: sourceName, in: closure, column: UInt(index))
+            let binder = bodyScope.binderName(for: sourceName, in: closure, ordinal: index)
             bodyScope = bodyScope.extending(binding: sourceName, to: .variable(binder),
                 shape: typedFacadeValueType(domainSyntax, scope: scope)?.selectedElement)
             bindings.append((domain, binder))
@@ -1265,8 +1265,7 @@ package final class ParserSession {
            closureParameterNames(in: closure).count == 1,
            closure.statements.count == 1,
            case .expr(let bodySyntax) = closure.statements.first?.item {
-            let binder = generatedBinderName(
-                line: UInt(closure.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0)
+            let binder = structuralBinderName(.expression, of: closure)
             let bodyScope = scope.extending(binding: parameter, to: .variable(binder), shape: .int)
             guard let body = decodeTypedFacadeValue(bodySyntax, scope: bodyScope) else { return nil }
             return .sequenceFromFunction(
@@ -1510,9 +1509,7 @@ package final class ParserSession {
                       let values = enumDefinition(named: domainType)?.finiteValues else { return nil }
                 domain = .setLiteral(values.map(StateExpr.value))
             }
-            let key = generatedBinderName(
-                line: UInt(closure.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0
-            )
+            let key = structuralBinderName(.expression, of: closure)
             let functionScope = scope.extending(binding: parameter,
                 to: .variable(key),
                 shape: literalType.argument(at: 0).flatMap { try? sourceTypeResolver.resolve($0) })
@@ -2072,7 +2069,7 @@ package final class ParserSession {
             values.append(value)
         }
         guard !keys.isEmpty else { return .value(.function([:])) }
-        let prefix = generatedBinderName(line: UInt(dictionary.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0)
+        let prefix = structuralBinderName(.expression, of: dictionary)
         if keys.count == 1 {
             let binder = StateExpr.freshBoundName("\(prefix)_selected", avoiding: values[0].freeVariableNames)
             return .functionLiteral(.setLiteral(keys), binder, values[0])
@@ -2766,8 +2763,8 @@ package final class ParserSession {
             case "subtracting": return .setDifference(selfExpr, argExpr)
             case "isSubset": return .subset(selfExpr, argExpr)
             case "applying": return .functionApply(selfExpr, argExpr)
-            case "filtering": return .setFilter(selfExpr, generatedBinderName(), argExpr)
-            case "mapping": return .setMap(argExpr, generatedBinderName(), selfExpr)
+            case "filtering": return .setFilter(selfExpr, structuralBinderName(.expression, of: call), argExpr)
+            case "mapping": return .setMap(argExpr, structuralBinderName(.expression, of: call), selfExpr)
             case "appending": return .tupleAppend(selfExpr, argExpr)
             case "prepending": return .tupleConcatenate(.tupleLiteral([argExpr]), selfExpr)
             case "concatenating": return .tupleConcatenate(selfExpr, argExpr)
@@ -2903,7 +2900,7 @@ package final class ParserSession {
                   let argument = args.first,
                   let domain = decodeStateExpr(argument.expression)
             else { return nil }
-            return .choose(domain, generatedBinderName(), .value(.bool(true)))
+            return .choose(domain, structuralBinderName(.expression, of: call), .value(.bool(true)))
         case "firstMatch":
             guard memberAccess.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "StateExpr" else { return nil }
             var pairs: [StateExpr] = []
@@ -3406,9 +3403,7 @@ extension ParserSession {
         if case .array = shape { return nil }
         let sourceName = collectionReference.baseName.sourceIdentifierName
         let collection = scope.value(for: collectionReference) ?? .variable(sourceName)
-        let parameter = generatedBinderName(
-            line: UInt(closure.positionAfterSkippingLeadingTrivia.utf8Offset), column: 0
-        )
+        let parameter = structuralBinderName(.expression, of: closure)
         let selectedValue = StateExpr.functionApply(collection, .variable(parameter))
         let selectedShape: CompiledValueType?
         if case .dictionary(_, let value) = scope.shape(for: collectionReference) {
