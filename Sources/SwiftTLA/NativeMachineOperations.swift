@@ -813,6 +813,11 @@ public enum _NativeMachineOperations: Sendable {
     }
 
     @inlinable
+    public static func sequenceElements<Element: Hashable & Sendable>(_ function: ZeroBasedSequence<Element>) throws -> [Element] {
+        try sequenceElements(function._indexedValues)
+    }
+
+    @inlinable
     public static func sequenceElement<Element: Sendable>(_ sequence: [Element], at index: Int) throws -> Element {
         guard index >= 1, index <= sequence.count else {
             throw NativeMachineEvaluationError.indexOutOfBounds(index: index, count: sequence.count)
