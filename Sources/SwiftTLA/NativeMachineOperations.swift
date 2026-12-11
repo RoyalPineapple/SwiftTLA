@@ -1,5 +1,12 @@
 import Foundation
 
+/// Applies one generated refinement mapping. `Target` is the abstract model's field type, which the call takes
+/// from the field it is passed to; the generated body builds that type field by field or case by case.
+@inlinable
+public func _refinementMapping<Source, Target>(_ value: Source, _ convert: (Source) throws -> Target) rethrows -> Target {
+    try convert(value)
+}
+
 /// A failed value operation while executing a generated Swift machine.
 public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStringConvertible {
     public enum IntegerOperation: String, Equatable, Sendable {
