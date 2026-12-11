@@ -23,6 +23,14 @@
 - A background run with a time limit must stop its whole process tree, not only the parent.
 - A deletion must not lose a row of the seed table (`scripts/seeds.py`).
 
+## One Way
+
+- There is one way to do each job. One pipeline, one Swift generator (`NativeSwiftEmitter`), one TLA+ renderer (`CompiledTLARenderer`). A second route to the same output is removed, not kept beside the first.
+- Every substantial algorithm in SwiftTLA is a SwiftTLA model in `Sources/SwiftTLAEngineModels`, checked by TLC, and the product runs the Swift generated from it. Compiler passes are not required to be models.
+- One question gets one model. Before you write a new engine model, check whether an existing one answers the question. If one does, call it or extend it. If you add a model, say why no existing one fits.
+- A generated machine holds one body for each step. The run loop, `send` and the checker all call that body. The checker does not have a copy of its own.
+- Speed comes from making the one path faster, never from a second path.
+
 ## Typed Boundaries
 
 Treat string-keyed and otherwise untyped data as a guarded boundary.
