@@ -59,15 +59,26 @@ private final class ExternalConsumerBundleAnchor: NSObject {}
 #endif
 
 func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = false, usingCompiler: Bool = false) throws -> (status: Int32, output: String) {
+    try runExternalGeneratedConsumer(files: [("GeneratedConsumer.swift", source)], packageInternal: packageInternal,
+        usingCompiler: usingCompiler)
+}
+
+/// Compiles the files as one module, in the given order. The driver type-checks each file in its own job,
+/// so a declaration from one file is first seen from inside another.
+func runExternalGeneratedConsumer(files: [(name: String, source: String)], packageInternal: Bool = false,
+                                  usingCompiler: Bool = false) throws -> (status: Int32, output: String) {
     let fm = FileManager.default
     let directory = (externalConsumerScratch ?? fm.temporaryDirectory)
         .appendingPathComponent("generated-consumer-source-\(UUID().uuidString)")
     try fm.createDirectory(at: directory, withIntermediateDirectories: false)
     defer { try? fm.removeItem(at: directory) }
-    let input = directory.appendingPathComponent("GeneratedConsumer.swift")
-    try source.write(to: input, atomically: true, encoding: .utf8)
+    let inputs = try files.map { file in
+        let input = directory.appendingPathComponent(file.name)
+        try file.source.write(to: input, atomically: true, encoding: .utf8)
+        return input
+    }
     return try compileAgainstTestProducts(
-        inputs: [input], moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
+        inputs: inputs, moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
         usingCompiler: usingCompiler, packageInternal: packageInternal, run: true)
 }
 

@@ -25,11 +25,6 @@ struct MachineValidationTests {
 
     @Test("a typed view identifies explored states while evidence retains complete representatives")
     func exploresByViewWithoutProjectingStateEvents() throws {
-        // The state type's conformances come from a macro. Swift 6.4 does not expand it when the first
-        // request for them comes from inside the generic call below and the model is in another file:
-        // the machine then fails to conform. Asking for a conformance here first avoids that.
-        let stateConformance: any Hashable.Type = ReachabilityExportModel.State.self
-        _ = stateConformance
         var states: [Int: Int] = [:]
         var edges: Set<String> = []
         let result = try MachineValidator.run(

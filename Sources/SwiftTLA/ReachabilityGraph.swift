@@ -115,16 +115,20 @@ public protocol ModelDefinition: Sendable {
         Machine.Configuration == Configuration, Machine.Effects == Effects
 }
 
+/// A machine's `State` carries no conformance requirement here. An authored state gets its conformances from a
+/// macro, and Swift does not always expand that macro when a machine's conformance is checked from inside a generic
+/// call in another file. `ModelDefinition.State` keeps the requirement for generic code over a model.
 public protocol GeneratedModelMachine: StateMachine {
-    associatedtype State: Hashable & GeneratedModelFields
+    associatedtype State
     associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
     associatedtype Effects: Sendable = Never
     var state: State { get }
 }
 
+/// `State` carries no conformance requirement, for the reason given on `GeneratedModelMachine`.
 public protocol ConfiguredGeneratedModel: StateMachine {
     associatedtype Configuration: GeneratedModelConfiguration
-    associatedtype State: Hashable & GeneratedModelFields
+    associatedtype State
     associatedtype RefinementState: GeneratedModelFields = State
     var state: State { get }
     static func initialMachines(configuration: Configuration) throws -> [Self]
