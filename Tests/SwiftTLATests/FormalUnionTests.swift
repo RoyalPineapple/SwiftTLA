@@ -185,7 +185,9 @@ struct FormalUnionTests {
         let members = try compiled.nativeMembers().map(\.description).joined(separator: "\n")
         #expect(!members.contains("_nativeRecordKeys"))
         // "q" belongs to the first alternative, "src" to the second, "type" to both and "absent" to neither.
-        let pattern = #/switch state\.state\.message \{ case \.first\(_\): return (true|false)\s*case \.second\(_\): return (true|false)/#
+        // The test reads the message from the snapshot (`state.state.message`) or, inside a step's one body, from the
+        // step's own copy of the variable (`_value_message_<n>`).
+        let pattern = #/switch (?:state\.state\.message|_value_message_[0-9]+) \{ case \.first\(_\): return (true|false)\s*case \.second\(_\): return (true|false)/#
         let answers = members.matches(of: pattern).map { [String($0.output.1), String($0.output.2)] }
         #expect(Set(answers) == Set([["true", "false"], ["false", "true"], ["true", "true"], ["false", "false"]]))
     }
