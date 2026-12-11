@@ -226,15 +226,14 @@ public struct TLAModuleBundle: Sendable, Equatable {
     guard let rootNumber = numbers[root.name] else {
       throw TLAModuleBundleIntegrityError.missingModule(module: root.name, importedBy: root.name, line: 0)
     }
-    var machine = try PostOrderClosure.Machine.makeMachine(configuration: .init(successors: successors, roots: [rootNumber]))
-    _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
-    if let module = machine.state.cycle.last {
+    let search = try PostOrderClosure.run(.init(successors: successors, roots: [rootNumber]))
+    if let module = search.cycle.last {
       throw TLAModuleBundleIntegrityError.cyclicModule(
         module: names[module - 1],
-        path: machine.state.cycle.map { names[$0 - 1] }
+        path: search.cycle.map { names[$0 - 1] }
       )
     }
-    if let unreachable = names.indices.first(where: { machine.state.discovered[$0] == 0 }) {
+    if let unreachable = names.indices.first(where: { search.discovered[$0] == 0 }) {
       throw TLAModuleBundleIntegrityError.unreachableModule(
         module: names[unreachable],
         root: root.name
@@ -330,9 +329,8 @@ package struct FormalModuleClosure: Sendable {
     }
     var reachable: Set<String> = [entry.module.name]
     if let start = numbers[entry.module.name] {
-      var machine = try ReachableClosure.Machine.makeMachine(configuration: .init(successors: successors, seeds: [start]))
-      _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
-      reachable.formUnion(entries.indices.filter { machine.state.reached[$0] }.map { entries[$0].module.name })
+      let search = try ShortestTraceSearch.run(.init(successors: successors, initial: [start]))
+      reachable.formUnion(entries.indices.filter { search.level[$0] > 0 }.map { entries[$0].module.name })
     }
     let entries = entries.filter { reachable.contains($0.module.name) }
     let edges = edges.filter {
@@ -616,8 +614,7 @@ package struct FormalModuleClosure: Sendable {
       successors.append(targets)
     }
 
-    var machine = try PostOrderClosure.Machine.makeMachine(configuration: .init(successors: successors, roots: [1]))
-    _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
+    let search = try PostOrderClosure.run(.init(successors: successors, roots: [1]))
 
     // The search entered modules in this order; each one is lowered and checked when it is entered.
     var paths = [[String]](repeating: [], count: modules.count)
@@ -625,8 +622,8 @@ package struct FormalModuleClosure: Sendable {
       paths[links[position - 1].from - 1] + links[position - 1].label
     }
     var sourceByName: [String: CompilationIdentity] = [:]
-    for node in machine.state.preorder {
-      let foundBy = machine.state.foundBy[node - 1]
+    for node in search.preorder {
+      let foundBy = search.foundBy[node - 1]
       let path = foundBy == 0 ? [root.name] : edgePath(foundBy)
       paths[node - 1] = path
       let module = try modules[node - 1].get()
@@ -642,8 +639,8 @@ package struct FormalModuleClosure: Sendable {
       }
       sourceByName[module.name] = module.compilationIdentity
     }
-    if let closing = machine.state.edges.last, !machine.state.cycle.isEmpty {
-      let names = try machine.state.cycle.map { try modules[$0 - 1].get().name }
+    if let closing = search.edges.last, !search.cycle.isEmpty {
+      let names = try search.cycle.map { try modules[$0 - 1].get().name }
       throw diagnostic(
         .cyclicFormalModule,
         path: edgePath(closing),
@@ -652,11 +649,11 @@ package struct FormalModuleClosure: Sendable {
         nextSafeAction: "Break the import or instance cycle, then compile again."
       )
     }
-    let entries = try machine.state.order.enumerated().map { ordinal, node in
+    let entries = try search.order.enumerated().map { ordinal, node in
       Entry(id: .init(ordinal: ordinal), module: try modules[node - 1].get(), owningRoot: root.name,
         structuralPath: paths[node - 1])
     }
-    let edges = try machine.state.edges.map { position in
+    let edges = try search.edges.map { position in
       Edge(owningRoot: root.name, fromModule: try modules[links[position - 1].from - 1].get().name,
         toModule: links[position - 1].toModule, structuralPath: edgePath(position), kind: links[position - 1].kind)
     }
@@ -843,9 +840,7 @@ package struct FormalModuleClosure: Sendable {
   /// machine, and returns the first clash.
   static func firstSymbolClash(_ scopes: [SymbolScope]) throws -> SymbolClash? {
     let (configuration, atoms) = symbolConfiguration(scopes)
-    var machine = try VisibleSymbols.Machine.makeMachine(configuration: configuration)
-    _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
-    let state = machine.state
+    let state = try VisibleSymbols.run(configuration)
     guard state.clash > 0 else { return nil }
     func name(_ symbol: Int) -> String {
       guard symbol > atoms.count else { return atoms[symbol - 1] }

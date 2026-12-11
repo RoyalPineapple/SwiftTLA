@@ -1144,10 +1144,9 @@ struct CompiledLowerer {
             declared.append((variable.id, initialization))
             dependencies.append(analysis.variables.compactMap { numbers[$0] }.sorted())
         }
-        var machine = try DependencyOrder.Machine.makeMachine(configuration: .init(dependencies: dependencies))
-        _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
-        guard machine.state.cycle.isEmpty else {
-            let names = machine.state.cycle.map { layout.variables[$0 - 1].declaration.name }
+        let ordering = try DependencyOrder.run(.init(dependencies: dependencies))
+        guard ordering.cycle.isEmpty else {
+            let names = ordering.cycle.map { layout.variables[$0 - 1].declaration.name }
             throw CompilationDiagnostic(
                 code: .cyclicVariableInitialization,
                 stage: .lowering,
@@ -1157,7 +1156,7 @@ struct CompiledLowerer {
                 nextSafeAction: "Break the cycle so each initial value depends only on independently initialized variables."
             )
         }
-        return machine.state.order.map { declared[$0 - 1] }
+        return ordering.order.map { declared[$0 - 1] }
     }
 
     private mutating func lower(
@@ -1828,10 +1827,8 @@ struct CompiledLowerer {
                         let numbers = Dictionary(uniqueKeysWithValues: declarations.enumerated().map { ($1.id, $0 + 1) })
                         let successors = declarations.map { $0.references.compactMap { numbers[$0] }.sorted() }
                         let recursive = try Set(declarations.indices.filter { index in
-                            var machine = try ReachableClosure.Machine.makeMachine(
-                                configuration: .init(successors: successors, seeds: successors[index]))
-                            _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
-                            return machine.state.reached[index]
+                            try ShortestTraceSearch.run(.init(successors: successors, initial: successors[index]))
+                                .level[index] > 0
                         }.map { declarations[$0].id })
                         var references = body.operatorReferences.subtracting(localIDs)
                         for declaration in declarations {

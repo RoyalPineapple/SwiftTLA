@@ -60,7 +60,7 @@ func handWrittenInitializationOrder(_ dependencies: [[Int]]) -> (order: [Int], c
     return (ordered, [])
 }
 
-/// The search for recursive local operators `CompiledLowerer` ran before the `ReachableClosure` machine
+/// The search for recursive local operators `CompiledLowerer` ran before a generated machine
 /// replaced it, over operator numbers. Kept here only as a witness.
 func handWrittenRecursiveOperators(_ successors: [[Int]]) -> Set<Int> {
     let localIDs = Set(successors.indices.map { $0 + 1 })
