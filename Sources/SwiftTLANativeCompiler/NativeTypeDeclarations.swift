@@ -187,6 +187,12 @@ package struct NativeTypeDeclarations: Sendable {
         var finiteValues: [[CompiledValue]] = []
         var visited: Set<CompiledValueType> = []
         var pending = Array(types.reversed())
+        // The authored record of each field shape; the first by name when two share one, so the choice is stable.
+        var authoredShapes: [[CompiledFieldType]: String] = [:]
+        for case .nominalRecord(let name, let fields) in authoredRecords.sorted(by: { "\($0)" < "\($1)" })
+            where authoredShapes[fields] == nil {
+            authoredShapes[fields] = name
+        }
         func formal(_ type: CompiledValueType) -> Bool {
             Self.usesFormalIdentity(type, swift: swiftCollections, formal: formalCollections, zeroBased: zeroBasedCollections)
         }
@@ -202,6 +208,9 @@ package struct NativeTypeDeclarations: Sendable {
                 // The author's struct is the only storage of an authored record.
                 nominalRecords.append(type)
             case .tuple where Self.usesPublicTuple(type, authoredRecords: authoredRecords): break
+            case .record(let fields) where authoredShapes[fields] != nil:
+                // A record view of an authored record, such as `.assuming(Expected.self)`, is that record.
+                names[type] = authoredShapes[fields]
             case .record, .tuple:
                 // A record no author wrote a type for, such as a PlusCal procedure frame or a ZSequences rotation,
                 // gets one struct named for its shape. Nothing else stores it.
