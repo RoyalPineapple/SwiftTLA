@@ -811,11 +811,9 @@ enum PostOrderClosure {
                         try SwiftTLA._nativeFormalProjection([])
                     }
                     evaluatingInitializerOrdinal = 0
-                    let _value_discovered_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`count`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_0_2_2_0_0_4_e0_4: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_0_2_2_0_0_4_e0_4, 0)
-                                })))
+                    let _value_discovered_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: configuration.`count`).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.discovered == _value_discovered_0 else {
                         return
@@ -824,11 +822,9 @@ enum PostOrderClosure {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PostOrderClosure.Machine._nativeFormalValue0(_value_discovered_0))])
                     }
                     evaluatingInitializerOrdinal = 1
-                    let _value_onStack_1: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`count`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_1_2_2_0_0_4_e0_5: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_1_2_2_0_0_4_e0_5, 0)
-                                })))
+                    let _value_onStack_1: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: configuration.`count`).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.onStack == _value_onStack_1 else {
                         return
@@ -837,11 +833,9 @@ enum PostOrderClosure {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PostOrderClosure.Machine._nativeFormalValue0(_value_discovered_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PostOrderClosure.Machine._nativeFormalValue0(_value_onStack_1))])
                     }
                     evaluatingInitializerOrdinal = 2
-                    let _value_cursor_2: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`count`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_2_2_2_0_0_4_e0_6: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_2_2_2_0_0_4_e0_6, 0)
-                                })))
+                    let _value_cursor_2: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: configuration.`count`).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.cursor == _value_cursor_2 else {
                         return
@@ -850,11 +844,9 @@ enum PostOrderClosure {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PostOrderClosure.Machine._nativeFormalValue0(_value_discovered_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PostOrderClosure.Machine._nativeFormalValue0(_value_onStack_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PostOrderClosure.Machine._nativeFormalValue0(_value_cursor_2))])
                     }
                     evaluatingInitializerOrdinal = 3
-                    let _value_foundBy_3: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`count`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_3_2_2_0_0_4_e0_7: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_3_2_2_0_0_4_e0_7, 0)
-                                })))
+                    let _value_foundBy_3: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: configuration.`count`).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.foundBy == _value_foundBy_3 else {
                         return
@@ -863,11 +855,9 @@ enum PostOrderClosure {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PostOrderClosure.Machine._nativeFormalValue0(_value_discovered_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PostOrderClosure.Machine._nativeFormalValue0(_value_onStack_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PostOrderClosure.Machine._nativeFormalValue0(_value_cursor_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PostOrderClosure.Machine._nativeFormalValue0(_value_foundBy_3))])
                     }
                     evaluatingInitializerOrdinal = 4
-                    let _value_stack_4: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`count`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_4_2_2_0_0_4_e0_8: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_4_2_2_0_0_4_e0_8, 0)
-                                })))
+                    let _value_stack_4: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: configuration.`count`).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.stack == _value_stack_4 else {
                         return
@@ -1116,15 +1106,23 @@ enum PostOrderClosure {
         /// scan: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
         private static func _step3(_ _value_discovered_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_onStack_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursor_2: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_foundBy_3: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_stack_4: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_depth_5: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_edges_8: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_candidate_10: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_copied_11: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_13: inout _ControlLocation, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            @inline(__always) func evaluate(_ _value_discovered_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_onStack_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursor_2: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_foundBy_3: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_stack_4: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_depth_5: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_13: _ControlLocation) throws -> ([SwiftTLA.TLAValue.IntegerLiteralType]?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, _ControlLocation?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?)? {
+            @inline(__always) func evaluate(_ _value_discovered_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_onStack_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursor_2: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_foundBy_3: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_stack_4: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_depth_5: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_13: _ControlLocation) throws -> ([SwiftTLA.TLAValue.IntegerLiteralType]?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, _ControlLocation?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?)? {
+                var _completed = false
                 var _next2: [SwiftTLA.TLAValue.IntegerLiteralType]? = nil
                 var _next10: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next11: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next13: _ControlLocation? = nil
+                var _restore2: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
+                var _published2 = false
+                defer {
+                    if let _restore = _restore2, !(_completed && _published2) {
+                _value_cursor_2[_restore.0 - 1] = _restore.1
+            }
+                }
                 var _pending0: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _pending1: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-                var _pending2: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-                var _pending3: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
+                var _pending3: SwiftTLA.TLAValue.IntegerLiteralType? = nil
+                var _pending4: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
                 guard (_value_pc_13 == _ControlLocation.location3) else {
                     return nil
                 }
@@ -1311,39 +1309,29 @@ enum PostOrderClosure {
                                         }())
                                 return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                 }())
-                            let ___atomic_15_24 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                                let _sequenceValue = _value_cursor_2
-                                let _firstOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            let _key2: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                 let _sequenceValue = _value_stack_4
                                 let _sequenceIndex = _value_depth_5
                                 return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                        }())
-                                let _secondOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                }())
+                            let _element2: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                 let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                 let _sequenceValue = _value_cursor_2
                                 let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                 let _sequenceValue = _value_stack_4
                                 let _sequenceIndex = _value_depth_5
                                 return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                        }())
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                                 }())
-                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                                        }())
+                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                                 return _arithmetic2
-                                        }())
-                                return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
                                 }())
-                            let _element2: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = ___atomic_15_24
-                                let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                let _sequenceValue = _value_stack_4
-                                let _sequenceIndex = _value_depth_5
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                        }())
-                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                }())
-                            let _key3: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_14_23
+                            try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key2, count: _value_cursor_2.count)
+                            _restore2 = (_key2, _value_cursor_2[_key2 - 1])
+                            _value_cursor_2[_key2 - 1] = _element2
+                            let ___atomic_15_24 = _value_cursor_2
                             let _element3: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                 let _sequenceValue = ___atomic_15_24
                                 let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1353,18 +1341,29 @@ enum PostOrderClosure {
                                         }())
                                 return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                 }())
-                            try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key3, count: _value_foundBy_3.count)
+                            let _key4: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_14_23
+                            let _element4: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                let _sequenceValue = ___atomic_15_24
+                                let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                let _sequenceValue = _value_stack_4
+                                let _sequenceIndex = _value_depth_5
+                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                                        }())
+                                return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                                }())
+                            try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key4, count: _value_foundBy_3.count)
                             _next10 = ___atomic_14_23
-                            _next2 = ___atomic_15_24
-                            _pending2 = _element2
-                            _pending3 = (_key3, _element3)
+                            _published2 = true
+                            _pending3 = _element3
+                            _pending4 = (_key4, _element4)
                             _next13 = _ControlLocation.location2
                         }
                     }
                 }
-                return (_next2, _next10, _next11, _next13, _pending0, _pending1, _pending2, _pending3)
+                _completed = true
+                return (_next2, _next10, _next11, _next13, _pending0, _pending1, _pending3, _pending4)
             }
-            guard case let (_next2, _next10, _next11, _next13, _pending0, _pending1, _pending2, _pending3)? = try evaluate(_value_discovered_0, _value_onStack_1, _value_cursor_2, _value_foundBy_3, _value_stack_4, _value_depth_5, _value_pc_13) else {
+            guard case let (_next2, _next10, _next11, _next13, _pending0, _pending1, _pending3, _pending4)? = try evaluate(_value_discovered_0, _value_onStack_1, &_value_cursor_2, _value_foundBy_3, _value_stack_4, _value_depth_5, _value_pc_13) else {
                 return false
             }
             if let _next = _next2 {
@@ -1387,24 +1386,31 @@ enum PostOrderClosure {
                 let _element1 = _pending
                 _value_edges_8.append(_element1)
             }
-            if let _pending = _pending2 {
-                let _element2 = _pending
-                _value_edges_8.append(_element2)
-            }
             if let _pending = _pending3 {
-                let (_key3, _element3) = _pending
-                _value_foundBy_3[_key3 - 1] = _element3
+                let _element3 = _pending
+                _value_edges_8.append(_element3)
+            }
+            if let _pending = _pending4 {
+                let (_key4, _element4) = _pending
+                _value_foundBy_3[_key4 - 1] = _element4
             }
             return true
         }
         /// leave: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
         private static func _step4(_ _value_onStack_1: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_stack_4: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_depth_5: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_order_7: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_pc_13: inout _ControlLocation, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            @inline(__always) func evaluate(_ _value_onStack_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_stack_4: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_depth_5: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_order_7: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_pc_13: _ControlLocation) throws -> ([SwiftTLA.TLAValue.IntegerLiteralType]?, SwiftTLA.TLAValue.IntegerLiteralType?, [SwiftTLA.TLAValue.IntegerLiteralType]?, _ControlLocation?)? {
-                var _next1: [SwiftTLA.TLAValue.IntegerLiteralType]? = nil
+            @inline(__always) func evaluate(_ _value_onStack_1: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_stack_4: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_depth_5: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_order_7: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_pc_13: _ControlLocation) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, [SwiftTLA.TLAValue.IntegerLiteralType]?, _ControlLocation?)? {
+                var _completed = false
                 var _next5: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next7: [SwiftTLA.TLAValue.IntegerLiteralType]? = nil
                 var _next13: _ControlLocation? = nil
+                var _restore0: (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)? = nil
+                var _published0 = false
+                defer {
+                    if let _restore = _restore0, !(_completed && _published0) {
+                _value_onStack_1[_restore.0 - 1] = _restore.1
+            }
+                }
                 guard (_value_pc_13 == _ControlLocation.location4) else {
                     return nil
                 }
@@ -1417,16 +1423,15 @@ enum PostOrderClosure {
                             }())
                     return SwiftTLA._NativeMachineOperations.sequenceAppend(_sequenceValue, _appendedValue)
                     }())
-                let ___atomic_19_28 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                    let _sequenceValue = _value_onStack_1
-                    let _firstOperand = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                let _key0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                     let _sequenceValue = _value_stack_4
                     let _sequenceIndex = _value_depth_5
                     return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                            }())
-                    let _secondOperand = 0
-                    return try SwiftTLA._NativeMachineOperations.sequenceReplacing(_sequenceValue, at: _firstOperand, with: _secondOperand)
                     }())
+                let _element0: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key0, count: _value_onStack_1.count)
+                _restore0 = (_key0, _value_onStack_1[_key0 - 1])
+                _value_onStack_1[_key0 - 1] = _element0
                 let ___atomic_20_29 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                     let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _value_depth_5
                         let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
@@ -1435,22 +1440,20 @@ enum PostOrderClosure {
                     }())
                 if (___atomic_20_29 == 0) {
                     _next5 = ___atomic_20_29
-                    _next1 = ___atomic_19_28
+                    _published0 = true
                     _next7 = ___atomic_18_27
                     _next13 = _ControlLocation.location0
                 } else {
                     _next5 = ___atomic_20_29
-                    _next1 = ___atomic_19_28
+                    _published0 = true
                     _next7 = ___atomic_18_27
                     _next13 = _ControlLocation.location3
                 }
-                return (_next1, _next5, _next7, _next13)
+                _completed = true
+                return (_next5, _next7, _next13)
             }
-            guard case let (_next1, _next5, _next7, _next13)? = try evaluate(_value_onStack_1, _value_stack_4, _value_depth_5, _value_order_7, _value_pc_13) else {
+            guard case let (_next5, _next7, _next13)? = try evaluate(&_value_onStack_1, _value_stack_4, _value_depth_5, _value_order_7, _value_pc_13) else {
                 return false
-            }
-            if let _next = _next1 {
-                _value_onStack_1 = _next
             }
             if let _next = _next5 {
                 _value_depth_5 = _next
@@ -2144,7 +2147,7 @@ enum PostOrderClosure {
             var _value_candidate_10 = _execution.state.candidate
             var _value_copied_11 = _execution.state.copied
             var _value_pc_13 = _execution._value_pc_13
-            _execution = Snapshot(state: State(discovered: _execution.state.discovered, onStack: _execution.state.onStack, cursor: _execution.state.cursor, foundBy: [], stack: _execution.state.stack, depth: _execution.state.depth, preorder: _execution.state.preorder, order: _execution.state.order, edges: [], rootsRead: _execution.state.rootsRead, candidate: _execution.state.candidate, copied: _execution.state.copied, cycle: _execution.state.cycle), _value_pc_13: _execution._value_pc_13)
+            _execution = Snapshot(state: State(discovered: _execution.state.discovered, onStack: _execution.state.onStack, cursor: [], foundBy: [], stack: _execution.state.stack, depth: _execution.state.depth, preorder: _execution.state.preorder, order: _execution.state.order, edges: [], rootsRead: _execution.state.rootsRead, candidate: _execution.state.candidate, copied: _execution.state.copied, cycle: _execution.state.cycle), _value_pc_13: _execution._value_pc_13)
             defer {
                 _execution = Snapshot(state: State(discovered: _execution.state.discovered, onStack: _execution.state.onStack, cursor: _value_cursor_2, foundBy: _value_foundBy_3, stack: _execution.state.stack, depth: _execution.state.depth, preorder: _execution.state.preorder, order: _execution.state.order, edges: _value_edges_8, rootsRead: _execution.state.rootsRead, candidate: _value_candidate_10, copied: _value_copied_11, cycle: _execution.state.cycle), _value_pc_13: _value_pc_13)
             }
@@ -2157,6 +2160,7 @@ enum PostOrderClosure {
             var _value_depth_5 = _execution.state.depth
             var _value_order_7 = _execution.state.order
             var _value_pc_13 = _execution._value_pc_13
+            _execution = Snapshot(state: State(discovered: _execution.state.discovered, onStack: [], cursor: _execution.state.cursor, foundBy: _execution.state.foundBy, stack: _execution.state.stack, depth: _execution.state.depth, preorder: _execution.state.preorder, order: _execution.state.order, edges: _execution.state.edges, rootsRead: _execution.state.rootsRead, candidate: _execution.state.candidate, copied: _execution.state.copied, cycle: _execution.state.cycle), _value_pc_13: _execution._value_pc_13)
             defer {
                 _execution = Snapshot(state: State(discovered: _execution.state.discovered, onStack: _value_onStack_1, cursor: _execution.state.cursor, foundBy: _execution.state.foundBy, stack: _execution.state.stack, depth: _value_depth_5, preorder: _execution.state.preorder, order: _value_order_7, edges: _execution.state.edges, rootsRead: _execution.state.rootsRead, candidate: _execution.state.candidate, copied: _execution.state.copied, cycle: _execution.state.cycle), _value_pc_13: _value_pc_13)
             }
