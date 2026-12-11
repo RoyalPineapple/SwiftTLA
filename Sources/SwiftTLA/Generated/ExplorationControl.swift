@@ -3042,10 +3042,6 @@ enum ExplorationControl {
 
             return [:]
         }
-        public func validationRefinementFailures(in graph: inout MachineValidationGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-
-            return [:]
-        }
         public actor Actor {
             private var machine: ExplorationControl.Machine
 

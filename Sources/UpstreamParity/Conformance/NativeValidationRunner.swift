@@ -100,7 +100,7 @@ package enum NativeValidationRunner {
             do { fairness = try scenario.fairnessConditions(on: first) }
             catch { fairnessFailure = error }
         }
-        var capture = MachineValidationGraphCapture<Scenario.Machine>()
+        var capture = ReachabilityGraphCapture<Scenario.Machine>()
         let observe: ((MachineValidationEvent<Scenario.Machine>) throws -> Void)? = needsGraph ? { event in
             try capture.observe(event)
         } : nil
@@ -130,11 +130,12 @@ package enum NativeValidationRunner {
             guard let enabledness = batch.fairnessEnabledness else {
                 throw NativeValidationRunnerError.unavailable("fairness enabledness")
             }
-            var complete = try MachineValidationGraph(machine: first, capture: capture,
+            let complete = try ReachabilityGraph(machine: first, capture: capture,
+                checking: .init(properties: scenario.checking.properties.intersection(temporal.union(refinement)),
+                    checkDeadlock: false),
                 behavior: scenario.behavior, fairness: fairness, enabledness: enabledness)
-            temporalResults = try complete.temporalResults(checking: scenario.checking.properties)
-            refinementFailures = try first.validationRefinementFailures(
-                in: &complete, checking: scenario.checking.properties)
+            temporalResults = complete.temporalResults
+            refinementFailures = complete.refinementFailures
         }
         var properties: [String: ValidationVerdict] = [:]
         for property in scenario.checking.properties.sorted(by: { names[$0]! < names[$1]! }) {

@@ -114,9 +114,10 @@ struct ProcessFairnessExemptionTests {
     @Test("an exempt entry step permits a generated-machine stuttering counterexample")
     func exemptEntry() throws {
         let machine = try ProcessFairnessExemptionModel.Machine.makeMachine()
-        let native = try MachineValidationGraph(initialMachines: [machine], maximumStates: 10)
+        let native = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10,
+            checking: .init(properties: [.Entered], checkDeadlock: false))
         #expect(native.transitions.count == 4)
-        let result = try #require(native.temporalResults(checking: [.Entered])[.Entered])
+        let result = try #require(native.temporalResults[.Entered])
         #expect(result.status == .violated)
         let witness = try #require(result.witness)
         #expect(witness.cycle == [machine.snapshot, machine.snapshot])
