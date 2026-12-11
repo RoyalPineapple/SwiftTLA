@@ -80,6 +80,18 @@ struct KeyTypeParameterTests {
         #expect(graph.transitions.count == 2)
     }
 
+    @Test("an app's raw-value key type conforms with one empty extension and runs the machine")
+    func runsWithRawValueKeys() throws {
+        let root = ModuleName(rawValue: "Root"), leaf = ModuleName(rawValue: "Leaf")
+        #expect(root.tlaValue == .string("Root") && ModuleName(formalValue: .string("Leaf")) == leaf)
+        #expect(ModuleName.defaultValue.rawValue == "" && ModuleName.formalValueShape == .string)
+        var machine = try KeyedVisit<ModuleName>.Machine.makeMachine(configuration: .init(keys: [root, leaf]))
+        try machine.send(.insert(key: root))
+        #expect(machine.state.last == [root])
+        let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 100)
+        #expect(graph.transitions.count == 2)
+    }
+
     @Test("the TLA+ export declares the key set and binds it to the configured model values")
     func exportDeclaresKeys() throws {
         let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")

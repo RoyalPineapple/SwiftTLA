@@ -35,6 +35,13 @@ enum KeyedVisit<Key: TLAKey> {
     }
 }
 
+/// An app's own key type. It conforms to `TLAKey` with one empty extension: its formal value is its raw value.
+struct ModuleName: RawRepresentable, Hashable, Sendable {
+    let rawValue: String
+}
+
+extension ModuleName: TLAKey {}
+
 /// The states of `KeyedVisit` over `count` keys, counted by hand: a state is a sequence of distinct
 /// keys, in the order they were inserted, and `seen` is its set. There are `count! / (count - k)!`
 /// sequences of length `k`.
