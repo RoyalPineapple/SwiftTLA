@@ -6,6 +6,11 @@ import Testing
 struct NestedComposableMacroConformanceTests {
     @Test("Parameterized execution retains every choice while exploration applies constraints")
     func parameterizedChoicesRetainRawAndConstrainedEdges() throws {
+        // The state type's conformances come from a macro. Swift 6.4 does not expand it when the first
+        // request for them comes from inside the generic calls below and the model is in another file:
+        // the machine then fails to conform. Asking for a conformance here first avoids that.
+        let stateConformance: any Hashable.Type = ConstrainedParameterizedChoice.State.self
+        _ = stateConformance
         let graph = try ReachabilityGraph(
             initialMachines: ConstrainedParameterizedChoice.Machine.initialMachines(), maximumStates: 4)
         #expect(Set(graph.transitions.keys.map(\.state.value)) == [0, 1, 2])
