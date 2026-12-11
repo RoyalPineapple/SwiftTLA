@@ -61,7 +61,7 @@ struct HelperFunctionContractTests {
         #expect(source.contains("\ndigits(levels) == (LET base == 10 IN "))
         #expect(source.contains("total(shelves, LAMBDA level : level) < 4"))
         #expect(source.contains("total(shelves, LAMBDA level : (level * shipped))"))
-        #expect(source.contains("counted' = digits(shelves)"))
+        #expect(source.contains("__atomic_0 == digits(shelves)"))
         #expect(source.contains("stock(shelves) <= 4"))
         #expect(!source.contains("resolvedFunction"))
         #expect(!source.contains("RECURSIVE total"))
