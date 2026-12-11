@@ -405,7 +405,7 @@ struct CompiledModuleImports: Sendable {
         }
         let selected = selectedNames(directImports)
         for module in modules where selected.contains(module.metadata.name) {
-            let rendered = try module.metadata.renderModule(module, moduleNames: moduleNames)
+            let rendered = try module.metadata.renderImportedModule(module, moduleNames: moduleNames)
             result.imports.append(.init(name: moduleNames[module.metadata.name] ?? module.metadata.name,
                 tla: rendered.renderedModuleSource))
         }
@@ -439,141 +439,18 @@ public struct CompiledSpecification: Sendable {
     var refinements: [CompiledRefinement] { module.refinements }
     var generatedRefinements: [CompiledGeneratedModelRefinement] { module.generatedRefinements }
     var authoredAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan? { module.authoredAlgorithm?.plan }
+    /// The module's own definitions that the author placed in the PlusCal `define` section.
+    var plusCalDefineOperators: Set<OperatorID> {
+        guard let order = module.authoredAlgorithm?.declarations else { return [] }
+        let definitions = semantics.operators.formalDefinitionIDs.prefix(moduleMetadata.formalDefinitionCount)
+        return Set(order.define.compactMap { reference -> OperatorID? in
+            guard case .definition(let index) = reference, definitions.indices.contains(index) else { return nil }
+            return definitions[index]
+        })
+    }
     fileprivate let module: CompiledModule
     fileprivate let imports: [CompiledModule]
     fileprivate let provenance: TLAModuleBundle.Provenance
-
-    private func resolvedScalarProgramForRendering(allowingProgramCounter: Bool) -> CompiledProgram? {
-        let control = layout.programCounterID()
-        guard imports.isEmpty, refinements.isEmpty,
-              layout.parameters.isEmpty, layout.checkingRegisters.isEmpty,
-              !layout.variables.isEmpty,
-              layout.variables.allSatisfy({ variable in
-                  if allowingProgramCounter, variable.id == control { return true }
-                  return switch variable.resolvedValueType {
-                  case .int?, .bool?: true
-                  case nil: variable.generatedSwiftType == "Int" || variable.generatedSwiftType == "Bool"
-                  default: false
-                  }
-              }) else { return nil }
-        // Nominal type information lives in the macro. This route needs only built-in scalars.
-        guard let inputs = try? CompiledTypeInputs(compilation: self,
-            types: CompiledTypeContext(enums: .init(), formalNames: [:]),
-            resolveSourceType: { name in
-                switch name {
-                case "Int": .int
-                case "Bool": .bool
-                default: throw CompiledValueType.diagnostic("rendering.int64", "expected a scalar type")
-                }
-            }),
-            let program = try? CompiledProgram(inputs: inputs),
-            program.configuredInt64Requirement != nil
-        else { return nil }
-        return program
-    }
-
-    /// Render verification artifacts from the existing program without compiling it again.
-    public func render() throws -> RenderedSpecification {
-        if authoredAlgorithm == nil,
-           let program = resolvedScalarProgramForRendering(allowingProgramCounter: false),
-           program.isEligibleForConfiguredInt64 {
-            return try render(using: program)
-        }
-        return try render(using: nil)
-    }
-
-    /// Render a standalone scalar specification in the runtime checking representation.
-    public func renderConfigured() throws -> RenderedSpecification {
-        guard let program = resolvedScalarProgramForRendering(allowingProgramCounter: true) else {
-            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .rendering,
-                path: "export.configured", expected: "a supported standalone scalar specification",
-                actual: "configured rendering needs types or constructs outside the standalone scalar route",
-                nextSafeAction: "Render through the generated model's typed export.")
-        }
-        return try render(using: program)
-    }
-
-    private func render(using scalarProgram: CompiledProgram?) throws -> RenderedSpecification {
-        guard module.generatedRefinements.isEmpty else {
-            throw CompilationDiagnostic(code: .unsupportedRefinementTarget, stage: .rendering,
-                path: "generatedRefinements", expected: "typed generated-model linking",
-                actual: "CompiledSpecification has no generated target type",
-                nextSafeAction: "Render through the generated model's typed export.")
-        }
-        let metadata = module.metadata
-        let moduleNames = moduleImports.names(for: imports.map { $0.metadata.name },
-            rootName: metadata.name, namespace: false, configured: false, reserving: [])
-        let rootModule: RenderedModule
-        if let program = scalarProgram {
-            rootModule = try program.renderModule()
-        } else {
-            rootModule = try metadata.renderModule(module, moduleNames: moduleNames)
-        }
-        guard rootModule.symbolicActions.isEmpty else {
-            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .rendering,
-                path: "export.\(metadata.name).actions",
-                expected: "configured action invocation metadata", actual: "symbolic action domains",
-                nextSafeAction: "Export through the generated model with its typed configuration.")
-        }
-        guard case .compiled(let identity, let ownership, let dependencies) = provenance else {
-            preconditionFailure("Compiler-owned modules require compiled provenance")
-        }
-        let renderedProvenance = TLAModuleBundle.Provenance.compiled(identity: identity,
-            ownership: ownership.map {
-                .init(moduleName: moduleNames[$0.moduleName] ?? $0.moduleName,
-                    owningRoot: moduleNames[$0.owningRoot] ?? $0.owningRoot, structuralPath: $0.structuralPath)
-            }, dependencies: dependencies.map {
-                .init(importingModule: moduleNames[$0.importingModule] ?? $0.importingModule,
-                    importedModule: moduleNames[$0.importedModule] ?? $0.importedModule, structuralPath: $0.structuralPath)
-            })
-        let renderedBundle = TLAModuleBundle(
-            root: .init(name: rootModule.moduleName, tla: rootModule.renderedModuleSource, cfg: try rootModule.configuration.render(usesSymmetryReduction: false)),
-            imports: try imports.map { imported in
-                let plan = try imported.metadata.renderModule(imported, moduleNames: moduleNames)
-                return .init(name: plan.moduleName, tla: plan.renderedModuleSource, cfg: nil)
-            },
-            provenance: renderedProvenance
-        )
-        try renderedBundle.validateDeclaredClosure()
-        let renderer = CompiledTLARenderer(moduleName: rootModule.moduleName,
-            reservedNames: metadata.modelValueNames.union(metadata.modelValueSymbols.values)
-                .union(metadata.constants.map(\.name)).union(metadata.formalParameters.map(\.name)),
-            layout: module.layout, bindings: module.bindings,
-            operators: module.semantics.operators, actions: module.semantics.behavior.actions, functions: [], moduleNames: moduleNames,
-            parameterDomains: module.semantics.behavior.parameterDomains, modelValueSymbols: metadata.modelValueSymbols)
-        let plusCalBundle = try module.authoredAlgorithm.map { authored in
-            // The authored PlusCal translator still uses mathematical integers.
-            let declarations = try scalarProgram == nil ? rootModule : metadata.renderModule(module, moduleNames: moduleNames)
-            let algorithm = try metadata.authoredPlusCalModule(
-                algorithm: authored.plan, declarationOrder: authored.declarations,
-                layout: module.layout, declarations: declarations,
-                parameterNames: try module.layout.parameters.map { try renderer.binderName($0.binder) }
-            )
-            let bundle = TLAModuleBundle(
-                root: .init(name: rootModule.moduleName,
-                    tla: try AlgorithmPlusCalRenderer(module: algorithm, formalRenderer: renderer).render(),
-                    cfg: try declarations.configuration.render(usesSymmetryReduction: false)),
-                imports: renderedBundle.imports, provenance: renderedProvenance
-            )
-            try bundle.validateDeclaredClosure()
-            return bundle
-        }
-        return try RenderedSpecification(
-            tlaBundle: renderedBundle,
-            configuration: rootModule.configuration, constantValues: metadata.constants, parameterNames: [],
-            initialEvaluationFailure: rootModule.initialEvaluationFailure,
-            initialEvaluationFailureRecord: rootModule.initialEvaluationFailureRecord,
-            actionFailureOperators: rootModule.actionFailureOperators, orderedActionFailures: rootModule.orderedActionFailures,
-            actions: rootModule.renderedActions, renderedPlusCalModuleBundle: plusCalBundle.map { .success($0) },
-            fairnessProfileOperators: Dictionary(uniqueKeysWithValues: module.semantics.behavior.fairnessProfiles.map {
-                ($0.name, $0.operatorName)
-            }),
-            temporalObligations: Dictionary(uniqueKeysWithValues: module.semantics.behavior.temporalProperties.compactMap { property in
-                guard property.bindings.isEmpty, let obligations = rootModule.temporalObligations[property.id] else { return nil }
-                return (property.name, obligations)
-            })
-        )
-    }
 }
 
 /// Verification output rendered once and reusable by exporters and TLC checks.
@@ -1342,6 +1219,7 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case assignmentToBinder
         case duplicateBinder
         case unresolvedImportedSymbol
+        case rootWithoutBehavior
     }
 
     public let code: Code
@@ -1453,10 +1331,12 @@ private extension TLASpec {
     }
 }
 
-public extension TLASpec {
+extension TLASpec {
     /// Validates and identifies this specification before it reaches a formal
     /// consumer. Structural module linking is added to this gate by the linker.
-    func compile() throws -> CompiledSpecification {
+    /// A specification built at run time is not an export input: a model reaches TLA+ through its Swift
+    /// source (`CompiledModel`), so this gate is for the package's own compiler and tests.
+    package func compile() throws -> CompiledSpecification {
         try validateSourceDeclarationNames()
         return try loweredSourceModel().compileLowered()
     }
@@ -1472,7 +1352,7 @@ public extension TLASpec {
         let moduleDeclarations = Set(closure.entries.flatMap { $0.module.renderedDeclarationNames() })
         for entry in closure.entries {
             let source = try entry.id == closure.root.id ? self : entry.module.loweredSourceModel()
-            let context = closure.planContext(for: entry)
+            let context = try closure.planContext(for: entry)
             let visible = source.importedOperatorNames(in: closure, exports: exportedOperators, instances: [])
             let compiled = try source.compileModule(in: context.closure,
                 incomingModuleParameters: context.incomingModuleParameters, importedOperatorNames: visible,
@@ -2573,8 +2453,14 @@ extension CompiledProgram {
         let constants = metadata.constants.sorted { $0.name < $1.name }.map {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
         }
-        let prelude = try constants + renderer.resolvedFunctionDefinitions()
+        let defineSection = plusCalDefineSection(renderer.functionsReadingStateByName)
+        // An instance called by name is declared before the definitions that call it.
+        let instances = instancesCalledByName(exported).map { $0.declaration(moduleNames: declarations.moduleNames) }
+        let prelude = try constants + instances + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))
             + formalModuleReplacements.map(renderer.formalModuleReplacement) + renderer.assumptions(behavior)
+        let define = try defineSection.filter {
+            !exported.withoutDefinition.contains($0) && renderer.localDefinitions.captures[$0] == nil
+        }.map(renderer.resolvedFunctionDefinition)
         let selectedAlgorithm = fairnessProfile.map { authoredAlgorithm.selecting($0, layout: layout) }
             ?? authoredAlgorithm
         let views = try behavior.validationViews.map { "__SwiftTLAView\($0.index) == \(try renderer.state($0.expression))" }
@@ -2585,13 +2471,22 @@ extension CompiledProgram {
         }
         let module = try metadata.authoredPlusCalModule(algorithm: selectedAlgorithm,
             layout: layout, declarations: declarations,
-            prelude: prelude, define: [], postTranslation: declarations.instances + views + postconditions,
+            prelude: prelude, define: define, postTranslation: declarations.instances + views + postconditions,
             parameterNames: layout.parameters.map { binderNames[$0.binder]! }, requiredModules: requiredStandardModules)
         return try AlgorithmPlusCalRenderer(module: module, formalRenderer: renderer).render()
     }
 
     package func renderModule() throws -> RenderedModule {
-        try renderModule(named: moduleName, owningRoot: moduleName, structuralPath: [], reserving: [])
+        // A module of definitions alone gives TLC nothing to check; it reaches TLA+ as an import of a model.
+        guard !layout.variables.isEmpty || !behavior.actions.isEmpty || !behavior.invariants.isEmpty
+                || !behavior.reachabilityProperties.isEmpty || !behavior.temporalProperties.isEmpty
+                || behavior.assume != nil || authoredAlgorithm != nil else {
+            throw CompilationDiagnostic(code: .rootWithoutBehavior, stage: .rendering,
+                path: "export.\(moduleName)", expected: "a model with state, actions, properties or assumptions",
+                actual: "a module that declares only definitions",
+                nextSafeAction: "Export the model that imports this module; its definitions are written where the model uses them.")
+        }
+        return try renderModule(named: moduleName, owningRoot: moduleName, structuralPath: [], reserving: [])
     }
 
     package func renderGeneratedModelValue(_ value: CompiledStateQuery) throws -> String {
@@ -2689,6 +2584,32 @@ extension CompiledProgram {
             }
             for name in differing.keys { merged[name] = nil }
         }
+        // Instances of one name whose texts differ keep the author's name with a numeric suffix, in resolution order;
+        // so does each copy of an imported operator that is not called by its own name.
+        var separate = instances.filter { _, ids in ids.contains { result.names[$0] == nil } }
+        for (id, name) in specializedFunctionNames where result.names[id] == nil {
+            separate[name, default: []].append(id)
+        }
+        if !separate.isEmpty {
+            // An author's own name is declared; every other name in the module stays taken.
+            var taken = occupiedNames.subtracting(instances.keys.filter { separate[$0] != nil })
+                .union(result.names.values)
+                .union(instances.keys.filter { separate[$0] == nil })
+                .union(layout.controlLocations.map(\.formalName)).union(layout.procedures.map(\.name))
+            for (name, ids) in separate.sorted(by: { $0.key < $1.key }) {
+                var suffix = 0
+                for id in ids.sorted(by: { $0.ordinal < $1.ordinal }) where result.names[id] == nil {
+                    var candidate = suffix == 0 ? name : "\(name)_\(suffix)"
+                    while taken.contains(candidate) || moduleImports.module(declaring: candidate) != nil {
+                        suffix += 1
+                        candidate = "\(name)_\(suffix)"
+                    }
+                    result.names[id] = candidate
+                    taken.insert(candidate)
+                    suffix += 1
+                }
+            }
+        }
         return result
     }
 
@@ -2702,13 +2623,20 @@ extension CompiledProgram {
     /// stays a definition of the root; the comparison is repeated without it until nothing changes, so that
     /// copies which call each other are replaced only together. Not replaced: copies with a capture or a
     /// callback, copies that take the state as parameters, operators of a configured module or of a module
-    /// with a CommunityModules name, instances with a substitution that calls a definition or binds a name,
-    /// and every copy in a model with a PlusCal algorithm (the PlusCal module declares no instances).
+    /// with a CommunityModules name, and instances with a substitution that calls a definition or binds a
+    /// name. In a model with a PlusCal algorithm both modules write the same calls; the PlusCal module writes
+    /// the INSTANCE lines in its prelude, before the algorithm declares the variables, so there an instance
+    /// whose substitution reads a state variable, or whose name the PlusCal translator declares, keeps copies.
     var importedFunctionsByName: ExportedFunctions {
-        guard authoredAlgorithm == nil, !importedFunctionDefinitions.isEmpty else { return .init() }
+        guard !importedFunctionDefinitions.isEmpty else { return .init() }
         let readingByName = functionsReadingStateByName
+        let translatorNames = plusCalTranslatorNames
         var candidates = importedFunctionDefinitions.filter { id, definition in
-            (definition.instance.map { importedInstances[$0] != nil } ?? true)
+            (definition.instance.map { instance in
+                guard let imported = importedInstances[instance] else { return false }
+                return authoredAlgorithm == nil
+                    || (!imported.readsState && !translatorNames.contains(imported.formalName))
+            } ?? true)
                 && (readingByName.contains(id) || !readsState(id))
         }
         while !candidates.isEmpty {
@@ -2727,9 +2655,22 @@ extension CompiledProgram {
         return .init()
     }
 
+    /// The names that the PlusCal translator declares beside the model's definitions.
+    private var plusCalTranslatorNames: Set<String> {
+        guard let authoredAlgorithm else { return [] }
+        return Set(["pc", "stack", "self", "ProcSet", "Init", "Next", "Spec", "vars", "Termination",
+            "defaultInitValue", "Done", "Error", authoredAlgorithm.name]
+            + authoredAlgorithm.processes.map(\.name) + layout.controlLocations.map(\.formalName)
+            + layout.procedures.map(\.name) + layout.variables.map(\.formalName))
+    }
+
     /// The named instances that the export calls by name, in declaration order.
     func instancesCalledByName(_ exported: ExportedFunctions) -> [ImportedInstance] {
-        let used = Set(exported.names.keys.compactMap { importedFunctionDefinitions[$0]?.instance })
+        // A copy written under its own (suffixed) name calls nothing by name; only the operator's own name does.
+        let used = Set(exported.names.compactMap { id, name -> ModuleInstanceID? in
+            guard let definition = importedFunctionDefinitions[id], definition.name == name else { return nil }
+            return definition.instance
+        })
         return layout.moduleInstances.filter { used.contains($0.id) }.compactMap { importedInstances[$0.id] }
     }
 
@@ -2738,9 +2679,9 @@ extension CompiledProgram {
     /// A function keeps the state it reads as explicit parameters when a call to it can be written against
     /// substituted state: the initial-state failure predicates name the candidate value of each earlier
     /// variable, in every initializer and in the invariant selected for the initial states. The PlusCal
-    /// module declares its definitions before the algorithm's variables, so there every function keeps them.
+    /// module declares its definitions before the algorithm's variables, so in a model with an algorithm only
+    /// the functions of its `define` section read the state by name (`plusCalDefineSection`).
     var functionsReadingStateByName: Set<ResolvedFunctionID> {
-        guard authoredAlgorithm == nil else { return [] }
         var pending = behavior.initializations.map { initialization -> CompiledExpression in
             switch initialization.initialization {
             case .value(let expression), .memberOf(let expression): expression
@@ -2759,7 +2700,60 @@ extension CompiledProgram {
             }
             pending.append(contentsOf: expression.children)
         }
-        return Set(functions.indices.map(ResolvedFunctionID.init(ordinal:))).subtracting(substituted)
+        let candidates = Set(functions.indices.map(ResolvedFunctionID.init(ordinal:))).subtracting(substituted)
+        guard authoredAlgorithm != nil else { return candidates }
+        return Set(plusCalDefineSection(candidates))
+    }
+
+    /// The functions that the PlusCal module writes in its `define` section, callees first.
+    ///
+    /// The translator writes `define` after the algorithm's variables, so these functions read the state by
+    /// name; every other function is written before the algorithm and takes the state it reads as parameters.
+    /// A function goes in `define` when the author placed its definition there, it is not recursive, no
+    /// function outside the section calls it (the section comes after every other definition), and it is not
+    /// called against substituted initial-state values.
+    func plusCalDefineSection(_ candidates: Set<ResolvedFunctionID>) -> [ResolvedFunctionID] {
+        guard !plusCalDefineFunctions.isEmpty else { return [] }
+        var callees: [ResolvedFunctionID: Set<ResolvedFunctionID>] = [:]
+        for index in functions.indices {
+            let caller = ResolvedFunctionID(ordinal: index)
+            var pending = [self[caller].body] + (self[caller].domainGuard.map { [$0] } ?? [])
+            var visited: Set<CompiledExpression> = []
+            while let expression = pending.popLast() {
+                guard visited.insert(expression).inserted else { continue }
+                if case .call(let callee) = expression.operation { callees[caller, default: []].insert(callee) }
+                pending += expression.children
+            }
+        }
+        func reaches(_ target: ResolvedFunctionID, from start: ResolvedFunctionID) -> Bool {
+            var pending = Array(callees[start] ?? [])
+            var visited: Set<ResolvedFunctionID> = []
+            while let current = pending.popLast() {
+                if current == target { return true }
+                if visited.insert(current).inserted { pending += callees[current] ?? [] }
+            }
+            return false
+        }
+        var section = plusCalDefineFunctions.intersection(candidates).filter { !reaches($0, from: $0) }
+        var changed = true
+        while changed {
+            changed = false
+            for (caller, called) in callees where !section.contains(caller) {
+                let reached = called.intersection(section)
+                guard !reached.isEmpty else { continue }
+                section.subtract(reached)
+                changed = true
+            }
+        }
+        var ordered: [ResolvedFunctionID] = []
+        var placed: Set<ResolvedFunctionID> = []
+        func place(_ id: ResolvedFunctionID) {
+            guard placed.insert(id).inserted else { return }
+            for callee in (callees[id] ?? []).intersection(section).sorted(by: { $0.ordinal < $1.ordinal }) { place(callee) }
+            ordered.append(id)
+        }
+        for id in section.sorted(by: { $0.ordinal < $1.ordinal }) { place(id) }
+        return ordered
     }
 
     private var exportedModelValueNames: Set<String> {
@@ -2859,6 +2853,14 @@ extension CompiledProgram {
                     path: "export.\(name).refinements.\(refinement.name)", expected: "a resolved specification target",
                     actual: "\(refinement.operator)", nextSafeAction: "Resolve the target behavior before typed export.")
             }
+            // The abstract module is written from its typed program, which holds only what its behaviour uses.
+            // A module without a behaviour has no `Spec` there, so `Instance!Spec` would name nothing.
+            guard !refinement.abstract.layout.variables.isEmpty || !refinement.abstract.behavior.actions.isEmpty else {
+                throw CompilationDiagnostic(code: .unsupportedRefinementTarget, stage: .rendering,
+                    path: "export.\(name).refinements.\(refinement.name)", expected: "an abstract module with a behaviour",
+                    actual: "the abstract module declares no variables or actions",
+                    nextSafeAction: "Refine a module that declares its state and actions, or check the formula as a property.")
+            }
             let importedName = "\(renderedName)__Refinement\(instance.id.ordinal)"
             let path = structuralPath + [instance.namespace]
             let abstract = try refinement.abstract.renderModule(named: importedName, owningRoot: renderedOwner,
@@ -2920,10 +2922,7 @@ extension CompiledProgram {
             }
         }
         replacements = uniqueReplacements
-        let instanceLines = calledInstances.map { instance in
-            "\(instance.formalName) == INSTANCE \(moduleNames[instance.module] ?? instance.module)"
-                + (instance.substitutions.isEmpty ? "" : " WITH \(instance.substitutions)")
-        }
+        let instanceLines = calledInstances.map { $0.declaration(moduleNames: moduleNames) }
         var result = try metadata.assembleModule(behavior: behavior, renderer: renderer,
             definitions: [], definitionsBeforeInstances: instanceLines, definitionsAfterInstances: [], instances: instances,
             recursiveFunctions: renderer.resolvedFunctionDefinitions(), renderedRefinements: renderedRefinements,
@@ -2959,21 +2958,23 @@ extension CompiledProgram {
 }
 
 private extension CompiledModuleMetadata {
-    func renderModule(_ module: CompiledModule, moduleNames: [String: String]) throws -> RenderedModule {
+    /// The text of an imported module. An imported module has no model of its own, so it is written from its
+    /// lowered semantics as the author wrote it; the root that imports it is written from its typed program.
+    func renderImportedModule(_ module: CompiledModule, moduleNames: [String: String]) throws -> RenderedModule {
         var metadata = self
         metadata.name = moduleNames[name] ?? name
         metadata.imports = imports.map { moduleNames[$0] ?? $0 }
-        return try metadata.renderModuleContents(module, moduleNames: moduleNames)
+        return try metadata.renderImportedModuleContents(module, moduleNames: moduleNames)
     }
 
-    func renderModuleContents(_ module: CompiledModule, moduleNames: [String: String]) throws -> RenderedModule {
+    private func renderImportedModuleContents(_ module: CompiledModule, moduleNames: [String: String]) throws -> RenderedModule {
         let layout = module.layout
         guard layout.parameters.isEmpty else {
             throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,
                 path: "export.\(name).parameters",
-                expected: "configuration-aware export from the resolved typed program",
-                actual: "the legacy renderer has no model parameter bindings",
-                nextSafeAction: "Use native execution until configuration-aware TLA+ export is implemented.")
+                expected: "an imported module without model parameters",
+                actual: "an imported module's text has no model parameter bindings",
+                nextSafeAction: "Declare the parameters on the model that imports the module.")
         }
         let bindings = module.bindings
         let semantics = module.semantics
@@ -3016,13 +3017,17 @@ private extension CompiledModuleMetadata {
         requiredStandardModules: Set<StandardModule>, importedNames: [String], instancesAfterBehavior: Bool = false
     ) throws -> RenderedModule {
         let layout = renderer.layout
+        let functionLevels = renderer.functionLevels()
         func statePredicate(_ expression: CompiledExpression, negated: Bool = false) throws -> String {
             let rendered = try renderer.invariantPredicate(expression)
             let predicate = negated ? "~(\(rendered))" : rendered
             // TLC folds constant operators before registering invariants. Keep their
             // truth values unchanged while making initial-state witnesses observable.
+            // A resolved function's level follows SANY: an argument it ignores does not raise the call's level.
             let requirements = expression.stateRequirements(operators: renderer.operators)
-            guard requirements.variables.isEmpty, !requirements.requiresCompleteState,
+            let readsState = renderer.functions.isEmpty ? !requirements.variables.isEmpty
+                : renderer.readsState(expression, functionLevels: functionLevels)
+            guard !readsState, !requirements.requiresCompleteState,
                   let variable = layout.variables.first else { return predicate }
             let state = try renderer.state(.stateVariable(variable.id))
             return "(\(predicate)) /\\ (\(state) = \(state))"

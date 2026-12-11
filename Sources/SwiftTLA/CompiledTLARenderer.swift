@@ -624,9 +624,9 @@ struct CompiledTLARenderer {
         return result
     }
 
-    func resolvedFunctionDefinitions() throws -> [String] {
+    func resolvedFunctionDefinitions(excluding excluded: Set<ResolvedFunctionID> = []) throws -> [String] {
         let written = functions.indices.map(ResolvedFunctionID.init(ordinal:))
-            .filter { !functionsWithoutDefinition.contains($0) && localDefinitions.captures[$0] == nil }
+            .filter { !functionsWithoutDefinition.contains($0) && localDefinitions.captures[$0] == nil && !excluded.contains($0) }
         guard !written.isEmpty else { return [] }
         let signatures = try written.map { id in
             let name = try resolvedFunctionName(id)
@@ -2861,6 +2861,67 @@ extension CompiledOperation {
                 actual: String(describing: self), nextSafeAction: "Check operation lowering before rendering.")
         }
         return parts
+    }
+}
+
+/// The level of a resolved function as SANY computes it: whether its definition reads a state variable, and which
+/// of its parameters it reads in a position that counts. An argument whose parameter does not count leaves the
+/// call's level unchanged, so `F(x)` is a constant when `F` ignores its parameter.
+struct ResolvedFunctionLevel: Equatable, Sendable {
+    var readsState = false
+    var parameters: Set<Int> = []
+}
+
+extension CompiledTLARenderer {
+    /// The level of every resolved function: the least fixpoint over the calls between them.
+    func functionLevels() -> [ResolvedFunctionLevel] {
+        var levels = Array(repeating: ResolvedFunctionLevel(), count: functions.count)
+        var changed = true
+        while changed {
+            changed = false
+            for (index, function) in functions.enumerated() {
+                let parameters = Dictionary(uniqueKeysWithValues: function.parameters.enumerated().map { ($1.binder, $0) })
+                let level = Self.level(of: [function.body] + (function.domainGuard.map { [$0] } ?? []),
+                    parameters: parameters, functions: levels)
+                if level != levels[index] {
+                    levels[index] = level
+                    changed = true
+                }
+            }
+        }
+        return levels
+    }
+
+    /// Whether the expression has a level above constant: it reads a state variable itself, or through a
+    /// function that reads one or through an argument whose parameter counts.
+    func readsState(_ expression: CompiledExpression, functionLevels: [ResolvedFunctionLevel]) -> Bool {
+        Self.level(of: [expression], parameters: [:], functions: functionLevels).readsState
+    }
+
+    private static func level(
+        of roots: [CompiledExpression], parameters: [BinderID: Int], functions: [ResolvedFunctionLevel]
+    ) -> ResolvedFunctionLevel {
+        var result = ResolvedFunctionLevel()
+        var pending = roots
+        while let expression = pending.popLast() {
+            switch expression.operation {
+            case .stateVariable:
+                result.readsState = true
+            case .boundValue(let binder):
+                if let index = parameters[binder] { result.parameters.insert(index) }
+            case .call(let id):
+                let callee = functions[id.ordinal]
+                if callee.readsState { result.readsState = true }
+                for (index, argument) in expression.children.enumerated() where callee.parameters.contains(index) {
+                    pending.append(argument)
+                }
+                continue
+            default:
+                break
+            }
+            pending += expression.children
+        }
+        return result
     }
 }
 

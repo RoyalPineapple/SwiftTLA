@@ -115,7 +115,7 @@ struct ParameterResolutionTests {
             #expect(module.renderedModuleSource.contains("VARIABLES limit"))
             #expect(module.renderedModuleSource.contains("CONSTANTS \(formalName)\n"))
             if needsAlias { #expect(!module.renderedModuleSource.contains("CONSTANTS \(name)\n")) }
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "ParameterNames", program: program))
+            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ParameterNames")))
             let declarations = try emitter.configurationDeclarations()
             let configuration = try #require(declarations.compactMap { $0.as(StructDeclSyntax.self) }
                 .first { $0.name.text == "Configuration" })

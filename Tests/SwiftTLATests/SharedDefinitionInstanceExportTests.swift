@@ -48,7 +48,7 @@ struct SharedDefinitionInstanceExportTests {
         #expect(!source.contains("resolvedFunction"))
     }
 
-    @Test("instances whose text depends on the type keep one generated definition each")
+    @Test("instances whose text depends on the type keep one definition each under the suffixed name")
     func keepsInstancesWithDifferentText() throws {
         // The least member of a set of integers and of a set of strings are found with different orders.
         let least = FormalOperatorDefinition(name: "Least", parameters: [.value("members", typeName: nil)],
@@ -61,12 +61,12 @@ struct SharedDefinitionInstanceExportTests {
             invariants: [], formalOperatorDefinitions: [least])
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         let source = try program.renderModule().renderedModuleSource
-        #expect(source.contains("\nRECURSIVE __Ordered_resolvedFunction0(_), __Ordered_resolvedFunction1(_)\n"))
+        #expect(source.contains("\nRECURSIVE Least(_), Least_1(_)\n"))
         #expect(source.contains(": member <= __Ordered_choiceOther1)))\n"))
         #expect(source.contains(": __SwiftTLAStringLE(member, __Ordered_choiceOther1))))\n"))
-        #expect(source.contains("\nadvance == (count' = __Ordered_resolvedFunction0({1, 2})"
-            + " /\\ word' = __Ordered_resolvedFunction1({\"a\", \"b\"}))\n"))
-        #expect(!source.contains("Least"))
+        #expect(source.contains("\nadvance == (count' = Least({1, 2})"
+            + " /\\ word' = Least_1({\"a\", \"b\"}))\n"))
+        #expect(!source.contains("resolvedFunction"))
     }
 
     @Test("a model with an algorithm writes the shared definition once in both modules")

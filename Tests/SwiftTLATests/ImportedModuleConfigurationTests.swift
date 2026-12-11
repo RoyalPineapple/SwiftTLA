@@ -32,8 +32,7 @@ struct ImportedModuleConfigurationTests {
 
     @Test("imported record fields resolve from operator results and reject unknown fields")
     func resolvesImportedRecordFields() throws {
-        let parser = ParserSession()
-        parser.allowsUnboundValueNames = false
+        let parser = ParserSession(allowsUnboundValueNames: false)
         let scope = ParserSession.TypedFacadeScope.empty.extending(binding: "input",
             to: .variable("input"), shape: .dictionary(.int, .int))
         for field in ["shift", "missing"] {
@@ -76,8 +75,7 @@ struct ImportedModuleConfigurationTests {
 
     @Test("imported sequence calls retain lexical bindings and reject malformed arguments")
     func parsesScopedSequenceCalls() throws {
-        let parser = ParserSession()
-        parser.allowsUnboundValueNames = false
+        let parser = ParserSession(allowsUnboundValueNames: false)
         let scope = ParserSession.TypedFacadeScope.empty.extending(binding: "input",
             to: .variable("resolvedInput"), shape: .dictionary(.int, .int))
         #expect(parser.decodeTypedFacadeValue(ExprSyntax(stringLiteral:

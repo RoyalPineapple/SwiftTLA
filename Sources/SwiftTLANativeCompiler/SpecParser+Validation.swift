@@ -42,7 +42,7 @@ extension ParserSession {
                 throw SourceParseDiagnostic(message: "Validation requires a nonempty inline name literal or an immutable let binding, followed by typed parameter bindings.", source: root)
             }
             if boundName == nil, let argument = root.arguments.first {
-                propertyDeclarationOffsets["validation.\(name)", default: []].append(
+                declarationLocations.properties["validation.\(name)", default: []].append(
                     argument.expression.positionAfterSkippingLeadingTrivia.utf8Offset)
             }
             let displayLabel = try declarationDisplayLabel(root, kind: "validation")

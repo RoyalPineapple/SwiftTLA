@@ -32,7 +32,7 @@ struct CheckingEffectsTests {
         #expect(context.registers.visits == 1432)
 
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: syntaxSpecification(BranchCheckingEffects.self, in: "CheckingEffectsFixtures.swift")))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(typeName: "BranchCheckingEffects", program: program))
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "BranchCheckingEffects")))
         let output = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         let action = try #require(program.behavior.actions.first)
         let plan = try #require(action.guardOutlining)

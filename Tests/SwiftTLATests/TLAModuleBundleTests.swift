@@ -91,7 +91,10 @@ struct TLAModuleBundleTests {
 
   @Test("a compiled bundle rejects an undeclared source file")
   func compiledBundleRejectsUndeclaredSource() throws {
-    let compiled = try TLASpec("Root") {}.compile().productExport().tlaBundle
+    let compiled = try TLASpec("Root") {
+      Var("count", 0)
+      Action("stay") { ActionExpr.unchanged(.named("count")) }
+    }.compile().productExport().tlaBundle
     let bundle = TLAModuleBundle(
       root: compiled.root,
       imports: compiled.imports + [
@@ -187,10 +190,12 @@ struct TLAModuleBundleTests {
 
   @Test("#spec compilation preserves a named module instance")
   func compiledSpecRetainsNamedModuleInstance() throws {
-    let bundle = try syntaxSpecification(InstancedFormalModuleGeneratedModel.self, in: "TLAModuleBundleTests.swift").render().tlaBundle
-
-    #expect(bundle.imports.map(\.name) == ["Folds"])
-    #expect(bundle.root.tla.contains("Folding == INSTANCE Folds"))
+    // The model declares the instance but never calls it, so the export writes neither the INSTANCE line nor
+    // the module. "a named instance retains source identity and a distinct emitted namespace" checks the line
+    // written for each of these reserved names.
+    let bundle = try compiledFixture(InstancedFormalModuleGeneratedModel.self, in: "TLAModuleBundleTests.swift").render().tlaBundle
+    #expect(bundle.imports.isEmpty)
+    #expect(!bundle.root.tla.contains("INSTANCE"))
     for (name, expected) in [("Folding", "Folding"), ("TRUE", "TRUE_1"), ("FALSE", "FALSE_1"),
                              ("BOOLEAN", "BOOLEAN_1"), ("STRING", "STRING_1"),
                              ("WF_Folding", "_WF_Folding"), ("_1", "v_1")] {
@@ -202,10 +207,8 @@ struct TLAModuleBundleTests {
       source.moduleInstances = parsed.moduleInstances
       let compilation = try source.compile()
       #expect(compilation.layout.moduleInstances.map(\.namespace) == [name])
-      let rendered = try compilation.render()
-      for bundle in [rendered.tlaBundle, try rendered.plusCalBundle()] {
-        #expect(bundle.root.tla.contains("\(expected) == INSTANCE Folds"))
-      }
+      let operation = try #require(compilation.bindings.sourceOperators["\(name)!MapThenFoldSet"])
+      #expect(compilation.bindings.operatorName(operation) == "\(expected)!MapThenFoldSet")
     }
   }
 
@@ -276,6 +279,8 @@ struct TLAModuleBundleTests {
   func importedModuleUsesScopedFiniteReplacement() throws {
     let consumer = TLASpec("BoundedZSequences") {
       Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2))
+      Var("count", 0)
+      Action("stay") { ActionExpr.unchanged(.named("count")) }
     }
 
     #expect(try consumer.compile().productExport().tlaBundle.tla.contains("ZSequencesNat == 0..2"))
@@ -374,7 +379,7 @@ struct TLAModuleBundleTests {
     #expect(compilation.layout.moduleInstances.map(\.namespace) == [name])
     let operation = try #require(compilation.bindings.sourceOperators["\(name)!Twice"])
     #expect(compilation.bindings.operatorName(operation) == "\(expected)!Twice")
-    let bundle = try compilation.render().tlaBundle
+    let bundle = try compilation.productExport().tlaBundle
     #expect(bundle.tla.contains("\(expected) == INSTANCE InstanceArithmetic"))
     #expect(bundle.tla.contains("ValueIsTwoTimesOne == (\(expected)!Twice(value) = 2)"), "Rendered module: \(bundle.tla)")
     #expect(!bundle.tla.contains("EXTENDS Integers, FiniteSets, Sequences, InstanceArithmetic"))
@@ -421,7 +426,7 @@ struct TLAModuleBundleTests {
     #expect(formalName.hasPrefix("\(expected)!"))
     let exportedName = try #require(formalName.split(separator: "!").last)
     #expect(!["Len", "Spec"].contains(String(exportedName)))
-    let bundle = try compilation.render().tlaBundle
+    let bundle = try compilation.productExport().tlaBundle
     #expect(bundle.root.tla.contains("\(formalName)("))
     #expect(try #require(bundle.imports.first).tla.contains("RECURSIVE \(exportedName)("))
   }
@@ -443,8 +448,8 @@ struct TLAModuleBundleTests {
       Invariant("AddsBase") { math.call("AddBase", value.stateExpr) == 5 }
     }
 
-    #expect(try consumer.compile().render().tlaBundle.tla.contains("Math == INSTANCE ParameterizedArithmetic WITH Base <- 2"))
-    let bundle = try consumer.compile().render().tlaBundle
+    #expect(try consumer.compile().productExport().tlaBundle.tla.contains("Math == INSTANCE ParameterizedArithmetic WITH Base <- 2"))
+    let bundle = try consumer.compile().productExport().tlaBundle
     let importedModule = try #require(bundle.imports.first)
     #expect(importedModule.tla.contains("CONSTANTS Base"))
     #expect(importedModule.tla.contains("ASSUME Base") == false)
@@ -470,8 +475,28 @@ struct TLAModuleBundleTests {
       Invariant("AddsItsStateParameter") { math.call("AddBase", value.stateExpr) == 6 }
     }
 
-    #expect(try consumer.compile().render().tlaBundle.tla.contains("Math == INSTANCE VariableParameterizedArithmetic WITH Base <- value"))
-    #expect(try consumer.compile().render().tlaBundle.imports[0].tla.contains("VARIABLES Base"))
+    #expect(try consumer.compile().productExport().tlaBundle.tla.contains("Math == INSTANCE VariableParameterizedArithmetic WITH Base <- value"))
+    #expect(try consumer.compile().productExport().tlaBundle.imports[0].tla.contains("VARIABLES Base"))
   }
 
+  // A root that declares only definitions has nothing for TLC to check. Its definitions reach TLA+ as an
+  // import of a model that uses them, so exporting it as a root is an error, not an empty module.
+  @Test("a library module exported as a root is refused with a diagnostic that names the model route")
+  func libraryRootIsRefused() throws {
+    do {
+      _ = try Folds.module.compile().productExport()
+      Issue.record("A module of definitions alone was exported as a root")
+    } catch let diagnostic as CompilationDiagnostic {
+      #expect(diagnostic.code == .rootWithoutBehavior)
+      #expect(diagnostic.path == "export.Folds")
+      #expect(diagnostic.nextSafeAction.contains("imports this module"))
+    }
+  }
+
+  @Test("a root whose only behaviour is an assumption still exports")
+  func assumptionRootExports() throws {
+    let specification = TLASpec("AssumptionOnly") { Assume(StateExpr.equal(.int(1), .int(1))) }
+    let module = try specification.compile().productExport().tlaBundle.root.tla
+    #expect(module.contains("ASSUME (1 = 1)"))
+  }
 }

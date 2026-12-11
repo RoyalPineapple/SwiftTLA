@@ -482,13 +482,16 @@ import SwiftTLAMacros
         #expect(operators.map(\.name) == ["SA"])
         #expect(operators[0].parameters == ["current"])
         #expect(body == .recursiveCall("SA", [.variable("value0")]))
-        #expect(try TLASpec(
+        let rendered = try TLASpec(
             name: "TypedFormalRendering",
-            variables: [],
+            variables: [.init(name: "used", initialization: .expression(.operatorApplication(
+                .reference("SafeAt", arity: 2), [.value(.int(1)), .value(.int(2))])), origin: .source)],
             actions: [],
             invariants: [],
             formalOperatorDefinitions: [definition]
-        ).compile().render().tlaBundle.tla.contains("SA["))
+        ).compile().productExport().tlaBundle.tla
+        #expect(rendered.contains("\nSafeAt(value0, value1) == (LET RECURSIVE SA(_)\n     SA(current) == CASE (current \\in 0..value1) -> "
+            + "((IF (current = 0) THEN TRUE ELSE SA((current - 1)))) IN SA(value0))\n"))
     }
 
     @Test func typedFormalDefinitionParsesPairLiterals() throws {

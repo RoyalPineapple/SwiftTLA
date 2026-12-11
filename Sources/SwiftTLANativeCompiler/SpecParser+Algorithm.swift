@@ -1067,7 +1067,7 @@ extension ParserSession {
         } else {
             fairness = .none
         }
-        processDomainOffsets.append(domainSyntax.positionAfterSkippingLeadingTrivia.utf8Offset)
+        declarationLocations.processDomains.append(domainSyntax.positionAfterSkippingLeadingTrivia.utf8Offset)
         return .process(.init(typeName: typeName, name: name, population: population, fairness: fairness,
             components: components, resolvedElementType: elementType,
             fairnessExcludedLabels: fairnessExcludedLabels))
@@ -1727,7 +1727,7 @@ extension ParserSession {
                     var guards: [AlgorithmStatementModel] = []
                     for argument in branch.arguments {
                         guard let predicate = decodeAlgorithmStateExpression(argument.expression, scope: scope) else { return nil }
-                        guards.append(.when(predicate, armOffset: guards.isEmpty ? locateArm?(branch) : nil))
+                        guards.append(.when(predicate, armOffset: guards.isEmpty ? locateArm(branch) : nil))
                     }
                     guard let updates = parseAlgorithmStatements(body.statements, processParameter: processParameter,
                         macros: macros, scope: scope) else { return nil }

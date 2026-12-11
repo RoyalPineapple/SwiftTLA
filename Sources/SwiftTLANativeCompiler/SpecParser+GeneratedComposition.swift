@@ -35,7 +35,7 @@ extension ParserSession {
                     source: statement))
                 return nil
             }
-            propertyDeclarationOffsets["generatedModelInstances.\(name).bindings.\(field)", default: []].append(
+            declarationLocations.properties["generatedModelInstances.\(name).bindings.\(field)", default: []].append(
                 value.expression.positionAfterSkippingLeadingTrivia.utf8Offset)
             bindings.append(.init(fieldName: field, source: source, projected: value.label?.text == "projecting"))
         }
@@ -93,11 +93,11 @@ extension ParserSession {
                     source: statement))
                 return nil
             }
-            propertyDeclarationOffsets["generatedRefinements.\(name).mappings.\(field)", default: []].append(
+            declarationLocations.properties["generatedRefinements.\(name).mappings.\(field)", default: []].append(
                 value.expression.positionAfterSkippingLeadingTrivia.utf8Offset)
             mappings.append(.init(fieldName: field, source: source, projected: inferredProjection || projection != nil))
         }
-        propertyDeclarationOffsets["generatedRefinements.\(name)", default: []].append(
+        declarationLocations.properties["generatedRefinements.\(name)", default: []].append(
             call.positionAfterSkippingLeadingTrivia.utf8Offset)
         return .init(name: name, reference: .init(name: name, displayLabel: label),
             instanceName: instance.name, behavior: behavior ?? .specification, fieldMappings: mappings)

@@ -144,8 +144,8 @@ struct RefinementExportTests {
             Refinement(_name: "FirstClaim", instance: first, mappings: [.init(value, from: count)])
         }
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
-        let artifacts = try SwiftNativeCompiler.artifacts(for: MacroCompilation(typeName: "ConcreteTargets", program: program))
-        let module = artifacts.tla
+        let swiftMembers = try SwiftNativeCompiler.members(for: MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ConcreteTargets")))
+        let module = try program.renderModule()
         #expect(module.configuration.refinements == ["SecondClaim", "FirstClaim"])
         #expect(module.imports.map(\.name) == ["ConcreteTargets__Refinement1", "ConcreteTargets__Refinement0"])
         #expect(module.renderedModuleSource.contains("Second == INSTANCE ConcreteTargets__Refinement1 WITH value <- (count + 1)"))
@@ -153,7 +153,7 @@ struct RefinementExportTests {
         #expect(module.renderedModuleSource.contains("SecondClaim == Second!Spec"))
         #expect(module.importedOwnership.map(\.structuralPath) == [["Second"], ["First"]])
         try validateBundle(module, name: program.moduleName, identity: program.identity)
-        let native = artifacts.swiftMembers.map(\.description).joined(separator: "\n")
+        let native = swiftMembers.map(\.description).joined(separator: "\n")
         #expect(!native.contains("_generatedImports:"))
         #expect(!native.contains(".compile("))
     }

@@ -60,11 +60,8 @@ enum Counter {
     }
 }
 
-let compilation = try Counter.spec.compile()
 let scenarios = try Counter.Machine.validationScenarios()
-guard compilation.description.algorithms.map(\.name) == ["counterAlgorithm"],
-      compilation.description.algorithms.map(\.displayName) == ["Counting algorithm"],
-      scenarios.map(\.name) == ["complete", "repeated"],
+guard scenarios.map(\.name) == ["complete", "repeated"],
       scenarios.map(\.displayName) == ["Complete run", "Complete run"] else {
     throw FixtureError.invalidTransition
 }

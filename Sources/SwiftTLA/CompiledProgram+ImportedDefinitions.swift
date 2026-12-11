@@ -17,6 +17,14 @@ struct ImportedInstance: Sendable, Equatable {
     let module: String
     /// The `WITH` substitutions as the author wrote them, empty when there are none.
     let substitutions: String
+    /// Whether a substitution reads a state variable. The PlusCal module writes its INSTANCE lines before the
+    /// algorithm declares the variables, so such an instance is not written there.
+    let readsState: Bool
+
+    /// The line that declares the instance, with its module's exported name.
+    func declaration(moduleNames: [String: String]) -> String {
+        "\(formalName) == INSTANCE \(moduleNames[module] ?? module)" + (substitutions.isEmpty ? "" : " WITH \(substitutions)")
+    }
 }
 
 /// Modules whose operators TLC replaces by Java code when the CommunityModules jar is on its class path.
@@ -84,6 +92,14 @@ extension CompiledTypeInputs {
             functions: [], parameterDomains: semantics.behavior.parameterDomains,
             modelValueSymbols: moduleMetadata.modelValueSymbols)
         let parameters = Set(layout.parameters.map(\.binder))
+        func readsState(_ expression: CompiledExpression) -> Bool {
+            var pending = [expression]
+            while let node = pending.popLast() {
+                if case .stateVariable = node.operation { return true }
+                pending += node.children
+            }
+            return false
+        }
         func isPlain(_ expression: CompiledExpression) -> Bool {
             var pending = [expression]
             while let node = pending.popLast() {
@@ -105,7 +121,8 @@ extension CompiledTypeInputs {
                   let arguments = try? instance.arguments.map({ "\($0.parameter) <- \(try renderer.state($0.value))" })
             else { continue }
             instances[instance.id] = .init(formalName: declared.formalName, module: declared.moduleName,
-                substitutions: arguments.joined(separator: ", "))
+                substitutions: arguments.joined(separator: ", "),
+                readsState: instance.arguments.contains { readsState($0.value) })
         }
         return instances
     }
