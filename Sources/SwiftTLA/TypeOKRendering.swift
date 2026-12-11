@@ -24,7 +24,10 @@ struct TypeOKPredicate {
         static let sequences = Needs(rawValue: 2)
 
         var modules: Set<StandardModule> {
-            (contains(.integers) ? [.integers] : []).union(contains(.sequences) ? [.sequences] : [])
+            var modules: Set<StandardModule> = []
+            if contains(.integers) { modules.insert(.integers) }
+            if contains(.sequences) { modules.insert(.sequences) }
+            return modules
         }
     }
 
