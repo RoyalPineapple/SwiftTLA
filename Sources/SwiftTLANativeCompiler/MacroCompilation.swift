@@ -113,12 +113,6 @@ package final class MacroCompilation: Sendable {
 
 /// Emits Swift through the same resolved-program visitor used by the source macro.
 package enum SwiftNativeCompiler {
-    package static func artifacts(for compilation: MacroCompilation)
-        throws -> (ir: CompiledProgram, tla: RenderedModule, swiftMembers: [DeclSyntax]) {
-        let tla = try compilation.program.renderModule()
-        return (compilation.program, tla, try members(for: compilation))
-    }
-
     package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
         var emitter = NativeSwiftEmitter(model: compilation)
         if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {

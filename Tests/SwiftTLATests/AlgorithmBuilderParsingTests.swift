@@ -996,19 +996,20 @@ import SwiftTLAMacros
                     return .int
                 }
                 let program = try CompiledProgram(inputs: inputs)
-                let artifacts = try SwiftNativeCompiler.artifacts(
+                let swiftMembers = try SwiftNativeCompiler.members(
                     for: MacroCompilation(program: program, surface: GeneratedSurface(typeName: "FilteredBuilder")))
-                #expect(artifacts.ir.identity == builtCompilation.identity)
-                #expect(artifacts.ir.layout.actions.filter { !$0.isTermination }.map(\.declaration.name) == expected)
+                let module = try program.renderModule()
+                #expect(program.identity == builtCompilation.identity)
+                #expect(program.layout.actions.filter { !$0.isTermination }.map(\.declaration.name) == expected)
                 let expectedActionNames = Set(expected)
                 let possibleActions = Set((0...3).map { "step\($0)" } + ["tail"])
-                let formalDeclarations = artifacts.tla.renderedModuleSource.split(separator: "\n").compactMap { line in
+                let formalDeclarations = module.renderedModuleSource.split(separator: "\n").compactMap { line in
                     line.range(of: " == ").map { String(line[..<$0.lowerBound]) }
                 }.filter { possibleActions.contains($0) }
                 #expect(formalDeclarations.count == expected.count)
                 #expect(Set(formalDeclarations) == expectedActionNames)
-                #expect(artifacts.tla.renderedActions.map(\.sourceName) == expected)
-                let actionEnums = artifacts.swiftMembers.compactMap { $0.as(EnumDeclSyntax.self) }
+                #expect(module.renderedActions.map(\.sourceName) == expected)
+                let actionEnums = swiftMembers.compactMap { $0.as(EnumDeclSyntax.self) }
                     .filter { $0.name.text == "Action" }
                 try #require(actionEnums.count == 1)
                 let actionEnum = try #require(actionEnums.first)
