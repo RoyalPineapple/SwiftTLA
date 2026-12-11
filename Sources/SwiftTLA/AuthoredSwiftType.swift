@@ -17,7 +17,7 @@ package indirect enum AuthoredSwiftType: Hashable, Sendable {
     case swiftDictionary(AuthoredSwiftType, AuthoredSwiftType)
     case formalDictionary(AuthoredSwiftType, AuthoredSwiftType)
     case zeroBasedSequence(AuthoredSwiftType)
-    /// `Pair`, `Triple` or `Quintuple`.
+    /// `Pair`, `Triple`, `Quadruple` or `Quintuple`.
     case tuple([AuthoredSwiftType])
     case oneOf(AuthoredSwiftType, AuthoredSwiftType)
     /// A builder spelling such as `SetExpr` or `Function`, which names no stored Swift type.

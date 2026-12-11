@@ -290,6 +290,9 @@ package final class SourceTypeResolver {
         case "Triple":
             let parts = try resolveArguments(expecting: 3)
             return .init(type: .tuple(parts.map(\.type)), view: .tuple(parts.map(\.view)), authored: .tuple(parts.map(\.authored)))
+        case "Quadruple":
+            let parts = try resolveArguments(expecting: 4)
+            return .init(type: .tuple(parts.map(\.type)), view: .tuple(parts.map(\.view)), authored: .tuple(parts.map(\.authored)))
         case "Quintuple":
             let parts = try resolveArguments(expecting: 5)
             return .init(type: .tuple(parts.map(\.type)), view: .tuple(parts.map(\.view)), authored: .tuple(parts.map(\.authored)))

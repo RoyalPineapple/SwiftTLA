@@ -612,6 +612,78 @@ public struct Triple<First: TLAValueType, Second: TLAValueType, Third: TLAValueT
 
 extension Triple: FormalTupleValue {}
 
+/// A typed four-member TLA+ tuple with independently typed positions.
+public struct Quadruple<First: TLAValueType, Second: TLAValueType, Third: TLAValueType,
+    Fourth: TLAValueType>: TLAValueType, Hashable, Sendable {
+  public static var formalValueShape: FormalValueShape {
+    .tuple([First.formalValueShape, Second.formalValueShape, Third.formalValueShape, Fourth.formalValueShape])
+  }
+  public let first: First
+  public let second: Second
+  public let third: Third
+  public let fourth: Fourth
+
+  public init(first: First = .defaultValue, second: Second = .defaultValue,
+              third: Third = .defaultValue, fourth: Fourth = .defaultValue) {
+    self.first = first
+    self.second = second
+    self.third = third
+    self.fourth = fourth
+  }
+
+  public init?(formalValue: TLAValue) {
+    guard case .tuple(let values) = formalValue, values.count == 4,
+          let first = First(formalValue: values[0]),
+          let second = Second(formalValue: values[1]),
+          let third = Third(formalValue: values[2]),
+          let fourth = Fourth(formalValue: values[3]),
+          first.sourceIssue == nil, second.sourceIssue == nil, third.sourceIssue == nil,
+          fourth.sourceIssue == nil else { return nil }
+    self.init(first: first, second: second, third: third, fourth: fourth)
+  }
+
+  public var sourceIssue: SourceModelIssue? {
+    first.sourceIssue ?? second.sourceIssue ?? third.sourceIssue ?? fourth.sourceIssue
+  }
+  public var tlaValue: TLAValue { .tuple([first.tlaValue, second.tlaValue, third.tlaValue, fourth.tlaValue]) }
+  public static var defaultValue: Self { Self() }
+
+  @inlinable public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
+    First._formallyEqual(lhs.first, rhs.first) && Second._formallyEqual(lhs.second, rhs.second)
+      && Third._formallyEqual(lhs.third, rhs.third) && Fourth._formallyEqual(lhs.fourth, rhs.fourth)
+  }
+
+  @inlinable public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+    _FormalHash.tuple(count: 4, into: &hasher)
+    First._formalHash(value.first, into: &hasher)
+    Second._formalHash(value.second, into: &hasher)
+    Third._formalHash(value.third, into: &hasher)
+    Fourth._formalHash(value.fourth, into: &hasher)
+  }
+
+  public static func == (lhs: Self, rhs: Self) -> Bool {
+    lhs.sourceIssue == rhs.sourceIssue && _formallyEqual(lhs, rhs)
+  }
+
+  public func hash(into hasher: inout Hasher) {
+    hasher.combine(sourceIssue)
+    Self._formalHash(self, into: &hasher)
+  }
+
+  public static func literal(_ first: First, _ second: Second, _ third: Third, _ fourth: Fourth) -> Expr<Self> {
+    Expr(.tupleLiteral([first.stateExpr, second.stateExpr, third.stateExpr, fourth.stateExpr]))
+  }
+
+  public static func literal(
+    _ first: some TypedExpression<First>, _ second: some TypedExpression<Second>,
+    _ third: some TypedExpression<Third>, _ fourth: some TypedExpression<Fourth>
+  ) -> Expr<Self> {
+    Expr(.tupleLiteral([first.stateExpr, second.stateExpr, third.stateExpr, fourth.stateExpr]))
+  }
+}
+
+extension Quadruple: FormalTupleValue {}
+
 /// A typed five-member TLA+ tuple with independently typed positions.
 public struct Quintuple<First: TLAValueType, Second: TLAValueType, Third: TLAValueType,
     Fourth: TLAValueType, Fifth: TLAValueType>: TLAValueType, Hashable, Sendable {
@@ -1293,6 +1365,26 @@ extension TypedExpression where ExpressionValue: FormalTupleValue {
   public func third<First: TLAValueType, Second: TLAValueType, Third: TLAValueType>() -> Expr<Third>
   where ExpressionValue == Triple<First, Second, Third> {
     Expr<Third>(.tupleAccess(stateExpr, 3))
+  }
+
+  public func first<First: TLAValueType, Second: TLAValueType, Third: TLAValueType, Fourth: TLAValueType>() -> Expr<First>
+  where ExpressionValue == Quadruple<First, Second, Third, Fourth> {
+    Expr<First>(.tupleAccess(stateExpr, 1))
+  }
+
+  public func second<First: TLAValueType, Second: TLAValueType, Third: TLAValueType, Fourth: TLAValueType>() -> Expr<Second>
+  where ExpressionValue == Quadruple<First, Second, Third, Fourth> {
+    Expr<Second>(.tupleAccess(stateExpr, 2))
+  }
+
+  public func third<First: TLAValueType, Second: TLAValueType, Third: TLAValueType, Fourth: TLAValueType>() -> Expr<Third>
+  where ExpressionValue == Quadruple<First, Second, Third, Fourth> {
+    Expr<Third>(.tupleAccess(stateExpr, 3))
+  }
+
+  public func fourth<First: TLAValueType, Second: TLAValueType, Third: TLAValueType, Fourth: TLAValueType>() -> Expr<Fourth>
+  where ExpressionValue == Quadruple<First, Second, Third, Fourth> {
+    Expr<Fourth>(.tupleAccess(stateExpr, 4))
   }
 
   public func first<First: TLAValueType, Second: TLAValueType, Third: TLAValueType,

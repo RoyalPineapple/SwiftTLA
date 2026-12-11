@@ -259,7 +259,7 @@ struct NativeSwiftEmitter {
             return "OneOf<\(try swiftType(first)), \(try swiftType(second))>"
         case .nominalRecord(let name, _): return typeDeclarations.names[type] ?? name
         case .tuple(let elements) where NativeTypeDeclarations.usesPublicTuple(type, authoredRecords: model.authoredStorageRecords):
-            let name = elements.count == 2 ? "Pair" : elements.count == 3 ? "Triple" : "Quintuple"
+            let name = ["Pair", "Triple", "Quadruple", "Quintuple"][elements.count - 2]
             return "\(name)<\(try elements.map(swiftType).joined(separator: ", "))>"
         case .finite, .union, .record, .tuple:
             guard let name = typeDeclarations.names[type] else {

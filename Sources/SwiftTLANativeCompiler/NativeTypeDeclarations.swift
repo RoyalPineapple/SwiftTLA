@@ -14,8 +14,18 @@ package struct NativeTypeDeclarations: Sendable {
     let modelValueCases: [String: String]
 
     static func usesPublicTuple(_ type: CompiledValueType, authoredRecords: Set<CompiledValueType> = []) -> Bool {
-        guard case .tuple(let elements) = type, [2, 3, 5].contains(elements.count) else { return false }
-        return elements.allSatisfy { supportsPublicValueType($0, authoredRecords: authoredRecords) }
+        guard case .tuple(let elements) = type, (2...5).contains(elements.count) else { return false }
+        return elements.allSatisfy { storesAsLibraryValue($0, authoredRecords: authoredRecords) }
+    }
+
+    /// A member of a library tuple: a value whose Swift type is an authored type or a library collection of such values.
+    private static func storesAsLibraryValue(_ type: CompiledValueType, authoredRecords: Set<CompiledValueType>) -> Bool {
+        switch type {
+        case .set(let element), .array(let element): return storesAsLibraryValue(element, authoredRecords: authoredRecords)
+        case .dictionary(let key, let value):
+            return storesAsLibraryValue(key, authoredRecords: authoredRecords) && storesAsLibraryValue(value, authoredRecords: authoredRecords)
+        default: return supportsPublicValueType(type, authoredRecords: authoredRecords)
+        }
     }
 
     private static func containsNominal(_ type: CompiledValueType) -> Bool {
