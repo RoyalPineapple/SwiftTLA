@@ -81,7 +81,7 @@ extension ParserSession {
                 throw SourceParseDiagnostic(message: "Initialize this field with .value(expression) or .oneOf(domain).", source: field.identifier)
             }
             return AuthoredStateBinding.Field(field: field, type: type,
-                collection: try field.authoredCollectionStorage(using: sourceTypeResolver), input: input, isDomain: isDomain)
+                authored: try field.authoredSwiftType(using: sourceTypeResolver), input: input, isDomain: isDomain)
         }
         return binding
     }
@@ -166,8 +166,8 @@ extension ParserSession {
                 }
                 let storage = sourceTypeResolver.normalizedStateType(field.type, resolved: entry.type)
                 components.variables.append(.init(name: field.name, initialization: initialization, tlaName: field.tlaName, displayLabel: field.displayLabel,
-                    generatedSwiftType: entry.collection == nil ? storage.spelling : field.type,
-                    resolvedValueType: storage.resolved, authoredCollectionStorage: entry.collection, origin: .source))
+                    generatedSwiftType: entry.authored?.isCollection == true ? field.type : storage.spelling,
+                    resolvedValueType: storage.resolved, authoredSwiftType: entry.authored, origin: .source))
                 declarationLocations.state[field.name, default: []].append(field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset)
                 sourceScope = sourceScope.declaringField(nil, root: field.name, shape: entry.type)
             }
@@ -1771,7 +1771,7 @@ extension ParserSession {
             initialization: replacement.initialization,
             generatedSwiftType: replacement.generatedSwiftType ?? existing.generatedSwiftType,
             resolvedValueType: replacement.resolvedValueType ?? existing.resolvedValueType,
-            authoredCollectionStorage: replacement.authoredCollectionStorage ?? existing.authoredCollectionStorage,
+            authoredSwiftType: replacement.authoredSwiftType ?? existing.authoredSwiftType,
             origin: replacement.origin
         )
     }

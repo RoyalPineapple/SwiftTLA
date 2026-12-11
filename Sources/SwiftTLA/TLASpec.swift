@@ -16,13 +16,6 @@ public enum VariableInitialization: Sendable, Equatable {
   }
 }
 
-package enum AuthoredCollectionStorage: Hashable, Sendable {
-  case zeroBasedSequence
-  case swiftDictionary
-  case swiftNativeDictionary
-  case formalDictionary
-}
-
 public struct NamedVar: Sendable, CustomStringConvertible, Equatable {
   public let name: String
   package let tlaName: String?
@@ -30,7 +23,7 @@ public struct NamedVar: Sendable, CustomStringConvertible, Equatable {
   public let initialization: VariableInitialization
   package let generatedSwiftType: String?
   package let resolvedValueType: CompiledValueType?
-  package let authoredCollectionStorage: AuthoredCollectionStorage?
+  package let authoredSwiftType: AuthoredSwiftType?
   package let origin: VariableOrigin
 
   public init(
@@ -49,7 +42,7 @@ public struct NamedVar: Sendable, CustomStringConvertible, Equatable {
     tlaName: String? = nil, displayLabel: String? = nil,
     generatedSwiftType: String? = nil,
     resolvedValueType: CompiledValueType? = nil,
-    authoredCollectionStorage: AuthoredCollectionStorage? = nil,
+    authoredSwiftType: AuthoredSwiftType? = nil,
     origin: VariableOrigin
   ) {
     self.name = name
@@ -58,7 +51,7 @@ public struct NamedVar: Sendable, CustomStringConvertible, Equatable {
     self.initialization = initialization.normalized
     self.generatedSwiftType = generatedSwiftType
     self.resolvedValueType = resolvedValueType
-    self.authoredCollectionStorage = authoredCollectionStorage
+    self.authoredSwiftType = authoredSwiftType
     self.origin = origin
   }
   public var description: String {

@@ -196,12 +196,11 @@ package enum TLASpecVerifier {
             }
         }
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
-        surface.projectedConfigurationFields = Set(facts.configurationFields.compactMap { field -> String? in
-            guard let syntax = field.annotatedType, let type = facts.configurationParameters[field.name]?.type,
-                  NativeTypeDeclarations.configurationNeedsProjection(type, written: syntax, aliases: metadata.aliases)
-            else { return nil }
-            return field.name
-        })
+        for field in facts.configurationFields {
+            if let syntax = field.annotatedType, let authored = try? read.sourceTypeResolver.authoredSwiftType(for: syntax) {
+                surface.authoredConfigurationTypes[field.name] = authored
+            }
+        }
         let recordIdentities = metadata.structs.values
             .filter { SourceDeclarationTypes.inheritedTypeNames(in: $0.inheritanceClause).contains("FormalCollectionElement") }
             .map { SourceTypeResolver.qualifiedName(of: $0) }

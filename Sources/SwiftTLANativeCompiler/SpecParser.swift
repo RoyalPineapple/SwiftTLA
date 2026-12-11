@@ -377,11 +377,11 @@ package final class ParserSession {
 
     /// The model's registered State: its fields, how the closure names it, and its preferred start.
     package struct AuthoredStateBinding {
-        /// One State field: its declaration, resolved type, collection storage, initializer and whether that is a domain.
+        /// One State field: its declaration, resolved type, authored Swift type, initializer and whether that is a domain.
         package struct Field {
             let field: AuthoredStateField
             package let type: CompiledValueType
-            let collection: AuthoredCollectionStorage?
+            let authored: AuthoredSwiftType?
             let input: ExprSyntax
             let isDomain: Bool
         }

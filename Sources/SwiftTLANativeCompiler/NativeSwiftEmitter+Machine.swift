@@ -39,7 +39,7 @@ extension NativeSwiftEmitter {
         let configurationComparison: String
         if program.layout.parameters.isEmpty {
             configurationComparison = "true"
-        } else if model.projectedConfigurationFields.isEmpty {
+        } else if !projectsConfiguration {
             configurationComparison = "configuration == other.configuration"
         } else {
             configurationComparison = """
@@ -313,7 +313,7 @@ extension NativeSwiftEmitter {
 
     private func authoredDictionaryIdentity(_ id: VariableID) -> Bool {
         guard model.authoredHeader?.state != nil,
-              program.layout.variables[id.ordinal].authoredCollectionStorage == .swiftDictionary,
+              program.layout.variables[id.ordinal].authoredSwiftType?.isSwiftDictionaryOfFormalValues == true,
               let type = program.variableTypes[id] else { return false }
         return containsSourceNominal(type) || needsStateProjection(id)
     }

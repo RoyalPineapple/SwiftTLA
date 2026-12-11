@@ -15,7 +15,8 @@ package struct GeneratedSurface: Sendable {
     package var authoredActionNames: [String: String] = [:]
     package var payloadLabels: [String: [String]] = [:]
     package var constrainedConfigurationFields: Set<String> = []
-    package var projectedConfigurationFields: Set<String> = []
+    /// The author's Swift type of each configuration field, by field name.
+    package var authoredConfigurationTypes: [String: AuthoredSwiftType] = [:]
     package var sourceSetIdentities: Set<String> = []
     package var authoredStorageRecords: Set<CompiledValueType> = []
     package var authoredSwiftStringFields: [CompiledValueType: Set<String>] = [:]
@@ -61,7 +62,7 @@ package final class MacroCompilation: Sendable {
     var authoredSwiftSetFields: [CompiledValueType: Set<String>] { surface.authoredSwiftSetFields }
     var sourceSetIdentities: Set<String> { surface.sourceSetIdentities }
     var constrainedConfigurationFields: Set<String> { surface.constrainedConfigurationFields }
-    var projectedConfigurationFields: Set<String> { surface.projectedConfigurationFields }
+    var authoredConfigurationTypes: [String: AuthoredSwiftType] { surface.authoredConfigurationTypes }
     var preferredStart: [(String, CompiledValue, CompiledValueType)]? { surface.preferredStart }
     var authoredHeader: SpecTypeHeader? { surface.authoredHeader }
     var effectsType: String? { surface.effectsType }

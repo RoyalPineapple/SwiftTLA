@@ -29,47 +29,6 @@ package struct NativeTypeDeclarations: Sendable {
         return false
     }
 
-    static func configurationNeedsProjection(_ type: CompiledValueType, written: TypeSyntax,
-                                             aliases: [String: TypeSyntax]) -> Bool {
-        let identifier = written.as(IdentifierTypeSyntax.self)
-        let member = written.as(MemberTypeSyntax.self)
-        if let name = identifier?.name.sourceIdentifierName, let alias = aliases[name] {
-            return configurationNeedsProjection(type, written: alias, aliases: aliases)
-        }
-        let name = identifier?.name.sourceIdentifierName ?? member?.name.sourceIdentifierName
-        let arguments = (identifier?.genericArgumentClause ?? member?.genericArgumentClause)?.arguments
-            .compactMap { $0.argument.as(TypeSyntax.self) } ?? []
-        func check(_ type: CompiledValueType, _ syntax: TypeSyntax) -> Bool {
-            configurationNeedsProjection(type, written: syntax, aliases: aliases)
-        }
-        switch type {
-        case .string:
-            return name == "String"
-        case .set(let element):
-            guard arguments.count == 1 else { return false }
-            let native = containsNominal(element) ? "FormalSet" : "Set"
-            return name != native || check(element, arguments[0])
-        case .array(let element):
-            if let array = written.as(ArrayTypeSyntax.self) { return check(element, array.element) }
-            guard arguments.count == 1 else { return false }
-            return name != "Array" || check(element, arguments[0])
-        case .dictionary(let key, let value):
-            let formal = containsNominal(key)
-            if let dictionary = written.as(DictionaryTypeSyntax.self) {
-                return formal || check(key, dictionary.key) || check(value, dictionary.value)
-            }
-            guard arguments.count == 2 else { return true }
-            return name != (formal ? "FormalDictionary" : "Dictionary")
-                || check(key, arguments[0]) || check(value, arguments[1])
-        case .tuple(let elements):
-            return arguments.count == elements.count && zip(elements, arguments).contains { check($0, $1) }
-        case .oneOf(let first, let second):
-            return arguments.count == 2 && (check(first, arguments[0]) || check(second, arguments[1]))
-        default:
-            return false
-        }
-    }
-
     static func supportsPublicValueType(_ type: CompiledValueType, authoredRecords: Set<CompiledValueType> = []) -> Bool {
         if authoredRecords.contains(type) { return true }
         switch type {
