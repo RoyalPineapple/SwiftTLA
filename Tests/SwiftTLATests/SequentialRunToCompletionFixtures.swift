@@ -357,3 +357,49 @@ extension BreadthFirstTraceSearch.Configuration {
     /// those returns to a step that selects the next one. Each edge is read once.
     var stepBound: Int { 2 * initial.count + targets.count + 6 * stateCount + 8 }
 }
+
+/// `pick` has two arms, of which one can run, so the run sends it. The steps around it append to and
+/// write `items` in its own buffer, before and after the machine's state takes the run's locals.
+@TLAModel
+enum SequentialSendBetweenInlineSteps {
+    struct State {
+        var items: [Int] = [Int]()
+        var rounds: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case grow
+        case finish
+        case pick
+        case mark
+        case Terminating
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "SequentialSendBetweenInlineSteps") { state in
+            Algorithm("SequentialSendBetweenInlineSteps", fairness: .weak) {
+                While(Action.grow, state.rounds < 4) {
+                    state.items.append(state.rounds)
+                    Goto(Action.pick)
+                }
+                Do(Action.finish) {
+                    Stop()
+                }
+                Do(Action.pick) {
+                    Either {
+                        Guard(state.rounds % 2 == 0)
+                        state.items.append(10)
+                    } or: {
+                        Guard(state.rounds % 2 == 1)
+                        Assign(state.items, to: state.items.appending(20))
+                    }
+                }
+                Do(Action.mark) {
+                    state.items[1].set(state.rounds)
+                    state.rounds += 1
+                    Goto(Action.grow)
+                }
+            }
+        }
+    }
+}

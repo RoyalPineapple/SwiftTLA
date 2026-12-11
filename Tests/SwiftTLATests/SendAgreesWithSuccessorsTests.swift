@@ -457,6 +457,13 @@ struct SendAgreesWithSuccessorsTests {
         let members = Running<SequentialTwoMemberChoice.Machine>(isTerminating: { $0 == .Terminating },
             run: { try $0.runToCompletion(maximumSteps: $1) })
         for start in try SequentialTwoMemberChoice.Machine.initialMachines() { try members.check(start) }
+        // A step sent between inline steps, which then write the buffers the machine held during the send.
+        let between = Running<SequentialSendBetweenInlineSteps.Machine>(isTerminating: { $0 == .Terminating },
+            run: { try $0.runToCompletion(maximumSteps: $1) })
+        for start in try SequentialSendBetweenInlineSteps.Machine.initialMachines() {
+            #expect(try between.check(start) == .finished)
+            #expect(start.state.items.isEmpty)
+        }
         let blocked = Running<SequentialBlockedStep.Machine>(isTerminating: { $0 == .Terminating },
             run: { try $0.runToCompletion(maximumSteps: $1) })
         for start in try SequentialBlockedStep.Machine.initialMachines() { try blocked.check(start) }

@@ -232,6 +232,9 @@ struct SequentialRunToCompletionTests {
         #expect(run("fork", in: arms) == .send)
         let members = try emitter(SequentialTwoMemberChoice.self).executionReport()
         #expect(run("pick", in: members) == .send)
+        let between = try emitter(SequentialSendBetweenInlineSteps.self).executionReport()
+        #expect(run("pick", in: between) == .send)
+        #expect(run("mark", in: between) == .inline(changesInPlace: true))
 
         // Writes in the arms of a condition change the collections in their own buffers in the run,
         // while `send` builds the next state as a value.
