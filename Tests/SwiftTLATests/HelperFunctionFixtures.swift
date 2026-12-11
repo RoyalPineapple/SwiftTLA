@@ -5,7 +5,8 @@ import SwiftTLAMacros
 ///
 /// `total` takes a closure and is called with a closure in a step guard and in an invariant; one of those
 /// closures reads a state variable. `stock` calls `total`. `digits` folds the shelves first to last, so an
-/// export or a generated machine that folds them last to first breaks `AuditReadsTheShelvesInOrder`.
+/// export or a generated machine that folds them last to first breaks `AuditReadsTheShelvesInOrder`. No helper
+/// parameter shares a name with a state variable: TLA+ does not let a definition's parameter hide a variable.
 @TLAModel
 enum HelperFunctionWarehouse {
     struct State {
@@ -26,14 +27,14 @@ enum HelperFunctionWarehouse {
     }
 
     /// The number of items on the shelves.
-    static func stock(_ shelves: [Int]) -> Int {
-        total(shelves) { level in level }
+    static func stock(_ levels: [Int]) -> Int {
+        total(levels) { level in level }
     }
 
     /// The shelf levels read as the digits of one number, the first shelf first.
-    static func digits(_ shelves: [Int]) -> Int {
+    static func digits(_ levels: [Int]) -> Int {
         let base = 10
-        return shelves.reduce(0) { number, digit in number * base + digit }
+        return levels.reduce(0) { number, digit in number * base + digit }
     }
 
     static var spec: TLASpec {

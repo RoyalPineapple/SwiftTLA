@@ -21,8 +21,8 @@ struct HelperFunctionContractTests {
         let definitions = try syntaxSource(Warehouse.self, in: Self.fixture).formalOperatorDefinitions
         let parameters = Dictionary(uniqueKeysWithValues: definitions.map { ($0.name, $0.parameters) })
         #expect(parameters["total"] == [.value("items"), .operator("value", arity: 1)])
-        #expect(parameters["stock"] == [.value("shelves", typeName: "[Int]")])
-        #expect(parameters["digits"] == [.value("shelves", typeName: "[Int]")])
+        #expect(parameters["stock"] == [.value("levels", typeName: "[Int]")])
+        #expect(parameters["digits"] == [.value("levels", typeName: "[Int]")])
         #expect(definitions.count == 3)
     }
 
@@ -57,8 +57,8 @@ struct HelperFunctionContractTests {
     func exportWritesOneDefinitionWithLambdas() throws {
         let source = try compiledFixture(Warehouse.self, in: Self.fixture).render().tlaBundle.root.tla
         #expect(source.components(separatedBy: "\ntotal(items, value(_)) == ").count == 2)
-        #expect(source.contains("\nstock(shelves) == total(shelves, LAMBDA level : level)\n"))
-        #expect(source.contains("\ndigits(shelves) == (LET base == 10 IN "))
+        #expect(source.contains("\nstock(levels) == total(levels, LAMBDA level : level)\n"))
+        #expect(source.contains("\ndigits(levels) == (LET base == 10 IN "))
         #expect(source.contains("total(shelves, LAMBDA level : level) < 4"))
         #expect(source.contains("total(shelves, LAMBDA level : (level * shipped))"))
         #expect(source.contains("counted' = digits(shelves)"))
