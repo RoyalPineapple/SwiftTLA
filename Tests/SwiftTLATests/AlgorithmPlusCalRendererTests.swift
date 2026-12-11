@@ -519,7 +519,8 @@ struct AlgorithmPlusCalRendererTests {
         let module = try compilation.productExport().plusCalBundle().root.tla
 
         #expect(module.contains("(*--algorithm Retained {"))
-        #expect(module.contains("} *)\nStateConstraint == (count < 2)\n===="))
+        // TypeOK, the translation witness the shared .cfg selects, follows the translation.
+        #expect(module.contains("} *)\nTypeOK ==\n    /\\ count \\in Int\nStateConstraint == (count < 2)\n===="))
         #expect(!module.contains("\\* StateConstraint"))
         #expect(compilation.description.actions.contains(where: { $0.name == "stop" }))
     }
