@@ -507,6 +507,12 @@ struct CompiledTLARenderer {
     /// Functions whose definition reads the state variables by name. Every other function takes the state
     /// it reads as extra parameters, so that a call can be written against substituted state names.
     var functionsReadingStateByName: Set<ResolvedFunctionID> = []
+    /// Local functions written as a LET at the top of the definition that declares them.
+    var localDefinitions = LocalDefinitionPlacement()
+    /// The local functions whose LET encloses the text being rendered.
+    private var localsInScope: Set<ResolvedFunctionID> = []
+    /// Captured parameters of a local function in place, read from its declaring function's binders.
+    private var binderSubstitution: [BinderID: BinderID] = [:]
 
     var expressionOutlines = ExpressionOutlining()
     var outlineValues: [CompiledExpression: String] = [:]
@@ -619,7 +625,7 @@ struct CompiledTLARenderer {
 
     func resolvedFunctionDefinitions() throws -> [String] {
         let written = functions.indices.map(ResolvedFunctionID.init(ordinal:))
-            .filter { !functionsWithoutDefinition.contains($0) }
+            .filter { !functionsWithoutDefinition.contains($0) && localDefinitions.captures[$0] == nil }
         guard !written.isEmpty else { return [] }
         let signatures = try written.map { id in
             let name = try resolvedFunctionName(id)
@@ -634,12 +640,36 @@ struct CompiledTLARenderer {
     func resolvedFunctionDefinition(_ id: ResolvedFunctionID) throws -> String {
         let name = try resolvedFunctionName(id)
         let function = functions[id.ordinal]
-        let captures = try functionStateParameters(id)
-        let names = try captures.map { try stateCaptureName($0) }
+        var renderer = self
+        var ownParameters = function.parameters
+        if let captured = localDefinitions.captures[id] {
+            // In place, the local reads its owner's binders where the lifted form took them as parameters.
+            ownParameters.removeLast(captured.count)
+            for (parameter, binder) in zip(function.parameters.suffix(captured.count), captured) {
+                renderer.binderSubstitution[parameter.binder] = binderSubstitution[binder] ?? binder
+            }
+        }
+        let locals = localDefinitions.locals[id] ?? []
+        renderer.localsInScope.formUnion(locals)
+        let captures = try renderer.functionStateParameters(id)
+        let names = try captures.map { try renderer.stateCaptureName($0) }
         let substitutions = Dictionary(uniqueKeysWithValues: zip(captures, names))
-        let parameters = try (function.parameters.map { try binderName($0.binder) } + names).joined(separator: ", ")
-        let body = try state(function.body, stateNames: substitutions)
-        let value = try function.domainGuard.map { "CASE \(try state($0, stateNames: substitutions)) -> (\(body))" } ?? body
+        let parameters = try (ownParameters.map { try renderer.binderName($0.binder) } + names).joined(separator: ", ")
+        let body = try renderer.state(function.body, stateNames: substitutions)
+        var value = try function.domainGuard.map {
+            "CASE \(try renderer.state($0, stateNames: substitutions)) -> (\(body))"
+        } ?? body
+        if !locals.isEmpty {
+            let definitions = try locals.map { local in
+                let definition = try renderer.resolvedFunctionDefinition(local)
+                guard localDefinitions.recursive.contains(local) else { return definition }
+                let slots = functions[local.ordinal].parameters.count - (localDefinitions.captures[local]?.count ?? 0)
+                let declaration = "RECURSIVE \(try resolvedFunctionName(local))"
+                    + (slots == 0 ? "" : "(" + Array(repeating: "_", count: slots).joined(separator: ", ") + ")")
+                return declaration + "\n     " + definition
+            }
+            value = "(LET " + definitions.joined(separator: "\n     ") + " IN " + value + ")"
+        }
         return name + (parameters.isEmpty ? "" : "(\(parameters))") + " == " + value
     }
 
@@ -2243,12 +2273,22 @@ struct CompiledTLARenderer {
                     guard expression.children.count == functions[id.ordinal].parameters.count else {
                         throw missing("resolved function arguments", id.ordinal)
                     }
+                    var passed = expression.children
+                    if let captured = localDefinitions.captures[id] {
+                        guard localsInScope.contains(id) else {
+                            throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
+                                path: "functions[\(id.ordinal)]", expected: "a call inside the LET that declares the local",
+                                actual: "a call outside the definition that holds the local in place",
+                                nextSafeAction: "Report this compiler defect; no generated output is safe to use.")
+                        }
+                        passed.removeLast(captured.count)
+                    }
                     parts.append(name)
                     let captures = try functionStateParameters(id, stateNames: stateNames)
-                    if !expression.children.isEmpty || !captures.isEmpty {
+                    if !passed.isEmpty || !captures.isEmpty {
                         parts.append("(")
                         var arguments: [StateRenderingTask] = []
-                        for (index, child) in expression.children.enumerated() {
+                        for (index, child) in passed.enumerated() {
                             if index > 0 { arguments.append(.text(", ")) }
                             arguments.append(.expression(child))
                         }
@@ -2589,7 +2629,7 @@ struct CompiledTLARenderer {
     }
 
     func binderName(_ id: BinderID) throws -> String {
-        guard let name = bindings.binderName(id) else { throw missing("binder", id.ordinal) }
+        guard let name = bindings.binderName(binderSubstitution[id] ?? id) else { throw missing("binder", id.ordinal) }
         return name
     }
 
