@@ -358,7 +358,7 @@
     "find": "            codes[key] = codes.count + 1\n            return codes.count",
     "replace": "            codes[key] = 1\n            return 1",
     "expect_layer": "tests",
-    "expect_test": "ConfiguredWideIntegerOutcomeTests",
-    "why": "The adapter gives every shareable operation and type the same code, so the ValueNumbering machine puts trees of different operations in one class (x + y and x * y) and the outlining shares one definition between them."
+    "expect_test": "ExpressionOutliningSharingTests",
+    "why": "The adapter gives every shareable operation and type the same code, so the ValueNumbering machine puts trees of different operations in one class (x + y and x * y) and the outlining shares one definition between them. No model in the test fixtures that ConfiguredWideIntegerOutcomeTests compiles has two such trees, so that suite passes with the seed in place (measured: survived). ExpressionOutliningSharingTests outlines two trees that differ only in their last operation and expects no definition."
   }
 ]
