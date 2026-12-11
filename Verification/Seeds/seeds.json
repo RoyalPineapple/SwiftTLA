@@ -680,5 +680,15 @@
     "expect_layer": "tests",
     "expect_test": "SequenceMappingTests",
     "why": "The direct array build of [i \\in 1..n |-> e] evaluates e at i + 1, so every element of an initial array is shifted by one index."
+  },
+  {
+    "id": "early-element-write-not-restored",
+    "construct": "an element write before the branches of a step",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Step.swift",
+    "find": "\\(target)[_restore.0 - 1] = _restore.1",
+    "replace": "\\(target)[_restore.0 - 1] = \\(target)[_restore.0 - 1]",
+    "expect_layer": "tests",
+    "expect_test": "ElementWriteBeforeBranchTests",
+    "why": "A step that writes an array element in place before its branches and then is disabled or fails keeps the new element instead of putting the old one back."
   }
 ]
