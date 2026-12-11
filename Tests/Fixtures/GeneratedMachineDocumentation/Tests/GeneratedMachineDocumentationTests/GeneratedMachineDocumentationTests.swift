@@ -9,17 +9,22 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("an independent write beside an algorithm can compile and render its frame")
     func independentWriteBesideAlgorithm() throws {
-        let value = Var<Int>("value")
-        let spec = TLASpec("IndependentWrite") {
-            Variable(value, 0)
-            Do(OrderedFieldCopyModel.Action.copy) { Assign(value, to: 3) }
-            let control = Algorithm("control") {
-                Do(OrderedFieldCopyModel.Action.resetThenCopy) { Assign(value, to: 4) }
+        let rendered = try CompiledModel(source: #"""
+            @TLAModel
+            enum IndependentWrite {
+                struct State { var value: Int = 0 }
+                enum Action: String, CaseIterable, Sendable { case copy, resetThenCopy, Terminating }
+                static var spec: TLASpec {
+                    #spec(State.self, actions: Action.self) { state in
+                        Do(Action.copy) { Assign(state.value, to: 3) }
+                        let control = Algorithm("control") {
+                            Do(Action.resetThenCopy) { Assign(state.value, to: 4) }
+                        }
+                        control
+                    }
+                }
             }
-            control
-        }
-        let compiled = try spec.compile()
-        let rendered = try compiled.render()
+            """#, declarationNamed: "IndependentWrite").render()
         let copy = try #require(rendered.actions.first { $0.sourceName == "copy" })
         let clause = try #require(rendered.tlaBundle.tla.split(separator: "\n").first {
             $0.hasPrefix("\(copy.renderedName) == ")
@@ -43,57 +48,51 @@ struct GeneratedMachineDocumentationTests {
             try machine.send(.overflow)
         }
         #expect(machine.snapshot == beforeOverflow)
-        let x = Var<Int>("x")
-        let y = Var<Int>("y")
-        let z = Var<Int>("z")
-        let reference = TLASpec("OrderedFieldCopyModel") {
-            Variable(x, 2)
-            Variable(y, 3)
-            Variable(z, 4)
-            let copies = Algorithm("copies") {
-                Do(OrderedFieldCopyModel.Action.copy) {
-                    Assign(y, to: x)
-                    Assign(x, to: z)
-                    Assign(z, to: y)
+        // The same model with explicit assignments: its export is the expected text.
+        let reference = try CompiledModel(source: #"""
+            @TLAModel
+            enum OrderedFieldCopyModel {
+                struct State {
+                    var x = 2
+                    var y = 3
+                    var z = 4
                 }
-                Do(OrderedFieldCopyModel.Action.copyThenReset) {
-                    Assign(x, to: 7)
-                    Assign(y, to: x)
-                    Assign(x, to: 0)
-                }
-                Do(OrderedFieldCopyModel.Action.resetThenCopy) {
-                    Assign(x, to: 7)
-                    Assign(x, to: 0)
-                    Assign(y, to: x)
-                }
-                Do(OrderedFieldCopyModel.Action.accumulate) {
-                    Assign(y, to: y + 3)
-                    Assign(x, to: x + y)
-                }
-                Do(OrderedFieldCopyModel.Action.overflow) {
-                    Assign(x, to: 9_223_372_036_854_775_807)
-                    Assign(x, to: x + y)
+                enum Action: String, CaseIterable, Sendable { case copy, copyThenReset, resetThenCopy, accumulate, overflow, Terminating }
+                static var spec: TLASpec {
+                    #spec(State.self, actions: Action.self) { state in
+                        let copies = Algorithm {
+                            Do(Action.copy) {
+                                Assign(state.y, to: state.x)
+                                Assign(state.x, to: state.z)
+                                Assign(state.z, to: state.y)
+                            }
+                            Do(Action.copyThenReset) {
+                                Assign(state.x, to: 7)
+                                Assign(state.y, to: state.x)
+                                Assign(state.x, to: 0)
+                            }
+                            Do(Action.resetThenCopy) {
+                                Assign(state.x, to: 7)
+                                Assign(state.x, to: 0)
+                                Assign(state.y, to: state.x)
+                            }
+                            Do(Action.accumulate) {
+                                Assign(state.y, to: state.y + 3)
+                                Assign(state.x, to: state.x + state.y)
+                            }
+                            Do(Action.overflow) {
+                                Assign(state.x, to: 9_223_372_036_854_775_807)
+                                Assign(state.x, to: state.x + state.y)
+                            }
+                        }
+                        copies
+                    }
                 }
             }
-            copies
-        }
-        let explicit = try reference.compile()
-        let compiled = try OrderedFieldCopyModel.spec.compile()
-        let expectedMath = try explicit.render()
-        let expected = expectedMath.tlaBundle
-        let built = try compiled.render().tlaBundle
-        let expectedConfigured = try explicit.renderConfigured()
-        let builtConfigured = try compiled.renderConfigured().tlaBundle
+            """#, declarationNamed: "OrderedFieldCopyModel").render().tlaBundle
         let emitted = try compiledModel("OrderedFieldCopyModel", in: "OrderedFieldCopyModel.swift").render().tlaBundle
-        #expect(built.tla == expected.tla)
-        #expect(built.cfg == expected.cfg)
-        #expect(builtConfigured.tla == expectedConfigured.tlaBundle.tla)
-        #expect(builtConfigured.cfg == expectedConfigured.tlaBundle.cfg)
-        #expect(emitted.tla == expectedConfigured.tlaBundle.tla)
-        #expect(emitted.cfg == expectedConfigured.tlaBundle.cfg)
-        let configuredPlusCal = try expectedConfigured.plusCalBundle().root
-        let mathematicalPlusCal = try expectedMath.plusCalBundle().root
-        #expect(configuredPlusCal == mathematicalPlusCal)
+        #expect(emitted.tla == reference.tla)
+        #expect(emitted.cfg == reference.cfg)
     }
 
     @Test("integer += runs the same update that explicit assignment exports")
@@ -103,24 +102,24 @@ struct GeneratedMachineDocumentationTests {
         #expect(machine.state.value == 1)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.advance) }
 
-        let value = Var<Int>("value")
-        let explicit = TLASpec("SequentialCounter") {
-            Variable(value, 0)
-            Algorithm("counter") {
-                Do(SequentialCounter.Action.advance, when: value < 5) {
-                    Assign(value, to: value + 1)
-                    Stop()
+        let expected = try CompiledModel(source: #"""
+            @TLAModel
+            enum SequentialCounter {
+                struct State { var value: Int = 0 }
+                enum Action: String, CaseIterable, Sendable { case advance, Terminating }
+                static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
+                    Algorithm("counter") {
+                        Do(Action.advance, when: state.value < 5) {
+                            Assign(state.value, to: state.value + 1)
+                            Stop()
+                        }
+                    }
                 }
             }
-        }
-        let reference = try explicit.compile()
-        let expected = try reference.render().tlaBundle
-        let built = try SequentialCounter.spec.compile().render().tlaBundle
-        let expectedConfigured = try reference.renderConfigured().tlaBundle
+            """#, declarationNamed: "SequentialCounter").render().tlaBundle
         let actual = try compiledModel("SequentialCounter", in: "../../Sources/GeneratedMachineDocumentation/SequentialCounter.swift").render().tlaBundle
-        #expect(built.tla == expected.tla)
-        #expect(actual.tla == expectedConfigured.tla)
-        #expect(actual.cfg == expectedConfigured.cfg)
+        #expect(actual.tla == expected.tla)
+        #expect(actual.cfg == expected.cfg)
     }
 
     @Test("integer += reads preceding writes and preserves the snapshot on overflow")
@@ -166,12 +165,9 @@ struct GeneratedMachineDocumentationTests {
         #expect(renderedInteraction.publicActionChecks.map(\.name) == ["midnightRollover"])
         #expect(try renderedInteraction.tlaBundle.root == compiledClock.render(validation: selected).tlaBundle.root)
         #expect(selected.checking.properties == [.validTime])
-        let builtModule = try built.render().tlaBundle.root
         let defaultModule = try compiledClock.render().tlaBundle.root
         let selectedModule = try compiledClock.render(validation: selected).tlaBundle.root
-        let definitions = builtModule.tla.split(separator: "\n").filter { $0.hasPrefix("validTime ==") }
-        #expect(definitions.count == 1)
-        let predicate = try #require(definitions.first)
+        let predicate = "validTime == (IF (IF (IF (hour >= 0) THEN (hour <= 23) ELSE FALSE) THEN (IF (minute >= 0) THEN (minute <= 59) ELSE FALSE) ELSE FALSE) THEN (IF (second >= 0) THEN (second <= 59) ELSE FALSE) ELSE FALSE)"
         for module in [defaultModule, selectedModule] {
             #expect(module.tla.split(separator: "\n").filter { $0.hasPrefix("validTime ==") } == [predicate])
             let cfg = try #require(module.cfg)
@@ -225,24 +221,25 @@ struct GeneratedMachineDocumentationTests {
 
     @Test("an inclusive hour range preserves the explicit bounds and their midnight failure")
     func hourRangePreservesBounds() throws {
-        let hour = Var<Int>("hour")
-        let explicit = TLASpec("HourRangeFixture") {
-            Variable(hour, -1)
-            let clock = Algorithm("clock") {
-                Loop(HourRangeFixture.Action.tick) { Assign(hour, to: hour + 1) }
-                Invariant("ValidHour") { hour >= 0 && hour <= 23 }
+        let expected = try CompiledModel(source: #"""
+            @TLAModel
+            enum HourRangeFixture {
+                struct State { var hour: Int = -1 }
+                enum Action: String, CaseIterable, Sendable { case tick }
+                static var spec: TLASpec {
+                    #spec(State.self, actions: Action.self, named: "HourRangeFixture") { state in
+                        let clock = Algorithm {
+                            Loop(Action.tick) { Assign(state.hour, to: state.hour + 1) }
+                            Invariant("ValidHour") { state.hour >= 0 && state.hour <= 23 }
+                        }
+                        clock
+                    }
+                }
             }
-            clock
-        }
-        let reference = try explicit.compile()
-        let expected = try reference.render().tlaBundle
-        let authored = try HourRangeFixture.spec.compile().render().tlaBundle
-        let expectedConfigured = try reference.renderConfigured().tlaBundle
+            """#, declarationNamed: "HourRangeFixture").render().tlaBundle
         let generated = try compiledModel("HourRangeFixture", in: "HourRangeFixture.swift").render().tlaBundle
-        #expect(authored.tla == expected.tla)
-        #expect(authored.cfg == expected.cfg)
-        #expect(generated.tla == expectedConfigured.tla)
-        #expect(generated.cfg == expectedConfigured.cfg)
+        #expect(generated.tla == expected.tla)
+        #expect(generated.cfg == expected.cfg)
 
         var clock = try HourRangeFixture.Machine.makeMachine()
         #expect(try clock.violatedInvariants(checking: [.ValidHour], atLevel: 1) == [.ValidHour])

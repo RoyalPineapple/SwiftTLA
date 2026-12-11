@@ -1184,9 +1184,14 @@ import SwiftTLAMacros
         let specification = try loweredSource(parsed, named: "ScopedFormalLambda")
         #expect(specification.actions.map(\.name) == ["advance", "Terminating"])
         let compilation = try specification.compile()
-        let direct = try compilation.render().tlaBundle.root.tla
-        let authored = try compilation.render().plusCalBundle().root.tla
-        #expect(direct.contains("LET value == counters[_process] IN (value + 1)"))
+        let worker = SourceEnum(typeName: "Worker",
+            cases: [(name: "left", value: .string("left")), (name: "right", value: .string("right"))], isFiniteDomain: true)
+        let rendered = try compilation.productExport(sourceEnums: [worker])
+        let direct = rendered.tlaBundle.root.tla
+        let authored = try rendered.plusCalBundle().root.tla
+        // A LAMBDA applied in place has no name: the direct module calls its function under a generated name.
+        #expect(direct.contains("\n__ScopedFormalLambda_resolvedFunction0(value) == (value + 1)\n"))
+        #expect(direct.contains("[counters EXCEPT ![_process] = __ScopedFormalLambda_resolvedFunction0(counters[_process])]"))
         #expect(direct.contains("LAMBDA") == false)
         #expect(authored.contains("counters[self] + 1"))
         #expect(authored.contains("LAMBDA") == false)

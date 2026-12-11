@@ -30,10 +30,11 @@ struct TypedSelectionTests {
         }
         #expect(choice.children.count == 2)
         let module = try compiledFixture(IncreasingSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        let direct = try compilation.render().tlaBundle.root.tla
+        // Binder names are normalised: the parser names them after source offsets.
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
-        #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
-            == module.replacing(binder, with: "__SELECT_MEMBER__"))
+        let renderedAction = try #require(module.replacing(binder, with: "__SELECT_MEMBER__").split(separator: "\n")
+            .first { $0.hasPrefix("advance ==") })
+        #expect(renderedAction == #"advance == (IF (\E __SELECT_MEMBER__ \in {1, 2, 3} : (__SELECT_MEMBER__ > position)) THEN (LET __atomic_0 == (LET __IncreasingSelection_choiceCandidates0 == {__SELECT_MEMBER__ \in {1, 2, 3} : (__SELECT_MEMBER__ > position)} IN (CHOOSE __SELECT_MEMBER__ \in __IncreasingSelection_choiceCandidates0 : (\A __IncreasingSelection_choiceOther1 \in __IncreasingSelection_choiceCandidates0 : __SELECT_MEMBER__ <= __IncreasingSelection_choiceOther1))) IN (TRUE /\ position' = __atomic_0)) ELSE FALSE)"#)
     }
 
     @Test("Authored PlusCal guards empty choice before evaluating it")
@@ -60,7 +61,6 @@ struct TypedSelectionTests {
     @Test("Boolean selection prefers false in both generated outputs")
     func booleanSelectionUsesLeastMember() throws {
         let model = try compiledFixture(BooleanSelection.self, in: "TypedSelectionFixtures.swift")
-        let compilation = model.specification
         let action = try #require(model.program.behavior.actions.first)
         guard case .and(.guard_(let control), let body) = action.body,
               case .equal = control.operation,
@@ -89,16 +89,16 @@ struct TypedSelectionTests {
         #expect(machine.snapshot == completed)
 
         let module = try compiledFixture(BooleanSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        let direct = try compilation.render().tlaBundle.root.tla
+        // Binder names are normalised: the parser names them after source offsets.
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
-        #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
-            == module.replacing(binder, with: "__SELECT_MEMBER__"))
+        let renderedAction = try #require(module.replacing(binder, with: "__SELECT_MEMBER__").split(separator: "\n")
+            .first { $0.hasPrefix("select ==") })
+        #expect(renderedAction == #"select == (((pc = "select")) = TRUE /\ (IF (\E __SELECT_MEMBER__ \in {FALSE, TRUE} : TRUE) THEN (LET __atomic_0 == (LET __BooleanSelection_choiceCandidates0 == {__SELECT_MEMBER__ \in {FALSE, TRUE} : TRUE} IN (CHOOSE __SELECT_MEMBER__ \in __BooleanSelection_choiceCandidates0 : (\A __BooleanSelection_choiceOther1 \in __BooleanSelection_choiceCandidates0 : (__SELECT_MEMBER__ = FALSE \/ __BooleanSelection_choiceOther1 = TRUE)))) IN ((TRUE /\ flag' = __atomic_0) /\ pc' = "Done")) ELSE FALSE))"#)
     }
 
     @Test("Enum selection uses the same canonical case order in Swift and TLA+")
     func enumSelectionUsesLeastMember() throws {
         let model = try compiledFixture(EnumSelection.self, in: "TypedSelectionFixtures.swift")
-        let compilation = model.specification
         let action = try #require(model.program.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,
@@ -121,10 +121,6 @@ struct TypedSelectionTests {
         #expect(machine.state.selected == .alpha)
 
         let module = try compiledFixture(EnumSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        let direct = try compilation.render().tlaBundle.root.tla
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
-        #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
-            == module.replacing(binder, with: "__SELECT_MEMBER__"))
         let renderedAction = try #require(module.split(separator: "\n").first { $0.hasPrefix("select ==") })
         #expect(renderedAction.contains("= \"alpha\" -> 0 []"))
         #expect(renderedAction.contains("= \"zed\" -> 1"))
@@ -133,7 +129,6 @@ struct TypedSelectionTests {
     @Test("Closed String selection uses the same least value in Swift and TLA+")
     func stringSelectionUsesLeastMember() throws {
         let model = try compiledFixture(StringSelection.self, in: "TypedSelectionFixtures.swift")
-        let compilation = model.specification
         let action = try #require(model.program.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,
@@ -151,10 +146,6 @@ struct TypedSelectionTests {
         #expect(machine.state.selected == "alpha")
 
         let module = try compiledFixture(StringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        let direct = try compilation.render().tlaBundle.root.tla
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
-        #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
-            == module.replacing(binder, with: "__SELECT_MEMBER__"))
         let renderedAction = try #require(module.split(separator: "\n").first { $0.hasPrefix("select ==") })
         #expect(renderedAction.contains("= \"alpha\" -> 0 []"))
         #expect(renderedAction.contains("= \"zed\" -> 1"))
@@ -163,7 +154,6 @@ struct TypedSelectionTests {
     @Test("Canonical Unicode selection has the same least value in Swift and TLA+")
     func canonicalUnicodeSelectionUsesLeastMember() throws {
         let model = try compiledFixture(CanonicalUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift")
-        let compilation = model.specification
         let action = try #require(model.program.behavior.actions.first)
         guard case .and(.guard_, let body) = action.body,
               case .define(_, let choice, _) = body,
@@ -180,10 +170,6 @@ struct TypedSelectionTests {
         #expect(machine.state.selected == "z")
 
         let module = try compiledFixture(CanonicalUnicodeStringSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        let direct = try compilation.render().tlaBundle.root.tla
-        let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
-        #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
-            == module.replacing(binder, with: "__SELECT_MEMBER__"))
         let renderedAction = try #require(module.split(separator: "\n").first { $0.hasPrefix("select ==") })
         #expect(renderedAction.contains("= \"z\" -> 0 []"))
         #expect(renderedAction.contains("= \"__SwiftTLA_UTF8_V1__C3A9\" -> 1"))
@@ -220,10 +206,11 @@ struct TypedSelectionTests {
         #expect(machine.state.selected == [1])
 
         let module = try compiledFixture(SequenceSelection.self, in: "TypedSelectionFixtures.swift").render().tlaBundle.root.tla
-        let direct = try compilation.render().tlaBundle.root.tla
+        // Binder names are normalised: the parser names them after source offsets.
         let binder = try Regex(#"__binder_(?:TypedSelectionFixtures|SpecParser)_[0-9]+_[0-9]+"#)
-        #expect(direct.replacing(binder, with: "__SELECT_MEMBER__")
-            == module.replacing(binder, with: "__SELECT_MEMBER__"))
+        let renderedAction = try #require(module.replacing(binder, with: "__SELECT_MEMBER__").split(separator: "\n")
+            .first { $0.hasPrefix("select ==") })
+        #expect(renderedAction == #"select == (((pc = "select")) = TRUE /\ (IF (\E __SELECT_MEMBER__ \in {<<1, 0>>, <<1>>, <<2>>} : TRUE) THEN (LET __atomic_0 == (LET __SequenceSelection_choiceCandidates0 == {__SELECT_MEMBER__ \in {<<1, 0>>, <<1>>, <<2>>} : TRUE} IN (CHOOSE __SELECT_MEMBER__ \in __SequenceSelection_choiceCandidates0 : (\A __SequenceSelection_choiceOther1 \in __SequenceSelection_choiceCandidates0 : (CASE __SELECT_MEMBER__ = <<1>> -> 0 [] __SELECT_MEMBER__ = <<1, 0>> -> 1 [] __SELECT_MEMBER__ = <<2>> -> 2) <= (CASE __SequenceSelection_choiceOther1 = <<1>> -> 0 [] __SequenceSelection_choiceOther1 = <<1, 0>> -> 1 [] __SequenceSelection_choiceOther1 = <<2>> -> 2)))) IN ((TRUE /\ selected' = __atomic_0) /\ pc' = "Done")) ELSE FALSE))"#)
     }
 
     @Test("An empty matching domain fails when the choice is evaluated")

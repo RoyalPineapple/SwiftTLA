@@ -75,8 +75,11 @@ import UpstreamParity
       FormalDefinition("Min", parameters: [.value("m"), .value("n")], body: .ifThenElse(.lessThan(.variable("m"), .variable("n")), .variable("m"), .variable("n")))
       Variable(x, 0)
       Action("inc") { x.becomes(x + 1).when(x < 3) }
+      Invariant("Smallest") {
+        StateExpr.equal(.operatorApplication(.reference("Min", arity: 2), [.value(.int(1)), .value(.int(2))]), .int(1))
+      }
     }
-    let tla = try spec.compile().render().tlaBundle.tla
+    let tla = try spec.compile().productExport().tlaBundle.tla
     #expect(tla.contains("Min(m, n) == (IF (m < n) THEN m ELSE n)"))
   }
 
