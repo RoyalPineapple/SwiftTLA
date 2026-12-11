@@ -88,8 +88,11 @@ package enum SourceDeclarationTypes {
             if let labels = try actionLabels(in: action) { allEnums.append(labels) }
             allEnums += try collectEnumVariables(from: action.memberBlock.members, prefix: actionNamespace + ".")
         }
+        let variants = collectVariantEnums(from: members, excluding: actionNamespace).merging(
+            collectVariantEnums(from: MemberBlockItemListSyntax(shared.map { MemberBlockItemSyntax(decl: $0) }), excluding: nil)
+        ) { own, _ in own }
         return SourceTypeMetadata(aliases: aliases, structs: structs, enums: allEnums, actionNamespace: actionNamespace,
-            typeParameters: typeParameters)
+            typeParameters: typeParameters, variants: variants)
     }
 
     /// Qualified spellings must name the module that owns the recognized type.

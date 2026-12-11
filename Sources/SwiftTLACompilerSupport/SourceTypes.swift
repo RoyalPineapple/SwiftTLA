@@ -41,15 +41,18 @@ package struct SourceTypeMetadata: Sendable {
     package let aliases: [String: TypeSyntax]
     package let structs: [String: StructDeclSyntax]
     package let enums: [SourceEnum]
+    /// The enums whose cases carry payloads, by name.
+    package let variants: [String: SourceVariantEnum]
     package let actionNamespace: String?
     /// The model's type parameters, such as `Key` in `enum Closure<Key: Hashable & Sendable>`.
     package let typeParameters: [String]
     package init(aliases: [String: TypeSyntax] = [:],
                  structs: [String: StructDeclSyntax] = [:], enums: [SourceEnum] = [], actionNamespace: String? = nil,
-                 typeParameters: [String] = []) {
+                 typeParameters: [String] = [], variants: [String: SourceVariantEnum] = [:]) {
         self.aliases = aliases
         self.structs = structs
         self.enums = enums
+        self.variants = variants
         self.actionNamespace = actionNamespace
         self.typeParameters = typeParameters
     }
@@ -65,7 +68,7 @@ private struct ResolvedSourceType {
 
 /// Resolves each source spelling and its dependencies once within an expansion stage.
 package final class SourceTypeResolver {
-    package let enums: CompiledEnums
+    package private(set) var enums: CompiledEnums
     private var namedDomains: [String: Set<CompiledValue>] { enums.domains }
     private let metadata: SourceTypeMetadata
     private let nominalNames: [String: [String]]
@@ -82,13 +85,40 @@ package final class SourceTypeResolver {
         }
         enums = CompiledEnums(cases: cases)
         self.metadata = metadata
-        let names = Set(metadata.enums.map(\.typeName)).union(metadata.structs.keys)
+        let names = Set(metadata.enums.map(\.typeName)).union(metadata.structs.keys).union(metadata.variants.keys)
         var nominalNames = Dictionary(grouping: names) { TokenSyntax.identifier($0).sourceIdentifierName }
         for (name, declaration) in metadata.structs {
             let qualified = Self.qualifiedName(of: declaration)
             if qualified != name { nominalNames[qualified, default: []].append(name) }
         }
         self.nominalNames = nominalNames
+        enums = CompiledEnums(cases: cases, variants: resolvedVariants())
+    }
+
+    /// Why each variant the model declares cannot be a model value, reported where the model uses it.
+    private var variantDiagnostics: [String: CompilationDiagnostic] = [:]
+
+    /// The payload types of each variant. A payload that names the variant itself, or another variant, is
+    /// `.named`: the table resolves it, so a recursive type is a finite tree of types.
+    private func resolvedVariants() -> [String: CompiledVariantType] {
+        var variants: [String: CompiledVariantType] = [:]
+        for (name, declaration) in metadata.variants {
+            if let problem = declaration.problem {
+                variantDiagnostics[name] = CompiledValueType.diagnostic("types.\(name)", problem)
+                continue
+            }
+            do {
+                variants[name] = CompiledVariantType(name: name, cases: try declaration.cases.map { item in
+                    CompiledVariantCase(name: item.name, labels: item.labels,
+                        payload: try item.payload.map { try resolveType($0, resolving: []).type })
+                })
+            } catch let diagnostic as CompilationDiagnostic {
+                variantDiagnostics[name] = diagnostic
+            } catch {
+                variantDiagnostics[name] = CompiledValueType.diagnostic("types.\(name)", "\(error)")
+            }
+        }
+        return variants
     }
 
     package static func qualifiedName(of declaration: some NamedDeclSyntax) -> String {
@@ -374,7 +404,8 @@ package final class SourceTypeResolver {
                     }
                     var pending = [value.type]
                     while let component = pending.popLast() {
-                        if case .named(let typeName) = component, enums.cases[typeName] == nil {
+                        if case .named(let typeName) = component, enums.cases[typeName] == nil,
+                           metadata.variants[typeName] == nil {
                             throw located(CompiledValueType.diagnostic("types.\(name).\(field)",
                                 "unresolved Swift field type \(typeName)"), at: binding.pattern)
                         }
@@ -393,6 +424,7 @@ package final class SourceTypeResolver {
             authoredRecordFields[qualified] = authoredFields
             return .init(type: .nominalRecord(qualified, fields), view: .record(views), authored: .nominal(qualified))
         }
+        if let diagnostic = variantDiagnostics[name] { throw diagnostic }
         let view: FormalValueShape
         if let declaration = metadata.enums.first(where: { $0.typeName == name && $0.isFiniteDomain }) {
             var values = declaration.finiteValues
