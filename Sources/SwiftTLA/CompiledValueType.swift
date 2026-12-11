@@ -13,6 +13,9 @@ package indirect enum CompiledValueType: Hashable, Sendable {
     case unknown
     case int, bool, string, modelValue, controlLocation
     case named(String)
+    /// A type parameter of the model, such as `Key` in `enum Closure<Key: Hashable & Sendable>`. A value of
+    /// this type supports equality only. In TLA+ it is a member of a `CONSTANT` set of model values.
+    case parameter(String)
     case finite([CompiledValue])
     case union([CompiledValueType])
     case oneOf(CompiledValueType, CompiledValueType)
@@ -65,6 +68,12 @@ package indirect enum CompiledValueType: Hashable, Sendable {
         }
     }
 
+    /// The first type parameter this type holds, itself or in a component.
+    package var typeParameter: String? {
+        if case .parameter(let name) = self { return name }
+        return components.lazy.compactMap(\.typeParameter).first
+    }
+
     package var componentsRecursivelyContainString: Bool {
         self == .string || components.contains { $0.componentsRecursivelyContainString }
     }
@@ -100,7 +109,7 @@ package indirect enum CompiledValueType: Hashable, Sendable {
         case .string: "String"
         case .modelValue: "_ModelValue"
         case .controlLocation: "_ControlLocation"
-        case .named(let name): name
+        case .named(let name), .parameter(let name): name
         case .nominalRecord(let name, _): name
         case .finite: "FiniteValue"
         case .union: "UnionValue"
@@ -182,8 +191,32 @@ extension CompiledValueType {
         case (.nominalRecord(let aName, let a), .nominalRecord(let bName, let b))
             where aName == bName && a.map(\.name) == b.map(\.name):
             return .nominalRecord(aName, try zip(a, b).map { .init(name: $0.name, type: try merge($0.type, $1.type)) })
+        case (.parameter(let name), let other), (let other, .parameter(let name)):
+            throw typeParameterDiagnostic(name, usedAs: other)
         default: throw CompiledValueType.diagnostic("type", "incompatible shapes \(lhs.swiftType) and \(rhs.swiftType)")
         }
+    }
+
+    /// A key of type `name` met where a value of `other` is required: an ordering, arithmetic, or any
+    /// operation on what the keys are.
+    package static func typeParameterDiagnostic(_ name: String, usedAs other: CompiledValueType) -> CompilationDiagnostic {
+        .init(code: .unsupportedTypeParameterOperation, stage: .validation,
+              path: "nativeMachine.types.\(name)", expected: "equality, set membership, dictionary keys and sequence elements",
+              actual: "the type parameter \(name) supports equality only, so a \(name) cannot be used as \(other.swiftType): "
+                + "a key has no order and no arithmetic",
+              nextSafeAction: "Compare keys with == and !=, keep them in sets, dictionaries and sequences, "
+                + "and keep any number or order the model needs in a separate field.")
+    }
+
+    /// An operation whose result depends on the iteration order of a set of `element`, which holds a key.
+    /// Swift's hash order changes between runs and TLC's order is another, so the output would too.
+    package static func orderDependentDiagnostic(_ operation: String, over element: CompiledValueType) -> CompilationDiagnostic {
+        let name = element.typeParameter ?? element.swiftType
+        return .init(code: .orderDependentTypeParameterUse, stage: .validation,
+              path: "nativeMachine.types.\(name)", expected: "a result that does not depend on the order of a set of keys",
+              actual: "\(operation) over a set of \(element.swiftType) depends on the order of its members, "
+                + "and the type parameter \(name) has no order",
+              nextSafeAction: "Keep keys whose order matters in a sequence, or select a key by a property that only one key has.")
     }
 
 

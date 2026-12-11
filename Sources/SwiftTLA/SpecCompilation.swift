@@ -1304,6 +1304,8 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case duplicateRecordField
         case compilationIdentityMismatch
         case unsupportedGeneratedValueShape
+        case unsupportedTypeParameterOperation
+        case orderDependentTypeParameterUse
         case unsupportedCanonicalCandidateOrder
         case unresolvedGeneratedValueShape
         case emptyFormalModuleClosure
