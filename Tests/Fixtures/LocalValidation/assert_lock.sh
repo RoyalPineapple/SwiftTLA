@@ -13,6 +13,9 @@ cleanup() {
     rm -rf -- "$tmp"
 }
 trap cleanup EXIT
+# A failed command must say where: the hosted runner shows only the exit status.
+trap 'echo "assert_lock.sh: command failed at line $LINENO (status $?)" >&2' ERR
+set -E
 
 git init -q "$repo"
 git -C "$repo" config user.email lock-test@example.invalid
