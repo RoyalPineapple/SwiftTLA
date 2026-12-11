@@ -125,4 +125,28 @@ struct SharedDeclarationTests {
         #expect(try linked.render().tlaBundle.tla == standard.render().tlaBundle.tla)
         #expect(try linked.nativeMembers().map(\.description) == standard.nativeMembers().map(\.description))
     }
+
+    @Test("a local value named like a linked type does not link the type")
+    func localValueNamedLikeLinkedType() throws {
+        // As in the Echo port, whose `Node` is a set of nodes, while the ports' plugin links the German `Node` enum.
+        let source = """
+            @TLAModel struct BoundedCounter {
+                struct State { var count = 0 }
+                enum Step: String, CaseIterable, Sendable { case tick }
+                static var spec: TLASpec {
+                    #spec(State.self, actions: Step.self) { state in
+                        let SharedPhase = IntRange(0, through: 2)
+                        Do(Step.tick) {
+                            Guard(SharedPhase.contains(state.count + 1))
+                            state.count.set(state.count + 1)
+                        }
+                    }
+                }
+            }
+            """
+        let linked = try CompiledModel(source: source, declarationNamed: "BoundedCounter", linked: Self.linked)
+        let standard = try CompiledModel(source: source, declarationNamed: "BoundedCounter")
+        #expect(try linked.render().tlaBundle.tla == standard.render().tlaBundle.tla)
+        #expect(try linked.nativeMembers().map(\.description) == standard.nativeMembers().map(\.description))
+    }
 }
