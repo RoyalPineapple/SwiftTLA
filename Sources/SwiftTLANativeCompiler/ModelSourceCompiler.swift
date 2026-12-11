@@ -226,26 +226,7 @@ package enum TLASpecVerifier {
 
     /// The enums and structs nested in `declaration` that write their own `==` or `hash(into:)`.
     private static func customEqualityTypes(in declaration: some DeclGroupSyntax) -> Set<String> {
-        final class Finder: SyntaxVisitor {
-            var names: Set<String> = []
-            func record(_ declaration: some NamedDeclSyntax & DeclGroupSyntax) {
-                let custom = declaration.memberBlock.members.contains { member in
-                    guard let function = member.decl.as(FunctionDeclSyntax.self) else { return false }
-                    return function.name.text == "==" || function.name.text == "hash"
-                }
-                // Both spellings: a conservative match only keeps a collection in its formal form.
-                if custom { names.formUnion([SourceTypeResolver.qualifiedName(of: declaration), declaration.name.text]) }
-            }
-            override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-                record(node)
-                return .visitChildren
-            }
-            override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-                record(node)
-                return .visitChildren
-            }
-        }
-        let finder = Finder(viewMode: .sourceAccurate)
+        let finder = CustomEqualityFinder(viewMode: .sourceAccurate)
         finder.walk(declaration.memberBlock)
         return finder.names
     }
@@ -447,5 +428,26 @@ extension RenderedSpecification {
         let parameterBindings = try substitutions(parameters, names: Abstract.Configuration.fieldIdentities, kind: "parameters")
         return try linkingGeneratedRefinement(name, instance: instance, target: compiler.render(configuration: abstractConfiguration, linking: targets),
             behavior: behavior, parameters: parameterBindings, state: stateBindings)
+    }
+}
+
+/// Collects the enums and structs that write their own `==` or `hash(into:)`.
+private final class CustomEqualityFinder: SyntaxVisitor {
+    var names: Set<String> = []
+    func record(_ declaration: some NamedDeclSyntax & DeclGroupSyntax) {
+        let custom = declaration.memberBlock.members.contains { member in
+            guard let function = member.decl.as(FunctionDeclSyntax.self) else { return false }
+            return function.name.text == "==" || function.name.text == "hash"
+        }
+        // Both spellings: a conservative match only keeps a collection in its formal form.
+        if custom { names.formUnion([SourceTypeResolver.qualifiedName(of: declaration), declaration.name.text]) }
+    }
+    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+        record(node)
+        return .visitChildren
+    }
+    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
+        record(node)
+        return .visitChildren
     }
 }
