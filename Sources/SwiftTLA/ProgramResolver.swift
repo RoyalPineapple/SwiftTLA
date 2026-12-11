@@ -13,7 +13,8 @@ extension CompiledProgram {
         var program = try ProgramResolver(checked: checked, types: inputs.types, authoredNames: authoredNames,
             operatorNames: inputs.bindings.operatorNames, importedDefinitions: inputs.importedDefinitions(),
             nextBinder: (inputs.bindings.binders.keys.map(\.ordinal).max() ?? -1) + 1,
-            plusCalDefineOperators: inputs.plusCalDefineOperators).resolve()
+            plusCalDefineOperators: inputs.plusCalDefineOperators,
+            declaredParameters: inputs.semantics.operators.definitions.mapValues(\.parameters)).resolve()
         if !program.importedFunctionDefinitions.isEmpty { program.importedInstances = inputs.importedInstances() }
         self = program
     }
@@ -73,10 +74,21 @@ private final class ProgramResolver {
     var functionCaptures: [[CaptureParameter]] = []
     var nextBinder: Int
     var binderNames: [BinderID: String]
+    /// The parameters that each operator of the compilation declares, value and operator parameters in order.
+    let declaredParameters: [OperatorID: [CompiledFormalParameter]]
+    /// For each function, the functions its body calls through an operator parameter, and that parameter.
+    var parameterCalls: [ResolvedFunctionID: [ResolvedFunctionID: OperatorID]] = [:]
+    /// For each function, the functions its body calls directly.
+    var directCalls: [ResolvedFunctionID: Set<ResolvedFunctionID>] = [:]
+    /// For each function, each callee with callbacks, and the caller's operator parameter passed for each callback.
+    var forwardedCallbacks: [ResolvedFunctionID: [ResolvedFunctionID: [OperatorID: OperatorID]]] = [:]
+    /// A function passes two different operators for one callback of the same callee.
+    var inconsistentForwarding = false
 
     init(checked: CompiledProgram, types: CompiledTypeContext, authoredNames: [OperatorID: String],
          operatorNames: [OperatorID: String], importedDefinitions: [OperatorID: ImportedDefinition], nextBinder: Int,
-         plusCalDefineOperators: Set<OperatorID> = []) {
+         plusCalDefineOperators: Set<OperatorID> = [], declaredParameters: [OperatorID: [CompiledFormalParameter]] = [:]) {
+        self.declaredParameters = declaredParameters
         self.nextBinder = nextBinder
         self.plusCalDefineOperators = plusCalDefineOperators
         self.importedDefinitions = importedDefinitions
@@ -120,14 +132,16 @@ private final class ProgramResolver {
         expressionRoots += (behavior.invariants + behavior.reachabilityProperties).map { $0.predicate.expression }
         let outlines = ExpressionOutlining(roots: expressionRoots,
             parameters: Set(checked.layout.parameters.map(\.binder)))
-        let program = CompiledProgram(identity: checked.identity, moduleMetadata: checked.moduleMetadata,
+        let export = operatorParameterExport(resolvedFunctions)
+        var program = CompiledProgram(identity: checked.identity, moduleMetadata: checked.moduleMetadata,
             moduleImports: checked.moduleImports, formalModuleReplacements: replacements,
             requiredStandardModules: checked.requiredStandardModules, layout: checked.layout,
             expressionOutlining: outlines, behavior: behavior, refinements: refinements,
             generatedRefinements: generatedRefinements, enums: checked.enums,
             projections: projections, variableTypes: checked.variableTypes,
             checkingRegisterTypes: checked.checkingRegisterTypes, bindingTypes: checked.bindingTypes, binderNames: binderNames,
-            functions: resolvedFunctions, authoredFunctionNames: authoredFunctionNames(),
+            functions: resolvedFunctions,
+            authoredFunctionNames: authoredFunctionNames(allowingCallbacks: export.map { Set($0.signatures.keys) } ?? []),
             localFunctionNames: localFunctionNames(), localFunctionScopes: localFunctionScopes(),
             importedFunctionDefinitions: importedFunctionDefinitions(),
             specializedFunctionNames: specializedFunctionNames(),
@@ -137,6 +151,7 @@ private final class ProgramResolver {
                 return id
             }),
             authoredAlgorithm: authoredAlgorithm)
+        program.operatorParameters = export
         try program.validateInitializationDependencies()
         for register in checked.layout.checkingRegisters {
             try program.requireImmutableDomain(try require(behavior.checkingRegisterInitializations[register.id]),
@@ -173,13 +188,15 @@ private final class ProgramResolver {
     /// of the names the PlusCal translator declares. Every other function keeps its generated name.
     /// Several instances of one definition share the entry; the export decides whether one definition
     /// can stand for all of them (`CompiledProgram.exportedFunctions`).
-    func authoredFunctionNames() -> [ResolvedFunctionID: String] {
+    /// An instance whose only callbacks are its own operator parameters (`allowingCallbacks`) carries the name too:
+    /// the export writes it with the author's parameters (`OperatorParameterExport`).
+    func authoredFunctionNames(allowingCallbacks higherOrder: Set<ResolvedFunctionID> = []) -> [ResolvedFunctionID: String] {
         let translated = plusCalTranslationNames()
         var names: [ResolvedFunctionID: String] = [:]
         var owners: [String: Set<OperatorID>] = [:]
         for (key, id) in functionIDs {
             guard case .reference(let operation, _) = key.operation,
-                  key.captures.isEmpty, key.callbacks.isEmpty,
+                  key.captures.isEmpty, key.callbacks.isEmpty || higherOrder.contains(id),
                   let name = authoredNames[operation],
                   // Generated declarations and locals of the export start with an underscore.
                   isTLADeclarationName(name), !name.hasPrefix("_"),
@@ -227,8 +244,7 @@ private final class ProgramResolver {
 
     /// The operator's name for each function that is the root's copy of an operator of an imported module.
     /// The export writes a copy it does not call by name under this name, suffixed where the name is taken.
-    /// Instances of the module's own definitions with a callback, and LAMBDA functions, keep generated names:
-    /// higher-order operators are exported as written by the typed renderer's fold support.
+    /// Copies with callbacks are written once with their operator parameters (`OperatorParameterExport`).
     func specializedFunctionNames() -> [ResolvedFunctionID: String] {
         let translated = plusCalTranslationNames()
         var names: [ResolvedFunctionID: String] = [:]
@@ -346,7 +362,12 @@ private final class ProgramResolver {
                 if let origin, operatorParameters.contains(origin), !annotation.callbackArguments.isEmpty {
                     throw CompiledValueType.diagnostic("callback", "operator-valued callback parameters are unsupported")
                 }
-                call = try self.function(annotation)
+                let target = try self.function(annotation)
+                if let function {
+                    recordCall(to: target, in: function, call: annotation, origin: origin,
+                        operatorParameters: operatorParameters)
+                }
+                call = target
             } else { call = nil }
             pending.append((node, call, true))
             pending.append(contentsOf: node.children.reversed().map { ($0, nil, false) })
@@ -414,5 +435,149 @@ private final class ProgramResolver {
         functions[id.ordinal] = .init(parameters: call.parameters + parameters.map { ($0.binder, $0.type) },
             resultType: call.result, body: body, domainGuard: domainGuard)
         return id
+    }
+}
+
+// MARK: - Operator parameters as written
+
+extension ProgramResolver {
+    /// Records how a function's body calls `target`: through one of its operator parameters, or directly, and
+    /// which of its operator parameters it passes on as callbacks.
+    fileprivate func recordCall(
+        to target: ResolvedFunctionID, in function: ResolvedFunctionID, call: CheckedOperatorCall,
+        origin: OperatorID?, operatorParameters: Set<OperatorID>
+    ) {
+        if let origin, operatorParameters.contains(origin) {
+            parameterCalls[function, default: [:]][target] = origin
+        } else {
+            directCalls[function, default: []].insert(target)
+        }
+        for (parameter, actual) in call.callbackArguments {
+            guard case .reference(let passed, _) = actual, operatorParameters.contains(passed) else { continue }
+            if let previous = forwardedCallbacks[function]?[target]?[parameter], previous != passed {
+                inconsistentForwarding = true
+            }
+            forwardedCallbacks[function, default: [:]][target, default: [:]][parameter] = passed
+        }
+    }
+
+    /// The plan for writing higher-order definitions as the author did, or nil when the program has none or one of
+    /// them does not fit (`OperatorParameterExport`).
+    func operatorParameterExport(_ functions: [ResolvedFunction]) -> OperatorParameterExport? {
+        guard !inconsistentForwarding else { return nil }
+        let higherOrder = functionIDs.filter { !$0.key.callbacks.isEmpty }
+        let higherOrderIDs = Set(higherOrder.values)
+        let lambdas = Set(functionIDs.compactMap { key, id -> ResolvedFunctionID? in
+            if case .lambda = key.operation { return id }
+            return nil
+        })
+        guard !higherOrder.isEmpty || !lambdas.isEmpty else { return nil }
+        var export = OperatorParameterExport()
+        export.lambdas = lambdas
+        export.parameterCalls = parameterCalls
+        export.forwarded = forwardedCallbacks
+        for (key, id) in functionIDs {
+            export.ownParameterCounts[id] = functions[id.ordinal].parameters.count - functionCaptures[id.ordinal].count
+            export.callbackCaptureCounts[id] = functionCaptures[id.ordinal].filter { !$0.key.callbacks.isEmpty }.count
+            for case .operator(let parameter, _) in declaredParameters[key.operation.declarationID] ?? [] {
+                guard let name = operatorNames[parameter]?.split(separator: "!").last.map(String.init) else { return nil }
+                export.parameterNames[parameter] = name
+            }
+        }
+        // A call through an operator parameter is written `op(...)`; the same callee called directly is not.
+        for (function, calls) in parameterCalls where !(directCalls[function] ?? []).isDisjoint(with: calls.keys) {
+            return nil
+        }
+        // Instances of the same callback, found by its identity.
+        var instances: [CheckedCallbackIdentity: [ResolvedFunctionID]] = [:]
+        for (key, id) in functionIDs {
+            instances[.init(operation: key.operation, captures: key.captures, callbacks: key.callbacks), default: []]
+                .append(id)
+        }
+        var callers: [ResolvedFunctionID: Set<ResolvedFunctionID?>] = [:]
+        for (site, resolved) in resolvedExpressions {
+            if case .call(let callee) = resolved.operation { callers[callee, default: []].insert(site.function) }
+        }
+        for (key, id) in higherOrder {
+            let declared = declaredParameters[key.operation.declarationID] ?? []
+            let own = Set(declared.compactMap { parameter -> OperatorID? in
+                if case .operator(let operation, _) = parameter { return operation }
+                return nil
+            })
+            if lambdas.contains(id) { continue }
+            if own.isEmpty {
+                // A local operator that calls an operator parameter of the definition around it: only a local operator has
+                // callbacks without operator parameters of its own.
+                guard case .reference(let operation, _) = key.operation,
+                      let name = operatorNames[operation]?.split(separator: "!").last.map(String.init),
+                      isTLADeclarationName(name), !name.hasPrefix("_")
+                else { return nil }
+                export.localNames[id] = name
+                continue
+            }
+            guard key.captures.isEmpty, Set(key.callbacks.keys).isSubset(of: own) else { return nil }
+            export.signatures[id] = declared.map { parameter in
+                switch parameter {
+                case .value: .value
+                case .operator(let operation, let arity): .operator(operation, arity: arity)
+                }
+            }
+            for parameter in own {
+                let forwardedEverywhere = (callers[id] ?? []).allSatisfy { caller in
+                    caller.flatMap { forwardedCallbacks[$0]?[id]?[parameter] } != nil
+                }
+                if forwardedEverywhere { continue }
+                // A concrete callback is written from the one instance of its operator.
+                guard let identity = key.callbacks[parameter], let candidates = instances[identity],
+                      candidates.count == 1, let argument = candidates.first,
+                      lambdas.contains(argument) || !higherOrderIDs.contains(argument)
+                else { return nil }
+                export.arguments[id, default: [:]][parameter] = argument
+            }
+        }
+        // An enclosed function is called by one function with a signature, its owner, and by itself. Every call from
+        // the owner passes the same owner's parameters for the values it captures; its calls to itself pass them on.
+        for id in export.localNames.keys {
+            let calling = (callers[id] ?? []).subtracting([id])
+            guard calling.count == 1, let caller = calling.first, let owner = caller,
+                  export.signatures[owner] != nil else { return nil }
+            let own = export.ownParameterCounts[id] ?? 0
+            let captured = functionCaptures[id.ordinal].filter { $0.key.callbacks.isEmpty }
+            let ownerParameters = Set(functions[owner.ordinal].parameters.map(\.binder))
+            var passed: Set<[BinderID]> = []
+            for (site, resolved) in resolvedExpressions {
+                guard case .call(let callee) = resolved.operation, callee == id else { continue }
+                let binders = resolved.children.dropFirst(own).prefix(captured.count).compactMap { argument -> BinderID? in
+                    guard argument.children.isEmpty, case .boundValue(let binder) = argument.operation else { return nil }
+                    return binder
+                }
+                guard binders.count == captured.count else { return nil }
+                if site.function == id {
+                    guard binders == captured.map(\.binder) else { return nil }
+                } else {
+                    guard binders.allSatisfy(ownerParameters.contains) else { return nil }
+                    passed.insert(binders)
+                }
+            }
+            guard passed.count == 1, let binders = passed.first else { return nil }
+            export.owners[id] = owner
+            export.capturedBinders[id] = binders
+        }
+        // TLA+ has no RECURSIVE operator with an operator parameter.
+        var callees: [ResolvedFunctionID: Set<ResolvedFunctionID>] = [:]
+        for (site, resolved) in resolvedExpressions {
+            if let caller = site.function, case .call(let callee) = resolved.operation {
+                callees[caller, default: []].insert(callee)
+            }
+        }
+        for id in export.signatures.keys {
+            var pending = Array(callees[id] ?? [])
+            var visited: Set<ResolvedFunctionID> = []
+            while let current = pending.popLast() {
+                if current == id { return nil }
+                if visited.insert(current).inserted { pending += callees[current] ?? [] }
+            }
+        }
+        return export
     }
 }
