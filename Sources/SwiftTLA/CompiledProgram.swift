@@ -67,6 +67,8 @@ package struct CompiledProgram: Sendable {
     /// The export writes a copy that it does not call by its own name under this name, with a numeric suffix
     /// where the name is taken.
     var specializedFunctionNames: [ResolvedFunctionID: String] = [:]
+    /// The instances of the definitions that the author placed in the PlusCal `define` section.
+    var plusCalDefineFunctions: Set<ResolvedFunctionID> = []
     /// The named instances whose `INSTANCE` line the export can write.
     var importedInstances: [ModuleInstanceID: ImportedInstance] = [:]
     let authoredAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan?

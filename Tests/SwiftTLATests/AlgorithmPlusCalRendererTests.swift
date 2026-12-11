@@ -170,9 +170,12 @@ struct AlgorithmPlusCalRendererTests {
                 )
                 Do(TestControlLabel.done) { Stop() }
             }.withFormalDeclarations([Variable(count, 0)])
+            Invariant("Sections") {
+                FormalCall(as: Bool.self, "UsesCount") || FormalCall(as: Int.self, "Bound") == 2
+            }
         }
 
-        let rendered = try spec.compile().render().plusCalBundle().root.tla
+        let rendered = try spec.compile().productExport().plusCalBundle().root.tla
         let algorithmRange = try #require(rendered.range(of: "(*--algorithm Sections"))
         let preludeRange = try #require(rendered.range(of: "Bound == 2"))
         let defineRange = try #require(rendered.range(of: "define {"))
@@ -191,7 +194,10 @@ struct AlgorithmPlusCalRendererTests {
             Do(TestControlLabel.done) { Stop() }
         }.withFormalDeclarations([Variable(count, 0)])
 
-        let rendered = try TLASpec(algorithm.model.name) { algorithm }.compile().render().plusCalBundle().root.tla
+        let rendered = try TLASpec(algorithm.model.name) {
+            algorithm
+            Invariant("ReadyAtOne") { FormalCall(as: Bool.self, "Ready", 1) }
+        }.compile().productExport().plusCalBundle().root.tla
         let variableRange = try #require(rendered.range(of: "count = 0"))
         let defineRange = try #require(rendered.range(of: "define {"))
         let definitionRange = try #require(rendered.range(of: "Ready("))
@@ -530,9 +536,10 @@ struct AlgorithmPlusCalRendererTests {
                 Do(TestControlLabel.stop) { Stop() }
                 Invariant("Bounded") { count.expr <= 2 }
             }.withFormalDeclarations([Variable(count, 0)])
+            Invariant("Seeded") { FormalCall(as: Int.self, "Seed") == 2 }
         }
 
-        let module = try spec.compile().render().plusCalBundle().root.tla
+        let module = try spec.compile().productExport().plusCalBundle().root.tla
 
         #expect(module.contains("CONSTANTS N"))
         #expect(module.contains("TLC"))

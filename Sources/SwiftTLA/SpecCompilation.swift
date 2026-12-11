@@ -439,6 +439,15 @@ public struct CompiledSpecification: Sendable {
     var refinements: [CompiledRefinement] { module.refinements }
     var generatedRefinements: [CompiledGeneratedModelRefinement] { module.generatedRefinements }
     var authoredAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan? { module.authoredAlgorithm?.plan }
+    /// The module's own definitions that the author placed in the PlusCal `define` section.
+    var plusCalDefineOperators: Set<OperatorID> {
+        guard let order = module.authoredAlgorithm?.declarations else { return [] }
+        let definitions = semantics.operators.formalDefinitionIDs.prefix(moduleMetadata.formalDefinitionCount)
+        return Set(order.define.compactMap { reference -> OperatorID? in
+            guard case .definition(let index) = reference, definitions.indices.contains(index) else { return nil }
+            return definitions[index]
+        })
+    }
     fileprivate let module: CompiledModule
     fileprivate let imports: [CompiledModule]
     fileprivate let provenance: TLAModuleBundle.Provenance
@@ -2574,8 +2583,12 @@ extension CompiledProgram {
         let constants = metadata.constants.sorted { $0.name < $1.name }.map {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
         }
-        let prelude = try constants + renderer.resolvedFunctionDefinitions()
+        let defineSection = plusCalDefineSection(renderer.functionsReadingStateByName)
+        let prelude = try constants + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))
             + formalModuleReplacements.map(renderer.formalModuleReplacement) + renderer.assumptions(behavior)
+        let define = try defineSection.filter {
+            !exported.withoutDefinition.contains($0) && renderer.localDefinitions.captures[$0] == nil
+        }.map(renderer.resolvedFunctionDefinition)
         let selectedAlgorithm = fairnessProfile.map { authoredAlgorithm.selecting($0, layout: layout) }
             ?? authoredAlgorithm
         let views = try behavior.validationViews.map { "__SwiftTLAView\($0.index) == \(try renderer.state($0.expression))" }
@@ -2586,7 +2599,7 @@ extension CompiledProgram {
         }
         let module = try metadata.authoredPlusCalModule(algorithm: selectedAlgorithm,
             layout: layout, declarations: declarations,
-            prelude: prelude, define: [], postTranslation: declarations.instances + views + postconditions,
+            prelude: prelude, define: define, postTranslation: declarations.instances + views + postconditions,
             parameterNames: layout.parameters.map { binderNames[$0.binder]! }, requiredModules: requiredStandardModules)
         return try AlgorithmPlusCalRenderer(module: module, formalRenderer: renderer).render()
     }
@@ -2778,9 +2791,9 @@ extension CompiledProgram {
     /// A function keeps the state it reads as explicit parameters when a call to it can be written against
     /// substituted state: the initial-state failure predicates name the candidate value of each earlier
     /// variable, in every initializer and in the invariant selected for the initial states. The PlusCal
-    /// module declares its definitions before the algorithm's variables, so there every function keeps them.
+    /// module declares its definitions before the algorithm's variables, so in a model with an algorithm only
+    /// the functions of its `define` section read the state by name (`plusCalDefineSection`).
     var functionsReadingStateByName: Set<ResolvedFunctionID> {
-        guard authoredAlgorithm == nil else { return [] }
         var pending = behavior.initializations.map { initialization -> CompiledExpression in
             switch initialization.initialization {
             case .value(let expression), .memberOf(let expression): expression
@@ -2799,7 +2812,60 @@ extension CompiledProgram {
             }
             pending.append(contentsOf: expression.children)
         }
-        return Set(functions.indices.map(ResolvedFunctionID.init(ordinal:))).subtracting(substituted)
+        let candidates = Set(functions.indices.map(ResolvedFunctionID.init(ordinal:))).subtracting(substituted)
+        guard authoredAlgorithm != nil else { return candidates }
+        return Set(plusCalDefineSection(candidates))
+    }
+
+    /// The functions that the PlusCal module writes in its `define` section, callees first.
+    ///
+    /// The translator writes `define` after the algorithm's variables, so these functions read the state by
+    /// name; every other function is written before the algorithm and takes the state it reads as parameters.
+    /// A function goes in `define` when the author placed its definition there, it is not recursive, no
+    /// function outside the section calls it (the section comes after every other definition), and it is not
+    /// called against substituted initial-state values.
+    func plusCalDefineSection(_ candidates: Set<ResolvedFunctionID>) -> [ResolvedFunctionID] {
+        guard !plusCalDefineFunctions.isEmpty else { return [] }
+        var callees: [ResolvedFunctionID: Set<ResolvedFunctionID>] = [:]
+        for index in functions.indices {
+            let caller = ResolvedFunctionID(ordinal: index)
+            var pending = [self[caller].body] + (self[caller].domainGuard.map { [$0] } ?? [])
+            var visited: Set<CompiledExpression> = []
+            while let expression = pending.popLast() {
+                guard visited.insert(expression).inserted else { continue }
+                if case .call(let callee) = expression.operation { callees[caller, default: []].insert(callee) }
+                pending += expression.children
+            }
+        }
+        func reaches(_ target: ResolvedFunctionID, from start: ResolvedFunctionID) -> Bool {
+            var pending = Array(callees[start] ?? [])
+            var visited: Set<ResolvedFunctionID> = []
+            while let current = pending.popLast() {
+                if current == target { return true }
+                if visited.insert(current).inserted { pending += callees[current] ?? [] }
+            }
+            return false
+        }
+        var section = plusCalDefineFunctions.intersection(candidates).filter { !reaches($0, from: $0) }
+        var changed = true
+        while changed {
+            changed = false
+            for (caller, called) in callees where !section.contains(caller) {
+                let reached = called.intersection(section)
+                guard !reached.isEmpty else { continue }
+                section.subtract(reached)
+                changed = true
+            }
+        }
+        var ordered: [ResolvedFunctionID] = []
+        var placed: Set<ResolvedFunctionID> = []
+        func place(_ id: ResolvedFunctionID) {
+            guard placed.insert(id).inserted else { return }
+            for callee in (callees[id] ?? []).intersection(section).sorted(by: { $0.ordinal < $1.ordinal }) { place(callee) }
+            ordered.append(id)
+        }
+        for id in section.sorted(by: { $0.ordinal < $1.ordinal }) { place(id) }
+        return ordered
     }
 
     private var exportedModelValueNames: Set<String> {

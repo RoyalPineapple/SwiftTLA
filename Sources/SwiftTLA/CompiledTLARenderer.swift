@@ -623,9 +623,9 @@ struct CompiledTLARenderer {
         return result
     }
 
-    func resolvedFunctionDefinitions() throws -> [String] {
+    func resolvedFunctionDefinitions(excluding excluded: Set<ResolvedFunctionID> = []) throws -> [String] {
         let written = functions.indices.map(ResolvedFunctionID.init(ordinal:))
-            .filter { !functionsWithoutDefinition.contains($0) && localDefinitions.captures[$0] == nil }
+            .filter { !functionsWithoutDefinition.contains($0) && localDefinitions.captures[$0] == nil && !excluded.contains($0) }
         guard !written.isEmpty else { return [] }
         let signatures = try written.map { id in
             let name = try resolvedFunctionName(id)
