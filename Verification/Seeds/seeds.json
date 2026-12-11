@@ -330,5 +330,15 @@
     "expect_layer": "tests",
     "expect_test": "DependencyOrderModelTests",
     "why": "The run step of the committed machine the lowerer runs does not close the cycle it reports: a cyclic initialization is reported as `first -> second` instead of `first -> second -> first`. Valid models still compile, so the build passes; the run disagrees with the hand-written witness. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
+  },
+  {
+    "id": "fold-export-swaps-base-and-sequence",
+    "construct": "TLA+ renderer: sequence fold printed as FoldRight",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": ".expression(sequence), .text(\", \"), .expression(base)",
+    "replace": ".expression(base), .text(\", \"), .expression(sequence)",
+    "expect_layer": "tests",
+    "expect_test": "SequenceFoldExportTests",
+    "why": "The export writes FoldRight(op, base, seq) instead of FoldRight(op, seq, base): TLC folds over the base's domain, or fails, while the generated Swift folds the sequence. The renderer compiles and the Swift machine is unchanged; only the hand-written export text sees it."
   }
 ]

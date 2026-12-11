@@ -3107,7 +3107,8 @@ private extension CompiledModuleMetadata {
         return RenderedModule(
             moduleName: name, moduleNames: renderer.moduleNames,
             renderedModuleSource: source, constantValues: constants,
-            localDefinitions: renderer.outlineDefinitions + (renderer.shapeOperators?.definitions ?? []),
+            localDefinitions: (renderer.foldRightDefinition().map { [$0] } ?? []) + renderer.outlineDefinitions
+                + (renderer.shapeOperators?.definitions ?? []),
             evaluationFailureDeclarations: directOutput.evaluationFailureDeclarations,
             initialEvaluationFailure: directOutput.initialFailureAggregate,
             initialEvaluationFailureRecord: directOutput.initialFailureRecord,
@@ -3205,6 +3206,10 @@ private extension CompiledModuleMetadata {
             }
             if let stringOrder = renderer.stringOrderDefinition() {
                 completed.insert(contentsOf: [stringOrder, ""], at: stringOrderOffset)
+            }
+            // Outlined definitions can contain a fold, so FoldRight comes first.
+            if let foldRight = renderer.foldRightDefinition() {
+                completed.insert(contentsOf: [foldRight, ""], at: stringOrderOffset)
             }
             return FormalStringEncoding.declare(in: completed.joined(separator: "\n") + "\n")
         }
