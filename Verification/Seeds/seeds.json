@@ -485,8 +485,8 @@
     "id": "key-ordering-accepted-by-type-checker",
     "construct": "type checker: a model's key type parameter supports equality only",
     "file": "Sources/SwiftTLA/CompiledValueType.swift",
-    "find": "            throw typeParameterDiagnostic(name, usedAs: other)",
-    "replace": "            return other",
+    "find": "        case (.parameter(let name), let other), (let other, .parameter(let name)):\n            throw typeParameterDiagnostic(name, usedAs: other)",
+    "replace": "        case (.parameter, let other), (let other, .parameter):\n            return other",
     "expect_layer": "tests",
     "expect_test": "KeyTypeParameterTests",
     "why": "A key met where an Int is required merges into an Int instead of being rejected, so the type checker accepts `<`, `>=` and arithmetic on a key. The model's output would then depend on what the keys are, and a check over model values would no longer cover every key type. KeyTypeParameterTests (ordering and arithmetic) catch it."
