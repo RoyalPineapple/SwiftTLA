@@ -640,5 +640,15 @@
     "expect_layer": "tests",
     "expect_test": "SharedDeclarationTests",
     "why": "A shared record is not registered, so a model that names it exports a different formal value than the same record nested in it (or does not compile)."
+  },
+  {
+    "id": "refinement-binding-enum-literal-untyped",
+    "construct": "Refinement Bind/Map of an enum literal",
+    "file": "Sources/SwiftTLA/CompiledTypeChecker.swift",
+    "find": "try checkOperand(expression, expected: binding.expectedType ?? .unknown)",
+    "replace": "try checkOperand(expression, expected: .unknown)",
+    "expect_layer": "tests",
+    "expect_test": "RefinementBindingLiteralTests",
+    "why": "A constant-encoded enum literal bound with to: is typed as a model value, so generated Swift passes _ModelValue.other where the abstract model expects the enum."
   }
 ]

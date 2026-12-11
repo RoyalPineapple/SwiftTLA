@@ -248,15 +248,18 @@ package struct CompiledGeneratedModelBinding: Sendable {
     package let fieldName: String
     package let value: CompiledStateQuery
     package let projected: Bool
+    /// The type the value is checked against: the enum of an enum literal passed with `to:`/`from:`.
+    package let expectedType: CompiledValueType?
 
-    package init(fieldName: String, value: CompiledStateQuery, projected: Bool = false) {
+    package init(fieldName: String, value: CompiledStateQuery, projected: Bool = false, expectedType: CompiledValueType? = nil) {
         self.fieldName = fieldName
         self.value = value
         self.projected = projected
+        self.expectedType = expectedType
     }
 
     func map(_ transform: (CompiledExpression) throws -> CompiledExpression) rethrows -> Self {
-        .init(fieldName: fieldName, value: try value.map(transform), projected: projected)
+        .init(fieldName: fieldName, value: try value.map(transform), projected: projected, expectedType: expectedType)
     }
 }
 
@@ -270,10 +273,14 @@ package struct CompiledGeneratedModelRefinement: Sendable {
     package let state: [CompiledGeneratedModelBinding]
 
     func map(_ transform: (CompiledExpression) throws -> CompiledExpression) rethrows -> Self {
+        try mapBindings { try $0.map(transform) }
+    }
+
+    func mapBindings(_ transform: (CompiledGeneratedModelBinding) throws -> CompiledGeneratedModelBinding) rethrows -> Self {
         .init(id: id, name: name, instanceName: instanceName, targetModelType: targetModelType,
             behavior: behavior,
-            parameters: try parameters.map { try $0.map(transform) },
-            state: try state.map { try $0.map(transform) })
+            parameters: try parameters.map(transform),
+            state: try state.map(transform))
     }
 }
 
@@ -1954,7 +1961,8 @@ extension TLASpec {
                 }
                 return CompiledGeneratedModelBinding(fieldName: binding.fieldName,
                     value: .init(expression: expression, operators: lowerer.operators,
-                        actionDependencies: semantics.behavior.enabledActionDependencies), projected: binding.projected)
+                        actionDependencies: semantics.behavior.enabledActionDependencies), projected: binding.projected,
+                    expectedType: binding.valueType)
             }
             let state = try refinement.fieldMappings.map { mapping in
                 let expression = try lowerer.refinementExpression(mapping.source,
@@ -1962,7 +1970,7 @@ extension TLASpec {
                 return CompiledGeneratedModelBinding(fieldName: mapping.fieldName,
                     value: .init(expression: expression, operators: lowerer.operators,
                         actionDependencies: semantics.behavior.enabledActionDependencies),
-                    projected: mapping.projected)
+                    projected: mapping.projected, expectedType: mapping.valueType)
             }
             return .init(id: property.id, name: refinement.name,
                 instanceName: instance.name, targetModelType: instance.targetModelType,

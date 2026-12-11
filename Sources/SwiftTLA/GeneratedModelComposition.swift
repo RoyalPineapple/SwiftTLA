@@ -40,11 +40,15 @@ package struct GeneratedModelFieldBinding: Hashable, Sendable {
     package let fieldName: String
     package let source: StateExpr
     package let projected: Bool
+    /// The enum type of a `to:`/`from:` value the parser typed, which a formal literal alone does not carry
+    /// (`Node.other` encodes to the model value `other`).
+    package let valueType: CompiledValueType?
 
-    package init(fieldName: String, source: StateExpr, projected: Bool = false) {
+    package init(fieldName: String, source: StateExpr, projected: Bool = false, valueType: CompiledValueType? = nil) {
         self.fieldName = fieldName
         self.source = source
         self.projected = projected
+        self.valueType = valueType
     }
 }
 

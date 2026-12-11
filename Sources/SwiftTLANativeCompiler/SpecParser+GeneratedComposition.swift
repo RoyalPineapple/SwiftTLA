@@ -37,7 +37,9 @@ extension ParserSession {
             }
             declarationLocations.properties["generatedModelInstances.\(name).bindings.\(field)", default: []].append(
                 value.expression.positionAfterSkippingLeadingTrivia.utf8Offset)
-            bindings.append(.init(fieldName: field, source: source, projected: value.label?.text == "projecting"))
+            let projected = value.label?.text == "projecting"
+            bindings.append(.init(fieldName: field, source: source, projected: projected,
+                valueType: projected ? nil : enumValueType(value.expression)))
         }
         return .init(name: name, targetModelType: typePath.joined(separator: "."), fieldBindings: bindings)
     }
@@ -95,12 +97,22 @@ extension ParserSession {
             }
             declarationLocations.properties["generatedRefinements.\(name).mappings.\(field)", default: []].append(
                 value.expression.positionAfterSkippingLeadingTrivia.utf8Offset)
-            mappings.append(.init(fieldName: field, source: source, projected: inferredProjection || projection != nil))
+            let projected = inferredProjection || projection != nil
+            mappings.append(.init(fieldName: field, source: source, projected: projected,
+                valueType: projected ? nil : enumValueType(value.expression)))
         }
         declarationLocations.properties["generatedRefinements.\(name)", default: []].append(
             call.positionAfterSkippingLeadingTrivia.utf8Offset)
         return .init(name: name, reference: .init(name: name, displayLabel: label),
             instanceName: instance.name, behavior: behavior ?? .specification, fieldMappings: mappings)
+    }
+
+    /// The enum type of a value passed unconverted to the abstract model. Only an enum needs it: its literal's formal
+    /// encoding (a string or a model value) does not say which Swift enum it belongs to.
+    private func enumValueType(_ expression: ExprSyntax) -> CompiledValueType? {
+        guard case .named(let name)? = typedFacadeValueType(expression, scope: sourceScope), !name.hasSuffix("?")
+        else { return nil }
+        return .named(name)
     }
 
     func generatedFieldName(_ expression: ExprSyntax) -> String? {
