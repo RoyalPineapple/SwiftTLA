@@ -31,6 +31,16 @@ public func _refinementString<Target: RawRepresentable>(_ value: _NativeString) 
     try _NativeMachineOperations.refinementRawValue(value.formalString)
 }
 
+/// A concrete integer mapped into the abstract model: the same integer, or the abstract enum case whose raw value
+/// it is. Swift picks the overload from the field it is passed to.
+@inlinable
+public func _refinementInteger(_ value: Int) throws -> Int { value }
+
+@inlinable
+public func _refinementInteger<Target: RawRepresentable>(_ value: Int) throws -> Target where Target.RawValue == Int {
+    try _NativeMachineOperations.refinementRawValue(value)
+}
+
 /// A failed value operation while executing a generated Swift machine.
 public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStringConvertible {
     public enum IntegerOperation: String, Equatable, Sendable {

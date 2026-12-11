@@ -155,8 +155,10 @@ extension NativeSwiftEmitter {
             return (arguments.joined(separator: ", "), throwing)
         }
         switch type {
-        case .int, .bool:
+        case .bool:
             return (value, false)
+        case .int:
+            return ("SwiftTLA._refinementInteger(\(value))", true)
         case .string:
             return ("SwiftTLA._refinementString(\(value))", true)
         case .named(let name):
