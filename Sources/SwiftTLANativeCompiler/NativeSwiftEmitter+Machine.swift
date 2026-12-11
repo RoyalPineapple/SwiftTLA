@@ -979,6 +979,10 @@ extension NativeSwiftEmitter {
             switch scope {
             case .selection(let prefix, let condition):
                 let selection = StmtSyntax("guard \(raw: condition) else { return }")
+                // The rest of the branch starts on its own line: a statement straight after the guard's brace does not parse.
+                if let first = body.first, !first.leadingTrivia.contains(where: \.isNewline) {
+                    body[0] = first.with(\.leadingTrivia, .newlines(1) + first.leadingTrivia)
+                }
                 body = Array(fragments.statements(prefix))
                     + [CodeBlockItemSyntax(item: .stmt(selection)).with(\.leadingTrivia, .newlines(1))]
                     + body
