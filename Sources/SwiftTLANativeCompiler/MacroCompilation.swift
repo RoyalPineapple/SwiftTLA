@@ -147,6 +147,11 @@ package final class MacroCompilation: Sendable {
                 && swiftEqualityIsFormal(value, program: program, surface: surface)
         case .tuple(let elements):
             return elements.allSatisfy { swiftEqualityIsFormal($0, program: program, surface: surface) }
+        case .oneOf(let first, let second):
+            // Two alternatives never equal in Swift must never hold one formal value.
+            return swiftEqualityIsFormal(first, program: program, surface: surface)
+                && swiftEqualityIsFormal(second, program: program, surface: surface)
+                && (try? CompiledValueType.preservingUnion(first, second, namedDomains: program.enums.domains)) != nil
         default: return false
         }
     }
