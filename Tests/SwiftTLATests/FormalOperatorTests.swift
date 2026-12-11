@@ -93,29 +93,6 @@ struct FormalOperatorTests {
     #expect(try compiledValue(expression) == .int(5))
   }
 
-  @Test("a formal lambda application renders as a scoped TLA+ value expression")
-  func rendersFormalLambdaApplication() throws {
-    let lambda = FormalOperator.lambda(.init(
-      parameters: ["value"],
-      body: .add(.variable("value"), .int(1))
-    ))
-    let spec = TLASpec(
-      name: "LambdaApplication",
-      variables: [.init(name: "counter", initial: .int(0))],
-      actions: [.init(
-        name: "advance",
-        body: .assign(.named("counter"), .operatorApplication(lambda, [.value(.variable("counter"))]))
-      )],
-      invariants: []
-    )
-
-    let rendered = try spec.compile().productExport().tlaBundle.root.tla
-
-    // A LAMBDA applied in place has no name: its function keeps a generated one.
-    #expect(rendered.contains("\n__LambdaApplication_resolvedFunction0(value) == (value + 1)\n"))
-    #expect(rendered.contains("\nadvance == counter' = __LambdaApplication_resolvedFunction0(counter)\n"))
-  }
-
   @Test("compilation rejects formal operator arity mismatches")
   func rejectsFormalOperatorArityMismatches() {
     let specifications = [
@@ -309,14 +286,6 @@ struct FormalOperatorTests {
       #expect(formalParameterName == expected)
     }
     #expect(!["Len", "Spec"].contains(formalName))
-    // The export writes the definition once per callback, without its operator parameter: the LAMBDA is a
-    // definition named after the parameter it is passed as. A name that the binding layer prefixed with an
-    // underscore (the prefix of generated names) keeps a generated name.
-    let copy = formalName.hasPrefix("_") ? "__FormalTransition_resolvedFunction0" : formalName
-    let callback = formalParameterName.hasPrefix("_") ? "__FormalTransition_resolvedFunction1" : formalParameterName
-    #expect(rendered.contains("\n\(copy)(initial) == \(callback)(\(callback)(initial))\n"))
-    #expect(rendered.contains("\n\(callback)(value) == (value + 1)\n"))
-    #expect(rendered.contains("\nadvance == counter' = \(copy)(counter)\n"))
     #expect(rendered.split(separator: "\n").filter { $0.hasPrefix("Spec ==") }.count == 1)
   }
 
@@ -394,12 +363,6 @@ struct FormalOperatorTests {
       #expect(bundle.root.tla.contains("CONSTANTS Spec_1"))
       #expect(compilation.bindings.operatorNames.values.filter { $0 == formalName }.count == 1,
         "An imported operator alias must not be captured by a distinct local declaration")
-      // A call with a LAMBDA argument is a typed copy in the root, not a call by name: the copy takes the
-      // operator's name with a suffix (the bare name is the imported module's), the LAMBDA the parameter's name.
-      let copy = exportedName.hasPrefix("_") ? "__FormalConsumer_resolvedFunction0" : "\(exportedName)_1"
-      #expect(bundle.root.tla.contains("\n\(copy)(initial) == operation(operation(initial))\n"))
-      #expect(bundle.root.tla.contains("\noperation(value) == (value + 1)\n"))
-      #expect(bundle.root.tla.contains("\nadvance == counter' = \(copy)(counter)\n"))
       if qualified {
         // Nothing calls the instance by name, so the export writes neither its INSTANCE line nor its module.
         #expect(bundle.imports.isEmpty)

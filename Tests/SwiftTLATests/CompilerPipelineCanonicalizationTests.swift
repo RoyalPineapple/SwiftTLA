@@ -449,27 +449,16 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }.withFormalDeclarations([Variable(value, 0)])
 
+        // No step calls either procedure: like an unused definition, they are accepted and not compiled.
         let source = try loweredSourceSpecification(algorithm)
-        #expect(source.actions.map(\.isTermination) == [false, false, false, true])
+        #expect(source.actions.map(\.isTermination) == [false, true])
         let compilation = try source.compile()
-        let description = compilation.description
+        #expect(compilation.description.procedures.isEmpty)
+        #expect(compilation.description.controlLocations.map(\.sourceName) == ["start", "Done"])
+        let uncalledExport = try compilation.productExport(registering: [CompilerPipelineNode.self])
+        #expect(!uncalledExport.tlaBundle.root.tla.contains("procedure"))
+        #expect(!uncalledExport.tlaBundle.root.tla.contains("stack"))
 
-        #expect(description.procedures.map { "\($0.algorithm).\($0.name)" } == [
-            "ControlLayout.first",
-            "ControlLayout.second"
-        ])
-        #expect(description.controlLocations.map(\.sourceName) == ["start", "start", "start", "Done"])
-        #expect(description.controlLocations.map(\.renderedName) == ["start", "procedure.first.start", "procedure.second.start", "Done"])
-        #expect(description.controlLocations.map(\.owner) == [
-            .process(algorithm: "ControlLayout", declarationOrder: 0, typeName: "CompilerPipelineNode"),
-            .procedure(algorithm: "ControlLayout", name: "first"),
-            .procedure(algorithm: "ControlLayout", name: "second"),
-            .generated(algorithm: "ControlLayout", purpose: "Done")
-        ])
-        let scopedStarts = compilation.layout.controlLocations.filter { $0.sourceName == "start" }
-        #expect(Set(scopedStarts.map(\.formalName)).count == scopedStarts.count)
-        // The export has no stack frame type for procedures that no step calls, so it refuses this model.
-        #expect(throws: CompilationDiagnostic.self) { try compilation.productExport(registering: [CompilerPipelineNode.self]) }
         let called = Algorithm("ControlLayout") {
             Each(CompilerPipelineNode.all) { _ in
                 Do(TestControlLabel.start) { Call(CompilerPipelineProcedure.first) }
@@ -487,23 +476,39 @@ struct CompilerPipelineCanonicalizationTests {
             }
         }.withFormalDeclarations([Variable(value, 0)])
         let calledCompilation = try loweredSourceSpecification(called).compile()
+        let description = calledCompilation.description
+        #expect(description.procedures.map { "\($0.algorithm).\($0.name)" } == [
+            "ControlLayout.first",
+            "ControlLayout.second"
+        ])
+        #expect(description.controlLocations.map(\.sourceName) == ["start", "changed", "start", "start", "Done"])
+        #expect(description.controlLocations.map(\.renderedName)
+            == ["start", "changed", "procedure.first.start", "procedure.second.start", "Done"])
+        #expect(description.controlLocations.map(\.owner) == [
+            .process(algorithm: "ControlLayout", declarationOrder: 0, typeName: "CompilerPipelineNode"),
+            .process(algorithm: "ControlLayout", declarationOrder: 0, typeName: "CompilerPipelineNode"),
+            .procedure(algorithm: "ControlLayout", name: "first"),
+            .procedure(algorithm: "ControlLayout", name: "second"),
+            .generated(algorithm: "ControlLayout", purpose: "Done")
+        ])
+        let scopedStarts = calledCompilation.layout.controlLocations.filter { $0.sourceName == "start" }
+        #expect(scopedStarts.count == 3)
+        #expect(Set(scopedStarts.map(\.formalName)).count == scopedStarts.count)
         let outputs = try calledCompilation.productExport(registering: [CompilerPipelineNode.self])
         let tla = outputs.tlaBundle.root.tla
         let plusCal = try outputs.plusCalBundle().root.tla
-        let calledStarts = calledCompilation.layout.controlLocations.filter { $0.sourceName == "start" }
-        #expect(calledStarts.count == 3)
-        for location in calledStarts {
+        for location in scopedStarts {
             #expect(tla.contains("\"\(location.formalName)\""))
             #expect(plusCal.contains("\(location.formalName):"))
         }
-        let processStart = try #require(compilation.layout.controlLocations.first {
+        let processStart = try #require(calledCompilation.layout.controlLocations.first {
             $0.owner == .process(algorithm: "ControlLayout", ordinal: 0, typeName: "CompilerPipelineNode")
                 && $0.sourceName == "start"
         }?.id)
-        let firstProcedureStart = try #require(compilation.layout.controlLocations.first {
+        let firstProcedureStart = try #require(calledCompilation.layout.controlLocations.first {
             $0.owner == .procedure(algorithm: "ControlLayout", name: "first") && $0.sourceName == "start"
         }?.id)
-        let secondProcedureStart = try #require(compilation.layout.controlLocations.first {
+        let secondProcedureStart = try #require(calledCompilation.layout.controlLocations.first {
             $0.owner == .procedure(algorithm: "ControlLayout", name: "second") && $0.sourceName == "start"
         }?.id)
         #expect(Set([processStart, firstProcedureStart, secondProcedureStart]).count == 3)
