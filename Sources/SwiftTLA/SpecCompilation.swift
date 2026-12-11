@@ -1472,7 +1472,7 @@ public extension TLASpec {
         let moduleDeclarations = Set(closure.entries.flatMap { $0.module.renderedDeclarationNames() })
         for entry in closure.entries {
             let source = try entry.id == closure.root.id ? self : entry.module.loweredSourceModel()
-            let context = closure.planContext(for: entry)
+            let context = try closure.planContext(for: entry)
             let visible = source.importedOperatorNames(in: closure, exports: exportedOperators, instances: [])
             let compiled = try source.compileModule(in: context.closure,
                 incomingModuleParameters: context.incomingModuleParameters, importedOperatorNames: visible,

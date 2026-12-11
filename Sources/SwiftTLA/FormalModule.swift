@@ -319,15 +319,19 @@ package struct FormalModuleClosure: Sendable {
   let edges: [Edge]
   let linkedOperators: LinkedOperatorPlan
 
-  func planContext(for entry: Entry) -> ModulePlanContext {
-    var reachable = Set([entry.module.name])
-    var pending = [entry.module.name]
-    while let module = pending.popLast() {
-      for edge in edges where edge.fromModule == module {
-        if reachable.insert(edge.toModule).inserted {
-          pending.append(edge.toModule)
-        }
-      }
+  func planContext(for entry: Entry) throws -> ModulePlanContext {
+    // The modules reachable from the entry, numbered in entry order.
+    let numbers = Dictionary(entries.enumerated().map { ($1.module.name, $0 + 1) }) { first, _ in first }
+    var successors = [[Int]](repeating: [], count: entries.count)
+    for edge in edges {
+      guard let from = numbers[edge.fromModule], let to = numbers[edge.toModule] else { continue }
+      successors[from - 1].append(to)
+    }
+    var reachable: Set<String> = [entry.module.name]
+    if let start = numbers[entry.module.name] {
+      var machine = try ReachableClosure.Machine.makeMachine(configuration: .init(successors: successors, seeds: [start]))
+      _ = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
+      reachable.formUnion(entries.indices.filter { machine.state.reached[$0] }.map { entries[$0].module.name })
     }
     let entries = entries.filter { reachable.contains($0.module.name) }
     let edges = edges.filter {
