@@ -25,6 +25,9 @@ func runOracle(arguments: [String]) -> Never {
             try exportPlusCal(Array(arguments.dropFirst()))
             exit(0)
         }
+        if arguments.first == "pluscal-witness" {
+            exit(try runPlusCalWitness(Array(arguments.dropFirst())) ? 0 : 2)
+        }
         if arguments.count == 5, arguments[0] == "export", arguments[1] == "--case", arguments[3] == "--output" {
             let root = try RetainedFiles.projectRoot(URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
             let manifest = try decode(FiniteGraphManifest.self, at: root.appendingPathComponent("Verification/FiniteGraph/cases.json"))

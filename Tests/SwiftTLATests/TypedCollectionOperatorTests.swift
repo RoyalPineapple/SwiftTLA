@@ -140,10 +140,9 @@ private enum TypedQuantifierGeneratedModel {
                     Assign(state.result, to: IntRange(2, through: 1).contains(where: { value in value.expr >= 0 }))
                 }
                 Do(Action.updateMembers) {
-                    state.members.insert(1)
-                    state.members.formUnion(IntRange(1, through: 5).filter({ $0 <= 3 }))
-                    state.members.remove(2)
-                    state.members.remove(4)
+                    // A step of an Algorithm assigns `members` once, as a PlusCal label does.
+                    state.members.set(state.members.inserting(1).union(IntRange(1, through: 5).filter({ $0 <= 3 }))
+                        .removing(2).removing(4))
                     state.result.set(state.members.count == 2 && state.members.contains(1) && state.members.contains(3)
                         && state.divisors.count(where: { $0 == 1 }) == 2)
                 }

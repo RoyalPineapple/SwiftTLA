@@ -352,7 +352,7 @@ An `Each` body can also declare a bound macro after its local state and use it
 inside its `Do`, `Loop`, or `While` steps. Such a macro can capture that process's typed
 state; expansion remains inside the caller's atomic step.
 Specification macros require unique immutable bindings.
-Control transfers inside a macro still require an enclosing algorithm.
+A macro body contains no control transfer (`Goto`, `Call`, `Return` or `Stop`), as a PlusCal macro contains none.
 
 `DieHardestParallelModel` uses these macros for the upstream `NextParallel` and `NextParallelFreeze` operators.
 Both variants retain one atomic transition for the two jug configurations.
@@ -452,7 +452,9 @@ Reverse the writes and both fields become zero. An addition such as
 `state.count += state.batch` also reads the values at its position in the
 step. On overflow the machine reports the operands and rolls back the writes.
 
-Repeated assignments are allowed and execute in order. Conditions, nested
+Repeated assignments are allowed in an independent `Do` step and execute in order.
+A step of an `Algorithm` is a PlusCal label, so it assigns each variable at most
+once on a control path; see [PlusCal mapping](#pluscal-mapping). Conditions, nested
 `Guard` statements, and choice domains read the values available at their position in
 the block. The `when:` condition on `Do` reads the entry state.
 
@@ -506,6 +508,51 @@ Do(Step.swap) {
 Preserve the distinction between a blocked step, deadlock, normal termination,
 and stuttering. An algorithm that loops back to a guarded step can deadlock when
 the guard becomes false; reaching a bound does not automatically mean termination.
+
+### PlusCal mapping
+
+Every construct of an `Algorithm` is a PlusCal construct and obeys PlusCal's restrictions.
+The exported PlusCal is then valid by construction, and Lamport's translator is an independent witness of what the compiler means.
+SwiftTLA may accept less than PlusCal. It never accepts a model whose exported PlusCal the translator rejects.
+Section numbers refer to *A PlusCal User's Manual, C-Syntax, Version 1.8*.
+
+| SwiftTLA construct (builder and `#spec` parser) | PlusCal / TLA+ | Rules |
+|---|---|---|
+| `Algorithm(name) { … }` with processes | `--algorithm name { … }` | one algorithm per model. A name starting with `__pcal_` is reserved. |
+| `Algorithm` with `Do` steps and no process | uniprocess algorithm: the body `{ … }` | `fairness: .weak` is `--fair algorithm` and needs steps and no process. |
+| State field read or written by the algorithm | `variables` declaration | `.oneOf(set)` is `x \in set`; any other initializer is `x = e`. |
+| `Each(domain) { … }` | `process (name \in domain)` | fairness `.weak` is `fair process`, `.strong` is `fair+ process`. |
+| `Process(id:) { … }` | `process (name = id)` | `id` is a literal or a model parameter. |
+| `FairnessProfile(excluding:)`, exempt label | `label:-` | the label belongs to a fair process. |
+| `scope.localVar(initial:)` / `(in:)` in a process | process `variables x = e` / `x \in S` | |
+| `scope.localVar(initial:)` in a procedure | procedure `variables x = e` | `=` only; a procedure local cannot be chosen from a set (3.4). |
+| `Do(label) { … }` | `label: …` | one label, one atomic step (3.7). |
+| `Do(label, when: c) { … }` | `label: await c; …` | |
+| `While(label, c) { … }` | `label: while (c) { … };` | the following step is labeled; a false test moves control to it (3.2.4). |
+| `Loop(label) { … }` | `label: while (TRUE) { … };` | |
+| `Guard(c)` | `await c` (`when c`) | may appear anywhere in a step (3.2.5). |
+| `Assert(c)` | `assert c` | needs `EXTENDS TLC`. |
+| `Assign`, `x.set(e)`, `x += e`, `x[i].set(e)`, `append`, `insert`, `remove`, `formUnion`, `updateValue`, `removeValue`, `swapAt` | `x := e`, `x[i] := e` | at most one assignment to each variable on a control path in a step (3.7). `swapAt` is one assignment. |
+| `If(c) { … }.ElseIf(d) { … } else: { … }` | `if (c) { … } else if (d) { … } else { … }` | |
+| `Either { When(c) { … } … }` | `either { await c; … } or { … }` | |
+| `With(set) { x in … }`, `Choose` | `with (x \in set) { … }` | the body contains no label (3.2.6). |
+| `Let(value) { x in … }`, `let x = e` in a step | `with (x = e) { … }` | |
+| `Skip()` | `skip` | |
+| `Goto(label)` | `goto label` | last statement of its sequence; the target is a label of the same process, procedure or body (3.2.11). |
+| `Stop()` | `goto Done` | last statement of its sequence. |
+| `Procedure(name, parameters:) { … }` | `procedure name(p1, …) { … }` | the body starts with a label. Recursion is allowed: every call pushes a frame on `stack`. |
+| `Call(name, with: args)` | `call name(args)` | a statement, never an expression; last in its sequence, or followed by `Return` (3.4). The call sets the callee's parameters and locals, so the step does not also assign them (3.7). Unlike PlusCal, a call followed by `goto` is not accepted. |
+| `Return()` | `return` | only in a procedure; last in its sequence. It sets the procedure's parameters and locals (3.7). |
+| `Macro { … }` | `macro name(…) { … }` | expanded inline before export, as the translator expands it. The body has no label, `while`, `call`, `return`, `goto` or `Stop` (3.5). It may call an earlier macro. |
+| `FormalDefinition`, definition before the algorithm | operator before the algorithm comment | reads no algorithm variable (3.6). |
+| Definition that reads algorithm variables; helper function (lane `takeover/fold-export`) | operator in the `define` block | pure: no call, no label. It reads global variables at the start of the step, even after an assignment in that step (3.6). |
+| `Invariant`, `Reachable`, temporal properties, constraints | definitions after `\* END TRANSLATION` | they may name `pc` and `stack`. |
+
+A compound statement (`If`, `Either`, `With`, `Choose`, `Let`) that contains a `Goto`, `Call`, `Return` or `Stop` is the last statement of its sequence.
+PlusCal requires a label after it (3.7), and a step has none.
+
+Each rule is enforced on the authored model, before the compiler reschedules a step's ordered reads and writes.
+`Sources/SwiftTLA/AlgorithmBuilder.swift` (`AlgorithmValidator`) holds the checks; `PlusCalTranslatorRuleTests` has a rejected model for each rule.
 
 ### Getting stuck and finishing
 
