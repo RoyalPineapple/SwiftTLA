@@ -49,8 +49,8 @@ package struct ConfiguredInt64 {
         // Low limbs are unsigned. Their sums, including carry, fit in a TLC IntValue.
         // The signed high limb retains any overflow until CanAdd checks its bounds.
         return """
-        LOCAL \(math) == INSTANCE Integers
-        LOCAL \(seq) == INSTANCE Sequences
+        \(TLAModuleSource.localInstance(math, of: "Integers"))
+        \(TLAModuleSource.localInstance(seq, of: "Sequences"))
         LOCAL \(add)(\(a), \(b)) ==
             LET \(low) == \(math)!+(\(a)[5], \(b)[5])
                 \(second) == \(math)!+(\(math)!+(\(a)[4], \(b)[4]), \(math)!\\div(\(low), 65536))

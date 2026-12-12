@@ -306,11 +306,10 @@ struct CompiledModuleMetadata: Sendable {
     /// The model's key type parameters: each is a `CONSTANT` set of keys. Set by the export.
     var typeParameters: [String] = []
 
-    func constantDeclaration(including additionalNames: [String]) -> String? {
+    func constantNames(including additionalNames: [String]) -> [String] {
         let formalConstants = formalParameters.filter { $0.kind == .constant }.map(\.name)
         let symbols = modelValueNames.map { modelValueSymbols[$0] ?? $0 }
-        let names = Set(constants.map(\.name) + formalConstants + additionalNames + typeParameters).union(symbols).sorted()
-        return names.isEmpty ? nil : "CONSTANTS \(names.joined(separator: ", "))"
+        return Set(constants.map(\.name) + formalConstants + additionalNames + typeParameters).union(symbols).sorted()
     }
 
     init(source: TLASpec, modelValueNames: Set<String>, reserving names: Set<String>,
@@ -856,12 +855,7 @@ public struct RenderedSpecification: Sendable {
         }
         let replacement = bindings.sorted { $0.0 < $1.0 }
             .map { "\($0.0) <- (\($0.1))" }.joined(separator: ", ")
-        let variableDeclarations = target.root.tla.split(separator: "\n").filter {
-            $0.hasPrefix("VARIABLES ")
-        }
-        let variableNames = variableDeclarations.count == 1
-            ? variableDeclarations[0].dropFirst("VARIABLES ".count)
-                .components(separatedBy: ", ") : []
+        let variableNames = renderedTarget.refinementModule.source.variableNames
         let mappedValues = Dictionary(uniqueKeysWithValues: stateBindings)
         let mappedFrame: String?
         if !variableNames.isEmpty, variableNames.allSatisfy(isTLADeclarationName),
@@ -905,7 +899,7 @@ public struct RenderedSpecification: Sendable {
             let property = behavior == .specification
                 ? "\(linkedInstance)!\(renderedTarget.configuration.specificationName)"
                 : "\(linkedInstance)!Init /\\ [][\(linkedInstance)!Next]_\(mappedFrame ?? "\(linkedInstance)!vars")"
-            let definitionLines = (constantNames.isEmpty ? [] : ["CONSTANTS \(constantNames.sorted().joined(separator: ", "))"])
+            let definitionLines = (constantNames.isEmpty ? [] : [TLAModuleSource.names(.constants, constantNames.sorted())])
                 + (existingInstance ? [] : ["\(linkedInstance) == \(instanceBody)"]) + ["\(name) == \(property)"]
             let definitions = definitionLines.map { $0 + "\n" }.joined()
             var imports = source.imports
@@ -3371,19 +3365,10 @@ private extension CompiledModuleMetadata {
         for module in standardModules.map(\.rawValue) + importedNames where !modules.contains(module) {
             modules.append(module)
         }
-        var lines = [""]
-
+        var symmetryDefinitions: [String] = []
         let formalVariableSymbols = formalParameters
             .filter { $0.kind == .variable }
             .map(\.name)
-        if let declaration = constantDeclaration(including: try layout.parameters.map { try renderer.binderName($0.binder) }) {
-            lines.append(declaration)
-            for constant in constants.sorted(by: { $0.name < $1.name }) {
-                lines.append("ASSUME \(constant.name) = \(RenderedSpecification.renamingModelValues(constant.value, names: modelValueSymbols))")
-            }
-            lines.append("")
-        }
-
         let symmetryParameterNames = try Dictionary(uniqueKeysWithValues: layout.parameters.map {
             ($0.reference, try renderer.binderName($0.binder))
         })
@@ -3393,33 +3378,34 @@ private extension CompiledModuleMetadata {
                     path: "symmetrySets.\(symmetry.variableName)", expected: "a rendered model parameter",
                     actual: "a missing parameter", nextSafeAction: "Use a model-owned parameter.")
             }
-            lines.append("Symm\(symmetry.variableName) == \(permutations)")
+            symmetryDefinitions.append("Symm\(symmetry.variableName) == \(permutations)")
         }
-        if !symmetrySets.isEmpty { lines.append("") }
-
-        if !varNames.isEmpty || !formalVariableSymbols.isEmpty {
-            lines.append("VARIABLES \((varNames + formalVariableSymbols).joined(separator: ", "))")
-            lines.append("")
-        }
-
-        let stringOrderOffset = lines.count
+        let declarations = TLAModuleSource.Declarations(
+            wire: renderer.configuredInt64?.definitions,
+            constants: constantNames(including: try layout.parameters.map { try renderer.binderName($0.binder) }),
+            assumptions: constants.sorted(by: { $0.name < $1.name }).map {
+                .init($0.name, RenderedSpecification.renamingModelValues($0.value, names: modelValueSymbols))
+            },
+            symmetry: symmetryDefinitions, variables: varNames + formalVariableSymbols)
+        var lines: [String] = []
         func completedSource() -> TLAModuleSource {
             var completed = lines
             let definitions = renderer.outlineDefinitions + (renderer.shapeOperators?.definitions ?? [])
                 + renderer.checkedCallDeclarations()
             if !definitions.isEmpty {
-                completed.insert(contentsOf: definitions + [""], at: stringOrderOffset)
+                completed.insert(contentsOf: definitions + [""], at: 0)
             }
-            if let stringOrder = renderer.stringOrderDefinition() {
-                completed.insert(contentsOf: [stringOrder, ""], at: stringOrderOffset)
+            let stringOrder = renderer.stringOrderDefinitions()
+            if !stringOrder.isEmpty {
+                completed.insert(contentsOf: stringOrder + [""], at: 0)
             }
             // Outlined definitions can contain a fold, so FoldRight comes first.
             if let foldRight = renderer.foldRightDefinition() {
-                completed.insert(contentsOf: [foldRight, ""], at: stringOrderOffset)
+                completed.insert(contentsOf: [foldRight, ""], at: 0)
             }
             return TLAModuleSource(name: name,
                 headerComments: renderer.configuredInt64 == nil ? [] : [ConfiguredInt64.declaration],
-                extends: modules, body: (renderer.configuredInt64.map { [$0.definitions] } ?? []) + completed)
+                extends: modules, declarations: declarations, body: completed)
         }
         for replacement in renderedFormalModuleReplacements {
             lines.append(replacement)

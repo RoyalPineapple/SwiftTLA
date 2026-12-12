@@ -9,6 +9,46 @@ package struct TLAModuleSource: Sendable, Hashable {
     private var headerComments: [String]
     private var imports: [String]
     private var content: [String]
+    private var declarations: Declarations?
+
+    /// The compiler selects symbols and their order. The formal file and the PlusCal
+    /// translation consume the same declaration group, without scanning a module.
+    struct Declarations: Sendable, Hashable {
+        let wire: String?
+        let constants: [String]
+        let assumptions: [TLARecord.Field]
+        let symmetry: [String]
+        let variables: [String]
+
+        var lines: [String] {
+            var result = wire.map { [$0, ""] } ?? [""]
+            if !constants.isEmpty {
+                result.append(TLAModuleSource.names(.constants, constants))
+                for field in assumptions {
+                    if let id = try? IdentifierSyntax(validating: field.name),
+                       let value = field.value.expressionSyntax, value.expressionKind != .prefix(.negative) {
+                        let equality = ExprSyntax.equal(.reference(id), value)
+                        result.append(DeclListSyntax([.assumption(.init(statement: equality))]).description)
+                    } else {
+                        result.append("ASSUME \(field.name) = \(field.value)")
+                    }
+                }
+                result.append("")
+            }
+            if !symmetry.isEmpty { result += symmetry + [""] }
+            if !variables.isEmpty { result += [TLAModuleSource.names(.variables, variables), ""] }
+            return result
+        }
+    }
+
+    package private(set) var variableNames: [String] = []
+    var body: [String] { (declarations?.lines ?? []) + content }
+
+    init(name: String, headerComments: [String], extends: [String], declarations: Declarations, body: [String]) {
+        self.init(name: name, headerComments: headerComments, extends: extends, body: body)
+        self.declarations = declarations
+        variableNames = declarations.variables
+    }
 
     package init(name: String, headerComments: [String] = [], extends: [String], body: [String]) {
         self.name = name
@@ -37,7 +77,7 @@ package struct TLAModuleSource: Sendable, Hashable {
 
     package var text: String {
         let header = [moduleLine] + headerComments
-        let declarations = imports.isEmpty ? content : [extendsLine] + content
+        let declarations = imports.isEmpty ? body : [Self.names(.imports, imports)] + body
         let encodesStrings = (header + declarations).contains { $0.contains(FormalStringEncoding.prefix) }
         return (header + (encodesStrings ? [FormalStringEncoding.declaration] : []) + declarations + [Self.terminator])
             .joined(separator: "\n") + "\n"
@@ -50,10 +90,11 @@ package struct TLAModuleSource: Sendable, Hashable {
         guard declaresConfiguredInt64 else { return self }
         guard headerComments == [ConfiguredInt64.declaration] else { throw ConfiguredInt64.invalidCheckingView() }
         let header = moduleLine
-        let view = try ConfiguredInt64.checkingModuleView(([header] + headerComments + content).joined(separator: "\n"))
+        let view = try ConfiguredInt64.checkingModuleView(([header] + headerComments + body).joined(separator: "\n"))
         guard view.hasPrefix(header + "\n") else { throw ConfiguredInt64.invalidCheckingView() }
         var result = self
         result.headerComments = []
+        result.declarations = nil
         result.content = [String(view.dropFirst(header.count + 1))]
         return result
     }
@@ -71,11 +112,35 @@ package struct TLAModuleSource: Sendable, Hashable {
         ].map(\.description).joined()
     }
 
-    private var extendsLine: String {
-        var tokens = [TokenSyntax(.keyword, text: "EXTENDS")]
-        for (index, name) in imports.enumerated() {
+    static func localInstance(_ alias: String, of module: String) -> String {
+        guard let instance = try? InstanceDeclSyntax(alias, module: IdentifierSyntax(validating: module),
+            substitutions: []) else {
+            // The public checking-view reader also handles externally supplied prefixes.
+            return "LOCAL \(alias) == INSTANCE \(module)"
+        }
+        return DeclListSyntax([.local(.instance(instance))]).description
+    }
+
+    enum NameList: String {
+        case imports = "EXTENDS"
+        case constants = "CONSTANTS"
+        case variables = "VARIABLES"
+    }
+
+    static func names(_ kind: NameList, _ names: [String]) -> String {
+        if let identifiers = try? names.map(IdentifierSyntax.init(validating:)) {
+            let declaration: DeclSyntax? = switch kind {
+            case .imports: try? .extends(ExtendsDeclSyntax(names: identifiers))
+            case .constants: try? .constants(ConstantsDeclSyntax(identifiers))
+            case .variables: try? .variables(VariablesDeclSyntax(identifiers))
+            }
+            if let declaration { return DeclListSyntax([declaration]).description }
+        }
+        // 0.0.1 rejects some existing allocated identifiers, including WF_ prefixes.
+        var tokens = [TokenSyntax(.keyword, text: kind.rawValue)]
+        for (index, name) in names.enumerated() {
             if index > 0 { tokens.append(TokenSyntax(.punctuation, text: ",")) }
-            tokens.append(TokenSyntax(.identifier, text: name, leadingTrivia: Self.space))
+            tokens.append(TokenSyntax(.identifier, text: name, leadingTrivia: space))
         }
         return tokens.map(\.description).joined()
     }

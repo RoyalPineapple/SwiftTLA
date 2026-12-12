@@ -1515,8 +1515,8 @@ struct CompiledTLARenderer {
         """
     }
 
-    func stringOrderDefinition() -> String? {
-        guard finiteCandidateCache.usesStringOrder else { return nil }
+    func stringOrderDefinitions() -> [String] {
+        guard finiteCandidateCache.usesStringOrder else { return [] }
         let compare = stringOrderName
         let math = compare + "Nat"
         let a = compare + "A", b = compare + "B"
@@ -1530,8 +1530,7 @@ struct CompiledTLARenderer {
         let prefix = FormalStringEncoding.prefix
         let width = prefix.utf8.count
         // The pinned Sequences overrides give character indices for the ASCII encoding.
-        return """
-        LOCAL \(math) == INSTANCE Naturals
+        return [TLAModuleSource.localInstance(math, of: "Naturals"), """
         LOCAL \(compare)(\(a), \(b)) ==
             LET \(ascii) == \(TLAValue.string(printable))
                 \(hex) == "0123456789ABCDEF"
@@ -1560,7 +1559,7 @@ struct CompiledTLARenderer {
                ELSE LET \(first) == CHOOSE \(index) \\in \(diff) :
                             \\A \(other) \\in \(diff) : \(math)!<=(\(index), \(other))
                     IN \(math)!<(\(left)[\(first)], \(right)[\(first)])
-        """
+        """]
     }
 
     private func canonicalLeastPredicate(_ type: CompiledValueType, _ member: String, _ other: String,
