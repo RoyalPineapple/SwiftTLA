@@ -567,19 +567,23 @@ public struct RenderedSpecification: Sendable {
             symmetry: configuration.symmetry, derivedSymmetry: configuration.derivedSymmetry,
             viewOperators: configuration.viewOperators, view: configuration.view,
             postconditionOperators: configuration.postconditionOperators, postcondition: configuration.postcondition)
-        func configured(_ module: FramedModuleBundle) throws -> FramedModuleBundle {
+        func configured(_ module: FramedModuleBundle, using moduleConfiguration: TLCConfiguration) throws -> FramedModuleBundle {
             let definitions = module.bundle.usesConfiguredInt64 ? configuredDefinitions : mathematicalDefinitions
             guard !definitions.isEmpty else { return module }
-            return module.appending(definitions, cfg: try configuration.render(usesSymmetryReduction: false))
+            return module.appending(definitions, cfg: try moduleConfiguration.render(usesSymmetryReduction: false))
         }
+        let plusCalConfiguration = try Self.selectingPlusCalChecks(
+            Set(configuration.invariants + configuration.reachabilityProperties + configuration.properties + configuration.refinements),
+            checkDeadlock: configuration.checkDeadlock, configuration: configuration,
+            profileOperators: fairnessProfileOperators)
         func configuredResult(_ result: Result<FramedModuleBundle, CompilationDiagnostic>) throws
             -> Result<FramedModuleBundle, CompilationDiagnostic> {
             switch result {
-            case .success(let module): return .success(try configured(module))
+            case .success(let module): return .success(try configured(module, using: plusCalConfiguration))
             case .failure(let diagnostic): return .failure(diagnostic)
             }
         }
-        root = try configured(tlaModule)
+        root = try configured(tlaModule, using: configuration)
         self.configuration = configuration
         self.constantValues = constantValues
         self.parameterNames = parameterNames
@@ -1061,8 +1065,8 @@ public struct RenderedSpecification: Sendable {
         }
         let selectedPlusCal: Result<FramedModuleBundle, CompilationDiagnostic>?
         if let fairnessProfile {
-            let profileConfiguration = try selected.selecting(names, checkDeadlock: checks.checkDeadlock,
-                specificationName: "Spec")
+            let profileConfiguration = try Self.selectingPlusCalChecks(names, checkDeadlock: checks.checkDeadlock,
+                configuration: selected, profileOperators: fairnessProfileOperators)
             if let profile = renderedPlusCalProfiles[fairnessProfile] {
                 selectedPlusCal = try selectedBundle(profile, using: profileConfiguration)
             } else if renderedPlusCalModule != nil {
@@ -1124,6 +1128,20 @@ public struct RenderedSpecification: Sendable {
             )
         }
         return try renderedPlusCalModule.get().bundle
+    }
+
+    /// Selects checks on the already selected PlusCal behavior for an unreduced comparison.
+    package func plusCalBundle(checking checks: Set<String>, checkDeadlock: Bool) throws -> TLAModuleBundle {
+        let selected = try Self.selectingPlusCalChecks(checks, checkDeadlock: checkDeadlock,
+            configuration: configuration, profileOperators: fairnessProfileOperators)
+        return try plusCalBundle().replacingConfiguration(selected.render(usesSymmetryReduction: false))
+    }
+
+    private static func selectingPlusCalChecks(
+        _ checks: Set<String>, checkDeadlock: Bool,
+        configuration: TLCConfiguration, profileOperators: [String: String]) throws -> TLCConfiguration {
+        let name = profileOperators.values.contains(configuration.specificationName) ? "Spec" : nil
+        return try configuration.selecting(checks, checkDeadlock: checkDeadlock, specificationName: name)
     }
 }
 
@@ -2524,7 +2542,7 @@ extension CompiledProgram {
             prelude: prelude, define: define,
             postTranslation: declarations.instances + views + postconditions + (typeInvariant.map { [$0.definition] } ?? []),
             parameterNames: layout.parameters.map { binderNames[$0.binder]! },
-            requiredModules: requiredStandardModules.union(typeInvariant?.modules ?? []))
+            requiredModules: requiredStandardModules.union(typeInvariant?.modules ?? []), fairnessProfile: fairnessProfile)
         return try AlgorithmPlusCalRenderer(module: module, formalRenderer: renderer).render()
     }
 

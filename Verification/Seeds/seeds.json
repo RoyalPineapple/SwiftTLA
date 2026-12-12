@@ -690,5 +690,15 @@
     "expect_layer": "tests",
     "expect_test": "KVsnapCorpusRenderingTests/retranslatedModuleRetainsImportedClosure",
     "why": "Keeping the imported files but dropping their dependency edges prevents the official translation from reaching ClientCentric. The real KVsnap bundle must validate with its named instance and transitive imports."
+  },
+  {
+    "id": "pluscal-embedded-spec-retains-default-fairness",
+    "construct": "fairness profile in a PlusCal file and its bundled translation",
+    "file": "Sources/SwiftTLA/PlusCalTranslationSection.swift",
+    "find": "            body[baseline] = \"Spec\" + String(body[profile].dropFirst(specification.profile.count))",
+    "replace": "            // Leave the baseline fairness definition in place.",
+    "expect_layer": "tests",
+    "expect_test": "ProcessFairnessExemptionTests/scenarioFairnessSelection",
+    "why": "The authored PlusCal label still carries its exclusion and the configuration still selects Spec, but the bundled Spec applies default fairness before retranslation. The test checks the default and profiled obligations independently from the label spelling."
   }
 ]

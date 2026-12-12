@@ -42,6 +42,8 @@ struct BehaviorSelectionTests {
         #expect(rendered.tlaBundle.tla == fair.native.rendered.tlaBundle.tla)
         let pass = try rendered.tlaBundle(checking: ["AllVisited"], checkDeadlock: false)
         #expect(pass.cfg.hasPrefix("INIT Init\nNEXT Next\n"))
+        let plusCalPass = try rendered.plusCalBundle(checking: ["AllVisited"], checkDeadlock: false)
+        #expect(plusCalPass.cfg == pass.cfg)
         let defaultGraph = try ReachabilityGraph(initialMachines: initialAndNext.initialMachines(), maximumStates: 2)
         #expect(throws: EvidenceFormatError.self) { try NativeModelRun(defaultGraph, rendered: rendered) }
     }
