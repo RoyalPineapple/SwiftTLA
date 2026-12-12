@@ -66,7 +66,7 @@ enum TraceReplaySampledConstraints {
         #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
             Do(Action.advance, when: state.x < 4) { Assign(state.x, to: state.x + 1) }
             Do(Action.jump, when: state.x == 0) { Assign(state.x, to: 2) }
-            StateConstraint(config.includeBoundary || state.x < 3)
+            Constraint(config.includeBoundary || state.x < 3)
             ActionConstraint(on: state.x) { before, after in after == before + 1 }
             Invariant("BelowThree") { state.x < 3 }
         }
