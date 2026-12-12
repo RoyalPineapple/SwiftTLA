@@ -173,9 +173,9 @@ build, and nothing keeps that value in agreement with the parser.
 
 The in-repository validation pipeline is the release gate, by owner decision;
 it replaces the external `SwiftTLA-ValidationEvidence` admission repository.
-The cadence is: tests and five fast cases on each pull request, the full
-matrix and the whole of `ci.yml` nightly on `main`, and the full matrix on
-demand for a release. See [Production readiness](ProductionReadiness.md).
+The cadence is: the product and corpus Swift tests on each pull request and
+push to `main`, without TLC, and the full TLC matrix on demand for an explicit
+SHA, for a release. See [Production readiness](ProductionReadiness.md).
 
 Five layers, each catching what the others miss:
 
@@ -190,8 +190,8 @@ Five layers, each catching what the others miss:
    evaluator is a compile-time helper, not this reference semantics.
 3. **Corpus comparison.** Exists: the
    [independent validation pipeline](FiniteGraphComparison.md) over the
-   registered cases, as a five-case smoke check on pull requests and the full
-   matrix nightly.
+   registered cases, dispatched for an explicit SHA. Pull requests run the
+   corpus Swift tests instead, without TLC.
 4. **In-compiler validation, behind a build flag and reporting coverage.**
    Not in the repository. The compiler used to re-derive the text it had just
    emitted and compare the two spellings, always on, and rejected a valid model

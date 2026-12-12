@@ -231,9 +231,15 @@ Names that change (none required): `swift-test-suites (upstream-examples)`, `(up
 `(scenarios)` → `corpus-tests (parity)` and `corpus-tests (0/12)` … `(11/12)`; new
 `swift-build` and `swift-release-build`. The `upstream_examples` dispatch input is removed.
 
-`Documentation/ProductionReadiness.md` still describes a pull-request smoke and a nightly
-run of `validation-pipeline.yml` that #424 removed; the pipeline is unchanged here, so the
-document is left for whoever restores or retires those triggers.
+`Documentation/ProductionReadiness.md` and `Documentation/Design.md` described a
+pull-request smoke and a nightly run of `validation-pipeline.yml` that #424 removed. They
+now describe the real triggers: `ci.yml` on pull requests and pushes to `main` (with the
+corpus Swift tests), and the pipeline only on dispatch for an explicit SHA.
+
+The release test build needs `-Xswiftc -enable-testing`: `swift test -c release` turns on
+testable imports by itself, `swift build --build-tests` has no switch for it, and the
+parity tests use `@testable import UpstreamParity`. The flag is in `SWIFTTLA_BUILD_FLAGS`,
+so the engine-machine check still reuses the same build.
 
 ## 6. Target numbers for the corpus (design, not implemented)
 

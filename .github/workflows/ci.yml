@@ -267,6 +267,8 @@ jobs:
     # The one release build of this run: the package with the upstream ports and every test target. The
     # same build checks the committed engine machines, exports the PlusCal corpus, and serves every
     # corpus test shard. `-assert-config Debug` keeps assert and precondition checks in release.
+    # `-enable-testing` lets the test targets' `@testable import`s see internal declarations, as
+    # `swift test -c release` does by itself; `swift build --build-tests` has no switch for it.
     name: swift-release-build
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
@@ -276,7 +278,7 @@ jobs:
       # Package.swift builds the upstream ports and their tests only when this is set.
       SWIFTTLA_UPSTREAM_EXAMPLES: '1'
       # The flags of this build; the engine-machine check builds swifttla-generate with the same flags.
-      SWIFTTLA_BUILD_FLAGS: -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -Xswiftc -gline-tables-only
+      SWIFTTLA_BUILD_FLAGS: -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -Xswiftc -gline-tables-only -Xswiftc -enable-testing
     steps:
       - uses: actions/checkout@v5
         with:
@@ -390,7 +392,7 @@ jobs:
             # Keep test starts visible while a long test is still running, and log memory each minute.
             launch=(bash scripts/run-with-swift-resource-monitor.sh stdbuf -oL -eL "${launch[@]}")
           fi
-          "${launch[@]}" --skip-build --configuration release -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -Xswiftc -gline-tables-only \
+          "${launch[@]}" --skip-build --configuration release -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -Xswiftc -gline-tables-only -Xswiftc -enable-testing \
             --no-parallel "${selection[@]}" 2>&1 | tee ".build/test-diagnostics/swift-test-$name.log"
           # A filter or shard that selects nothing must not pass.
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' ".build/test-diagnostics/swift-test-$name.log"
