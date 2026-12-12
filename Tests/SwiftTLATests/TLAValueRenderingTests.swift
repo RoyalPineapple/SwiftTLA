@@ -12,7 +12,7 @@ struct TLAValueRenderingTests {
         let syntax = try #require(value.expressionSyntax)
         #expect(syntax.expressionKind == .tuple)
         #expect(syntax.operands.map(\.expressionKind) == [.prefix(.negative), .setEnumeration, .recordLiteral])
-        #expect(syntax.operands[1].operands.map(\.description) == ["10", "2", "TRUE"])
+        #expect(syntax.operands[1].operands.map(\.trimmedDescription) == ["10", "2", "TRUE"])
         let expected = "<<-1, {10, 2, TRUE}, [a |-> Symbol, z |-> 3]>>"
         #expect(syntax.description == expected)
         #expect(value.description == expected)
@@ -25,7 +25,7 @@ struct TLAValueRenderingTests {
     func setOrderAcrossTokens() throws {
         let value = TLAValue.set([.tuple([.int(1)]), .tuple([.int(10)]), .tuple([.int(2), .int(3)])])
         let syntax = try #require(value.expressionSyntax)
-        #expect(syntax.operands.map(\.description) == ["<<10>>", "<<1>>", "<<2, 3>>"])
+        #expect(syntax.operands.map(\.trimmedDescription) == ["<<10>>", "<<1>>", "<<2, 3>>"])
         #expect(syntax.description == "{<<10>>, <<1>>, <<2, 3>>}")
         #expect(value.description == "{<<10>>, <<1>>, <<2, 3>>}")
     }
