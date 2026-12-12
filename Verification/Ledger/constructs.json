@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "Construct ledger: one entry per construct row. state records whether the row is closed; tests name the Swift tests that guard the row. Checked by scripts/check-construct-ledger.py.",
+  "description": "Construct ledger: one entry per construct row, including retired obligations. Tests name the Swift tests that guard the active rows. Checked by scripts/check-construct-ledger.py.",
   "constructs": [
     {
       "id": "I1",
@@ -48,20 +48,20 @@
     {
       "id": "I3",
       "title": "Repair finite scalar action-call encoding and domain order in the existing output check.",
-      "state": "closed",
+      "state": "retired",
       "tests": [],
       "layers": [],
       "open": "The row names no remaining obligation.",
-      "note": "The former independent scalar action-call reader was deleted in f183fef. Domain and dispatch tests can exercise supported actions, but they do not detect a corrupt emitted call argument or expansion order at that removed check."
+      "note": "The independent finite scalar action-call reader was removed in f183fef. Current dispatch tests do not exercise that reader or its expansion ordering."
     },
     {
       "id": "I4",
       "title": "Check the emitted fairness-free `Spec` body against its compiled state frame and Init/Next connection.",
-      "state": "closed",
+      "state": "retired",
       "tests": [],
       "layers": [],
       "open": "Fairness terms and profile bodies retain separate open obligations.",
-      "note": "No named control isolates rejection of a bad fairness-free Spec body by the former output checker. I5q links a current base/profile renderer discriminator rather than a checker mutation result."
+      "note": "The independent configured output check for corrupt fairness-free Spec bodies was removed in f183fef. I5q links a current renderer test for the Init, Next and frame behavior."
     },
     {
       "id": "I5",
@@ -449,11 +449,11 @@
     {
       "id": "I5u",
       "title": "Check complete unprojected fairness clauses for Next, unbound actions and unbound action groups.",
-      "state": "closed",
+      "state": "retired",
       "tests": [],
       "layers": [],
       "open": "Generic fairness meaning, source/metadata correspondence and checker soundness remain open.",
-      "note": "Renderer and fairness-outcome tests cover strengths and groups. No located current control mutates the complete physical action list, strength or frame and asserts that the former independent output checker rejects it."
+      "note": "The independent configured output check was removed in f183fef. Current renderer and fairness-outcome tests cover selected clauses, while the historical row concerned rejection of mutations to the complete action list, strength and frame."
     },
     {
       "id": "I5v",
@@ -791,10 +791,18 @@
       "id": "I5ao",
       "title": "Reduce repeated native dispatcher stack storage for ordinary expression traversal.",
       "state": "closed",
-      "tests": [],
-      "layers": [],
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/NativeCodeGenerationTests.swift",
+          "suite": "NativeCodeGenerationTests",
+          "test": "nestedValueEmissionFitsASecondaryThreadStack"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
       "open": "General resource bounds, emitted-code equivalence and whole-language preservation still require proof.",
-      "note": "The bounded nested-source test exercises parsing and verification only. No located current test bounds the native emitter dispatcher stack on the former snapshot crash path."
+      "note": "The test exercises the general native expression dispatcher with forty nested integer conditionals on a 512 KiB thread and checks all emitted branches against an independent expectation. The fixture starts with a typed tree and covers this bounded emission route."
     },
     {
       "id": "I5ap",
@@ -893,11 +901,11 @@
     {
       "id": "M0d",
       "title": "Check the existing zero-variable initial function with the complete output contract.",
-      "state": "closed",
+      "state": "retired",
       "tests": [],
       "layers": [],
       "open": "Output-check result only; complete initialization proof remains open.",
-      "note": "The historical row concerns the former complete initial-output reader, including rejection of a corrupted zero-variable initial function. Current assumption-only tests check state-free export rather than that retired check."
+      "note": "The complete initial-output reader and its corrupted zero-variable initial function control were removed in f183fef. Current assumption-only tests check state-free export."
     },
     {
       "id": "M0.1",
@@ -918,11 +926,11 @@
     {
       "id": "M0.3",
       "title": "State the exact existing pilot domain.",
-      "state": "closed",
+      "state": "retired",
       "tests": [],
       "layers": [],
       "open": "The row names no remaining obligation.",
-      "note": "Historical specification milestone. An executable test can exercise part of the pilot but cannot establish its historical formal domain statement."
+      "note": "The exact pilot-domain statement was part of LanguageProofPlan.md, removed in f183fef. The historical pilot is distinct from the current accepted-constructor inventory."
     },
     {
       "id": "M0.4",
@@ -935,11 +943,11 @@
     {
       "id": "M0.5",
       "title": "Define the complete-program theorem statement before its component proofs.",
-      "state": "closed",
+      "state": "retired",
       "tests": [],
       "layers": [],
       "open": "The row names no remaining obligation.",
-      "note": "Historical theorem statement milestone. The theorem work is outside the current Swift tests after f183fef removed the proof corpus."
+      "note": "The complete-program theorem statement belonged to the proof corpus removed in f183fef."
     },
     {
       "id": "M1.1",
@@ -977,11 +985,11 @@
     {
       "id": "M1.2b",
       "title": "Check the concrete ready-read evaluator instance and its complete initialization parent.",
-      "state": "closed",
+      "state": "retired",
       "tests": [],
       "layers": [],
       "open": "Other constructors and selected checks keep their own agreement premises; full M1.2 remains open.",
-      "note": "Historical TLAPS result only. The pre-f183fef plan records 368 obligations at hosted revision 3c3cd1ab, with separate source and binding correspondence. The proof module is absent from the current tree."
+      "note": "The TLAPS evaluator instance and its consuming initialization module were removed in f183fef. The historical plan records 368 obligations at hosted revision 3c3cd1ab with separate source and binding correspondence."
     },
     {
       "id": "M1.3",
@@ -1349,20 +1357,20 @@
     {
       "id": "L1a",
       "title": "Connect the registered Algorithm's unannotated shared literal declaration to its compiled child and root.",
-      "state": "closed",
+      "state": "retired",
       "tests": [],
       "layers": [],
       "open": "Other placements, overrides, binding and full L1 remain open.",
-      "note": "Historical source-use result for scope.sharedVar(initial:) in a registered Algorithm. The current authoring surface declares shared state on State, and the historical spelling has no production parser or builder entry. Current State.initial tests guard a separate route."
+      "note": "This source-use result concerned a registered Algorithm using scope.sharedVar(initial:). The parser now rejects that spelling and shared model state is declared on State."
     },
     {
       "id": "L2",
       "title": "State the independent literal outcome and its empty read/failure effects in the existing expression rules.",
-      "state": "closed",
+      "state": "retired",
       "tests": [],
       "layers": [],
       "open": "Does not prove parsing, source binding or a complete observation contract.",
-      "note": "The former expression-rule definition was part of the removed proof corpus. Existing literal tests exercise values without checking that independent semantic definition or its empty read and failure effects."
+      "note": "The independent literal outcome with empty read and failure effects belonged to the expression rules removed in f183fef."
     },
     {
       "id": "L3",
@@ -1500,20 +1508,20 @@
     {
       "id": "L4a",
       "title": "Retain token text and operator classification in the complete Int initial-output check.",
-      "state": "closed",
+      "state": "retired",
       "tests": [],
       "layers": [],
       "open": "Does not complete L4 or establish general parser-recovery soundness.",
-      "note": "The signed literal test checks clean emitted syntax and exact bindings. It no longer exercises same-token prefix versus binary classification rejection in the removed output reader."
+      "note": "The independent Int initial-output reader was removed in f183fef. The historical check distinguished prefix and binary operators with the same token text. Current signed literal tests check emitted syntax and bindings."
     },
     {
       "id": "L4b",
       "title": "Check parsed statements for recognized scalar Int action captures and writes.",
-      "state": "closed",
+      "state": "retired",
       "tests": [],
       "layers": [],
       "open": "This is implementation closure only; unsupported value routes and general parser soundness remain open.",
-      "note": "Signed division and action-write tests check execution. The original same-token malformed negative action operand mutation was a control for the removed independent reader."
+      "note": "The independent scalar action reader was removed in f183fef. The historical check rejected a malformed operand with unchanged token text. Current signed division and action-write tests check execution."
     },
     {
       "id": "L4c",
@@ -1560,11 +1568,11 @@
     {
       "id": "L5a",
       "title": "Check the concrete literal evaluator instance and its complete initialization parent.",
-      "state": "closed",
+      "state": "retired",
       "tests": [],
       "layers": [],
       "open": "The retained source, runner and tool receipts bind that result to the published revision; full L5 and actual source/backend correspondence remain open.",
-      "note": "Historical TLAPS result only. The pre-f183fef plan records 277 obligations at pinned Linux revision b33d8979. The consuming proof module is absent from the current tree."
+      "note": "The literal evaluator and consuming TLAPS module were removed in f183fef. The historical plan records 277 obligations at pinned Linux revision b33d8979."
     },
     {
       "id": "L6",

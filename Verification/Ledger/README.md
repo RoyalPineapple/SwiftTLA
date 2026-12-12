@@ -1,8 +1,7 @@
 # Construct ledger
 
-The construct ledger ties each construct row to the Swift tests that guard
-it. It is the first of the backstop layers: a row's status comes from CI, not
-from a hand-ticked box.
+The construct ledger ties active construct rows to the Swift tests that guard
+them. The result check uses CI test results to validate the named tests.
 
 ## Files
 
@@ -17,10 +16,11 @@ from a hand-ticked box.
 |---|---|
 | `id` | the row ID, for example `I5ak` |
 | `title` | the row's title line |
-| `state` | `open` or `closed` |
+| `state` | `open`, `closed` or `retired` |
 | `tests` | list of `{file, suite, test}`: a `Tests/**/*.swift` file, the suite type name (or `@Suite` display name), the test function name (or `@Test` display name) |
 | `layers` | which backstop layers cover the row: `ledger-tests`, `differential`, `corpus`, `in-compiler-validation`. Claim a layer only with evidence: `ledger-tests` exactly when `tests` is non-empty |
 | `open` | one line: what the row itself says is still open |
+| `note` | optional scope and evidence details. Required for a retired row, where it explains which implementation or proof was removed |
 
 ## The rule
 
@@ -35,6 +35,10 @@ A row is closed only while its named tests exist and pass.
 - A closed row that names no test is listed under "Closed rows with no
   guarding test" in `STATUS.md`. That list is the work queue. `--strict`
   turns it into an error once the list is empty.
+- Keep the ID of a retired row in the ledger. A retired row records a historical
+  obligation tied to a removed implementation or proof artifact. Leave its
+  tests and layers empty. Current coverage of related behavior belongs to the
+  active row that describes that behavior.
 
 ## Adding or changing a row
 

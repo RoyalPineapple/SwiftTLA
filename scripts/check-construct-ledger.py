@@ -41,7 +41,7 @@ LAYERS = (
     "corpus",
     "in-compiler-validation",
 )
-STATES = ("open", "closed")
+STATES = ("open", "closed", "retired")
 DEFAULT_LEDGER = "Verification/Ledger/constructs.json"
 DEFAULT_STATUS = "Verification/Ledger/STATUS.md"
 GENERATOR_COMMAND = "python3 scripts/check-construct-ledger.py --write-status"
@@ -475,6 +475,12 @@ def validate_schema(ledger: object, errors: list[str]) -> list[dict]:
         # Names match mechanisms: a layer is claimed only with its evidence.
         if ("ledger-tests" in layers) != bool(tests):
             errors.append(f"{where}: 'ledger-tests' layer must be present exactly when tests are listed")
+        if row.get("state") == "retired":
+            reason = row.get("note")
+            if not isinstance(reason, str) or not reason.strip():
+                errors.append(f"{where}: retired rows require a retirement reason in 'note'")
+            if tests or layers:
+                errors.append(f"{where}: retired rows cannot claim current evidence")
     return [r for r in constructs if isinstance(r, dict)]
 
 
@@ -501,6 +507,9 @@ def check(root: str, ledger_path: str, result_paths: list[str]):
     reports: list[RowReport] = []
     for r in rows:
         rep = RowReport(r)
+        reports.append(rep)
+        if r.get("state") == "retired":
+            continue
         if results is not None:
             rep.passed = 0
         for t in r.get("tests", []):
@@ -539,7 +548,6 @@ def check(root: str, ledger_path: str, result_paths: list[str]):
                     errors.append(f"{r['id']}: {label} {shown}")
         if r.get("state") == "closed" and not r.get("tests"):
             warnings.append(f"{r['id']}: closed but names no guarding test")
-        reports.append(rep)
     return errors, warnings, reports, results
 
 
@@ -556,6 +564,7 @@ def render_status(reports: list[RowReport], results: Results | None, errors: lis
     total = len(reports)
     mapped = sum(1 for r in reports if r.row.get("tests"))
     closed = [r for r in reports if r.row.get("state") == "closed"]
+    retired = [r for r in reports if r.row.get("state") == "retired"]
     closed_without = [r for r in closed if not r.row.get("tests")]
     lines = [
         "# Construct ledger status",
@@ -581,7 +590,7 @@ def render_status(reports: list[RowReport], results: Results | None, errors: lis
     lines += [
         "## Summary",
         "",
-        f"- Rows: {total} ({len(closed)} closed, {total - len(closed)} open)",
+        f"- Rows: {total} ({len(closed)} closed, {total - len(closed) - len(retired)} open, {len(retired)} retired)",
         f"- Rows naming at least one test: {mapped}",
         f"- Closed rows naming no guarding test: {len(closed_without)}",
         f"- Problems found by this run: {len(errors)}",
@@ -597,6 +606,10 @@ def render_status(reports: list[RowReport], results: Results | None, errors: lis
             lines.append(f"- `{r.row['id']}` {cell(r.row.get('title', ''))}")
     else:
         lines.append("- none")
+    if retired:
+        lines += ["", "## Retired rows", "", "These IDs are retained for historical reference.", ""]
+        for r in retired:
+            lines.append(f"- `{r.row['id']}` {cell(str(r.row.get('note', '')))}")
     lines += [
         "",
         "## All rows",
