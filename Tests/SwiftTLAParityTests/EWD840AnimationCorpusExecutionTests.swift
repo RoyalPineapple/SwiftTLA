@@ -59,6 +59,14 @@ struct EWD840AnimationCorpusExecutionTests {
         #expect(!rendered.checksDeadlock)
     }
 
+    @Test("a simulation cannot be silently replaced by exhaustive graph search")
+    func graphRunnerRejectsSimulation() throws {
+        let scenario = EWD840AnimationChecks.ewd840_anim
+        #expect(throws: NativeValidationRunnerError.unavailable("simulation requires sampled validation")) {
+            _ = try NativeScenarioRun(scenario, maximumStates: 1)
+        }
+    }
+
     @Test("the published nine-node simulation finds its selected safety witness")
     func sampledExpectedFailure() throws {
         let scenario = EWD840AnimationChecks.ewd840_anim
