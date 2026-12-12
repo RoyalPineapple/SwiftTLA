@@ -459,8 +459,8 @@ package enum NativeValidationRunner {
         typealias Machine = Scenario.Machine
         let initial = try scenario.initialMachines()
         guard let first = initial.first else { throw ExplorationError.noInitialStates }
-        func projected(_ machine: Machine) throws -> [String: TLAValue] {
-            let projection = try first.formalProjection(of: machine.snapshot)
+        func projected(_ snapshot: Machine.Snapshot) throws -> [String: TLAValue] {
+            let projection = try first.formalProjection(of: snapshot)
             return Dictionary(uniqueKeysWithValues: projection.entries.map {
                 ($0.token.description, $0.value)
             })
@@ -478,7 +478,7 @@ package enum NativeValidationRunner {
             let failures = try machine.violatedInvariants(checking: checks, atLevel: initialContext.level)
             if !failures.isEmpty {
                 guard witnesses.count == 1, witness.steps.count == 1,
-                      matchesReportedFailure(failures), try projected(machine) == witness.steps[0].state else {
+                      matchesReportedFailure(failures), try projected(machine.snapshot) == witness.steps[0].state else {
                     throw NativeValidationRunnerError.invalidCoverage("sampled initial invariant witness")
                 }
                 return
@@ -489,41 +489,18 @@ package enum NativeValidationRunner {
         func inspectAction(
             _ action: Machine.Action, from machine: Machine,
             checking context: inout CheckingContext<Machine.CheckingRegisters>
-        ) throws -> (hasRawSuccessor: Bool, eligible: [Machine], failure: (Machine, [Scenario.Property])?) {
+        ) throws -> (hasRawSuccessor: Bool, eligible: [Machine], failure: (Machine.Snapshot, [Scenario.Property])?) {
             let (nextLevel, overflow) = context.level.addingReportingOverflow(1)
             guard !overflow else { throw ExplorationError.levelOverflow }
-            var eligible: [Machine] = []
-            var failure: (Machine, [Scenario.Property])?
-            func inspect(_ successor: Machine, permitted: Bool) throws -> Bool {
-                guard successor.hasSameConfiguration(as: first) else { throw ExplorationError.configurationMismatch }
-                let failures = try successor.violatedInvariants(checking: checks, atLevel: nextLevel)
-                if !failures.isEmpty {
-                    failure = (successor, failures)
-                    return false
-                }
-                if permitted, try successor.satisfiesStateConstraint() { eligible.append(successor) }
-                return true
-            }
-            let hasRawSuccessor: Bool
-            if Machine.hasActionConstraint {
-                let candidates = try machine.successors(for: action, checking: &context)
-                hasRawSuccessor = !candidates.isEmpty
-                for successor in candidates {
-                    let permitted = try machine.satisfiesActionConstraint(to: successor, checking: &context)
-                    if try !inspect(successor, permitted: permitted) { break }
-                }
-            } else {
-                hasRawSuccessor = try machine.visitSuccessors(for: action, checking: &context) { successor in
-                    try inspect(successor, permitted: true)
-                }
-            }
-            return (hasRawSuccessor, eligible, failure)
+            var exclusions: NativeConstraintExclusions?
+            return try MachineSimulator.inspectAction(action, from: machine, configurationSource: first,
+                checking: checks, successorLevel: nextLevel, context: &context, exclusions: &exclusions)
         }
 
         func replay(_ sampled: SampledWitness) throws {
             var context = CheckingContext(registers: try first.initialCheckingRegisters())
             try context.advanceLevel()
-            let starting = try admitted.filter { try projected($0) == sampled.steps[0].state }
+            let starting = try admitted.filter { try projected($0.snapshot) == sampled.steps[0].state }
             guard starting.count == 1, let start = starting.first else {
                 throw NativeValidationRunnerError.invalidCoverage("sampled initial state")
             }
@@ -548,7 +525,7 @@ package enum NativeValidationRunner {
                     }
                     return
                 }
-                let matches = try observed.eligible.filter { try projected($0) == step.state }
+                let matches = try observed.eligible.filter { try projected($0.snapshot) == step.state }
                 let distinct = Dictionary(grouping: matches, by: \.snapshot)
                 guard observed.failure == nil, distinct.count == 1, let next = distinct.values.first?.first else {
                     throw NativeValidationRunnerError.invalidCoverage("sampled transition")

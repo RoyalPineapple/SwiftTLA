@@ -151,6 +151,49 @@ public enum MachineSimulator {
         return result
     }
 
+    /// Inspect one action in yield order. Raw failures take precedence over constraint admission.
+    package static func inspectAction<Machine: StateMachine>(
+        _ action: Machine.Action, from machine: Machine, configurationSource: Machine,
+        checking properties: Set<Machine.Property>, successorLevel: Int,
+        context: inout CheckingContext<Machine.CheckingRegisters>, exclusions: inout NativeConstraintExclusions?
+    ) throws -> (hasRawSuccessor: Bool, eligible: [Machine], failure: (Machine.Snapshot, [Machine.Property])?) {
+        var eligible: [Machine] = []
+        var failure: (Machine.Snapshot, [Machine.Property])?
+        func inspect(_ successor: Machine, permitted: Bool) throws -> Bool {
+            guard successor.hasSameConfiguration(as: configurationSource) else {
+                throw ExplorationError.configurationMismatch
+            }
+            let failures = try successor.violatedInvariants(checking: properties, atLevel: successorLevel)
+            if !failures.isEmpty {
+                failure = (successor.snapshot, failures)
+                return false
+            }
+            if permitted {
+                if try successor.satisfiesStateConstraint() {
+                    eligible.append(successor)
+                } else {
+                    exclusions?.successorStateCandidates += 1
+                }
+            }
+            return true
+        }
+        let hasRawSuccessor: Bool
+        if Machine.hasActionConstraint {
+            let candidates = try machine.successors(for: action, checking: &context)
+            hasRawSuccessor = !candidates.isEmpty
+            for successor in candidates {
+                let permitted = try machine.satisfiesActionConstraint(to: successor, checking: &context)
+                if !permitted { exclusions?.actionCandidates += 1 }
+                if try !inspect(successor, permitted: permitted) { break }
+            }
+        } else {
+            hasRawSuccessor = try machine.visitSuccessors(for: action, checking: &context) { successor in
+                try inspect(successor, permitted: true)
+            }
+        }
+        return (hasRawSuccessor, eligible, failure)
+    }
+
     private static func runTrace<Machine: StateMachine, Generator: RandomNumberGenerator>(
         initialMachines: [Machine], first: Machine, maximumDepth: Int, checking: ModelChecks<Machine.Property>,
         behavior: ModelBehavior,
@@ -173,48 +216,16 @@ public enum MachineSimulator {
             var selected: (action: Machine.Action, successors: [Machine])?
             var hasRawSuccessor = false
             for action in actions {
-                var eligible: [Machine] = []
-                var witness: SafetyCounterexample<Machine>?
-                func inspect(_ successor: Machine, permitted: Bool) throws -> Bool {
-                    guard successor.hasSameConfiguration(as: first) else {
-                        throw ExplorationError.configurationMismatch
-                    }
-                    let failures = try successor.violatedInvariants(checking: checking.properties, atLevel: nextLevel)
-                        .map(SafetyViolation.invariant)
-                    if !failures.isEmpty {
-                        witness = .init(violations: failures,
-                            trace: trace + [(action, successor.snapshot)], checking: checking, configurationSource: first)
-                        return false
-                    }
-                    if permitted {
-                        if try successor.satisfiesStateConstraint() {
-                            eligible.append(successor)
-                        } else {
-                            exclusions?.successorStateCandidates += 1
-                        }
-                    }
-                    return true
-                }
-                if Machine.hasActionConstraint {
-                    let candidates = try machine.successors(for: action, checking: &context)
-                    hasRawSuccessor = hasRawSuccessor || !candidates.isEmpty
-                    for successor in candidates {
-                        let permitted = try machine.satisfiesActionConstraint(to: successor, checking: &context)
-                        if !permitted { exclusions?.actionCandidates += 1 }
-                        if try !inspect(successor, permitted: permitted) { break }
-                    }
-                } else {
-                    let found = try machine.visitSuccessors(for: action, checking: &context) { successor in
-                        try inspect(successor, permitted: true)
-                    }
-                    hasRawSuccessor = hasRawSuccessor || found
-                }
-                if let witness {
+                let observed = try inspectAction(action, from: machine, configurationSource: first,
+                    checking: checking.properties, successorLevel: nextLevel, context: &context, exclusions: &exclusions)
+                hasRawSuccessor = hasRawSuccessor || observed.hasRawSuccessor
+                if let (boundary, failures) = observed.failure {
                     try control.send(.successorViolation)
-                    return .counterexample(witness)
+                    return .counterexample(.init(violations: failures.map(SafetyViolation.invariant),
+                        trace: trace + [(action, boundary)], checking: checking, configurationSource: first))
                 }
-                if !eligible.isEmpty {
-                    selected = (action, eligible)
+                if !observed.eligible.isEmpty {
+                    selected = (action, observed.eligible)
                     break
                 }
             }
