@@ -2575,7 +2575,7 @@ struct CompiledTLARenderer {
         "\(replacement.definitionName) == \(try state(replacement.expression))"
     }
 
-    func moduleInstance(_ instance: CompiledModuleInstance) throws -> String {
+    func moduleInstance(_ instance: CompiledModuleInstance) throws -> TLAModuleSource.Section {
         guard let layout = layout.moduleInstances.first(where: { $0.id == instance.id }) else {
             throw missing("module instance", instance.id.ordinal)
         }

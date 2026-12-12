@@ -163,36 +163,10 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    public var description: String { _tlaForm().spelling }
+    public var description: String { _tlaForm().description }
 
     /// Literal syntax using the value's names as supplied. The caller resolves model-value symbols before rendering.
-    var expressionSyntax: TLAPlusSyntax.ExprSyntax? { _tlaForm().syntax }
-
-    private enum RenderedForm {
-        case expression(ExprSyntax)
-        case text(String)
-
-        var syntax: ExprSyntax? {
-            guard case .expression(let syntax) = self else { return nil }
-            return syntax
-        }
-
-        var spelling: String {
-            switch self {
-            case .expression(let syntax): syntax.description
-            case .text(let spelling): spelling
-            }
-        }
-
-        func containsBinderSpelling(_ name: String) -> Bool {
-            switch self {
-            case .expression(let syntax):
-                // Constructed tokens are separated by punctuation or whitespace wherever a binder name could occur.
-                return syntax.tokens().contains { $0.text.contains(name) }
-            case .text(let spelling): return spelling.contains(name)
-            }
-        }
-    }
+    var expressionSyntax: TLAPlusSyntax.ExprSyntax? { _tlaForm().expression }
 
     package var isTLCConfigurationLiteral: Bool {
         switch self {
@@ -206,10 +180,10 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    private func _tlaForm(_ depth: Int = 0) -> RenderedForm {
+    func _tlaForm(_ depth: Int = 0) -> TLAExpressionSource {
         switch self {
         case .int(let n): return Self._integerForm(n)
-        case .bool(let b): return .expression(.boolean(b))
+        case .bool(let b): return .syntax(.boolean(b))
         case .string(let value):
             var literal = "\""
             for scalar in FormalStringEncoding.encode(value).unicodeScalars {
@@ -225,37 +199,23 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
             }
             return .text(literal + "\"")
         case .set(let values):
-            return Self._setForm(values, depth: depth)
+            return .orderedSet(values.map { $0._tlaForm(depth) })
         case .tuple(let values):
             let members = values.map { $0._tlaForm(depth) }
-            let elements = members.compactMap(\.syntax)
-            if elements.count == members.count { return .expression(.tuple(elements)) }
-            return .text("<<\(members.map(\.spelling).joined(separator: ", "))>>")
+            let elements = members.compactMap(\.expression)
+            if elements.count == members.count { return .syntax(.tuple(elements)) }
+            return .text("<<\(members.map(\.description).joined(separator: ", "))>>")
         case .record(let record): return Self._recordForm(record, depth: depth)
         case .function(let mapping): return Self._functionForm(mapping, depth: depth)
         case .constant(let name):
             if isTLADeclarationName(name), let identifier = try? IdentifierSyntax(validating: name) {
-                return .expression(.reference(identifier))
+                return .syntax(.reference(identifier))
             }
             return .text(name)
         }
     }
 
-    private static func _setForm(_ values: Set<Self>, depth: Int) -> RenderedForm {
-        let members = values.map { $0._tlaForm(depth) }
-        let elements = members.compactMap(\.syntax)
-        guard elements.count == members.count else {
-            return .text("{\(members.map(\.spelling).sorted().joined(separator: ", "))}")
-        }
-        // Compare the ASCII spelling, including separators and trivia, without flattening the syntax into text.
-        let keyed = elements.map { syntax in
-            (syntax: syntax, chunks: syntax.tokens().flatMap { [$0.leadingTrivia, $0.spelling] })
-        }
-        let sorted = keyed.sorted { $0.chunks.joined().lexicographicallyPrecedes($1.chunks.joined()) }
-        return .expression(SetEnumerationExprSyntax(elements: sorted.map(\.syntax)).expression)
-    }
-
-    private static func _recordForm(_ record: TLARecord, depth: Int) -> RenderedForm {
+    private static func _recordForm(_ record: TLARecord, depth: Int) -> TLAExpressionSource {
         let literalNames = !record.fields.isEmpty && record.fields.allSatisfy { isTLARecordFieldName($0.name) }
         if !literalNames {
             let entries = record.fields.map { (Self.string($0.name), $0.value) }
@@ -268,18 +228,18 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         if literalNames, Set(fields.map(\.name)).count == fields.count {
             let typedFields = fields.compactMap { field -> (IdentifierSyntax, ExprSyntax)? in
                 guard let identifier = try? IdentifierSyntax(validating: field.name),
-                      let value = field.form.syntax else { return nil }
+                      let value = field.form.expression else { return nil }
                 return (identifier, value)
             }
             if typedFields.count == fields.count, let syntax = try? RecordExprSyntax(.literal, fields: typedFields) {
-                return .expression(syntax.expression)
+                return .syntax(syntax.expression)
             }
         }
-        let rendered = fields.map { "\($0.name) |-> \($0.form.spelling)" }
+        let rendered = fields.map { "\($0.name) |-> \($0.form.description)" }
         return .text("[\(rendered.joined(separator: ", "))]")
     }
 
-    private static func _functionForm(_ mapping: [Self: Self], depth: Int) -> RenderedForm {
+    private static func _functionForm(_ mapping: [Self: Self], depth: Int) -> TLAExpressionSource {
         let entries = mapping.sorted { $0.key < $1.key }.map {
             (key: $0.key._tlaForm(depth + 1), value: $0.value._tlaForm(depth + 1))
         }
@@ -287,9 +247,9 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         while entries.contains(where: { $0.key.containsBinderSpelling(name) || $0.value.containsBinderSpelling(name) }) { name += "_" }
         let constantValue = Set(mapping.values).count == 1
         if let syntax = _functionSyntax(entries, binder: name, constantValue: constantValue) {
-            return .expression(syntax)
+            return .syntax(syntax)
         }
-        let rendered = entries.map { (key: $0.key.spelling, value: $0.value.spelling) }
+        let rendered = entries.map { (key: $0.key.description, value: $0.value.description) }
         let domain = "{\(rendered.map(\.key).joined(separator: ", "))}"
         if rendered.isEmpty { return .text("[\(name) \\in \(domain) |-> TRUE]") }
         if constantValue { return .text("[\(name) \\in \(domain) |-> \(rendered[0].value)]") }
@@ -298,23 +258,23 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
     }
 
     private static func _functionSyntax(
-        _ entries: [(key: RenderedForm, value: RenderedForm)], binder name: String, constantValue: Bool
+        _ entries: [(key: TLAExpressionSource, value: TLAExpressionSource)], binder name: String, constantValue: Bool
     ) -> ExprSyntax? {
         guard let binder = try? IdentifierSyntax(validating: name) else { return nil }
-        let keys = entries.compactMap(\.key.syntax)
+        let keys = entries.compactMap(\.key.expression)
         guard keys.count == entries.count else { return nil }
         let body: ExprSyntax
         if entries.isEmpty {
             body = .boolean(true)
         } else if constantValue {
-            guard let value = entries[0].value.syntax else { return nil }
+            guard let value = entries[0].value.expression else { return nil }
             body = value
         } else {
             let variable = ExprSyntax.reference(binder)
             var arms: [CaseArmSyntax] = []
             for (key, entry) in zip(keys, entries) {
                 // The binary builder groups prefix operands, changing the legacy negative-key spelling.
-                guard key.expressionKind != .prefix(.negative), let value = entry.value.syntax else { return nil }
+                guard key.expressionKind != .prefix(.negative), let value = entry.value.expression else { return nil }
                 arms.append(.init(condition: .parentheses(.equal(variable, key)), value: value))
             }
             guard let cases = try? CaseExprSyntax(arms: arms) else { return nil }
@@ -324,21 +284,21 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         return (try? FunctionConstructorExprSyntax(name: binder, domain: domain, body: body))?.expression
     }
 
-    private static func _integerForm(_ value: Int) -> RenderedForm {
+    private static func _integerForm(_ value: Int) -> TLAExpressionSource {
         // TLC parses only 32-bit natural literals; split larger values into small operands.
         let radix = 1_000_000_000
         if (-radix...radix).contains(value) {
             let literal = ExprSyntax.integer(value.magnitude)
-            return .expression(value < 0 ? PrefixOperatorExprSyntax(operator: .negative, operand: literal).expression : literal)
+            return .syntax(value < 0 ? PrefixOperatorExprSyntax(operator: .negative, operand: literal).expression : literal)
         }
         let quotient = _integerForm(value / radix)
         let remainder = value % radix
-        if value > 0, let factor = quotient.syntax {
+        if value > 0, let factor = quotient.expression {
             let product = ExprSyntax.binary(factor, .multiply, .integer(UInt(radix)))
-            return .expression(.parentheses(.add(product, .integer(remainder.magnitude))))
+            return .syntax(.parentheses(.add(product, .integer(remainder.magnitude))))
         }
         // The large-negative spelling relies on SANY's grouping of unary minus and multiplication.
-        return .text("(\(quotient.spelling) * \(radix) \(remainder < 0 ? "-" : "+") \(remainder.magnitude))")
+        return .text("(\(quotient.description) * \(radix) \(remainder < 0 ? "-" : "+") \(remainder.magnitude))")
     }
 }
 

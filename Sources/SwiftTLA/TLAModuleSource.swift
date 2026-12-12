@@ -8,7 +8,45 @@ package struct TLAModuleSource: Sendable, Hashable {
     package let name: String
     private var headerComments: [String]
     private var imports: [String]
-    private var content: [String]
+    /// Legacy sections can contain multiline definitions or PlusCal comments. New
+    /// declarations stay in the library's syntax tree until the output boundary.
+    enum Section: Sendable, Hashable {
+        case syntax(DeclListSyntax)
+        case rendered(String)
+
+        var text: String {
+            switch self {
+            case .syntax(let declarations): declarations.description
+            case .rendered(let text): text
+            }
+        }
+
+        // Library equality uses tree identity. Two independent compilations
+        // allocating the same declarations must still produce equal modules.
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            switch (lhs, rhs) {
+            case (.syntax(let a), .syntax(let b)):
+                a == b || a.tokens().elementsEqual(b.tokens()) {
+                    $0.leadingTrivia == $1.leadingTrivia && $0.spelling == $1.spelling
+                }
+            case (.rendered(let a), .rendered(let b)): a == b
+            default: false
+            }
+        }
+
+        func hash(into hasher: inout Hasher) {
+            switch self {
+            case .syntax(let declarations):
+                for token in declarations.tokens() {
+                    hasher.combine(token.leadingTrivia)
+                    hasher.combine(token.spelling)
+                }
+            case .rendered(let text): hasher.combine(text)
+            }
+        }
+    }
+
+    private var content: [Section]
     private var declarations: Declarations?
 
     /// The compiler selects symbols and their order. The formal file and the PlusCal
@@ -42,10 +80,11 @@ package struct TLAModuleSource: Sendable, Hashable {
     }
 
     package private(set) var variableNames: [String] = []
-    var body: [String] { (declarations?.lines ?? []) + content }
+    var body: [String] { (declarations?.lines ?? []) + content.map(\.text) }
 
-    init(name: String, headerComments: [String], extends: [String], declarations: Declarations, body: [String]) {
-        self.init(name: name, headerComments: headerComments, extends: extends, body: body)
+    init(name: String, headerComments: [String], extends: [String], declarations: Declarations, body: [Section]) {
+        self.init(name: name, headerComments: headerComments, extends: extends, body: [])
+        content = body
         self.declarations = declarations
         variableNames = declarations.variables
     }
@@ -54,13 +93,13 @@ package struct TLAModuleSource: Sendable, Hashable {
         self.name = name
         self.headerComments = headerComments
         imports = extends
-        content = body
+        content = body.map(Section.rendered)
     }
 
     /// The module with these definitions after its body, before the terminator.
     package func appending(_ definitions: [String]) -> Self {
         var result = self
-        result.content += definitions
+        result.content += definitions.map(Section.rendered)
         return result
     }
 
@@ -95,7 +134,7 @@ package struct TLAModuleSource: Sendable, Hashable {
         var result = self
         result.headerComments = []
         result.declarations = nil
-        result.content = [String(view.dropFirst(header.count + 1))]
+        result.content = [.rendered(String(view.dropFirst(header.count + 1)))]
         return result
     }
 

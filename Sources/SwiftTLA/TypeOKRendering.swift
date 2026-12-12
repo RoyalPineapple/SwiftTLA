@@ -80,7 +80,7 @@ struct TypeOKPredicate {
             return universally(bound, in: value.domain, body: parts.map { "(\($0))" }.joined(separator: " /\\ "))
         case .record(let fields), .nominalRecord(_, let fields):
             let names = fields.map { Operand.literal(.string($0.name)) }
-            let shape = value.domain.equal(to: .set(ordered(names)))
+            let shape = value.domain.equal(to: .orderedSet(names))
             let parts = zip(names, fields).compactMap { name, field in
                 predicate(value[name], field.type, depth: depth, needs: &needs)
             }
@@ -106,12 +106,7 @@ struct TypeOKPredicate {
             guard let formalValue = literal(member) else { return nil }
             written.append(.literal(formalValue))
         }
-        return value.membership(in: .set(ordered(written)))
-    }
-
-    private func ordered(_ operands: [Operand]) -> [Operand] {
-        // Enumeration literals sort by their rendered spelling, including encoded strings and wide integers.
-        operands.map { ($0.description, $0) }.sorted { $0.0 < $1.0 }.map { $0.1 }
+        return value.membership(in: .orderedSet(written))
     }
 
     private func universally(_ bound: String, in domain: Operand, body: String) -> String {
@@ -203,82 +198,7 @@ struct TypeOKPredicate {
         return "\(predicateName)(\(value)) ==\n" + disjuncts.map { "    \\/ \($0)" }.joined(separator: "\n")
     }
 
-    // The pinned syntax library cannot construct every valid identifier or literal.
-    private enum Operand: CustomStringConvertible {
-        case syntax(ExprSyntax)
-        case text(String)
-
-        var expression: ExprSyntax? {
-            if case .syntax(let expression) = self { return expression }
-            return nil
-        }
-
-        var description: String {
-            switch self {
-            case .syntax(let expression): return expression.description
-            case .text(let text): return text
-            }
-        }
-
-        static func reference(_ name: String) -> Self {
-            guard let identifier = try? IdentifierSyntax(validating: name) else { return .text(name) }
-            return .syntax(.reference(identifier))
-        }
-
-        static func literal(_ value: TLAValue) -> Self {
-            if let syntax = value.expressionSyntax { return .syntax(syntax) }
-            return .text(value.description)
-        }
-
-        static func set(_ elements: [Self]) -> Self {
-            let typed = elements.compactMap(\.expression)
-            guard typed.count == elements.count else {
-                return .text("{\(elements.map(\.description).joined(separator: ", "))}")
-            }
-            return .syntax(SetEnumerationExprSyntax(elements: typed).expression)
-        }
-
-        var domain: Self {
-            guard let expression else { return .text("DOMAIN \(self)") }
-            return .syntax(PrefixOperatorExprSyntax(operator: .domain, operand: expression).expression)
-        }
-
-        var rangeFromOne: Self {
-            guard let expression else { return .text("1..\(self)") }
-            return .syntax(.range(.integer(1), expression))
-        }
-
-        subscript(index: Self) -> Self {
-            if let expression, let argument = index.expression,
-               let evaluation = try? FunctionEvaluationExprSyntax(base: expression, arguments: [argument]) {
-                return .syntax(evaluation.expression)
-            }
-            return .text("\(self)[\(index)]")
-        }
-
-        func applied(to argument: Self) -> Self {
-            if let expression, let operand = argument.expression,
-               let application = try? OperatorApplicationExprSyntax(base: expression, arguments: [operand]) {
-                return .syntax(application.expression)
-            }
-            return .text("\(self)(\(argument))")
-        }
-
-        func membership(in set: Self) -> String {
-            if let expression, let domain = set.expression {
-                return ExprSyntax.member(expression, domain).description
-            }
-            return "\(self) \\in \(set)"
-        }
-
-        func equal(to other: Self) -> String {
-            // The infix builder adds parentheses to a DOMAIN operand.
-            if let expression, expression.expressionKind != .prefix(.domain), let rhs = other.expression {
-                return ExprSyntax.equal(expression, rhs).description
-            }
-            return "\(self) = \(other)"
-        }
-    }
+    private typealias Operand = TLAExpressionSource
 }
 
 extension CompiledProgram {

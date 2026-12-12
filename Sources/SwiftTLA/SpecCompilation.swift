@@ -165,7 +165,7 @@ package struct RenderedModule: Sendable, Equatable {
     package let renderedActions: [RenderedAction]
     package let symbolicActions: [ActionID]
     let definitions: [String]
-    let instances: [String]
+    let instances: [TLAModuleSource.Section]
     let refinements: [String]
     let properties: [PropertyID: String]
     let constraint: String?
@@ -2633,7 +2633,7 @@ extension CompiledProgram {
         }
         // An instance called by name is declared before the definitions that call it.
         let instances = try instancesCalledByName(exported).map(renderer.importedInstance)
-        let prelude = try constants + instances + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))
+        let prelude = try constants + instances.map(\.text) + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))
             + formalModuleReplacements.map(renderer.formalModuleReplacement) + renderer.assumptions(behavior)
         let define = try defineSection.filter {
             !exported.withoutDefinition.contains($0) && renderer.localDefinitions.captures[$0] == nil
@@ -2661,7 +2661,7 @@ extension CompiledProgram {
         let module = try metadata.authoredPlusCalModule(algorithm: selectedAlgorithm,
             layout: layout, declarations: declarations,
             prelude: prelude, define: define,
-            postTranslation: declarations.instances + views + postconditions + (typeInvariant.map { [$0.definition] } ?? []),
+            postTranslation: declarations.instances.map(\.text) + views + postconditions + (typeInvariant.map { [$0.definition] } ?? []),
             parameterNames: layout.parameters.map { binderNames[$0.binder]! },
             requiredModules: requiredStandardModules.union(typeInvariant?.modules ?? []), fairnessProfile: fairnessProfile,
             initialSelection: initialSelection)
@@ -3034,7 +3034,7 @@ extension CompiledProgram {
         var imports: [TLAModuleFile] = []
         var ownership: [TLAModuleBundle.OwnershipEntry] = []
         var dependencies: [TLAModuleBundle.ModuleDependency] = []
-        var instances: [String] = []
+        var instances: [TLAModuleSource.Section] = []
         var renderedRefinements: [String] = []
         var nestedModuleNames = Set(moduleImports.modules.map { $0.metadata.name })
             .union(moduleNames.values).union(reservedModuleNames)
@@ -3069,7 +3069,7 @@ extension CompiledProgram {
                     actual: "mapping count differs", nextSafeAction: "Resolve all variable mappings before typed export.")
             }
             var mappings = try zip(refinement.abstract.layout.variables, refinement.variableMappings).map {
-                "\($0.formalName) <- \(try renderer.state($1.expression))"
+                try ($0.formalName, renderer.substitutionOperand($1.expression))
             }
             for parameter in refinement.abstract.layout.parameters {
                 guard let concrete = layout.parameters.first(where: { $0.reference == parameter.reference }),
@@ -3080,16 +3080,19 @@ extension CompiledProgram {
                         actual: "unbound abstract parameter \(parameter.reference.name)",
                         nextSafeAction: "Map the abstract configuration to a concrete model parameter.")
                 }
-                mappings.append("\(abstractName) <- \(try renderer.binderName(concrete.binder))")
+                mappings.append((abstractName, .reference(try renderer.binderName(concrete.binder))))
             }
             let constants = refinement.abstract.moduleMetadata.constants
-            mappings += constants.map { "\($0.name) <- \($0.value)" }
+            mappings += constants.map { ($0.name, .literal($0.value)) }
             mappings += refinement.abstract.exportedModelValueNames.subtracting(constants.map(\.name)).sorted()
-                .map { "\($0) <- \($0)" }
-            instances.append("\(instance.formalName) == INSTANCE \(abstract.moduleName)" + (mappings.isEmpty ? "" : " WITH " + mappings.joined(separator: ", ")))
+                .map { ($0, .reference($0)) }
+            let declaration = try TLAModuleSource.Section.instance(instance.formalName, of: abstract.moduleName,
+                bindings: mappings)
+            instances.append(declaration)
             for (offset, replacement) in abstract.moduleReplacements.enumerated() {
                 let forwarded = "\(abstract.moduleName)__Configuration\(offset)"
-                instances.append("\(forwarded) == \(instance.formalName)!\(replacement.definitionName)")
+                instances.append(declaration.forwarding(replacement.definitionName, as: forwarded,
+                    through: instance.formalName))
                 replacements.append(.init(moduleName: replacement.moduleName,
                     operatorName: replacement.operatorName, definitionName: forwarded))
             }
@@ -3123,7 +3126,7 @@ extension CompiledProgram {
         // instances does not repeat them.
         let typeInvariant = structuralPath.isEmpty ? typeOK(configuredIntegers: renderer.configuredInt64 != nil) : nil
         var result = try metadata.assembleModule(behavior: behavior, renderer: renderer,
-            definitions: [], definitionsBeforeInstances: instanceLines + (typeInvariant.map { [$0.definition] } ?? []),
+            definitions: [], definitionsBeforeInstances: instanceLines + (typeInvariant.map { [.rendered($0.definition)] } ?? []),
             definitionsAfterInstances: [], instances: instances,
             recursiveFunctions: renderer.resolvedFunctionDefinitions(), renderedRefinements: renderedRefinements,
             renderedFormalModuleReplacements: formalModuleReplacements.map(renderer.formalModuleReplacement),
@@ -3201,7 +3204,8 @@ private extension CompiledModuleMetadata {
         behavior.outlineGuards()
         return try assembleModule(behavior: behavior, renderer: renderer,
             definitions: definitions,
-            definitionsBeforeInstances: formalRecursion + module.definitionsBeforeInstances.map { definitions[$0] },
+            definitionsBeforeInstances: (formalRecursion + module.definitionsBeforeInstances.map { definitions[$0] })
+                .map(TLAModuleSource.Section.rendered),
             definitionsAfterInstances: module.definitionsAfterInstances.map { definitions[$0] },
             instances: instances, recursiveFunctions: recursiveFunctions,
             renderedRefinements: renderedRefinements,
@@ -3214,8 +3218,8 @@ private extension CompiledModuleMetadata {
 
     func assembleModule(
         behavior: CompiledBehavior, renderer: CompiledTLARenderer,
-        definitions: [String], definitionsBeforeInstances: [String], definitionsAfterInstances: [String],
-        instances: [String], recursiveFunctions: [String], renderedRefinements: [String],
+        definitions: [String], definitionsBeforeInstances: [TLAModuleSource.Section], definitionsAfterInstances: [String],
+        instances: [TLAModuleSource.Section], recursiveFunctions: [String], renderedRefinements: [String],
         renderedFormalModuleReplacements: [String], configuration: TLCConfiguration,
         requiredStandardModules: Set<StandardModule>, importedNames: [String], instancesAfterBehavior: Bool = false
     ) throws -> RenderedModule {
@@ -3334,9 +3338,9 @@ private extension CompiledModuleMetadata {
     }
 
     private func renderedDirectModuleSource(
-        definitionsBeforeInstances: [String],
+        definitionsBeforeInstances: [TLAModuleSource.Section],
         definitionsAfterInstances: [String],
-        renderedInstances: [String],
+        renderedInstances: [TLAModuleSource.Section],
         recursiveFunctions: [String],
         renderedInvariants: [String],
         renderedTemporalProperties: [String],
@@ -3387,39 +3391,35 @@ private extension CompiledModuleMetadata {
                 .init($0.name, RenderedSpecification.renamingModelValues($0.value, names: modelValueSymbols))
             },
             symmetry: symmetryDefinitions, variables: varNames + formalVariableSymbols)
+        typealias Section = TLAModuleSource.Section
+        let instances = renderedInstances + (definitionsAfterInstances + renderedRefinements).map(Section.rendered)
         var lines: [String] = []
         func completedSource() -> TLAModuleSource {
-            var completed = lines
-            let definitions = renderer.outlineDefinitions + (renderer.shapeOperators?.definitions ?? [])
-                + renderer.checkedCallDeclarations()
-            if !definitions.isEmpty {
-                completed.insert(contentsOf: definitions + [""], at: 0)
-            }
-            let stringOrder = renderer.stringOrderDefinitions()
-            if !stringOrder.isEmpty {
-                completed.insert(contentsOf: stringOrder + [""], at: 0)
+            var completed: [Section] = []
+            func group(_ elements: [String]) {
+                guard !elements.isEmpty else { return }
+                completed += elements.map(Section.rendered)
+                completed.append(.rendered(""))
             }
             // Outlined definitions can contain a fold, so FoldRight comes first.
-            if let foldRight = renderer.foldRightDefinition() {
-                completed.insert(contentsOf: [foldRight, ""], at: 0)
+            if let foldRight = renderer.foldRightDefinition() { group([foldRight]) }
+            group(renderer.stringOrderDefinitions())
+            group(renderer.outlineDefinitions + (renderer.shapeOperators?.definitions ?? [])
+                + renderer.checkedCallDeclarations())
+            for replacement in renderedFormalModuleReplacements { group([replacement]) }
+            for definition in definitionsBeforeInstances { completed += [definition, .rendered("")] }
+            group(recursiveFunctions)
+            if !instancesAfterBehavior {
+                for instance in instances { completed += [instance, .rendered("")] }
+            }
+            completed += lines.map(Section.rendered)
+            if instancesAfterBehavior && !isLibraryModule {
+                for instance in instances { completed += [instance, .rendered("")] }
             }
             return TLAModuleSource(name: name,
                 headerComments: renderer.configuredInt64 == nil ? [] : [ConfiguredInt64.declaration],
                 extends: modules, declarations: declarations, body: completed)
         }
-        for replacement in renderedFormalModuleReplacements {
-            lines.append(replacement)
-            lines.append("")
-        }
-        for definition in definitionsBeforeInstances {
-            lines.append(definition)
-            lines.append("")
-        }
-        lines.append(contentsOf: recursiveFunctions)
-        if !recursiveFunctions.isEmpty { lines.append("") }
-        let instanceDeclarations = (renderedInstances + definitionsAfterInstances + renderedRefinements)
-            .flatMap { [$0, ""] }
-        if !instancesAfterBehavior { lines += instanceDeclarations }
 
         lines += try renderer.assumptions(behavior)
         if behavior.assume != nil { lines.append("") }
@@ -4055,7 +4055,6 @@ private extension CompiledModuleMetadata {
         }
         lines.append(contentsOf: renderedTemporalProperties)
         if !renderedTemporalProperties.isEmpty { lines.append("") }
-        if instancesAfterBehavior { lines += instanceDeclarations }
         return DirectModuleOutput(source: completedSource(), evaluationFailureDeclarations: evaluationFailureDeclarations,
             evaluationInvariant: evaluationInvariant, initialFailureAggregate: initialFailureAggregate,
             initialFailureRecord: initialFailureRecord, actionFailures: actionFailures, orderedActionFailures: orderedActionFailures,
