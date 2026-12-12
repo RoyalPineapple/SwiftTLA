@@ -64,8 +64,16 @@ struct SharedDefinitionInstanceExportTests {
         #expect(source.contains("\nRECURSIVE Least(_), Least_1(_)\n"))
         #expect(source.contains(": member <= __Ordered_choiceOther1)))\n"))
         #expect(source.contains(": __SwiftTLAStringLE(member, __Ordered_choiceOther1))))\n"))
-        #expect(source.contains("\nadvance == (count' = Least({1, 2})"
-            + " /\\ word' = Least_1({\"a\", \"b\"}))\n"))
+        let integerCall = "__SwiftTLACheckedCall0([site |-> 0, operands |-> <<>>, value |-> {1, 2}])"
+        let integerWrite = "(LET __SwiftTLACheckedCall0Result == \(integerCall) IN IF __SwiftTLACheckedCall0Result.site = 0 "
+            + "THEN (count' = __SwiftTLACheckedCall0Result.value) ELSE FALSE)"
+        #expect(source.contains("\nadvance == (\(integerWrite) /\\ word' = Least_1({\"a\", \"b\"}))\n"))
+        #expect(source.contains("\n__SwiftTLAChoiceFailure0 == ~((\(integerCall).site # 1))\n"))
+        #expect(source.split(separator: "\n").contains {
+            $0.hasPrefix("    __SwiftTLACheckedCall0Fn0(")
+                && $0.contains("value |-> (CHOOSE member \\in __SwiftTLACheckedCall0Cell2 : "
+                    + "\\A __SwiftTLACheckedCall0Cell3 \\in __SwiftTLACheckedCall0Cell2 : member <= __SwiftTLACheckedCall0Cell3)")
+        })
         #expect(!source.contains("resolvedFunction"))
     }
 

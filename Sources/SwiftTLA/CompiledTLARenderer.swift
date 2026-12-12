@@ -19,6 +19,7 @@ private struct CheckedCallDefinition {
     let name: String
     let declaration: String
     let sites: [CheckedCallSite]
+    let stateCaptures: [VariableID]
 }
 
 private final class CheckedCallDefinitions {
@@ -1706,6 +1707,8 @@ struct CompiledTLARenderer {
         let definition = checkedCalls.definitions[id]!
         let arguments = try value.children.map { child in
             "[site |-> 0, operands |-> <<>>, value |-> \(try state(child, stateNames: stateNames))]"
+        } + definition.stateCaptures.map { id in
+            try stateNames[id] ?? variableName(id)
         }
         return CheckedCallOutcome(call: callSyntax(definition.name, arguments), local: definition.name + "Result",
             sites: definition.sites)
@@ -1732,7 +1735,9 @@ struct CompiledTLARenderer {
         var signatures: [String] = []
         var bodies: [String] = []
         var sites: [CheckedCallSite] = []
+        var stateCaptures: Set<VariableID> = []
         var number = 0
+        func stateParameter(_ id: VariableID) -> String { name + "State" + String(id.ordinal) }
         func local() -> String {
             defer { number += 1 }
             return name + "Cell" + String(number)
@@ -1751,6 +1756,9 @@ struct CompiledTLARenderer {
             switch value.operation {
             case .value:
                 return success(try state(value))
+            case .stateVariable(let id):
+                stateCaptures.insert(id)
+                return success(stateParameter(id))
             case .boundValue(let id):
                 return bindings[id]
             case .convert:
@@ -1841,9 +1849,12 @@ struct CompiledTLARenderer {
         }
         guard !sites.isEmpty else { return nil }
         let arguments = functions[entry.ordinal].parameters.map { _ in local() }
-        let declaration = "LOCAL \(callSyntax(name, arguments)) == (LET RECURSIVE \(signatures.joined(separator: ", "))\n    "
+        // The local functions share the state values supplied by the caller, including substituted names.
+        let captured = stateCaptures.sorted { $0.ordinal < $1.ordinal }
+        let parameters = arguments + captured.map(stateParameter)
+        let declaration = "LOCAL \(callSyntax(name, parameters)) == (LET RECURSIVE \(signatures.joined(separator: ", "))\n    "
             + bodies.joined(separator: "\n    ") + "\n    IN \(callSyntax(function(entry), arguments)))"
-        return CheckedCallDefinition(name: name, declaration: declaration, sites: sites)
+        return CheckedCallDefinition(name: name, declaration: declaration, sites: sites, stateCaptures: captured)
     }
 
     /// A selection predicate may read its candidate, quantifier binders and the already checked domain.
