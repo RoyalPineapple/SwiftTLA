@@ -29,3 +29,32 @@ enum PointwiseFunctionModel {
         }
     }
 }
+
+@TLAModel
+enum StandardUtilityModel {
+    struct State {
+        var items: [Int] = [1, 2, 2]
+        var image: Set<Int> = []
+        var last: Int = 0
+        var empty: Bool = false
+        var overlaps: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable { case inspect, clear, last }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.inspect) {
+                state.image.set(CollectionOperators.sequenceToSet(state.items))
+                state.empty.set(CollectionOperators.isEmpty(state.items))
+                state.overlaps.set(CollectionOperators.intersects(state.image, Set([2])))
+            }
+            Do(Action.clear) {
+                state.items.set([])
+            }
+            Do(Action.last) {
+                state.last.set(CollectionOperators.last(state.items))
+            }
+        }
+    }
+}

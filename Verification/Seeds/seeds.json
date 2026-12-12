@@ -920,5 +920,25 @@
     "expect_layer": "tests",
     "expect_test": "ImportedModuleConfigurationTests/executesConfiguredSequenceDomains",
     "why": "A configured start containing a nonempty sequence must store the actual sequence length."
+  },
+  {
+    "id": "standard-utility-sequence-image-empty",
+    "construct": "Typed sequence image",
+    "file": "Sources/SwiftTLAStandardLibraries/CollectionOperators.swift",
+    "find": "Swift.Set(sequence)",
+    "replace": "Swift.Set<Element>()",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests/collectionUtilities",
+    "why": "The sequence image must contain the distinct members of a nonempty sequence."
+  },
+  {
+    "id": "standard-utility-last-selects-first",
+    "construct": "Typed last element selection",
+    "file": "Sources/SwiftTLAStandardLibraries/CollectionOperators.swift",
+    "find": "sequence[sequence.count - 1]",
+    "replace": "sequence[0]",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests/collectionUtilities",
+    "why": "A nonempty sequence may have distinct first and last elements."
   }
 ]

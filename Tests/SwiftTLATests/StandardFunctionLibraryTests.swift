@@ -43,3 +43,35 @@ struct StandardFunctionLibraryTests {
         #expect(bundle.tla.contains("FunctionOperators"))
     }
 }
+
+extension StandardFunctionLibraryTests {
+    @Test("typed collection utilities preserve duplicate, empty and missing-last behavior")
+    func collectionUtilities() throws {
+        var machine = try StandardUtilityModel.Machine.makeMachine()
+        try machine.send(.inspect)
+        #expect(machine.state.image == [1, 2])
+        #expect(!machine.state.empty)
+        try machine.send(.inspect)
+        #expect(machine.state.overlaps)
+        try machine.send(.last)
+        #expect(machine.state.last == 2)
+
+        try machine.send(.clear)
+        try machine.send(.inspect)
+        #expect(machine.state.image.isEmpty)
+        #expect(machine.state.empty)
+        try machine.send(.inspect)
+        #expect(!machine.state.overlaps)
+        let before = machine.snapshot
+        #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 0, count: 0)) { try machine.send(.last) }
+        #expect(machine.snapshot == before)
+
+        let model = try compiledFixture(StandardUtilityModel.self, in: "StandardFunctionLibraryFixtures.swift")
+        let bundle = try model.render().tlaBundle
+        let definition = try #require(bundle.imports.first { $0.name == "CollectionOperators" })
+        #expect(definition.tla.contains("sequenceToSet(sequence)"))
+        #expect(definition.tla.contains("DOMAIN sequence"))
+        #expect(definition.tla.contains("last(sequence)"))
+        #expect(bundle.tla.contains("CollectionOperators!sequenceToSet("))
+    }
+}
