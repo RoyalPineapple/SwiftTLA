@@ -21,7 +21,7 @@ struct StandardFoldLibraryTests {
     func authoredFoldOrder() {
         var trace: [String] = []
         let result = FoldOperators.mapThenFoldSet(
-            { mapped, rest in
+            { (mapped: Int, rest: Int) -> Int in
                 trace.append("combine \(mapped)")
                 return mapped - 2 * rest
             }, base: 5,

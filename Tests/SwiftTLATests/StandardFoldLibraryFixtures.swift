@@ -48,7 +48,7 @@ enum LocalFoldShadowModel {
         fatalError("The member helper is hidden by the local declaration")
     }
 
-    private static func fold(_ value: Int) -> Int {
+    static func fold(_ value: Int) -> Int {
         func iter(_ value: Int) -> Int {
             guard value > 0 else { return 0 }
             return value + iter(value - 1)
