@@ -31,8 +31,7 @@
 # again. The committed machines are always a valid starting point as long as the runtime API they call
 # still exists, so change that API in two steps: add the new API, regenerate, then remove the old one.
 #
-# swifttla-generate is built in release: the models' invariants nest deeper than swift-syntax's
-# parser allows in a debug build.
+# Build swifttla-generate in release for the fixed-point check.
 set -euo pipefail
 
 mode="${1:-write}"

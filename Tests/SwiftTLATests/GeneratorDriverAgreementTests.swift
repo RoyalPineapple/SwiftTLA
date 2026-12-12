@@ -20,7 +20,7 @@ struct GeneratorDriverAgreementTests {
     /// A unique-name scheme unlike swifttla-generate's, as the compiler's is.
     static let compilerNames = "$s15CompilerFixture"
 
-    /// Expands every macro in `file` as swifttla-generate does, with the host's unique-name scheme.
+    /// The stock SwiftSyntax host expands every role in `file` with the compiler-shaped unique-name scheme.
     static func expand(_ file: SourceFileSyntax, uniqueNamePrefix: String) -> String {
         let context = BasicMacroExpansionContext(expansionDiscriminator: uniqueNamePrefix,
             sourceFiles: [file: .init(moduleName: "Model", fullFilePath: absolutePath)])
@@ -35,7 +35,11 @@ struct GeneratorDriverAgreementTests {
     /// given the absolute path.
     static func expansions(_ source: String) throws -> (generator: String, compiler: String) {
         let file = Parser.parse(source: source)
-        return (expand(file, uniqueNamePrefix: "__macro_local_"), expand(file, uniqueNamePrefix: compilerNames))
+        let context = BasicMacroExpansionContext(expansionDiscriminator: "__macro_local_",
+            sourceFiles: [file: .init(moduleName: "Model", fullFilePath: absolutePath)])
+        let generated = try MacroExpansionHost.expandEngineModel(file, in: context)
+        #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
+        return (generated, expand(file, uniqueNamePrefix: compilerNames))
     }
 
     /// Where two lists of members' tokens first differ, with the next tokens of each.
