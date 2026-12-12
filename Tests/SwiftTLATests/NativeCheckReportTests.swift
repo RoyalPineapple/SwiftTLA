@@ -88,6 +88,58 @@ struct NativeCheckReportTests {
         #expect(limited.selectionSummary == .undetermined)
     }
 
+    @Test("An observed goal survives a state limit or a later safety counterexample", arguments: [1, 2])
+    func reachedGoalSurvivesEarlyStop(maximumStates: Int) throws {
+        typealias Machine = SearchAgreementLimitBeforeViolation.Machine
+        let scenario = Machine.ValidationScenario.run("firstSuccessorShouldBeUnreachable",
+            checking: [.Never], expectingViolations: [.FirstSuccessor, .BelowTwo], deadlock: nil)
+        let report = try scenario.checkReport(maximumStates: maximumStates)
+        switch (maximumStates, report.outcome) {
+        case (1, .incomplete): break
+        case (2, .counterexample(let witness)):
+            #expect(witness.trace.map(\.state.state.value) == [0, 2])
+            #expect(report.propertyResults[.BelowTwo]?.observed == .violated)
+        default: Issue.record("Expected a state limit at one state and a later safety violation at two states")
+        }
+
+        guard case .reached(let path, false)? = report.goals[.FirstSuccessor] else {
+            Issue.record("Expected the first reached successor, without claiming constraint exclusion")
+            return
+        }
+        #expect(path.map(\.action) == [nil, .stepToOne])
+        #expect(path.map(\.state.state.value) == [0, 1])
+        var machine = try Machine.makeMachine()
+        try machine.send(.stepToOne)
+        #expect(machine.snapshot == path.last?.state)
+
+        #expect(report.propertyResults[.FirstSuccessor]?.observed == .satisfied)
+        #expect(report.propertyResults[.FirstSuccessor]?.expected == .violated)
+        guard case .undetermined? = report.goals[.Never] else {
+            Issue.record("An unseen goal has no verdict after an early stop")
+            return
+        }
+        #expect(report.propertyResults[.Never]?.observed == nil)
+        #expect(report.selectionSummary == .failed)
+    }
+
+    @Test("An interrupted goal trace follows actual discoveries to the first matched arrival")
+    func interruptedGoalDiscoveryPath() throws {
+        typealias Machine = ReachabilityCounter.Machine
+        let configuration = try ReachabilityCounter.Configuration(target: 2, exploredThrough: 2)
+        var machine = try Machine.makeMachine(configuration: configuration)
+        let report = try machine.checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 2)
+        guard case .incomplete = report.outcome, case .reached(let path, false)? = report.goals[.Target] else {
+            Issue.record("Expected an observed match before the final candidate could be admitted")
+            return
+        }
+        #expect(path.map(\.state.state.count) == [0, 1, 2])
+        #expect(path.first?.state == machine.snapshot)
+        for step in path.dropFirst() {
+            try machine.send(#require(step.action))
+            #expect(machine.snapshot == step.state)
+        }
+    }
+
     @Test("Temporal findings are compared with the selected expectation")
     func temporalExpectation() throws {
         typealias Machine = ConditionalTemporalClaims.Machine
