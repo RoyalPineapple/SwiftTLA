@@ -928,7 +928,7 @@ struct CompiledTLARenderer {
                         .text(defined == nil ? "))" : ")) ELSE FALSE)")
                     ])
                 case .define(let binder, let value, let body):
-                    if let outcome = try checkedCallOutcome(value) {
+                    if let outcome = try checkedBinding(binder, value, body) {
                         // Bind the value of the call that supplied the failure site and operands.
                         parts.append("\(outcome.successPrefix)LET \(try binderName(binder)) == \(outcome.local).value IN ")
                         schedule([.expression(body), .text(outcome.successSuffix)])
@@ -1024,14 +1024,21 @@ struct CompiledTLARenderer {
         }
     }
 
+    /// The terminal frame can copy this binding but cannot introduce another checked call.
+    private func checkedBinding(
+        _ binder: BinderID, _ value: CompiledExpression, _ body: CompiledActionExpr
+    ) throws -> CheckedCallOutcome? {
+        guard body.hasOnlyTotalFrameOperations(reading: binder) else { return nil }
+        return try checkedCallOutcome(value)
+    }
+
     /// One checked assignment and a total frame have exactly one reaching expression outcome.
     func choiceIsOrderedByCheckedCall(_ action: CompiledActionExpr) throws -> Bool {
         switch action {
         case .assign(_, let value):
             return try checkedCallOutcome(value) != nil
         case .define(let binder, let value, let body):
-            guard body.hasOnlyTotalFrameOperations(reading: binder) else { return false }
-            return try checkedCallOutcome(value) != nil
+            return try checkedBinding(binder, value, body) != nil
         case .and(let lhs, let rhs):
             if lhs.hasOnlyTotalFrameOperations() { return try choiceIsOrderedByCheckedCall(rhs) }
             if rhs.hasOnlyTotalFrameOperations() { return try choiceIsOrderedByCheckedCall(lhs) }

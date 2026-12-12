@@ -1265,8 +1265,8 @@
     "id": "ordered-call-forgets-scheduled-binding",
     "construct": "Overflow in a scheduled library call with a choice",
     "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
-    "find": "guard body.hasOnlyTotalFrameOperations(reading: binder) else { return false }",
-    "replace": "guard body.hasOnlyTotalFrameOperations() else { return false }",
+    "find": "guard body.hasOnlyTotalFrameOperations(reading: binder) else { return nil }",
+    "replace": "guard body.hasOnlyTotalFrameOperations() else { return nil }",
     "expect_layer": "tests",
     "expect_test": "PublicActionExpectationTests/orderedFoldOutcome",
     "why": "The terminal write copies the scheduled value. Rejecting that copy loses the ordered overflow report for the first mapping call."
