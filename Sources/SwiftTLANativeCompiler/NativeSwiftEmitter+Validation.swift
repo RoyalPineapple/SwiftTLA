@@ -51,8 +51,10 @@ extension NativeSwiftEmitter {
             checkingLevelName = "level"
             defer { checkingLevelName = previousCheckingLevelName }
             // The identity closure reads one machine's snapshot; the view projection reads `snapshot`.
+            let usesFormalTupleKey = NativeTypeDeclarations.usesPublicTuple(view.resultType, authoredRecords: model.authoredStorageRecords)
             let identity = try projectingStateOnce(of: "machine.snapshot.", expression: { emitter in
-                try emitter.expression(view, state: "machine.snapshot.")
+                let value = try emitter.expression(view, state: "machine.snapshot.")
+                return usesFormalTupleKey ? "SwiftTLA._NativeViewKey(\(value))" : value
             })
             let (projections, projected) = try projectingStateOnce(of: "snapshot.") { emitter in
                 try emitter.expression(view, state: "snapshot.")
@@ -80,7 +82,8 @@ extension NativeSwiftEmitter {
                     }
                 }
                 """)
-                project = "{ identity in .evaluated(__SwiftTLAViewValue\(index)(value: identity)) }"
+                let value = usesFormalTupleKey ? "identity.value" : "identity"
+                project = "{ identity in .evaluated(__SwiftTLAViewValue\(index)(value: \(value))) }"
             }
             captures.append("""
             case \(index):

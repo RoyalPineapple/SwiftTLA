@@ -28,4 +28,36 @@ struct TupleIdentityCostTests {
         #expect(scenario.matches(of: #/SwiftTLA\._NativeViewKey\(/#).count == 4)
         #expect(scenario.contains("value: identity.value"))
     }
+
+    @Test("Constructing and probing a tuple view key checks no source issues and converts no values")
+    func tupleViewKeyUsesFormalOperations() {
+        let conversions = ConversionCounter()
+        let sourceReads = ConversionCounter()
+        func number(_ value: Int) -> CountedInteger {
+            CountedInteger(value, counter: conversions, sourceReads: sourceReads)
+        }
+
+        var ledger = FormalDictionary<CountedInteger, CountedInteger>()
+        var sameLedger = FormalDictionary<CountedInteger, CountedInteger>()
+        for index in 0..<100 { ledger[number(index)] = number(index * 2) }
+        for index in (0..<100).reversed() { sameLedger[number(index)] = number(index * 2) }
+        var differentLedger = sameLedger
+        differentLedger[number(99)] = number(-1)
+
+        let key = _NativeViewKey(Pair(first: ledger, second: ledger))
+        let same = _NativeViewKey(Pair(first: sameLedger, second: sameLedger))
+        let different = _NativeViewKey(Pair(first: sameLedger, second: differentLedger))
+        let seen = [key: 1]
+        for _ in 0..<10 {
+            #expect(seen[same] == 1)
+            #expect(seen[different] == nil)
+            #expect(key != different)
+        }
+        #expect(conversions.count == 0)
+        #expect(sourceReads.count == 0)
+
+        // The same inputs through public equality exercise the counting witness.
+        #expect(key.value == same.value)
+        #expect(sourceReads.count > 0)
+    }
 }

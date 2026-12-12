@@ -21,10 +21,12 @@ final class ConversionCounter: Sendable {
 struct CountedInteger: FormalCollectionElement, Hashable, Sendable {
     let value: Int
     let counter: ConversionCounter
+    let sourceReads: ConversionCounter?
 
-    init(_ value: Int, counter: ConversionCounter) {
+    init(_ value: Int, counter: ConversionCounter, sourceReads: ConversionCounter? = nil) {
         self.value = value
         self.counter = counter
+        self.sourceReads = sourceReads
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.value == rhs.value }
@@ -38,6 +40,10 @@ struct CountedInteger: FormalCollectionElement, Hashable, Sendable {
     var tlaValue: TLAValue {
         counter.increment()
         return .int(value)
+    }
+    var sourceIssue: SourceModelIssue? {
+        sourceReads?.increment()
+        return nil
     }
     static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool { lhs.value == rhs.value }
     static func _formalHash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value.value) }
