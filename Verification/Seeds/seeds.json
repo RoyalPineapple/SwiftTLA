@@ -730,5 +730,25 @@
     "expect_layer": "tests",
     "expect_test": "CallCycleTests",
     "why": "A node that calls only itself is a component of one node, so the adapter reports it as not recursive: a self-recursive LET operator loses its RECURSIVE, and a self-recursive definition with an operator parameter is exported as written. CallCycleTests compares the recursive nodes with the deleted hand-written searches on every graph of up to four nodes, self-calls included."
+  },
+  {
+    "id": "sequence-mapping-offset-index",
+    "construct": "SequenceMapping over 1...n in generated Swift",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift",
+    "find": "let \\(binder(binding)): \\(nativeIntType) = _offset + 1",
+    "replace": "let \\(binder(binding)): \\(nativeIntType) = _offset + 2",
+    "expect_layer": "tests",
+    "expect_test": "SequenceMappingTests",
+    "why": "The direct array build of [i \\in 1..n |-> e] evaluates e at i + 1, so every element of an initial array is shifted by one index."
+  },
+  {
+    "id": "early-element-write-not-restored",
+    "construct": "an element write before the branches of a step",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Step.swift",
+    "find": "\\(target)[_restore.0 - 1] = _restore.1",
+    "replace": "\\(target)[_restore.0 - 1] = \\(target)[_restore.0 - 1]",
+    "expect_layer": "tests",
+    "expect_test": "ElementWriteBeforeBranchTests",
+    "why": "A step that writes an array element in place before its branches and then is disabled or fails keeps the new element instead of putting the old one back."
   }
 ]

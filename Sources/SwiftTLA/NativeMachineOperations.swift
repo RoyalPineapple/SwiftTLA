@@ -869,6 +869,12 @@ public enum _NativeMachineOperations: Sendable {
         throw NativeMachineEvaluationError.noSatisfyingChoice
     }
 
+    /// The zero-based offsets of the sequence `[i \in 1..length |-> ...]`: none when `length < 1`.
+    @inlinable
+    public static func sequenceOffsets(length: Int) -> Range<Int> {
+        0..<Swift.max(0, length)
+    }
+
     @inlinable
     public static func sequenceElements<Element: Sendable>(_ function: [Int: Element]) throws -> [Element] {
         try (0..<function.count).map { offset in
