@@ -521,7 +521,9 @@ package struct CompiledTypeChecker: Sendable {
                 variableMappings: mappings)
         }
         let generatedRefinements = try inputs.generatedRefinements.map { refinement in
-            try refinement.map { expression in try checkOperand(expression, expected: .unknown) }
+            try refinement.mapBindings { binding in
+                try binding.map { expression in try checkOperand(expression, expected: binding.expectedType ?? .unknown) }
+            }
         }
         let behavior = CompiledBehavior(
             checkDeadlock: inputs.semantics.behavior.checkDeadlock,
