@@ -5,10 +5,11 @@ This SwiftPM package depends on the SwiftTLA products from its enclosing checkou
 through `@TLAModelPlugin`. The client compiles two models with that plugin and
 checks each model's initial phase, typed `send`, enabledness and exported TLA+
 write. The formal checks use handwritten raw strings from the fixture's
-contract. The tests also compile the same authored source without the shared
-entry and require a failure.
+contract. The tests also check the unregistered-type diagnostic with the
+shared entry omitted and the ambiguity diagnostic when two modules link
+different declarations with the same Swift name.
 
-Run the three tests from an assembled checkout. On macOS, use the guarded
+Run the four tests from an assembled checkout. On macOS, use the guarded
 package test route from the fixture directory.
 
 ```sh
@@ -32,16 +33,13 @@ swift test --package-path Tests/Fixtures/SharedLibraryClient \
   Swift import and the models. The attached model expansion should diagnose the
   missing link. The existing missing-link test exercises the formal export entry
   point independently.
-- **Conflicting short names.** In a scratch checkout, give a second library
-  target an exported `@TLAShared` enum also named `SharedPhase`. Keep the case
-  names and use different raw strings, such as `OtherReady` and `OtherEngaged`.
-  Add both targets as plugin and test dependencies. Link both module-qualified
-  metatypes in the plugin and in the `CompiledModel` calls. Qualify the models'
-  state type and case references with `SharedPhaseLibrary`, then repeat with the
-  links reversed. A supported qualified lookup must preserve `Ready` and
-  `Engaged` in both orders. A rejected lookup needs a source diagnostic naming
-  the ambiguity. The current short-name registry uses the first entry, so the
-  collision remains a control for the library integration.
+- **Conflicting short names.** `OtherPhaseLibrary` exports its own `SharedPhase`
+  with raw strings `OtherReady` and `OtherEngaged`. The external source compiler
+  test links both modules in each order and requires the same diagnostic naming
+  both candidates at the `SharedPhase` type. To check the attached macro's
+  diagnostic in a scratch checkout, add `OtherPhaseLibrary` as a dependency of
+  `SharedPhasePlugin`, import it there and link both module-qualified metatypes
+  in `@TLAModelPlugin`. Keep the models unchanged.
 
 When adopting `@TLALibrary`, update the library declaration and both link sites
 while keeping the model bodies and expected outcomes as the comparison.

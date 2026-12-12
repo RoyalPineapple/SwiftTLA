@@ -5,19 +5,25 @@ import SwiftTLA
 /// What a model plugin links, read once from its linked list (`ModelExpansion.linked`): the formal modules a model
 /// imports by Swift name, and the shared declarations (`@TLAShared`) its types may name.
 package struct LinkedDeclarations: Sendable {
+    private struct SharedSource: Sendable {
+        let type: any TLALinked.Type
+        let text: String
+    }
+
     package let modules: [String: TLASpec]
-    /// Each shared declaration, parsed from the source its macro carried, by Swift name.
-    private let sharedSources: [String: String]
+    /// Keep every distinct declaration even when the Swift names or sources coincide.
+    private let sharedSources: [String: [ObjectIdentifier: SharedSource]]
 
     package init(_ linked: [any TLALinked.Type]) {
         var modules: [String: TLASpec] = [:]
-        var sharedSources: [String: String] = [:]
+        var sharedSources: [String: [ObjectIdentifier: SharedSource]] = [:]
         for entry in linked {
             switch entry.tlaLinkage {
             case .formalModule(let module):
                 if modules[entry.tlaSwiftName] == nil { modules[entry.tlaSwiftName] = module }
             case .source(let source):
-                if sharedSources[entry.tlaSwiftName] == nil { sharedSources[entry.tlaSwiftName] = source }
+                sharedSources[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] =
+                    SharedSource(type: entry, text: source)
             }
         }
         self.modules = modules
@@ -28,20 +34,57 @@ package struct LinkedDeclarations: Sendable {
     /// order. A model that names none sees none, so linking a type changes nothing for the models that do not use it.
     /// Only a type position links a declaration (`FormalSet<Node>`, `var cache: [Node: CacheState]`): a local value
     /// with the same name, as `let Node = config.nodes`, does not.
-    package func sharedDeclarations(namedIn declaration: some SyntaxProtocol) -> [DeclSyntax] {
+    package func sharedDeclarations(
+        namedIn declaration: some DeclGroupSyntax, typeParameters: [String], actionNamespace: String?
+    ) throws -> [DeclSyntax] {
         guard !sharedSources.isEmpty else { return [] }
+        let localNames = Self.localTypeNames(in: declaration.memberBlock.members).union(typeParameters)
+        let action = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
+            .first { $0.name.sourceIdentifierName == actionNamespace }
+        let actionNames = action.map { Self.localTypeNames(in: $0.memberBlock.members) } ?? []
+        let uses = Self.typeNames(in: Syntax(declaration)).filter { use in
+            let name = use.sourceIdentifierName
+            guard !localNames.contains(name), sharedSources[name] != nil else { return false }
+            if let action, actionNames.contains(name) {
+                return use.position < action.position || use.position >= action.endPosition
+            }
+            return true
+        }
         var reached: [String: DeclSyntax] = [:]
-        var pending = Self.typeNames(in: Syntax(declaration)).filter { sharedSources[$0] != nil }
-        while let name = pending.popLast() {
-            guard reached[name] == nil, let source = sharedSources[name],
-                  let parsed = Parser.parse(source: source).statements.first?.item.as(DeclSyntax.self) else { continue }
+        var pending = uses.reversed().map { (name: $0.sourceIdentifierName, use: $0, owner: String?.none) }
+        while let (name, use, owner) = pending.popLast() {
+            guard reached[name] == nil, let candidates = sharedSources[name] else { continue }
+            guard candidates.count == 1, let candidate = candidates.values.first else {
+                let names = candidates.values.map {
+                    String(reflecting: $0.type).split(separator: ".")
+                        .filter { !$0.hasPrefix("(unknown context at ") }.joined(separator: ".")
+                }.sorted().joined(separator: ", ")
+                let dependency = owner.map { " It is referenced by linked type '\($0)'." } ?? ""
+                throw SourceParseDiagnostic(
+                    message: "Ambiguous linked Swift type '\(name)'.\(dependency)", source: use,
+                    expected: "one linked declaration named '\(name)'", actual: names,
+                    nextSafeAction: "Link only the intended declaration or give the shared types distinct Swift names."
+                )
+            }
+            guard let parsed = Parser.parse(source: candidate.text).statements.first?.item.as(DeclSyntax.self) else { continue }
             reached[name] = parsed
-            pending += Self.typeNames(in: Syntax(parsed)).filter { sharedSources[$0] != nil && reached[$0] == nil }
+            pending += Self.typeNames(in: Syntax(parsed)).reversed().map {
+                (name: $0.sourceIdentifierName, use: use, owner: Optional(name))
+            }
         }
         return reached.keys.sorted().compactMap { reached[$0] }
     }
 
-    private static func typeNames(in syntax: Syntax) -> [String] {
+    private static func localTypeNames(in members: MemberBlockItemListSyntax) -> Set<String> {
+        Set(members.compactMap { member in
+            let name = member.decl.as(StructDeclSyntax.self)?.name
+                ?? member.decl.as(EnumDeclSyntax.self)?.name
+                ?? member.decl.as(TypeAliasDeclSyntax.self)?.name
+            return name?.sourceIdentifierName
+        })
+    }
+
+    private static func typeNames(in syntax: Syntax) -> [TokenSyntax] {
         let finder = TypeNameFinder(viewMode: .sourceAccurate)
         finder.walk(syntax)
         return finder.names
@@ -49,10 +92,10 @@ package struct LinkedDeclarations: Sendable {
 }
 
 private final class TypeNameFinder: SyntaxVisitor {
-    var names: [String] = []
+    var names: [TokenSyntax] = []
 
     override func visit(_ node: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
-        names.append(node.name.sourceIdentifierName)
+        names.append(node.name)
         return .visitChildren
     }
 }
