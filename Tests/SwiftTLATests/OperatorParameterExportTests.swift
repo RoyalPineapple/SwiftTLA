@@ -63,15 +63,23 @@ struct OperatorParameterExportTests {
             invariants: [], formalOperatorDefinitions: [reduce])
     }
 
+    private static func checkedCall(_ ordinal: Int, values: [String], captures: [String] = []) -> String {
+        let inputs = values.map { "[site |-> 0, operands |-> <<>>, value |-> \($0)]" } + captures
+        return "__SwiftTLACheckedCall\(ordinal)(\(inputs.joined(separator: ", ")))"
+    }
+
+    private static func checkedWrite(_ ordinal: Int, _ target: String, call: String) -> String {
+        let result = "__SwiftTLACheckedCall\(ordinal)Result"
+        return "(LET \(result) == \(call) IN IF \(result).site = 0 THEN (\(target)' = \(result).value) ELSE FALSE)"
+    }
+
     @Test("a state-reading callback guards its assignment and reports its own multiplication operands")
     func stateReadingCallbackRetainsOverflowOperands() throws {
         let source = try Self.program(Self.applyTo).renderModule().renderedModuleSource
         let lines = source.split(separator: "\n")
         let advance = try #require(lines.first { $0.hasPrefix("advance == ") })
-        let call = "__SwiftTLACheckedCall2([site |-> 0, operands |-> <<>>, value |-> other], "
-            + "[site |-> 0, operands |-> <<>>, value |-> 2], other)"
-        #expect(advance.hasSuffix(" /\\ (LET __SwiftTLACheckedCall2Result == \(call) IN IF "
-            + "__SwiftTLACheckedCall2Result.site = 0 THEN (other' = __SwiftTLACheckedCall2Result.value) ELSE FALSE))"))
+        let call = Self.checkedCall(2, values: ["other", "2"], captures: ["other"])
+        #expect(advance.hasSuffix(" /\\ \(Self.checkedWrite(2, "other", call: call)))"))
         #expect(lines.contains {
             $0.hasPrefix("LOCAL __SwiftTLACheckedCall2(") && $0.contains(", __SwiftTLACheckedCall2State1) == ")
         })
@@ -79,17 +87,31 @@ struct OperatorParameterExportTests {
         #expect(callback.contains("[site |-> 0, operands |-> <<>>, value |-> __SwiftTLACheckedCall2State1]"))
         #expect(callback.contains("value |-> (__SwiftTLACheckedCall2Cell4.value * __SwiftTLACheckedCall2Cell5.value)]"
             + " ELSE [site |-> 1, operands |-> <<__SwiftTLACheckedCall2Cell4.value, __SwiftTLACheckedCall2Cell5.value>>]"))
-        #expect(lines.contains("__SwiftTLAOverflowOperands0_1 == \(call).operands"))
+        let first = Self.checkedWrite(0, "count", call: Self.checkedCall(0, values: ["count", "1"]))
+        #expect(lines.contains { $0 == "__SwiftTLAOverflowFailure0_1 == ((ENABLED (\(first))) /\\ ~((\(call).site # 1)))" })
+        #expect(lines.contains { $0 == "__SwiftTLAOverflowOperands0_1 == \(call).operands" })
         #expect(lines.contains(#"__SwiftTLAOverflowOperation0_1 == "multiplication""#))
     }
 
-    @Test("a definition with an operator parameter is written once, with a LAMBDA or a name at each call")
+    @Test("a definition with an operator parameter is written once and checked calls preserve their callbacks")
     func definitionWrittenOnce() throws {
         let source = try Self.program(Self.applyTo).renderModule().renderedModuleSource
         #expect(source.contains("\nRECURSIVE Plus(_, _)\nApplyTo(op(_, _), a, b) == op(a, b)\nPlus(p, q) == (p + q)\n"))
-        #expect(source.contains("\nadvance == (count' = ApplyTo(LAMBDA x, y : (x + y), count, 1)"
-            + " /\\ other' = ApplyTo(LAMBDA x, y : (x * other), other, 2))\n"))
-        #expect(source.contains("\nbyName == (count' = ApplyTo(Plus, count, 3) /\\ other' = other)\n"))
+        let lambda = Self.checkedWrite(0, "count", call: Self.checkedCall(0, values: ["count", "1"]))
+        let captured = Self.checkedWrite(2, "other", call: Self.checkedCall(2, values: ["other", "2"], captures: ["other"]))
+        let named = Self.checkedWrite(4, "count", call: Self.checkedCall(4, values: ["count", "3"]))
+        #expect(source.contains("\nadvance == (\(lambda) /\\ \(captured))\n"))
+        #expect(source.contains("\nbyName == (\(named) /\\ other' = other)\n"))
+        for (entry, operation) in [(0, "+"), (2, "*"), (4, "+")] {
+            let prefix = "__SwiftTLACheckedCall\(entry)"
+            let callee = "\(prefix)Fn\(entry + 1)"
+            let forwarded = "\(prefix)Cell0, \(prefix)Cell1"
+            #expect(source.contains("\n    \(prefix)Fn\(entry)(\(forwarded)) == \(callee)(\(forwarded))\n"))
+            let operands = "\(prefix)Cell4.value \(operation) \(prefix)Cell5.value"
+            #expect(source.split(separator: "\n").contains {
+                $0.hasPrefix("    \(callee)(") && $0.contains("value |-> (\(operands))")
+            })
+        }
         #expect(!source.contains("resolvedFunction"))
     }
 
@@ -100,8 +122,15 @@ struct OperatorParameterExportTests {
             + "(\\A __Reduce_choiceOther1 \\in __Reduce_choiceCandidates0 : x <= __Reduce_choiceOther1)))"
         #expect(source.contains("\nReduceSet(op(_, _), set, base) == (LET RECURSIVE iter(_)\n"
             + "     iter(s) == (IF (s = {}) THEN base ELSE (LET x == \(choice) IN op(x, iter((s \\ {x}))))) IN iter(set))\n"))
-        #expect(source.contains("\nadvance == count' = (ReduceSet(LAMBDA x, y : (x + y), {1, 2}, count)"
-            + " + ReduceSet(LAMBDA x, y : (x * y), {3}, 1))\n"))
+        let left = "ReduceSet(LAMBDA x, y : (x + y), {1, 2}, count)"
+        let right = "ReduceSet(LAMBDA x, y : (x * y), {3}, 1)"
+        let leftCheck = Self.checkedCall(0, values: ["{1, 2}", "count"])
+        let rightCheck = Self.checkedCall(3, values: ["{3}", "1"])
+        let action = try #require(source.split(separator: "\n").first { $0.hasPrefix("advance == ") })
+        #expect(action.hasPrefix("advance == (IF (IF (\(leftCheck).site # 1) THEN (IF (\(leftCheck).site # 2) "
+            + "THEN (IF (\(rightCheck).site # 1) THEN (IF (\(rightCheck).site # 2) THEN "))
+        #expect(action.hasSuffix(" THEN count' = (\(left) + \(right)) ELSE FALSE)"))
+        #expect(source.contains("\n__SwiftTLAOverflowOperands0_2 == <<\(left), \(right)>>\n"))
         #expect(!source.contains("RECURSIVE ReduceSet"))
         #expect(!source.contains("resolvedFunction"))
     }

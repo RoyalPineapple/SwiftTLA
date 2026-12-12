@@ -1110,5 +1110,15 @@
     "expect_layer": "tests",
     "expect_test": "LibraryDeclarationTests/nestedLibraryInstancePrecedesConsumers",
     "why": "The call still names the correct linked operator, but the emitted private helper appears before its INSTANCE. The test checks the qualified call and both local and instance ordering in the imported module. It needs no TLC and does not check other library dependency shapes."
+  },
+  {
+    "id": "checked-operator-callback-drops-state-capture",
+    "construct": "ordered checked results from operator parameters that read state",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "case .stateVariable(let id):\n                stateCaptures.insert(id)\n                return success(stateParameter(id))",
+    "replace": "case .stateVariable:\n                return nil",
+    "expect_layer": "tests",
+    "expect_test": "OperatorParameterExportTests/stateReadingCallbackRetainsOverflowOperands",
+    "why": "The callback reads other from the current state and may overflow while multiplying. Dropping support for that capture restores the bare call and omits the second assignment's failure. The test binds the capture, the guarded write and its failure operands to the same helper."
   }
 ]
