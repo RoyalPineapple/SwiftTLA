@@ -95,10 +95,9 @@ private func compileAgainstTestProducts(
         #endif
         let classicModules = products.appendingPathComponent("Modules")
         let modules = fm.fileExists(atPath: classicModules.path) ? classicModules : products
+        var names = ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLA", "TLAPlusSyntax", "Crypto"]
         #if os(Linux)
-        var names = ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLA", "Crypto", "CryptoBoringWrapper"]
-        #else
-        var names = ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLA", "Crypto"]
+        names.append("CryptoBoringWrapper")
         #endif
         if usingCompiler {
             names += ["SwiftTLANativeCompiler", "SwiftTLACompilerSupport", "SwiftBasicFormat", "SwiftDiagnostics",
