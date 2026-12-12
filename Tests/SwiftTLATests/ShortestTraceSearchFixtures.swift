@@ -39,6 +39,21 @@ struct NumberedGraph: Sendable, CustomStringConvertible {
             (0..<(1 << count)).map { initial in NumberedGraph(count: count, edges: edges, initial: initial) }
         }
     }
+
+    /// Minimum distances by repeated edge relaxation. Nil marks an unreachable state.
+    func fewestEdges() -> [Int?] {
+        var distance = [Int?](repeating: nil, count: successors.count)
+        for state in initial { distance[state] = 0 }
+        for _ in successors.indices {
+            for (source, targets) in successors.enumerated() {
+                guard let here = distance[source] else { continue }
+                for target in targets where distance[target].map({ $0 > here + 1 }) ?? true {
+                    distance[target] = here + 1
+                }
+            }
+        }
+        return distance
+    }
 }
 
 /// `ShortestTraceSearch` with one defect: a discovered state gets the level of the state it was found

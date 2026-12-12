@@ -45,6 +45,55 @@ private func expectSameTraces<Machine: StateMachine>(_ graph: ReachabilityGraph<
     }
 }
 
+private func edgeListMachines(_ numbered: NumberedGraph) throws -> [EdgeListWalk.Machine] {
+    let search = numbered.configuration(goal: nil)
+    let configuration = EdgeListWalk.Configuration(
+        stateCount: search.stateCount, offsets: search.offsets, targets: search.targets)
+    return try numbered.initial.map {
+        try EdgeListWalk.Machine.makeMachine(.init(node: $0 + 1), configuration: configuration)
+    }
+}
+
+private func expectReplay(
+    _ trace: [(action: EdgeListWalk.Action?, state: EdgeListWalk.Machine.Snapshot)],
+    from initial: EdgeListWalk.Machine, to target: EdgeListWalk.Machine.Snapshot, in numbered: NumberedGraph,
+    _ comment: Comment
+) throws {
+    let first = try #require(trace.first, comment)
+    #expect(first.action == nil, comment)
+    #expect(first.state == initial.snapshot, comment)
+
+    let labels: [EdgeListWalk.Action] = [.followEdge1, .followEdge2, .followEdge3, .followEdge4]
+    var node = initial.state.node - 1
+    var machine = initial
+    for step in trace.dropFirst() {
+        let label = try #require(step.action, comment)
+        let column = try #require(labels.firstIndex(of: label), comment)
+        let row = numbered.successors[node]
+        try #require(row.indices.contains(column), comment)
+        node = row[column]
+        #expect(step.state.state.node == node + 1, comment)
+        try machine.send(label)
+        #expect(machine.snapshot == step.state, comment)
+    }
+    #expect(machine.snapshot == target, comment)
+}
+
+private func expectTiedTrace(
+    _ numbered: NumberedGraph, states: [Int], labels: [EdgeListWalk.Action]
+) throws {
+    let initial = try edgeListMachines(numbered)
+    let first = try #require(states.first)
+    let last = try #require(states.last)
+    let start = try #require(initial.first { $0.state.node == first + 1 })
+    let target = try EdgeListWalk.Machine.makeMachine(.init(node: last + 1), configuration: start.configuration).snapshot
+    let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: numbered.successors.count + 1)
+    let trace = try graph.trace(to: target)
+    #expect(trace.map { $0.state.state.node - 1 } == states, "\(numbered)")
+    #expect(trace.map(\.action) == [nil] + labels.map(Optional.some), "\(numbered)")
+    try expectReplay(trace, from: start, to: target, in: numbered, "\(numbered)")
+}
+
 /// `ReachabilityGraph.trace(to:)` runs the search machine generated from the `ShortestTraceSearch` model.
 /// It chooses the trace a plain breadth-first search chooses: initial states in order, sources in queue
 /// order, edges in list order, the first way found.
@@ -81,14 +130,59 @@ struct ShortestTraceSearchReachabilityTraceTests {
             }))
         }
         for numbered in graphs {
-            let search = numbered.configuration(goal: nil)
-            let configuration = EdgeListWalk.Configuration(
-                stateCount: search.stateCount, offsets: search.offsets, targets: search.targets)
-            let initial = try numbered.initial.map {
-                try EdgeListWalk.Machine.makeMachine(.init(node: $0 + 1), configuration: configuration)
-            }
+            let initial = try edgeListMachines(numbered)
             let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 64)
             try expectSameTraces(graph, initialMachines: initial, "\(numbered)")
         }
+    }
+
+    @Test("public traces match minimum distances and replay their labels on every directed graph through three states",
+          arguments: 1...3)
+    func replaysEverySmallSingleSourceGraph(count: Int) throws {
+        let graphs = NumberedGraph.all(count: count).filter { $0.initial.count == 1 }
+        #expect(graphs.count == count * (1 << (count * count)))
+        for numbered in graphs {
+            let distances = numbered.fewestEdges()
+            let initial = try edgeListMachines(numbered)
+            let start = try #require(initial.first)
+            let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: count + 1)
+            for (goal, distance) in distances.enumerated() {
+                let comment: Comment = "\(numbered), goal \(goal)"
+                let target = try EdgeListWalk.Machine.makeMachine(
+                    .init(node: goal + 1), configuration: start.configuration).snapshot
+                if let distance {
+                    let trace = try graph.trace(to: target)
+                    #expect(trace.count == distance + 1, comment)
+                    try expectReplay(trace, from: start, to: target, in: numbered, comment)
+                } else {
+                    #expect(throws: ExplorationError.traceTargetNotReachable, comment) {
+                        try graph.trace(to: target)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func emptyGraphHasNoTrace() throws {
+        #expect(try shortestTrace(offsets: [0], targets: [], initial: [], goal: 0) == nil)
+    }
+
+    @Test("the first parallel edge supplies the action label after reordering the row", arguments: [false, true])
+    func parallelEdgeOrder(selfLoopFirst: Bool) throws {
+        let row = selfLoopFirst ? [0, 1, 1] : [1, 1, 0]
+        let graph = NumberedGraph(successors: [row, []], initial: [0])
+        try expectTiedTrace(graph, states: [0, 1], labels: [selfLoopFirst ? .followEdge2 : .followEdge1])
+    }
+
+    @Test("the first source supplies the path when two sources are equally close", arguments: [false, true])
+    func equalDistanceSources(reversed: Bool) throws {
+        let graph = NumberedGraph(successors: [[2], [1, 2], []], initial: reversed ? [1, 0] : [0, 1])
+        try expectTiedTrace(graph, states: [reversed ? 1 : 0, 2], labels: [reversed ? .followEdge2 : .followEdge1])
+    }
+
+    @Test func reversedAdjacencySelectsTheOtherShortestRoute() throws {
+        // The fixed-graph test lists 1 before 2. Listing 2 first must send this path through 2 instead.
+        let graph = NumberedGraph(successors: [[2, 1], [3], [3], []], initial: [0])
+        try expectTiedTrace(graph, states: [0, 2, 3], labels: [.followEdge1, .followEdge1])
     }
 }

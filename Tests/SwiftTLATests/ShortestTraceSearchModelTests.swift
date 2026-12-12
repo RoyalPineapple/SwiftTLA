@@ -55,20 +55,6 @@ private func plainSearch(_ graph: NumberedGraph, goal: Int?) -> SearchResult {
                  queue: order.map { $0 + 1 }, trace: walk.map { $0.state + 1 }, traceEdges: walk.map { ($0.edge ?? -1) + 1 })
 }
 
-/// The fewest edges from an initial state to each state, by relaxing every edge once for each state.
-/// Nil for a state no initial state reaches.
-private func fewestEdges(_ graph: NumberedGraph) -> [Int?] {
-    var distance = [Int?](repeating: nil, count: graph.successors.count)
-    for state in graph.initial { distance[state] = 0 }
-    for _ in graph.successors.indices {
-        for (source, targets) in graph.successors.enumerated() {
-            guard let here = distance[source] else { continue }
-            for target in targets where distance[target].map({ $0 > here + 1 }) ?? true { distance[target] = here + 1 }
-        }
-    }
-    return distance
-}
-
 /// Runs the generated machine to its end.
 private func generatedSearch(_ graph: NumberedGraph, goal: Int?) throws -> SearchResult {
     var machine = try ShortestTraceSearch.Machine.makeMachine(configuration: graph.configuration(goal: goal))
@@ -169,7 +155,7 @@ struct ShortestTraceSearchModelTests {
           arguments: 0...3)
     func levelsAreFewestEdges(count: Int) throws {
         for graph in NumberedGraph.all(count: count) {
-            let distance = fewestEdges(graph)
+            let distance = graph.fewestEdges()
             let whole = try generatedSearch(graph, goal: nil)
             #expect(whole.level == distance.map { $0.map { $0 + 1 } ?? 0 }, "\(graph)")
             #expect(whole == plainSearch(graph, goal: nil), "\(graph)")
