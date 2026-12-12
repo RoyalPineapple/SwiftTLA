@@ -147,7 +147,12 @@ struct ImportedModuleConfigurationTests {
                 let successor = try #require(machine.successors().first)
                 #expect(successor.machine.state.sequence._indexedValues.count == machine.state.length)
             }
-            #expect(try compiledFixture(ConfiguredSequenceMachine.self, in: "ImportedModuleConfigurationFixtures.swift").render(validation: scenario).tlaBundle.imports.map(\.name) == ["ZSequences"])
+            let model = try compiledFixture(ConfiguredSequenceMachine.self, in: "ImportedModuleConfigurationFixtures.swift")
+            let bundle = try model.render(validation: scenario).tlaBundle
+            #expect(Set(bundle.imports.map(\.name)) == ["ZSequences", "ZeroBasedSequenceOperators"])
+            let length = try #require(bundle.imports.first { $0.name == "ZeroBasedSequenceOperators" })
+            #expect(length.tla.contains("Cardinality(DOMAIN sequence)"))
+            #expect(bundle.tla.contains("ZeroBasedSequenceOperators!length("))
         }
     }
 
