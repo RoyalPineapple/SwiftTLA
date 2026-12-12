@@ -1,10 +1,122 @@
 import Foundation
 import SwiftParser
 import SwiftSyntax
+import SwiftSyntaxMacroExpansion
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
+import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
+
+private var stepGrowthBenchmarkRequested: Bool {
+    ProcessInfo.processInfo.environment["SWIFTTLA_STEP_GROWTH_BENCHMARK"] == "1"
+}
+
+private func counterSource(actions: [String], operation: String) -> String {
+    let steps = actions.map { name in
+        """
+        Do(Action.\(name)) {
+            Assign(state.written, to: true)
+            Assign(state.value, to: state.value \(operation) 1)
+        }
+        """
+    }
+    return """
+        import SwiftTLA
+        import SwiftTLAMacros
+
+        @TLAModel
+        enum Counter {
+            struct State {
+                var value: Int = 0
+                var written: Bool = false
+            }
+            enum Action: String, CaseIterable, Sendable { case \(actions.joined(separator: ", ")) }
+            static let spec: TLASpec = #spec(State.self, actions: Action.self,
+                initially: .init(value: .oneOf(SetExpr<Int>.literal(0, 9223372036854775807)))) { state in
+                Algorithm("counter") {
+                    \(steps.joined(separator: "\n"))
+                }
+            }
+        }
+        """
+}
+
+private func stepGrowthClient(actions: [String], delta: Int) -> String {
+    let actionCases = actions.map { ".\($0)" }.joined(separator: ", ")
+    return #"""
+        import SwiftTLA
+
+        @main struct StepGrowthClient {
+            static func main() throws {
+                let actions: [Counter.Action] = [\#(actionCases)]
+                let delta = \#(delta)
+                let initial = try Counter.Machine.makeMachine(.init(value: 0, written: false))
+                let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: actions.count + 2)
+                let edges = graph.transitions
+                precondition(edges.count == actions.count + 1, "The complete graph must reach every prefix")
+                precondition(graph.initialStates == [initial.snapshot])
+
+                var sent = initial
+                for (index, action) in actions.enumerated() {
+                    let before = sent.snapshot
+                    try sent.send(action)
+                    let successors = edges[before] ?? []
+                    precondition(successors.count == 1, "Expected exactly one enabled action at each prefix")
+                    precondition(successors[0].action == action && successors[0].target == sent.snapshot)
+                    precondition(sent.state.value == (index + 1) * delta && sent.state.written)
+                }
+                var ran = initial
+                let completed = try ran.runToCompletion(maximumSteps: actions.count)
+                precondition(completed == actions.count && ran.snapshot == sent.snapshot)
+
+                if delta == 1 {
+                    var attempted = try Counter.Machine.makeMachine(.init(value: Int.max, written: false))
+                    let before = attempted.snapshot
+                    try expectOverflow { try attempted.send(actions[0]) }
+                    precondition(attempted.snapshot == before, "send must leave the preceding write uncommitted")
+                    try expectOverflow { _ = try attempted.runToCompletion(maximumSteps: actions.count) }
+                    precondition(attempted.snapshot == before, "A failed action must leave the preceding write uncommitted")
+                }
+
+                let steps = 65_536
+                let runs = steps / actions.count
+                for sample in 1...3 {
+                    try measure("send", sample: sample, initial: initial, runs: runs, steps: steps, delta: delta) { machine in
+                        for action in actions { try machine.send(action) }
+                    }
+                    try measure("run", sample: sample, initial: initial, runs: runs, steps: steps, delta: delta) { machine in
+                        _ = try machine.runToCompletion(maximumSteps: actions.count)
+                    }
+                }
+            }
+
+            private static func expectOverflow(_ body: () throws -> Void) throws {
+                do {
+                    try body()
+                    preconditionFailure("Expected overflow after the first write")
+                } catch let error as NativeMachineEvaluationError {
+                    precondition(error == .integerOverflow(.addition, operands: [Int.max, 1]))
+                }
+            }
+
+            private static func measure(_ path: String, sample: Int, initial: Counter.Machine, runs: Int,
+                                        steps: Int, delta: Int, body: (inout Counter.Machine) throws -> Void) rethrows {
+                let start = ContinuousClock.now
+                var total = 0
+                for _ in 0..<runs {
+                    var machine = initial
+                    try body(&machine)
+                    total += machine.state.value
+                }
+                let elapsed = ContinuousClock.now - start
+                precondition(total == steps * delta)
+                print("machine-growth-runtime actions=\(steps / runs) delta=\(delta) path=\(path)"
+                    + " sample=\(sample) runs=\(runs) steps=\(steps) wall=\(elapsed)")
+            }
+        }
+        """#
+}
 
 /// Parse generated declarations with the same stack as the command-line generator. A Swift Testing
 /// worker on macOS has only 512 KB. Keep the assertions on the original test task.
@@ -110,19 +222,7 @@ struct OneStepBodyTests {
         for count in [1, 4, 16] {
             let names = (0..<count).map { "advance\($0)" }
             let operation = recordsOverflow ? "+" : "-"
-            let steps = names.map { "Do(Action.\($0)) { Assign(state.value, to: state.value \(operation) 1) }" }
-            let source = """
-                @TLAModel
-                enum Counter {
-                    struct State { var value: Int = 0 }
-                    enum Action: String, CaseIterable, Sendable { case \(names.joined(separator: ", ")) }
-                    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-                        Algorithm("counter") {
-                            \(steps.joined(separator: "\n"))
-                        }
-                    }
-                }
-                """
+            let source = counterSource(actions: names, operation: operation)
             let model = try CompiledModel(source: source, declarationNamed: "Counter")
             let members = try model.nativeMembers()
             let declaration = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
@@ -177,6 +277,37 @@ struct OneStepBodyTests {
             print("machine-growth op=\(operation) actions=\(count) bytes=\(text.utf8.count) lines=\(text.split(separator: "\n").count) braces=\(maximum)")
         }
         #expect(depths[2] == depths[1])
+    }
+
+    @Test("Compile and execute matched generated action families at increasing sizes",
+          .enabled(if: stepGrowthBenchmarkRequested))
+    func compiledActionGrowth() async throws {
+        for (operation, delta) in [("-", -1), ("+", 1)] {
+            for count in [1, 4, 16] {
+                let actions = (0..<count).map { "advance\($0)" }
+                let source = counterSource(actions: actions, operation: operation)
+                let (expansion, diagnostics, expansionTime) = await onGeneratorStack {
+                    let start = ContinuousClock.now
+                    let file = Parser.parse(source: source)
+                    let context = BasicMacroExpansionContext(
+                        sourceFiles: [file: .init(moduleName: "GeneratedConsumer", fullFilePath: "Counter.swift")])
+                    let expanded = Result { try MacroExpansionHost.expandEngineModel(file, in: context) }
+                    return (expanded, context.diagnostics.map(\.message), ContinuousClock.now - start)
+                }
+                try #require(diagnostics.isEmpty, Comment(rawValue: diagnostics.joined(separator: "\n")))
+                let expanded = try expansion.get()
+                let files = [("Counter.swift", expanded), ("Client.swift", stepGrowthClient(actions: actions, delta: delta))]
+                var build: ExternalConsumerBuildMeasurement?
+                let result = try runExternalGeneratedConsumer(files: files, recordBuild: { build = $0 })
+                try #require(result.status == 0, Comment(rawValue: result.output))
+                let measurement = try #require(build)
+                print("machine-growth-build op=\(operation) actions=\(count) authoredBytes=\(source.utf8.count)"
+                    + " expandedBytes=\(expanded.utf8.count) expandedLines=\(expanded.split(separator: "\n").count)"
+                    + " expansionWall=\(expansionTime)"
+                    + " compileLinkWall=\(measurement.wallTime) executableBytes=\(measurement.executableBytes)")
+                print(result.output, terminator: "")
+            }
+        }
     }
 
     @Test("each committed engine machine has one body for each step with one outcome, and no second copy")

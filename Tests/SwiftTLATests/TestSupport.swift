@@ -63,10 +63,19 @@ func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = fals
         usingCompiler: usingCompiler)
 }
 
+struct ExternalConsumerBuildMeasurement {
+    let wallTime: Duration
+    let executableBytes: Int
+}
+
 /// Compiles the files as one module, in the given order. The driver type-checks each file in its own job,
 /// so a declaration from one file is first seen from inside another.
 func runExternalGeneratedConsumer(files: [(name: String, source: String)], packageInternal: Bool = false,
-                                  usingCompiler: Bool = false) throws -> (status: Int32, output: String) {
+                                  usingCompiler: Bool = false,
+                                  recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil) throws -> (status: Int32, output: String) {
+    if recordBuild != nil, externalConsumerScratch == nil {
+        throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "Measure through scripts/local-validation.sh."])
+    }
     let fm = FileManager.default
     let directory = (externalConsumerScratch ?? fm.temporaryDirectory)
         .appendingPathComponent("generated-consumer-source-\(UUID().uuidString)")
@@ -79,12 +88,13 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
     }
     return try compileAgainstTestProducts(
         inputs: inputs, moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
-        usingCompiler: usingCompiler, packageInternal: packageInternal, run: true)
+        usingCompiler: usingCompiler, packageInternal: packageInternal, run: true, recordBuild: recordBuild)
 }
 
 private func compileAgainstTestProducts(
     inputs: [URL], moduleName: String, parseAsLibrary: Bool, strict: Bool,
-    usingCompiler: Bool, packageInternal: Bool, run: Bool
+    usingCompiler: Bool, packageInternal: Bool, run: Bool,
+    recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil
 ) throws -> (status: Int32, output: String) {
     try withSerializedExternalPackageBuild {
         let fm = FileManager.default
@@ -164,10 +174,18 @@ private func compileAgainstTestProducts(
         }
         if parseAsLibrary { driver += ["-parse-as-library"] }
         if strict { driver += ["-warnings-as-errors", "-enable-experimental-feature", "StrictConcurrency"] }
+        let started = ContinuousClock.now
         let build = try runExternalConsumerProcess(driver + [
             "-swift-version", "5", "-module-name", moduleName, "-I", modules.path,
             "-o", executable.path,
         ] + pluginArguments + inputs.map(\.path) + linkInputs.map(\.path) + linkerFlags)
+        let wallTime = ContinuousClock.now - started
+        if build.status == 0, let recordBuild {
+            guard let bytes = try executable.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
+                throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: executable.path])
+            }
+            recordBuild(.init(wallTime: wallTime, executableBytes: bytes))
+        }
         guard build.status == 0, run else { return build }
         return try runExternalConsumerProcess([executable.path])
     }
