@@ -94,6 +94,28 @@ struct ValidationEvidenceComparisonTests {
         }
     }
 
+    @Test("the combined comparison checks the case limit before preparing a shared graph")
+    func sharedGeneratedSpoolRequiresRequestedStateLimit() throws {
+        let root = try fixture(maximumStates: 2)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let native = root.appendingPathComponent("native")
+        let oracle = root.appendingPathComponent("oracle")
+
+        let standalone = try compare(root)
+        #expect(standalone.result == "exact")
+        #expect(standalone.graphCompared)
+        _ = try ValidationEvidenceComparison.GeneratedSpool(native: native, oracle: oracle, caseID: "fixture",
+            maximumStates: 2, actions: actions, directory: root.appendingPathComponent("matching"))
+
+        let rejected = root.appendingPathComponent("stale")
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
+            "state limit mismatch: requested 1, native 2, generated TLC 2")) {
+            try ValidationEvidenceComparison.GeneratedSpool(native: native, oracle: oracle, caseID: "fixture",
+                maximumStates: 1, actions: actions, directory: rejected)
+        }
+        #expect(!FileManager.default.fileExists(atPath: rejected.path))
+    }
+
     @Test("procedure source names map to emitted native and TLC action names")
     func procedureActionAliasMatches() throws {
         let root = try fixture(nativeAction: "enter", tlcAction: "enter")
