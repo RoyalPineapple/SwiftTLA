@@ -1,3 +1,4 @@
+import SwiftTLANativeCompiler
 import Testing
 @testable import SwiftTLA
 
@@ -22,13 +23,21 @@ struct TLCConfigurationSelectionTests {
 
     @Test("validation selects declared checks without changing the emitted model")
     func selectsChecksFromRenderedModel() throws {
-        let x = Var<Int>("x")
-        let rendered = try TLASpec("SelectedChecks") {
-            Variable(x, 0)
-            Action("Advance") { x.becomes(x + 1) }
-            Invariant("Nonnegative") { x >= 0 }
-            Eventually("Progress", x > 0)
-        }.compile().productExport()
+        let rendered = try CompiledModel(source: """
+        @TLAModel
+        enum SelectedChecks {
+            struct State { var x: Int = 0 }
+            enum Action: String, CaseIterable, Sendable { case Advance }
+
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self) { state in
+                    SwiftTLA.Action("Advance") { state.x.becomes(state.x + 1) }
+                    Invariant("Nonnegative") { state.x >= 0 }
+                    Eventually("Progress", state.x > 0)
+                }
+            }
+        }
+        """, declarationNamed: "SelectedChecks").render()
         let complete = try rendered.tlaBundle(checking: [], checkDeadlock: false)
         let invariant = try rendered.tlaBundle(checking: ["Nonnegative"], checkDeadlock: true)
         let temporal = try rendered.tlaBundle(checking: ["Progress"], checkDeadlock: false)
@@ -53,11 +62,19 @@ struct TLCConfigurationSelectionTests {
 
     @Test("explicit TLC symmetry selection never silently becomes an unreduced check")
     func rejectsUnsupportedSymmetrySelection() throws {
-        let x = Var<Int>("x")
-        let noSymmetry = try TLASpec("NoSymmetry") {
-            Variable(x, 0)
-            Action("Stay") { x.stays }
-        }.compile().productExport()
+        let noSymmetry = try CompiledModel(source: """
+        @TLAModel
+        enum NoSymmetry {
+            struct State { var x: Int = 0 }
+            enum Action: String, CaseIterable, Sendable { case Stay }
+
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self) { state in
+                    SwiftTLA.Action("Stay") { state.x.stays }
+                }
+            }
+        }
+        """, declarationNamed: "NoSymmetry").render()
         #expect(throws: CompilationDiagnostic.self) {
             _ = try noSymmetry.tlaBundle(
                 checking: [], checkDeadlock: true,
@@ -68,13 +85,23 @@ struct TLCConfigurationSelectionTests {
             _ = try noSymmetry.tlaBundle(symmetryReduction: .enabled(maximumPermutationCount: 2))
         }
 
-        let declared = try TLASpec("DeclaredSymmetry") {
-            Variable(x, 0)
-            Action("Stay") { x.stays }
-            Invariant("Nonnegative") { x >= 0 }
-            Eventually("Progress", x > 0)
-            Symmetry("Members", Set([0, 1]))
-        }.compile().productExport()
+        let declared = try CompiledModel(source: """
+        @TLAModel
+        enum DeclaredSymmetry {
+            enum Member: Int, CaseIterable { case zero = 0, one = 1 }
+            struct State { var x: Int = 0 }
+            enum Action: String, CaseIterable, Sendable { case Stay }
+
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self) { state in
+                    SwiftTLA.Action("Stay") { state.x.stays }
+                    Invariant("Nonnegative") { state.x >= 0 }
+                    Eventually("Progress", state.x > 0)
+                    Symmetry("Members", Set(Member.all))
+                }
+            }
+        }
+        """, declarationNamed: "DeclaredSymmetry").render()
         #expect(try declared.tlaBundle(
             checking: ["Nonnegative"], checkDeadlock: true,
             symmetryReduction: .enabled(maximumPermutationCount: 2)
