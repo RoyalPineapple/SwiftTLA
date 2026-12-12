@@ -507,14 +507,11 @@ public struct Pair<First: TLAValueType, Second: TLAValueType>: TLAValueType, Has
     Second._formalHash(value.second, into: &hasher)
   }
 
-  public static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.sourceIssue == rhs.sourceIssue && _formallyEqual(lhs, rhs)
-  }
+  // Formal equality and hash only: `sourceIssue` reads every member's formal value, which would make each
+  // comparison and hash of a tuple of collections walk them in full (a seen-state key, for example).
+  public static func == (lhs: Self, rhs: Self) -> Bool { _formallyEqual(lhs, rhs) }
 
-  public func hash(into hasher: inout Hasher) {
-    hasher.combine(sourceIssue)
-    Self._formalHash(self, into: &hasher)
-  }
+  public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 
   public static func literal(_ first: First, _ second: Second) -> Expr<Self> {
     Expr(.tupleLiteral([first.stateExpr, second.stateExpr]))
@@ -583,14 +580,11 @@ public struct Triple<First: TLAValueType, Second: TLAValueType, Third: TLAValueT
     Third._formalHash(value.third, into: &hasher)
   }
 
-  public static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.sourceIssue == rhs.sourceIssue && _formallyEqual(lhs, rhs)
-  }
+  // Formal equality and hash only: `sourceIssue` reads every member's formal value, which would make each
+  // comparison and hash of a tuple of collections walk them in full (a seen-state key, for example).
+  public static func == (lhs: Self, rhs: Self) -> Bool { _formallyEqual(lhs, rhs) }
 
-  public func hash(into hasher: inout Hasher) {
-    hasher.combine(sourceIssue)
-    Self._formalHash(self, into: &hasher)
-  }
+  public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 
   public static func literal(_ first: First, _ second: Second, _ third: Third) -> Expr<Self> {
     Expr(.tupleLiteral([first.stateExpr, second.stateExpr, third.stateExpr]))
@@ -661,14 +655,11 @@ public struct Quadruple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
     Fourth._formalHash(value.fourth, into: &hasher)
   }
 
-  public static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.sourceIssue == rhs.sourceIssue && _formallyEqual(lhs, rhs)
-  }
+  // Formal equality and hash only: `sourceIssue` reads every member's formal value, which would make each
+  // comparison and hash of a tuple of collections walk them in full (a seen-state key, for example).
+  public static func == (lhs: Self, rhs: Self) -> Bool { _formallyEqual(lhs, rhs) }
 
-  public func hash(into hasher: inout Hasher) {
-    hasher.combine(sourceIssue)
-    Self._formalHash(self, into: &hasher)
-  }
+  public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 
   public static func literal(_ first: First, _ second: Second, _ third: Third, _ fourth: Fourth) -> Expr<Self> {
     Expr(.tupleLiteral([first.stateExpr, second.stateExpr, third.stateExpr, fourth.stateExpr]))
@@ -742,14 +733,11 @@ public struct Quintuple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
   }
   public static var defaultValue: Self { Self() }
 
-  public static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.sourceIssue == rhs.sourceIssue && _formallyEqual(lhs, rhs)
-  }
+  // Formal equality and hash only: `sourceIssue` reads every member's formal value, which would make each
+  // comparison and hash of a tuple of collections walk them in full (a seen-state key, for example).
+  public static func == (lhs: Self, rhs: Self) -> Bool { _formallyEqual(lhs, rhs) }
 
-  public func hash(into hasher: inout Hasher) {
-    hasher.combine(sourceIssue)
-    Self._formalHash(self, into: &hasher)
-  }
+  public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 
   public static func literal(_ first: First, _ second: Second, _ third: Third,
     _ fourth: Fourth, _ fifth: Fifth) -> Expr<Self> {
