@@ -341,6 +341,7 @@ extension CompiledModuleMetadata {
     // The refinements stay after the translation too, but the translation never uses them.
     let sections = try PlusCalTranslationSection.split(module: declarations.renderedModuleSource,
       before: constants + preludeDeclarations + declarations.refinements, after: postTranslationDeclarations,
+      definitions: declarations.specificationDefinitions,
       selecting: fairnessProfile.map { .init(original: layout.specificationName, profile: $0.operatorName) },
       initialSelection: initialSelection)
     let module = AuthoredPlusCalModule(

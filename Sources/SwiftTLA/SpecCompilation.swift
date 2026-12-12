@@ -171,6 +171,8 @@ package struct RenderedModule: Sendable, Equatable {
     let constraint: String?
     let actionConstraint: String?
     let ordinaryInitialPredicates: [String]
+    let selectedInitialPredicates: [String]?
+    let specificationDefinitions: [RenderedSpecificationDefinition]
     package var temporalObligations: [PropertyID: [_RenderedTemporalObligation]] = [:]
     package var temporalBindingNames: [BinderID: String] = [:]
     package var actionFailureOperators: [String: String] = [:]
@@ -225,6 +227,8 @@ struct DirectModuleOutput {
     let actionFailures: [String: String]
     let orderedActionFailures: [String: [RenderedActionFailureSite]]
     var ordinaryInitialPredicates: [String] = []
+    var selectedInitialPredicates: [String]?
+    var specificationDefinitions: [RenderedSpecificationDefinition] = []
 }
 
 struct DirectModuleAction: Sendable, Equatable {
@@ -2650,12 +2654,15 @@ extension CompiledProgram {
             }
         }
         let initialSelection = try plusCalInitialSelectionNames.map { names in
+            guard let selected = declarations.selectedInitialPredicates else {
+                throw PlusCalTranslationSection.invalidInitialSelection()
+            }
             var predicates = declarations.ordinaryInitialPredicates
             if let index = layout.variables.firstIndex(where: { $0.declaration.origin == .programCounter }) {
                 predicates[index] = try authoredAlgorithm.initialControl(for: layout.variables[index].id, renderer: renderer)
             }
             return PlusCalTranslationSection.InitialSelection(names: names, specification: layout.specificationName,
-                ordinaryPredicates: predicates)
+                ordinaryPredicates: predicates, selectedPredicates: selected)
         }
         let module = try metadata.authoredPlusCalModule(algorithm: selectedAlgorithm,
             layout: layout, declarations: declarations,
@@ -3321,6 +3328,8 @@ private extension CompiledModuleMetadata {
             properties: Dictionary(uniqueKeysWithValues: invariants + temporalProperties),
             constraint: constraint, actionConstraint: actionConstraint,
             ordinaryInitialPredicates: directOutput.ordinaryInitialPredicates,
+            selectedInitialPredicates: directOutput.selectedInitialPredicates,
+            specificationDefinitions: directOutput.specificationDefinitions,
             temporalObligations: Dictionary(uniqueKeysWithValues: try behavior.temporalProperties.compactMap { property in
                 guard let obligations = try renderer.temporalObligations(property.expression) else { return nil }
                 return (property.id, obligations)
@@ -3740,14 +3749,7 @@ private extension CompiledModuleMetadata {
                 initialPredicates.append(invariant.name)
             }
         }
-        if initialPredicates.isEmpty {
-            lines.append("Init == TRUE")
-        } else if initialPredicates.count == 1 {
-            lines.append("Init == \(initialPredicates[0])")
-        } else {
-            lines.append("Init ==")
-            for predicate in initialPredicates { lines.append("  /\\ \(predicate)") }
-        }
+        lines.append(try RenderedSpecificationDefinition.initialization(predicates: initialPredicates))
         lines.append("")
 
         // shortcut: prefixes without a definedness rule still need outcome lowering.
@@ -4042,20 +4044,16 @@ private extension CompiledModuleMetadata {
         }
         lines.append("")
 
-        lines.append("\(layout.specificationName) ==")
-        lines.append("  /\\ Init")
-        lines.append("  /\\ [][Next]_\(varsTuple)")
-        for condition in behavior.fairness {
-            lines.append("  /\\ \(try renderer.fairness(condition, vars: varsTuple, actionCalls: emittedActionCallNames))")
-        }
-        lines.append("")
-        for profile in behavior.fairnessProfiles {
-            lines.append("\(profile.operatorName) ==")
-            lines.append("  /\\ Init")
-            lines.append("  /\\ [][Next]_\(varsTuple)")
-            for condition in profile.fairness {
-                lines.append("  /\\ \(try renderer.fairness(condition, vars: varsTuple, actionCalls: emittedActionCallNames))")
+        let specifications = [(layout.specificationName, behavior.fairness)]
+            + behavior.fairnessProfiles.map { ($0.operatorName, $0.fairness) }
+        let specificationDefinitions = try specifications.map { name, fairness in
+            let clauses = try fairness.map {
+                try renderer.fairness($0, vars: varsTuple, actionCalls: emittedActionCallNames)
             }
+            return RenderedSpecificationDefinition(name: name, frame: varNames, fairness: clauses)
+        }
+        for definition in specificationDefinitions {
+            lines.append(try definition.source())
             lines.append("")
         }
         for view in behavior.validationViews {
@@ -4075,7 +4073,9 @@ private extension CompiledModuleMetadata {
         return DirectModuleOutput(source: completedSource(), evaluationFailureDeclarations: evaluationFailureDeclarations,
             evaluationInvariant: evaluationInvariant, initialFailureAggregate: initialFailureAggregate,
             initialFailureRecord: initialFailureRecord, actionFailures: actionFailures, orderedActionFailures: orderedActionFailures,
-            ordinaryInitialPredicates: ordinaryInitialPredicates)
+            ordinaryInitialPredicates: ordinaryInitialPredicates,
+            selectedInitialPredicates: selectedInitialInvariant == nil ? nil : initialPredicates,
+            specificationDefinitions: specificationDefinitions)
     }
 
     func tlcConfiguration(specificationName: String, behavior: CompiledBehavior, replacements: [TLCModuleReplacement],
