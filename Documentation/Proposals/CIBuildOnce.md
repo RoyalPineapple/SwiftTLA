@@ -329,7 +329,14 @@ pre-existing; earlier runs never reached these cases.
 | 9 | 1 failure, then killed | `tlc-test-mc-reachability`: `stateLimitExceeded(10000000)`; then `multipaxos-smr-multipaxos-mc-small` (limit 2,100,000, timeout 8 h) out of memory |
 | 11 | 1 failure, 29 cases | `diagnostic-test-graphs-workers-graphdh`: `stateLimitExceeded(10000000)` |
 | 3 | 3 failures, 30 cases, 2.5 h | `nano-large` (case limit 120,130,844) and `elevator-safety-medium` (100,000,000): the hard-coded 10,000,000 again; `ewd840-anim-0` is a `simulation` case that the test runs as an exhaustive search |
-| 1, 10 | still running at the time of writing | |
+| 1 | lost after 5.5 h, no log | "The hosted runner lost communication with the server" — the memory-starvation signature; the shard holds only `diagnostic-…` scenarios (31) |
+| 10 | cancelled at the 5 h 50 min job limit, no log | 30 cases, including `checkpoint-coordination` (6,000,000), `keyvaluestore-mckvssafetysmall` (4,000,000, timeout 2 h), `boulanger` (10,000,000), `span-tree-five` and `least-circular-substring-small` (2,000,000 each) |
+
+Result: `swift-tests` failed only because of the scenario shards: 4 of 12 passed, 5 completed
+with failures, 3 were lost to memory or time. Every other job passed, including both
+builds, the engine-machine check, `canonical-corpus-export`, the parity shard, and the Apple
+and portable jobs. The scenario suite is not mergeable as a required check until the items
+below are fixed.
 
 Corrections to §3: the scenario running when the old leg died was
 `diagnostic-test-graphs-workers-graphdh` (the last one started; it exceeds 10,000,000
