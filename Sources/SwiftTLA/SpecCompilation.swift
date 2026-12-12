@@ -3133,7 +3133,9 @@ private extension CompiledModuleMetadata {
             layout: layout, bindings: bindings,
             operators: semantics.operators, actions: semantics.behavior.actions, functions: [], moduleNames: moduleNames,
             parameterDomains: semantics.behavior.parameterDomains, modelValueSymbols: modelValueSymbols)
-        let definitions = try semantics.operators.formalDefinitionIDs.prefix(formalDefinitionCount).map(renderer.formalDefinition)
+        let definitionIDs = semantics.operators.formalDefinitionIDs.prefix(formalDefinitionCount)
+        let definitions = try definitionIDs.map(renderer.formalDefinition)
+        let formalRecursion = try renderer.formalRecursionDeclarations(definitionIDs)
         let instances = try semantics.moduleInstances.map(renderer.moduleInstance)
         let renderedRefinements = try refinements.map(renderer.refinement)
         let renderedFormalModuleReplacements = try semantics.formalModuleReplacements.map(renderer.formalModuleReplacement)
@@ -3145,7 +3147,7 @@ private extension CompiledModuleMetadata {
         behavior.outlineGuards()
         return try assembleModule(behavior: behavior, renderer: renderer,
             definitions: definitions,
-            definitionsBeforeInstances: module.definitionsBeforeInstances.map { definitions[$0] },
+            definitionsBeforeInstances: formalRecursion + module.definitionsBeforeInstances.map { definitions[$0] },
             definitionsAfterInstances: module.definitionsAfterInstances.map { definitions[$0] },
             instances: instances, recursiveFunctions: recursiveFunctions,
             renderedRefinements: renderedRefinements,

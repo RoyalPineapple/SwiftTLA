@@ -99,8 +99,9 @@ extension StandardFunctionLibraryTests {
         let bundle = try model.render().tlaBundle
         let definition = try #require(bundle.imports.first { $0.name == "ZeroBasedSequenceOperators" })
         let lines = definition.tla.split(separator: "\n")
-        let declaration = try #require(lines.firstIndex { $0 == "RECURSIVE isLexLeq(_, _, _)" })
-        let recursiveDefinition = try #require(lines.firstIndex { $0.hasPrefix("isLexLeq(left, right, index) == ") })
+        let declaration = try #require(lines.firstIndex { $0 == "RECURSIVE isLexLeq(_, _, _)" }, "\(definition.tla)")
+        let recursiveDefinition = try #require(lines.firstIndex { $0.hasPrefix("isLexLeq(left, right, index) == ") },
+            "\(definition.tla)")
         #expect(declaration < recursiveDefinition)
         let recursiveBody = lines[recursiveDefinition]
         #expect(recursiveBody.contains("left[index]"))

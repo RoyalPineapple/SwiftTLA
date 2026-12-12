@@ -259,21 +259,7 @@ struct CompiledLowerer {
         let fairness = try spec.fairness.enumerated().map { offset, condition in
             try lower(condition, actions: actionsByID, sourceActions: spec.actions, at: "fairness[\(offset)]")
         }
-        let formalOperators: [CompiledOperatorDefinition] = try spec.formalOperatorDefinitions.map { definition in
-            let path = "formalOperators.\(definition.name)"
-            if let issue = definition.sourceIssue {
-                throw issue.compilationDiagnostic(stage: .binding, path: path)
-            }
-            guard let id = rootScope.operators[definition.name] else { throw diagnostic(path: path) }
-            let scope = try bind(definition.parameters, at: "\(path).parameters", scope: rootScope)
-            return CompiledOperatorDefinition(
-                id: id,
-                parameters: try compiledParameters(definition.parameters, scope: scope, at: "\(path).parameters"),
-                domain: nil,
-                body: try lower(definition.body, at: "\(path).body", scope: scope),
-                isRecursive: false, capturedBindings: [], referencedOperators: []
-            )
-        }
+        let formalOperators = try lowerFormalDefinitions(spec.formalOperatorDefinitions, scope: rootScope)
         let recursiveFunctions: [CompiledOperatorDefinition] = try spec.recursiveFuncs.map { function in
             let path = "recursiveFunctions.\(function.name)"
             guard let id = rootScope.operators[function.name] else { throw diagnostic(path: path) }
@@ -1324,6 +1310,32 @@ struct CompiledLowerer {
         scope: BindingScope
     ) throws -> CompiledExpression {
         try lowerWithReferences(expression, at: path, scope: scope).expression
+    }
+
+    private mutating func lowerFormalDefinitions(
+        _ definitions: [FormalOperatorDefinition], scope: BindingScope
+    ) throws -> [CompiledOperatorDefinition] {
+        let lowered = try definitions.map { definition in
+            let path = "formalOperators.\(definition.name)"
+            if let issue = definition.sourceIssue {
+                throw issue.compilationDiagnostic(stage: .binding, path: path)
+            }
+            guard let id = scope.operators[definition.name] else { throw diagnostic(path: path) }
+            let boundScope = try bind(definition.parameters, at: "\(path).parameters", scope: scope)
+            let parameters = try compiledParameters(definition.parameters, scope: boundScope, at: "\(path).parameters")
+            let body = try lowerWithReferences(definition.body, at: "\(path).body", scope: boundScope)
+            return (id: id, parameters: parameters, body: body)
+        }
+        let numbers = Dictionary(uniqueKeysWithValues: lowered.enumerated().map { ($1.id, $0) })
+        let calls = lowered.map { $0.body.operatorReferences.compactMap { numbers[$0] }.sorted() }
+        // If every reference goes to an earlier definition, there is no cycle.
+        let canRecur = calls.enumerated().contains { index, callees in callees.contains { $0 >= index } }
+        let recursive = canRecur ? try CallCycles(successors: calls).recursive : []
+        return lowered.enumerated().map { index, definition in
+            CompiledOperatorDefinition(id: definition.id, parameters: definition.parameters, domain: nil,
+                body: definition.body.expression, isRecursive: recursive.contains(index),
+                capturedBindings: [], referencedOperators: [])
+        }
     }
 
     private mutating func lowerWithReferences(

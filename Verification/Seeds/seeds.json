@@ -972,6 +972,16 @@
     "why": "After an equal head, the first unequal elements may be at index 1. Skipping that index changes the comparison or reads beyond the prefix."
   },
   {
+    "id": "linked-formal-operator-missing-recursion-declaration",
+    "construct": "A recursive typed helper in an imported TLA+ module",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "definitionsBeforeInstances: formalRecursion + module.definitionsBeforeInstances.map { definitions[$0] },",
+    "replace": "definitionsBeforeInstances: formalRecursion.filter { _ in false } + module.definitionsBeforeInstances.map { definitions[$0] },",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests/recursiveZeroBasedOrder",
+    "why": "The imported definition still calls itself, and the generated Swift still compares sequences correctly, but SANY cannot bind that call without the recursive declaration."
+  },
+  {
     "id": "standard-zero-based-rotation-negative-remainder",
     "construct": "Typed zero-based rotation at a negative shift",
     "file": "Sources/SwiftTLAStandardLibraries/ZeroBasedSequenceOperators.swift",
