@@ -990,5 +990,25 @@
     "expect_layer": "tests",
     "expect_test": "SwiftRecordTypeTests/resolvesConcreteGenericRecords",
     "why": "Swapping the bindings silently gives fields types from a different generic argument while preserving the original nominal name."
+  },
+  {
+    "id": "fold-local-read-captures-outer-parameter",
+    "construct": "Lexical value parameter of a scoped recursive authored helper",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser+HelperFunctions.swift",
+    "find": "let localScope = recursiveScope.extending(binding: name, to: .variable(parameterName),",
+    "replace": "let localScope = recursiveScope.extending(binding: name, to: .variable(name),",
+    "expect_layer": "tests",
+    "expect_test": "StandardFoldLibraryTests/preservesLocalFoldShadowing",
+    "why": "A shadowed formal read must use the current recursive argument instead of capturing the outer value."
+  },
+  {
+    "id": "fold-recurses-before-mapping",
+    "construct": "Order of higher-order operands in a scoped set fold",
+    "file": "Sources/SwiftTLAStandardLibraries/FoldOperators.swift",
+    "find": "return combine(mapping(selected), iter(elements.subtracting(Set([selected]))))",
+    "replace": "let accumulated = iter(elements.subtracting(Set([selected])))\n            return combine(mapping(selected), accumulated)",
+    "expect_layer": "tests",
+    "expect_test": "StandardFoldLibraryTests/checkedFoldOrder",
+    "why": "Evaluating recursion before mapping changes the first overflow operand from the first chosen member to the last."
   }
 ]

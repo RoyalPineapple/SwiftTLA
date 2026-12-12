@@ -239,11 +239,11 @@ package final class ParserSession {
             }
         }
 
-        func binderName(for source: String, in closure: ClosureExprSyntax, ordinal: Int = 0) -> String {
+        func binderName(for source: String, in context: some SyntaxProtocol, ordinal: Int = 0) -> String {
             if source != "_", !source.hasPrefix("$"), !containsBinding(named: source), !hasField(source) {
                 return source
             }
-            let proposed = structuralBinderName(.expression, of: closure, ordinal: ordinal)
+            let proposed = structuralBinderName(.expression, of: context, ordinal: ordinal)
             var occupied = Set(bindings.compactMap(\.sourceName))
             occupied.formUnion(bindings.compactMap(\.declaredField))
             for binding in bindings {
@@ -1244,14 +1244,6 @@ package final class ParserSession {
             return .randomElement(domain)
         }
         if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
-           let operation = scope.recursiveOperator(for: reference) {
-            let arguments = call.arguments.compactMap {
-                decodeTypedFacadeValue($0.expression, scope: scope)
-            }
-            guard arguments.count == call.arguments.count else { return nil }
-            return .recursiveCall(operation, arguments)
-        }
-        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
            let function = scope.value(for: reference),
            call.arguments.count == 1,
            let argument = call.arguments.first.flatMap({
@@ -1832,6 +1824,16 @@ package final class ParserSession {
         expectedType: CompiledValueType? = nil,
         requiresFormalResult: Bool = false
     ) -> StateExpr? {
+        if let call = expression.as(FunctionCallExprSyntax.self),
+           let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) {
+            if let operation = scope.recursiveOperator(for: reference) {
+                guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty, call.arguments.count == 1,
+                      let argument = call.arguments.first, argument.label == nil,
+                      let value = decodeTypedFacadeValue(argument.expression, scope: scope) else { return nil }
+                return .recursiveCall(operation, [value])
+            }
+            if scope.operatorParameter(for: reference) != nil { return decodeHelperFunctionCall(call, scope: scope) }
+        }
         if let input = configurationParameter(expression, in: scope) { return .parameter(input.reference) }
         if let field = authoredField(expression, scope: scope) { return .variable(field.0) }
         let expectedType = expectedType ?? expectedEnumType.flatMap { try? sourceTypeResolver.resolve($0) }

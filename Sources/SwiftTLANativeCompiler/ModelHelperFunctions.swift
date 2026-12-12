@@ -5,9 +5,9 @@ import SwiftTLACompilerSupport
 /// The helper functions a model calls: the `static func` members of the `@TLAModel` declaration whose names
 /// `#spec` calls, directly or through another helper.
 ///
-/// A helper is one formal definition. Its body is `let` declarations followed by one returned expression; each
-/// closure parameter is an operator parameter. A helper may call itself, directly or through other helpers, as a TLA+
-/// `RECURSIVE` operator may, but not through a closure.
+/// A helper is one formal definition. Its body takes an optional leading local function, then `let` declarations
+/// and a returned expression. A closure parameter is an operator parameter. A helper may call itself, directly or
+/// through other helpers, as a TLA+ `RECURSIVE` operator may, but not through a closure.
 package struct ModelHelperFunctions {
     /// One called helper and the helpers its body calls outside its own cycle of recursion.
     package struct Helper {
@@ -134,20 +134,37 @@ package struct ModelHelperFunctions {
     }
 }
 
+/// The names a local function declaration or its containing function's parameters shadow in this block.
+private func helperShadowedNames(in block: CodeBlockSyntax) -> Set<String> {
+    let locals = block.statements.compactMap { $0.item.as(FunctionDeclSyntax.self)?.name.sourceIdentifierName }
+    let inputs = block.parent?.as(FunctionDeclSyntax.self)?.signature.parameterClause.parameters.map {
+        ($0.secondName ?? $0.firstName).sourceIdentifierName
+    } ?? []
+    return Set(locals + inputs)
+}
+
 /// The first reference to a helper of a cycle that is not a direct call: a helper passed as a value, or a call
 /// inside a closure.
 private final class CycleReferenceCollector: SyntaxVisitor {
     let members: Set<String>
     var rejection: (DeclReferenceExprSyntax, String)?
+    private var scopes: [Set<String>] = []
 
     init(members: Set<String>, viewMode: SyntaxTreeViewMode) {
         self.members = members
         super.init(viewMode: viewMode)
     }
 
+    override func visit(_ node: CodeBlockSyntax) -> SyntaxVisitorContinueKind {
+        scopes.append(helperShadowedNames(in: node))
+        return .visitChildren
+    }
+
+    override func visitPost(_ node: CodeBlockSyntax) { scopes.removeLast() }
+
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
         let name = node.baseName.sourceIdentifierName
-        guard rejection == nil, members.contains(name),
+        guard rejection == nil, members.contains(name), !scopes.contains(where: { $0.contains(name) }),
               node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id else { return .visitChildren }
         let isCallee = node.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id == node.id
         if !isCallee {
@@ -172,10 +189,19 @@ private final class CycleReferenceCollector: SyntaxVisitor {
 
 private final class PlainNameCollector: SyntaxVisitor {
     var names: [String] = []
+    private var scopes: [Set<String>] = []
+
+    override func visit(_ node: CodeBlockSyntax) -> SyntaxVisitorContinueKind {
+        scopes.append(helperShadowedNames(in: node))
+        return .visitChildren
+    }
+
+    override func visitPost(_ node: CodeBlockSyntax) { scopes.removeLast() }
 
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
         let name = node.baseName.sourceIdentifierName
-        if node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id, !names.contains(name) {
+        if node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id,
+           !scopes.contains(where: { $0.contains(name) }), !names.contains(name) {
             names.append(name)
         }
         return .visitChildren

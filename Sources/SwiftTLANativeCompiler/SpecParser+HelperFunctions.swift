@@ -30,7 +30,7 @@ extension ParserSession {
 
     static func helperBodyRule(_ name: String) -> String {
         "Helper function '\(name)' must hold `let` declarations followed by one returned expression; "
-            + "a helper cannot mutate, loop or have side effects."
+            + "a helper cannot mutate, loop or have side effects." + " A leading local function may precede the let declarations."
     }
 
     static func helperResultRule(_ name: String) -> String {
@@ -130,17 +130,21 @@ extension ParserSession {
         } else if let dictionary = type.as(DictionaryTypeSyntax.self), case .dictionary(let key, let value) = shape {
             bindGenerics(dictionary.key, to: key, generics: generics, into: &bindings)
             bindGenerics(dictionary.value, to: value, generics: generics, into: &bindings)
+        } else if let set = type.as(IdentifierTypeSyntax.self), set.name.text == "Set", case .set(let element) = shape,
+                   let argument = set.genericArgumentClause?.arguments.first?.argument.as(TypeSyntax.self) {
+            bindGenerics(argument, to: element, generics: generics, into: &bindings)
         }
     }
 
     private func helperDefinition(_ helper: ModelHelperFunctions.Helper,
                                   signature: HelperSignature) throws(SourceParseDiagnostic) -> FormalOperatorDefinition {
         let name = signature.name
-        guard let body = helper.declaration.body, let last = body.statements.last else {
+        guard let body = helper.declaration.body else {
             throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: helper.declaration)
         }
+        let wasDecodingHelperBody = decodesHelperBody
         decodesHelperBody = true
-        defer { decodesHelperBody = false }
+        defer { decodesHelperBody = wasDecodingHelperBody }
         var scope = TypedFacadeScope.empty
         for parameter in signature.parameters {
             if let arity = parameter.arity {
@@ -149,8 +153,76 @@ extension ParserSession {
                 scope = scope.extending(binding: parameter.name, to: .variable(parameter.name), shape: parameter.shape)
             }
         }
+        let result: StateExpr
+        if let local = body.statements.first?.item.as(FunctionDeclSyntax.self) {
+            let (operation, localScope) = try decodeHelperLocalFunction(
+                local, scope: scope, generics: signature.generics, helper: name)
+            let suffix = CodeBlockItemListSyntax(body.statements.dropFirst())
+            result = .letIn([operation], try decodeHelperBody(suffix, scope: localScope, helper: name))
+        } else {
+            result = try decodeHelperBody(body.statements, scope: scope, helper: name)
+        }
+        // In an authored PlusCal file the definition belongs in the `define` block, after the helpers it calls.
+        return FormalOperatorDefinition(name: name,
+            parameters: signature.parameters.map { parameter in
+                parameter.arity.map { .operator(parameter.name, arity: $0) } ?? .value(parameter.name, typeName: parameter.typeName)
+            },
+            body: result, plusCalPhase: .define, plusCalDependencies: helper.callees)
+    }
+
+    /// The local operator takes one value. Higher-order operands remain in the outer helper's lexical scope.
+    private func decodeHelperLocalFunction(
+        _ local: FunctionDeclSyntax, scope: TypedFacadeScope, generics: Set<String>, helper: String
+    ) throws(SourceParseDiagnostic) -> (LocalOperator, TypedFacadeScope) {
+        let parameters = local.signature.parameterClause.parameters
+        guard local.attributes.isEmpty, local.modifiers.isEmpty, local.genericParameterClause == nil, local.genericWhereClause == nil,
+              local.signature.effectSpecifiers == nil, let result = local.signature.returnClause?.type,
+              parameters.count == 1, let parameter = parameters.first, parameter.firstName.tokenKind == .wildcard,
+              let name = parameter.secondName?.sourceIdentifierName, name != "_",
+              parameter.ellipsis == nil, parameter.defaultValue == nil,
+              HelperFunctionSyntax.closureType(parameter.type) == nil,
+              !parameter.type.is(AttributedTypeSyntax.self), let body = local.body else {
+            throw SourceParseDiagnostic(
+                message: "A local helper needs one unlabeled value parameter, a result type and a body.", source: local)
+        }
+        let source = local.name.sourceIdentifierName
+        let function = scope.binderName(for: source, in: local)
+        let recursiveScope = scope.extending(recursiveOperator: source, named: function,
+            resultShape: helperShape(result, generics: generics, bindings: [:]))
+        let parameterName = recursiveScope.binderName(for: name, in: local, ordinal: 1)
+        let localScope = recursiveScope.extending(binding: name, to: .variable(parameterName),
+            shape: helperShape(parameter.type, generics: generics, bindings: [:]))
+        let expression = try decodeHelperLocalBody(body, scope: localScope, helper: helper)
+        return (LocalOperator(function, parameters: [parameterName], body: expression), recursiveScope)
+    }
+
+    private func decodeHelperLocalBody(
+        _ body: CodeBlockSyntax, scope: TypedFacadeScope, helper: String
+    ) throws(SourceParseDiagnostic) -> StateExpr {
+        guard let early = body.statements.first?.item.as(GuardStmtSyntax.self) else {
+            return try decodeHelperBody(body.statements, scope: scope, helper: helper)
+        }
+        guard early.conditions.count == 1, let condition = early.conditions.first?.condition.as(ExprSyntax.self),
+              early.body.statements.count == 1,
+              let returned = early.body.statements.first?.item.as(ReturnStmtSyntax.self)?.expression else {
+            throw SourceParseDiagnostic(
+                message: "A local helper's leading guard needs one condition and a returned value in else.", source: early)
+        }
+        let predicate = try decodeHelperExpression(condition, scope: scope, helper: helper)
+        let otherwise = try decodeHelperExpression(returned, scope: scope, helper: helper)
+        let suffix = CodeBlockItemListSyntax(body.statements.dropFirst())
+        return .ifThenElse(predicate, try decodeHelperBody(suffix, scope: scope, helper: helper), otherwise)
+    }
+
+    private func decodeHelperBody(
+        _ statements: CodeBlockItemListSyntax, scope initialScope: TypedFacadeScope, helper name: String
+    ) throws(SourceParseDiagnostic) -> StateExpr {
+        guard let last = statements.last else {
+            throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: statements)
+        }
+        var scope = initialScope
         var lets: [(name: String, value: StateExpr)] = []
-        for statement in body.statements.dropLast() {
+        for statement in statements.dropLast() {
             guard let declaration = statement.item.as(VariableDeclSyntax.self), declaration.bindingSpecifier.text == "let",
                   declaration.bindings.count == 1, let binding = declaration.bindings.first, binding.accessorBlock == nil,
                   let local = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
@@ -163,9 +235,9 @@ extension ParserSession {
         let resultSyntax: ExprSyntax
         if let returned = last.item.as(ReturnStmtSyntax.self), let expression = returned.expression {
             resultSyntax = expression
-        } else if body.statements.count == 1, case .expr(let expression) = last.item {
+        } else if statements.count == 1, case .expr(let expression) = last.item {
             resultSyntax = expression
-        } else if body.statements.count == 1, let choice = last.item.as(ExpressionStmtSyntax.self)?.expression,
+        } else if statements.count == 1, let choice = last.item.as(ExpressionStmtSyntax.self)?.expression,
                   choice.is(SwitchExprSyntax.self) {
             // A `switch` statement whose cases are single expressions is the helper's returned value.
             resultSyntax = choice
@@ -174,12 +246,7 @@ extension ParserSession {
         }
         var result = try decodeHelperExpression(resultSyntax, scope: scope, helper: name)
         for binding in lets.reversed() { result = .letValue(binding.name, binding.value, result) }
-        // In an authored PlusCal file the definition belongs in the `define` block, after the helpers it calls.
-        return FormalOperatorDefinition(name: name,
-            parameters: signature.parameters.map { parameter in
-                parameter.arity.map { .operator(parameter.name, arity: $0) } ?? .value(parameter.name, typeName: parameter.typeName)
-            },
-            body: result, plusCalPhase: .define, plusCalDependencies: helper.callees)
+        return result
     }
 
     private func decodeHelperExpression(_ syntax: ExprSyntax, scope: TypedFacadeScope,
