@@ -26,6 +26,20 @@ struct ModuleFrameAssemblyTests {
         #expect(TLAModuleSource(name: "Empty", extends: [], body: []).text == "---- MODULE Empty ----\n====\n")
     }
 
+    @Test("checking views retain ordered imports when the helper block is removed")
+    func checkingViewKeepsImports() throws {
+        let wire = ConfiguredInt64(prefix: "__Frame")
+        let source = TLAModuleSource(name: "WithImports", headerComments: [ConfiguredInt64.declaration],
+            extends: ["Integers", "TLCExtra"], body: [wire.definitions, "Ready == TRUE"])
+        let view = try source.checkingView()
+        #expect(view.extends("Integers"))
+        #expect(!view.extends("TLC"))
+        let extended = try #require(view.extending("TLC"))
+        #expect(extended.extending("TLC") == extended)
+        #expect(extended.text == "---- MODULE WithImports ----\\nEXTENDS Integers, TLCExtra, TLC\\n\\nReady == TRUE\\n====\\n")
+        #expect(!source.extends("TLC"))
+    }
+
     @Test("configured constant values are definitions the frame writes after the body")
     func frameWritesConfiguredConstants() throws {
         let rendered = try RenderedSpecification(
