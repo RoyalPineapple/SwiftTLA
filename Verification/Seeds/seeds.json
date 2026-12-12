@@ -692,6 +692,16 @@
     "why": "The derivation no longer compares the configured values, so a key the configuration names (RootedVisit's first: Key, KeyedClosure's ordered seeds) is treated as interchangeable and TLC gets Permutations(Key): an unsound reduction. The class tests read one class, and the commutation witness finds a renaming that moves `first` and does not commute with the generated machine's steps."
   },
   {
+    "id": "exploration-mixes-initial-configurations",
+    "construct": "Native exploration keeps the chosen configuration fixed",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "            guard sameConfiguration(machine) else { throw ExplorationError.configurationMismatch }\n",
+    "replace": "",
+    "expect_layer": "tests",
+    "expect_test": "DerivedKeySymmetryTests/differentRootsCannotShareARun",
+    "why": "Two configured roots over the same key domain have identical initial snapshots. The configuration check must reject the mixed run before snapshot deduplication can discard one root and hide its distinct labeled edges."
+  },
+  {
     "id": "typeok-drops-a-record-field",
     "construct": "TLA+ export: TypeOK from the state variables' resolved types",
     "file": "Sources/SwiftTLA/TypeOKRendering.swift",
@@ -790,6 +800,16 @@
     "expect_layer": "tests",
     "expect_test": "StateReadingDefinitionExportTests",
     "why": "A function that an initializer calls is taken to read the state by name, so the initial-state predicate calls it against the candidate value of an earlier variable while its definition reads the variable itself."
+  },
+  {
+    "id": "initializer-order-returns-declaration-order",
+    "construct": "Initializer dependency order consumed by the production lowerer",
+    "file": "Sources/SwiftTLA/CompiledLowerer.swift",
+    "find": "return ordering.order.map { declared[$0 - 1] }",
+    "replace": "return declared",
+    "expect_layer": "tests",
+    "expect_test": "InitializerDependencyOrderTests/lowersAllTinyDependencyGraphs",
+    "why": "The sorter still checks for cycles, but the lowerer drops its returned order. Some acyclic graphs then place a dependent initializer before its prerequisites."
   },
   {
     "id": "call-cycles-forget-self-calls",
