@@ -7,6 +7,11 @@ import Testing
 struct SharedDeclarationTests {
     private static let linked: [any TLALinked.Type] = TLAStandardLibrary.linked + [SharedPhase.self, SharedTicket.self]
 
+    private enum AnotherPhase: TLALinked {
+        static var tlaSwiftName: String { "SharedPhase" }
+        static var tlaLinkage: TLALinkage { .source(SharedPhase._tlaSource) }
+    }
+
     /// A model that names the shared types. `types` declares them nested instead, for the comparison below.
     private static func queue(named name: String, types: String = "") -> String {
         """
@@ -87,8 +92,29 @@ struct SharedDeclarationTests {
         let shared = try CompiledModel(source: Self.queue(named: "Queue"), declarationNamed: "Queue",
             linked: Self.linked).render().tlaBundle.tla
         let nested = try CompiledModel(source: Self.queue(named: "Queue", types: Self.nestedTypes),
-            declarationNamed: "Queue", linked: Self.linked).render().tlaBundle.tla
+            declarationNamed: "Queue", linked: Self.linked + [AnotherPhase.self]).render().tlaBundle.tla
         #expect(shared == nested)
+    }
+
+    @Test func rejectsDistinctSharedTypesEvenWithIdenticalSource() throws {
+        do {
+            _ = try CompiledModel(source: Self.queue(named: "Queue"), declarationNamed: "Queue",
+                linked: Self.linked + [AnotherPhase.self])
+            Issue.record("Expected an ambiguity for the two linked declarations of SharedPhase")
+        } catch let diagnostic as SourceParseDiagnostic {
+            #expect(diagnostic.message == "Ambiguous linked Swift type 'SharedPhase'.")
+            #expect(diagnostic.source == "SharedPhase")
+            #expect(diagnostic.sourceSpan.location != .unavailable)
+            #expect(diagnostic.actual.contains("SharedTypeFixtures.SharedPhase"))
+            #expect(diagnostic.actual.contains("AnotherPhase"))
+        }
+    }
+
+    @Test func repeatedLinkOfOneSharedTypeIsUnambiguous() throws {
+        let queue = Self.queue(named: "Queue")
+        let once = try CompiledModel(source: queue, declarationNamed: "Queue", linked: Self.linked)
+        let twice = try CompiledModel(source: queue, declarationNamed: "Queue", linked: Self.linked + [SharedPhase.self])
+        #expect(try once.render().tlaBundle.tla == twice.render().tlaBundle.tla)
     }
 
     @Test("two models in different modules name one shared type")

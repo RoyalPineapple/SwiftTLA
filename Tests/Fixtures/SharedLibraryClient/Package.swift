@@ -15,6 +15,10 @@ let package = Package(
             .product(name: "SwiftTLA", package: "SwiftTLA"),
             .product(name: "SwiftTLAMacros", package: "SwiftTLA")
         ]),
+        .target(name: "OtherPhaseLibrary", dependencies: [
+            .product(name: "SwiftTLA", package: "SwiftTLA"),
+            .product(name: "SwiftTLAMacros", package: "SwiftTLA")
+        ]),
         .macro(name: "SharedPhasePlugin", dependencies: [
             "SharedPhaseLibrary",
             .product(name: "SwiftTLA", package: "SwiftTLA"),
@@ -23,6 +27,7 @@ let package = Package(
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ]),
         .testTarget(name: "SharedLibraryClientTests", dependencies: [
+            "OtherPhaseLibrary",
             "SharedPhaseLibrary",
             "SharedPhasePlugin",
             .product(name: "SwiftTLA", package: "SwiftTLA"),
