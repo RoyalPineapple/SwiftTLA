@@ -19,6 +19,39 @@ struct LibraryDeclarationTests {
         #expect(overflowing.snapshot == before)
     }
 
+    private static func nestedLibraryModel() throws -> CompiledModel {
+        let source = packageRoot().appendingPathComponent("Tests/SwiftTLATests/LibraryDeclarationFixtures.swift")
+        return try CompiledModel(contentsOf: source, declarationNamed: "NestedLibraryModel",
+            linked: [NestedOuterLibrary.self, NestedInnerLibrary.self])
+    }
+
+    @Test("the nested library instance precedes its direct and transitive consumers")
+    func nestedLibraryInstancePrecedesConsumers() throws {
+        var machine = try NestedLibraryModel.Machine.makeMachine()
+        #expect(!machine.state.flag)
+        try machine.send(.advance)
+        #expect(machine.state.flag)
+
+        let bundle = try Self.nestedLibraryModel().render().tlaBundle
+        let library = try #require(bundle.imports.first { $0.name == "NestedOuterLibrary" })
+        let lines = Array(library.tla.split(separator: "\n"))
+        let instance = try #require(lines.firstIndex { $0 == "NestedInnerLibrary == INSTANCE NestedInnerLibrary" })
+        let direct = try #require(lines.firstIndex { $0.hasPrefix("invert(") })
+        let transitive = try #require(lines.firstIndex { $0.hasPrefix("outer(") })
+        #expect(lines[direct].contains("NestedInnerLibrary!inner("))
+        #expect(lines[transitive].split(separator: " == ", maxSplits: 1).last?.contains("invert(") == true)
+        #expect(instance < direct)
+        #expect(direct < transitive)
+    }
+
+    @Test("TLC reaches exactly the two Boolean states through the nested library",
+          .enabled(if: pinnedTLCIsInstalled))
+    func nestedLibraryInstanceRunsInTLC() throws {
+        let rendered = try Self.nestedLibraryModel().render()
+        let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "nested-library-instance")
+        #expect(distinct == 2, "\(stdout)")
+    }
+
     private static let first = FirstLibraryNamespace.CounterLibrary.self
     private static let second = SecondLibraryNamespace.CounterLibrary.self
 

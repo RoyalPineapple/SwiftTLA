@@ -19,3 +19,19 @@ enum LibraryCounterModel {
         }
     }
 }
+
+@LibraryFixtureModel
+enum NestedLibraryModel {
+    struct State { var flag: Bool }
+    enum Action: String, CaseIterable, Sendable { case advance }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+            let state = State.initially(in: scope, flag: .value(false))
+            Do(Action.advance) {
+                Guard(state.flag == false)
+                state.flag.set(NestedOuterLibrary.outer(state.flag))
+            }
+        }
+    }
+}
