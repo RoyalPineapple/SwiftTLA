@@ -810,5 +810,15 @@
     "expect_layer": "tests",
     "expect_test": "RecursiveDataContractTests",
     "why": "A start chosen from every tree is no longer rejected with the rule that asks for an explicit finite domain."
+  },
+  {
+    "id": "host-table-drops-conformance",
+    "construct": "macro tables: declarations, the plugin's list and the generator host's table",
+    "file": "Sources/SwiftTLAModelExpansion/MacroExpansionHost.swift",
+    "find": "\"_TLAState\": MacroSpec(type: AuthoredStateMacro.self, conformances: [\"_AuthoredModelState\"]),",
+    "replace": "\"_TLAState\": MacroSpec(type: AuthoredStateMacro.self),",
+    "expect_layer": "tests",
+    "expect_test": "MacroTableAgreementTests",
+    "why": "The generator's host no longer passes the conformance the compiler passes to the State macro, so swifttla-generate writes a State without `_AuthoredModelState` while the plugin writes it with."
   }
 ]
