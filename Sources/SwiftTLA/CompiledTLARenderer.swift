@@ -2,8 +2,9 @@ import TLAPlusSyntax
 
 private enum StateRenderingTask {
     case expression(CompiledExpression)
-    case setMember(CompiledExpression)
-    case finishSetMember(start: Int)
+    case operand(CompiledExpression)
+    case construct(CompiledOperation, start: Int)
+    case finishOperand(start: Int)
     case finishSet(start: Int)
     case checkedView(FormalValueShape, sourceType: CompiledValueType, start: Int)
     case formalArgument(CompiledFormalCallArgument)
@@ -2670,22 +2671,28 @@ struct CompiledTLARenderer {
     }
 
     func state(_ expression: CompiledExpression, stateNames: [VariableID: String] = [:]) throws -> String {
+        try stateSource(expression, stateNames: stateNames).description
+    }
+
+    func stateSource(_ expression: CompiledExpression, stateNames: [VariableID: String] = [:]) throws -> TLAExpressionSource {
         var operand = expression
         while operand.operation == .convert { operand = operand.children[0] }
-        if let local = outlineValues[operand] { return local }
-        if let input = outlineParameters[operand.operation] { return input }
+        if let local = outlineValues[operand] { return .reference(local) }
+        if let input = outlineParameters[operand.operation] { return .reference(input) }
         switch operand.operation {
-        case .value(.integer(let value)) where configuredInt64 != nil: return ConfiguredInt64.literal(value)
-        case .value(let value): return try literal(value)
-        case .stateVariable(let variable): return try stateNames[variable] ?? variableName(variable)
-        case .boundValue(let binder): return try binderName(binder)
+        case .value(.integer(let value)) where configuredInt64 != nil: return .text(ConfiguredInt64.literal(value))
+        case .value(let value):
+            return try .literal(RenderedSpecification.renamingModelValues(value.rendered(using: layout),
+                names: modelValueSymbols))
+        case .stateVariable(let variable): return try .reference(stateNames[variable] ?? variableName(variable))
+        case .boundValue(let binder): return try .reference(binderName(binder))
         default: return try compositeState(operand, stateNames: stateNames)
         }
     }
 
-    private func compositeState(_ expression: CompiledExpression, stateNames: [VariableID: String]) throws -> String {
+    private func compositeState(_ expression: CompiledExpression, stateNames: [VariableID: String]) throws -> TLAExpressionSource {
         var tasks = [StateRenderingTask.expression(expression)]
-        var parts: [String] = []
+        var parts: [TLAExpressionSource] = []
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
             .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
             .union(layout.properties.map(\.formalName))
@@ -2727,6 +2734,11 @@ struct CompiledTLARenderer {
                     return
                 }
             }
+            if operation.constructsExpression {
+                tasks.append(.construct(operation, start: parts.count))
+                tasks.append(contentsOf: operands.reversed().map(StateRenderingTask.operand))
+                return
+            }
             let syntax = try operation.tlaSyntax(operandCount: operands.count,
                 binderName: binderName, recordName: { localName("record") })
             for part in syntax.reversed() {
@@ -2744,22 +2756,42 @@ struct CompiledTLARenderer {
         while let task = tasks.popLast() {
             switch task {
             case .text(let text):
-                parts.append(text)
-            case .setMember(let member):
-                tasks.append(.finishSetMember(start: parts.count))
+                parts.append(.text(text))
+            case .operand(let member):
+                tasks.append(.finishOperand(start: parts.count))
                 tasks.append(.expression(member))
-            case .finishSetMember(let start):
-                let member = parts[start...].joined()
-                parts.replaceSubrange(start..., with: [member])
-            case .finishSet(let start):
-                let members: String
-                if let configuredInt64 {
-                    let keyed = try parts[start...].map { (try configuredInt64.checkingView($0), $0) }
-                    members = keyed.sorted { $0.0 < $1.0 }.map { $0.1 }.joined(separator: ", ")
-                } else {
-                    members = parts[start...].sorted().joined(separator: ", ")
+            case .finishOperand(let start):
+                if parts.count != start + 1 {
+                    let text = parts[start...].map(\.description).joined()
+                    parts.replaceSubrange(start..., with: [.text(text)])
                 }
-                parts.replaceSubrange(start..., with: ["{\(members)}"])
+            case .construct(let operation, let start):
+                let operands = Array(parts[start...])
+                parts.removeSubrange(start...)
+                let nodes = operands.compactMap(\.expression)
+                if nodes.count == operands.count, let syntax = try operation.constructed(nodes, binderName: binderName) {
+                    parts.append(.syntax(syntax))
+                } else {
+                    // A legacy child or unsupported spelling keeps the original template
+                    // and its operand order. Never parse that text to synthesize a node.
+                    let template = try operation.tlaSyntax(operandCount: operands.count,
+                        binderName: binderName, recordName: { localName("record") })
+                    for part in template {
+                        switch part {
+                        case .text(let text): parts.append(.text(text))
+                        case .operand(let i): parts.append(operands[i])
+                        }
+                    }
+                }
+            case .finishSet(let start):
+                let set: TLAExpressionSource
+                if let configuredInt64 {
+                    let keyed = try parts[start...].map { (try configuredInt64.checkingView($0.description), $0) }
+                    set = .set(keyed.sorted { $0.0 < $1.0 }.map { $0.1 })
+                } else {
+                    set = .orderedSet(Array(parts[start...]))
+                }
+                parts.replaceSubrange(start..., with: [set])
             case .formalArgument(let argument):
                 switch argument {
                 case .value(let value): tasks.append(.expression(value))
@@ -2769,37 +2801,37 @@ struct CompiledTLARenderer {
                 switch operation {
                 case .lambda(let id, _):
                     guard let lambda = operators[id] else { throw missing("lambda", id.ordinal) }
-                    parts.append("LAMBDA \(try lambda.parameters.map(formalParameter).joined(separator: ", ")) : ")
+                    parts.append(.text("LAMBDA \(try lambda.parameters.map(formalParameter).joined(separator: ", ")) : "))
                     tasks.append(.expression(lambda.body))
                 case .reference(let id, _):
-                    parts.append(try operatorName(id))
+                    parts.append(.text(try operatorName(id)))
                 }
             case .localOperator(let operation):
                 let name = try operatorName(operation.id)
                 let parameters = try operation.parameters.map(formalParameter).joined(separator: ", ")
                 if let domain = operation.domain, case .value(let parameter, _) = operation.parameters.first {
-                    parts.append("\(name)[\(try binderName(parameter)) \\in ")
+                    parts.append(.text("\(name)[\(try binderName(parameter)) \\in "))
                     schedule([.expression(domain), .text("] == "), .expression(operation.body)])
                 } else {
-                    parts.append("\(name)\(parameters.isEmpty ? "" : "(\(parameters))") == ")
+                    parts.append(.text("\(name)\(parameters.isEmpty ? "" : "(\(parameters))") == "))
                     tasks.append(.expression(operation.body))
                 }
             case .checkedView(let shape, let sourceType, let start):
-                let operand = parts[start...].joined()
+                let operand = parts[start...].map(\.description).joined()
                 parts.removeSubrange(start...)
                 var name = "_checkedValue"
                 let shapeNames = String(describing: shape)
                 while operand.contains(name) || shapeNames.contains(name) { name += "_" }
                 let predicate = try checkedShapePredicate(shape, value: name, sourceType: sourceType,
                     recordInput: groupTotalRecordFields ? sourceType : nil)
-                parts.append("(LET \(name) == \(operand) IN CASE \(predicate) -> \(name))")
+                parts.append(.text("(LET \(name) == \(operand) IN CASE \(predicate) -> \(name))"))
             case .expression(let expression):
-                if let local = outlineValues[expression] { parts.append(local); continue }
+                if let local = outlineValues[expression] { parts.append(.reference(local)); continue }
                 if let index = expressionOutlines.uses[expression] {
                     let arguments = try expressionOutlines.definitions[index].inputs.map {
                         try state($0, stateNames: stateNames)
                     }
-                    parts.append("\(outlinePrefix)\(index)(\(arguments.joined(separator: ", ")))")
+                    parts.append(.text("\(outlinePrefix)\(index)(\(arguments.joined(separator: ", ")))"))
                     continue
                 }
                 switch expression.operation {
@@ -2818,11 +2850,11 @@ struct CompiledTLARenderer {
                     }
                 case .setLiteral:
                     tasks.append(.finishSet(start: parts.count))
-                    tasks.append(contentsOf: expression.children.reversed().map(StateRenderingTask.setMember))
+                    tasks.append(contentsOf: expression.children.reversed().map(StateRenderingTask.operand))
                 case .assertView(let shape):
                     let value = expression.children[0]
                     if let check = try sequenceCheck(shape, input: value, stateNames: stateNames) {
-                        parts.append("(CASE \(check) -> \(try state(value, stateNames: stateNames)))")
+                        parts.append(.text("(CASE \(check) -> \(try state(value, stateNames: stateNames)))"))
                         continue
                     }
                     tasks.append(.checkedView(shape, sourceType: value.resultType, start: parts.count))
@@ -2851,19 +2883,19 @@ struct CompiledTLARenderer {
                 case .nextState, .stutteringStep:
                     try schedule(expression.operation, expression.children)
                 case .value, .stateVariable, .boundValue:
-                    parts.append(try state(expression, stateNames: stateNames))
-                case .integerSet: parts.append("Int")
-                case .stringSet: parts.append("STRING")
-                case .typeParameterValues(let name): parts.append(name)
-                case .checkingRegister(let id): parts.append("TLCGet(\(id.ordinal))")
-                case .checkingLevel: parts.append("TLCGet(\"level\")")
-                case .checkingDiameter: parts.append("TLCGet(\"stats\").diameter")
+                    parts.append(try stateSource(expression, stateNames: stateNames))
+                case .integerSet: parts.append(.text("Int"))
+                case .stringSet: parts.append(.text("STRING"))
+                case .typeParameterValues(let name): parts.append(.text(name))
+                case .checkingRegister(let id): parts.append(.text("TLCGet(\(id.ordinal))"))
+                case .checkingLevel: parts.append(.text("TLCGet(\"level\")"))
+                case .checkingDiameter: parts.append(.text("TLCGet(\"stats\").diameter"))
                 case .setCheckingRegister(let id):
-                    parts.append("TLCSet(\(id.ordinal), ")
+                    parts.append(.text("TLCSet(\(id.ordinal), "))
                     tasks.append(.text(")"))
                     tasks.append(.expression(expression.children[0]))
-                case .controlLocation(let location): parts.append(try controlLocationName(location))
-                case .operatorReference(let operation): parts.append(try operatorName(operation))
+                case .controlLocation(let location): parts.append(.text(try controlLocationName(location)))
+                case .operatorReference(let operation): parts.append(.text(try operatorName(operation)))
                 case .enabledAction(let id):
                     if let argument = expression.children.first {
                         guard actions[id.ordinal].bindings.count == 1, let binding = actions[id.ordinal].bindings.first else { throw missing("unary action", id.ordinal) }
@@ -2871,7 +2903,7 @@ struct CompiledTLARenderer {
                         schedule([.text("(IF "), .expression(argument), .text(" \\in "), .expression(binding.domain),
                             .text(" THEN ENABLED \(name)("), .expression(argument), .text(") ELSE FALSE)")])
                     } else {
-                        parts.append("ENABLED \(try actionReference(id))")
+                        parts.append(.text("ENABLED \(try actionReference(id))"))
                     }
                 case .convert:
                     tasks.append(.expression(expression.children[0]))
@@ -2885,7 +2917,7 @@ struct CompiledTLARenderer {
                         // Values captured by a callback are read where its LAMBDA is written.
                         passed.removeLast(plan.callbackCaptureCounts[id] ?? 0)
                         if let context = renderingFunction, let parameter = plan.parameterCalls[context]?[id] {
-                            parts.append(try plan.parameterName(parameter) + "(")
+                            parts.append(.text(try plan.parameterName(parameter) + "("))
                             var arguments: [StateRenderingTask] = []
                             for (index, child) in passed.prefix(plan.ownParameterCounts[id] ?? passed.count).enumerated() {
                                 if index > 0 { arguments.append(.text(", ")) }
@@ -2904,7 +2936,7 @@ struct CompiledTLARenderer {
                             } + (try functionStateParameters(id, stateNames: stateNames)).map {
                                 StateRenderingTask.text(try stateNames[$0] ?? variableName($0))
                             }
-                            parts.append(name + "(")
+                            parts.append(.text(name + "("))
                             var separated: [StateRenderingTask] = []
                             for (index, argument) in arguments.enumerated() {
                                 if index > 0 { separated.append(.text(", ")) }
@@ -2923,10 +2955,10 @@ struct CompiledTLARenderer {
                         }
                         passed.removeLast(captured.count)
                     }
-                    parts.append(name)
+                    parts.append(.text(name))
                     let captures = try functionStateParameters(id, stateNames: stateNames)
                     if !passed.isEmpty || !captures.isEmpty {
-                        parts.append("(")
+                        parts.append(.text("("))
                         var arguments: [StateRenderingTask] = []
                         for (index, child) in passed.enumerated() {
                             if index > 0 { arguments.append(.text(", ")) }
@@ -2949,19 +2981,19 @@ struct CompiledTLARenderer {
                         rendered.append(.formalArgument(argument))
                         rendered.append(.text(" IN "))
                     }
-                    parts.append("(")
+                    parts.append(.text("("))
                     rendered.append(.expression(lambda.body))
                     rendered.append(.text(")"))
                     schedule(rendered)
                 case .operatorApplication(.reference(let operation, _), let arguments):
-                    parts.append(try operatorName(operation))
+                    parts.append(.text(try operatorName(operation)))
                     if arguments.isEmpty == false {
                         var rendered: [StateRenderingTask] = []
                         for (index, argument) in arguments.enumerated() {
                             if index > 0 { rendered.append(.text(", ")) }
                             rendered.append(.formalArgument(argument))
                         }
-                        parts.append("(")
+                        parts.append(.text("("))
                         rendered.append(.text(")"))
                         schedule(rendered)
                     }
@@ -2982,9 +3014,9 @@ struct CompiledTLARenderer {
                         .filter { $0.isRecursive && $0.domain == nil }
                         .map(recursiveSignature)
                         .joined(separator: ", ")
-                    parts.append("(LET ")
+                    parts.append(.text("(LET "))
                     if recursiveDeclarations.isEmpty == false {
-                        parts.append("RECURSIVE \(recursiveDeclarations)\n    ")
+                        parts.append(.text("RECURSIVE \(recursiveDeclarations)\n    "))
                     }
                     var rendered: [StateRenderingTask] = []
                     for (index, operation) in operations.enumerated() {
@@ -3001,7 +3033,7 @@ struct CompiledTLARenderer {
                     }
                     let dividend = divisionName("dividend")
                     let divisor = divisionName("divisor")
-                    parts.append("(LET \(dividend) == ")
+                    parts.append(.text("(LET \(dividend) == "))
                     schedule([.expression(expression.children[0]), .text(" IN (LET \(divisor) == "),
                         .expression(expression.children[1]),
                         .text(" IN (IF \(divisor) < 0 THEN (-\(dividend)) \\div (-\(divisor)) ELSE \(dividend) \\div \(divisor))))")])
@@ -3010,7 +3042,7 @@ struct CompiledTLARenderer {
                         throw CompiledValueType.diagnostic("rendering.fold", "sequence fold requires two parameters, a body, a base, and a sequence")
                     }
                     finiteCandidateCache.usesFoldRight = true
-                    parts.append("\(foldRightNames["FoldRight"]!)(LAMBDA \(try binders.map(binderName).joined(separator: ", ")) : ")
+                    parts.append(.text("\(foldRightNames["FoldRight"]!)(LAMBDA \(try binders.map(binderName).joined(separator: ", ")) : "))
                     let (body, base, sequence) = (expression.children[0], expression.children[1], expression.children[2])
                     if direction == .left {
                         let input = localName("reduceInput"), index = localName("reduceIndex")
@@ -3046,7 +3078,7 @@ struct CompiledTLARenderer {
                     } else {
                         throw CompiledValueType.diagnostic("rendering.choose", "choice has no finite member order")
                     }
-                    parts.append("(LET \(candidates) == {\(member) \\in ")
+                    parts.append(.text("(LET \(candidates) == {\(member) \\in "))
                     schedule([.expression(expression.children[0]), .text(" : "),
                         .expression(expression.children[1]),
                         .text("} IN (CHOOSE \(member) \\in \(candidates) : (\\A \(other) \\in \(candidates) : \(least))))")])
@@ -3058,7 +3090,8 @@ struct CompiledTLARenderer {
                 }
             }
         }
-        return parts.joined()
+        if parts.count == 1 { return parts[0] }
+        return .text(parts.map(\.description).joined())
     }
 
     private func choiceMembers(_ type: CompiledValueType) -> [CompiledValue]? {
@@ -3324,31 +3357,20 @@ extension CompiledOperation {
         if let op = tlaInfixOperator {
             return op == .range ? ("", op.rawValue, "") : ("(", " \(op.rawValue) ", ")")
         }
+        if let name = tlaApplicationName { return (name + "(", ", ", ")") }
         return switch self {
         case .convert: ("(", "", ")")
         case .and: ("(IF ", " THEN ", " ELSE FALSE)")
         case .or: ("(IF ", " THEN TRUE ELSE ", ")")
         case .tupleDynamicAccess: ("", "[", "]")
-        case .tupleAppend: ("Append(", ", ", ")")
         case .functionApply: ("", "[", "]")
         case .functionSet: ("[", " -> ", "]")
-        case .randomSubset: ("RandomSubset(", ", ", ")")
-        case .randomElement: ("RandomElement(", "", ")")
-        case .setSum: ("SumFunctionOnSet(", ", ", ")")
         case .negate: ("(-", "", ")")
         case .nextState: ("(", "", ")'")
         case .not: ("(~", "", ")")
-        case .printReturning: ("Print(", ", ", ")")
-        case .printT: ("PrintT(", "", ")")
-        case .cardinality: ("Cardinality(", "", ")")
         case .powerSet: ("SUBSET (", "", ")")
-        case .sequenceSet: ("Seq(", "", ")")
         case .unionAll: ("UNION ", "", "")
-        case .tupleLength: ("Len(", "", ")")
-        case .tupleHead: ("Head(", "", ")")
-        case .tupleTail: ("Tail(", "", ")")
         case .domain: ("DOMAIN ", "", "")
-        case .sequenceFromSet: ("SeqFromSet(", "", ")")
         case .setLiteral: ("{", ", ", "}")
         case .tupleLiteral: ("<<", ", ", ">>")
         default: nil

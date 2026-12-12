@@ -99,3 +99,107 @@ extension TLAExpressionSource {
         }
     }
 }
+
+extension CompiledOperation {
+    var tlaApplicationName: String? {
+        switch self {
+        case .tupleAppend: "Append"
+        case .randomSubset: "RandomSubset"
+        case .randomElement: "RandomElement"
+        case .setSum: "SumFunctionOnSet"
+        case .printReturning: "Print"
+        case .printT: "PrintT"
+        case .cardinality: "Cardinality"
+        case .sequenceSet: "Seq"
+        case .tupleLength: "Len"
+        case .tupleHead: "Head"
+        case .tupleTail: "Tail"
+        case .sequenceFromSet: "SeqFromSet"
+        default: nil
+        }
+    }
+
+    var constructsExpression: Bool {
+        switch self {
+        case .and, .or, .ifThenElse, .nextState, .tupleLiteral, .letValue, .tupleDynamicAccess,
+             .functionApply, .functionSet, .functionLiteral, .recordLiteral, .recordAccess, .except, .tupleReplacing,
+             .negate, .not, .powerSet, .domain, .unionAll:
+            true
+        default:
+            tlaInfixOperator != nil || tlaApplicationName != nil
+        }
+    }
+
+    /// The worklist has already selected checked arithmetic, outlined calls and scopes.
+    /// Only assemble their operands here. Keep grouping explicit at the old precedence boundaries.
+    func constructed(_ args: [ExprSyntax], binderName: (BinderID) throws -> String) throws -> ExprSyntax? {
+        if let op = tlaInfixOperator, args.count == 2 {
+            // The library groups prefix and nested range operands differently.
+            for arg in args {
+                switch arg.expressionKind {
+                case .prefix, .infix: return nil
+                default: break
+                }
+            }
+            let expression = ExprSyntax.binary(args[0], op, args[1])
+            return op == .range ? expression : .parentheses(expression)
+        }
+        if let name = tlaApplicationName, !args.isEmpty {
+            let callee = try ExprSyntax.reference(IdentifierSyntax(validating: name))
+            return try OperatorApplicationExprSyntax(base: callee, arguments: args).expression
+        }
+        switch self {
+        case .tupleLiteral: return .tuple(args)
+        case .ifThenElse, .and, .or:
+            guard args.count == (self == .ifThenElse ? 3 : 2) else { return nil }
+            let yes: ExprSyntax = self == .or ? .boolean(true) : args[1]
+            let no: ExprSyntax = self == .and ? .boolean(false) : args[args.count - 1]
+            return .parentheses(IfThenElseExprSyntax(condition: args[0], thenExpression: yes, elseExpression: no).expression)
+        case .nextState where args.count == 1: return .prime(.parentheses(args[0]))
+        case .powerSet where args.count == 1:
+            return PrefixOperatorExprSyntax(operator: .subset, operand: .parentheses(args[0])).expression
+        case .negate, .not, .domain, .unionAll:
+            guard args.count == 1 else { return nil }
+            switch args[0].expressionKind {
+            case .prefix, .infix, .prime: return nil
+            default: break
+            }
+            let op: ExprSyntax.PrefixOperator = switch self {
+            case .negate: .negative
+            case .not: .not
+            case .domain: .domain
+            default: .union
+            }
+            let expression = PrefixOperatorExprSyntax(operator: op, operand: args[0]).expression
+            return self == .domain || self == .unionAll ? expression : .parentheses(expression)
+        case .letValue(let binder) where args.count == 2:
+            let name = try binderName(binder)
+            guard let definition = try? OperatorDeclSyntax(name, body: args[0]) else { return nil }
+            return try .parentheses(LetInExprSyntax(definitions: [definition], body: args[1]).expression)
+        case .functionSet where args.count == 2:
+            return FunctionSetExprSyntax(domain: args[0], range: args[1]).expression
+        case .functionLiteral(let binder) where args.count == 2:
+            let name = try binderName(binder)
+            guard let identifier = try? IdentifierSyntax(validating: name) else { return nil }
+            return try FunctionConstructorExprSyntax(name: identifier, domain: args[0], body: args[1]).expression
+        case .tupleDynamicAccess, .functionApply:
+            guard args.count == 2 else { return nil }
+            switch args[0].expressionKind {
+            case .prefix, .infix, .prime: return nil
+            default: return try FunctionEvaluationExprSyntax(base: args[0], arguments: [args[1]]).expression
+            }
+        case .recordLiteral(let names):
+            guard !names.isEmpty, names.count == args.count, names.allSatisfy(isTLARecordFieldName),
+                  let fields = try? names.map(IdentifierSyntax.init(validating:)) else { return nil }
+            return try? RecordExprSyntax(.literal, fields: Array(zip(fields, args))).expression
+        case .recordAccess(let field) where args.count == 1:
+            guard isTLARecordFieldName(field), let name = try? IdentifierSyntax(validating: field) else { return nil }
+            return MemberAccessExprSyntax(base: .parentheses(args[0]), name: name).expression
+        case .except, .tupleReplacing:
+            guard args.count == 3 else { return nil }
+            let update = try ExceptUpdateSyntax(path: ExceptPathSyntax([.index(args[1])]), value: args[2])
+            return try ExceptExprSyntax(base: args[0], updates: [update]).expression
+        default: return nil
+        }
+    }
+}

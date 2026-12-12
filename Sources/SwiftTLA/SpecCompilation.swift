@@ -3069,7 +3069,7 @@ extension CompiledProgram {
                     actual: "mapping count differs", nextSafeAction: "Resolve all variable mappings before typed export.")
             }
             var mappings = try zip(refinement.abstract.layout.variables, refinement.variableMappings).map {
-                try ($0.formalName, renderer.substitutionOperand($1.expression))
+                try ($0.formalName, renderer.stateSource($1.expression))
             }
             for parameter in refinement.abstract.layout.parameters {
                 guard let concrete = layout.parameters.first(where: { $0.reference == parameter.reference }),

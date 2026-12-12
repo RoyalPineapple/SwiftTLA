@@ -13,37 +13,9 @@ extension CompiledTLARenderer {
     func instanceDeclaration(_ instance: CompiledModuleInstanceLayout, arguments: [CompiledModuleArgument]) throws -> TLAModuleSource.Section {
         let name = moduleNames[instance.moduleName] ?? instance.moduleName
         let bindings = try arguments.map { argument in
-            try (argument.parameter, substitutionOperand(argument.value))
+            try (argument.parameter, stateSource(argument.value))
         }
         return try .instance(instance.formalName, of: name, bindings: bindings)
-    }
-
-    func substitutionOperand(_ expression: CompiledExpression) throws -> TLAExpressionSource {
-        var operand = expression
-        while operand.operation == .convert { operand = operand.children[0] }
-        if let local = outlineValues[operand] ?? outlineParameters[operand.operation] {
-            return .reference(local)
-        }
-        switch operand.operation {
-        case .stateVariable(let id): return try .reference(variableName(id))
-        case .boundValue(let id): return try .reference(binderName(id))
-        case .value(.integer(let value)) where configuredInt64 != nil:
-            return .text(ConfiguredInt64.literal(value))
-        case .value(let value):
-            return try .literal(RenderedSpecification.renamingModelValues(value.rendered(using: layout),
-                names: modelValueSymbols))
-        case .setLiteral where expressionOutlines.uses[operand] == nil:
-            let constants = operand.children.compactMap { child -> String? in
-                guard case .value(.constant(let name)) = child.operation else { return nil }
-                return name
-            }
-            if constants.count == operand.children.count {
-                return .orderedSet(constants.map { .reference(modelValueSymbols[$0] ?? $0) })
-            }
-            fallthrough
-        default:
-            return try .text(state(operand))
-        }
     }
 }
 

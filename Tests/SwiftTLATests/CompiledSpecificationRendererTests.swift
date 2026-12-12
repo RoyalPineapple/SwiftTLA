@@ -28,7 +28,37 @@ struct CompiledSpecificationRendererTests {
             children: [.value(.integer(1)), .value(.integer(2))])
         let domain = CompiledExpression(operation: .functionSet, children: [interval,
             .init(operation: .powerSet, children: [interval])])
+        let syntax = try #require(try renderer.stateSource(domain).expression)
+        #expect(syntax.expressionKind == .functionSet)
+        #expect(syntax.operands.map(\.expressionKind) == [.infix(.range), .prefix(.subset)])
         #expect(try renderer.state(domain) == "[1..2 -> SUBSET (1..2)]")
+    }
+
+    @Test("Typed instance arguments keep arithmetic, conditional order and function updates")
+    func expressionArguments() throws {
+        let compiled = try TLASpec(name: "Arguments", variables: [], actions: [], invariants: []).compile()
+        let renderer = CompiledTLARenderer(moduleName: "Arguments", reservedNames: [], layout: compiled.layout,
+            bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
+        let one = CompiledExpression.value(.integer(1))
+        let two = CompiledExpression.value(.integer(2))
+        let sum = CompiledExpression(operation: .add, children: [one, two])
+        let test = CompiledExpression(operation: .lessThan, children: [one, sum])
+        let predicate = CompiledExpression(operation: .and, children: [test, .value(.boolean(true))])
+        let tuple = CompiledExpression(operation: .tupleLiteral, children: [one, two])
+        let update = CompiledExpression(operation: .tupleReplacing, children: [tuple, one, sum])
+        let choice = CompiledExpression(operation: .ifThenElse, children: [predicate, update, tuple])
+        let value = try renderer.stateSource(choice)
+        let syntax = try #require(value.expression)
+        let conditional = try #require(syntax.operands.first)
+        #expect(conditional.expressionKind == .conditional)
+        #expect(conditional.operands.map(\.expressionKind) == [.parentheses, .except, .tuple])
+        let instance = try TLAModuleSource.Section.instance("Copy", of: "Target", bindings: [("Items", value)])
+        guard case .syntax(let items) = instance, case .instance(let copy)? = items.first else {
+            Issue.record("Lost the structured substitution at the instance boundary")
+            return
+        }
+        #expect(copy.substitutions.first?.value.expressionKind == .parentheses)
+        #expect(instance.text == "Copy == INSTANCE Target WITH Items <- (IF (IF (1 < (1 + 2)) THEN TRUE ELSE FALSE) THEN [<<1, 2>> EXCEPT ![1] = (1 + 2)] ELSE <<1, 2>>)")
     }
 
     @Test("Independent record comprehensions retain their exact Cartesian domain at serialization")
