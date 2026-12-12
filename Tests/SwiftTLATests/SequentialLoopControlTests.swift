@@ -51,7 +51,6 @@ struct SequentialLoopControlTests {
             let second = captureFirst ? disabled : assignment
             let variant = source.replacingOccurrences(of: loop, with: """
                 While(Action.advance, state.value < 2) {
-                    Assign(state.value, to: state.value)
                     \(first)
                     \(second)
                 """)
@@ -75,13 +74,13 @@ struct SequentialLoopControlTests {
                 invariants: configuration.invariants, reachabilityProperties: configuration.reachabilityProperties,
                 properties: configuration.properties, refinements: configuration.refinements, symmetry: configuration.symmetry,
                 actions: module.renderedActions)
-            #expect(rendered.intrinsicInvariantNames.isEmpty == !captureFirst)
+            // TypeOK is always selected; the evaluation-failure check exists only when the overflow is reachable.
+            #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK") == captureFirst)
             let counter = try #require(program.layout.variables.first { $0.declaration.origin == .programCounter })
             let regions = program[program.layout.actions[0].id].body.orderedAlternativeFailureRegions(afterControlGuardOf: counter.id)
             if captureFirst {
                 let bindings = try #require(regions.first?.bindings)
-                #expect(bindings.map(\.target) == [value, value])
-                #expect(Set(bindings.map(\.binder)).count == 2)
+                #expect(bindings.map(\.target) == [value])
             } else {
                 #expect(regions.isEmpty)
             }

@@ -28,20 +28,19 @@ public enum GeneratedTypedSurface {
     }
   }
 
-  public enum Action: String, CaseIterable, Sendable { case advance, Terminating }
+  public enum Action: String, CaseIterable, Sendable { case advance }
 
   public static var spec: TLASpec {
     #spec(State.self, actions: Action.self) { state in
-      let generatedTypedSurface = Algorithm(label: "GeneratedTypedSurface") {
-        Do(Action.advance, when: state.value < 1) {
-          state.value.set(state.packet.count + 1)
-          state.packet.count.set(state.packet.count + 1)
-          state.packet.ready.set(true)
-          state.archive.insert(Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"))
-        }
-        Invariant("ConsistentCount") { state.packet.count == state.value && state.archive.cardinality == 2 }
+      // An independent step: it writes two fields of `packet` in order, which a step of an
+      // Algorithm (a PlusCal label) may not.
+      Do(Action.advance, when: state.value < 1) {
+        state.value.set(state.packet.count + 1)
+        state.packet.count.set(state.packet.count + 1)
+        state.packet.ready.set(true)
+        state.archive.insert(Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"))
       }
-      generatedTypedSurface
+      Invariant("ConsistentCount") { state.packet.count == state.value && state.archive.cardinality == 2 }
     }
   }
 }

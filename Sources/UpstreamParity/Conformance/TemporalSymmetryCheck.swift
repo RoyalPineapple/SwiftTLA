@@ -198,64 +198,16 @@ package struct TemporalSymmetryCheck: Sendable {
         record: symmetryCase.id, field: "symmetric collection")
     }
     let generators = try symmetryGenerators(members: generated.members)
-    let swiftRaw = try checkedSymmetryGraph(generated.native)
-    let toolchain = try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: projectRoot, pin: referencePin)
-    try RetainedFiles.createDirectory(outputDirectory, beneath: projectRoot)
-    let rawRunID = UUID()
-    let reducedRunID = UUID()
     let rendered = generated.native.rendered
     guard rendered.checkNames.isEmpty, rendered.checksDeadlock else {
       throw EvidenceFormatError.invalidField(record: symmetryCase.id, field: "symmetry check coverage")
     }
-    let rawBundle = try rendered.tlaBundle(checking: [], checkDeadlock: false,
-      symmetryReduction: symmetryCase.rawExploration.symmetryReduction)
-    let reducedBundle = try rendered.tlaBundle(checking: [], checkDeadlock: false,
-      symmetryReduction: symmetryCase.reducedExploration.symmetryReduction)
-    let renderedActions = rendered.actions
-    let work = evidenceRoot.appendingPathComponent("work", isDirectory: true).appendingPathComponent(symmetryCase.id, isDirectory: true)
-    try RetainedFiles.createDirectory(work, beneath: projectRoot)
-    let rawCase = try makeFiniteGraphCase(
-      id: symmetryCase.id, exploration: symmetryCase.rawExploration,
-      bundle: rawBundle, pin: referencePin, renderedActions: renderedActions,
-      symmetryGenerators: [])
-    let reducedCase = try makeFiniteGraphCase(
-      id: symmetryCase.id, exploration: symmetryCase.reducedExploration,
-      bundle: reducedBundle, pin: referencePin, renderedActions: renderedActions,
-      symmetryGenerators: generators)
-    let rawRequest = try request(
-      toolchain: toolchain, bundle: rawBundle, work: work.appendingPathComponent("raw"),
-      finiteGraphCase: rawCase, runID: rawRunID,
-      projectRoot: projectRoot)
-    let reducedRequest = try request(
-      toolchain: toolchain, bundle: reducedBundle, work: work.appendingPathComponent("reduced"),
-      finiteGraphCase: reducedCase, runID: reducedRunID,
-      projectRoot: projectRoot)
-    let rawTLC = try captureSymmetryGraph(rawRequest,
-      checking: rendered.tlaBundle(symmetryReduction: symmetryCase.rawExploration.symmetryReduction),
-      in: outputDirectory.appendingPathComponent("tlc-raw", isDirectory: true))
-    let reducedTLC = try captureSymmetryGraph(reducedRequest,
-      checking: rendered.tlaBundle(symmetryReduction: symmetryCase.reducedExploration.symmetryReduction),
-      in: outputDirectory.appendingPathComponent("tlc-reduced", isDirectory: true))
-    guard case .enabled(let maximumPermutationCount) = symmetryCase.reducedExploration.symmetryReduction else {
-      throw EvidenceFormatError.invalidField(
-        record: symmetryCase.id, field: "reduced symmetry policy")
-    }
-    let rawSwiftURL = outputDirectory.appendingPathComponent("swift-raw-graph.jsonl")
-    let rawTLCURL = outputDirectory.appendingPathComponent("tlc-raw-graph.jsonl")
-    let reducedTLCURL = outputDirectory.appendingPathComponent("tlc-reduced-graph.jsonl")
-    try GraphRunRecords.write(swiftRaw, to: rawSwiftURL)
-    try GraphRunRecords.write(rawTLC, to: rawTLCURL)
-    try GraphRunRecords.write(reducedTLC, to: reducedTLCURL)
-    let input = try SymmetryOrbitComparisonInput(
-      caseID: symmetryCase.id,
-      swiftRaw: swiftRaw,
-      tlcRaw: rawTLC,
-      tlcReduced: reducedTLC,
-      renderedActions: renderedActions,
-      permutations: generators,
-      maximumPermutationCount: maximumPermutationCount
-    )
-    switch try compareSymmetryOrbits(input) {
+    let result = try compareSymmetryWithTLC(
+      caseID: symmetryCase.id, native: generated.native, generators: generators,
+      rawExploration: symmetryCase.rawExploration, reducedExploration: symmetryCase.reducedExploration,
+      toolRoot: toolRoot, referencePin: referencePin, projectRoot: projectRoot,
+      evidenceRoot: evidenceRoot)
+    switch result {
     case .exact(let comparison):
       try RetainedFiles.writeCanonical(
         comparison, to: outputDirectory.appendingPathComponent("symmetry-orbit-comparison.json"))
@@ -267,8 +219,80 @@ package struct TemporalSymmetryCheck: Sendable {
     }
   }
 
+  /// Explores `native`'s rendered specification with TLC twice, unreduced and with its declared symmetry,
+  /// and compares the reduced graph's representatives and quotient transitions with the unreduced native
+  /// graph under `generators`. The graphs are retained in `evidenceRoot`, in a directory named for the case.
+  package func compareSymmetryWithTLC(
+    caseID: String,
+    native: NativeModelRun,
+    generators: [SymmetryPermutation],
+    rawExploration: FiniteExplorationConfiguration,
+    reducedExploration: FiniteExplorationConfiguration,
+    toolRoot: URL,
+    referencePin: TLCReferencePin,
+    projectRoot: URL,
+    evidenceRoot: URL
+  ) throws -> SymmetryOrbitComparisonResult {
+    let outputDirectory = evidenceRoot.appendingPathComponent(caseID, isDirectory: true)
+    let swiftRaw = try checkedSymmetryGraph(native)
+    let toolchain = try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: projectRoot, pin: referencePin)
+    try RetainedFiles.createDirectory(outputDirectory, beneath: projectRoot)
+    let rawRunID = UUID()
+    let reducedRunID = UUID()
+    let rendered = native.rendered
+    let rawBundle = try rendered.tlaBundle(checking: [], checkDeadlock: false,
+      symmetryReduction: rawExploration.symmetryReduction)
+    let reducedBundle = try rendered.tlaBundle(checking: [], checkDeadlock: false,
+      symmetryReduction: reducedExploration.symmetryReduction)
+    let renderedActions = rendered.actions
+    let work = evidenceRoot.appendingPathComponent("work", isDirectory: true).appendingPathComponent(caseID, isDirectory: true)
+    try RetainedFiles.createDirectory(work, beneath: projectRoot)
+    let rawCase = try makeFiniteGraphCase(
+      id: caseID, exploration: rawExploration,
+      bundle: rawBundle, pin: referencePin, renderedActions: renderedActions,
+      symmetryGenerators: [])
+    let reducedCase = try makeFiniteGraphCase(
+      id: caseID, exploration: reducedExploration,
+      bundle: reducedBundle, pin: referencePin, renderedActions: renderedActions,
+      symmetryGenerators: generators)
+    let rawRequest = try request(
+      toolchain: toolchain, bundle: rawBundle, work: work.appendingPathComponent("raw"),
+      finiteGraphCase: rawCase, runID: rawRunID,
+      projectRoot: projectRoot)
+    let reducedRequest = try request(
+      toolchain: toolchain, bundle: reducedBundle, work: work.appendingPathComponent("reduced"),
+      finiteGraphCase: reducedCase, runID: reducedRunID,
+      projectRoot: projectRoot)
+    let rawTLC = try captureSymmetryGraph(rawRequest,
+      checking: rendered.tlaBundle(symmetryReduction: rawExploration.symmetryReduction),
+      in: outputDirectory.appendingPathComponent("tlc-raw", isDirectory: true))
+    let reducedTLC = try captureSymmetryGraph(reducedRequest,
+      checking: rendered.tlaBundle(symmetryReduction: reducedExploration.symmetryReduction),
+      in: outputDirectory.appendingPathComponent("tlc-reduced", isDirectory: true))
+    guard case .enabled(let maximumPermutationCount) = reducedExploration.symmetryReduction else {
+      throw EvidenceFormatError.invalidField(
+        record: caseID, field: "reduced symmetry policy")
+    }
+    let rawSwiftURL = outputDirectory.appendingPathComponent("swift-raw-graph.jsonl")
+    let rawTLCURL = outputDirectory.appendingPathComponent("tlc-raw-graph.jsonl")
+    let reducedTLCURL = outputDirectory.appendingPathComponent("tlc-reduced-graph.jsonl")
+    try GraphRunRecords.write(swiftRaw, to: rawSwiftURL)
+    try GraphRunRecords.write(rawTLC, to: rawTLCURL)
+    try GraphRunRecords.write(reducedTLC, to: reducedTLCURL)
+    let input = try SymmetryOrbitComparisonInput(
+      caseID: caseID,
+      swiftRaw: swiftRaw,
+      tlcRaw: rawTLC,
+      tlcReduced: reducedTLC,
+      renderedActions: renderedActions,
+      permutations: generators,
+      maximumPermutationCount: maximumPermutationCount
+    )
+    return try compareSymmetryOrbits(input)
+  }
+
   package func checkedSymmetryGraph(_ native: NativeModelRun) throws -> GraphRun {
-    guard native.graph.isComplete, native.checks.properties.isEmpty,
+    guard native.graph.isComplete, !native.graph.usesView, native.checks.properties.isEmpty,
           let deadlock = native.checks.deadlock else {
       throw EvidenceFormatError.invalidField(record: "symmetry", field: "native graph or deadlock check")
     }

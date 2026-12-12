@@ -59,17 +59,21 @@ package enum ChangRobertsModel {
                     }
                     Loop(Action.Label.processIncomingID) {
                         With(ring.messages[node]) { candidate in
-                            ring.messages[node].set(ring.messages[node].removing(candidate))
-                            // The smaller ID survives a contest. A node that has already lost relays every ID it receives.
-                            If(ring.state[node] == ProcessState.lost || candidate < config.nodeIDs[node]) {
-                                ring.messages[successor].set(ring.messages[successor].inserting(candidate))
-                                If(ring.state[node] != ProcessState.lost) {
-                                    ring.state[node].set(ProcessState.lost)
-                                }
-                            } else: {
-                                // Seeing its own ID again tells this contender that the ID made it all the way around the ring.
-                                If(candidate == config.nodeIDs[node]) {
-                                    ring.state[node].set(ProcessState.won)
+                            // A step assigns `msgs` once, as a PlusCal label does: the receive and the relay are one write.
+                            Let(ring.messages.updating(node, to: ring.messages[node].removing(candidate))) {
+                                (received: WithValue<[Int: Set<Int>]>) in
+                                // The smaller ID survives a contest. A node that has already lost relays every ID it receives.
+                                If(ring.state[node] == ProcessState.lost || candidate < config.nodeIDs[node]) {
+                                    ring.messages.set(received.updating(successor, to: received[successor].inserting(candidate)))
+                                    If(ring.state[node] != ProcessState.lost) {
+                                        ring.state[node].set(ProcessState.lost)
+                                    }
+                                } else: {
+                                    ring.messages.set(received.expr)
+                                    // Seeing its own ID again tells this contender that the ID made it all the way around the ring.
+                                    If(candidate == config.nodeIDs[node]) {
+                                        ring.state[node].set(ProcessState.won)
+                                    }
                                 }
                             }
                         }

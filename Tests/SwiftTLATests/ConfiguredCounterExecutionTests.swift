@@ -77,7 +77,7 @@ struct ConfiguredCounterExecutionTests {
         let first = try SymbolicRecordConstructionModel.Configuration(start: .init(value: 1))
         let same = try SymbolicRecordConstructionModel.Configuration(start: .init(value: 1))
         let second = try SymbolicRecordConstructionModel.Configuration(start: .init(value: 2))
-        #expect(first.start == second.start)
+        #expect(first.start != second.start)
         #expect(first.start.tlaValue != second.start.tlaValue)
         #expect(first == same)
         #expect(first != second)

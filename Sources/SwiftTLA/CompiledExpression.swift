@@ -3,6 +3,7 @@ package enum CompiledOperation: Hashable, Sendable {
     case value(CompiledValue)
     case integerSet
     case stringSet
+    case typeParameterValues(String)
     case stateVariable(VariableID)
     case boundValue(BinderID)
     case checkingRegister(CheckingRegisterID)

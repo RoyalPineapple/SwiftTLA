@@ -92,18 +92,18 @@ package struct CompiledVariableLayout: Hashable, Sendable {
     package let displayLabel: String?
     package let generatedSwiftType: String?
     package let resolvedValueType: CompiledValueType?
-    package let authoredCollectionStorage: AuthoredCollectionStorage?
+    package let authoredSwiftType: AuthoredSwiftType?
     package let formalName: String
 
     init(id: VariableID, declaration: CompiledDeclaration, displayLabel: String?,
          generatedSwiftType: String?, resolvedValueType: CompiledValueType?,
-         authoredCollectionStorage: AuthoredCollectionStorage? = nil, formalName: String? = nil) {
+         authoredSwiftType: AuthoredSwiftType? = nil, formalName: String? = nil) {
         self.id = id
         self.declaration = declaration
         self.displayLabel = displayLabel
         self.generatedSwiftType = generatedSwiftType
         self.resolvedValueType = resolvedValueType
-        self.authoredCollectionStorage = authoredCollectionStorage
+        self.authoredSwiftType = authoredSwiftType
         self.formalName = formalName ?? declaration.name
     }
 }
@@ -256,7 +256,7 @@ package struct CompiledLayout: Hashable, Sendable {
                 displayLabel: variable.displayLabel,
                 generatedSwiftType: variable.generatedSwiftType,
                 resolvedValueType: variable.resolvedValueType,
-                authoredCollectionStorage: variable.authoredCollectionStorage, formalName: variable.tlaName
+                authoredSwiftType: variable.authoredSwiftType, formalName: variable.tlaName
             )
         }
         let controlLocations = Self.controlLocations(
@@ -371,7 +371,7 @@ package struct CompiledLayout: Hashable, Sendable {
             }
             return .init(id: variable.id, declaration: variable.declaration, displayLabel: variable.displayLabel,
                 generatedSwiftType: variable.generatedSwiftType, resolvedValueType: variable.resolvedValueType,
-                authoredCollectionStorage: variable.authoredCollectionStorage, formalName: name)
+                authoredSwiftType: variable.authoredSwiftType, formalName: name)
         }
     }
 

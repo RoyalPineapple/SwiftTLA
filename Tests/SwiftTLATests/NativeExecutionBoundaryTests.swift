@@ -303,8 +303,8 @@ private enum ReachableInvariantFailure {
             history: [.init(count: 9, ready: false)], archive: state.archive, lookup: state.lookup)
         let wrongArchive = GeneratedSwiftRecord.State(packet: state.packet, previousCount: state.previousCount,
             history: state.history, archive: [.init(count: 9, ready: false), .init(count: 1, ready: false)], lookup: state.lookup)
-        #expect(wrongPacket.packet == state.packet)
-        #expect(wrongHistory.history == state.history)
+        #expect(wrongPacket.packet != state.packet)
+        #expect(wrongHistory.history != state.history)
         #expect(wrongArchive.archive != state.archive)
         for requested in [wrongPacket, wrongHistory, wrongArchive] {
             #expect(requested != state)
@@ -555,7 +555,7 @@ private enum ReachableInvariantFailure {
         }
 
         let rendered = try compiledFixture(CheckedSubtractionOverflow.self, in: "NativeExecutionBoundaryTests.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK", "TypeOK"]))
         let output = rendered.tlaBundle.root.tla
         #expect(output.contains("__SwiftTLAOverflowOperation0 == \"subtraction\""))
         #expect(output.contains("__SwiftTLAOverflowOperands0 == <<count, -1>>"))
@@ -625,7 +625,7 @@ private enum ReachableInvariantFailure {
         }
 
         let rendered = try compiledFixture(CheckedMultiplicationOverflow.self, in: "CheckedMultiplicationFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK", "TypeOK"]))
         let output = rendered.tlaBundle.root.tla
         let small = "(count >= -40000 /\\ count <= 40000 /\\ 2 >= -40000 /\\ 2 <= 40000)"
         let exact = "(count * 2 >= \(TLAValue.int(.min).description) /\\ count * 2 <= \(TLAValue.int(.max).description))"
@@ -661,7 +661,7 @@ private enum ReachableInvariantFailure {
         #expect(failing.snapshot == before)
 
         let rendered = try compiledFixture(CheckedNestedNegation.self, in: "NativeExecutionBoundaryTests.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK", "TypeOK"]))
         let output = rendered.tlaBundle.root.tla
         #expect(output.contains("__SwiftTLAOverflowOperation0 == \"subtraction\""))
         #expect(output.contains("__SwiftTLAOverflowOperation0_1 == \"negation\""))
@@ -802,7 +802,7 @@ extension NativeExecutionBoundaryTests {
         #expect(machine.state == before)
 
         let rendered = try compiledFixture(CheckedRecordConversion.self, in: "NativeExecutionBoundaryTests.swift").render()
-        #expect(rendered.intrinsicInvariantNames == ["__SwiftTLAEvaluationOK"])
+        #expect(rendered.intrinsicInvariantNames == ["TypeOK", "__SwiftTLAEvaluationOK"])
         let cfg = try #require(rendered.tlaBundle(checking: [], checkDeadlock: false).root.cfg)
         #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))
 

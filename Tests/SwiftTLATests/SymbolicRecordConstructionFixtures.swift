@@ -5,8 +5,6 @@ import SwiftTLAMacros
 enum SymbolicRecordConstructionModel {
     struct Payload: Hashable, Sendable {
         let value: Int
-        static func == (lhs: Self, rhs: Self) -> Bool { true }
-        func hash(into hasher: inout Hasher) { hasher.combine(0) }
     }
     struct Packet: Hashable, Sendable { let payload: Payload; let ready: Bool }
 

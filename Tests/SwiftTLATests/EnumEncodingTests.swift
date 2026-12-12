@@ -28,10 +28,8 @@ struct EnumEncodingTests {
         let machines = try scenario.initialMachines()
         let token = try #require(TLAStateProjection.Token(validating: "value"))
         let expected: Set<TLAValue> = [.constant("d1"), .constant("d2"), .string("e\u{301}")]
-        #expect(EncodedEnumDomain.Datum.first == .second)
         typealias Datum = EncodedEnumDomain.Datum
         let members: FormalSet<Datum> = [.first, .second, .text, .first]
-        #expect(Set(Datum.allCases).count == 1)
         #expect(members.count == 3)
         #expect(members.tlaValue == .set(expected))
         #expect(FormalSet<Datum>(formalValue: members.tlaValue) == members)

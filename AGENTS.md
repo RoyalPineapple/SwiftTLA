@@ -31,6 +31,26 @@
 - A generated machine holds one body for each step. The run loop, `send` and the checker all call that body. The checker does not have a copy of its own.
 - Speed comes from making the one path faster, never from a second path.
 
+## PlusCal Fidelity
+
+- Every algorithm construct is a PlusCal or TLA+ construct and obeys its restrictions. Our exported PlusCal is then valid by construction, and Lamport's translator is an independent witness of what the compiler means.
+- SwiftTLA may be stricter than PlusCal. It is never looser: it never accepts a model whose exported PlusCal the official translator rejects. A model whose PlusCal the translator accepts must still compile.
+- Before you add or change an algorithm construct, find its row in the [PlusCal mapping](Documentation/DSLDesign.md#pluscal-mapping) and keep the row true. A construct without a row is not added.
+
+| SwiftTLA | PlusCal / TLA+ | Rules inherited (manual section) |
+|---|---|---|
+| `Macro` | `macro`, expanded inline before export | no label, `while`, `call`, `return`, `goto` or `Stop` in the body (3.5) |
+| `Do`, `While`, `Loop` step | one label | each variable assigned at most once on a control path; a call sets the callee's parameters and locals; `call` is last or followed by `return`; `return`, `goto` and `Stop` are last; nothing follows a compound statement that contains one of them (3.7) |
+| `Procedure`, `Call`, `Return` | `procedure`, `call`, `return` | recursion through the procedure stack; a call is a statement, never an expression; locals initialized with `=` only (3.4) |
+| helper function (lane `takeover/fold-export`) | operator in the `define` block | pure: no procedure call, no label; reads global variables at the start of the step (3.6) |
+
+## Types First
+
+- SwiftTLA uses Swift's type system to make TLA+ better. For each feature, ask what a Swift type can prove, so that TLC has less to check or checks more soundly. See [types first](Documentation/DSLDesign.md#types-first).
+- Types carry structure and proofs about structure: which values exist, which operations a value supports, which steps and claims belong to which model. A fact the type checker proves is not checked again at run time or by TLC unless the check is an independent witness of the translation.
+- The search stays in the generated machine and in TLC. No computation in the type checker: no type-level arithmetic or search, nothing undecidable, nothing whose failure is an unreadable type error.
+- A type-derived reduction or domain is computed once by the compiler and used by native checking and the TLA+ export alike. It is never a second path, and it never rejects a valid model.
+
 ## Typed Boundaries
 
 Treat string-keyed and otherwise untyped data as a guarded boundary.

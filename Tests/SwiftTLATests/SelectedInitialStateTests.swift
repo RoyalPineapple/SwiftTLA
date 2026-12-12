@@ -22,8 +22,12 @@ struct SelectedInitialStateTests {
     @Test("Closed integer initialization retains a symbolic domain in TLA export")
     func exportsClosedIntegerDomain() throws {
         let tla = try compiledFixture(SelectedInitialStateModel.self, in: "SelectedInitialStateFixtures.swift").render().tlaBundle.tla
-        let domainLine = tla.split(separator: "\n").first { $0.contains("value \\in") }
+        // Init's conjunct; TypeOK states the same variable's type earlier in the module.
+        let lines = tla.split(separator: "\n")
+        let initial = try #require(lines.firstIndex { $0.hasPrefix("Init ==") }, "\(tla)")
+        let domainLine = lines[initial...].first { $0.contains("value \\in") }
         #expect(domainLine == "  /\\ value \\in 0..100000")
+        #expect(lines.contains("    /\\ value \\in Int"), "\(tla)")
     }
 
     @Test("Selected initialization preserves dependent values and domains")

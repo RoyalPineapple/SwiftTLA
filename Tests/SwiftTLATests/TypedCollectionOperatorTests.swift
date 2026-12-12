@@ -12,7 +12,7 @@ private func parseExpression(_ source: String) throws -> ExprSyntax {
     try #require(Parser.parse(source: source).statements.first?.item.as(ExprSyntax.self))
 }
 
-private struct DecodedLiteral: TLAValueType {
+private struct DecodedLiteral: FormalCollectionElement {
     let number: Int
     let decodingID = UUID()
     let invalid: Bool
@@ -26,6 +26,9 @@ private struct DecodedLiteral: TLAValueType {
         guard case .int(let number) = formalValue else { return nil }
         self.init(number, invalid: number < 0)
     }
+
+    static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs.number == rhs.number }
+    static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value.number) }
 
     static var defaultValue: Self { Self(0) }
     var tlaValue: TLAValue { .int(number) }
@@ -140,10 +143,9 @@ private enum TypedQuantifierGeneratedModel {
                     Assign(state.result, to: IntRange(2, through: 1).contains(where: { value in value.expr >= 0 }))
                 }
                 Do(Action.updateMembers) {
-                    state.members.insert(1)
-                    state.members.formUnion(IntRange(1, through: 5).filter({ $0 <= 3 }))
-                    state.members.remove(2)
-                    state.members.remove(4)
+                    // A step of an Algorithm assigns `members` once, as a PlusCal label does.
+                    state.members.set(state.members.inserting(1).union(IntRange(1, through: 5).filter({ $0 <= 3 }))
+                        .removing(2).removing(4))
                     state.result.set(state.members.count == 2 && state.members.contains(1) && state.members.contains(3)
                         && state.divisors.count(where: { $0 == 1 }) == 2)
                 }
@@ -396,6 +398,18 @@ private enum FoldGeneratedModel {
         try check(SetExpr(DecodedLiteral(1)), SetExpr(DecodedLiteral(1, invalid: true)))
         try check(Pair(first: DecodedLiteral(1), second: 2),
                   Pair(first: DecodedLiteral(1, invalid: true), second: 2))
+
+        try check(Triple(first: 0, second: DecodedLiteral(1), third: 2),
+                  Triple(first: 0, second: DecodedLiteral(1, invalid: true), third: 2))
+        try check(Quadruple(first: 0, second: 1, third: DecodedLiteral(2), fourth: 3),
+                  Quadruple(first: 0, second: 1, third: DecodedLiteral(2, invalid: true), fourth: 3))
+        try check(Quintuple(first: 0, second: 1, third: 2, fourth: 3, fifth: DecodedLiteral(4)),
+                  Quintuple(first: 0, second: 1, third: 2, fourth: 3, fifth: DecodedLiteral(4, invalid: true)))
+
+        let valid: FormalDictionary<Int, DecodedLiteral> = [0: DecodedLiteral(1)]
+        let invalid: FormalDictionary<Int, DecodedLiteral> = [0: DecodedLiteral(1, invalid: true)]
+        try check(Pair(first: Pair(first: valid, second: 2), second: 3),
+                  Pair(first: Pair(first: invalid, second: 2), second: 3))
 
         let members: Set<CollidingFunctionKey> = [.first, .second]
         #expect(members.count == 2)

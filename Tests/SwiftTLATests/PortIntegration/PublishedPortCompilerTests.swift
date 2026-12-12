@@ -99,14 +99,17 @@ struct PublishedPortCompilerTests {
         try #require(Set(scenarios.map(\.name)) == ["Safety4Processors", "Liveness3Processors"])
         // Both configurations exercise the same machine with different populations and checks.
         let configurations = [
-            "Safety4Processors": "5aed9d91ee9a26af321b0dfbc0bdb9786c3c315911ae442ec545badb8791d245",
-            "Liveness3Processors": "240e531e7792b06ceb07cd0a254c470ff43dc19b13b2af51e01dbdc399d9511b",
+            "Safety4Processors": "89f4373ced8b15779d3fac89880b5d5cddd9c422329298ed60f528bb86856b2d",
+            "Liveness3Processors": "ccdf4d54e2adeb62d36972cadd7fd78aff5dc7e23eeb7d577e0bde6dd7a19e76",
         ]
         for scenario in scenarios {
             let output = try compiled.render(validation: scenario)
             let other = try #require(scenarios.first { $0.name != scenario.name })
             #expect(throws: EvidenceFormatError.self) { try renderCorpusValidation(other, rendered: output) }
-            #expect(SHA256.hex(Data(output.tlaBundle.tla.utf8)) == "53043c29f81963fa043d41fcf203fe7d9fa995014cb7ab4138a18796da2fa630")
+            // TypeOK checks the declared field types. Proc and the selected properties still vary by configuration.
+            #expect(output.tlaBundle.tla.contains("\nTypeOK ==\n"))
+            #expect(output.tlaBundle.cfg.contains("\nINVARIANT TypeOK\n"))
+            #expect(SHA256.hex(Data(output.tlaBundle.tla.utf8)) == "7d0f056c670818ce2ee1d172595fbcf2cd8bdbb477134d6cfce66a1e22c9dded")
             #expect(SHA256.hex(Data(output.tlaBundle.cfg.utf8)) == configurations[scenario.name])
             #expect(output.checkNames == Set(scenario.checking.properties.compactMap { scenario.formalPropertyNames[$0] }))
             let machine = try #require(try scenario.initialMachines().first)

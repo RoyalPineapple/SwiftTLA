@@ -19,7 +19,9 @@ extension CorpusRenderBatch {
     mutating func renderAssumptions(caseID: String, validation: String) throws -> RenderedSpecification {
         let url = root.appendingPathComponent("Verification/FiniteGraph/cases.json")
         let cases = try JSONDecoder().decode(FiniteGraphManifest.self, from: Data(contentsOf: url)).cases
-        guard let entry = cases.first(where: { $0.id == caseID && $0.scenario == validation && hasAssumptionValidationRegistration($0.sourceModel.rawValue) }) else {
+        guard let entry = cases.first(where: {
+            $0.id == caseID && $0.scenario == validation && hasAssumptionValidationRegistration($0.sourceModel.rawValue)
+        }) else {
             throw EvidenceFormatError.invalidField(record: caseID, field: "authored assumption validation")
         }
         return try renderAssumptions(model: entry.sourceModel.rawValue, validation: validation)

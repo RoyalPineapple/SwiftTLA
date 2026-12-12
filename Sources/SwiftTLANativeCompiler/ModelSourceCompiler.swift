@@ -114,6 +114,7 @@ package enum TLASpecVerifier {
             }
         }
         input.armLocation = armLocation
+        input.helperFunctions = try ModelHelperFunctions.read(in: memberList, closure: source.closure)
         input.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last
         input.observesTransitionEffects = source.effects != nil
         return ParsedModel(typeName: typeName, members: memberList, source: source, sourceMetadata: sourceMetadata,
@@ -201,21 +202,22 @@ package enum TLASpecVerifier {
             }
         }
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
-        surface.projectedConfigurationFields = Set(facts.configurationFields.compactMap { field -> String? in
-            guard let syntax = field.annotatedType, let type = facts.configurationParameters[field.name]?.type,
-                  NativeTypeDeclarations.configurationNeedsProjection(type, written: syntax, aliases: metadata.aliases)
-            else { return nil }
-            return field.name
-        })
+        for field in facts.configurationFields {
+            if let syntax = field.annotatedType, let authored = try? read.sourceTypeResolver.authoredSwiftType(for: syntax) {
+                surface.authoredConfigurationTypes[field.name] = authored
+            }
+        }
         let recordIdentities = metadata.structs.values
             .filter { SourceDeclarationTypes.inheritedTypeNames(in: $0.inheritanceClause).contains("FormalCollectionElement") }
             .map { SourceTypeResolver.qualifiedName(of: $0) }
         surface.sourceSetIdentities = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities)
-        let storage = NativeTypeDeclarations.recordsUsingFormalStorage(
-            in: metadata, resolver: read.sourceTypeResolver, authoredStateTypes: facts.authoredStateFields.map(\.type))
-        surface.authoredStorageRecords = storage.records
-        surface.authoredSwiftStringFields = storage.swiftStringFields
-        surface.authoredSwiftSetFields = storage.swiftSetFields
+        surface.customEqualityTypes = customEqualityTypes(in: declaration)
+        let resolver = read.sourceTypeResolver
+        for name in metadata.structs.keys {
+            guard let type = try? resolver.resolve(name), case .nominalRecord(let qualified, _) = type,
+                  let fields = resolver.authoredRecordFields[qualified] else { continue }
+            surface.authoredRecordFields[type] = fields
+        }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
         surface.branchLocations = facts.branchLocations
         surface.effectsType = source.effects
@@ -230,6 +232,21 @@ package enum TLASpecVerifier {
     }
 
     // MARK: - Helpers
+
+    /// The enums and structs nested in `declaration` that write their own `==` or `hash(into:)`.
+    private static func customEqualityTypes(in declaration: some DeclGroupSyntax) -> Set<String> {
+        let finder = CustomEqualityFinder(viewMode: .sourceAccurate)
+        finder.walk(declaration.memberBlock)
+        return finder.names
+    }
+
+    /// The overloads that let Swift type-check the model's helper calls in `#spec`. Read from syntax alone, so the
+    /// macro emits them even when the model does not compile.
+    package static func helperOverloads(in declaration: some DeclGroupSyntax) -> [DeclSyntax] {
+        let members = declaration.memberBlock.members
+        guard let source = try? findSpec(in: members) else { return [] }
+        return ModelHelperFunctions.modelExpressionOverloads(in: members, closure: source.closure)
+    }
 
     package static func findSpec(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws -> ModelSpecificationSyntax.Specification? {
         do {
@@ -321,7 +338,18 @@ public struct CompiledModel: Sendable {
     fileprivate var machineName: String { compilation.machineTypeName }
 
     fileprivate func emitsMachine<M>(_ machine: M.Type) -> Bool {
-        String(reflecting: machine).hasSuffix("." + compilation.machineTypeName)
+        // A generic model's machine reflects with its type arguments, `M<SwiftTLA.ModelValue>.Machine`; the
+        // compiled name has none.
+        var name = ""
+        var depth = 0
+        for character in String(reflecting: machine) {
+            switch character {
+            case "<": depth += 1
+            case ">": depth -= 1
+            default: if depth == 0 { name.append(character) }
+            }
+        }
+        return name.hasSuffix("." + compilation.machineTypeName)
     }
 
     public var refinementTargetNames: [String] {
@@ -431,5 +459,28 @@ extension RenderedSpecification {
         let parameterBindings = try substitutions(parameters, names: Abstract.Configuration.fieldIdentities, kind: "parameters")
         return try linkingGeneratedRefinement(name, instance: instance, target: compiler.render(configuration: abstractConfiguration, linking: targets),
             behavior: behavior, parameters: parameterBindings, state: stateBindings)
+    }
+}
+
+/// Collects the enums and structs that write their own `==` or `hash(into:)`.
+private final class CustomEqualityFinder: SyntaxVisitor {
+    var names: Set<String> = []
+    func record(_ declaration: some NamedDeclSyntax & DeclGroupSyntax) {
+        let custom = declaration.memberBlock.members.contains { member in
+            guard let function = member.decl.as(FunctionDeclSyntax.self) else { return false }
+            // A static `equal` and `hash(_:into:)` declare the formal identity; only Swift's own members are custom.
+            let isStatic = function.modifiers.contains { $0.name.text == "static" }
+            return function.name.text == "==" || (function.name.text == "hash" && !isStatic)
+        }
+        // Both spellings: a conservative match only keeps a collection in its formal form.
+        if custom { names.formUnion([SourceTypeResolver.qualifiedName(of: declaration), declaration.name.text]) }
+    }
+    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+        record(node)
+        return .visitChildren
+    }
+    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
+        record(node)
+        return .visitChildren
     }
 }

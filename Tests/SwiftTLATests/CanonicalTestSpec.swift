@@ -58,3 +58,11 @@ extension Algorithm {
             sequentialFairness: model.sequentialFairness, components: declarations + model.components))
     }
 }
+
+/// The text of an exported PlusCal file that the translator keeps: everything except our translation.
+/// The translator writes its own `Termination` there, so an author's declaration may not take that name.
+func outsideTranslation(_ plusCal: String) -> String {
+    guard let begin = plusCal.range(of: "\\* BEGIN TRANSLATION"),
+          let end = plusCal.range(of: "\\* END TRANSLATION") else { return plusCal }
+    return String(plusCal[..<begin.lowerBound] + plusCal[end.upperBound...])
+}

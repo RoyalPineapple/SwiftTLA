@@ -54,18 +54,24 @@ and temporal/symmetry conformance checks:
 
 ## What hosted CI runs
 
-`ci.yml` runs on every pull request into `main`, every push to `main`, and
-nightly on `main`. The `swift-tests` job passes only when all of these pass:
+On branches with the manual upstream suite, automatic CI runs the ordinary
+SwiftTLATests package suite, the engine fixed-point check and camera parity.
+Dispatch `ci.yml` with `upstream_examples=true` to include the ports:
 
-- `swift-test-suites (ordinary)`: both test targets in debug, except
-  `UpstreamParityTests` and `ScenarioValidationTests`. The same leg then runs
-  `TransitionEffectDeliveryTests/cameraRequestParity` against pinned TLC and
-  exports the canonical PlusCal corpus.
-- `swift-test-suites (upstream)`: `UpstreamParityTests` in release.
-- `swift-test-suites (scenarios)`: `ScenarioValidationTests` in release. It runs
-  every registered validation scenario through the native checker and has a
-  longer time limit than the other legs. It runs on pushes to `main`, nightly
-  and on manual runs, not on pull requests.
+- `upstream-examples` runs the parity and published port tests in Debug and
+  exports the canonical PlusCal corpus. It includes the fair Graph 7 Live
+  counterexample replay and the local counting checks.
+- `upstream` runs UpstreamParityTests in Release.
+- `scenarios` runs every registered scenario in Release. EWD840 Animation
+  follows its simulation selection and must replay the AnimInv violation.
+  The two GraphDH diagnostics and four-node Sailfish require 10,000 states,
+  Graph 7 requires 100,000, and ElevatorSafetyLarge checks all 390,625 starts
+  and ten million states. Unfinished checks remain undetermined. Set
+  `SWIFTTLA_FULL_DIAGNOSTICS=1` for the original exhaustion and expectation
+  checks on these five inputs. The independent TLC comparison is unchanged.
+
+Other client checks include the following.
+
 - `portable-spec`: two tests of `Tests/Fixtures/GeneratedMachineDocumentation` on Ubuntu.
 - `apple-client`: the whole `GeneratedMachineDocumentation` package through
   `xcodebuild` on macOS.

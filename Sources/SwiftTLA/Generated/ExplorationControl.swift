@@ -139,7 +139,31 @@ enum ExplorationControl {
         }
 
         public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return SwiftTLA._formalValuesEqual(lhs.`phase`, rhs.`phase`) && SwiftTLA._formalValuesEqual(lhs.`outcome`, rhs.`outcome`) && lhs.`discovered` == rhs.`discovered` && lhs.`head` == rhs.`head` && lhs.`layerEnd` == rhs.`layerEnd` && lhs.`level` == rhs.`level` && lhs.`visiting` == rhs.`visiting` && lhs.`failureRecorded` == rhs.`failureRecorded`
+            guard SwiftTLA._formalValuesEqual(lhs.`phase`, rhs.`phase`) else {
+                return false
+            }
+            guard SwiftTLA._formalValuesEqual(lhs.`outcome`, rhs.`outcome`) else {
+                return false
+            }
+            guard lhs.`discovered` == rhs.`discovered` else {
+                return false
+            }
+            guard lhs.`head` == rhs.`head` else {
+                return false
+            }
+            guard lhs.`layerEnd` == rhs.`layerEnd` else {
+                return false
+            }
+            guard lhs.`level` == rhs.`level` else {
+                return false
+            }
+            guard lhs.`visiting` == rhs.`visiting` else {
+                return false
+            }
+            guard lhs.`failureRecorded` == rhs.`failureRecorded` else {
+                return false
+            }
+            return true
         }
 
         public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {

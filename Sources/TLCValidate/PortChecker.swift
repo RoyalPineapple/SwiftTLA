@@ -22,6 +22,7 @@ public enum PortChecker {
                   oracle run --case <id-or-all> --output <directory> --maximum-states <positive-integer>
                   oracle export --case <id> --output <new-directory>
                   oracle export-pluscal --output <new-directory> --swift-tla-sha <sha> <case-id> ...
+                  oracle pluscal-witness --case <id> --output <new-directory> --maximum-states <positive-integer>
                   oracle cache-key --case <id> --maximum-states <positive-integer>
                   compare run --case <id-or-all> --native <directory> --oracle <directory> --output <directory>
                   upstream list | run --case <id-or-all> --output <directory> | cache-key --case <id>

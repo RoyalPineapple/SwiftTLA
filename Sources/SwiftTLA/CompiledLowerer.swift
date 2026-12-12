@@ -983,6 +983,8 @@ struct CompiledLowerer {
             case .when(let expression, _):
                 result.append(.when(try lower(expression, at: "\(statementPath).condition", scope: scope)))
             case .assert(let expression):
+                // pcal.trans emits TLC!Assert. Reserve its names before assigning binders.
+                requiredStandardModules.insert(.tlc)
                 result.append(.assert(try lower(expression, at: "\(statementPath).condition", scope: scope)))
             case .set(let target, let value):
                 result.append(.set(
@@ -1340,6 +1342,8 @@ struct CompiledLowerer {
                 case .sourceIssue(let issue): throw issue.compilationDiagnostic(stage: .lowering, path: path)
                 case .stringSet:
                     lowered.append(.init(expression: .init(operation: .stringSet, children: []), operatorReferences: []))
+                case .typeParameterValues(let name):
+                    lowered.append(.init(expression: .init(operation: .typeParameterValues(name), children: []), operatorReferences: []))
                 case .integerSet:
                     try { () throws in
                     requiredStandardModules.insert(.integers)

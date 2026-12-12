@@ -40,6 +40,31 @@ package enum GeneratedTLCOracle {
         case unsafeModuleName(String)
     }
 
+    /// The official translator replaces just the translation section. Retain the declared
+    /// import graph only when the surrounding source is still the one that declared it.
+    package static func translatorBundle(
+        _ translated: String, replacingTranslationIn original: TLAModuleBundle
+    ) throws -> TLAModuleBundle {
+        func surroundings(_ text: String) throws -> (Substring, Substring) {
+            guard let start = text.range(of: "\n\\* BEGIN TRANSLATION\n"),
+                  let end = text.range(of: "\n\\* END TRANSLATION\n"), start.upperBound <= end.lowerBound else {
+                throw Error.invalidOutcome("Expected a complete PlusCal translation section")
+            }
+            return (text[..<start.lowerBound], text[end.upperBound...])
+        }
+        let (before, after) = try surroundings(original.tla)
+        let (prefix, suffix) = try surroundings(translated)
+        guard before.utf8.elementsEqual(prefix.utf8), after.utf8.elementsEqual(suffix.utf8) else {
+            throw Error.invalidOutcome("The translator changed source outside the translation section")
+        }
+        let dependencies: [TLAModuleBundle.ModuleDependency]
+        switch original.provenance {
+        case .compiled(_, _, let edges), .external(let edges): dependencies = edges
+        }
+        return .external(root: .init(name: original.root.name, tla: translated, cfg: original.cfg),
+            imports: original.imports, dependencies: dependencies)
+    }
+
     /// Identifies every TLC input used by a scenario, independent of the Swift source SHA.
     /// An unchanged generated machine can reuse its previously captured TLC evidence.
     package static func cacheKey<Scenario: ModelValidationScenario>(

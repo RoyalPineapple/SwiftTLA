@@ -58,6 +58,6 @@ struct ExpressionConditionalFailureProofTests {
         })
 
         let rendered = try compiledFixture(ExpressionConditionalFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 }

@@ -178,7 +178,25 @@ enum SimulationControl {
         }
 
         public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return SwiftTLA._formalValuesEqual(lhs.`phase`, rhs.`phase`) && SwiftTLA._formalValuesEqual(lhs.`outcome`, rhs.`outcome`) && SwiftTLA._formalValuesEqual(lhs.`result`, rhs.`result`) && lhs.`eligible` == rhs.`eligible` && lhs.`tracesDone` == rhs.`tracesDone` && lhs.`depth` == rhs.`depth`
+            guard SwiftTLA._formalValuesEqual(lhs.`phase`, rhs.`phase`) else {
+                return false
+            }
+            guard SwiftTLA._formalValuesEqual(lhs.`outcome`, rhs.`outcome`) else {
+                return false
+            }
+            guard SwiftTLA._formalValuesEqual(lhs.`result`, rhs.`result`) else {
+                return false
+            }
+            guard lhs.`eligible` == rhs.`eligible` else {
+                return false
+            }
+            guard lhs.`tracesDone` == rhs.`tracesDone` else {
+                return false
+            }
+            guard lhs.`depth` == rhs.`depth` else {
+                return false
+            }
+            return true
         }
 
         public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {

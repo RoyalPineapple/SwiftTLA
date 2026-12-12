@@ -1,12 +1,13 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Authored `FormalDictionary<Int, Int>` storage differs from the Swift dictionary generated code computes with,
-/// so every read of `values` is a projection. Each evaluation reads it several times.
+/// Authored `[String: Int]` storage keys its values by Swift strings, which compare canonically equivalent
+/// spellings as equal; generated code computes with formal strings. Every read of `values` is a projection,
+/// and each evaluation reads it several times.
 @TLAModel
 enum ProjectedStatePerEvaluationModel {
     struct State {
-        var values: FormalDictionary<Int, Int> = [1: 0, 2: 1]
+        var values: [String: Int] = ["a": 0, "b": 1]
         var rounds: Int = 0
     }
 
@@ -15,21 +16,21 @@ enum ProjectedStatePerEvaluationModel {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
             Do(Action.shift) {
-                Guard(state.rounds < 3 && state.values[1] <= state.values[2])
-                Assign(state.values[1], to: state.values[2] + 1)
+                Guard(state.rounds < 3 && state.values["a"] <= state.values["b"])
+                Assign(state.values["a"], to: state.values["b"] + 1)
                 Assign(state.rounds, to: state.rounds + 1)
             }
             Do(Action.reset) {
-                Guard(state.values[1] == 2)
-                Assign(state.values[1], to: state.values[2] - 1)
+                Guard(state.values["a"] == 2)
+                Assign(state.values["a"], to: state.values["b"] - 1)
                 Assign(state.rounds, to: state.rounds)
             }
             Invariant("Bounded") {
-                state.values[1] <= state.values[2] + 1 && state.values[2] == 1
+                state.values["a"] <= state.values["b"] + 1 && state.values["b"] == 1
             }
-            Invariant("SecondFixed") { state.values[2] == 1 }
+            Invariant("SecondFixed") { state.values["b"] == 1 }
             ActionConstraint(on: state.values) { before, after in
-                after[1] != before[1] && after[2] == before[2] && before[2] == 1
+                after["a"] != before["a"] && after["b"] == before["b"] && before["b"] == 1
             }
         }
     }

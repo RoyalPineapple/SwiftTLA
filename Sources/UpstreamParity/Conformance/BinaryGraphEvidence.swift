@@ -35,6 +35,7 @@ struct BinaryEvaluationFailure: Encodable {
         case .invalidRandomSubsetCount(let count): self.init(18, integers: [count])
         case .emptyRandomElementDomain: self.init(19)
         case .nonEnumerableStringDomain: self.init(20)
+        case .nonEnumerableKeyDomain: self.init(21)
         }
     }
 

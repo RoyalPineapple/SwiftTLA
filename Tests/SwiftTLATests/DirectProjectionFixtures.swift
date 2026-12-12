@@ -1,10 +1,9 @@
 @testable import SwiftTLA
 
-/// A generated-style identity that compares packets with their source `==`,
-/// which ignores `count`, so formally distinct packets can share one key.
+/// An identity that ignores `count`, so formally distinct packets can share one key.
 enum SourceEqualPacketIdentity: _NativeSetIdentity {
-    static func equal(_ lhs: GeneratedSwiftRecord.Packet, _ rhs: GeneratedSwiftRecord.Packet) -> Bool { lhs == rhs }
-    static func hash(_ value: GeneratedSwiftRecord.Packet, into hasher: inout Hasher) { hasher.combine(value) }
+    static func equal(_ lhs: GeneratedSwiftRecord.Packet, _ rhs: GeneratedSwiftRecord.Packet) -> Bool { lhs.ready == rhs.ready }
+    static func hash(_ value: GeneratedSwiftRecord.Packet, into hasher: inout Hasher) { hasher.combine(value.ready) }
 }
 
 /// A generated-style structural identity over every packet field.

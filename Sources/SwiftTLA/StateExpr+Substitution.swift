@@ -94,7 +94,7 @@ extension StateExpr {
         case .processLocalFamily(let name): return replacements.values[.processLocalFamily(name)] ?? expr
         case .currentProcess: return replacements.values[.currentProcess] ?? expr
         case .programCounter, .procedureStack: return expr
-        case .value, .integerSet, .stringSet, .controlLocation: return expr
+        case .value, .integerSet, .stringSet, .typeParameterValues, .controlLocation: return expr
         case .enabledAction(let name, let argument): return .enabledAction(name, argument: argument.map { sub($0) })
         case .add(let l, let r): return .add(sub(l), sub(r))
         case .subtract(let l, let r): return .subtract(sub(l), sub(r))
@@ -255,6 +255,7 @@ extension StateExpr {
         }
         func visit(_ expression: StateExpr) -> StateExpr {
             switch expression {
+            case .typeParameterValues: return expression
             case .sourceIssue, .value, .integerSet, .stringSet, .variable, .parameter, .checkingRegister, .checkingLevel, .checkingDiameter, .processLocalFamily, .currentProcess, .programCounter, .procedureStack, .controlLocation: return expression
             case .enabledAction(let name, let argument): return .enabledAction(name, argument: argument.map(visit))
             case .setCheckingRegister(let reference, let value): return .setCheckingRegister(reference, visit(value))

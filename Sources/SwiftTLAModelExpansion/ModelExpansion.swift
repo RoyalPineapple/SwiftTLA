@@ -189,7 +189,7 @@ extension ModelExpansion {
 
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax, conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         if let action = declaration.as(EnumDeclSyntax.self), node.attributeName.trimmedDescription == "_TLAActionPayloads" {
-            var members = AuthoredIdentityMembers.actions(action, formalPayloads: AuthoredIdentityMembers.payloads(in: node))
+            var members = IdentityMembers.actions(action, formalPayloads: IdentityMembers.payloads(in: node))
             if let labels = try SourceDeclarationTypes.actionLabels(in: action) {
                 let cases = labels.cases.compactMap { entry -> String? in
                     guard case .string(let value) = entry.value else { return nil }
@@ -204,6 +204,7 @@ extension ModelExpansion {
                 message: ModelDiagnostic("model-instance-stored-state", message: TLASpecVerifier.storedInstanceMessage)))
             return []
         }
+        let helpers = TLASpecVerifier.helperOverloads(in: declaration)
         do {
             let model = try TLASpecVerifier.parseAndVerify(declaration, modules: formalModules) { arm in
                 guard let endToken = arm.rightParen,
@@ -218,16 +219,16 @@ extension ModelExpansion {
                 else { return nil }
                 return AuthoredBranchLocationSpelling.literal(file: path, line: line, column: column, endLine: endLine, endColumn: endColumn)
             }
-            return try SwiftNativeCompiler.members(for: model)
+            return try helpers + SwiftNativeCompiler.members(for: model)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
-            return []
+            return helpers
         } catch let diagnostic as CompilationDiagnostic {
             context.diagnose(modelCompilationDiagnostic(diagnostic, in: declaration))
-            return []
+            return helpers
         } catch let diagnostic as ModelMacroError {
             context.diagnose(modelMacroDiagnostic(diagnostic, in: declaration))
-            return []
+            return helpers
         } catch {
             throw error
         }

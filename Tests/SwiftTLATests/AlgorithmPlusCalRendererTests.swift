@@ -44,6 +44,7 @@ struct AlgorithmPlusCalRendererTests {
         }
         let rendered = try specification.compile().productExport(registering: [Member.self])
         for bundle in [rendered.tlaBundle, try rendered.plusCalBundle()] {
+            #expect(!bundle.tla.split(separator: "\n").contains { $0.hasPrefix("EXTENDS ") && $0.contains("TLC") })
             #expect(bundle.tla.contains("CONSTANTS node\n"))
             #expect(bundle.cfg.contains("CONSTANT node = node\n"))
         }
@@ -94,6 +95,10 @@ struct AlgorithmPlusCalRendererTests {
         #expect(rendered.contains("repeat: while ((count < 2)) {"))
         #expect(rendered.contains("when (count >= 0);"))
         #expect(rendered.contains("assert (count < 3);"))
+        // The official translator turns the nested assertion into a call to TLC!Assert.
+        let header = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("EXTENDS ") })
+        let modules = header.split { $0 == " " || $0 == "," }
+        #expect(modules.filter { $0 == "TLC" }.count == 1)
         #expect(rendered.contains("\\in {1, 2})"))
         #expect(rendered.contains("\\in 3..4)"))
         #expect(rendered.contains("[flags EXCEPT ![self] = TRUE]"))
@@ -267,7 +272,7 @@ struct AlgorithmPlusCalRendererTests {
 
         let rendered = try renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self])
 
-        #expect(rendered.contains("Termination ==") == false)
+        #expect(outsideTranslation(rendered).contains("Termination ==") == false)
     }
 
     @Test("translator termination must cover the fixed process and every family member", arguments: [false, true])
@@ -285,7 +290,8 @@ struct AlgorithmPlusCalRendererTests {
         }
 
         if includeCoordinator {
-            #expect(try !renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self]).contains("Termination =="))
+            #expect(try !outsideTranslation(renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self]))
+                .contains("Termination =="))
         } else {
             #expect(throws: CompilationDiagnostic.self) {
                 try renderedSourceAlgorithmPlusCal(algorithm, registering: [Node.self])
@@ -302,7 +308,7 @@ struct AlgorithmPlusCalRendererTests {
 
         let rendered = try renderedSourceAlgorithmPlusCal(algorithm)
 
-        #expect(rendered.contains("Termination ==") == false)
+        #expect(outsideTranslation(rendered).contains("Termination ==") == false)
     }
 
     @Test("compilation rejects a custom property with the translator termination name")
@@ -519,7 +525,9 @@ struct AlgorithmPlusCalRendererTests {
         let module = try compilation.productExport().plusCalBundle().root.tla
 
         #expect(module.contains("(*--algorithm Retained {"))
-        #expect(module.contains("} *)\nStateConstraint == (count < 2)\n===="))
+        // The constraint follows the translation and ends the module; the type invariant may come before it.
+        let afterTranslation = try #require(module.components(separatedBy: "\\* END TRANSLATION\n").last)
+        #expect(afterTranslation.hasSuffix("StateConstraint == (count < 2)\n====\n"))
         #expect(!module.contains("\\* StateConstraint"))
         #expect(compilation.description.actions.contains(where: { $0.name == "stop" }))
     }

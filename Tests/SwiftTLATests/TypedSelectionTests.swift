@@ -250,7 +250,7 @@ struct TypedSelectionTests {
         #expect(machine.snapshot == before)
 
         let rendered = try compiledFixture(MissingStringSelection.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 
     @Test("A nested empty selection fails natively and emits a TLA failure check")
@@ -263,7 +263,7 @@ struct TypedSelectionTests {
         #expect(machine.snapshot == before)
 
         let rendered = try compiledFixture(NestedMissingSelection.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(declarations.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
     }
@@ -278,7 +278,7 @@ struct TypedSelectionTests {
         #expect(machine.snapshot == before)
 
         let rendered = try compiledFixture(AggregateMissingSelection.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
         #expect(lines.contains { $0.hasPrefix("select == (IF ") })
@@ -294,7 +294,7 @@ struct TypedSelectionTests {
         #expect(machine.snapshot == before)
 
         let rendered = try compiledFixture(NestedOverflowSelection.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(declarations.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
         #expect(declarations.contains { $0.hasPrefix("__SwiftTLAOverflowFailure0 ==") })
@@ -319,7 +319,7 @@ struct TypedSelectionTests {
         }
 
         let rendered = try compiledFixture(ConditionalSelectionFailure.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 
     @Test("An empty choice in an If condition is a matching evaluation failure")
@@ -333,7 +333,7 @@ struct TypedSelectionTests {
         #expect(machine.snapshot == before)
 
         let rendered = try compiledFixture(ConditionalChoiceConditionFailure.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 
     @Test("Selection from a state-held sequence set uses the same lexicographic order")
@@ -343,7 +343,7 @@ struct TypedSelectionTests {
         #expect(machine.state.selected == [1])
 
         let rendered = try compiledFixture(DynamicSequenceSelection.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 
     @Test("Selection from state-held Boolean sequences uses the native lexicographic order")
@@ -353,7 +353,7 @@ struct TypedSelectionTests {
         #expect(machine.state.selected == [false])
 
         let rendered = try compiledFixture(DynamicBooleanSequenceSelection.self, in: "TypedSelectionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 }
 

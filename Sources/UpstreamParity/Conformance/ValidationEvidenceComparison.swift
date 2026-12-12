@@ -90,7 +90,7 @@ package enum ValidationEvidenceComparison {
     package static func compareTLCGraphs(
         caseID: String, generated: URL, reference: URL,
         actions: [RenderedAction], in directory: URL, spoolExecutable: URL? = nil,
-        prepared: GeneratedSpool? = nil
+        prepared: GeneratedSpool? = nil, referenceKind: String = "reference"
     ) throws -> String? {
         let generatedRoot = directory.appendingPathComponent("generated-graph-spool")
         let referenceRoot = directory.appendingPathComponent("reference-graph-spool")
@@ -106,7 +106,7 @@ package enum ValidationEvidenceComparison {
         }
         let referenceGraph = try measured("reference TLC spool") {
             try spoolTLC(reference, caseID: caseID, actions: actions,
-                in: referenceRoot, executable: spoolExecutable, kind: "reference")
+                in: referenceRoot, executable: spoolExecutable, kind: referenceKind)
         }
         var generatedRanks = [UInt32](repeating: .max, count: generatedGraph.stateCount)
         var referenceRanks = [UInt32](repeating: .max, count: referenceGraph.stateCount)
@@ -383,9 +383,21 @@ package enum ValidationEvidenceComparison {
         let witness: NativeDecisiveWitness?
     }
 
-    package static func writeTLCSpool(_ input: URL, caseID: String,
-        actions: [RenderedAction], includeSourceNames: Bool = false, in directory: URL) throws {
-        let spool = try readTLC(input, caseID: caseID, actions: actions, includeSourceNames: includeSourceNames, in: directory)
+    package static func writeTLCSpool(
+        _ input: URL, caseID: String, actions: [RenderedAction], kind: String = "upstream", in directory: URL
+    ) throws {
+        let declarations: [RenderedAction]
+        if kind == "pluscal-next" {
+            guard actions.count == 1, let action = actions.first, action.arguments.isEmpty else {
+                throw ValidationEvidenceComparisonError.invalidEvidence("expected a single unparameterized PlusCal action")
+            }
+            declarations = [RenderedAction(sourceName: action.sourceName, emittedBaseName: "Next",
+                arguments: [], renderedName: action.renderedName)]
+        } else {
+            declarations = actions
+        }
+        let spool = try readTLC(input, caseID: caseID, actions: declarations,
+            includeSourceNames: kind == "reference", in: directory)
         try writeManifest(spool, in: directory)
     }
 
@@ -726,7 +738,7 @@ package enum ValidationEvidenceComparison {
             try runSpool(executable, arguments: ["compare", "spool-tlc", "--kind", kind,
                 "--case", caseID, "--input", input.path, "--output", directory.path])
         } else {
-            try writeTLCSpool(input, caseID: caseID, actions: actions, includeSourceNames: kind == "reference", in: directory)
+            try writeTLCSpool(input, caseID: caseID, actions: actions, kind: kind, in: directory)
         }
         return try readManifest(in: directory)
     }

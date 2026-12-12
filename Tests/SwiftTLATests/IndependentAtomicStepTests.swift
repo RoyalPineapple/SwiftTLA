@@ -255,7 +255,9 @@ struct IndependentAtomicStepTests {
             let advanceOriginal = Macro { advance() }
             let nested = Algorithm(label: "Nested") {
                 \(local)
-                Do(Step.next) { advanceOriginal(); advance() }
+                // One macro call for each step: a step of an Algorithm assigns `value` once.
+                Do(Step.next) { advanceOriginal() }
+                Do(Step.other) { advance() }
             }
             nested
         }

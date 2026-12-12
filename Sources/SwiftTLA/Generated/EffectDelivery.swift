@@ -171,7 +171,31 @@ enum EffectDelivery {
         }
 
         public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return SwiftTLA._formalValuesEqual(lhs.`phase`, rhs.`phase`) && SwiftTLA._formalValuesEqual(lhs.`outcome`, rhs.`outcome`) && lhs.`issued` == rhs.`issued` && lhs.`delivered` == rhs.`delivered` && lhs.`lastIssued` == rhs.`lastIssued` && lhs.`lastDelivered` == rhs.`lastDelivered` && lhs.`outerIssued` == rhs.`outerIssued` && lhs.`outerDelivered` == rhs.`outerDelivered`
+            guard SwiftTLA._formalValuesEqual(lhs.`phase`, rhs.`phase`) else {
+                return false
+            }
+            guard SwiftTLA._formalValuesEqual(lhs.`outcome`, rhs.`outcome`) else {
+                return false
+            }
+            guard lhs.`issued` == rhs.`issued` else {
+                return false
+            }
+            guard lhs.`delivered` == rhs.`delivered` else {
+                return false
+            }
+            guard lhs.`lastIssued` == rhs.`lastIssued` else {
+                return false
+            }
+            guard lhs.`lastDelivered` == rhs.`lastDelivered` else {
+                return false
+            }
+            guard lhs.`outerIssued` == rhs.`outerIssued` else {
+                return false
+            }
+            guard lhs.`outerDelivered` == rhs.`outerDelivered` else {
+                return false
+            }
+            return true
         }
 
         public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {

@@ -94,7 +94,7 @@ struct TypedActionParameterTests {
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLAAnyEvaluationFailure0(selection) == ") })
         #expect(definitions.contains(#"__SwiftTLAEvaluationOK == ~((\E selection \in {1, 2}: __SwiftTLAAnyEvaluationFailure0(selection)))"#))
         let selected = try rendered.checkSelection(checking: [], checkDeadlock: false)
-        #expect(selected.intrinsicInvariantNames == ["__SwiftTLAEvaluationOK"])
+        #expect(selected.intrinsicInvariantNames == ["TypeOK", "__SwiftTLAEvaluationOK"])
         let cfg = try #require(rendered.tlaBundle(checking: [], checkDeadlock: false).root.cfg)
         #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))
     }

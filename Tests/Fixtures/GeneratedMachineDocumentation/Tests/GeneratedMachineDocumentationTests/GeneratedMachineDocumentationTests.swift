@@ -57,35 +57,32 @@ struct GeneratedMachineDocumentationTests {
                     var y = 3
                     var z = 4
                 }
-                enum Action: String, CaseIterable, Sendable { case copy, copyThenReset, resetThenCopy, accumulate, overflow, Terminating }
+                enum Action: String, CaseIterable, Sendable { case copy, copyThenReset, resetThenCopy, accumulate, overflow }
                 static var spec: TLASpec {
                     #spec(State.self, actions: Action.self) { state in
-                        let copies = Algorithm {
-                            Do(Action.copy) {
-                                Assign(state.y, to: state.x)
-                                Assign(state.x, to: state.z)
-                                Assign(state.z, to: state.y)
-                            }
-                            Do(Action.copyThenReset) {
-                                Assign(state.x, to: 7)
-                                Assign(state.y, to: state.x)
-                                Assign(state.x, to: 0)
-                            }
-                            Do(Action.resetThenCopy) {
-                                Assign(state.x, to: 7)
-                                Assign(state.x, to: 0)
-                                Assign(state.y, to: state.x)
-                            }
-                            Do(Action.accumulate) {
-                                Assign(state.y, to: state.y + 3)
-                                Assign(state.x, to: state.x + state.y)
-                            }
-                            Do(Action.overflow) {
-                                Assign(state.x, to: 9_223_372_036_854_775_807)
-                                Assign(state.x, to: state.x + state.y)
-                            }
+                        Do(Action.copy) {
+                            Assign(state.y, to: state.x)
+                            Assign(state.x, to: state.z)
+                            Assign(state.z, to: state.y)
                         }
-                        copies
+                        Do(Action.copyThenReset) {
+                            Assign(state.x, to: 7)
+                            Assign(state.y, to: state.x)
+                            Assign(state.x, to: 0)
+                        }
+                        Do(Action.resetThenCopy) {
+                            Assign(state.x, to: 7)
+                            Assign(state.x, to: 0)
+                            Assign(state.y, to: state.x)
+                        }
+                        Do(Action.accumulate) {
+                            Assign(state.y, to: state.y + 3)
+                            Assign(state.x, to: state.x + state.y)
+                        }
+                        Do(Action.overflow) {
+                            Assign(state.x, to: 9_223_372_036_854_775_807)
+                            Assign(state.x, to: state.x + state.y)
+                        }
                     }
                 }
             }
@@ -170,7 +167,7 @@ struct GeneratedMachineDocumentationTests {
             #expect(module.tla.split(separator: "\n").filter { $0.hasPrefix("validTime ==") } == [Substring(predicate)])
             let cfg = try #require(module.cfg)
             #expect(cfg.split(separator: "\n").filter { $0.hasPrefix("INVARIANT ") } == [
-                "INVARIANT __SwiftTLAEvaluationOK", "INVARIANT validTime"
+                "INVARIANT TypeOK", "INVARIANT __SwiftTLAEvaluationOK", "INVARIANT validTime"
             ])
         }
     }

@@ -78,10 +78,10 @@ struct SequenceIndexConversionTests {
         _ = try SwiftNativeCompiler.members(for: compilation)
         let layout = compilation.program.layout
         let storage = try compilation.api.variables.map { field in
-            (field: field.swiftIdentifier, form: layout.variables[field.id.ordinal].authoredCollectionStorage,
+            (field: field.swiftIdentifier, form: layout.variables[field.id.ordinal].authoredSwiftType,
              type: try #require(compilation.program.variableTypes[field.id]))
         }
-        try #require(storage.first { $0.field == "zero" }?.form == .zeroBasedSequence)
+        #expect(storage.first { $0.field == "zero" }?.form == .zeroBasedSequence(.int))
     }
 
     @Test("typed conversion expressions retain array shape at the formal boundary")

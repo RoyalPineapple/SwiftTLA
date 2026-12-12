@@ -33,8 +33,7 @@ import SwiftSyntax
         #expect(initialMachines.first?.snapshot == initial)
         let graph = try ReachabilityGraph(
             initialMachines: initialMachines, maximumStates: 4)
-        #expect(graph.transitions.count == 3)
-        #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 3)
+        #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 2)
         let copyEdges = try #require(graph.transitions[initial])
         #expect(copyEdges.count == 1)
         #expect(copyEdges.first?.action == .copy)
@@ -43,10 +42,7 @@ import SwiftSyntax
         #expect(repeatedEdges.count == 1)
         #expect(repeatedEdges.first?.action == .repeatWrites)
         #expect(repeatedEdges.first?.target == afterRepeat)
-        let terminatingEdges = try #require(graph.transitions[afterRepeat])
-        #expect(terminatingEdges.count == 1)
-        #expect(terminatingEdges.first?.action == .Terminating)
-        #expect(terminatingEdges.first?.target == afterRepeat)
+        #expect(graph.transitions[afterRepeat]?.isEmpty ?? true)
     }
 
     private func nativeMemberSource(_ model: CompiledModel) throws -> String {

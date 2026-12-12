@@ -4,12 +4,12 @@ import Testing
 @testable import SwiftTLAModelExpansion
 
 struct ActionDomainTests {
-    @Test("Selected record enabledness agrees with dispatch even when Swift equality ignores a field")
+    @Test("Selected record enabledness agrees with dispatch by formal record identity")
     func selectsByFormalRecordIdentity() throws {
         var machine = try SelectedRecordAction.Machine.makeMachine()
         let allowed = SelectedRecordAction.Packet(count: 1, ready: false)
         let outside = machine.state.query
-        #expect(outside == allowed)
+        #expect(outside != allowed)
         #expect(try !machine.isEnabled(.write(packet: outside)))
         #expect(try !machine.isEnabled(.probe))
         let before = machine.snapshot

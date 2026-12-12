@@ -71,8 +71,10 @@ package enum DiningPhilosophersModel {
 
                     Do(Action.Label.eat) {
                         philosopher.hungry.set(false)
-                        state.forks[seat].clean.set(false)
-                        state.forks[right].clean.set(false)
+                        // A step assigns `forks` once, as a PlusCal label does. Neither write changes a holder.
+                        state.forks.set(state.forks
+                            .updating(seat, to: Fork.expression(holder: state.forks[seat].holder, clean: false))
+                            .updating(right, to: Fork.expression(holder: state.forks[right].holder, clean: false)))
                         Goto(Action.Label.takeTurn)
                     }
 

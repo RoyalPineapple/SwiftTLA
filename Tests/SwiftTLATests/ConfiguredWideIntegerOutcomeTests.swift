@@ -21,7 +21,9 @@ struct ConfiguredWideIntegerOutcomeTests {
         let rendered = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render()
         try retainConfiguredOutput(rendered)
         try #require(rendered.tlaBundle.usesConfiguredInt64)
-        #expect(rendered.intrinsicInvariantNames.count == 1)
+        // The evaluation-failure check and TypeOK, the translation witness every export selects.
+        #expect(rendered.intrinsicInvariantNames.count == 2)
+        #expect(rendered.intrinsicInvariantNames.contains("TypeOK"))
     }
 
     @Test("Configured ranges and literal domains bind the selected wide integer values")

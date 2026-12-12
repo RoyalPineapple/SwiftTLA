@@ -13,6 +13,13 @@ extension AtomicStep {
                 pending += body
             case .ifElse(_, let first, let second), .either(let first, let second):
                 pending += first + second
+            case .rejected(.plusCalMacroControlTransfer):
+                // The macro's Goto, Call, Return or Stop needs an algorithm, and an algorithm rejects it too.
+                throw CompilationDiagnostic(code: .invalidAlgorithm, stage: .validation,
+                    path: "steps.\(model.label.name)",
+                    expected: "an atomic step without algorithm control transfers",
+                    actual: "a macro that contains Goto, Call, Return or Stop",
+                    nextSafeAction: "Move the control transfer out of the macro.")
             case .set, .parallel, .when, .assert, .skip, .rejected:
                 break
             }
@@ -42,6 +49,42 @@ package enum AlgorithmDiagnosticCode: String, Sendable, Hashable {
     case invalidProcedureControlFlow
     case statementMacroArgumentCount
     case statementMacroAssignmentTarget
+    /// PlusCal manual 3.7: a label must come between two assignments to one variable on a control path.
+    case plusCalRepeatedAssignment
+    /// PlusCal manual 3.7: a statement after an `if` or `either` that contains a goto, call or return must be labeled.
+    case plusCalStatementAfterTransfer
+    /// PlusCal manual 3.5: a macro body contains no while, call, return or goto statement.
+    case plusCalMacroControlTransfer
+    /// PlusCal manual 3.4: a procedure's local variable is initialized only with `=`.
+    case plusCalProcedureLocalChoice
+
+    var nextSafeAction: String {
+        switch self {
+        case .plusCalRepeatedAssignment, .plusCalStatementAfterTransfer:
+            "Split the statements into separate Do steps, so that a label separates them as PlusCal requires."
+        case .plusCalMacroControlTransfer:
+            "Move the control transfer out of the macro into the Do step that calls it."
+        case .plusCalProcedureLocalChoice:
+            "Initialize the local with one value, and choose among values with With in the procedure's first step."
+        default:
+            "Correct the Algorithm declaration at the reported path."
+        }
+    }
+
+    /// The PlusCal rule that a code names, quoted for the diagnostic.
+    var plusCalRule: String? {
+        switch self {
+        case .plusCalRepeatedAssignment:
+            "PlusCal rule (manual 3.7): on any control path, a label must come between two assignments to one variable"
+        case .plusCalStatementAfterTransfer:
+            "PlusCal rule (manual 3.7): a statement that follows an if or either containing a goto, call or return must be labeled"
+        case .plusCalMacroControlTransfer:
+            "PlusCal rule (manual 3.5): a macro body may contain no while, call, return or goto statement"
+        case .plusCalProcedureLocalChoice:
+            "PlusCal rule (manual 3.4): a procedure's local variables are initialized only in the form variable = expression"
+        default: nil
+        }
+    }
 }
 
 package enum AlgorithmDiagnosticAnchor: Sendable, Hashable {
@@ -68,9 +111,9 @@ package struct AlgorithmDiagnostic: Sendable, Hashable, CustomStringConvertible 
             code: .invalidAlgorithm,
             stage: .validation,
             path: "algorithms[\(algorithmName)]" + anchor.pathSuffix,
-            expected: "a valid authored Algorithm declaration",
+            expected: code.plusCalRule ?? "a valid authored Algorithm declaration",
             actual: code.rawValue,
-            nextSafeAction: "Correct the Algorithm declaration at the reported path."
+            nextSafeAction: code.nextSafeAction
         )
     }
 }

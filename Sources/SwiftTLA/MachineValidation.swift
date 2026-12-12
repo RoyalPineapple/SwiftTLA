@@ -71,8 +71,33 @@ private struct SeenIdentities<Identity: Hashable> {
     }
 }
 
-private struct ValidationVisitorFailure: Error {
+/// A successor cannot be admitted. Set the control machine's terminal outcome after the visitor
+/// returns any evaluation failures it recorded before this interruption.
+private struct SuccessorBudgetExhausted: Error {}
+
+private protocol ValidationVisitorInterruption: Error {
+    func retaining(_ failures: [NativeMachineEvaluationError]) -> any Error
+}
+
+private struct ValidationVisitorFailure<Action: Sendable>: ValidationVisitorInterruption {
+    let action: Action
     let reason: any Error
+    var pendingFailures: [NativeMachineEvaluationError] = []
+
+    func retaining(_ failures: [NativeMachineEvaluationError]) -> any Error {
+        guard reason is SuccessorBudgetExhausted else { return self }
+        var interruption = self
+        interruption.pendingFailures += failures
+        return interruption
+    }
+}
+
+/// A state-budget interruption can carry failures already evaluated in the current visitor. Other
+/// consumer errors retain their original meaning, including errors whose type matches model failures.
+@_documentation(visibility: internal)
+public func _preserveNativeEvaluationFailures(_ error: any Error, _ failures: [NativeMachineEvaluationError]) -> any Error {
+    guard !failures.isEmpty, let interruption = error as? any ValidationVisitorInterruption else { return error }
+    return interruption.retaining(failures)
 }
 
 package struct ValidationActionFailureOccurrence: Equatable, Sendable {
@@ -445,7 +470,8 @@ public enum MachineValidator {
                               lookup: SeenIdentities<Identity>.Lookup, level: Int, initial: Bool,
                               predecessor: Int?, action: Machine.Action?) throws -> Int {
             guard control.state.discovered < maximumStates else {
-                try control.send(initial ? .initialOverBudget : .successorOverBudget)
+                guard initial else { throw SuccessorBudgetExhausted() }
+                try control.send(.initialOverBudget)
                 throw ExplorationError.stateLimitExceeded(maximumStates)
             }
             try control.send(initial ? .admitInitial : .discoverSuccessor)
@@ -459,6 +485,11 @@ public enum MachineValidator {
             try emitEvent(.state(id: id, snapshot: snapshot, initial: initial,
                             predecessor: predecessor, action: action), level: level, identity: value)
             return id
+        }
+
+        func stopAtSuccessorBudget() throws -> Never {
+            try control.send(.successorOverBudget)
+            throw ExplorationError.stateLimitExceeded(maximumStates)
         }
 
         for machine in initialMachines {
@@ -653,8 +684,12 @@ public enum MachineValidator {
                             let constraintDuration = DispatchTime.now().uptimeNanoseconds - constraintStartedAt
                             constraintNanoseconds += constraintDuration
                             processingNanoseconds += constraintDuration
-                            if try !inspect(action, successor, permitted: permitted, configurationChecked: true) {
-                                break outcomeLoop
+                            do {
+                                if try !inspect(action, successor, permitted: permitted, configurationChecked: true) {
+                                    break outcomeLoop
+                                }
+                            } catch is SuccessorBudgetExhausted {
+                                try stopAtSuccessorBudget()
                             }
                         case .failure(let reason):
                             if try !evaluationFailure(action, reason) { break outcomeLoop }
@@ -666,13 +701,16 @@ public enum MachineValidator {
                             do {
                                 return try inspect(action, successor, permitted: true, configurationChecked: false)
                             } catch {
-                                throw ValidationVisitorFailure(reason: error)
+                                throw ValidationVisitorFailure(action: action, reason: error)
                             }
                         }, onEvaluationFailure: evaluationFailure)
-                    } catch let failure as ValidationVisitorFailure {
-                        throw failure.reason
-                    } catch {
-                        throw error
+                    } catch let failure as ValidationVisitorFailure<Machine.Action> {
+                        guard failure.reason is SuccessorBudgetExhausted else { throw failure.reason }
+                        for reason in failure.pendingFailures {
+                            if try !evaluationFailure(failure.action, reason) { break }
+                        }
+                        if decision == nil { try stopAtSuccessorBudget() }
+                        hasSuccessor = true
                     }
                 }
                 successorNanoseconds += DispatchTime.now().uptimeNanoseconds - successorStartedAt - processingNanoseconds

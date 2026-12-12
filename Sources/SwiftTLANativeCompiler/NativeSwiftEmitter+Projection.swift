@@ -19,8 +19,11 @@ extension NativeSwiftEmitter {
         let tokens = fields.map { field in
             "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: field.formalName)))!"
         }.joined(separator: ", ")
-        let table = DeclSyntax(stringLiteral: """
+        // A generic type has no static stored properties; a generic machine computes its table.
+        let table = DeclSyntax(stringLiteral: program.typeParameters.isEmpty ? """
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [\(tokens)]
+        """ : """
+        private static var __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] { [\(tokens)] }
         """)
         // Fields are visited in the projection's canonical order: the UTF-8 order of their formal names.
         let order = fields.indices.sorted { fields[$0].formalName.utf8.lexicographicallyPrecedes(fields[$1].formalName.utf8) }
@@ -66,7 +69,7 @@ extension NativeSwiftEmitter {
             "try { () throws -> SwiftTLA.TLAValue in\nswitch \(value) {\n\(cases.joined(separator: "\n"))\n} }()"
         }
         switch type {
-        case .parameter: throw unsupported("a generic model is not emitted yet")
+        case .parameter: return "\(value).tlaValue"
         case .int: return "SwiftTLA._nativeFormalInt(\(value))"
         case .bool: return "SwiftTLA.TLAValue.bool(\(value))"
         case .string: return "SwiftTLA._nativeFormalString(\(value).formalString)"
@@ -123,7 +126,7 @@ extension NativeSwiftEmitter {
             "try { () throws -> \(resultType) in \(body) }()"
         }
         switch type {
-        case .parameter: throw unsupported("a generic model is not emitted yet")
+        case .parameter: throw unsupported("a formal initial state that holds a key")
         case .int:
             return decode("guard case .integer(let result) = \(value) else { \(invalid) }; return result")
         case .bool:
@@ -270,7 +273,8 @@ extension NativeSwiftEmitter {
             }
         }
         switch type {
-        case .parameter: throw unsupported("a generic model is not emitted yet")
+        // String keys project as strings and model values as constants: known only when the keys are seen.
+        case .parameter: return .mixed
         case .int: return .integers
         case .string: return .strings { "\($0).formalString" }
         case .controlLocation:
@@ -307,7 +311,7 @@ extension NativeSwiftEmitter {
     func formalVisit(_ type: CompiledValueType) throws -> String {
         try sharedFormalVisit(type) {
             switch type {
-            case .parameter: throw unsupported("a generic model is not emitted yet")
+            case .parameter: return "try out.projected(value.tlaValue)"
             case .int: return "try out.integer(value)"
             case .bool: return "try out.boolean(value)"
             case .string: return "try out.string(value.formalString)"
