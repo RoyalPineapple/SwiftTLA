@@ -32,6 +32,15 @@ struct StateReadingDefinitionExportTests {
         return try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
     }
 
+    private func expectCheckedActionReadsCount(_ source: String) {
+        #expect(source.contains("\nLOCAL __SwiftTLACheckedCall0(__SwiftTLACheckedCall0State0) == "))
+        #expect(source.contains("[site |-> 0, operands |-> <<>>, value |-> __SwiftTLACheckedCall0State0]"))
+        #expect(source.contains("\nadvance == ((LET __SwiftTLACheckedCall0Result == __SwiftTLACheckedCall0(count)"
+            + " IN IF __SwiftTLACheckedCall0Result.site = 0 THEN (count' = __SwiftTLACheckedCall0Result.value)"
+            + " ELSE FALSE) /\\ UNCHANGED limit)\n"))
+        #expect(source.contains("\n__SwiftTLAOverflowOperands0 == __SwiftTLACheckedCall0(count).operands\n"))
+    }
+
     @Test("a definition that only actions call reads the state by name")
     func readsStateByName() throws {
         let program = try program(.action)
@@ -39,7 +48,7 @@ struct StateReadingDefinitionExportTests {
         let source = try program.renderModule().renderedModuleSource
         #expect(source.contains("\nRECURSIVE Successor\n"))
         #expect(source.contains("\nSuccessor == (count + 1)\n"))
-        #expect(source.contains("count' = Successor "))
+        expectCheckedActionReadsCount(source)
         #expect(!source.contains("Successor("))
         #expect(!source.contains("__Totals_state"))
     }
@@ -52,7 +61,7 @@ struct StateReadingDefinitionExportTests {
         #expect(source.contains("\nRECURSIVE Successor(_)\n"))
         #expect(source.contains("\nSuccessor(__Totals_state0) == (__Totals_state0 + 1)\n"))
         #expect(source.contains("limit = Successor(count)"))
-        #expect(source.contains("count' = Successor(count)"))
+        expectCheckedActionReadsCount(source)
     }
 
     @Test("a definition of a model with an algorithm keeps the state it reads as a parameter in both modules")
