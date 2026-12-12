@@ -132,12 +132,23 @@ package struct TLAModuleSource: Sendable, Hashable {
         imports.contains(module)
     }
 
+    /// The syntax library owns the frame and typed imports. Legacy body sections
+    /// stay outside the declaration list and join the frame at the output boundary.
+    var frameSyntax: ModuleSyntax? {
+        guard let identifier = try? IdentifierSyntax(validating: name) else { return nil }
+        let declaration = Self.nameDeclaration(.imports, imports)
+        return try? ModuleSyntax(name: identifier, declarations: DeclListSyntax(declaration.map { [$0] } ?? []))
+    }
+
     package var text: String {
-        let header = [moduleLine] + headerComments
-        let declarations = imports.isEmpty ? body : [Self.names(.imports, imports)] + body
+        let frame = frameSyntax
+        let header = [moduleLine(in: frame)] + headerComments
+        let importLines = imports.isEmpty ? [] : [frame?.extendsDeclaration?.trimmedDescription ?? Self.names(.imports, imports)]
+        let declarations = importLines + body
         let encodesStrings = (header + declarations).contains { $0.contains(FormalStringEncoding.prefix) }
-        return (header + (encodesStrings ? [FormalStringEncoding.declaration] : []) + declarations + [Self.terminator])
-            .joined(separator: "\n") + "\n"
+        let lines = header + (encodesStrings ? [FormalStringEncoding.declaration] : []) + declarations
+        let terminator = frame.map { $0.terminator.description + ($0.endOfFileToken?.description ?? "") } ?? "\n====\n"
+        return lines.joined(separator: "\n") + terminator
     }
 
     package var declaresConfiguredInt64: Bool { headerComments.contains(ConfiguredInt64.declaration) }
@@ -146,7 +157,7 @@ package struct TLAModuleSource: Sendable, Hashable {
     package func checkingView() throws -> Self {
         guard declaresConfiguredInt64 else { return self }
         guard headerComments == [ConfiguredInt64.declaration] else { throw ConfiguredInt64.invalidCheckingView() }
-        let header = moduleLine
+        let header = moduleLine(in: frameSyntax)
         let view = try ConfiguredInt64.checkingModuleView(([header] + headerComments + body).joined(separator: "\n"))
         guard view.hasPrefix(header + "\n") else { throw ConfiguredInt64.invalidCheckingView() }
         var result = self
@@ -157,16 +168,11 @@ package struct TLAModuleSource: Sendable, Hashable {
     }
 
     private static let space = [UInt8(ascii: " ")]
-    private static let terminator = TokenSyntax(.delimiter, text: "====").description
 
-    // ModuleSyntax takes typed declarations. The body still contains rendered declarations and PlusCal comments.
-    private var moduleLine: String {
-        [
-            TokenSyntax(.delimiter, text: "----"),
-            TokenSyntax(.keyword, text: "MODULE", leadingTrivia: Self.space),
-            TokenSyntax(.identifier, text: name, leadingTrivia: Self.space),
-            TokenSyntax(.delimiter, text: "----", leadingTrivia: Self.space)
-        ].map(\.description).joined()
+    private func moduleLine(in frame: ModuleSyntax?) -> String {
+        guard let frame else { return "---- MODULE \(name) ----" }
+        return [frame.openingDashes, frame.moduleKeyword, frame.nameToken, frame.closingDashes]
+            .map(\.description).joined()
     }
 
     static func localInstance(_ alias: String, of module: String) -> String {
@@ -185,20 +191,24 @@ package struct TLAModuleSource: Sendable, Hashable {
     }
 
     static func names(_ kind: NameList, _ names: [String]) -> String {
-        if let identifiers = try? names.map(IdentifierSyntax.init(validating:)) {
-            let declaration: DeclSyntax? = switch kind {
-            case .imports: try? .extends(ExtendsDeclSyntax(names: identifiers))
-            case .constants: try? .constants(ConstantsDeclSyntax(identifiers))
-            case .variables: try? .variables(VariablesDeclSyntax(identifiers))
-            }
-            if let declaration { return DeclListSyntax([declaration]).description }
+        if let declaration = nameDeclaration(kind, names) {
+            return DeclListSyntax([declaration]).description
         }
-        // 0.0.1 rejects some existing allocated identifiers, including WF_ prefixes.
+        // The syntax library reserves some existing spellings, including WF_ prefixes.
         var tokens = [TokenSyntax(.keyword, text: kind.rawValue)]
         for (index, name) in names.enumerated() {
             if index > 0 { tokens.append(TokenSyntax(.punctuation, text: ",")) }
             tokens.append(TokenSyntax(.identifier, text: name, leadingTrivia: space))
         }
         return tokens.map(\.description).joined()
+    }
+
+    private static func nameDeclaration(_ kind: NameList, _ names: [String]) -> DeclSyntax? {
+        guard !names.isEmpty, let identifiers = try? names.map(IdentifierSyntax.init(validating:)) else { return nil }
+        return switch kind {
+        case .imports: try? .extends(ExtendsDeclSyntax(names: identifiers))
+        case .constants: try? .constants(ConstantsDeclSyntax(identifiers))
+        case .variables: try? .variables(VariablesDeclSyntax(identifiers))
+        }
     }
 }

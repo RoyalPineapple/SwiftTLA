@@ -80,10 +80,15 @@ struct ModuleFrameAssemblyTests {
     }
 
     @Test("the frame writes the header, both declarations, EXTENDS, the body and appended definitions before one terminator")
-    func frameWritesEveryPiece() {
+    func frameWritesEveryPiece() throws {
         let encoded = "\"\(FormalStringEncoding.prefix)41\""
         let source = TLAModuleSource(name: "Framed", headerComments: [ConfiguredInt64.declaration, "\\* model header"],
             extends: ["Integers", "TLC"], body: ["", "X == \(encoded)"]).appending(["Y == X", ""])
+        let frame = try #require(source.frameSyntax)
+        #expect(frame.nameToken.text == "Framed")
+        #expect(frame.extendsDeclaration?.nameTokens.map(\.text) == ["Integers", "TLC"])
+        #expect(frame.terminator.text == "====")
+        #expect(frame.endOfFileToken?.leadingTrivia == [10])
         #expect(source.text == """
             ---- MODULE Framed ----
             \(ConfiguredInt64.declaration)
@@ -100,6 +105,24 @@ struct ModuleFrameAssemblyTests {
         #expect(TLAModuleSource(name: "Empty", extends: [], body: []).text == "---- MODULE Empty ----\n====\n")
         #expect(TLAModuleSource(name: "Empty", extends: ["TLC"], body: [""]).text
             == "---- MODULE Empty ----\nEXTENDS TLC\n\n====\n")
+    }
+
+    @Test("the frame preserves mixed source sections and spellings outside the syntax identifier grammar")
+    func framePreservesLegacySectionsAndNames() throws {
+        let header = "\\* e\u{301}"
+        let comment = "(* legacy\r\n====\n*)"
+        let instance = try TLAModuleSource.Section.instance("Copy", of: "Target", bindings: [])
+        let mixed = TLAModuleSource(name: "Mixed", headerComments: [header], extends: ["TLC", "WF_Legacy"],
+            sections: [.rendered(comment), instance, .rendered("")]).appending(["After == TRUE"])
+        let frame = try #require(mixed.frameSyntax)
+        #expect(frame.extendsDeclaration == nil)
+        let expected = "---- MODULE Mixed ----\n\(header)\nEXTENDS TLC, WF_Legacy\n\(comment)\n"
+            + "Copy == INSTANCE Target\n\nAfter == TRUE\n====\n"
+        #expect(mixed.text.utf8.elementsEqual(expected.utf8))
+
+        let rawName = TLAModuleSource(name: "WF_Host", extends: ["TLC"], body: [])
+        #expect(rawName.frameSyntax == nil)
+        #expect(rawName.text == "---- MODULE WF_Host ----\nEXTENDS TLC\n====\n")
     }
 
     @Test("checking views retain ordered imports when the helper block is removed")
