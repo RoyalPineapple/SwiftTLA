@@ -21,6 +21,15 @@ struct TLAValueRenderingTests {
         #expect(TLAValue.set([]).expressionSyntax?.description == "{}")
     }
 
+    @Test("Canonical set order compares the entire spelling across token boundaries")
+    func setOrderAcrossTokens() throws {
+        let value = TLAValue.set([.tuple([.int(1)]), .tuple([.int(10)]), .tuple([.int(2), .int(3)])])
+        let syntax = try #require(value.expressionSyntax)
+        #expect(syntax.operands.map(\.description) == ["<<10>>", "<<1>>", "<<2, 3>>"])
+        #expect(syntax.description == "{<<10>>, <<1>>, <<2, 3>>}")
+        #expect(value.description == "{<<10>>, <<1>>, <<2, 3>>}")
+    }
+
     @Test("Structured function values retain domain order and avoid capturing model values")
     func functionValue() throws {
         let value = TLAValue.function([
@@ -37,6 +46,18 @@ struct TLAValueRenderingTests {
 
         let constant = TLAValue.function([.int(10): .int(4), .int(2): .int(4)])
         #expect(constant.expressionSyntax?.description == #"[__tla_fn_0 \in {2, 10} |-> 4]"#)
+    }
+
+    @Test("Function binder freshness accounts for substrings in typed tokens and fallback text")
+    func functionBinderSubstrings() {
+        let field = TLAValue.function([.int(1): .record(["before__tla_fn_0_after": .bool(true)])])
+        let fieldText = #"[__tla_fn_0__ \in {1} |-> [before__tla_fn_0_after |-> TRUE]]"#
+        #expect(field.expressionSyntax?.description == fieldText)
+        #expect(field.description == fieldText)
+
+        let string = TLAValue.function([.int(1): .string("before__tla_fn_0_after")])
+        #expect(string.expressionSyntax == nil)
+        #expect(string.description == #"[__tla_fn_0__ \in {1} |-> "before__tla_fn_0_after"]"#)
     }
 
     @Test("TLC-safe natural arithmetic and unary negatives keep their spelling")
