@@ -106,7 +106,7 @@ struct OneStepBodyTests {
     func engineMachines() async throws {
         let directory = packageRoot().appendingPathComponent("Sources/SwiftTLA/Generated")
         let files = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasSuffix(".swift") }.sorted()
-        #expect(files.count == 10)
+        #expect(files.count == 11)
         for file in files {
             let machine = try await MachineFunctions(file: String(contentsOf: directory.appendingPathComponent(file), encoding: .utf8))
             #expect(!machine.stepOrdinals.isEmpty, "\(file)")
