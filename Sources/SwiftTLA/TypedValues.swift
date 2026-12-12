@@ -467,6 +467,27 @@ public protocol FormalSequenceValue: FormalTupleValue {
 }
 extension TupleExpr: FormalSequenceValue {}
 
+// Swift tuple equality keeps source issues visible until the compiler checks the literal.
+// The existing formal hash can still serve Swift Hashable: unequal values may share a hash.
+// Composite values compare validity during the traversal they already need for equality.
+protocol _SourceValueEquality: TLAValueType {
+  func sourceEquals(_ other: Self) -> Bool
+}
+
+extension _SourceValueEquality {
+  fileprivate func sourceEqualsErased(_ other: any TLAValueType) -> Bool {
+    guard let other = other as? Self else { return false }
+    return sourceEquals(other)
+  }
+}
+
+func sourceValuesEqual<Value: TLAValueType>(_ lhs: Value, _ rhs: Value) -> Bool {
+  if let composite = lhs as? any _SourceValueEquality {
+    return composite.sourceEqualsErased(rhs)
+  }
+  return Value._formallyEqual(lhs, rhs) && lhs.sourceIssue == rhs.sourceIssue
+}
+
 /// A typed two-member TLA+ tuple.
 ///
 /// Use `Pair` when the two positions have different formal types. It can be
@@ -507,9 +528,9 @@ public struct Pair<First: TLAValueType, Second: TLAValueType>: TLAValueType, Has
     Second._formalHash(value.second, into: &hasher)
   }
 
-  // Formal equality and hash only: `sourceIssue` reads every member's formal value, which would make each
-  // comparison and hash of a tuple of collections walk them in full (a seen-state key, for example).
-  public static func == (lhs: Self, rhs: Self) -> Bool { _formallyEqual(lhs, rhs) }
+  public static func == (lhs: Self, rhs: Self) -> Bool {
+    sourceValuesEqual(lhs.first, rhs.first) && sourceValuesEqual(lhs.second, rhs.second)
+  }
 
   public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 
@@ -523,6 +544,10 @@ public struct Pair<First: TLAValueType, Second: TLAValueType>: TLAValueType, Has
 }
 
 extension Pair: FormalTupleValue {}
+
+extension Pair: _SourceValueEquality {
+  func sourceEquals(_ other: Self) -> Bool { self == other }
+}
 
 extension Pair: _NativeSetIdentity, FormalCollectionElement
 where First: FormalCollectionElement, Second: FormalCollectionElement {
@@ -580,9 +605,10 @@ public struct Triple<First: TLAValueType, Second: TLAValueType, Third: TLAValueT
     Third._formalHash(value.third, into: &hasher)
   }
 
-  // Formal equality and hash only: `sourceIssue` reads every member's formal value, which would make each
-  // comparison and hash of a tuple of collections walk them in full (a seen-state key, for example).
-  public static func == (lhs: Self, rhs: Self) -> Bool { _formallyEqual(lhs, rhs) }
+  public static func == (lhs: Self, rhs: Self) -> Bool {
+    sourceValuesEqual(lhs.first, rhs.first) && sourceValuesEqual(lhs.second, rhs.second)
+      && sourceValuesEqual(lhs.third, rhs.third)
+  }
 
   public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 
@@ -605,6 +631,10 @@ public struct Triple<First: TLAValueType, Second: TLAValueType, Third: TLAValueT
 }
 
 extension Triple: FormalTupleValue {}
+
+extension Triple: _SourceValueEquality {
+  func sourceEquals(_ other: Self) -> Bool { self == other }
+}
 
 /// A typed four-member TLA+ tuple with independently typed positions.
 public struct Quadruple<First: TLAValueType, Second: TLAValueType, Third: TLAValueType,
@@ -655,9 +685,10 @@ public struct Quadruple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
     Fourth._formalHash(value.fourth, into: &hasher)
   }
 
-  // Formal equality and hash only: `sourceIssue` reads every member's formal value, which would make each
-  // comparison and hash of a tuple of collections walk them in full (a seen-state key, for example).
-  public static func == (lhs: Self, rhs: Self) -> Bool { _formallyEqual(lhs, rhs) }
+  public static func == (lhs: Self, rhs: Self) -> Bool {
+    sourceValuesEqual(lhs.first, rhs.first) && sourceValuesEqual(lhs.second, rhs.second)
+      && sourceValuesEqual(lhs.third, rhs.third) && sourceValuesEqual(lhs.fourth, rhs.fourth)
+  }
 
   public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 
@@ -674,6 +705,10 @@ public struct Quadruple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
 }
 
 extension Quadruple: FormalTupleValue {}
+
+extension Quadruple: _SourceValueEquality {
+  func sourceEquals(_ other: Self) -> Bool { self == other }
+}
 
 /// A typed five-member TLA+ tuple with independently typed positions.
 public struct Quintuple<First: TLAValueType, Second: TLAValueType, Third: TLAValueType,
@@ -733,9 +768,11 @@ public struct Quintuple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
   }
   public static var defaultValue: Self { Self() }
 
-  // Formal equality and hash only: `sourceIssue` reads every member's formal value, which would make each
-  // comparison and hash of a tuple of collections walk them in full (a seen-state key, for example).
-  public static func == (lhs: Self, rhs: Self) -> Bool { _formallyEqual(lhs, rhs) }
+  public static func == (lhs: Self, rhs: Self) -> Bool {
+    sourceValuesEqual(lhs.first, rhs.first) && sourceValuesEqual(lhs.second, rhs.second)
+      && sourceValuesEqual(lhs.third, rhs.third) && sourceValuesEqual(lhs.fourth, rhs.fourth)
+      && sourceValuesEqual(lhs.fifth, rhs.fifth)
+  }
 
   public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 
@@ -754,6 +791,10 @@ public struct Quintuple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
 }
 
 extension Quintuple: FormalTupleValue {}
+
+extension Quintuple: _SourceValueEquality {
+  func sourceEquals(_ other: Self) -> Bool { self == other }
+}
 
 /// A finite formal sequence whose first element is at index zero.
 ///

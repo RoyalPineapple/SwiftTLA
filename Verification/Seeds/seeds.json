@@ -650,5 +650,15 @@
     "expect_layer": "tests",
     "expect_test": "ExportedTypeOKTests",
     "why": "TypeOK forgets a record's last field: DOMAIN note = {\"count\"} rejects every state TLC reaches, and no field predicate checks label. The predicate-text and AuthoredStorageModel tests read the missing field."
+  },
+  {
+    "id": "tuple-set-member-forgets-source-validity",
+    "construct": "Source validation of tuple set members",
+    "file": "Sources/SwiftTLA/TypedValues.swift",
+    "find": "  return Value._formallyEqual(lhs, rhs) && lhs.sourceIssue == rhs.sourceIssue",
+    "replace": "  return Value._formallyEqual(lhs, rhs)",
+    "expect_layer": "tests",
+    "expect_test": "TypedCollectionOperatorTests/rejectsInvalidAndCollidingSetMembers",
+    "why": "Swift Set can merge a source-invalid tuple into a valid tuple with the same formal value before the compiler sees the invalid declaration. The test checks both insertion orders and the compilation diagnostic. It does not measure identity cost."
   }
 ]
