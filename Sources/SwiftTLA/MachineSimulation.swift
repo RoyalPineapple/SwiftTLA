@@ -152,7 +152,7 @@ public enum MachineSimulator {
     }
 
     /// Inspect one action in yield order. Raw failures take precedence over constraint admission.
-    package static func inspectAction<Machine: StateMachine>(
+    private static func inspectAction<Machine: StateMachine>(
         _ action: Machine.Action, from machine: Machine, configurationSource: Machine,
         checking properties: Set<Machine.Property>, successorLevel: Int,
         context: inout CheckingContext<Machine.CheckingRegisters>, exclusions: inout NativeConstraintExclusions?

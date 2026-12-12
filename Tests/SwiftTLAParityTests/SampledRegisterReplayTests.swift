@@ -77,7 +77,8 @@ struct SampledRegisterReplayTests {
         let caseID = "sampled-register-probe"
         let report = try NativeValidationRunner.run(scenario: scenario, caseID: caseID, rendered: rendered,
             maximumStates: 10, to: directory)
-        let lines = try Data(contentsOf: directory.appendingPathComponent("sampled-traces.jsonl")).split(separator: 0x0A)
+        let url = directory.appendingPathComponent("sampled-traces.jsonl")
+        let lines = try Data(contentsOf: url).split(separator: 0x0A)
         try #require(lines.count == 1)
         let sample = try JSONDecoder().decode(Sample.self, from: Data(lines[0]))
         try #require(sample.kind == "violation" && sample.property == "BelowThree" && sample.steps.count == 3)
@@ -85,5 +86,24 @@ struct SampledRegisterReplayTests {
         try #require(["left", "right"].contains(retainedAction))
         #expect(sample.steps.map(\.state["count"]) == [.int(0), .int(retainedAction == "left" ? 1 : 2), .int(3)])
         try NativeValidationRunner.verifySampledWitness(scenario: scenario, caseID: caseID, report: report, in: directory)
+
+        // The opposite probe order could take the other action, with the same verdict and counts.
+        // It is not the trace produced by this seed.
+        var crossed = try #require(JSONSerialization.jsonObject(with: Data(lines[0])) as? [String: Any])
+        var steps = try #require(crossed["steps"] as? [[String: Any]])
+        var action = try #require(steps[1]["action"] as? [String: Any])
+        var state = try #require(steps[1]["state"] as? [String: Any])
+        action["name"] = retainedAction == "left" ? "right" : "left"
+        let otherValue = TLAValue.int(retainedAction == "left" ? 2 : 1)
+        state["count"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(otherValue))
+        steps[1]["action"] = action
+        steps[1]["state"] = state
+        crossed["steps"] = steps
+        var swapped = try JSONSerialization.data(withJSONObject: crossed, options: [.sortedKeys])
+        swapped.append(0x0A)
+        try swapped.write(to: url, options: .atomic)
+        #expect(throws: NativeValidationRunnerError.invalidCoverage("sampled native trace stream")) {
+            try NativeValidationRunner.verifySampledWitness(scenario: scenario, caseID: caseID, report: report, in: directory)
+        }
     }
 }
