@@ -1250,5 +1250,15 @@
     "expect_layer": "tests",
     "expect_test": "EWD840AnimationCorpusExecutionTests/graphRunnerRejectsSimulation",
     "why": "The graph runner ignores the published simulation request and reaches the one-state cap instead of rejecting the unsupported mode."
+  },
+  {
+    "id": "type-ok-omits-nested-variant-declaration",
+    "construct": "TypeOK predicates for variants nested in payloads",
+    "file": "Sources/SwiftTLA/TypeOKRendering.swift",
+    "find": "let signatures = names.map { \"\\(variantPredicateName($0))(_)\" }",
+    "replace": "let signatures = names.prefix(1).map { \"\\(variantPredicateName($0))(_)\" }",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveDataContractTests/nestedVariantTypeOKDeclaresPayloadFirst",
+    "why": "The outer predicate names the nested payload predicate before its definition without first declaring it. Single-variant models emit the same declaration."
   }
 ]

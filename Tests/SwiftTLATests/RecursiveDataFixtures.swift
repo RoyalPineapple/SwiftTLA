@@ -193,3 +193,28 @@ enum NamedEventProbe {
         }
     }
 }
+
+@TLAModel
+enum NestedVariantTypeOKProbe {
+    enum Payload: Hashable, Sendable {
+        case empty
+        case number(Int)
+    }
+
+    enum Envelope: Hashable, Sendable {
+        case empty
+        case nested(Payload)
+    }
+
+    struct State {
+        var envelope: Envelope = .empty
+    }
+
+    enum Action: String, CaseIterable, Sendable { case store }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.store) { state.envelope.set(Envelope.nested(Payload.number(1))) }
+        }
+    }
+}
