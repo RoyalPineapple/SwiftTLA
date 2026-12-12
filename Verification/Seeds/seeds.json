@@ -992,6 +992,16 @@
     "why": "The imported definition still calls itself, and the generated Swift still compares sequences correctly, but SANY cannot bind that call without the recursive declaration."
   },
   {
+    "id": "resolved-call-skips-checked-overflow",
+    "construct": "The checked arithmetic operation in a resolved callback of a recursive fold",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "let failure = failed(.arithmetic(operation.operation), operands: operation.operands)",
+    "replace": "let failure = result",
+    "expect_layer": "tests",
+    "expect_test": "PublicActionExpectationTests/orderedFoldOutcome",
+    "why": "Without the callback's arithmetic failure sites, the emitted fold cannot expose the first mapping overflow to the actual public-action TLA probe."
+  },
+  {
     "id": "standard-zero-based-rotation-negative-remainder",
     "construct": "Typed zero-based rotation at a negative shift",
     "file": "Sources/SwiftTLAStandardLibraries/ZeroBasedSequenceOperators.swift",
