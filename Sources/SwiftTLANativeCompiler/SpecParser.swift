@@ -2741,8 +2741,7 @@ package final class ParserSession {
         }
     }
 
-    /// `Array(values.dropFirst())` and `Array(values.dropLast())`: Swift drops nothing from an empty array, where
-    /// TLA+ `Tail` is undefined, so an empty array is its own result.
+    /// Collection constructors over a set whose elements can be used as unique keys.
     private func decodeHelperCollectionMapping(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
         guard call.arguments.count == 1, let argument = call.arguments.first,
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
@@ -2759,23 +2758,25 @@ package final class ParserSession {
               case .expr(let expression) = closure.statements.first?.item else { return nil }
         let keyBinder = structuralBinderName(.expression, of: closure)
         let bodyScope = scope.extending(binding: parameter, to: .variable(keyBinder), shape: keyType)
-        switch Self.sourceTypePath(call.calledExpression) {
-        case ["Swift", "Set"] where argument.label == nil:
+        let constructor = Self.sourceTypePath(call.calledExpression)
+        if constructor == ["Swift", "Set"], argument.label == nil {
             guard let body = decodeTypedFacadeValue(expression, scope: bodyScope) else { return nil }
             return .setMap(body, keyBinder, domain)
-        case ["Swift", "Dictionary"] where argument.label?.text == "uniqueKeysWithValues":
-            // Mapping a set to pairs with its elements unchanged as keys preserves key uniqueness.
-            guard let pair = expression.as(TupleExprSyntax.self), pair.elements.count == 2,
-                  pair.elements.allSatisfy({ $0.label == nil }),
-                  pair.elements.first?.expression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == parameter,
-                  let value = pair.elements.last?.expression,
-                  let body = decodeTypedFacadeValue(value, scope: bodyScope) else { return nil }
-            return .functionLiteral(domain, keyBinder, body)
-        default:
-            return nil
         }
+
+        let zeroBasedSequence = keyType == .int && typedFacadeType(call.calledExpression)?.name == "ZeroBasedSequence"
+        guard constructor == ["Swift", "Dictionary"] || zeroBasedSequence,
+              argument.label?.text == "uniqueKeysWithValues",
+              let pair = expression.as(TupleExprSyntax.self), pair.elements.count == 2,
+              pair.elements.allSatisfy({ $0.label == nil }),
+              pair.elements.first?.expression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == parameter,
+              let value = pair.elements.last?.expression,
+              let body = decodeTypedFacadeValue(value, scope: bodyScope) else { return nil }
+        return .functionLiteral(domain, keyBinder, body)
     }
 
+    /// `Array(values.dropFirst())` and `Array(values.dropLast())`: Swift drops nothing from an empty array, where
+    /// TLA+ `Tail` is undefined, so an empty array is its own result.
     func decodeShortenedArray(_ expression: ExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
         guard let shortened = Self.shortenedArrayBase(expression),
               case .array? = typedFacadeValueType(shortened.base, scope: scope),

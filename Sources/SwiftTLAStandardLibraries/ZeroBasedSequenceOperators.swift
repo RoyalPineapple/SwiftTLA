@@ -8,6 +8,20 @@ public enum ZeroBasedSequenceOperators {
         sequence.count
     }
 
+    /// Rotate left by a signed shift, keeping the zero-based domain and every occurrence.
+    public static func rotation<Element: Hashable>(
+        of sequence: ZeroBasedSequence<Element>, leftBy shift: Int
+    ) -> ZeroBasedSequence<Element> {
+        ZeroBasedSequence<Element>(uniqueKeysWithValues: sequence.keys.map { index in
+            (index, sequence[wrappedIndex(index, shift, sequence.count)]!)
+        })
+    }
+
+    private static func wrappedIndex(_ index: Int, _ shift: Int, _ count: Int) -> Int {
+        let remainder = (index + shift) % count
+        return remainder < 0 ? remainder + count : remainder
+    }
+
     /// Compare the first differing elements. If one sequence is a prefix, compare their lengths.
     public static func lexicographicallyPrecedesOrEquals(
         _ left: ZeroBasedSequence<Int>, _ right: ZeroBasedSequence<Int>

@@ -2,6 +2,7 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
+import SwiftTLAMacros
 import Testing
 @testable import SwiftTLANativeCompiler
 @testable import SwiftTLA
@@ -39,8 +40,11 @@ struct SequenceIndexConversionTests {
             }
             let rendered = try compiledFixture(SequenceIndexConversionMachine.self, in: "SequenceIndexConversionFixtures.swift").render(validation: scenario)
             renderedModules.insert(rendered.tlaBundle.tla)
-            #expect(rendered.tlaBundle.imports.map(\.name) == ["ZSequences"])
-            let imported = try #require(rendered.tlaBundle.imports.first).tla
+            #expect(Set(rendered.tlaBundle.imports.map(\.name)) == ["ZSequences", "ZeroBasedSequenceOperators"])
+            let imported = try #require(rendered.tlaBundle.imports.first { $0.name == "ZSequences" }).tla
+            let typed = try #require(rendered.tlaBundle.imports.first { $0.name == "ZeroBasedSequenceOperators" }).tla
+            #expect(typed.contains("DOMAIN sequence"))
+            #expect(rendered.tlaBundle.tla.contains("ZeroBasedSequenceOperators!rotation("))
             importedModules.insert(imported)
             #expect(imported.contains("ZSeqFromSeq("))
             #expect(imported.contains("SeqFromZSeq("))
@@ -66,6 +70,28 @@ struct SequenceIndexConversionTests {
         #expect(machine.state.marked)
         #expect(machine.state.zero == rotated)
         #expect(machine.state.one == oneBased)
+    }
+
+    @Test("direct Swift rotation preserves repeated values, negative offsets and empty input")
+    func typedRotationInSwift() {
+        let source: ZeroBasedSequence<Int> = [0: 3, 1: 1, 2: 3]
+        let negative = ZeroBasedSequenceOperators.rotation(of: source, leftBy: -1)
+        let wrapped = ZeroBasedSequenceOperators.rotation(of: source, leftBy: 4)
+        #expect((0..<3).map { negative.element(at: $0) } == [3, 3, 1])
+        #expect((0..<3).map { wrapped.element(at: $0) } == [1, 3, 3])
+        #expect(ZeroBasedSequenceOperators.rotation(of: ZeroBasedSequence<Int>(), leftBy: Int.max).count == 0)
+    }
+
+    @Test("generated rotation checks overflow before storing a replacement")
+    func typedRotationRetainsCheckedOverflow() throws {
+        var machine = try AuthoredSequenceStorageModel.Machine.makeMachine()
+        try machine.send(.reverse)
+        #expect((0..<3).map { machine.state.zero.element(at: $0) } == [3, 3, 1])
+        let before = machine.snapshot
+        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [1, Int.max])) {
+            try machine.send(.overflowingRotation)
+        }
+        #expect(machine.snapshot == before)
     }
 
     @Test("a zero-based sequence field keeps its authored storage form")
