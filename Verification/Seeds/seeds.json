@@ -1130,5 +1130,15 @@
     "expect_layer": "tests",
     "expect_test": "OperatorParameterExportTests/stateReadingCallbackRetainsOverflowOperands",
     "why": "The callback reads other from the current state and may overflow while multiplying. Dropping support for that capture restores the bare call and omits the second assignment's failure. The test binds the capture, the guarded write and its failure operands to the same helper."
+  },
+  {
+    "id": "type-ok-omits-nested-variant-declaration",
+    "construct": "TypeOK predicates for variants nested in payloads",
+    "file": "Sources/SwiftTLA/TypeOKRendering.swift",
+    "find": "let signatures = names.map { \"\\(variantPredicateName($0))(_)\" }",
+    "replace": "let signatures = names.prefix(1).map { \"\\(variantPredicateName($0))(_)\" }",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveDataContractTests/nestedVariantTypeOKDeclaresPayloadFirst",
+    "why": "The outer predicate names the nested payload predicate before its definition without first declaring it. Single-variant models emit the same declaration."
   }
 ]

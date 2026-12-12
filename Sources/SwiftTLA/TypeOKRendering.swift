@@ -106,9 +106,13 @@ struct TypeOKPredicate {
         var needs: Needs = []
         let conjuncts = variables.compactMap { predicate($0.name, $0.type, needs: &needs) }
         guard !conjuncts.isEmpty else { return nil }
-        let variantDefinitions = variantNames(in: variables.map(\.type)).flatMap { variantDefinition($0, needs: &needs) }
+        let names = variantNames(in: variables.map(\.type))
+        // A payload predicate may be used before its body appears.
+        let signatures = names.map { "\(variantPredicateName($0))(_)" }
+        let declarations = signatures.isEmpty ? [] : ["RECURSIVE \(signatures.joined(separator: ", "))"]
+        let variantDefinitions = names.compactMap { variantDefinition($0, needs: &needs) }
         let typeOK = "\(name) ==\n" + conjuncts.map { "    /\\ \($0)" }.joined(separator: "\n")
-        return ((variantDefinitions + [typeOK]).joined(separator: "\n"), needs.modules)
+        return ((declarations + variantDefinitions + [typeOK]).joined(separator: "\n"), needs.modules)
     }
 
     func variantPredicateName(_ name: String) -> String {
@@ -131,11 +135,9 @@ struct TypeOKPredicate {
         return names
     }
 
-    /// `RECURSIVE <prefix>Is<name>(_)` and its definition: one disjunct for each case, which checks the record's
-    /// fields, then its tag, then each payload value. Shape comes before field reads, so TLC's left-to-right `/\`
-    /// reads no field that is not there.
-    private func variantDefinition(_ name: String, needs: inout Needs) -> [String] {
-        guard let variant = variants[name] else { return [] }
+    /// One disjunct per variant case checks fields, tag, then each payload. Shape comes before field reads.
+    private func variantDefinition(_ name: String, needs: inout Needs) -> String? {
+        guard let variant = variants[name] else { return nil }
         let predicateName = variantPredicateName(name)
         let value = prefix + "Value"
         let tag = TLAValue.string(CompiledVariantCase.tagField).description
@@ -157,8 +159,7 @@ struct TypeOKPredicate {
             }
             return "/\\ " + conjuncts.joined(separator: "\n       /\\ ")
         }
-        return ["RECURSIVE \(predicateName)(_)",
-                "\(predicateName)(\(value)) ==\n" + disjuncts.map { "    \\/ \($0)" }.joined(separator: "\n")]
+        return "\(predicateName)(\(value)) ==\n" + disjuncts.map { "    \\/ \($0)" }.joined(separator: "\n")
     }
 }
 
