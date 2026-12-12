@@ -58,16 +58,16 @@ enum PlusCalTranslationSection {
     /// A declaration after the translation that the translation itself uses (an initial-state predicate,
     /// for one) stays in the translation, since TLA+ has no forward references.
     /// - Parameters:
-    ///   - module: the rendered formal module of the program.
+    ///   - body: the ordered declarations and separators supplied to the formal module writer.
     ///   - before: the declarations that the PlusCal file states outside the translation and the translation never uses.
     ///   - after: the declarations that the PlusCal file states after the translation.
     ///   - definitions: the emitted behavior specifications, before choosing a profile or start.
     static func split(
-        module: String, before: [String], after: [String],
+        body: [String], before: [String], after: [String],
         definitions: [RenderedSpecificationDefinition] = [],
         selecting specification: SpecificationSelection? = nil,
         initialSelection: InitialSelection? = nil) throws -> (translation: [String], after: [String]) {
-        var body = declarations(in: moduleBody(module))
+        var body = body.filter { !$0.isEmpty }
         if let specification {
             guard let baseline = body.firstIndex(where: { definedName($0) == specification.original }),
                   let profile = body.firstIndex(where: { definedName($0) == specification.profile }), baseline != profile,
@@ -125,44 +125,17 @@ enum PlusCalTranslationSection {
     ///   - body: the rendered declarations of the formal module.
     ///   - outside: the declarations that the PlusCal file states before or after the translation.
     private static func lines(body: [String], outside: [String]) -> [String] {
-        let outsideText = Set(outside.flatMap(declarations))
-        let outsideNames = Set(outside.flatMap(declarations).compactMap(definedName))
+        let outsideText = Set(outside)
+        let outsideNames = Set(outside.compactMap(definedName))
         let kept = body.filter { declaration in
             !outsideText.contains(declaration) && !(definedName(declaration).map(outsideNames.contains) ?? false)
         }
         var lines: [String] = []
         for declaration in kept {
             if !lines.isEmpty { lines.append("") }
-            lines += declaration.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            lines.append(declaration)
         }
         return lines
-    }
-
-    /// The lines after the `EXTENDS` line and before the closing `====`.
-    private static func moduleBody(_ module: String) -> [String] {
-        var lines = module.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        if let end = lines.lastIndex(of: "====") { lines.removeSubrange(end...) }
-        if let extends = lines.firstIndex(where: { $0.hasPrefix("EXTENDS ") }) {
-            lines.removeSubrange(...extends)
-        }
-        return lines
-    }
-
-    private static func declarations(_ text: String) -> [String] {
-        declarations(in: text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init))
-    }
-
-    /// One declaration is a line that starts in the first column, with the indented lines that continue it.
-    private static func declarations(in lines: [String]) -> [String] {
-        var result: [[String]] = []
-        for line in lines where !line.allSatisfy(\.isWhitespace) {
-            if line.first?.isWhitespace == true, !result.isEmpty {
-                result[result.count - 1].append(line)
-            } else {
-                result.append([line])
-            }
-        }
-        return result.map { $0.joined(separator: "\n") }
     }
 
     /// The operator that a declaration defines: the identifier before its parameters and `==`.

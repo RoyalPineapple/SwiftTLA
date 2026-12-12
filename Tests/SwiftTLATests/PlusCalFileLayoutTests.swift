@@ -62,32 +62,11 @@ struct PlusCalFileLayoutTests {
 
     @Test("A declaration after the translation that the translation uses stays in the translation")
     func usedDeclarationStaysInTranslation() throws {
-        let module = """
-            ---- MODULE M ----
-            EXTENDS Naturals
-
-            CONSTANT N
-            ASSUME N > 0
-
-            VARIABLES x
-
-            Limit == N
-
-            Inv == x \\in 0..N
-
-            Init ==
-              /\\ x = 0
-              /\\ Inv
-
-            Next ==
-              \\/ x' = Limit
-              \\/ x' = 0
-
-            Other == x = 0
-            ====
-
-            """
-        let sections = try PlusCalTranslationSection.split(module: module,
+        let body = [
+            "CONSTANT N", "ASSUME N > 0", "", "VARIABLES x", "", "Limit == N", "", "Inv == x \\in 0..N", "",
+            "Init ==\n  /\\ x = 0\n  /\\ Inv", "", "Next ==\n  \\/ x' = Limit\n  \\/ x' = 0", "", "Other == x = 0"
+        ]
+        let sections = try PlusCalTranslationSection.split(body: body,
             before: ["CONSTANT N", "ASSUME N > 0", "Limit == 1 + (N - 1)"],
             after: ["Inv == x \\in 0..N", "Other == x = 0"])
         #expect(sections.after == ["Other == x = 0"])

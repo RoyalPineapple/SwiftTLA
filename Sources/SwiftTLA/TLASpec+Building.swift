@@ -340,7 +340,7 @@ extension CompiledModuleMetadata {
     let constants = names.isEmpty ? [] : [TLAModuleSource.names(.constants, names)]
     let preludeDeclarations = declarations.localDefinitions + prelude
     // The refinements stay after the translation too, but the translation never uses them.
-    let sections = try PlusCalTranslationSection.split(module: declarations.renderedModuleSource,
+    let sections = try PlusCalTranslationSection.split(body: declarations.source.body,
       before: constants + preludeDeclarations + declarations.refinements, after: postTranslationDeclarations,
       definitions: declarations.specificationDefinitions,
       selecting: fairnessProfile.map { .init(original: layout.specificationName, profile: $0.operatorName) },

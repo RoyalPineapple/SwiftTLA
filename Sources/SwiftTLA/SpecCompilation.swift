@@ -4024,8 +4024,7 @@ private extension CompiledModuleMetadata {
             } else if invocations.count == 1 {
                 lines.append("Next == \(invocations[0])")
             } else {
-                lines.append("Next ==")
-                for invocation in invocations { lines.append("  \\/ \(invocation)") }
+                lines.append((["Next =="] + invocations.map { "  \\/ \($0)" }).joined(separator: "\n"))
             }
         }
         lines.append("")
