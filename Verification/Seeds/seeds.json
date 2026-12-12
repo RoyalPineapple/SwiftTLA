@@ -1600,5 +1600,15 @@
     "expect_layer": "tests",
     "expect_test": "AlgorithmPlusCalRendererTests",
     "why": "A unique control label can still be illegal as a translated operator. The exported label and jump must use the same fresh name while retaining the authored identity."
+  },
+  {
+    "id": "view-redirect-admitted-as-concrete-edge",
+    "construct": "concrete temporal witnesses with a native VIEW",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "viewEvidence?.redirectedEdges.insert(edgeCount)",
+    "replace": "viewEvidence?.redirectedEdges.remove(edgeCount)",
+    "expect_layer": "tests",
+    "expect_test": "ViewWitnessReplayTests/redirectedEdgeDoesNotProduceAFairLasso",
+    "why": "The last advance delivers a terminal snapshot, while VIEW redirects it to the retained start. Losing this edge occurrence allows an invented fair lasso. The test covers a merged successor with a discarded target, while the initial-state omission has its own check."
   }
 ]

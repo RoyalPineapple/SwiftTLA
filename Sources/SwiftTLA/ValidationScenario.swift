@@ -69,6 +69,8 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     /// graph. Generated scenarios pass the value through unchanged, so a VIEW keeps working.
     package private(set) var retainsGraph = false
     package private(set) var capturesInvocationScope = false
+    /// Also used by graph consumers that stream through all evaluation failures.
+    package var capturesViewEvidence = false
 
     public init(properties: Set<Property>, checkDeadlock: Bool = true) {
         self.properties = properties

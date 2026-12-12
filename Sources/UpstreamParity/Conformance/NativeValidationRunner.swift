@@ -161,11 +161,15 @@ package enum NativeValidationRunner {
             guard let enabledness = batch.fairnessEnabledness else {
                 throw NativeValidationRunnerError.unavailable("fairness enabledness")
             }
+            guard !scenario.usesView || batch.viewEvidence != nil else {
+                throw NativeValidationRunnerError.unavailable("concrete VIEW edges")
+            }
             // The properties that need the whole graph: the selected ones that are neither invariants nor goals.
             let complete = try ReachabilityGraph(machine: preparation.first, capture: capture,
                 checking: .init(properties: scenario.checking.properties.subtracting(preparation.safety),
                     checkDeadlock: false),
-                behavior: scenario.behavior, fairness: preparation.fairness, enabledness: enabledness)
+                behavior: scenario.behavior, fairness: preparation.fairness, enabledness: enabledness,
+                viewEvidence: batch.viewEvidence)
             temporalResults = complete.temporalResults
             refinementFailures = complete.refinementFailures
         }
@@ -233,12 +237,14 @@ package enum NativeValidationRunner {
         let observe: ((MachineValidationEvent<Scenario.Machine>) throws -> Void)? = preparation.needsGraph ? { event in
             try capture.observe(event)
         } : nil
+        var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock)
+        checking.capturesViewEvidence = preparation.needsGraph
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         let batch = try MachineValidationEvidence.write(
             scenario: scenario, initialMachines: preparation.initialOutcomes.states, caseID: caseID,
             maximumStates: maximumStates, stopOnViolation: preparation.decisive,
             stopOnReachability: preparation.decisive,
-            checking: .init(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock),
+            checking: checking,
             fairness: preparation.fairness,
             to: directory.appendingPathComponent("machine.bin.gz"), observe: observe)
         let report = try report(scenario: scenario, preparation: preparation, batch: batch,
@@ -266,10 +272,12 @@ package enum NativeValidationRunner {
         let preparation = try prepare(scenario, rendered: rendered)
         var capture = ReachabilityGraphCapture<Scenario.Machine>()
         let needsGraph = preparation.needsGraph
+        var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock)
+        checking.capturesViewEvidence = needsGraph
         let searchStartedAt = DispatchTime.now().uptimeNanoseconds
         let batch = try scenario.runValidation(
             initialMachines: preparation.initialOutcomes.states, maximumStates: maximumStates,
-            checking: .init(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock),
+            checking: checking,
             stopOnViolation: false, stopOnReachability: false, fairness: preparation.fairness) { event in
             if needsGraph { try capture.observe(event) }
         }

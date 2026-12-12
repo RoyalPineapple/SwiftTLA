@@ -12,6 +12,7 @@ public enum TemporalDiagnosticReason: String, Equatable, Sendable {
     case missingInitialStateIdentity = "missing-initial-state-identity"
     case invalidGraphTopology = "invalid-graph-topology"
     case incompleteExploration = "incomplete-exploration"
+    case viewOmittedSnapshots = "view-omitted-snapshots"
     case unknownAction = "unknown-action"
 }
 
