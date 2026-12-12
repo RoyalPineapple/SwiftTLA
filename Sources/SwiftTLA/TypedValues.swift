@@ -847,6 +847,8 @@ public struct ZeroBasedSequence<Value: TLAValueType>: TLAValueType, Hashable, Se
   public static func == (lhs: Self, rhs: Self) -> Bool { lhs.tlaValue == rhs.tlaValue }
   public func hash(into hasher: inout Hasher) { hasher.combine(tlaValue) }
 
+  public var count: Int { _indexedValues.count }
+
   public func element(at index: Int) -> Value? {
     _indexedValues[index]
   }
@@ -898,7 +900,6 @@ extension ZeroBasedSequence: Sequence, ExpressibleByDictionaryLiteral, _NativeFu
   public init<S: Sequence>(uniqueKeysWithValues entries: S) where S.Element == (Int, Value) {
     self.init(_function: Dictionary(uniqueKeysWithValues: entries))
   }
-  public var count: Int { _indexedValues.count }
   public var isEmpty: Bool { _indexedValues.isEmpty }
   public var keys: Dictionary<Int, Value>.Keys { _indexedValues.keys }
   public var values: Dictionary<Int, Value>.Values { _indexedValues.values }

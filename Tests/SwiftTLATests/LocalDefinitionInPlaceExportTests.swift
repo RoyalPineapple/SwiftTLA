@@ -29,13 +29,15 @@ struct LocalDefinitionInPlaceExportTests {
 
     @Test("a local operator is written as a LET in the definition that declares it")
     func writesLocalInPlace() throws {
-        let scale = definition("Scale", ["factor"], .letIn([
-            LocalOperator("Times", parameters: ["n"], body: .multiply(.variable("n"), .variable("factor")))
-        ], call("Times", .int(2))))
-        let source = try source(named: "InPlace", assigning: call("Scale", .variable("count")), definitions: [scale])
-        #expect(source.contains("\nRECURSIVE Scale(_)\nScale(factor) == (LET Times(n) == (n * factor) IN Times(2))\n"))
-        #expect(source.contains("\nadvance == count' = Scale(count)\n"))
-        #expect(!source.contains("Times(n, factor)"))
+        let atLeast = definition("AtLeast", ["minimum"], .letIn([
+            LocalOperator("Raise", parameters: ["n"], body: .ifThenElse(
+                .lessThan(.variable("n"), .variable("minimum")), .variable("minimum"), .variable("n")))
+        ], call("Raise", .int(2))))
+        let source = try source(named: "InPlace", assigning: call("AtLeast", .variable("count")), definitions: [atLeast])
+        #expect(source.contains("\nRECURSIVE AtLeast(_)\n"
+            + "AtLeast(minimum) == (LET Raise(n) == (IF (n < minimum) THEN minimum ELSE n) IN Raise(2))\n"))
+        #expect(source.contains("\nadvance == count' = AtLeast(count)\n"))
+        #expect(!source.contains("Raise(n, minimum)"))
     }
 
     @Test("several locals of one definition share one LET")
@@ -103,20 +105,24 @@ struct LocalDefinitionInPlaceExportTests {
     @Test("a local declared in an action stays a top-level definition")
     func keepsActionLocalLifted() throws {
         let source = try source(named: "Root", assigning: .letIn([
-            LocalOperator("AddCount", parameters: ["number"], body: .add(.variable("number"), .variable("count")))
-        ], call("AddCount", .int(41))), definitions: [])
-        #expect(source.contains("\nRECURSIVE AddCount(_)\nAddCount(number) == (number + count)\n"))
-        #expect(source.contains("\nadvance == count' = AddCount(41)\n"))
+            LocalOperator("ChooseCount", parameters: ["number"], body: .ifThenElse(
+                .lessThan(.variable("number"), .variable("count")), .variable("count"), .variable("number")))
+        ], call("ChooseCount", .int(41))), definitions: [])
+        #expect(source.contains("\nRECURSIVE ChooseCount(_)\n"
+            + "ChooseCount(number) == (IF (number < count) THEN count ELSE number)\n"))
+        #expect(source.contains("\nadvance == count' = ChooseCount(41)\n"))
     }
 
     @Test("a definition called from two places keeps its local in place")
     func keepsLocalInPlaceForSharedDefinition() throws {
         let outer = definition("Outer", ["x"], .letIn([
-            LocalOperator("Twice", parameters: ["n"], body: .multiply(.variable("n"), .int(2)))
-        ], .add(call("Twice", .variable("x")), .int(1))))
-        let source = try source(named: "Shared", assigning: .add(call("Outer", .variable("count")),
-            call("Outer", .int(1))), definitions: [outer])
-        #expect(source.contains("\nRECURSIVE Outer(_)\nOuter(x) == (LET Twice(n) == (n * 2) IN (Twice(x) + 1))\n"))
-        #expect(source.contains("\nadvance == count' = (Outer(count) + Outer(1))\n"))
+            LocalOperator("AtLeastTwo", parameters: ["n"], body: .ifThenElse(
+                .lessThan(.variable("n"), .int(2)), .int(2), .variable("n")))
+        ], call("AtLeastTwo", .variable("x"))))
+        let source = try source(named: "Shared", assigning: .ifThenElse(
+            .lessThan(call("Outer", .variable("count")), call("Outer", .int(3))), .int(1), .int(0)), definitions: [outer])
+        #expect(source.contains("\nRECURSIVE Outer(_)\n"
+            + "Outer(x) == (LET AtLeastTwo(n) == (IF (n < 2) THEN 2 ELSE n) IN AtLeastTwo(x))\n"))
+        #expect(source.contains("\nadvance == count' = (IF (Outer(count) < Outer(3)) THEN 1 ELSE 0)\n"))
     }
 }

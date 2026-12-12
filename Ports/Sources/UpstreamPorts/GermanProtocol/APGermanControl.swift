@@ -1,34 +1,12 @@
 // Directory-based cache coherence with two concrete nodes.
 // https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/GermanProtocol/GermanControl.tla
 
+import GermanProtocolTypes
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@PortModel
 package enum APGermanControlModel {
-    package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case n1, n2, noNode, other
-        case ap1 = "n1_OF_NODE", ap2 = "n2_OF_NODE"
-        case apNoNode = "noNode_OF_NODE", apOther = "other_OF_NODE"
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .n1 }
-        package var tlaValue: TLAValue {
-            switch self {
-            case .n1, .n2, .noNode, .other: .constant(rawValue)
-            case .ap1, .ap2, .apNoNode, .apOther: .string(rawValue)
-            }
-        }
-    }
-
-    package enum CacheState: String, CaseIterable, FormalCollectionElement {
-        case invalid = "I", shared = "S", exclusive = "E"
-    }
-
-    package enum Command: String, CaseIterable, FormalCollectionElement {
-        case empty = "Empty", requestShared = "ReqS", requestExclusive = "ReqE"
-        case grantShared = "GntS", grantExclusive = "GntE", invalidate = "Inv", acknowledge = "InvAck"
-    }
-
     package struct Configuration {
         @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(FormalSet<Node>.self)))
         package let nodes: FormalSet<Node>
@@ -140,20 +118,20 @@ package enum APGermanControlModel {
                 } }
             }
             let abstract = Instance(of: GermanCMPWithMutexModel.Machine.self) {
-                Bind(\.nodes, projecting: nodes)
-                Bind(\.noNode, projecting: noNode)
-                Bind(\.other, projecting: other)
+                Bind(\.nodes, to: nodes)
+                Bind(\.noNode, to: noNode)
+                Bind(\.other, to: other)
             }
             Refinement("Refinement", instance: abstract, behavior: .initialAndNext) {
-                Map(\.cache, projecting: state.cache)
-                Map(\.requestChannel, projecting: state.requestChannel)
-                Map(\.responseChannel, projecting: state.responseChannel)
-                Map(\.acknowledgementChannel, projecting: state.acknowledgementChannel)
-                Map(\.awaitingInvalidation, projecting: state.awaitingInvalidation)
-                Map(\.sharers, projecting: state.sharers)
+                Map(\.cache, from: state.cache)
+                Map(\.requestChannel, from: state.requestChannel)
+                Map(\.responseChannel, from: state.responseChannel)
+                Map(\.acknowledgementChannel, from: state.acknowledgementChannel)
+                Map(\.awaitingInvalidation, from: state.awaitingInvalidation)
+                Map(\.sharers, from: state.sharers)
                 Map(\.exclusiveGranted, from: state.exclusiveGranted)
-                Map(\.currentCommand, projecting: state.currentCommand)
-                Map(\.requester, projecting: state.requester)
+                Map(\.currentCommand, from: state.currentCommand)
+                Map(\.requester, from: state.requester)
             }
             let nodeSymmetry = Symmetry(nodes)
             nodeSymmetry

@@ -32,7 +32,9 @@ extension ModelDefinition where Machine: TerminatingAlgorithm {
     }
 }
 
-// The algorithms the compiler runs.
+// The algorithms the compiler and the conformance tools run.
+extension BipartiteMatching.Machine: TerminatingAlgorithm {}
+extension BipartiteMatching.Configuration: StepBoundedConfiguration {}
 extension DependencyOrder.Machine: TerminatingAlgorithm {}
 extension DependencyOrder.Configuration: StepBoundedConfiguration {}
 extension InitializationCertificate.Machine: TerminatingAlgorithm {}
@@ -41,6 +43,8 @@ extension PostOrderClosure.Machine: TerminatingAlgorithm {}
 extension PostOrderClosure.Configuration: StepBoundedConfiguration {}
 extension ShortestTraceSearch.Machine: TerminatingAlgorithm {}
 extension ShortestTraceSearch.Configuration: StepBoundedConfiguration {}
+extension StronglyConnectedComponents.Machine: TerminatingAlgorithm {}
+extension StronglyConnectedComponents.Configuration: StepBoundedConfiguration {}
 extension ValueNumbering.Machine: TerminatingAlgorithm {}
 extension ValueNumbering.Configuration: StepBoundedConfiguration {}
 extension VisibleSymbols.Machine: TerminatingAlgorithm {}

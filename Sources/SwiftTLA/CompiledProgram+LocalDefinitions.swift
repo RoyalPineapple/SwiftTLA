@@ -29,7 +29,7 @@ extension CompiledProgram {
     /// Every name in the LET is free there: the local name is free in the whole export, and the lowerer named
     /// the local's binders apart from every binder in scope where the author wrote the LET, which include the
     /// owner's parameters.
-    func localDefinitionPlacement(_ exported: ExportedFunctions) -> LocalDefinitionPlacement {
+    func localDefinitionPlacement(_ exported: ExportedFunctions) throws -> LocalDefinitionPlacement {
         var placement = LocalDefinitionPlacement()
         // A local that calls an operator parameter of its owner is always in the owner's LET, where the parameter is
         // in scope (`OperatorParameterExport`).
@@ -41,13 +41,11 @@ extension CompiledProgram {
         guard !localFunctionScopes.isEmpty else { return placement }
         var callers: [ResolvedFunctionID: Set<ResolvedFunctionID>] = [:]
         var capturedArguments: [ResolvedFunctionID: [ResolvedFunctionID: Set<[CompiledExpression]>]] = [:]
-        var callees: [ResolvedFunctionID: Set<ResolvedFunctionID>] = [:]
         for index in functions.indices {
             let caller = ResolvedFunctionID(ordinal: index)
             for call in Self.calls(in: [self[caller].body] + (self[caller].domainGuard.map { [$0] } ?? [])) {
                 guard case .call(let callee) = call.operation else { continue }
                 callers[callee, default: []].insert(caller)
-                callees[caller, default: []].insert(callee)
                 if let scope = localFunctionScopes[callee] {
                     capturedArguments[callee, default: [:]][caller, default: []]
                         .insert(Array(call.children.suffix(scope.capturedParameterCount)))
@@ -62,22 +60,14 @@ extension CompiledProgram {
         for name in exported.names.values { nameCounts[name, default: 0] += 1 }
         let owners = Set(authoredFunctionNames.keys).union(localFunctionNames.keys)
         let readingByName = functionsReadingStateByName
-        func reaches(_ target: ResolvedFunctionID, from start: ResolvedFunctionID) -> Bool {
-            var pending = Array(callees[start] ?? [])
-            var visited: Set<ResolvedFunctionID> = []
-            while let current = pending.popLast() {
-                if current == target { return true }
-                if visited.insert(current).inserted { pending += callees[current] ?? [] }
-            }
-            return false
-        }
+        let cycles = try CallCycles(functions: functions)
         for (id, scope) in localFunctionScopes.sorted(by: { $0.key.ordinal < $1.key.ordinal }) {
             guard let name = exported.names[id], name == localFunctionNames[id], nameCounts[name] == 1,
                   !exported.withoutDefinition.contains(id), !calledFromRoots.contains(id),
                   let calling = callers[id]?.subtracting([id]), calling.count == 1, let owner = calling.first,
                   scope.declaringFunctions.contains(owner), owners.contains(owner),
                   !exported.withoutDefinition.contains(owner),
-                  !(callees[id] ?? []).subtracting([id]).contains(where: { reaches(id, from: $0) }),
+                  cycles.cycle(through: id.ordinal).count <= 1,
                   readingByName.contains(id) || !readsState(id),
                   let arguments = capturedArguments[id]?[owner], arguments.count == 1, let captured = arguments.first
             else { continue }

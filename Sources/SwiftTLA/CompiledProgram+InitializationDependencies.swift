@@ -128,6 +128,15 @@ extension CompiledProgram {
                 guard children.count == 2 else { throw CompiledEvaluationError.unresolvedOperator }
                 effect = children[1]
                 if effect.binders.remove(binder) != nil { effect.formUnion(children[0]) }
+            case .variantSwitch(let arms):
+                // An arm's bound payload values are reads of the subject.
+                guard children.count == arms.count + 1 else { throw CompiledEvaluationError.unresolvedOperator }
+                for (arm, body) in zip(arms, children.dropFirst()) {
+                    var armEffect = body
+                    armEffect.binders.subtract(arm.binders.compactMap { $0 })
+                    effect.formUnion(armEffect)
+                }
+                effect.formUnion(children[0])
             case .call(let id):
                 guard functions.indices.contains(id.ordinal), children.count == functions[id.ordinal].parameters.count
                 else { throw CompiledEvaluationError.unresolvedOperator }

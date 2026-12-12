@@ -78,6 +78,9 @@ extension NativeSwiftEmitter {
             return switching(program.layout.controlLocations.map {
                 "case .location\($0.id.ordinal): return SwiftTLA._nativeFormalString(\(String(reflecting: $0.formalName)))"
             })
+        case .named(let name) where program.enums.variants[name] != nil:
+            // The enum's own conformance writes its tagged records, recursively.
+            return "\(value).tlaValue"
         case .named(let name):
             guard let members = program.enums.cases[name] else { throw unsupported("unresolved formal enum: \(name)") }
             return switching(try members.map {
@@ -135,6 +138,8 @@ extension NativeSwiftEmitter {
             return decode("guard case .string(let result) = \(value) else { \(invalid) }; return SwiftTLA._NativeString(formalString: result)")
         case .modelValue:
             return decode("guard case .string(let name) = \(value), let result = _ModelValue(rawValue: name) else { \(invalid) }; return result")
+        case .named(let name) where program.enums.variants[name] != nil:
+            throw unsupported("a formal initial state that holds the enum with payloads \(name)")
         case .named(let name):
             guard let members = program.enums.cases[name] else { throw unsupported("unresolved formal enum: \(name)") }
             let choices = try members.map { member in
@@ -281,6 +286,7 @@ extension NativeSwiftEmitter {
             let locations = program.layout.controlLocations
             return classify(locations.map { .string($0.formalName) }, cases: locations.map { "location\($0.id.ordinal)" })
         case .bool, .modelValue, .set, .array, .tuple, .record, .nominalRecord, .dictionary: return .mapping
+        case .named(let name) where program.enums.variants[name] != nil: return .mapping
         case .named(let name):
             guard let members = program.enums.cases[name], !members.isEmpty else { return .mixed }
             return classify(try literals(members.map(\.value)), cases: members.map { enumMember($0.name, of: name) })
@@ -325,6 +331,8 @@ extension NativeSwiftEmitter {
                 return "switch value {\n" + program.layout.controlLocations.map {
                     "case .location\($0.id.ordinal): \(formalLiteralVisit(.string($0.formalName)))"
                 }.joined(separator: "\n") + "\n}"
+            case .named(let name) where program.enums.variants[name] != nil:
+                return "try out.projected(value.tlaValue)"
             case .named(let name):
                 guard let members = program.enums.cases[name] else { throw unsupported("unresolved formal enum: \(name)") }
                 return "switch value {\n" + (try members.map {

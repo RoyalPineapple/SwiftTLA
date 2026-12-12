@@ -3,7 +3,6 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftTLA
-import SwiftTLANativeCompiler
 
 public protocol RecordValueExpansion: ExtensionMacro, MemberMacro {}
 extension RecordValueExpansion {

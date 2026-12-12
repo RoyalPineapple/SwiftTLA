@@ -48,7 +48,9 @@ extension NativeSwiftEmitter {
     /// in step order, then returns the staged writes, or nil when a guard fails; then the body applies them.
     /// So every read sees the state before the step, and an operand that throws or a guard that fails leaves
     /// every variable unchanged. A collection changed by one element changes in its own buffer, also under
-    /// a condition. The body returns whether the step was enabled.
+    /// a condition. An element replaced before statements that read the new array is written early, in the
+    /// variable's own buffer, which `evaluate` then takes `inout`; a deferred write puts the old element back
+    /// unless the step completes and assigns the new array. The body returns whether the step was enabled.
     mutating func stepBody(_ action: CompiledAction, steps: [CompactStep], name actionName: String) throws -> StepBody {
         let previousContext = checkingContextName
         checkingContextName = "context"
@@ -58,7 +60,15 @@ extension NativeSwiftEmitter {
         let sites = inPlaceSites(in: steps)
         var evaluations: [Int: Int] = [:]
         var assignments: [Int: Int] = [:]
+        // Early replacements, by their binding step and by each step that assigns the binding.
+        var earlyWrites: [Int: Int] = [:]
+        var publications: [Int: Int] = [:]
         for (ordinal, site) in sites.enumerated() {
+            if site.isEarly {
+                earlyWrites[site.evaluation] = ordinal
+                for index in site.publications { publications[index] = ordinal }
+                continue
+            }
             evaluations[site.evaluation] = ordinal
             assignments[site.assignment] = ordinal
         }
@@ -69,7 +79,7 @@ extension NativeSwiftEmitter {
             var depth = 0
             for (index, step) in steps.enumerated() {
                 switch step {
-                case .write(let id, _, _) where assignments[index] == nil:
+                case .write(let id, _, _) where assignments[index] == nil && publications[index] == nil:
                     if depth == 0, plainWrites[id] == nil, !armWrites.contains(id) {
                         plainWrites[id] = index
                     } else {
@@ -95,6 +105,8 @@ extension NativeSwiftEmitter {
         var depth = 0
         var bindings: [(name: String, line: Int)] = []
         var read: Set<String> = []
+        // The variables `evaluate` writes early, in their own buffers.
+        var mutated: Set<VariableID> = []
         func source(of value: CompiledExpression, guarding: Bool = false) throws -> String {
             let operand = try compactOperand(value, state: "")
             read.formUnion(operand.tokens)
@@ -107,12 +119,47 @@ extension NativeSwiftEmitter {
             staged.append(("_next\(id.ordinal)", "\(type)?"))
             applies.append("if let _next = _next\(id.ordinal) { \(variable(id)) = _next }")
         }
+        for (ordinal, site) in sites.enumerated() where site.isEarly {
+            let element = try swiftType(site.element.resultType), target = variable(site.target)
+            staging.append("""
+            var _restore\(ordinal): (\(nativeIntType), \(element))? = nil
+            var _published\(ordinal) = false
+            defer {
+                if let _restore = _restore\(ordinal), !(_completed && _published\(ordinal)) { \(target)[_restore.0 - 1] = _restore.1 }
+            }
+            """)
+        }
+        if !earlyWrites.isEmpty { staging.insert("var _completed = false", at: 0) }
         if tracksArm {
             staging.append("var _arm: \(nativeIntType)? = nil")
             staged.append(("_arm", "\(nativeIntType)?"))
             applies.append("entering = _arm")
         }
         for (index, step) in steps.enumerated() {
+            if let ordinal = earlyWrites[index] {
+                let site = sites[ordinal], target = variable(site.target)
+                guard let key = site.key else { throw unsupported("early element replacement without an index") }
+                read.insert(target)
+                mutated.insert(site.target)
+                written.insert(site.target)
+                empties[site.target] = site.empty
+                lines.append("let _key\(ordinal): \(nativeIntType) = \(try source(of: key))")
+                lines.append("let _element\(ordinal): \(try swiftType(site.element.resultType)) = \(try source(of: site.element))")
+                lines.append("try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key\(ordinal), count: \(target).count)")
+                lines.append("_restore\(ordinal) = (_key\(ordinal), \(target)[_key\(ordinal) - 1])")
+                lines.append("\(site.mutation(of: target, key: "_key\(ordinal)", element: "_element\(ordinal)"))")
+                if let alias = site.alias {
+                    // Later statements read the binding: the buffer just written.
+                    let name = binder(alias)
+                    bindings.append((name, lines.count))
+                    lines.append("let \(name) = \(target)")
+                }
+                continue
+            }
+            if let ordinal = publications[index] {
+                lines.append("_published\(ordinal) = true")
+                continue
+            }
             if let ordinal = evaluations[index] {
                 let site = sites[ordinal]
                 for operand in site.operands {
@@ -189,7 +236,9 @@ extension NativeSwiftEmitter {
         let variables = order.filter { read.contains(variable($0)) || written.contains($0) }.map { (id: $0, writes: written.contains($0)) }
         // `evaluate` borrows each variable it reads. A closure in an operand then captures a constant.
         let evaluated = order.filter { read.contains(variable($0)) }
-        let evaluateParameters = try evaluated.map { "_ \(variable($0)): \(try swiftType(program.variableTypes[$0]!))" }
+        let evaluateParameters = try evaluated.map {
+            "_ \(variable($0)): \(mutated.contains($0) ? "inout " : "")\(try swiftType(program.variableTypes[$0]!))"
+        }
         var parameters = try variables.map {
             "_ \(variable($0.id)): \($0.writes ? "inout " : "")\(try swiftType(program.variableTypes[$0.id]!))"
         }
@@ -198,7 +247,7 @@ extension NativeSwiftEmitter {
         if usesContext { parameters.append("checking context: inout CheckingContext<CheckingRegisters>?") }
         if tracksArm { parameters.append("entering: inout \(nativeIntType)?") }
         func tuple(_ parts: [String]) -> String { parts.count == 1 ? parts[0] : "(" + parts.joined(separator: ", ") + ")" }
-        let call = "try evaluate(\(evaluated.map(variable).joined(separator: ", ")))"
+        let call = "try evaluate(\(evaluated.map { (mutated.contains($0) ? "&" : "") + variable($0) }.joined(separator: ", ")))"
         let result = staged.isEmpty ? "()" : tuple(staged.map(\.type))
         let take = staged.isEmpty
             ? "guard \(call) != nil else { return false }"
@@ -208,7 +257,7 @@ extension NativeSwiftEmitter {
         @inline(__always)
         private static func \(stepBodyName(action.id))(\(parameters.joined(separator: ", "))) throws -> \(nativeBoolType) {
             @inline(__always) func evaluate(\(evaluateParameters.joined(separator: ", "))) throws -> \(result)? {
-                \((staging + lines).joined(separator: "\n"))
+                \((staging + lines + (mutated.isEmpty ? [] : ["_completed = true"])).joined(separator: "\n"))
                 return \(staged.isEmpty ? "()" : tuple(staged.map(\.name)))
             }
             \(take)

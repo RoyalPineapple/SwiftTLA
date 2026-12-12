@@ -1,34 +1,12 @@
 // Directory-based cache coherence with two concrete nodes, plus an abstract peer representing all other nodes.
 // https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/GermanProtocol/GermanCMPWithMutex.tla
 
+import GermanProtocolTypes
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@PortModel
 package enum GermanCMPWithMutexModel {
-    package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case n1, n2, noNode, other
-        case ap1 = "n1_OF_NODE", ap2 = "n2_OF_NODE"
-        case apNoNode = "noNode_OF_NODE", apOther = "other_OF_NODE"
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .n1 }
-        package var tlaValue: TLAValue {
-            switch self {
-            case .n1, .n2, .noNode, .other: .constant(rawValue)
-            case .ap1, .ap2, .apNoNode, .apOther: .string(rawValue)
-            }
-        }
-    }
-
-    package enum CacheState: String, CaseIterable, FormalCollectionElement {
-        case invalid = "I", shared = "S", exclusive = "E"
-    }
-
-    package enum Command: String, CaseIterable, FormalCollectionElement {
-        case empty = "Empty", requestShared = "ReqS", requestExclusive = "ReqE"
-        case grantShared = "GntS", grantExclusive = "GntE", invalidate = "Inv", acknowledge = "InvAck"
-    }
-
     package struct Configuration {
         @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(FormalSet<Node>.self)))
         package let nodes: FormalSet<Node>

@@ -33,11 +33,7 @@ internal struct AlgorithmPlusCalRenderer {
         // TLA+ spells negative values through the unary `-.` operator from
         // `Integers`.  PlusCal's translator preserves that operator in the
         // generated module, so every rendered source must make it available.
-        var lines = [""]
-        if !module.supportDeclarations.isEmpty {
-            lines += module.supportDeclarations
-            lines.append("")
-        }
+        var lines: [String] = []
         let fairness = model.sequentialFairness == .weak ? "fair " : ""
         lines.append("(*--\(fairness)algorithm \(model.name) {")
 
@@ -71,7 +67,12 @@ internal struct AlgorithmPlusCalRenderer {
         lines.append("\\* END TRANSLATION")
         lines += module.postTranslationDeclarations
         lines += module.refinements
-        return TLAModuleSource(name: module.name, extends: module.extendsModules, body: lines)
+        // A definedness guard rendered only in the authored algorithm can request its own helper.
+        var support = module.supportDeclarations
+        let declared = Set(support)
+        support += formalRenderer.checkedCallDeclarations().filter { !declared.contains($0) }
+        let prelude = support.isEmpty ? [""] : [""] + support + [""]
+        return TLAModuleSource(name: module.name, extends: module.extendsModules, body: prelude + lines)
     }
 
     private func render(procedure: CompiledAuthoredPlusCalProcedure) throws -> [String] {

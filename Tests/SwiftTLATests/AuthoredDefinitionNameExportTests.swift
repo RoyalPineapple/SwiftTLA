@@ -6,34 +6,34 @@ import Testing
 
 /// The expected text in this suite is written by hand from the models declared here.
 struct AuthoredDefinitionNameExportTests {
-    private func incrementProgram() throws -> CompiledProgram {
-        let increment = FormalOperatorDefinition(name: "Increment", parameters: [.value("input", typeName: "Int")],
-            body: .add(.variable("input"), .int(1)))
+    private func authoredProgram() throws -> CompiledProgram {
+        let atLeastOne = FormalOperatorDefinition(name: "AtLeastOne", parameters: [.value("input", typeName: "Int")],
+            body: .ifThenElse(.lessThan(.variable("input"), .int(1)), .int(1), .variable("input")))
         let spec = TLASpec(name: "NamedCalls", variables: [.init(name: "count", initial: .int(0))],
             actions: [.init(name: "advance", body: .assign(.named("count"),
-                .operatorApplication(.reference("Increment", arity: 1), [.value(.variable("count"))])))],
-            invariants: [], formalOperatorDefinitions: [increment])
+                .operatorApplication(.reference("AtLeastOne", arity: 1), [.value(.variable("count"))])))],
+            invariants: [], formalOperatorDefinitions: [atLeastOne])
         return try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
     }
 
     @Test("a module's own definition with one resolved instance is exported under the author's name")
     func exportsAuthoredDefinitionName() throws {
-        let program = try incrementProgram()
+        let program = try authoredProgram()
         #expect(program.functions.count == 1)
-        #expect(program.authoredFunctionNames == [ResolvedFunctionID(ordinal: 0): "Increment"])
+        #expect(program.authoredFunctionNames == [ResolvedFunctionID(ordinal: 0): "AtLeastOne"])
         let function = try #require(program.functions.first)
         let binder = try #require(function.parameters.first?.binder)
         let parameter = try #require(program.binderNames[binder])
         let source = try program.renderModule().renderedModuleSource
-        #expect(source.contains("RECURSIVE Increment(_)"))
-        #expect(source.contains("Increment(\(parameter)) == (\(parameter) + 1)"))
-        #expect(source.contains("advance == count' = Increment(count)"))
+        #expect(source.contains("RECURSIVE AtLeastOne(_)"))
+        #expect(source.contains("AtLeastOne(\(parameter)) == (IF (\(parameter) < 1) THEN 1 ELSE \(parameter))"))
+        #expect(source.contains("advance == count' = AtLeastOne(count)"))
         #expect(!source.contains("__NamedCalls_resolvedFunction"))
     }
 
     @Test("naming a definition leaves the checked names of the export unchanged")
     func keepsCheckedNames() throws {
-        let module = try incrementProgram().renderModule()
+        let module = try authoredProgram().renderModule()
         // The specification above declares one action and no property.
         #expect(module.renderedActions == [RenderedAction(sourceName: "advance", arguments: [], renderedName: "advance")])
         #expect(module.symbolicActions.isEmpty)

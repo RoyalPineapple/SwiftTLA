@@ -1,14 +1,13 @@
 import SwiftSyntax
-import SwiftSyntaxBuilder
 import SwiftTLA
 import SwiftTLACompilerSupport
 
 /// The helper functions a model calls: the `static func` members of the `@TLAModel` declaration whose names
 /// `#spec` calls, directly or through another helper.
 ///
-/// A helper is one formal definition. Its body is `let` declarations followed by one returned expression; each
-/// closure parameter is an operator parameter. A helper may call itself, directly or through other helpers, as a TLA+
-/// `RECURSIVE` operator may, but not through a closure.
+/// A helper is one formal definition. Its body takes an optional leading local function, then `let` declarations
+/// and a returned expression. A closure parameter is an operator parameter. A helper may call itself, directly or
+/// through other helpers, as a TLA+ `RECURSIVE` operator may, but not through a closure.
 package struct ModelHelperFunctions {
     /// One called helper and the helpers its body calls outside its own cycle of recursion.
     package struct Helper {
@@ -22,15 +21,6 @@ package struct ModelHelperFunctions {
 
     package static let empty = Self(helpers: [])
 
-    /// The static functions declared directly in the model, in declaration order.
-    static func staticFunctions(in members: MemberBlockItemListSyntax) -> [FunctionDeclSyntax] {
-        members.compactMap { member in
-            guard let function = member.decl.as(FunctionDeclSyntax.self),
-                  function.modifiers.contains(where: { $0.name.text == "static" }) else { return nil }
-            return function
-        }
-    }
-
     /// The plain names a syntax tree refers to, in source order, without repeats. A member name (`.count` in
     /// `items.count`) is not a plain name.
     static func referencedNames(in node: some SyntaxProtocol) -> [String] {
@@ -41,14 +31,14 @@ package struct ModelHelperFunctions {
 
     /// The helpers `closure` calls, directly or through another helper, in the order they are first met. Nothing
     /// is checked: an overloaded name is left out, and a cycle is followed once.
-    static func calledFunctions(in members: MemberBlockItemListSyntax, closure: ClosureExprSyntax) -> [FunctionDeclSyntax] {
-        let functions = staticFunctions(in: members)
+    static func calledFunctions(in members: MemberBlockItemListSyntax, startingAt names: [String]) -> [FunctionDeclSyntax] {
+        let functions = HelperFunctionSyntax.staticFunctions(in: members)
         var byName: [String: FunctionDeclSyntax] = [:]
         for function in functions {
             byName[function.name.sourceIdentifierName] = byName[function.name.sourceIdentifierName] ?? function
         }
         var called: [FunctionDeclSyntax] = []
-        var pending = referencedNames(in: closure)
+        var pending = names
         var seen = Set<String>()
         while !pending.isEmpty {
             let name = pending.removeFirst()
@@ -66,60 +56,52 @@ package struct ModelHelperFunctions {
     /// machine stops a runaway recursion at the evaluation depth limit. Throws when a called name names more than
     /// one static function, or when a helper recurses through a closure.
     package static func read(in members: MemberBlockItemListSyntax, closure: ClosureExprSyntax) throws(SourceParseDiagnostic) -> Self {
-        let called = calledFunctions(in: members, closure: closure)
+        try read(in: members, startingAt: referencedNames(in: closure))
+    }
+
+    static func read(in members: MemberBlockItemListSyntax, startingAt names: [String]) throws(SourceParseDiagnostic) -> Self {
+        let called = calledFunctions(in: members, startingAt: names)
         guard !called.isEmpty else { return .empty }
-        let all = staticFunctions(in: members)
+        let all = HelperFunctionSyntax.staticFunctions(in: members)
         for function in called where all.filter({ $0.name.sourceIdentifierName == function.name.sourceIdentifierName }).count > 1 {
             throw SourceParseDiagnostic(
                 message: "Helper function '\(function.name.sourceIdentifierName)' is declared more than once. Give each helper its own name.",
                 source: function.name)
         }
-        let names = Set(called.map(\.name.sourceIdentifierName))
-        let callees = Dictionary(uniqueKeysWithValues: called.map { function in
-            (function.name.sourceIdentifierName,
-             function.body.map { referencedNames(in: $0).filter(names.contains) } ?? [])
-        })
-        for function in called { try checkRecursionThroughClosures(function, callees: callees) }
-        // Depth-first, callees first. A name met again while it is still open closes a cycle: it is already placed
+        // Helpers are numbered by their position in `called`, and so are their callees.
+        let numbers = Dictionary(uniqueKeysWithValues: called.enumerated().map { ($1.name.sourceIdentifierName, $0) })
+        let callees = called.map { function in function.body.map { referencedNames(in: $0).compactMap { numbers[$0] } } ?? [] }
+        let cycles: CallCycles
+        do {
+            cycles = try CallCycles(successors: callees)
+        } catch {
+            throw SourceParseDiagnostic(
+                message: "Internal compiler error: the cycles of helper calls could not be computed (\(error)).",
+                source: called[0].name)
+        }
+        for (number, function) in called.enumerated() {
+            let cycle = cycles.cycle(through: number).map { called[$0].name.sourceIdentifierName }
+            try checkRecursionThroughClosures(function, cycle: cycle)
+        }
+        // Depth-first, callees first. A helper met again while it is still open closes a cycle: it is already placed
         // or being placed, so the walk does not enter it again.
         var ordered: [Helper] = []
-        var open: [String] = []
-        var done = Set<String>()
-        func visit(_ function: FunctionDeclSyntax) {
-            let name = function.name.sourceIdentifierName
-            if done.contains(name) || open.contains(name) { return }
-            open.append(name)
-            for callee in callees[name] ?? [] {
-                guard let declaration = called.first(where: { $0.name.sourceIdentifierName == callee }) else { continue }
-                visit(declaration)
-            }
+        var open: [Int] = []
+        var done = Set<Int>()
+        func visit(_ number: Int) {
+            if done.contains(number) || open.contains(number) { return }
+            open.append(number)
+            for callee in callees[number] { visit(callee) }
             open.removeLast()
-            done.insert(name)
+            done.insert(number)
             // The helpers of its own cycle are declared with it on the module's RECURSIVE line, not before it.
-            let cycleMembers = Set(cycle(through: name, callees: callees))
-            ordered.append(Helper(declaration: function, callees: (callees[name] ?? []).filter { !cycleMembers.contains($0) }))
+            let cycleMembers = Set(cycles.cycle(through: number))
+            ordered.append(Helper(declaration: called[number],
+                                  callees: callees[number].filter { !cycleMembers.contains($0) }
+                                      .map { called[$0].name.sourceIdentifierName }))
         }
-        for function in called { visit(function) }
+        for number in called.indices { visit(number) }
         return Self(helpers: ordered)
-    }
-
-    /// The helpers on a cycle of calls through `name`, in the order the walk meets them, starting with `name`; empty
-    /// when `name` does not reach itself.
-    static func cycle(through name: String, callees: [String: [String]]) -> [String] {
-        func reachable(from start: String) -> [String] {
-            var seen: [String] = []
-            var pending = callees[start] ?? []
-            while !pending.isEmpty {
-                let next = pending.removeFirst()
-                guard !seen.contains(next) else { continue }
-                seen.append(next)
-                pending += callees[next] ?? []
-            }
-            return seen
-        }
-        let forward = reachable(from: name)
-        guard forward.contains(name) else { return [] }
-        return [name] + forward.filter { $0 != name && reachable(from: $0).contains(name) }
     }
 
     static func recursionThroughClosureRule(_ name: String, cycle: [String], reason: String) -> String {
@@ -132,12 +114,12 @@ package struct ModelHelperFunctions {
     /// A recursive helper takes no closure, passes no helper of its cycle as a callback, and calls no helper of its
     /// cycle from inside a closure. The type checker specialises a helper once for each callback it receives; through
     /// a callback, a recursion would ask for a new specialisation at every call.
+    /// `members` is the cycle of calls through the helper (`CallCycles.cycle(through:)`), empty when it does not recurse.
     private static func checkRecursionThroughClosures(_ function: FunctionDeclSyntax,
-                                                      callees: [String: [String]]) throws(SourceParseDiagnostic) {
+                                                      cycle members: [String]) throws(SourceParseDiagnostic) {
         let name = function.name.sourceIdentifierName
-        let members = cycle(through: name, callees: callees)
         guard !members.isEmpty else { return }
-        if let parameter = function.signature.parameterClause.parameters.first(where: { closureType($0.type) != nil }) {
+        if let parameter = function.signature.parameterClause.parameters.first(where: { HelperFunctionSyntax.closureType($0.type) != nil }) {
             let local = (parameter.secondName ?? parameter.firstName).text
             throw SourceParseDiagnostic(
                 message: recursionThroughClosureRule(name, cycle: members, reason: "it takes the closure parameter '\(local)'"),
@@ -152,20 +134,37 @@ package struct ModelHelperFunctions {
     }
 }
 
+/// The names a local function declaration or its containing function's parameters shadow in this block.
+private func helperShadowedNames(in block: CodeBlockSyntax) -> Set<String> {
+    let locals = block.statements.compactMap { $0.item.as(FunctionDeclSyntax.self)?.name.sourceIdentifierName }
+    let inputs = block.parent?.as(FunctionDeclSyntax.self)?.signature.parameterClause.parameters.map {
+        ($0.secondName ?? $0.firstName).sourceIdentifierName
+    } ?? []
+    return Set(locals + inputs)
+}
+
 /// The first reference to a helper of a cycle that is not a direct call: a helper passed as a value, or a call
 /// inside a closure.
 private final class CycleReferenceCollector: SyntaxVisitor {
     let members: Set<String>
     var rejection: (DeclReferenceExprSyntax, String)?
+    private var scopes: [Set<String>] = []
 
     init(members: Set<String>, viewMode: SyntaxTreeViewMode) {
         self.members = members
         super.init(viewMode: viewMode)
     }
 
+    override func visit(_ node: CodeBlockSyntax) -> SyntaxVisitorContinueKind {
+        scopes.append(helperShadowedNames(in: node))
+        return .visitChildren
+    }
+
+    override func visitPost(_ node: CodeBlockSyntax) { scopes.removeLast() }
+
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
         let name = node.baseName.sourceIdentifierName
-        guard rejection == nil, members.contains(name),
+        guard rejection == nil, members.contains(name), !scopes.contains(where: { $0.contains(name) }),
               node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id else { return .visitChildren }
         let isCallee = node.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id == node.id
         if !isCallee {
@@ -190,10 +189,19 @@ private final class CycleReferenceCollector: SyntaxVisitor {
 
 private final class PlainNameCollector: SyntaxVisitor {
     var names: [String] = []
+    private var scopes: [Set<String>] = []
+
+    override func visit(_ node: CodeBlockSyntax) -> SyntaxVisitorContinueKind {
+        scopes.append(helperShadowedNames(in: node))
+        return .visitChildren
+    }
+
+    override func visitPost(_ node: CodeBlockSyntax) { scopes.removeLast() }
 
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
         let name = node.baseName.sourceIdentifierName
-        if node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id, !names.contains(name) {
+        if node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id,
+           !scopes.contains(where: { $0.contains(name) }), !names.contains(name) {
             names.append(name)
         }
         return .visitChildren
@@ -211,60 +219,7 @@ extension ModelHelperFunctions {
     /// time it builds the same call, `Name(args)` with a `LAMBDA` for each closure. A helper whose signature has
     /// no such overload gets none; the parse reports it.
     package static func modelExpressionOverloads(in members: MemberBlockItemListSyntax, closure: ClosureExprSyntax) -> [DeclSyntax] {
-        calledFunctions(in: members, closure: closure).compactMap(modelExpressionOverload)
+        calledFunctions(in: members, startingAt: referencedNames(in: closure)).compactMap { HelperFunctionSyntax.modelExpressionOverload($0) }
     }
 
-    /// The function type of a closure parameter, without attributes such as `@escaping`.
-    static func closureType(_ type: TypeSyntax) -> FunctionTypeSyntax? {
-        if let attributed = type.as(AttributedTypeSyntax.self) { return closureType(attributed.baseType) }
-        if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first {
-            return closureType(only.type)
-        }
-        return type.as(FunctionTypeSyntax.self)
-    }
-
-    private static func modelExpressionOverload(_ function: FunctionDeclSyntax) -> DeclSyntax? {
-        let name = function.name.sourceIdentifierName
-        guard let result = function.signature.returnClause?.type.trimmedDescription,
-              function.signature.effectSpecifiers == nil else { return nil }
-        var generics = function.genericParameterClause?.parameters.map { parameter -> String in
-            let inherited = parameter.inheritedType.map { $0.trimmedDescription + " & " } ?? ""
-            return "\(parameter.name.text): \(inherited)SwiftTLA.TLAValueType"
-        } ?? []
-        var parameters: [String] = []
-        var arguments: [String] = []
-        for (position, parameter) in function.signature.parameterClause.parameters.enumerated() {
-            guard parameter.ellipsis == nil, parameter.defaultValue == nil,
-                  !parameter.type.is(AttributedTypeSyntax.self) || closureType(parameter.type) != nil else { return nil }
-            let local = (parameter.secondName ?? parameter.firstName).text
-            let spelling = parameter.secondName == nil ? parameter.firstName.text : "\(parameter.firstName.text) \(local)"
-            guard let closure = closureType(parameter.type) else {
-                parameters.append("\(spelling): some SwiftTLA.TypedExpression<\(parameter.type.trimmedDescription)>")
-                arguments.append(".value(\(local).stateExpr)")
-                continue
-            }
-            let resultType = "__HelperResult\(position)"
-            generics.append("\(resultType): SwiftTLA.TypedExpression<\(closure.returnClause.type.trimmedDescription)>")
-            let inputs = closure.parameters.map { "SwiftTLA.Expr<\($0.type.trimmedDescription)>" }
-            parameters.append("\(spelling): (\(inputs.joined(separator: ", "))) -> \(resultType)")
-            let binders = (0..<closure.parameters.count).map { "\"__\(name)_\(local)_\($0)\"" }
-            let values = zip(binders, closure.parameters).map { binder, input in
-                "SwiftTLA.Expr<\(input.type.trimmedDescription)>(SwiftTLA.StateExpr.variable(\(binder)))"
-            }
-            arguments.append(".operator(.lambda(SwiftTLA.FormalLambda(parameters: [\(binders.joined(separator: ", "))], "
-                + "body: \(local)(\(values.joined(separator: ", "))).stateExpr)))")
-        }
-        let genericClause = generics.isEmpty ? "" : "<\(generics.joined(separator: ", "))>"
-        let whereClause = function.genericWhereClause.map { " " + $0.trimmedDescription } ?? ""
-        let header = "static func \(name)\(genericClause)(\(parameters.joined(separator: ", "))) -> SwiftTLA.Expr<\(result)>\(whereClause)"
-        let call = "SwiftTLA.StateExpr.operatorApplication(.reference(\(String(reflecting: name)), "
-            + "arity: \(function.signature.parameterClause.parameters.count)), [\(arguments.joined(separator: ", "))])"
-        let overload: DeclSyntax = """
-            @_disfavoredOverload
-            \(raw: header) {
-                SwiftTLA.Expr<\(raw: result)>(\(raw: call))
-            }
-            """
-        return overload
-    }
 }

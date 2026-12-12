@@ -2,6 +2,7 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
+@_exported import SwiftTLAStandardLibraries
 import SwiftTLACompilerSupport
 
 // MARK: - Shared parsing and verification
@@ -42,18 +43,18 @@ package enum TLASpecVerifier {
         }
     }
 
-    package static func parseAndVerify(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:], armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> MacroCompilation {
-        try verifiedModel(declaration, modules: modules, armLocation: armLocation) { parsed in
+    package static func parseAndVerify(_ declaration: some DeclGroupSyntax, linked: [any TLALinked.Type] = TLAStandardLibrary.linked, armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> MacroCompilation {
+        try verifiedModel(declaration, linked: LinkedDeclarations(linked), armLocation: armLocation) { parsed in
             (try parsed.compile(), ())
         }.model
     }
 
     /// Also returns the specification the syntax parser read and the compilation the model was resolved from.
     package static func parseAndVerifyRetainingSpecification(
-        _ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
+        _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations = LinkedDeclarations(TLAStandardLibrary.linked),
         armLocation: ((FunctionCallExprSyntax) -> String?)? = nil
     ) throws -> (model: MacroCompilation, parsed: TLASpec, specification: CompiledSpecification) {
-        let verified = try verifiedModel(declaration, modules: modules, armLocation: armLocation) { parsed in
+        let verified = try verifiedModel(declaration, linked: linked, armLocation: armLocation) { parsed in
             let specification = try parsed.compile()
             return (specification, (parsed: parsed, specification: specification))
         }
@@ -66,12 +67,14 @@ package enum TLASpecVerifier {
         let members: MemberBlockItemListSyntax
         let source: ModelSpecificationSyntax.Specification
         let sourceMetadata: SourceTypeMetadata
+        /// The shared declarations of linked modules that the model's types name: top-level Swift types.
+        let sharedTypeNames: Set<String>
         let parsed: SpecParser.ParsedSource
         var specification: TLASpec { parsed.specification }
         var sourceTypeResolver: SourceTypeResolver { SourceTypeResolver(metadata: sourceMetadata) }
     }
 
-    static func parsedModel(_ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:], armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> ParsedModel {
+    static func parsedModel(_ declaration: some DeclGroupSyntax, linked: LinkedDeclarations, armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> ParsedModel {
         let typeName: String
         if let model = declaration.as(StructDeclSyntax.self) { typeName = model.name.text }
         else if let model = declaration.as(EnumDeclSyntax.self),
@@ -84,12 +87,16 @@ package enum TLASpecVerifier {
             throw ModelMacroError.missingSpecification(typeName: typeName)
         }
 
+        let typeParameters = try ModelTypeParameters.read(declaration)
+        let shared = try linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
+            actionNamespace: source.header?.actions)
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: memberList, actionNamespace: source.header?.actions,
-            typeParameters: ModelTypeParameters.read(declaration))
+            typeParameters: typeParameters, linked: shared)
         var input = SpecParser.ParseInput(name: source.name, closure: source.closure)
         input.modelTypeName = typeName
         input.sourceTypes = sourceMetadata
-        input.importedModules = modules
+        input.importedModules = linked.modules
+        input.linkedLibrarySources = linked.librarySources
         if let header = source.header {
             if let action = header.actions, !memberList.contains(where: { $0.decl.as(EnumDeclSyntax.self)?.name.text == action }) {
                 throw SourceParseDiagnostic(message: "#spec actions must name a nested Swift enum.", source: source.closure)
@@ -118,6 +125,8 @@ package enum TLASpecVerifier {
         input.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last
         input.observesTransitionEffects = source.effects != nil
         return ParsedModel(typeName: typeName, members: memberList, source: source, sourceMetadata: sourceMetadata,
+            sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
+                .subtracting(memberList.compactMap { $0.decl.asProtocol(NamedDeclSyntax.self)?.name.text }),
             parsed: try SpecParser.parse(input))
     }
 
@@ -141,26 +150,27 @@ package enum TLASpecVerifier {
     }
 
     private static func verifiedModel<Evidence>(
-        _ declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:],
+        _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((FunctionCallExprSyntax) -> String?)?,
         compile: (TLASpec) throws -> (CompiledSpecification, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
-        if let pair = try PairedModelSource.read(in: declaration, modules: modules) {
+        if let pair = try PairedModelSource.read(in: declaration, linked: linked) {
             return try pairedModel(pair, compile: compile)
         }
-        let read = try parsedModel(declaration, modules: modules, armLocation: armLocation)
+        let read = try parsedModel(declaration, linked: linked, armLocation: armLocation)
         let source = read.source, parsed = read.specification
         do {
             let (compilation, evidence) = try compile(parsed)
             if parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
                 throw ModelMacroError.emptyState
             }
-            let program = try CompiledProgram(inputs: read.sourceTypeResolver.resolve(in: compilation))
+            let resolver = read.sourceTypeResolver
+            let program = try CompiledProgram(inputs: resolver.resolve(in: compilation))
             if let header = source.header, header.state == nil,
                !program.layout.variables.isEmpty || !program.behavior.actions.isEmpty {
                 throw SourceParseDiagnostic(message: "Register State for a specification with machine behavior.", source: source.closure)
             }
-            return (try MacroCompilation(program: program, surface: surface(of: read, declaration: declaration,
+            return (try MacroCompilation(program: program, surface: surface(of: read, declaration: declaration, resolver: resolver,
                 preferredStart: compilation.preferredStart)), evidence)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
@@ -171,7 +181,7 @@ package enum TLASpecVerifier {
 
     /// The facts the generated Swift takes from the model's source, all read from the parse.
     private static func surface(
-        of read: ParsedModel, declaration: some DeclGroupSyntax,
+        of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver,
         preferredStart: [(field: String, value: CompiledValue)]?
     ) -> GeneratedSurface {
         let facts = read.parsed, source = read.source, metadata = read.sourceMetadata, parsed = read.specification
@@ -203,7 +213,7 @@ package enum TLASpecVerifier {
         }
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
         for field in facts.configurationFields {
-            if let syntax = field.annotatedType, let authored = try? read.sourceTypeResolver.authoredSwiftType(for: syntax) {
+            if let syntax = field.annotatedType, let authored = try? resolver.authoredSwiftType(for: syntax) {
                 surface.authoredConfigurationTypes[field.name] = authored
             }
         }
@@ -212,11 +222,17 @@ package enum TLASpecVerifier {
             .map { SourceTypeResolver.qualifiedName(of: $0) }
         surface.sourceSetIdentities = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities)
         surface.customEqualityTypes = customEqualityTypes(in: declaration)
-        let resolver = read.sourceTypeResolver
-        for name in metadata.structs.keys {
-            guard let type = try? resolver.resolve(name), case .nominalRecord(let qualified, _) = type,
-                  let fields = resolver.authoredRecordFields[qualified] else { continue }
-            surface.authoredRecordFields[type] = fields
+        surface.sharedTypeNames = read.sharedTypeNames
+        for name in metadata.structs.keys { _ = try? resolver.resolve(name) }
+        let sourceIdentities = surface.sourceSetIdentities
+        let customEqualityTypes = surface.customEqualityTypes
+        for (type, record) in resolver.authoredRecords {
+            surface.authoredRecordFields[type] = record.fields
+            guard case .nominalRecord(let name, _) = type else { continue }
+            if sourceIdentities.contains(record.declarationName) { surface.sourceSetIdentities.insert(name) }
+            if customEqualityTypes.contains(record.declarationName) || customEqualityTypes.contains(record.shortName) {
+                surface.customEqualityTypes.insert(name)
+            }
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
         surface.branchLocations = facts.branchLocations
@@ -244,11 +260,12 @@ package enum TLASpecVerifier {
     /// macro emits them even when the model does not compile.
     package static func helperOverloads(in declaration: some DeclGroupSyntax) -> [DeclSyntax] {
         let members = declaration.memberBlock.members
-        guard let source = try? findSpec(in: members) else { return [] }
+        let name = declaration.asProtocol(NamedDeclSyntax.self)?.name.text
+        guard let source = try? findSpec(in: members, defaultName: name) else { return [] }
         return ModelHelperFunctions.modelExpressionOverloads(in: members, closure: source.closure)
     }
 
-    package static func findSpec(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws -> ModelSpecificationSyntax.Specification? {
+    package static func findSpec(in members: MemberBlockItemListSyntax, defaultName: String?) throws -> ModelSpecificationSyntax.Specification? {
         do {
             return try ModelSpecificationSyntax.find(in: members, defaultName: defaultName)
         } catch {
@@ -287,14 +304,14 @@ public struct CompiledModel: Sendable {
     /// How the generated machine runs each action, with the argument checks that build a whole domain.
     package var executionReport: MachineExecutionReport { SwiftNativeCompiler.executionReport(for: compilation) }
 
-    public init<D: DeclGroupSyntax & NamedDeclSyntax>(declaration: D, fileName: String = "<source>", modules: [String: TLASpec] = [:]) throws {
+    public init<D: DeclGroupSyntax & NamedDeclSyntax>(declaration: D, fileName: String = "<source>", linked: [any TLALinked.Type] = TLAStandardLibrary.linked) throws {
         if TLASpecVerifier.storedInstanceBinding(in: declaration) != nil {
             throw CompiledValueType.diagnostic(declaration.name.text, TLASpecVerifier.storedInstanceMessage)
         }
         let converter = SourceLocationConverter(fileName: fileName, tree: declaration.root)
         let base = declaration.position.utf8Offset
         // Attached macros receive the declaration as a detached syntax root. Synthetic binders use offsets in that root.
-        let verified = try TLASpecVerifier.parseAndVerifyRetainingSpecification(declaration.detached, modules: modules) { arm in
+        let verified = try TLASpecVerifier.parseAndVerifyRetainingSpecification(declaration.detached, linked: LinkedDeclarations(linked)) { arm in
             guard let end = arm.rightParen else { return nil }
             let start = converter.location(for: .init(utf8Offset: base + arm.calledExpression.positionAfterSkippingLeadingTrivia.utf8Offset))
             let finish = converter.location(for: .init(utf8Offset: base + end.endPositionBeforeTrailingTrivia.utf8Offset))
@@ -307,7 +324,7 @@ public struct CompiledModel: Sendable {
     }
 
     /// Selects one top-level model by its Swift declaration name.
-    public init(source: String, declarationNamed name: String, fileName: String = "<source>", modules: [String: TLASpec] = [:]) throws {
+    public init(source: String, declarationNamed name: String, fileName: String = "<source>", linked: [any TLALinked.Type] = TLAStandardLibrary.linked) throws {
         let file = Parser.parse(source: source)
         // Read each model through its statement in the file, so that its positions, and so the lines of the authored
         // arms' locations, are the file's.
@@ -320,14 +337,14 @@ public struct CompiledModel: Sendable {
                 nextSafeAction: "Supply the model's source and Swift declaration name.")
         }
         if let model = enums.first {
-            try self.init(declaration: model, fileName: fileName, modules: modules)
+            try self.init(declaration: model, fileName: fileName, linked: linked)
         } else if let model = structs.first {
-            try self.init(declaration: model, fileName: fileName, modules: modules)
+            try self.init(declaration: model, fileName: fileName, linked: linked)
         } else { throw ModelMacroError.invalidHost }
     }
 
-    public init(contentsOf file: URL, declarationNamed name: String, modules: [String: TLASpec] = [:]) throws {
-        try self.init(source: String(contentsOf: file, encoding: .utf8), declarationNamed: name, fileName: file.path, modules: modules)
+    public init(contentsOf file: URL, declarationNamed name: String, linked: [any TLALinked.Type] = TLAStandardLibrary.linked) throws {
+        try self.init(source: String(contentsOf: file, encoding: .utf8), declarationNamed: name, fileName: file.path, linked: linked)
     }
 
     /// The same member declarations the attached macro emits from this resolved program.

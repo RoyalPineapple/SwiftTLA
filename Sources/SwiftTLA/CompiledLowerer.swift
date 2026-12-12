@@ -259,21 +259,7 @@ struct CompiledLowerer {
         let fairness = try spec.fairness.enumerated().map { offset, condition in
             try lower(condition, actions: actionsByID, sourceActions: spec.actions, at: "fairness[\(offset)]")
         }
-        let formalOperators: [CompiledOperatorDefinition] = try spec.formalOperatorDefinitions.map { definition in
-            let path = "formalOperators.\(definition.name)"
-            if let issue = definition.sourceIssue {
-                throw issue.compilationDiagnostic(stage: .binding, path: path)
-            }
-            guard let id = rootScope.operators[definition.name] else { throw diagnostic(path: path) }
-            let scope = try bind(definition.parameters, at: "\(path).parameters", scope: rootScope)
-            return CompiledOperatorDefinition(
-                id: id,
-                parameters: try compiledParameters(definition.parameters, scope: scope, at: "\(path).parameters"),
-                domain: nil,
-                body: try lower(definition.body, at: "\(path).body", scope: scope),
-                isRecursive: false, capturedBindings: [], referencedOperators: []
-            )
-        }
+        let formalOperators = try lowerFormalDefinitions(spec.formalOperatorDefinitions, scope: rootScope)
         let recursiveFunctions: [CompiledOperatorDefinition] = try spec.recursiveFuncs.map { function in
             let path = "recursiveFunctions.\(function.name)"
             guard let id = rootScope.operators[function.name] else { throw diagnostic(path: path) }
@@ -1328,6 +1314,32 @@ struct CompiledLowerer {
         try lowerWithReferences(expression, at: path, scope: scope).expression
     }
 
+    private mutating func lowerFormalDefinitions(
+        _ definitions: [FormalOperatorDefinition], scope: BindingScope
+    ) throws -> [CompiledOperatorDefinition] {
+        let lowered = try definitions.map { definition in
+            let path = "formalOperators.\(definition.name)"
+            if let issue = definition.sourceIssue {
+                throw issue.compilationDiagnostic(stage: .binding, path: path)
+            }
+            guard let id = scope.operators[definition.name] else { throw diagnostic(path: path) }
+            let boundScope = try bind(definition.parameters, at: "\(path).parameters", scope: scope)
+            let parameters = try compiledParameters(definition.parameters, scope: boundScope, at: "\(path).parameters")
+            let body = try lowerWithReferences(definition.body, at: "\(path).body", scope: boundScope)
+            return (id: id, parameters: parameters, body: body)
+        }
+        let numbers = Dictionary(uniqueKeysWithValues: lowered.enumerated().map { ($1.id, $0) })
+        let calls = lowered.map { $0.body.operatorReferences.compactMap { numbers[$0] }.sorted() }
+        // If every reference goes to an earlier definition, there is no cycle.
+        let canRecur = calls.enumerated().contains { index, callees in callees.contains { $0 >= index } }
+        let recursive = canRecur ? try CallCycles(successors: calls).recursive : []
+        return lowered.enumerated().map { index, definition in
+            CompiledOperatorDefinition(id: definition.id, parameters: definition.parameters, domain: nil,
+                body: definition.body.expression, isRecursive: recursive.contains(index),
+                capturedBindings: [], referencedOperators: [])
+        }
+    }
+
     private mutating func lowerWithReferences(
         _ expression: StateExpr,
         at path: String,
@@ -1581,6 +1593,9 @@ struct CompiledLowerer {
                     schedule([(lower, "\(path).lower"), (upper, "\(path).upper")], at: path, scope: scope, build: { .integerRange($0[0].expression, $0[1].expression) }, on: &tasks)
                 case .setLiteral(let values):
                     schedule(indexed(values, at: path), at: path, scope: scope, build: { .setLiteral($0.map(\.expression)) }, on: &tasks)
+                case .typedEmptySet(let element):
+                    lowered.append(.init(expression: .init(operation: .setLiteral, resultType: .set(element.type), children: []),
+                        operatorReferences: []))
                 case .tupleLiteral(let values):
                     schedule(indexed(values, at: path), at: path, scope: scope, build: { .tupleLiteral($0.map(\.expression)) }, on: &tasks)
                 case .tupleAccess(let value, let index):
@@ -1822,6 +1837,25 @@ struct CompiledLowerer {
                     let binder = try bound(name, in: nested, at: path)
                     schedule([(value, "\(path).value"), (body, "\(path).body")], at: path, scope: scope, childScopes: [scope, nested], build: { .letValue(binder, $0[0].expression, $0[1].expression) }, on: &tasks)
                     }()
+                case .variantSwitch(let subject, let arms):
+                    try { () throws in
+                    var children: [(expression: StateExpr, path: String)] = [(subject, "\(path).subject")]
+                    var childScopes = [scope]
+                    var compiledArms: [CompiledVariantArm] = []
+                    for (index, arm) in arms.enumerated() {
+                        let armPath = "\(path).arms[\(index)]"
+                        let names = arm.bindings.compactMap { $0 }
+                        let nested = try bind(names, at: "\(armPath).bindings", scope: scope)
+                        compiledArms.append(.init(caseName: arm.caseName, labels: arm.labels, binders: try arm.bindings.map { name in
+                            try name.map { try bound($0, in: nested, at: armPath) }
+                        }))
+                        children.append((arm.body, "\(armPath).body"))
+                        childScopes.append(nested)
+                    }
+                    schedule(children, at: path, scope: scope, childScopes: childScopes, build: {
+                        .init(operation: .variantSwitch(compiledArms), children: $0.map(\.expression))
+                    }, on: &tasks)
+                    }()
                 case .letIn(let operators, let body):
                     try { () throws in
                     try requireDistinct(operators.map(\.name), at: "\(path).operators")
@@ -1906,12 +1940,10 @@ struct CompiledLowerer {
                         }
                         let localIDs = Set(declarations.map(\.id))
                         // A local operator is recursive when it is reachable from the operators it references.
-                        let numbers = Dictionary(uniqueKeysWithValues: declarations.enumerated().map { ($1.id, $0 + 1) })
-                        let successors = declarations.map { $0.references.compactMap { numbers[$0] }.sorted() }
-                        let recursive = try Set(declarations.indices.filter { index in
-                            try ShortestTraceSearch.run(.init(successors: successors, initial: successors[index]))
-                                .level[index] > 0
-                        }.map { declarations[$0].id })
+                        let numbers = Dictionary(uniqueKeysWithValues: declarations.enumerated().map { ($1.id, $0) })
+                        let recursive = Set(try CallCycles(
+                            successors: declarations.map { $0.references.compactMap { numbers[$0] }.sorted() }
+                        ).recursive.map { declarations[$0].id })
                         var references = body.operatorReferences.subtracting(localIDs)
                         for declaration in declarations {
                             references.formUnion(declaration.references.subtracting(localIDs))

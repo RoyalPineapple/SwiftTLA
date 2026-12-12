@@ -262,6 +262,12 @@ public struct _SelectionResultTypeHint: Hashable, Sendable {
     package init(_ shape: FormalValueShape) { self.shape = shape }
 }
 
+/// The exact source element type of an explicitly specialized empty set constructor.
+public struct _EmptySetElementType: Hashable, Sendable {
+    package let type: CompiledValueType
+    package init(_ type: CompiledValueType) { self.type = type }
+}
+
 public indirect enum StateExpr: Hashable, Sendable {
     case sourceIssue(SourceModelIssue)
     case value(TLAValue)
@@ -308,6 +314,7 @@ public indirect enum StateExpr: Hashable, Sendable {
     case printReturning(StateExpr, StateExpr)
 
     case setLiteral([StateExpr])
+    case typedEmptySet(_EmptySetElementType)
     case `in`(StateExpr, StateExpr)
     case subset(StateExpr, StateExpr)
     case union(StateExpr, StateExpr)
@@ -364,7 +371,26 @@ public indirect enum StateExpr: Hashable, Sendable {
     /// A scoped TLA+ `LET name == value IN body` value expression.
     case letValue(String, StateExpr, StateExpr)
     case letIn([LocalOperator], StateExpr)
+    /// A `switch` over a value of an enum whose cases carry payloads: one arm for each case, in declaration order.
+    /// TLA+ reads it as a `CASE` on the record's tag with a `LET` for each bound payload value.
+    case variantSwitch(StateExpr, [StateVariantArm])
 
+}
+
+/// One arm of a `switch` over an enum whose cases carry payloads: the case, its payload labels (nil when the payload
+/// is an unlabelled tuple), a name for each payload value the pattern binds (nil for `_`), and the arm's value.
+public struct StateVariantArm: Hashable, Sendable {
+    public let caseName: String
+    public let labels: [String]?
+    public let bindings: [String?]
+    public let body: StateExpr
+
+    package init(caseName: String, labels: [String]?, bindings: [String?], body: StateExpr) {
+        self.caseName = caseName
+        self.labels = labels
+        self.bindings = bindings
+        self.body = body
+    }
 }
 
 extension StateExpr {

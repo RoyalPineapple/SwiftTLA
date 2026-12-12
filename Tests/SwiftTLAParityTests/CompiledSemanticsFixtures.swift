@@ -1,4 +1,4 @@
-import UpstreamFormalModules
+import PortRegistry
 import Foundation
 import SwiftTLANativeCompiler
 @testable import SwiftTLA
@@ -39,7 +39,7 @@ enum PartialFunctionKey: Int, CaseIterable, FiniteTLAValueDomain {
 
 func compiledFixture<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> CompiledModel {
     let source = URL(fileURLWithPath: testFile).deletingLastPathComponent().appendingPathComponent(path)
-    return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model), modules: UpstreamFormalModules.providers)
+    return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model), linked: publishedPorts().linked)
 }
 
 /// The compilation a model's generated machine was built from: the syntax parser's reading of

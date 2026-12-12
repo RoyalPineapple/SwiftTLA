@@ -71,6 +71,135 @@ private struct SeenIdentities<Identity: Hashable> {
     }
 }
 
+/// The generated control machine owns admission, layer boundaries and source order.
+/// The driver binds its IDs to the Swift identity table and concrete frontier.
+private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
+    private let maximumStates: Int
+    private var control: ExplorationControl.Machine
+    private var seen = SeenIdentities<Identity>()
+    // Admission and identity insertion share one order. The frontier index plus
+    // `released` is therefore the state ID assigned by `seen`.
+    private var pending: [Machine?] = []
+    private var released = 0
+
+    var state: ExplorationControl.State { control.state }
+
+    init(maximumStates: Int) throws {
+        self.maximumStates = maximumStates
+        control = try ExplorationControl.Machine.makeMachine(configuration: .init(budget: maximumStates))
+    }
+
+    mutating func send(_ action: ExplorationControl.Action) throws { try control.send(action) }
+
+    func lookup(_ value: Identity, hash: Int) -> SeenIdentities<Identity>.Lookup {
+        seen.lookup(value, hash: hash)
+    }
+
+    mutating func recordIdentity(_ value: Identity, at lookup: SeenIdentities<Identity>.Lookup) -> Int {
+        seen.insert(value, at: lookup)
+    }
+
+    mutating func admit(_ machine: Machine, initial: Bool) throws {
+        guard state.discovered < maximumStates else {
+            guard initial else { throw SuccessorBudgetExhausted() }
+            try send(.initialOverBudget)
+            throw ExplorationError.stateLimitExceeded(maximumStates)
+        }
+        try send(initial ? .admitInitial : .discoverSuccessor)
+        pending.append(machine)
+    }
+
+    mutating func stopAtSuccessorBudget() throws -> Never {
+        try send(.successorOverBudget)
+        throw ExplorationError.stateLimitExceeded(maximumStates)
+    }
+
+    mutating func startLayer(checking context: inout CheckingContext<Machine.CheckingRegisters>,
+                             needsSuccessorLevel: Bool) throws {
+        try context.advanceLevel()
+        if needsSuccessorLevel && context.level == Int.max { throw ExplorationError.levelOverflow }
+        try send(.startLayer)
+    }
+
+    mutating func takeSource() throws -> (id: Int, machine: Machine) {
+        let id = state.head
+        let index = id - released
+        let machine = pending[index]!
+        pending[index] = nil
+        try send(.takeSource)
+        return (id, machine)
+    }
+
+    mutating func releaseExpanded() {
+        let expanded = state.head - released
+        if expanded >= 65_536 && expanded * 2 >= pending.count {
+            pending.removeFirst(expanded)
+            released += expanded
+        }
+    }
+}
+
+/// On-demand exploration for a concrete counterexample. Successor rows can be
+/// inspected before admission and are cached for repeated source lookups.
+package struct ExplorationPrefix<Machine: StateMachine> {
+    private let initial: Machine
+    private var frontier: ExplorationFrontier<Machine, Machine.Snapshot>
+    private var context: CheckingContext<Machine.CheckingRegisters>
+    private var expanded: [Machine.Snapshot: [(action: Machine.Action, machine: Machine)]] = [:]
+    private var awaitingAdmission: Machine.Snapshot?
+
+    package init(initialMachines: [Machine], maximumStates: Int) throws {
+        guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
+        guard let initial = initialMachines.first else { throw ExplorationError.noInitialStates }
+        self.initial = initial
+        context = CheckingContext(registers: try initial.initialCheckingRegisters())
+        frontier = try ExplorationFrontier(maximumStates: maximumStates)
+        for machine in initialMachines {
+            guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
+            try discover(machine, initial: true)
+        }
+        if frontier.state.discovered > 0 { try frontier.send(.finishAdmission) }
+    }
+
+    private mutating func discover(_ machine: Machine, initial isInitial: Bool) throws {
+        guard machine.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
+        guard try machine.satisfiesStateConstraint() else { return }
+        let snapshot = machine.snapshot
+        let lookup = frontier.lookup(snapshot, hash: snapshot.hashValue)
+        guard lookup.id == nil else { return }
+        do {
+            try frontier.admit(machine, initial: isInitial)
+        } catch is SuccessorBudgetExhausted {
+            // Bulk evaluation already returned. There are no buffered visitor failures to drain.
+            try frontier.stopAtSuccessorBudget()
+        }
+        _ = frontier.recordIdentity(snapshot, at: lookup)
+    }
+
+    package mutating func successors(of snapshot: Machine.Snapshot) throws -> [(action: Machine.Action, machine: Machine)] {
+        while expanded[snapshot] == nil {
+            try Task.checkCancellation()
+            if let source = awaitingAdmission {
+                for successor in expanded[source]! { try discover(successor.machine, initial: false) }
+                try frontier.send(.finishSource)
+                awaitingAdmission = nil
+            }
+            guard frontier.state.head < frontier.state.discovered else { throw ExplorationError.traceTargetNotReachable }
+            if frontier.state.head == frontier.state.layerEnd {
+                frontier.releaseExpanded()
+                try frontier.startLayer(checking: &context, needsSuccessorLevel: false)
+            }
+            let source = try frontier.takeSource().machine
+            // Recover the entire row before any admission can preempt evaluation.
+            let successors = try source.successors(checking: &context)
+            let sourceSnapshot = source.snapshot
+            expanded[sourceSnapshot] = successors
+            awaitingAdmission = sourceSnapshot
+        }
+        return expanded[snapshot]!
+    }
+}
+
 /// A successor cannot be admitted. Set the control machine's terminal outcome after the visitor
 /// returns any evaluation failures it recorded before this interruption.
 private struct SuccessorBudgetExhausted: Error {}
@@ -336,15 +465,8 @@ public enum MachineValidator {
             throw ExplorationError.unsupportedValidationProperty(unsupported)
         }
 
-        var seen = SeenIdentities<Identity>()
-        var pending: [(id: Int, machine: Machine?)] = []
-        // Order and termination belong to the generated control machine: how many states are
-        // discovered, which is expanded next, where a layer ends and how the run ends. A step
-        // taken out of order throws. The frontier, the seen-set and the checks stay here.
-        var control = try ExplorationControl.Machine.makeMachine(configuration: .init(budget: maximumStates))
-        if initialFailure != nil { try control.send(.recordEvaluationFailure) }
-        // States already dropped from the front of `pending`.
-        var released = 0
+        var frontier = try ExplorationFrontier<Machine, Identity>(maximumStates: maximumStates)
+        if initialFailure != nil { try frontier.send(.recordEvaluationFailure) }
         var initialCount = 0
         var edgeCount = 0
         var maximumLevel = 0
@@ -372,7 +494,7 @@ public enum MachineValidator {
         func summary(_ completion: MachineValidationSummary<Machine.Property>.Completion)
             -> MachineValidationSummary<Machine.Property> {
             .init(completion: completion, firstEvaluationFailure: firstEvaluationFailure,
-                  initialStates: initialCount, states: control.state.discovered,
+                  initialStates: initialCount, states: frontier.state.discovered,
                   edges: edgeCount, maximumLevel: maximumLevel, violatedInvariants: violated,
                   reachedProperties: reached, deadlockFound: deadlockFound,
                   fairnessEnabledness: completion == .exhausted ? fairnessEnabledness : nil,
@@ -401,10 +523,10 @@ public enum MachineValidator {
 
         guard let first = initialMachines.first else {
             if let initialFailure {
-                try control.send(.initialEvaluationFailure)
+                try frontier.send(.initialEvaluationFailure)
                 return summary(.evaluationFailure(initialFailure))
             }
-            try control.send(.noInitialStates)
+            try frontier.send(.noInitialStates)
             throw ExplorationError.noInitialStates
         }
         var context = CheckingContext(registers: try first.initialCheckingRegisters())
@@ -427,7 +549,7 @@ public enum MachineValidator {
             let started = DispatchTime.now().uptimeNanoseconds
             let hash = value.hashValue
             let hashed = DispatchTime.now().uptimeNanoseconds
-            let result = seen.lookup(value, hash: hash)
+            let result = frontier.lookup(value, hash: hash)
             let finished = DispatchTime.now().uptimeNanoseconds
             seenHashNanoseconds += hashed - started
             seenProbeNanoseconds += finished - hashed
@@ -469,27 +591,16 @@ public enum MachineValidator {
         func insertDiscovered(_ machine: Machine, snapshot: Machine.Snapshot, identity value: Identity,
                               lookup: SeenIdentities<Identity>.Lookup, level: Int, initial: Bool,
                               predecessor: Int?, action: Machine.Action?) throws -> Int {
-            guard control.state.discovered < maximumStates else {
-                guard initial else { throw SuccessorBudgetExhausted() }
-                try control.send(.initialOverBudget)
-                throw ExplorationError.stateLimitExceeded(maximumStates)
-            }
-            try control.send(initial ? .admitInitial : .discoverSuccessor)
+            try frontier.admit(machine, initial: initial)
             let insertStarted = DispatchTime.now().uptimeNanoseconds
-            let id = seen.insert(value, at: lookup)
+            let id = frontier.recordIdentity(value, at: lookup)
             seenInsertNanoseconds += DispatchTime.now().uptimeNanoseconds - insertStarted
-            pending.append((id, machine))
             for scope in fairness.indices { fairnessEnabledness[scope].append(false) }
             maximumLevel = max(maximumLevel, level)
             if initial { initialCount += 1 }
             try emitEvent(.state(id: id, snapshot: snapshot, initial: initial,
                             predecessor: predecessor, action: action), level: level, identity: value)
             return id
-        }
-
-        func stopAtSuccessorBudget() throws -> Never {
-            try control.send(.successorOverBudget)
-            throw ExplorationError.stateLimitExceeded(maximumStates)
         }
 
         for machine in initialMachines {
@@ -504,11 +615,11 @@ public enum MachineValidator {
                     let reached = try checkReachability(machine, atLevel: 1, predecessor: nil, action: nil, identity: value)
                     let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil, identity: value)
                     if failed && stopOnViolation {
-                        try control.send(.initialViolation)
+                        try frontier.send(.initialViolation)
                         return summary(.decisiveViolation)
                     }
                     if reached && stopOnReachability {
-                        try control.send(.initialReachability)
+                        try frontier.send(.initialReachability)
                         return summary(.decisiveReachability)
                     }
                 }
@@ -521,11 +632,11 @@ public enum MachineValidator {
             let reached = try checkReachability(machine, atLevel: 1, predecessor: nil, action: nil)
             let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil)
             if failed && stopOnViolation {
-                try control.send(.initialViolation)
+                try frontier.send(.initialViolation)
                 return summary(.decisiveViolation)
             }
             if reached && stopOnReachability {
-                try control.send(.initialReachability)
+                try frontier.send(.initialReachability)
                 return summary(.decisiveReachability)
             }
             guard try constraintHolds(machine) else { continue }
@@ -537,24 +648,18 @@ public enum MachineValidator {
                     level: 1, initial: true, predecessor: nil, action: nil)
             }
         }
-        guard control.state.discovered > 0 else {
-            try control.send(.noInitialStates)
+        guard frontier.state.discovered > 0 else {
+            try frontier.send(.noInitialStates)
             throw ExplorationError.noInitialStates
         }
-        try control.send(.finishAdmission)
+        try frontier.send(.finishAdmission)
 
-        while control.state.head < control.state.discovered {
-            try context.advanceLevel()
-            let (successorLevel, overflow) = context.level.addingReportingOverflow(1)
-            guard !overflow else { throw ExplorationError.levelOverflow }
-            try control.send(.startLayer)
-            while control.state.head < control.state.layerEnd {
+        while frontier.state.head < frontier.state.discovered {
+            try frontier.startLayer(checking: &context, needsSuccessorLevel: true)
+            let successorLevel = context.level + 1
+            while frontier.state.head < frontier.state.layerEnd {
                 try Task.checkCancellation()
-                let index = control.state.head - released
-                let source = pending[index].id
-                let machine = pending[index].machine!
-                pending[index].machine = nil
-                try control.send(.takeSource)
+                let (source, machine) = try frontier.takeSource()
                 let successorStartedAt = DispatchTime.now().uptimeNanoseconds
                 var processingNanoseconds: UInt64 = 0
                 var decision: MachineValidationSummary<Machine.Property>.Completion?
@@ -630,7 +735,7 @@ public enum MachineValidator {
                     stateEvaluationFailed = true
                     if firstEvaluationFailure == nil {
                         firstEvaluationFailure = reason
-                        try control.send(.recordEvaluationFailure)
+                        try frontier.send(.recordEvaluationFailure)
                     }
                     try emitEvent(.evaluationFailure(source: source, action: action, reason: reason))
                     if stopsOnEvaluationFailure {
@@ -689,7 +794,7 @@ public enum MachineValidator {
                                     break outcomeLoop
                                 }
                             } catch is SuccessorBudgetExhausted {
-                                try stopAtSuccessorBudget()
+                                try frontier.stopAtSuccessorBudget()
                             }
                         case .failure(let reason):
                             if try !evaluationFailure(action, reason) { break outcomeLoop }
@@ -709,7 +814,7 @@ public enum MachineValidator {
                         for reason in failure.pendingFailures {
                             if try !evaluationFailure(failure.action, reason) { break }
                         }
-                        if decision == nil { try stopAtSuccessorBudget() }
+                        if decision == nil { try frontier.stopAtSuccessorBudget() }
                         hasSuccessor = true
                     }
                 }
@@ -717,9 +822,9 @@ public enum MachineValidator {
                 successorCalls += 1
                 if let decision {
                     switch decision {
-                    case .decisiveViolation: try control.send(.successorViolation)
-                    case .decisiveReachability: try control.send(.successorReachability)
-                    case .evaluationFailure: try control.send(.successorEvaluationFailure)
+                    case .decisiveViolation: try frontier.send(.successorViolation)
+                    case .decisiveReachability: try frontier.send(.successorReachability)
+                    case .evaluationFailure: try frontier.send(.successorEvaluationFailure)
                     case .exhausted: throw ExplorationError.configurationMismatch
                     }
                     return summary(decision)
@@ -728,23 +833,18 @@ public enum MachineValidator {
                     deadlockFound = true
                     try emitEvent(.deadlock(state: source))
                     if checking.checkDeadlock && stopOnViolation {
-                        try control.send(.successorViolation)
+                        try frontier.send(.successorViolation)
                         return summary(.decisiveViolation)
                     }
                 }
-                try control.send(.finishSource)
+                try frontier.send(.finishSource)
             }
-            // The frontier has no reason to retain machines already expanded.
-            let expanded = control.state.head - released
-            if expanded >= 65_536 && expanded * 2 >= pending.count {
-                pending.removeFirst(expanded)
-                released += expanded
-            }
+            frontier.releaseExpanded()
         }
         if !retainsGraph, firstEvaluationFailure == nil, let fairnessFailure { throw fairnessFailure }
         // The machine decides how an exhausted run ends: a recorded failure makes it a failure.
-        try control.send(control.state.failureRecorded ? .exhaustAfterFailure : .exhaust)
-        guard control.state.outcome == .evaluationFailure, let firstEvaluationFailure else { return summary(.exhausted) }
+        try frontier.send(frontier.state.failureRecorded ? .exhaustAfterFailure : .exhaust)
+        guard frontier.state.outcome == .evaluationFailure, let firstEvaluationFailure else { return summary(.exhausted) }
         return summary(.evaluationFailure(firstEvaluationFailure))
     }
 }

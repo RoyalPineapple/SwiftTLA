@@ -1,13 +1,9 @@
+import GermanProtocolTypes
 import SwiftCompilerPlugin
 import SwiftSyntaxMacros
+import SwiftTLA
 import SwiftTLAModelExpansion
 import UpstreamFormalModules
 
-struct ImportedModelMacro: ModelExpansion {
-    static let formalModules = UpstreamFormalModules.providers
-}
-
-@main
-struct UpstreamModelPlugin: CompilerPlugin {
-    let providingMacros: [Macro.Type] = [ImportedModelMacro.self]
-}
+@main @TLAModelPlugin(ClientCentric.self, KeyValueStoreUtil.self, Node.self, CacheState.self, Command.self)
+struct UpstreamModelPlugin {}

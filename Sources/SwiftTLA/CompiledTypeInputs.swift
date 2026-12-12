@@ -84,9 +84,14 @@ package struct CompiledEnums: Sendable {
         return writesCapture ? binders : nil
     }
 
-    package init(cases: [String: [(name: String, value: CompiledValue)]] = [:]) {
+    /// The enums whose cases carry payloads, by name. A value type names one as `.named(name)`.
+    package let variants: [String: CompiledVariantType]
+
+    package init(cases: [String: [(name: String, value: CompiledValue)]] = [:],
+                 variants: [String: CompiledVariantType] = [:]) {
         self.cases = cases.mapValues { $0.sorted { $0.value < $1.value } }
         domains = self.cases.mapValues { Set($0.map(\.value)) }
+        self.variants = variants
     }
 }
 

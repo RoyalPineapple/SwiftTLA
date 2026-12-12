@@ -882,11 +882,9 @@ enum ShortestTraceSearch {
                         try SwiftTLA._nativeFormalProjection([])
                     }
                     evaluatingInitializerOrdinal = 0
-                    let _value_level_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`stateCount`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_0_2_2_0_0_4_e0_5: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_0_2_2_0_0_4_e0_5, 0)
-                                })))
+                    let _value_level_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: configuration.`stateCount`).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.level == _value_level_0 else {
                         return
@@ -895,11 +893,9 @@ enum ShortestTraceSearch {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ShortestTraceSearch.Machine._nativeFormalValue0(_value_level_0))])
                     }
                     evaluatingInitializerOrdinal = 1
-                    let _value_parent_1: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`stateCount`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_1_2_2_0_0_4_e0_6: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_1_2_2_0_0_4_e0_6, 0)
-                                })))
+                    let _value_parent_1: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: configuration.`stateCount`).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.parent == _value_parent_1 else {
                         return
@@ -908,11 +904,9 @@ enum ShortestTraceSearch {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ShortestTraceSearch.Machine._nativeFormalValue0(_value_level_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ShortestTraceSearch.Machine._nativeFormalValue0(_value_parent_1))])
                     }
                     evaluatingInitializerOrdinal = 2
-                    let _value_parentEdge_2: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`stateCount`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_2_2_2_0_0_4_e0_7: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_2_2_2_0_0_4_e0_7, 0)
-                                })))
+                    let _value_parentEdge_2: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: configuration.`stateCount`).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.parentEdge == _value_parentEdge_2 else {
                         return
@@ -1389,24 +1383,20 @@ enum ShortestTraceSearch {
                 guard (_value_pc_13 == _ControlLocation.location7) else {
                     return nil
                 }
-                let ___atomic_16_24 = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                let ___atomic_16_24 = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                     let _sequenceValue = _value_level_0
                     let _sequenceIndex = configuration.`goal`
                     return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                        }()))).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                    return lhs < rhs
-                                }).map { (___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_7_0_4_1_0_0_2_0_0_4_e0_25: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                (___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_7_0_4_1_0_0_2_0_0_4_e0_25, 0)
-                            })))
-                let ___atomic_17_26 = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            }())).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        0
+                    })
+                let ___atomic_17_26 = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                     let _sequenceValue = _value_level_0
                     let _sequenceIndex = configuration.`goal`
                     return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
-                                        }()))).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                    return lhs < rhs
-                                }).map { (___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_7_0_4_1_1_0_2_0_0_4_e0_27: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                (___binder_4_1_3_0_3_0_2_1_0_0_5_2_2_0_4_1_7_0_4_1_1_0_2_0_0_4_e0_27, 0)
-                            })))
+                            }())).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                        0
+                    })
                 let ___atomic_18_28 = configuration.`goal`
                 let _next11: [SwiftTLA.TLAValue.IntegerLiteralType] = ___atomic_16_24
                 let _next12: [SwiftTLA.TLAValue.IntegerLiteralType] = ___atomic_17_26

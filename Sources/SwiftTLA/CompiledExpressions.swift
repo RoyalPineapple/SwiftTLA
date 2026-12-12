@@ -359,7 +359,7 @@ package indirect enum CompiledActionExpr: Sendable {
 }
 
 extension CompiledActionExpr {
-    var hasOnlyTotalFrameOperations: Bool {
+    func hasOnlyTotalFrameOperations(reading binder: BinderID? = nil) -> Bool {
         var pending = [self]
         while let node = pending.popLast() {
             switch node {
@@ -371,6 +371,7 @@ extension CompiledActionExpr {
             case .assign(_, let rhs) where rhs.children.isEmpty:
                 switch rhs.operation {
                 case .value, .stateVariable, .controlLocation: break
+                case .boundValue(let id) where id == binder: break
                 default: return false
                 }
             default: return false

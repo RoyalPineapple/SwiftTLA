@@ -35,43 +35,7 @@ package struct TLCTraceParser: Sendable {
         _ data: Data, initialMachines: [Machine], renderedActions: [RenderedAction],
         maximumStates: Int, checkingDeadlock: Bool
     ) throws -> (trace: GraphTrace, final: Machine, finalIsDeadlocked: Bool?) {
-        guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
-        guard let initial = initialMachines.first else { throw ExplorationError.noInitialStates }
-        var context = CheckingContext(registers: try initial.initialCheckingRegisters())
-        var pending: [Machine] = []
-        var layer: [Machine] = []
-        var discovered: Set<Machine.Snapshot> = []
-        var expanded: [Machine.Snapshot: [(action: Machine.Action, machine: Machine)]] = [:]
-        var successorsToDiscover: [Machine] = []
-        func discover(_ machine: Machine) throws {
-            guard machine.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
-            guard try machine.satisfiesStateConstraint(), !discovered.contains(machine.snapshot) else { return }
-            guard discovered.count < maximumStates else { throw ExplorationError.stateLimitExceeded(maximumStates) }
-            discovered.insert(machine.snapshot)
-            pending.append(machine)
-        }
-        for machine in initialMachines {
-            guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
-            try discover(machine)
-        }
-        func successors(of machine: Machine) throws -> [(action: Machine.Action, machine: Machine)] {
-            while expanded[machine.snapshot] == nil {
-                try Task.checkCancellation()
-                for successor in successorsToDiscover { try discover(successor) }
-                successorsToDiscover.removeAll(keepingCapacity: true)
-                if layer.isEmpty {
-                    guard !pending.isEmpty else { throw ExplorationError.traceTargetNotReachable }
-                    try context.advanceLevel()
-                    swap(&layer, &pending)
-                    layer.reverse()
-                }
-                let source = layer.removeLast()
-                let successors = try source.successors(checking: &context)
-                expanded[source.snapshot] = successors
-                successorsToDiscover = successors.map(\.machine)
-            }
-            return expanded[machine.snapshot]!
-        }
+        var exploration = try ExplorationPrefix(initialMachines: initialMachines, maximumStates: maximumStates)
         var machines: [Machine] = []
         var allowedActions: [Set<String>] = []
         let actionNames = Dictionary(uniqueKeysWithValues: renderedActions.map {
@@ -81,7 +45,7 @@ package struct TLCTraceParser: Sendable {
             let candidates: [(action: Machine.Action?, machine: Machine)]
             if let previous = machines.last {
                 guard try previous.satisfiesStateConstraint() else { throw TLCTraceError.invalidState(index - 1) }
-                candidates = try successors(of: previous).map { ($0.action, $0.machine) }
+                candidates = try exploration.successors(of: previous.snapshot).map { ($0.action, $0.machine) }
             } else {
                 candidates = initialMachines.map { (nil, $0) }
             }
@@ -113,7 +77,7 @@ package struct TLCTraceParser: Sendable {
                 throw TLCTraceError.invalidAction(index - 1)
             }
         }
-        let finalIsDeadlocked = checkingDeadlock ? try successors(of: final).isEmpty : nil
+        let finalIsDeadlocked = checkingDeadlock ? try exploration.successors(of: final.snapshot).isEmpty : nil
         return (trace, final, finalIsDeadlocked)
     }
 
@@ -343,24 +307,13 @@ package struct TLCTraceParser: Sendable {
         return Int(number.stringValue)
     }
 
-    /// Find a bijection: erased JSON values can match more than one typed member.
-    /// An augmenting path avoids greedy mismatches without enumerating permutations.
+    /// Find a bijection: erased JSON values can match more than one typed member. The search is the
+    /// `BipartiteMatching` machine, by augmenting paths. A run that throws counts as no bijection, so a
+    /// defect shows as a mismatch, never as a match.
     private func matchesUnordered<Raw, Value>(
         _ raw: [Raw], values: [Value], matching: (Raw, Value) -> Bool
     ) -> Bool {
         let candidates = raw.map { item in values.indices.filter { matching(item, values[$0]) } }
-        var owners: [Int: Int] = [:]
-        func assign(_ index: Int, visited: inout Set<Int>) -> Bool {
-            for candidate in candidates[index] where visited.insert(candidate).inserted {
-                if let previous = owners[candidate], !assign(previous, visited: &visited) { continue }
-                owners[candidate] = index
-                return true
-            }
-            return false
-        }
-        return raw.indices.allSatisfy { index in
-            var visited = Set<Int>()
-            return assign(index, visited: &visited)
-        }
+        return (try? bipartiteMatching(candidates: candidates, rightCount: values.count)) != nil
     }
 }

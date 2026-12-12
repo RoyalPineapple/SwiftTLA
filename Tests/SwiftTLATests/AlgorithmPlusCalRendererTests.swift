@@ -189,6 +189,35 @@ struct AlgorithmPlusCalRendererTests {
         #expect(defineRange.lowerBound < stateHelperRange.lowerBound)
     }
 
+    @Test("checked helper declarations used by an authored guard survive PlusCal retranslation")
+    func checkedGuardRetainsItsDefinition() throws {
+        let count = Var<Int>("count")
+        let spec = TLASpec("CheckedGuard") {
+            FormalDefinition("BelowLimit", taking: Int.self) { value in (value + 1) < 3 }
+            Algorithm("CheckedGuard") {
+                Do(TestControlLabel.stop) {
+                    Guard(FormalCall(as: Bool.self, "BelowLimit", count))
+                    Stop()
+                }
+            }.withFormalDeclarations([Variable(count, 0)])
+        }
+        let rendered = try spec.compile().productExport()
+        let module = try rendered.plusCalBundle().root.tla
+        let algorithm = try #require(module.range(of: "(*--algorithm CheckedGuard"))
+        let translation = try #require(module.range(of: "\\* BEGIN TRANSLATION"))
+        let headers = module.split(separator: "\n").filter { $0.hasPrefix("LOCAL __SwiftTLACheckedCall") }
+        let use = try #require(module[algorithm.upperBound..<translation.lowerBound].split(separator: "\n").first {
+            $0.contains("when ") && $0.contains("__SwiftTLACheckedCall")
+        }, "\(module)")
+        let declaration = try #require(headers.first { header in
+            let name = header.dropFirst("LOCAL ".count).prefix { $0 != "(" }
+            return use.contains("\(name)(")
+        }, "\(module)")
+        #expect(headers.filter { $0 == declaration }.count == 1)
+        #expect(module[..<algorithm.lowerBound].contains(declaration))
+        #expect(rendered.tlaBundle.root.tla.contains(declaration))
+    }
+
     @Test("renders formal definitions in their declaration section")
     func rendersDirectFormalDefinitionInDefine() throws {
         let count = Var<Int>("count")
@@ -210,6 +239,41 @@ struct AlgorithmPlusCalRendererTests {
         #expect(variableRange.lowerBound < defineRange.lowerBound)
         #expect(defineRange.lowerBound < definitionRange.lowerBound)
         #expect(definitionRange.lowerBound < actionRange.lowerBound)
+    }
+
+    @Test("PlusCal writes state readers after their in-section callees and moves an outside call chain")
+    func placesTransitiveStateReadingDefinitions() throws {
+        let count = Var<Int>("count")
+        let inside: Expr<Int> = FormalCall(as: Int.self, "Inside")
+        let leaf: Expr<Int> = FormalCall(as: Int.self, "Leaf")
+        let bridge: Expr<Int> = FormalCall(as: Int.self, "Bridge")
+        let moved: Expr<Int> = FormalCall(as: Int.self, "Moved")
+        let outside: Expr<Int> = FormalCall(as: Int.self, "Outside")
+        let spec = TLASpec("TransitiveDefinitions") {
+            FormalDefinition("Outside", parameters: [], body: bridge)
+            Algorithm("TransitiveDefinitions") {
+                FormalDefinition("Inside", parameters: [], body: leaf, plusCalPhase: .define)
+                FormalDefinition("Leaf", parameters: [], body: count + 1, plusCalPhase: .define)
+                FormalDefinition("Bridge", parameters: [], body: moved, plusCalPhase: .define)
+                FormalDefinition("Moved", parameters: [], body: count + 2, plusCalPhase: .define)
+                Do(TestControlLabel.done) { Stop() }
+            }.withFormalDeclarations([Variable(count, 0)])
+            Invariant("Witness") { inside == 1 && outside == 2 }
+        }
+
+        let source = try spec.compile().productExport().plusCalBundle().root.tla
+        let algorithm = try #require(source.range(of: "(*--algorithm TransitiveDefinitions"))
+        let define = try #require(source.range(of: "define {"))
+        let action = try #require(source.range(of: "done:", range: define.upperBound..<source.endIndex))
+        let prelude = source[..<algorithm.lowerBound]
+        let section = source[define.upperBound..<action.lowerBound]
+        for name in ["Moved", "Bridge", "Outside"] {
+            #expect(prelude.contains("\n\(name)("))
+            #expect(!section.contains("\(name)("))
+        }
+        let leafDefinition = try #require(section.range(of: "Leaf == (count + 1)"))
+        let insideDefinition = try #require(section.range(of: "Inside == Leaf"))
+        #expect(leafDefinition.lowerBound < insideDefinition.lowerBound)
     }
 
     @Test("renders typed properties outside the authored Algorithm", arguments: ["CountIsZero", "Len", "Spec", "Terminating"])

@@ -83,6 +83,16 @@ struct CollectionWrite {
         /// The step that evaluates the operands, and the step that assigns the collection.
         let evaluation: Int
         let assignment: Int
+        /// An element replacement that later statements of the step read through its binding, as PlusCal's
+        /// `a[i] := v` before an `if`: the steps that assign the binding to the target, one on each path.
+        /// The element is written at `evaluation`, in the target's own buffer, and the binding names that
+        /// buffer. A path that fails, is disabled or assigns no binding writes the old element back.
+        var publications: [Int] = []
+        /// The binding of an early replacement, when a statement other than a publication reads it.
+        var alias: BinderID?
+
+        /// Whether the element is written where the operands are evaluated, before the rest of the step.
+        var isEarly: Bool { !publications.isEmpty }
 
         /// The empty collection that stands in for the target while its buffer is written.
         var empty: String {
@@ -189,12 +199,25 @@ struct CollectionWrite {
             for id in read { readers[id, default: 0] += 1 }
         }
         var sites: [Site] = []
+        // The early replacements, by binding.
+        var early: [BinderID: Int] = [:]
         for (index, step) in steps.enumerated() {
             guard case .write(let slot, let rhs, _) = step else { continue }
             var value = rhs, evaluation = index
             if case .boundValue(let id) = rhs.operation, let definition = definitions[id] {
-                // Another reader of the binding needs the whole new collection as a value.
-                guard readers[id] == 1 else { continue }
+                if readers[id] != 1 {
+                    // Another reader of the binding needs the whole new collection as a value. An element
+                    // replacement can give it the target's own buffer, written before that reader runs.
+                    if let ordinal = early[id] {
+                        // Another variable that takes the binding takes it as a value.
+                        if sites[ordinal].target == slot { sites[ordinal].publications.append(index) }
+                    } else if let site = Self.earlyReplacement(of: slot, definition: definition, steps: steps) {
+                        early[id] = sites.count
+                        sites.append(site)
+                        sites[sites.count - 1].publications.append(index)
+                    }
+                    continue
+                }
                 (evaluation, value) = definition
             }
             if let change = value.dictionaryKeyChange {
@@ -237,8 +260,45 @@ struct CollectionWrite {
             default: continue
             }
         }
+        for (id, ordinal) in early {
+            if readers[id, default: 0] > sites[ordinal].publications.count { sites[ordinal].alias = id }
+        }
+        // An early replacement is the only write of its target in place.
+        var writesPerTarget: [VariableID: Int] = [:]
+        for site in sites { writesPerTarget[site.target, default: 0] += 1 }
+        let earlyTargets = Set(early.values.map { sites[$0].target })
+        sites.removeAll { site in
+            site.isEarly ? writesPerTarget[site.target, default: 0] > 1 : earlyTargets.contains(site.target)
+        }
         guard !sites.isEmpty else { return nil }
         self.sites = sites
         unusedBindings = Set(definitions.keys.filter { readers[$0] == nil })
+    }
+
+    /// The early replacement for a binding `definition` of `slot`'s array with one element replaced.
+    /// Nothing after the binding reads `slot` itself: PlusCal's later statements read the binding instead,
+    /// so they see the written buffer, and no read sees it before the write.
+    private static func earlyReplacement(of slot: VariableID, definition: (index: Int, value: CompiledExpression),
+                                         steps: [CompactStep]) -> Site? {
+        let value = definition.value
+        guard value.operation == .tupleReplacing, value.children.count == 3,
+              let base = value.children.first, base.operation == .stateVariable(slot),
+              case .array(let member) = base.resultType, value.resultType == base.resultType,
+              value.children[1].resultType == .int, value.children[2].resultType == member else { return nil }
+        for step in steps[(definition.index + 1)...] {
+            let root: CompiledExpression
+            switch step {
+            case .binding(_, let rhs, _), .write(_, let rhs, _), .predicate(let rhs, _), .condition(let rhs, _),
+                 .choice(_, let rhs): root = rhs
+            case .otherwise, .end: continue
+            }
+            var pending = [root]
+            while let node = pending.popLast() {
+                if node.operation == .stateVariable(slot) { return nil }
+                pending.append(contentsOf: node.children)
+            }
+        }
+        return Site(target: slot, mutation: .replaceElement, element: value.children[2], key: value.children[1],
+            evaluation: definition.index, assignment: definition.index)
     }
 }

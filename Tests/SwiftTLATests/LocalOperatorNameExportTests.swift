@@ -22,17 +22,20 @@ struct LocalOperatorNameExportTests {
             .renderModule().renderedModuleSource
     }
 
-    private func increment(_ name: String, by amount: Int) -> LocalOperator {
-        LocalOperator(name, parameters: ["number"], body: .add(.variable("number"), .int(amount)))
+    private func lowerBound(_ name: String, minimum: Int) -> LocalOperator {
+        LocalOperator(name, parameters: ["number"], body: .ifThenElse(
+            .lessThan(.variable("number"), .int(minimum)), .int(minimum), .variable("number")))
     }
 
     @Test("a local operator is exported as a definition with the author's local name")
     func exportsLocalOperatorName() throws {
         let source = try source(named: "LocalName", assigning: .letIn([
-            LocalOperator("AddCount", parameters: ["number"], body: .add(.variable("number"), .variable("count")))
-        ], call("AddCount", .int(41))))
-        #expect(source.contains("\nRECURSIVE AddCount(_)\nAddCount(number) == (number + count)\n"))
-        #expect(source.contains("\nadvance == count' = AddCount(41)\n"))
+            LocalOperator("ChooseCount", parameters: ["number"], body: .ifThenElse(
+                .lessThan(.variable("number"), .variable("count")), .variable("count"), .variable("number")))
+        ], call("ChooseCount", .int(41))))
+        #expect(source.contains("\nRECURSIVE ChooseCount(_)\n"
+            + "ChooseCount(number) == (IF (number < count) THEN count ELSE number)\n"))
+        #expect(source.contains("\nadvance == count' = ChooseCount(41)\n"))
         #expect(!source.contains("resolvedFunction"))
     }
 
@@ -53,8 +56,9 @@ struct LocalOperatorNameExportTests {
         let small = NamedStatePredicate(name: "Small",
             body: .forAll(.setLiteral([.int(1), .int(2)]), "item", .lessThan(.variable("item"), .int(9))))
         let source = try source(named: "Bound",
-            assigning: .letIn([increment("item", by: 1)], call("item", .int(41))), invariants: [small])
-        #expect(source.contains("\nRECURSIVE __Bound_resolvedFunction0(_)\n__Bound_resolvedFunction0(number) == (number + 1)\n"))
+            assigning: .letIn([lowerBound("item", minimum: 1)], call("item", .int(41))), invariants: [small])
+        #expect(source.contains("\nRECURSIVE __Bound_resolvedFunction0(_)\n"
+            + "__Bound_resolvedFunction0(number) == (IF (number < 1) THEN 1 ELSE number)\n"))
         #expect(source.contains("\nadvance == count' = __Bound_resolvedFunction0(41)\n"))
         #expect(source.contains("(\\A item \\in {1, 2} : (item < 9))"))
         #expect(!source.contains("item("))
@@ -62,23 +66,23 @@ struct LocalOperatorNameExportTests {
 
     @Test("two local operators with one name and one text are exported as one definition")
     func mergesEqualLocalOperators() throws {
-        let source = try source(named: "Twins", assigning: .add(
-            .letIn([increment("Step", by: 1)], call("Step", .int(1))),
-            .letIn([increment("Step", by: 1)], call("Step", .int(2)))))
-        #expect(source.contains("\nRECURSIVE Step(_)\nStep(number) == (number + 1)\n"))
-        #expect(source.contains("\nadvance == count' = (Step(1) + Step(2))\n"))
+        let source = try source(named: "Twins", assigning: .ifThenElse(.lessThan(
+            .letIn([lowerBound("Step", minimum: 1)], call("Step", .int(1))),
+            .letIn([lowerBound("Step", minimum: 1)], call("Step", .int(2)))), .int(1), .int(0)))
+        #expect(source.contains("\nRECURSIVE Step(_)\nStep(number) == (IF (number < 1) THEN 1 ELSE number)\n"))
+        #expect(source.contains("\nadvance == count' = (IF (Step(1) < Step(2)) THEN 1 ELSE 0)\n"))
         #expect(!source.contains("resolvedFunction"))
     }
 
     @Test("two local operators with one name and different text keep the name with a numeric suffix")
     func suffixesRepeatedLocalName() throws {
-        let source = try source(named: "Repeated", assigning: .add(
-            .letIn([increment("Step", by: 1)], call("Step", .int(1))),
-            .letIn([increment("Step", by: 2)], call("Step", .int(1)))))
+        let source = try source(named: "Repeated", assigning: .ifThenElse(.lessThan(
+            .letIn([lowerBound("Step", minimum: 1)], call("Step", .int(0))),
+            .letIn([lowerBound("Step", minimum: 2)], call("Step", .int(0)))), .int(1), .int(0)))
         #expect(source.contains("\nRECURSIVE Step(_), Step_1(_)\n"
-            + "Step(number) == (number + 1)\n"
-            + "Step_1(number) == (number + 2)\n"))
-        #expect(source.contains("\nadvance == count' = (Step(1) + Step_1(1))\n"))
+            + "Step(number) == (IF (number < 1) THEN 1 ELSE number)\n"
+            + "Step_1(number) == (IF (number < 2) THEN 2 ELSE number)\n"))
+        #expect(source.contains("\nadvance == count' = (IF (Step(0) < Step_1(0)) THEN 1 ELSE 0)\n"))
         #expect(!source.contains("resolvedFunction"))
     }
 
@@ -86,7 +90,7 @@ struct LocalOperatorNameExportTests {
     func keepsGeneratedNameBesideDeclaration() throws {
         // The action is declared as `advance`.
         let source = try source(named: "Declared",
-            assigning: .letIn([increment("advance", by: 1)], call("advance", .int(41))))
+            assigning: .letIn([lowerBound("advance", minimum: 1)], call("advance", .int(41))))
         #expect(source.contains("\nRECURSIVE __Declared_resolvedFunction0(_)\n"))
         #expect(source.contains("== count' = __Declared_resolvedFunction0(41)\n"))
         #expect(!source.contains("advance("))
@@ -147,15 +151,14 @@ struct LocalOperatorNameExportTests {
 
     @Test("locals in an action and in an initial value are called by the local's name")
     func actionAndInitialLocals() throws {
-        let step = StateExpr.letIn([LocalOperator("AddOne", parameters: ["n"], body: .add(.variable("n"), .int(1)))],
-            .operatorApplication(.reference("AddOne", arity: 1), [.value(.variable("count"))]))
+        let step = StateExpr.letIn([lowerBound("AtLeastThree", minimum: 3)], call("AtLeastThree", .variable("count")))
         let start = StateExpr.letIn([LocalOperator("Start", body: .int(2))], .variable("Start"))
         let module = try rootLines(TLASpec(name: "ActionLocal",
             variables: [.init(name: "count", initialization: .expression(start), origin: .source)],
             actions: [.init(name: "advance", body: .assign(.named("count"), step))], invariants: []))
         #expect(module.contains("Start == 2"))
-        #expect(module.contains("AddOne(n) == (n + 1)"))
-        #expect(module.contains("advance == count' = AddOne(count)"))
+        #expect(module.contains("AtLeastThree(number) == (IF (number < 3) THEN 3 ELSE number)"))
+        #expect(module.contains("advance == count' = AtLeastThree(count)"))
         #expect(module.contains("Init == count = Start"))
     }
 }

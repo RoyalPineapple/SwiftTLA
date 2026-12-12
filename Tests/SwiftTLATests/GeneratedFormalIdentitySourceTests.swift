@@ -2,7 +2,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
 import Testing
-@testable import SwiftTLAModelExpansion
+@testable import SwiftTLADeclarationExpansion
 @testable import SwiftTLANativeCompiler
 
 /// Generated identities compare and hash each field through its type's typed formal identity

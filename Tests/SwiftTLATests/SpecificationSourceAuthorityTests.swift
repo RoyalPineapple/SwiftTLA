@@ -346,7 +346,8 @@ struct SpecificationSourceAuthorityTests {
         ]
         for getter in getters {
             let declaration = try declaration("static var spec: TLASpec { \(getter) }")
-            let source = try #require(try TLASpecVerifier.findSpec(in: declaration.memberBlock.members))
+            let source = try #require(try TLASpecVerifier.findSpec(
+                in: declaration.memberBlock.members, defaultName: declaration.name.text))
             #expect(source.name == "Authority")
         }
     }
@@ -569,7 +570,8 @@ struct SpecificationSourceAuthorityTests {
     private func expectRejection(_ members: String) throws {
         let declaration = try declaration(members)
         #expect(throws: ModelMacroError.nonLiteralSpecification) {
-            _ = try TLASpecVerifier.findSpec(in: declaration.memberBlock.members)
+            _ = try TLASpecVerifier.findSpec(
+                in: declaration.memberBlock.members, defaultName: declaration.name.text)
         }
     }
 

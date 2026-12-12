@@ -1,5 +1,15 @@
 [
   {
+    "id": "standard-pointwise-enumerates-second-domain",
+    "construct": "Pointwise function domain",
+    "file": "Sources/SwiftTLAStandardLibraries/FunctionOperators.swift",
+    "find": "Swift.Dictionary(uniqueKeysWithValues: left.keys.map { key in",
+    "replace": "Swift.Dictionary(uniqueKeysWithValues: right.keys.map { key in",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests",
+    "why": "The function must produce exactly the first dictionary's keys even when the second contains extra keys."
+  },
+  {
     "id": "native-subtract-returns-zero",
     "construct": "Int subtraction",
     "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
@@ -392,6 +402,16 @@
     "why": "The abstract module is written from its typed program, which holds only what its behaviour uses. Without a behaviour the nested module is empty and the root's Refines == Instance!Spec names nothing; SANY rejects the module."
   },
   {
+    "id": "typed-formal-instance-accepts-one-unbound-parameter",
+    "construct": "A named instance of a typed formal library with required parameters",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser+SpecBuilder.swift",
+    "find": "        if module.requiresCompleteInstanceBindings, !missing.isEmpty {",
+    "replace": "        if module.requiresCompleteInstanceBindings, missing.count > 1 {",
+    "expect_layer": "tests",
+    "expect_test": "ClientCentricModuleTests",
+    "why": "The binding for Values is missing, but the Swift model can still evaluate CC!w because it does not read Values. The instance must diagnose the omitted parameter before emitting an incomplete formal substitution."
+  },
+  {
     "id": "export-suffixed-copy-counts-as-instance-call",
     "construct": "named instance: a typed copy written under a suffixed name",
     "file": "Sources/SwiftTLA/SpecCompilation.swift",
@@ -652,6 +672,476 @@
     "why": "TypeOK forgets a record's last field: DOMAIN note = {\"count\"} rejects every state TLC reaches, and no field predicate checks label. The predicate-text and AuthoredStorageModel tests read the missing field."
   },
   {
+    "id": "shared-type-qualified-by-model",
+    "construct": "@TLAShared types in generated Swift",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift",
+    "find": "if model.sharedTypeNames.contains(name) { return name }",
+    "replace": "if model.sharedTypeNames.contains(name) && name.isEmpty { return name }",
+    "expect_layer": "tests",
+    "expect_test": "SharedDeclarationTests",
+    "why": "Generated Swift names a shared enum as a member of the model (Model.`Node`), a type that does not exist."
+  },
+  {
+    "id": "shared-record-not-linked",
+    "construct": "@TLAShared records in a model's types",
+    "file": "Sources/SwiftTLACompilerSupport/SourceDeclarationTypes.swift",
+    "find": "if let record = declaration.as(StructDeclSyntax.self) { structs[record.name.text] = record }",
+    "replace": "if let record = declaration.as(StructDeclSyntax.self), record.name.text.isEmpty { structs[record.name.text] = record }",
+    "expect_layer": "tests",
+    "expect_test": "SharedDeclarationTests",
+    "why": "A shared record is not registered, so a model that names it exports a different formal value than the same record nested in it (or does not compile)."
+  },
+  {
+    "id": "shared-type-linked-by-incidental-name",
+    "construct": "@TLAShared linkage from type positions",
+    "file": "Sources/SwiftTLACompilerSupport/LinkedDeclarations.swift",
+    "find": "        let finder = TypeNameFinder(viewMode: .sourceAccurate)\n        finder.walk(syntax)\n        return finder.names",
+    "replace": "        syntax.tokens(viewMode: .sourceAccurate).compactMap {\n            if case .identifier = $0.tokenKind { return $0 }\n            return nil\n        }",
+    "expect_layer": "tests",
+    "expect_test": "SharedDeclarationTests",
+    "why": "A local value called SharedPhase pulls the shared enum into the model, so localValueNamedLikeLinkedType rejects the changed decoding or export when the linked and standard compilations are compared."
+  },
+  {
+    "id": "shared-type-linkage-picks-the-first-candidate",
+    "construct": "@TLAShared declarations with colliding Swift names",
+    "file": "Sources/SwiftTLACompilerSupport/LinkedDeclarations.swift",
+    "find": "                sharedSources[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] =\n                    SharedSource(type: entry, text: source)",
+    "replace": "                if sharedSources[entry.tlaSwiftName] == nil {\n                    sharedSources[entry.tlaSwiftName] = [ObjectIdentifier(entry): SharedSource(type: entry, text: source)]\n                }",
+    "expect_layer": "tests",
+    "expect_test": "SharedDeclarationTests",
+    "why": "Keeping only the first entry erases the other declaration's identity. rejectsDistinctSharedTypesEvenWithIdenticalSource then sees a successful compile where it requires a source diagnostic naming both linked candidates."
+  },
+  {
+    "id": "refinement-binding-enum-literal-untyped",
+    "construct": "Refinement Bind/Map of an enum literal",
+    "file": "Sources/SwiftTLA/CompiledTypeChecker.swift",
+    "find": "try checkOperand(expression, expected: binding.expectedType ?? .unknown)",
+    "replace": "try checkOperand(expression, expected: .unknown)",
+    "expect_layer": "tests",
+    "expect_test": "RefinementBindingLiteralTests",
+    "why": "A constant-encoded enum literal bound with to: is typed as a model value, so generated Swift passes _ModelValue.other where the abstract model expects the enum."
+  },
+  {
+    "id": "definition-order-places-dependency-on-instance-reader-early",
+    "construct": "compile-time algorithm run by the export: definition declaration order (DependencyOrder)",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "positions[$0] ?? (second ? nil : position + 1)",
+    "replace": "positions[$0] ?? nil",
+    "expect_layer": "tests",
+    "expect_test": "DefinitionDeclarationOrderTests",
+    "why": "A definition declared before the instances that depends on a definition that reads an instance is placed as if its dependency were declared. The module then declares it before the definition it uses, where the hand-written scan refused the model."
+  },
+  {
+    "id": "define-section-keeps-function-called-from-outside",
+    "construct": "compile-time algorithm run by the export: PlusCal define section (ShortestTraceSearch, PostOrderClosure)",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "let section = candidates.filter { !calledFromOutside[$0 - 1] }",
+    "replace": "let section = candidates",
+    "expect_layer": "tests",
+    "expect_test": "PlusCalDefineSectionTests",
+    "why": "A function that a definition outside the define section calls stays in the section. The translator writes define after every other definition, so the outside caller names a function declared after it and SANY rejects the PlusCal module."
+  },
+  {
+    "id": "import-closure-drops-direct-imports",
+    "construct": "compile-time algorithm run by the export: imported module closure (ShortestTraceSearch)",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "from: directImports.compactMap { numbers[$0] })",
+    "replace": "from: [])",
+    "expect_layer": "tests",
+    "expect_test": "ImportedModuleClosureTests",
+    "why": "The search starts from no module, so the export bundles no imported module and names none: the root's EXTENDS and INSTANCE lines name modules that are not in the bundle."
+  },
+  {
+    "id": "state-reading-closure-ignores-initializer-calls",
+    "construct": "compile-time algorithm run by the export: functions called against substituted initial state (ShortestTraceSearch)",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "from: ResolvedFunction.calledFunctions(in: roots).map { $0.ordinal + 1 })",
+    "replace": "from: [])",
+    "expect_layer": "tests",
+    "expect_test": "StateReadingDefinitionExportTests",
+    "why": "A function that an initializer calls is taken to read the state by name, so the initial-state predicate calls it against the candidate value of an earlier variable while its definition reads the variable itself."
+  },
+  {
+    "id": "call-cycles-forget-self-calls",
+    "construct": "compile-time algorithm run by the compiler: recursive functions (CallCycles)",
+    "file": "Sources/SwiftTLA/CallCycles.swift",
+    "find": "members[state.component[node] - 1].count > 1 || successors[node].contains(node)",
+    "replace": "members[state.component[node] - 1].count > 1",
+    "expect_layer": "tests",
+    "expect_test": "CallCycleTests",
+    "why": "A node that calls only itself is a component of one node, so the adapter reports it as not recursive: a self-recursive LET operator loses its RECURSIVE, and a self-recursive definition with an operator parameter is exported as written. CallCycleTests compares the recursive nodes with the deleted hand-written searches on every graph of up to four nodes, self-calls included."
+  },
+  {
+    "id": "sequence-mapping-offset-index",
+    "construct": "SequenceMapping over 1...n in generated Swift",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift",
+    "find": "let \\(binder(binding)): \\(nativeIntType) = _offset + 1",
+    "replace": "let \\(binder(binding)): \\(nativeIntType) = _offset + 2",
+    "expect_layer": "tests",
+    "expect_test": "SequenceMappingTests",
+    "why": "The direct array build of [i \\in 1..n |-> e] evaluates e at i + 1, so every element of an initial array is shifted by one index."
+  },
+  {
+    "id": "early-element-write-not-restored",
+    "construct": "an element write before the branches of a step",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Step.swift",
+    "find": "\\(target)[_restore.0 - 1] = _restore.1",
+    "replace": "\\(target)[_restore.0 - 1] = \\(target)[_restore.0 - 1]",
+    "expect_layer": "tests",
+    "expect_test": "ElementWriteBeforeBranchTests",
+    "why": "A step that writes an array element in place before its branches and then is disabled or fails keeps the new element instead of putting the old one back."
+  },
+  {
+    "id": "bipartite-matching-owned-candidate-not-seen-in-committed-machine",
+    "construct": "conformance algorithm run by the trace parser: bipartite matching",
+    "file": "Sources/SwiftTLA/Generated/BipartiteMatching.swift",
+    "find": "            _value_seen_2[_key2 - 1] = _element2\n            _value_via_4[_key3 - 1] = _element3",
+    "replace": "            _ = (_key2, _element2)\n            _value_via_4[_key3 - 1] = _element3",
+    "expect_layer": "tests",
+    "expect_test": "BipartiteMatchingModelTests",
+    "why": "The step `descend` of the committed machine the TLC trace parser runs no longer marks an owned candidate as seen before it enters the candidate's owner. A round can then enter the same left vertex again through the same right vertex, so the search loops until its step limit or finds a different matching from the hand-written augmenting-path search, and a failed round is no longer a Hall violation. The edit is in the step's one body, which the run, send and the checker all take: the witness tests (step limit, owners against the hand-written search) and the model check (failureIsAHallViolation, searchFollowsAlternatingPaths) both see it. generate-engine-machines.sh --check does too."
+  },
+  {
+    "id": "variant-case-exported-without-tag",
+    "construct": "enum with payloads: a case's tagged record",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser+RecursiveData.swift",
+    "find": "var fields: [StateRecordExpression.Field] = [.init(name: CompiledVariantCase.tagField, value: .value(.string(caseName)))]",
+    "replace": "var fields: [StateRecordExpression.Field] = []",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveDataContractTests",
+    "why": "A payload case is exported without its tag, so two cases with payloads of one shape are the same TLA+ value (the type checker rejects the untagged record, so the fixture does not build)."
+  },
+  {
+    "id": "variant-switch-reads-wrong-payload-position",
+    "construct": "switch with payload bindings: TLA+ CASE and LET",
+    "file": "Sources/SwiftTLA/CompiledVariantType.swift",
+    "find": "return (CompiledVariantCase.valuesField, index + 1)",
+    "replace": "return (CompiledVariantCase.valuesField, index)",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveDataContractTests",
+    "why": "The exported LET binds a payload value to the element before it (values[0] for the first), so TLC reads a different tree than the machine."
+  },
+  {
+    "id": "variant-switch-binds-payload-in-reverse",
+    "construct": "switch with payload bindings: generated Swift",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift",
+    "find": "for (binder, type) in zip(arm.binders, declared.payload) {",
+    "replace": "for (binder, type) in zip(arm.binders.reversed(), declared.payload) {",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveDataContractTests",
+    "why": "The generated switch binds the left subtree to the right and the right to the left, so the machine builds mirrored trees and disagrees with the Swift helpers."
+  },
+  {
+    "id": "variant-typeok-skips-payload",
+    "construct": "TypeOK of an enum with payloads",
+    "file": "Sources/SwiftTLA/TypeOKRendering.swift",
+    "find": "            conjuncts += zip(reads, item.payload).compactMap { read, type in",
+    "replace": "            conjuncts += zip(reads, item.payload).dropFirst(item.payload.count).compactMap { read, type in",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveDataContractTests",
+    "why": "The RECURSIVE TypeOK predicate checks a case's tag and shape but not its payload values, so a subtree of the wrong type passes."
+  },
+  {
+    "id": "variant-start-from-every-value",
+    "construct": "start chosen from every value of an enum with payloads",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser+RecursiveData.swift",
+    "find": "guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == \"all\",",
+    "replace": "guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == \"all_\",",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveDataContractTests",
+    "why": "A start chosen from every tree is no longer rejected with the rule that asks for an explicit finite domain."
+  },
+  {
+    "id": "engine-generator-omits-model-members",
+    "construct": "Engine generator inserts the formatted model member expansion",
+    "file": "Sources/SwiftTLAModelExpansion/MacroExpansionHost.swift",
+    "find": "guard !members.isEmpty else { return expanded.description }",
+    "replace": "guard members.isEmpty else { return expanded.description }",
+    "expect_layer": "tests",
+    "expect_test": "GeneratorHostNestingLimitTests/deepMachine",
+    "why": "The other macro roles still expand, but the generated machine body is missing. The checked-in machine provides a separate whole-file witness for a deep nonempty member expansion."
+  },
+  {
+    "id": "host-table-drops-conformance",
+    "construct": "macro tables: declarations, the plugin's list and the generator host's table",
+    "file": "Sources/SwiftTLAModelExpansion/MacroExpansionHost.swift",
+    "find": "\"_TLAState\": MacroSpec(type: AuthoredStateMacro.self, conformances: [\"_AuthoredModelState\"]),",
+    "replace": "\"_TLAState\": MacroSpec(type: AuthoredStateMacro.self),",
+    "expect_layer": "tests",
+    "expect_test": "MacroTableAgreementTests",
+    "why": "The generator's host no longer passes the conformance the compiler passes to the State macro, so swifttla-generate writes a State without `_AuthoredModelState` while the plugin writes it with."
+  },
+  {
+    "id": "typed-library-call-omits-import",
+    "construct": "Typed call routes to its linked authored library",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser.swift",
+    "find": "        specification.moduleInstances += try parser.linkedLibraryInstances()",
+    "replace": "        _ = try parser.linkedLibraryInstances()",
+    "expect_layer": "tests",
+    "expect_test": "LibraryDeclarationTests",
+    "why": "The call still carries its library-qualified name but no model instance binds it. The library suite uses the real plugin and named imported module, and a seeded compile-time rejection also catches this broken binding."
+  },
+  {
+    "id": "linked-library-keeps-one-metatype-per-short-name",
+    "construct": "Resolution of linked authored Swift library names",
+    "file": "Sources/SwiftTLACompilerSupport/LinkedDeclarations.swift",
+    "find": "                libraries[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] =\n                    SharedSource(type: entry, text: source)",
+    "replace": "                libraries[entry.tlaSwiftName] = [ObjectIdentifier(entry): SharedSource(type: entry, text: source)]",
+    "expect_layer": "tests",
+    "expect_test": "LibraryDeclarationTests/rejectsAmbiguousLibraryCalls",
+    "why": "Two different metatypes become one registry entry, so the model quietly binds its call to whichever library the plugin lists last. The named test requires a source diagnostic that lists both candidates in both link orders."
+  },
+  {
+    "id": "declaration-plugin-drops-library-macro",
+    "construct": "Declaration plugin inventory",
+    "file": "Sources/SwiftTLADeclarationPlugin/Plugin.swift",
+    "find": "        LibraryMacro.self,\n",
+    "replace": "",
+    "expect_layer": "tests",
+    "expect_test": "MacroTableAgreementTests",
+    "why": "The public declaration and generator still name TLALibrary, but the specified plugin executable no longer supplies it. The inventory test compares each executable independently; macro resolution can also reject this during the build."
+  },
+  {
+    "id": "standard-function-range-drops-values",
+    "construct": "Typed finite function image",
+    "file": "Sources/SwiftTLAStandardLibraries/FunctionOperators.swift",
+    "find": "Swift.Set(function.keys.map { key in function[key]! })",
+    "replace": "Swift.Set<Value>()",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests/restrictAndRange",
+    "why": "The generated range must retain every distinct value of the finite function."
+  },
+  {
+    "id": "standard-function-restrict-ignores-domain",
+    "construct": "Typed finite function restriction",
+    "file": "Sources/SwiftTLAStandardLibraries/FunctionOperators.swift",
+    "find": "Swift.Dictionary(uniqueKeysWithValues: domain.map { key in (key, function[key]!) })",
+    "replace": "Swift.Dictionary(uniqueKeysWithValues: function.keys.map { key in (key, function[key]!) })",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests/restrictAndRange",
+    "why": "Returning every original key loses the requested restriction."
+  },
+  {
+    "id": "standard-zero-based-length-always-empty",
+    "construct": "Typed zero-based sequence length",
+    "file": "Sources/SwiftTLAStandardLibraries/ZeroBasedSequenceOperators.swift",
+    "find": "        sequence.count",
+    "replace": "        0",
+    "expect_layer": "tests",
+    "expect_test": "ImportedModuleConfigurationTests/executesConfiguredSequenceDomains",
+    "why": "A configured start containing a nonempty sequence must store the actual sequence length."
+  },
+  {
+    "id": "standard-utility-sequence-image-empty",
+    "construct": "Typed sequence image",
+    "file": "Sources/SwiftTLAStandardLibraries/CollectionOperators.swift",
+    "find": "Swift.Set(sequence)",
+    "replace": "Swift.Set<Element>()",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests/collectionUtilities",
+    "why": "The sequence image must contain the distinct members of a nonempty sequence."
+  },
+  {
+    "id": "standard-utility-last-selects-first",
+    "construct": "Typed last element selection",
+    "file": "Sources/SwiftTLAStandardLibraries/CollectionOperators.swift",
+    "find": "sequence[sequence.count - 1]",
+    "replace": "sequence[0]",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests/collectionUtilities",
+    "why": "A nonempty sequence may have distinct first and last elements."
+  },
+  {
+    "id": "exploration-omits-edge-to-earlier-state",
+    "construct": "seen-target callback accounting in the Swift exploration driver",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "try emitEvent(.edge(source: source, action: action, target: target))\n                        return true",
+    "replace": "if target >= source { try emitEvent(.edge(source: source, action: action, target: target)) }\n                        return true",
+    "expect_layer": "tests",
+    "expect_test": "ExplorationDriverTests/retainsCallbackEdges",
+    "why": "The real back edge disappears from the event stream and retained graph while the summary still reports the same states, findings and edge count. The paired run whose input omits the back edge should still pass."
+  },
+  {
+    "id": "exploration-discards-repeated-forward-callback",
+    "construct": "callback multiplicity at the Swift exploration driver boundary",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "try emitEvent(.edge(source: source, action: action, target: target))\n                        return true",
+    "replace": "if target <= source { try emitEvent(.edge(source: source, action: action, target: target)) }\n                        return true",
+    "expect_layer": "tests",
+    "expect_test": "ExplorationDriverTests/retainsCallbackEdges",
+    "why": "The second root-to-middle callback is identical and the target is already numbered. Dropping it changes the event and graph multiplicity despite identical states and findings. The test injects callbacks at the driver boundary after any model-side deduplication."
+  },
+  {
+    "id": "replay-admits-observed-row-before-next-expansion",
+    "construct": "On-demand counterexample replay through the exploration driver",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "            expanded[sourceSnapshot] = successors",
+    "replace": "            for successor in successors { try discover(successor.machine, initial: false) }\n            expanded[sourceSnapshot] = successors",
+    "expect_layer": "tests",
+    "expect_test": "CounterexampleReplayTests/defersAdmissionUntilAnotherExpansion",
+    "why": "Admitting a complete row eagerly exhausts the state budget before replay can match a witnessed target in that row. The same trace must fail at the limit once a deadlock check asks to expand that target. The test isolates admission timing from the order of callbacks within a row."
+  },
+  {
+    "id": "standard-zero-based-order-skips-first-index",
+    "construct": "Typed recursive zero-based sequence comparison",
+    "file": "Sources/SwiftTLAStandardLibraries/ZeroBasedSequenceOperators.swift",
+    "find": "isLexLeq(left, right, index + 1)",
+    "replace": "isLexLeq(left, right, index + 2)",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests/recursiveZeroBasedOrder",
+    "why": "After an equal head, the first unequal elements may be at index 1. Skipping that index changes the comparison or reads beyond the prefix."
+  },
+  {
+    "id": "linked-formal-operator-missing-recursion-declaration",
+    "construct": "A recursive typed helper in an imported TLA+ module",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "definitionsBeforeInstances: formalRecursion + module.definitionsBeforeInstances.map { definitions[$0] },",
+    "replace": "definitionsBeforeInstances: formalRecursion.filter { _ in false } + module.definitionsBeforeInstances.map { definitions[$0] },",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests/recursiveZeroBasedOrder",
+    "why": "The imported definition still calls itself, and the generated Swift still compares sequences correctly, but SANY cannot bind that call without the recursive declaration."
+  },
+  {
+    "id": "resolved-call-skips-checked-overflow",
+    "construct": "The checked arithmetic operation in a resolved callback of a recursive fold",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "let failure = failed(.arithmetic(operation.operation), operands: operation.operands)",
+    "replace": "let failure = result",
+    "expect_layer": "tests",
+    "expect_test": "PublicActionExpectationTests/orderedFoldOutcome",
+    "why": "Without the callback's arithmetic failure sites, the emitted fold cannot expose the first mapping overflow to the actual public-action TLA probe."
+  },
+  {
+    "id": "checked-helper-definition-left-in-pluscal-translation",
+    "construct": "A checked helper called from an authored PlusCal guard",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "+ (renderer.shapeOperators?.definitions ?? []) + renderer.checkedCallDeclarations(),",
+    "replace": "+ (renderer.shapeOperators?.definitions ?? []),",
+    "expect_layer": "tests",
+    "expect_test": "AlgorithmPlusCalRendererTests/checkedGuardRetainsItsDefinition",
+    "why": "The original direct checked helper stays inside the disposable translation region while the authored guard requests its prelude definition, leaving two declarations of the same operator."
+  },
+  {
+    "id": "typed-empty-boolean-set-loses-its-element",
+    "construct": "An explicitly typed empty Swift set passed to a polymorphic helper",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser.swift",
+    "find": "return .typedEmptySet(.init(element))",
+    "replace": "return element == .bool ? .setLiteral([]) : .typedEmptySet(.init(element))",
+    "expect_layer": "tests",
+    "expect_test": "TypedEmptySetTests/preservesExplicitElementType",
+    "why": "The empty Boolean specialization has no members from which to infer Bool. Dropping its source element type leaves the helper parameter unresolved while its empty integer specialization still compiles."
+  },
+  {
+    "id": "standard-zero-based-rotation-negative-remainder",
+    "construct": "Typed zero-based rotation at a negative shift",
+    "file": "Sources/SwiftTLAStandardLibraries/ZeroBasedSequenceOperators.swift",
+    "find": "return remainder < 0 ? remainder + count : remainder",
+    "replace": "return remainder < 0 ? 0 - remainder : remainder",
+    "expect_layer": "tests",
+    "expect_test": "SequenceIndexConversionTests/typedRotationInSwift",
+    "why": "A negative Swift remainder must wrap from the end of the sequence, not reflect across zero."
+  },
+  {
+    "id": "concrete-record-swaps-type-arguments",
+    "construct": "Concrete generic Swift record fields",
+    "file": "Sources/SwiftTLACompilerSupport/SourceTypes.swift",
+    "find": "zip(parameters, spellings.map { TypeSyntax(stringLiteral: $0) })",
+    "replace": "zip(parameters, spellings.reversed().map { TypeSyntax(stringLiteral: $0) })",
+    "expect_layer": "tests",
+    "expect_test": "SwiftRecordTypeTests/resolvesConcreteGenericRecords",
+    "why": "Swapping the bindings silently gives fields types from a different generic argument while preserving the original nominal name."
+  },
+  {
+    "id": "unspecialized-record-missing-location",
+    "construct": "Missing type arguments on an authored Swift record",
+    "file": "Sources/SwiftTLACompilerSupport/SourceTypes.swift",
+    "find": "throw arguments == nil ? located(diagnostic, at: declaration.name) : diagnostic",
+    "replace": "throw diagnostic",
+    "expect_layer": "tests",
+    "expect_test": "SwiftRecordTypeTests/rejectsUnsupportedRecords",
+    "why": "A record name supplied as a bare spelling still has a source declaration to identify in the diagnostic."
+  },
+  {
+    "id": "fold-local-read-captures-outer-parameter",
+    "construct": "Lexical value parameter of a scoped recursive authored helper",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser+HelperFunctions.swift",
+    "find": "let localScope = recursiveScope.extending(binding: name, to: .variable(parameterName),",
+    "replace": "let localScope = recursiveScope.extending(binding: name, to: .variable(name),",
+    "expect_layer": "tests",
+    "expect_test": "StandardFoldLibraryTests/preservesLocalFoldShadowing",
+    "why": "A shadowed formal read must use the current recursive argument instead of capturing the outer value."
+  },
+  {
+    "id": "fold-recurses-before-mapping",
+    "construct": "Order of higher-order operands in a scoped set fold",
+    "file": "Sources/SwiftTLAStandardLibraries/FoldOperators.swift",
+    "find": "return combine(mapping(selected), iter(elements.subtracting(Set([selected]))))",
+    "replace": "let accumulated = iter(elements.subtracting(Set([selected])))\n            return combine(mapping(selected), accumulated)",
+    "expect_layer": "tests",
+    "expect_test": "StandardFoldLibraryTests/checkedFoldOrder",
+    "why": "Evaluating recursion before mapping changes the first overflow operand from the first chosen member to the last."
+  },
+  {
+    "id": "missing-implicit-model-helper",
+    "construct": "Model expression overloads with the enclosing declaration as the default specification name",
+    "file": "Sources/SwiftTLANativeCompiler/ModelSourceCompiler.swift",
+    "find": "let name = declaration.asProtocol(NamedDeclSyntax.self)?.name.text\n        guard let source = try? findSpec(in: members, defaultName: name) else { return [] }",
+    "replace": "guard let source = try? findSpec(in: members, defaultName: nil) else { return [] }",
+    "expect_layer": "tests",
+    "expect_test": "StandardFoldLibraryTests/preservesLocalFoldShadowing",
+    "why": "Without the enclosing name, helper discovery skips a valid unnamed spec and Swift sees only the concrete Int overload."
+  },
+  {
+    "id": "pluscal-define-omits-transitive-outside-reachability",
+    "construct": "PlusCal definition placement around a mutually recursive call graph",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "        let section = candidates.filter { !calledFromOutside[$0 - 1] }",
+    "replace": "        _ = calledFromOutside\n        let section = candidates",
+    "expect_layer": "tests",
+    "expect_test": "PlusCalDefineSectionTests/excludesCalleesOfMutualRecursion",
+    "why": "The SCC excludes the recursive pair, but its acyclic callees must also move before the algorithm. The nonrecursive caller of the pair must remain in define, together with the independent definitions in their original order."
+  },
+  {
+    "id": "resolved-call-graph-ignores-domain-guard",
+    "construct": "Resolved function recursion and PlusCal placement through domain guards",
+    "file": "Sources/SwiftTLA/CallCycles.swift",
+    "find": "        Self.calledFunctions(in: [body] + (domainGuard.map { [$0] } ?? []))",
+    "replace": "        Self.calledFunctions(in: [body])",
+    "expect_layer": "tests",
+    "expect_test": "CallCycleTests/includesCallsFromDomainGuards",
+    "why": "A function whose body is constant can call a second function in its domain guard. If the second calls back, both belong to the same recursive component."
+  },
+  {
+    "id": "linked-library-helper-loses-instance-dependency",
+    "construct": "authored library calls across module instances",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser+HelperFunctions.swift",
+    "find": "let dependencies = helper.callees + (helperLibraryDependencies ?? []).sorted()",
+    "replace": "let dependencies = helper.callees",
+    "expect_layer": "tests",
+    "expect_test": "LibraryDeclarationTests/nestedLibraryInstancePrecedesConsumers",
+    "why": "The call still names the correct linked operator, but the emitted private helper appears before its INSTANCE. The test checks the qualified call and both local and instance ordering in the imported module. It needs no TLC and does not check other library dependency shapes."
+  },
+  {
+    "id": "linked-export-discards-nested-instance-path",
+    "construct": "compiler-owned imports through nested module instances",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "        var path = [importName]",
+    "replace": "        guard qualifiers.isEmpty else { return nil }\n        var path = [importName]",
+    "expect_layer": "tests",
+    "expect_test": "LibraryDeclarationTests/nestedLibraryInstancePrecedesConsumers",
+    "why": "Discarding the resolved inner operator forces all transitive callers to flatten into the root and loses both imported modules. The test checks the declared closure, the root call and each step of the imported call chain."
+  },
+  {
+    "id": "checked-operator-callback-drops-state-capture",
+    "construct": "ordered checked results from operator parameters that read state",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "case .stateVariable(let id):\n                stateCaptures.insert(id)\n                return success(stateParameter(id))",
+    "replace": "case .stateVariable:\n                return nil",
+    "expect_layer": "tests",
+    "expect_test": "OperatorParameterExportTests/stateReadingCallbackRetainsOverflowOperands",
+    "why": "The callback reads other from the current state and may overflow while multiplying. Dropping support for that capture restores the bare call and omits the second assignment's failure. The test binds the capture, the guarded write and its failure operands to the same helper."
+  },
+  {
     "id": "tuple-set-member-forgets-source-validity",
     "construct": "Source validation of tuple set members",
     "file": "Sources/SwiftTLA/TypedValues.swift",
@@ -770,5 +1260,25 @@
     "expect_layer": "tests",
     "expect_test": "EWD840AnimationCorpusExecutionTests/graphRunnerRejectsSimulation",
     "why": "The graph runner ignores the published simulation request and reaches the one-state cap instead of rejecting the unsupported mode."
+  },
+  {
+    "id": "type-ok-omits-nested-variant-declaration",
+    "construct": "TypeOK predicates for variants nested in payloads",
+    "file": "Sources/SwiftTLA/TypeOKRendering.swift",
+    "find": "let signatures = names.map { \"\\(variantPredicateName($0))(_)\" }",
+    "replace": "let signatures = names.prefix(1).map { \"\\(variantPredicateName($0))(_)\" }",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveDataContractTests/nestedVariantTypeOKDeclaresPayloadFirst",
+    "why": "The outer predicate names the nested payload predicate before its definition without first declaring it. Single-variant models emit the same declaration."
+  },
+  {
+    "id": "ordered-call-forgets-scheduled-binding",
+    "construct": "Overflow in a scheduled library call with a choice",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "guard body.hasOnlyTotalFrameOperations(reading: binder) else { return nil }",
+    "replace": "guard body.hasOnlyTotalFrameOperations() else { return nil }",
+    "expect_layer": "tests",
+    "expect_test": "PublicActionExpectationTests/orderedFoldOutcome",
+    "why": "The terminal write copies the scheduled value. Rejecting that copy loses the ordered overflow report for the first mapping call."
   }
 ]

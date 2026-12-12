@@ -1,5 +1,6 @@
 import SwiftTLA
 import SwiftSyntax
+import SwiftSyntaxBuilder
 import SwiftParser
 import Foundation
 
@@ -41,15 +42,18 @@ package struct SourceTypeMetadata: Sendable {
     package let aliases: [String: TypeSyntax]
     package let structs: [String: StructDeclSyntax]
     package let enums: [SourceEnum]
+    /// The enums whose cases carry payloads, by name.
+    package let variants: [String: SourceVariantEnum]
     package let actionNamespace: String?
     /// The model's type parameters, such as `Key` in `enum Closure<Key: Hashable & Sendable>`.
     package let typeParameters: [String]
     package init(aliases: [String: TypeSyntax] = [:],
                  structs: [String: StructDeclSyntax] = [:], enums: [SourceEnum] = [], actionNamespace: String? = nil,
-                 typeParameters: [String] = []) {
+                 typeParameters: [String] = [], variants: [String: SourceVariantEnum] = [:]) {
         self.aliases = aliases
         self.structs = structs
         self.enums = enums
+        self.variants = variants
         self.actionNamespace = actionNamespace
         self.typeParameters = typeParameters
     }
@@ -65,7 +69,7 @@ private struct ResolvedSourceType {
 
 /// Resolves each source spelling and its dependencies once within an expansion stage.
 package final class SourceTypeResolver {
-    package let enums: CompiledEnums
+    package private(set) var enums: CompiledEnums
     private var namedDomains: [String: Set<CompiledValue>] { enums.domains }
     private let metadata: SourceTypeMetadata
     private let nominalNames: [String: [String]]
@@ -82,13 +86,40 @@ package final class SourceTypeResolver {
         }
         enums = CompiledEnums(cases: cases)
         self.metadata = metadata
-        let names = Set(metadata.enums.map(\.typeName)).union(metadata.structs.keys)
+        let names = Set(metadata.enums.map(\.typeName)).union(metadata.structs.keys).union(metadata.variants.keys)
         var nominalNames = Dictionary(grouping: names) { TokenSyntax.identifier($0).sourceIdentifierName }
         for (name, declaration) in metadata.structs {
             let qualified = Self.qualifiedName(of: declaration)
             if qualified != name { nominalNames[qualified, default: []].append(name) }
         }
         self.nominalNames = nominalNames
+        enums = CompiledEnums(cases: cases, variants: resolvedVariants())
+    }
+
+    /// Why each variant the model declares cannot be a model value, reported where the model uses it.
+    private var variantDiagnostics: [String: CompilationDiagnostic] = [:]
+
+    /// The payload types of each variant. A payload that names the variant itself, or another variant, is
+    /// `.named`: the table resolves it, so a recursive type is a finite tree of types.
+    private func resolvedVariants() -> [String: CompiledVariantType] {
+        var variants: [String: CompiledVariantType] = [:]
+        for (name, declaration) in metadata.variants {
+            if let problem = declaration.problem {
+                variantDiagnostics[name] = CompiledValueType.diagnostic("types.\(name)", "\(name): \(problem)")
+                continue
+            }
+            do {
+                variants[name] = CompiledVariantType(name: name, cases: try declaration.cases.map { item in
+                    CompiledVariantCase(name: item.name, labels: item.labels,
+                        payload: try item.payload.map { try resolveType($0, resolving: []).type })
+                })
+            } catch let diagnostic as CompilationDiagnostic {
+                variantDiagnostics[name] = diagnostic
+            } catch {
+                variantDiagnostics[name] = CompiledValueType.diagnostic("types.\(name)", "\(error)")
+            }
+        }
+        return variants
     }
 
     package static func qualifiedName(of declaration: some NamedDeclSyntax) -> String {
@@ -123,8 +154,14 @@ package final class SourceTypeResolver {
         try resolveType(type, resolving: []).authored
     }
 
-    /// The author's Swift spelling of each field of each record resolved so far, by the record's qualified name.
-    package private(set) var authoredRecordFields: [String: [String: AuthoredSwiftType]] = [:]
+    package struct AuthoredRecord {
+        package let declarationName: String
+        package let shortName: String
+        package let fields: [String: AuthoredSwiftType]
+    }
+
+    /// The owning declarations and Swift field spellings for the concrete records resolved so far.
+    package private(set) var authoredRecords: [CompiledValueType: AuthoredRecord] = [:]
 
     package func formalShape(for source: String) throws -> FormalValueShape {
         try resolveType(source).view
@@ -221,17 +258,17 @@ package final class SourceTypeResolver {
                 return try resolveType(alias, resolving: resolving.union([name]))
             }
             if nominalNames[name] != nil {
-                guard arguments == nil else {
-                    throw CompiledValueType.diagnostic("types.\(name)",
-                        "declared nominal type does not accept generic arguments")
-                }
-                return try named(type, resolving: resolving)
+                return try named(type, resolving: resolving, lookup: name, arguments: arguments)
             }
         } else if let member = type.as(MemberTypeSyntax.self),
                   ["Swift", "SwiftTLA"].contains(member.baseType.trimmedDescription) {
             name = member.name.sourceIdentifierName
             arguments = member.genericArgumentClause
         } else if let member = type.as(MemberTypeSyntax.self) {
+            let identity = member.baseType.trimmedDescription + "." + member.name.sourceIdentifierName
+            if nominalNames[identity] != nil {
+                return try named(type, resolving: resolving, lookup: identity, arguments: member.genericArgumentClause)
+            }
             guard member.genericArgumentClause == nil else {
                 throw CompiledValueType.diagnostic("types.\(member.name.sourceIdentifierName)",
                     "generic arguments require a supported type constructor")
@@ -319,7 +356,9 @@ package final class SourceTypeResolver {
         }
     }
 
-    private func named(_ type: TypeSyntax, resolving: Set<String>, lookup: String? = nil) throws -> ResolvedSourceType {
+    private func named(
+        _ type: TypeSyntax, resolving: Set<String>, lookup: String? = nil, arguments: GenericArgumentClauseSyntax? = nil
+    ) throws -> ResolvedSourceType {
         let source = type.trimmedDescription
         let identity = lookup ?? TokenSyntax.identifier(source).sourceIdentifierName
         let declarations = nominalNames[identity, default: []]
@@ -335,10 +374,8 @@ package final class SourceTypeResolver {
             guard !resolving.contains(identity) else {
                 throw CompiledValueType.diagnostic("types.\(name)", "recursive Swift record requires a finite nonrecursive field shape")
             }
-            guard declaration.genericParameterClause == nil else {
-                throw located(CompiledValueType.diagnostic("types.\(name)",
-                    "generic Swift records require resolved type arguments"), at: declaration.name)
-            }
+            let specialization = try recordSpecialization(
+                declaration, arguments: arguments, resolving: resolving, name: name)
             var fields: [CompiledFieldType] = []
             var views: [FormalValueShape.Field] = []
             var authoredFields: [String: AuthoredSwiftType] = [:]
@@ -366,7 +403,8 @@ package final class SourceTypeResolver {
                     }
                     let value: ResolvedSourceType
                     do {
-                        value = try resolveType(annotation, resolving: resolving.union([identity]))
+                        let concrete = specialization.substitutions?.rewrite(annotation).as(TypeSyntax.self) ?? annotation
+                        value = try resolveType(concrete, resolving: resolving.union([identity]))
                     } catch var diagnostic as CompilationDiagnostic {
                         diagnostic.sourceOffset = diagnostic.sourceOffset
                             ?? binding.pattern.positionAfterSkippingLeadingTrivia.utf8Offset
@@ -374,7 +412,8 @@ package final class SourceTypeResolver {
                     }
                     var pending = [value.type]
                     while let component = pending.popLast() {
-                        if case .named(let typeName) = component, enums.cases[typeName] == nil {
+                        if case .named(let typeName) = component, enums.cases[typeName] == nil,
+                           metadata.variants[typeName] == nil {
                             throw located(CompiledValueType.diagnostic("types.\(name).\(field)",
                                 "unresolved Swift field type \(typeName)"), at: binding.pattern)
                         }
@@ -389,10 +428,17 @@ package final class SourceTypeResolver {
                     views.append(.init(name: field, shape: value.view))
                 }
             }
-            let qualified = Self.qualifiedName(of: declaration)
-            authoredRecordFields[qualified] = authoredFields
-            return .init(type: .nominalRecord(qualified, fields), view: .record(views), authored: .nominal(qualified))
+            let declarationName = Self.qualifiedName(of: declaration)
+            let qualified = declarationName + specialization.suffix
+            let type = CompiledValueType.nominalRecord(qualified, fields)
+            authoredRecords[type] = .init(declarationName: declarationName,
+                shortName: declaration.name.sourceIdentifierName, fields: authoredFields)
+            return .init(type: type, view: .record(views), authored: .nominal(qualified))
         }
+        guard arguments == nil else {
+            throw CompiledValueType.diagnostic("types.\(name)", "declared nominal type does not accept generic arguments")
+        }
+        if let diagnostic = variantDiagnostics[name] { throw diagnostic }
         let view: FormalValueShape
         if let declaration = metadata.enums.first(where: { $0.typeName == name && $0.isFiniteDomain }) {
             var values = declaration.finiteValues
@@ -408,10 +454,86 @@ package final class SourceTypeResolver {
         return .init(type: .named(name), view: view, authored: .nominal(name))
     }
 
+    private func recordSpecialization(
+        _ declaration: StructDeclSyntax, arguments: GenericArgumentClauseSyntax?, resolving: Set<String>, name: String
+    ) throws -> (suffix: String, substitutions: ConcreteRecordArguments?) {
+        let parameters = declaration.genericParameterClause?.parameters.map { $0.name.sourceIdentifierName } ?? []
+        let supplied = arguments?.arguments.map(\.argument) ?? []
+        guard supplied.count == parameters.count else {
+            let diagnostic = CompiledValueType.diagnostic("types.\(name)",
+                "expected \(parameters.count) generic arguments, received \(supplied.count)")
+            // A bare record spelling may have no use-site syntax. Its declaration is still source-backed.
+            throw arguments == nil ? located(diagnostic, at: declaration.name) : diagnostic
+        }
+        guard !parameters.isEmpty else { return ("", nil) }
+        let spellings = try supplied.map { argument in
+            guard let syntax = argument.as(TypeSyntax.self) else {
+                throw located(CompiledValueType.diagnostic("types.\(name)", "generic arguments must be types"), at: argument)
+            }
+            let resolved = try resolveType(syntax, resolving: resolving)
+            guard let spelling = resolved.authored.concreteTypeSpelling else {
+                throw located(CompiledValueType.diagnostic("types.\(name)",
+                    "generic Swift records require concrete Swift type arguments"), at: argument)
+            }
+            // The argument was resolved in the caller's scope, including any nominal record it contains.
+            // A field that substitutes this spelling must reuse that resolved type.
+            types[spelling] = resolved
+            return spelling
+        }
+        let substitutions = Dictionary(uniqueKeysWithValues: zip(parameters, spellings.map { TypeSyntax(stringLiteral: $0) }))
+        return ("<" + spellings.joined(separator: ", ") + ">", ConcreteRecordArguments(substitutions))
+    }
+
     private func located(_ diagnostic: CompilationDiagnostic, at source: some SyntaxProtocol) -> CompilationDiagnostic {
         var diagnostic = diagnostic
         diagnostic.sourceOffset = source.positionAfterSkippingLeadingTrivia.utf8Offset
         return diagnostic
+    }
+}
+
+private final class ConcreteRecordArguments: SyntaxRewriter {
+    let substitutions: [String: TypeSyntax]
+
+    init(_ substitutions: [String: TypeSyntax]) {
+        self.substitutions = substitutions
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: IdentifierTypeSyntax) -> TypeSyntax {
+        if node.genericArgumentClause == nil, let type = substitutions[node.name.sourceIdentifierName] { return type }
+        return super.visit(node)
+    }
+}
+
+private extension AuthoredSwiftType {
+    /// Canonical authored Swift spelling, including the representation of strings and collections.
+    var concreteTypeSpelling: String? {
+        switch self {
+        case .int: return "Swift.Int"
+        case .bool: return "Swift.Bool"
+        case .swiftString: return "Swift.String"
+        case .formalString: return "SwiftTLA.FormalString"
+        case .nominal(let name): return name
+        case .parameter, .builder: return nil
+        case .optional(let element): return element.concreteTypeSpelling.map { $0 + "?" }
+        case .array(let element): return genericType("Swift.Array", [element])
+        case .swiftSet(let element): return genericType("Swift.Set", [element])
+        case .formalSet(let element): return genericType("SwiftTLA.FormalSet", [element])
+        case .swiftDictionary(let key, let value): return genericType("Swift.Dictionary", [key, value])
+        case .formalDictionary(let key, let value): return genericType("SwiftTLA.FormalDictionary", [key, value])
+        case .zeroBasedSequence(let element): return genericType("SwiftTLA.ZeroBasedSequence", [element])
+        case .oneOf(let first, let second): return genericType("SwiftTLA.OneOf", [first, second])
+        case .tuple(let elements):
+            let names = ["Pair", "Triple", "Quadruple", "Quintuple"]
+            guard (2...5).contains(elements.count) else { return nil }
+            return genericType("SwiftTLA." + names[elements.count - 2], elements)
+        }
+    }
+
+    private func genericType(_ name: String, _ arguments: [AuthoredSwiftType]) -> String? {
+        let spellings = arguments.compactMap(\.concreteTypeSpelling)
+        guard spellings.count == arguments.count else { return nil }
+        return name + "<" + spellings.joined(separator: ", ") + ">"
     }
 }
 

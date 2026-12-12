@@ -6,7 +6,7 @@ import Testing
 
 @Suite("Least Circular Substring corpus module contract", PublishedPortsScope())
 struct LeastCircularSubstringCorpusModuleContractTests {
-  @Test("emits the upstream dependency as a separate module with its scoped finite configuration")
+  @Test("keeps the upstream input domain and uses linked typed rotation in Correctness")
   func emitsModuleBundle() throws {
     let scenarios = LeastCircularSubstringChecks.scenarios
     let scenario = try #require(scenarios.first)
@@ -16,12 +16,17 @@ struct LeastCircularSubstringCorpusModuleContractTests {
       return
     }
 
-    #expect(bundle.imports.map(\.name) == ["ZSequences"])
+    #expect(Set(bundle.imports.map(\.name)) == ["ZSequences", "ZeroBasedSequenceOperators"])
     #expect(bundle.root.tla.contains("EXTENDS Integers, FiniteSets, Sequences, ZSequences"))
     #expect(bundle.root.tla.contains("ZSequencesNat == 0..MaxStringLength"))
     #expect(config.contains("CONSTANT Nat <- [ZSequences]ZSequencesNat"))
     #expect(config.contains("INVARIANT TypeInvariant"))
     #expect(config.contains("INVARIANT Correctness"))
+
+    let operators = try #require(bundle.imports.first { $0.name == "ZeroBasedSequenceOperators" })
+    #expect(operators.tla.contains("rotation(sequence, shift)"))
+    #expect(bundle.root.tla.contains("ZeroBasedSequenceOperators!rotation("))
+    #expect(!bundle.root.tla.contains("Rotation("))
   }
 
   @Test("preserves both upstream configurations and typed initial values")

@@ -1,6 +1,6 @@
 /// An operator of an imported module as the root module sees it: through EXTENDS, or through a named instance.
 struct ImportedDefinition: Sendable, Equatable {
-    /// The name a call in the root writes: the operator's name, or `Instance!Name` for a named instance.
+    /// The name a call in the root writes, including the path through any named instances.
     let name: String
     /// The definition line of the linked operator: the imported module's text with the instance's substitutions
     /// (or the import's configured replacements) applied, rendered from the untyped semantics.
@@ -59,21 +59,20 @@ extension CompiledTypeInputs {
         for id in linked {
             guard let name = bindings.operatorName(id) else { continue }
             let parts = name.split(separator: "!", omittingEmptySubsequences: false).map(String.init)
-            let instance: CompiledModuleInstanceLayout?
-            let module: String?
-            switch parts.count {
-            case 1:
-                instance = nil
-                module = moduleImports.module(declaring: name)
-            case 2:
-                instance = layout.moduleInstances.first { $0.formalName == parts[0] }
-                module = instance?.moduleName
-            default:
-                continue
+            let instance = parts.count > 1 ? layout.moduleInstances.first { $0.formalName == parts[0] } : nil
+            let modules: [String]?
+            if parts.count == 1 {
+                modules = moduleImports.module(declaring: name).map { [$0] }
+            } else if let instance, let operatorName = parts.last {
+                modules = parts.count == 2 ? [instance.moduleName] : moduleImports.nestedOperatorModules(
+                    declaring: operatorName, through: parts.dropFirst().dropLast(), startingAt: instance.moduleName)
+            } else {
+                modules = nil
             }
-            guard let module, !configured.contains(module),
-                  !communityModuleNamesWithOverrides.contains(module),
-                  !communityModuleNamesWithOverrides.contains(tlaDeclarationStem(module)),
+            guard let modules, let module = modules.last, modules.allSatisfy({
+                      !configured.contains($0) && !communityModuleNamesWithOverrides.contains($0)
+                          && !communityModuleNamesWithOverrides.contains(tlaDeclarationStem($0))
+                  }),
                   let text = try? recursive.contains(id) ? renderer.recursiveFunction(id).body : renderer.formalDefinition(id)
             else { continue }
             definitions[id] = .init(name: name, text: text, instance: instance?.id, module: module)

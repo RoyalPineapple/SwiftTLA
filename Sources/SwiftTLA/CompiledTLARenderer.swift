@@ -15,6 +15,42 @@ private enum ActionRenderingTask {
     case text(String)
 }
 
+private struct CheckedCallDefinition {
+    let name: String
+    let declaration: String
+    let sites: [CheckedCallSite]
+    let stateCaptures: [VariableID]
+}
+
+private final class CheckedCallDefinitions {
+    var definitions: [ResolvedFunctionID: CheckedCallDefinition] = [:]
+    var unavailable: Set<ResolvedFunctionID> = []
+}
+
+private struct CheckedCallOutcome {
+    let call: String
+    let local: String
+    let sites: [CheckedCallSite]
+
+    var successPrefix: String { "(LET \(local) == \(call) IN IF \(local).site = 0 THEN (" }
+    var successSuffix: String { ") ELSE FALSE)" }
+}
+
+private enum CheckedCallSite {
+    case choice
+    case arithmetic(NativeMachineEvaluationError.IntegerOperation)
+
+    func observation(_ outcome: String, site: Int) -> OrderedEvaluationSite {
+        let guard_ = "(\(outcome).site # \(site))"
+        switch self {
+        case .choice:
+            return .choice(guard_: guard_)
+        case .arithmetic(let operation):
+            return .arithmetic(operation: operation, guard_: guard_, operands: "\(outcome).operands")
+        }
+    }
+}
+
 private enum OrderedEvaluationSite {
     case choice(guard_: String)
     case noMatchingCase(guard_: String)
@@ -584,6 +620,12 @@ struct CompiledTLARenderer {
         try configuredInt64?.checkingView(fragment) ?? fragment
     }
     private let finiteCandidateCache = FiniteCandidateCache()
+    private let checkedCalls = CheckedCallDefinitions()
+
+    func checkedCallDeclarations() -> [String] {
+        checkedCalls.definitions.keys.sorted { $0.ordinal < $1.ordinal }
+            .compactMap { checkedCalls.definitions[$0]?.declaration }
+    }
 
     func literal(_ value: CompiledValue) throws -> String {
         RenderedSpecification.renamingModelValues(try value.rendered(using: layout), names: modelValueSymbols).description
@@ -652,6 +694,11 @@ struct CompiledTLARenderer {
     }
 
     /// The functions, each after every function in the list that it reaches through calls or the callbacks it passes.
+    ///
+    /// The listed functions take operator parameters, so none is recursive (`operatorParameterExport`), but the walk
+    /// goes through functions outside the list, and those may be: a higher-order definition can call a recursive
+    /// one. So the walk skips a call back into a function it has entered, where `PostOrderClosure` would stop at
+    /// the first cycle, and it stays hand-written.
     private func orderedByCalls(_ ids: [ResolvedFunctionID]) -> [ResolvedFunctionID] {
         let members = Set(ids)
         var ordered: [ResolvedFunctionID] = []
@@ -676,16 +723,8 @@ struct CompiledTLARenderer {
 
     /// The functions whose text a function's definition calls or holds: its callees, and the callbacks it passes.
     private func exportedCallees(_ id: ResolvedFunctionID) -> Set<ResolvedFunctionID> {
-        var callees: Set<ResolvedFunctionID> = []
-        var pending = [functions[id.ordinal].body] + (functions[id.ordinal].domainGuard.map { [$0] } ?? [])
-        while let expression = pending.popLast() {
-            if case .call(let callee) = expression.operation {
-                callees.insert(callee)
-                callees.formUnion(operatorParameters?.arguments[callee]?.values.map { $0 } ?? [])
-            }
-            pending += expression.children
-        }
-        return callees
+        let callees = functions[id.ordinal].callees
+        return callees.union(callees.flatMap { operatorParameters?.arguments[$0]?.values.map { $0 } ?? [] })
     }
 
     func resolvedFunctionDefinition(_ id: ResolvedFunctionID) throws -> String {
@@ -854,9 +893,14 @@ struct CompiledTLARenderer {
             case .expression(let action):
                 switch action {
                 case .assign(let variable, let value):
-                    let assignment = "\(try variableName(variable))' = \(try state(value))"
-                    let defined = try evaluationDefined(value)
-                    parts.append(defined.map { "(IF \($0) THEN \(assignment) ELSE FALSE)" } ?? assignment)
+                    let target = try variableName(variable)
+                    if let outcome = try checkedCallOutcome(value) {
+                        parts.append("\(outcome.successPrefix)\(target)' = \(outcome.local).value\(outcome.successSuffix)")
+                    } else {
+                        let assignment = "\(target)' = \(try state(value))"
+                        let defined = try evaluationDefined(value)
+                        parts.append(defined.map { "(IF \($0) THEN \(assignment) ELSE FALSE)" } ?? assignment)
+                    }
                 case .unchanged(let variable):
                     parts.append("UNCHANGED \(try variableName(variable))")
                 case .guard_(let condition):
@@ -884,6 +928,12 @@ struct CompiledTLARenderer {
                         .text(defined == nil ? "))" : ")) ELSE FALSE)")
                     ])
                 case .define(let binder, let value, let body):
+                    if let outcome = try checkedBinding(binder, value, body) {
+                        // Bind the value of the call that supplied the failure site and operands.
+                        parts.append("\(outcome.successPrefix)LET \(try binderName(binder)) == \(outcome.local).value IN ")
+                        schedule([.expression(body), .text(outcome.successSuffix)])
+                        continue
+                    }
                     let defined = try evaluationDefined(value)
                     if let defined { parts.append("(IF \(defined) THEN ") }
                     parts.append("(LET \(try binderName(binder)) == \(try state(value)) IN ")
@@ -971,6 +1021,30 @@ struct CompiledTLARenderer {
             let guarded = selection.defined.map { "(IF \($0) THEN \(branch) ELSE FALSE)" } ?? branch
             return conditionFailure.map { "(\($0) \\/ \(guarded))" } ?? guarded
         default: return nil
+        }
+    }
+
+    /// The terminal frame can copy this binding but cannot introduce another checked call.
+    private func checkedBinding(
+        _ binder: BinderID, _ value: CompiledExpression, _ body: CompiledActionExpr
+    ) throws -> CheckedCallOutcome? {
+        guard body.hasOnlyTotalFrameOperations(reading: binder) else { return nil }
+        return try checkedCallOutcome(value)
+    }
+
+    /// One checked assignment and a total frame have exactly one reaching expression outcome.
+    func choiceIsOrderedByCheckedCall(_ action: CompiledActionExpr) throws -> Bool {
+        switch action {
+        case .assign(_, let value):
+            return try checkedCallOutcome(value) != nil
+        case .define(let binder, let value, let body):
+            return try checkedBinding(binder, value, body) != nil
+        case .and(let lhs, let rhs):
+            if lhs.hasOnlyTotalFrameOperations() { return try choiceIsOrderedByCheckedCall(rhs) }
+            if rhs.hasOnlyTotalFrameOperations() { return try choiceIsOrderedByCheckedCall(lhs) }
+            return false
+        default:
+            return false
         }
     }
 
@@ -1631,13 +1705,217 @@ struct CompiledTLARenderer {
         }
     }
 
+    private func checkedCallOutcome(
+        _ expression: CompiledExpression, stateNames: [VariableID: String] = [:]
+    ) throws -> CheckedCallOutcome? {
+        let value = expression.computation
+        guard configuredInt64 == nil, case .call(let id) = value.operation,
+              value.children.allSatisfy({ repeatable($0.computation) }),
+              !checkedCalls.unavailable.contains(id) else { return nil }
+        if checkedCalls.definitions[id] == nil {
+            guard let definition = try checkedCallDefinition(id) else {
+                checkedCalls.unavailable.insert(id)
+                return nil
+            }
+            checkedCalls.definitions[id] = definition
+        }
+        let definition = checkedCalls.definitions[id]!
+        let arguments = try value.children.map { child in
+            "[site |-> 0, operands |-> <<>>, value |-> \(try state(child, stateNames: stateNames))]"
+        } + definition.stateCaptures.map { id in
+            try stateNames[id] ?? variableName(id)
+        }
+        return CheckedCallOutcome(call: callSyntax(definition.name, arguments), local: definition.name + "Result",
+            sites: definition.sites)
+    }
+
+    private func callSyntax(_ name: String, _ arguments: [String]) -> String {
+        arguments.isEmpty ? name : "\(name)(\(arguments.joined(separator: ", ")))"
+    }
+
+    /// Build a value-or-failure projection of the same resolved functions the native emitter calls.
+    /// A formal operator receives an expression for each argument. Passing a cell preserves those deferred
+    /// reads: IF and strict primitive operations force cells only at their original evaluation points.
+    private func checkedCallDefinition(_ entry: ResolvedFunctionID) throws -> CheckedCallDefinition? {
+        let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
+            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
+            .union(layout.properties.map(\.formalName)).union(layout.actions.map(\.renderedName))
+            .union(functionNames.values)
+        var prefix = "__SwiftTLACheckedCall"
+        while occupied.contains(where: { $0.hasPrefix(prefix) }) { prefix += "_" }
+        let name = prefix + String(entry.ordinal)
+        func function(_ id: ResolvedFunctionID) -> String { name + "Fn" + String(id.ordinal) }
+        var pending = [entry]
+        var reached: Set<ResolvedFunctionID> = []
+        var signatures: [String] = []
+        var bodies: [String] = []
+        var sites: [CheckedCallSite] = []
+        var stateCaptures: Set<VariableID> = []
+        var number = 0
+        func stateParameter(_ id: VariableID) -> String { name + "State" + String(id.ordinal) }
+        func local() -> String {
+            defer { number += 1 }
+            return name + "Cell" + String(number)
+        }
+        func success(_ value: String) -> String {
+            "[site |-> 0, operands |-> <<>>, value |-> \(value)]"
+        }
+        func failed(_ site: CheckedCallSite, operands: String = "<<>>") -> String {
+            sites.append(site)
+            return "[site |-> \(sites.count), operands |-> \(operands)]"
+        }
+        func bind(_ name: String, _ cell: String, then continuation: String) -> String {
+            "(LET \(name) == \(cell) IN IF \(name).site = 0 THEN \(continuation) ELSE \(name))"
+        }
+        func body(_ value: CompiledExpression, bindings: [BinderID: String]) throws -> String? {
+            switch value.operation {
+            case .value:
+                return success(try state(value))
+            case .stateVariable(let id):
+                stateCaptures.insert(id)
+                return success(stateParameter(id))
+            case .boundValue(let id):
+                return bindings[id]
+            case .convert:
+                return try body(value.children[0], bindings: bindings)
+            case .call(let id):
+                var arguments: [String] = []
+                for child in value.children {
+                    guard let argument = try body(child, bindings: bindings) else { return nil }
+                    arguments.append(argument)
+                }
+                pending.append(id)
+                return callSyntax(function(id), arguments)
+            case .letValue(let id):
+                guard let valueCell = try body(value.children[0], bindings: bindings) else { return nil }
+                let binder = local()
+                var nested = bindings
+                nested[id] = binder
+                guard let result = try body(value.children[1], bindings: nested) else { return nil }
+                return "(LET \(binder) == \(valueCell) IN \(result))"
+            case .ifThenElse, .and, .or:
+                guard let condition = try body(value.children[0], bindings: bindings),
+                      let next = try body(value.children[1], bindings: bindings) else { return nil }
+                let conditionName = local()
+                let result: String
+                switch value.operation {
+                case .ifThenElse:
+                    guard let alternative = try body(value.children[2], bindings: bindings) else { return nil }
+                    result = "(IF \(conditionName).value THEN \(next) ELSE \(alternative))"
+                case .and:
+                    result = "(IF \(conditionName).value THEN \(next) ELSE \(success("FALSE")))"
+                default:
+                    result = "(IF \(conditionName).value THEN \(success("TRUE")) ELSE \(next))"
+                }
+                return bind(conditionName, condition, then: result)
+            case .choose(let binder):
+                let domain = value.children[0]
+                guard let cell = try body(domain, bindings: bindings) else { return nil }
+                let domainName = local()
+                let candidates = local()
+                let other = local()
+                let member = try binderName(binder)
+                guard let least = try canonicalLeastPredicate(value.resultType, member, other),
+                      let predicate = try totalSelectionPredicate(value.children[1], member: binder,
+                        domain: domain, value: domainName + ".value") else { return nil }
+                let failure = failed(.choice)
+                let choice = success("(CHOOSE \(member) \\in \(candidates) : \\A \(other) \\in \(candidates) : \(least))")
+                let selected = "(LET \(candidates) == {\(member) \\in \(domainName).value : \(predicate)} "
+                    + "IN IF \(candidates) = {} THEN \(failure) ELSE \(choice))"
+                return bind(domainName, cell, then: selected)
+            case .add, .subtract, .multiply, .negate, .equal, .notEqual, .lessThan, .lessOrEqual,
+                 .greaterThan, .greaterOrEqual, .not, .cardinality, .setDifference, .setLiteral, .tupleLiteral:
+                var children: [String] = []
+                for child in value.children {
+                    guard let cell = try body(child, bindings: bindings) else { return nil }
+                    children.append(cell)
+                }
+                let names = children.map { _ in local() }
+                let operands = names.map { $0 + ".value" }
+                let syntax = try value.operation.tlaSyntax(operandCount: operands.count, binderName: binderName, recordName: local)
+                let expression = syntax.map { part in
+                    switch part {
+                    case .text(let text): return text
+                    case .operand(let index): return operands[index]
+                    }
+                }.joined()
+                var result = success(expression)
+                if [.add, .subtract, .multiply, .negate].contains(value.operation) {
+                    guard value.resultType == .int else { return nil }
+                    let operation = try arithmeticSite(value.operation, operands: operands)
+                    let failure = failed(.arithmetic(operation.operation), operands: operation.operands)
+                    result = "(IF \(operation.guard_) THEN \(result) ELSE \(failure))"
+                }
+                let order = value.operation.evaluatesRightOperandFirst ? Array(children.indices.reversed()) : Array(children.indices)
+                return order.reversed().reduce(result) { bind(names[$1], children[$1], then: $0) }
+            default:
+                return nil
+            }
+        }
+        while let id = pending.popLast() {
+            guard reached.insert(id).inserted else { continue }
+            let definition = functions[id.ordinal]
+            guard definition.domainGuard == nil else { return nil }
+            let parameters = definition.parameters.map { _ in local() }
+            let bindings = Dictionary(uniqueKeysWithValues: zip(definition.parameters.map(\.binder), parameters))
+            guard let expression = try body(definition.body, bindings: bindings) else { return nil }
+            signatures.append(callSyntax(function(id), parameters.map { _ in "_" }))
+            bodies.append("\(callSyntax(function(id), parameters)) == \(expression)")
+        }
+        guard !sites.isEmpty else { return nil }
+        let arguments = functions[entry.ordinal].parameters.map { _ in local() }
+        // The local functions share the state values supplied by the caller, including substituted names.
+        let captured = stateCaptures.sorted { $0.ordinal < $1.ordinal }
+        let parameters = arguments + captured.map(stateParameter)
+        let declaration = "LOCAL \(callSyntax(name, parameters)) == (LET RECURSIVE \(signatures.joined(separator: ", "))\n    "
+            + bodies.joined(separator: "\n    ") + "\n    IN \(callSyntax(function(entry), arguments)))"
+        return CheckedCallDefinition(name: name, declaration: declaration, sites: sites, stateCaptures: captured)
+    }
+
+    /// A selection predicate may read its candidate, quantifier binders and the already checked domain.
+    /// Only total syntax is allowed here, so set comprehension cannot reorder distinct failures.
+    private func totalSelectionPredicate(
+        _ root: CompiledExpression, member: BinderID, domain: CompiledExpression, value: String
+    ) throws -> String? {
+        var pending = [root]
+        var locals: Set<BinderID> = [member]
+        var reads: [(CompiledExpression, BinderID)] = []
+        while let node = pending.popLast() {
+            switch node.operation {
+            case .forAll(let id), .exists(let id): locals.insert(id)
+            case .boundValue(let id): reads.append((node, id))
+            case .value, .convert, .ifThenElse, .and, .or, .not, .equal, .notEqual, .lessThan, .lessOrEqual,
+                 .greaterThan, .greaterOrEqual, .in, .setLiteral, .setDifference, .cardinality:
+                break
+            default: return nil
+            }
+            pending += node.children
+        }
+        var renderer = self
+        renderer.expressionOutlines = .init()
+        renderer.outlineValues.removeAll()
+        renderer.outlineParameters.removeAll()
+        for (read, id) in reads where !locals.contains(id) {
+            guard case .boundValue(let input) = domain.computation.operation, input == id else { return nil }
+            renderer.outlineValues[read] = value
+        }
+        return try renderer.state(root)
+    }
+
     private func orderedFallibleSites(
         _ expression: CompiledExpression, stateNames: [VariableID: String] = [:]
     ) throws -> [OrderedEvaluationSite]? {
         var checkedFoldCount = 0
+        var hasCheckedCall = false
         // shortcut: effectful expressions still need path-sensitive outcome rules.
         func collect(_ value: CompiledExpression) throws -> [OrderedEvaluationSite]? {
             switch value.operation {
+            case .call:
+                guard let outcome = try checkedCallOutcome(value, stateNames: stateNames) else { return nil }
+                hasCheckedCall = true
+                return outcome.sites.enumerated().map {
+                    $0.element.observation(outcome.call, site: $0.offset + 1)
+                }
             case .convert:
                 guard value.children.count == 1 else { return nil }
                 return try collect(value.children[0])
@@ -1831,7 +2109,9 @@ struct CompiledTLARenderer {
             default: return value.children.contains(where: hasLazyBranch)
             }
         }
-        guard !sites.isEmpty, checkedFoldCount > 0 || hasSpecialFailure || hasNestedChoice || hasLazyBranch(expression) else { return nil }
+        guard !sites.isEmpty,
+              hasCheckedCall || checkedFoldCount > 0 || hasSpecialFailure || hasNestedChoice || hasLazyBranch(expression)
+        else { return nil }
         return sites
     }
 
@@ -1930,22 +2210,28 @@ struct CompiledTLARenderer {
     ) throws -> (
         guard_: String, operands: String, operation: NativeMachineEvaluationError.IntegerOperation
     ) {
-        let lhs = try state(expression.children[0], stateNames: stateNames)
+        try arithmeticSite(expression.operation, operands: expression.children.map { try state($0, stateNames: stateNames) })
+    }
+
+    private func arithmeticSite(
+        _ computation: CompiledOperation, operands: [String]
+    ) throws -> (guard_: String, operands: String, operation: NativeMachineEvaluationError.IntegerOperation) {
+        let lhs = operands[0]
         let swiftIntMinimum = TLAValue.int(.min).description
         let swiftIntMaximum = TLAValue.int(.max).description
-        if case .negate = expression.operation {
+        if case .negate = computation {
             let small = "(\(lhs) >= -1000000000 /\\ \(lhs) <= 1000000000)"
             return ("(IF \(small) THEN TRUE ELSE \(lhs) # \(swiftIntMinimum))", "<<\(lhs)>>", .negation)
         }
-        let rhs = try state(expression.children[1], stateNames: stateNames)
-        if expression.operation == .add, let configuredInt64 {
+        let rhs = operands[1]
+        if computation == .add, let configuredInt64 {
             return ("\(configuredInt64.canAdd)(\(lhs), \(rhs))", "<<\(lhs), \(rhs)>>", .addition)
         }
-        let smallLimit = expression.operation == .multiply ? 40000 : 1000000000
+        let smallLimit = computation == .multiply ? 40000 : 1000000000
         let small = "(\(lhs) >= -\(smallLimit) /\\ \(lhs) <= \(smallLimit) /\\ \(rhs) >= -\(smallLimit) /\\ \(rhs) <= \(smallLimit))"
         let exact: String
         let operation: NativeMachineEvaluationError.IntegerOperation
-        switch expression.operation {
+        switch computation {
         case .add:
             operation = .addition
             exact = "(IF \(rhs) > 0 THEN \(lhs) <= \(swiftIntMaximum) - (\(rhs)) ELSE IF \(rhs) < 0 THEN \(lhs) >= \(swiftIntMinimum) - (\(rhs)) ELSE TRUE)"
@@ -2035,6 +2321,29 @@ struct CompiledTLARenderer {
         let name = try operatorName(definition.id)
         let parameters = try definition.parameters.map(formalParameter).joined(separator: ", ")
         return "\(name)\(parameters.isEmpty ? "" : "(\(parameters))") == \(try state(definition.body))"
+    }
+
+    /// The forward declarations that make cycles in an imported module's own definitions valid TLA+.
+    func formalRecursionDeclarations(_ ids: ArraySlice<OperatorID>) throws -> [String] {
+        let signatures = try ids.compactMap { id -> String? in
+            guard let operation = operators[id] else { throw missing("operator", id.ordinal) }
+            guard operation.isRecursive else { return nil }
+            guard !operation.parameters.contains(where: {
+                if case .operator = $0 { return true }
+                return false
+            }) else {
+                throw CompiledValueType.diagnostic("rendering.recursion",
+                    "a recursive formal definition must take only value parameters")
+            }
+            return try recursiveSignature(operation)
+        }
+        return signatures.isEmpty ? [] : ["RECURSIVE \(signatures.joined(separator: ", "))"]
+    }
+
+    private func recursiveSignature(_ operation: CompiledOperatorDefinition) throws -> String {
+        let name = try operatorName(operation.id)
+        let slots = Array(repeating: "_", count: operation.parameters.count).joined(separator: ", ")
+        return slots.isEmpty ? name : "\(name)(\(slots))"
     }
 
     func recursiveFunction(_ id: OperatorID) throws -> (declaration: String, body: String) {
@@ -2386,6 +2695,27 @@ struct CompiledTLARenderer {
                     }
                     tasks.append(.checkedView(shape, sourceType: value.resultType, start: parts.count))
                     tasks.append(.expression(value))
+                case .variantSwitch(let arms):
+                    // CASE on the tag; the arms are disjoint and cover every case, so the CASE needs no OTHER.
+                    let subject = expression.children[0]
+                    func field(_ name: String) -> String { isTLARecordFieldName(name) ? ".\(name)" : "[\(TLAValue.string(name))]" }
+                    var rendered: [StateRenderingTask] = [.text("(CASE ")]
+                    for (index, (arm, body)) in zip(arms, expression.children.dropFirst()).enumerated() {
+                        if index > 0 { rendered.append(.text(" [] ")) }
+                        rendered += [.text("("), .expression(subject),
+                                     .text(")\(field(CompiledVariantCase.tagField)) = \(TLAValue.string(arm.caseName)) -> ")]
+                        let bound = arm.binders.enumerated().compactMap { offset, binder in binder.map { (offset, $0) } }
+                        guard !bound.isEmpty else { rendered.append(.expression(body)); continue }
+                        rendered.append(.text("(LET "))
+                        for (position, (offset, binder)) in bound.enumerated() {
+                            let payload = arm.payloadField(offset)
+                            rendered += [.text("\(position > 0 ? " " : "")\(try binderName(binder)) == ("), .expression(subject),
+                                         .text(")\(field(payload.field))\(payload.position.map { "[\($0)]" } ?? "")")]
+                        }
+                        rendered += [.text(" IN "), .expression(body), .text(")")]
+                    }
+                    rendered.append(.text(")"))
+                    schedule(rendered)
                 case .nextState, .stutteringStep:
                     try schedule(expression.operation, expression.children)
                 case .value, .stateVariable, .boundValue:
@@ -2518,11 +2848,7 @@ struct CompiledTLARenderer {
                     }
                     let recursiveDeclarations = try operations
                         .filter { $0.isRecursive && $0.domain == nil }
-                        .map { operation in
-                            let name = try operatorName(operation.id)
-                            let slots = Array(repeating: "_", count: operation.parameters.count).joined(separator: ", ")
-                            return operation.parameters.isEmpty ? name : "\(name)(\(slots))"
-                        }
+                        .map(recursiveSignature)
                         .joined(separator: ", ")
                     parts.append("(LET ")
                     if recursiveDeclarations.isEmpty == false {

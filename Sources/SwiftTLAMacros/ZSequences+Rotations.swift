@@ -1,11 +1,8 @@
 import SwiftTLA
+import SwiftTLAStandardLibraries
 
 extension ZSequences {
-    @_TLARecordValue
-    public struct Rotation<Element: TLAValueType>: Hashable, Sendable {
-        public let shift: Int
-        public let seq: ZeroBasedSequence<Element>
-    }
+    public typealias Rotation<Element: TLAValueType> = ZeroBasedSequenceOperators.Rotation<Element>
 
     public static func rotations<Element: TLAValueType>(
         of sequence: some TypedExpression<ZeroBasedSequence<Element>>

@@ -9,8 +9,10 @@
 # and committed into the runtime, which cannot use the macro plugin itself.
 #
 # The compiler runs some of these machines itself (DependencyOrder, ShortestTraceSearch,
-# PostOrderClosure and VisibleSymbols, in CompiledLowerer and FormalModule), so swifttla-generate is built from the committed machines and then regenerates
-# them. The committed machines are right for this tree only when they are a fixed point: a
+# PostOrderClosure, VisibleSymbols and StronglyConnectedComponents, in CompiledLowerer,
+# FormalModule, ProgramResolver, SpecCompilation (the export) and the macro's helper reader), so
+# swifttla-generate is built from the committed machines and then regenerates them. The committed
+# machines are right for this tree only when they are a fixed point: a
 # swifttla-generate built with the committed machines generates exactly the committed machines.
 # --check proves that, and that a second generation gives the same bytes. A hand-edited machine is
 # not a fixed point: its text comes from its model and the emitter, and an edit can change only what
@@ -29,8 +31,7 @@
 # again. The committed machines are always a valid starting point as long as the runtime API they call
 # still exists, so change that API in two steps: add the new API, regenerate, then remove the old one.
 #
-# swifttla-generate is built in release: the models' invariants nest deeper than swift-syntax's
-# parser allows in a debug build.
+# Build swifttla-generate in release for the fixed-point check.
 set -euo pipefail
 
 mode="${1:-write}"
