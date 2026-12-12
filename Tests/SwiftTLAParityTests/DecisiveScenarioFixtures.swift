@@ -48,6 +48,32 @@ enum TraceReplayInitialFailure {
 }
 
 @TLAModel
+enum TraceReplaySampledConstraints {
+    struct Configuration {
+        let includeBoundary: Bool
+    }
+
+    struct State {
+        var x: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+        case jump
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
+            Do(Action.advance, when: state.x < 4) { Assign(state.x, to: state.x + 1) }
+            Do(Action.jump, when: state.x == 0) { Assign(state.x, to: 2) }
+            StateConstraint(config.includeBoundary || state.x < 3)
+            ActionConstraint(on: state.x) { before, after in after == before + 1 }
+            Invariant("BelowThree") { state.x < 3 }
+        }
+    }
+}
+
+@TLAModel
 enum TraceReplayDeadlock {
     struct State {
         var x: Int = 0
