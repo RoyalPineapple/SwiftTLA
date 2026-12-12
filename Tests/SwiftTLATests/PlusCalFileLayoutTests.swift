@@ -86,4 +86,26 @@ struct PlusCalFileLayoutTests {
         #expect(sections.after == ["Other == x = 0"])
         #expect(sections.translation == ["VARIABLES x", "", "Inv == x \\in 0..N", "", "Init ==", "  /\\ x = 0", "  /\\ Inv"])
     }
+
+    @Test("The selected start and matching specification survive replacement of the translation")
+    func selectedInitialDeclarationsStayOutsideTranslation() throws {
+        let model = try compiledFixture(InvariantInitialStatesModel.self, in: "InvariantInitialStatesFixtures.swift")
+        let plusCal = try model.render().plusCalBundle()
+        let lines = plusCal.tla.split(separator: "\n")
+        let begin = try #require(lines.firstIndex(of: "\\* BEGIN TRANSLATION"))
+        let end = try #require(lines.firstIndex(of: "\\* END TRANSLATION"))
+        let translation = lines[(begin + 1)..<end]
+        let after = lines[(end + 1)...]
+        #expect(translation.contains("Init =="))
+        #expect(!translation.contains { $0.contains("AllowedInitial") })
+        #expect(translation.contains("Spec =="))
+        #expect(translation.contains("  /\\ Init"))
+        let invariant = try #require(after.firstIndex { $0.hasPrefix("AllowedInitial ==") })
+        let start = try #require(after.firstIndex(of: "__SwiftTLASelectedInit =="))
+        let spec = try #require(after.firstIndex(of: "__SwiftTLASelectedSpec =="))
+        #expect(invariant < start && start < spec)
+        #expect(after[start..<spec].contains { $0.contains("AllowedInitial") })
+        #expect(after[spec + 1] == "  /\\ __SwiftTLASelectedInit")
+        #expect(plusCal.cfg.hasPrefix("SPECIFICATION __SwiftTLASelectedSpec\n"))
+    }
 }
