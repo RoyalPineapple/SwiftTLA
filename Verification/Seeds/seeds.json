@@ -720,5 +720,15 @@
     "expect_layer": "tests",
     "expect_test": "TupleIdentityCostTests/rejectsMalformedViewStart",
     "why": "An unchecked refinement snapshot with gapped offsets enters the tuple identity instead of failing before its overflowing VIEW expression."
+  },
+  {
+    "id": "pluscal-assert-omits-tlc",
+    "construct": "Nested PlusCal assertion",
+    "file": "Sources/SwiftTLA/CompiledLowerer.swift",
+    "find": "case .assert(let expression):\n                // pcal.trans emits TLC!Assert. Reserve its names before assigning binders.\n                requiredStandardModules.insert(.tlc)",
+    "replace": "case .assert(let expression):",
+    "expect_layer": "tests",
+    "expect_test": "AlgorithmPlusCalRendererTests/rendersProcessAlgorithm",
+    "why": "The official translation of Echo calls Assert twice. Without TLC the translated module fails semantic analysis."
   }
 ]
