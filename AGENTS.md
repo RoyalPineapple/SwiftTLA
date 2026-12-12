@@ -26,6 +26,7 @@
 ## One Way
 
 - There is one way to do each job. One pipeline, one Swift generator (`NativeSwiftEmitter`), one TLA+ renderer (`CompiledTLARenderer`). A second route to the same output is removed, not kept beside the first.
+- SwiftTLA owns the meaning of the formal program. TLAPlusSyntax owns its written representation. Keep the resolved program and generated declarations structured until a source-file or textual API boundary. Serialize once. Follow the [formal syntax migration](Documentation/Design.md#formal-syntax-ownership) for TLA+, PlusCal and TLC configurations. Use the syntax library for new syntax work and retire handwritten paths as each replacement passes independent checks.
 - Every substantial algorithm in SwiftTLA is a SwiftTLA model in `Sources/SwiftTLAEngineModels`, checked by TLC, and the product runs the Swift generated from it. Compiler passes are not required to be models.
 - One question gets one model. Before you write a new engine model, check whether an existing one answers the question. If one does, call it or extend it. If you add a model, say why no existing one fits.
 - A generated machine holds one body for each step. The run loop, `send` and the checker all call that body. The checker does not have a copy of its own.
