@@ -38,7 +38,7 @@ enum ConstraintReport {
             let state = State.initially(in: scope, value: .oneOf(IntRange(0, through: 1)))
             Do(Action.stateExcluded, when: state.value == 0) { Assign(state.value, to: 2) }
             Do(Action.actionExcluded, when: state.value == 0) { Assign(state.value, to: 3) }
-            StateConstraint(state.value == 0)
+            Constraint(state.value == 0)
             ActionConstraint(on: state.value) { _, after in after != 3 }
         }
     }
