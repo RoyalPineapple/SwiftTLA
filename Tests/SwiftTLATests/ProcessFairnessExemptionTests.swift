@@ -36,6 +36,16 @@ struct ProcessFairnessExemptionTests {
         #expect(!lasso.cycleActions.isEmpty && lasso.cycleActions.allSatisfy { $0 == nil })
         #expect(empty.description.contains("Repeat forever"))
         #expect(empty.description.contains("unchanged (implicit stutter)"))
+
+        let compiler = try compiledFixture(WaitingLockModel.self, in: "ProcessFairnessExemptionFixtures.swift")
+        let withoutFairness = try compiler.render(validation: #require(scenarios.first { $0.name == "noFairness" }))
+        let plusCal = try withoutFairness.plusCalBundle(checking: [], checkDeadlock: false)
+        #expect(plusCal.cfg.hasPrefix("SPECIFICATION Spec\n"))
+        #expect(plusCal.tla.contains("grantBob:-"))
+        let spec = try #require(plusCal.tla.range(of: "\nSpec ==\n"))
+        let end = try #require(plusCal.tla.range(of: "\\* END TRANSLATION"))
+        try #require(spec.upperBound < end.lowerBound)
+        #expect(!plusCal.tla[spec.upperBound..<end.lowerBound].contains("WF_"))
     }
 
     @Test("a validation scenario can select a narrower fairness obligation without changing actions")

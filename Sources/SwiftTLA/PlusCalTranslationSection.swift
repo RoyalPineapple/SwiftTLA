@@ -5,6 +5,11 @@
 /// constants, assumptions and definitions before the algorithm, and the properties after it. The official
 /// translator replaces this text with its own translation, so the two can be checked against each other.
 enum PlusCalTranslationSection {
+    struct SpecificationSelection {
+        let original: String
+        let profile: String
+    }
+
     /// Splits the module between the translation and the declarations after it.
     ///
     /// A declaration after the translation that the translation itself uses (an initial-state predicate,
@@ -13,10 +18,26 @@ enum PlusCalTranslationSection {
     ///   - module: the rendered formal module of the program.
     ///   - before: the declarations that the PlusCal file states outside the translation and the translation never uses.
     ///   - after: the declarations that the PlusCal file states after the translation.
-    static func split(module: String, before: [String], after: [String]) -> (translation: [String], after: [String]) {
+    static func split(
+        module: String, before: [String], after: [String],
+        selecting specification: SpecificationSelection? = nil) throws -> (translation: [String], after: [String]) {
+        var body = declarations(in: moduleBody(module))
+        if let specification {
+            guard let baseline = body.firstIndex(where: { definedName($0) == specification.original }),
+                  let profile = body.firstIndex(where: { definedName($0) == specification.profile }), baseline != profile else {
+                throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
+                    path: "plusCal.fairnessProfile", expected: "distinct base and selected specification definitions",
+                    actual: "missing definition for \(specification.original) or \(specification.profile)",
+                    nextSafeAction: "Compile the PlusCal export from the model with the selected fairness profile.")
+            }
+            // The profile is already encoded in the PlusCal labels. The translator replaces the
+            // embedded translation and writes its selected behavior under this same name.
+            body[baseline] = "Spec" + String(body[profile].dropFirst(specification.profile.count))
+            body.remove(at: profile)
+        }
         var after = after
         while true {
-            let translation = lines(module: module, outside: before + after)
+            let translation = lines(body: body, outside: before + after)
             let used = identifiers(in: translation)
             let referenced = after.filter { declaration in definedName(declaration).map(used.contains) ?? false }
             guard !referenced.isEmpty else { return (translation, after) }
@@ -35,13 +56,12 @@ enum PlusCalTranslationSection {
     }
 
     /// - Parameters:
-    ///   - module: the rendered formal module of the program.
+    ///   - body: the rendered declarations of the formal module.
     ///   - outside: the declarations that the PlusCal file states before or after the translation.
-    private static func lines(module: String, outside: [String]) -> [String] {
-        let body = moduleBody(module)
+    private static func lines(body: [String], outside: [String]) -> [String] {
         let outsideText = Set(outside.flatMap(declarations))
         let outsideNames = Set(outside.flatMap(declarations).compactMap(definedName))
-        let kept = declarations(in: body).filter { declaration in
+        let kept = body.filter { declaration in
             !outsideText.contains(declaration) && !(definedName(declaration).map(outsideNames.contains) ?? false)
         }
         var lines: [String] = []
