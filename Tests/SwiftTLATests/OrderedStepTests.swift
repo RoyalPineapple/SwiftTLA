@@ -56,6 +56,40 @@ import SwiftSyntax
         return source
     }
 
+    @Test("each emitted read selects the preceding write even when both writes have the same value")
+    func equalWritesRetainTheirOwnReadDeclarations() throws {
+        var machine = try EqualWriteReadModel.Machine.makeMachine()
+        try machine.send(.copy)
+        #expect(machine.state.source == 7 && machine.state.earlier == 7 && machine.state.later == 7)
+
+        let compiled = try compiledFixture(EqualWriteReadModel.self, in: "OrderedStepFixtures.swift")
+        let members = try compiled.nativeMembers()
+        let declaration = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
+        let step = try #require(declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+            .first { $0.name.text == "_step0" })
+        let evaluate = try #require(step.body?.statements.compactMap { $0.item.as(FunctionDeclSyntax.self) }
+            .first { $0.name.text == "evaluate" })
+        let swiftCaptures = try #require(evaluate.body).statements.compactMap { item -> (name: String, value: String)? in
+            guard let binding = item.item.as(VariableDeclSyntax.self)?.bindings.first,
+                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                  name.hasPrefix("___atomic_"), let initializer = binding.initializer else { return nil }
+            return (name, initializer.value.trimmedDescription)
+        }
+        try #require(swiftCaptures.count == 4)
+        #expect(Set(swiftCaptures.map(\.name)).count == 4)
+        #expect(swiftCaptures.map(\.value) == ["7", swiftCaptures[0].name, "7", swiftCaptures[2].name])
+
+        let rendered = try compiled.render()
+        let action = try #require(rendered.actions.first { $0.sourceName == "copy" })
+        let module = try ConfiguredInt64.checkingModuleView(rendered.tlaBundle.root.tla)
+        let definition = try #require(module.split(separator: "\n").first { $0.hasPrefix("\(action.emittedBaseName) == ") })
+        let lets = #/\bLET ([A-Za-z_][A-Za-z_0-9]*) == ([A-Za-z_0-9]+) IN\b/#
+        let tlaCaptures = definition.matches(of: lets).map { (name: String($0.1), value: String($0.2)) }
+        try #require(tlaCaptures.count == 4)
+        #expect(Set(tlaCaptures.map(\.name)).count == 4)
+        #expect(tlaCaptures.map(\.value) == ["7", tlaCaptures[0].name, "7", tlaCaptures[2].name])
+    }
+
     @Test("The checked repeated-write module matches normalized generated TLA")
     func renderedRepeatedWriteProofInput() throws {
         let rendered = try compiledFixture(OrderedCopyModel.self, in: "OrderedStepFixtures.swift").render().tlaBundle.root.tla

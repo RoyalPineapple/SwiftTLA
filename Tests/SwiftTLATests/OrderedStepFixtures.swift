@@ -110,6 +110,28 @@ enum OrderedCopyModel {
 }
 
 @TLAModel
+enum EqualWriteReadModel {
+    struct State {
+        var source: Int = 0
+        var earlier: Int = 0
+        var later: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable { case copy }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.copy) {
+                Assign(state.source, to: 7)
+                Assign(state.earlier, to: state.source)
+                Assign(state.source, to: 7)
+                Assign(state.later, to: state.source)
+            }
+        }
+    }
+}
+
+@TLAModel
 enum NestedAdditionOverflowModel {
     struct State {
         var count: Int = 9_223_372_036_854_775_806
