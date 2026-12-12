@@ -672,6 +672,16 @@
     "why": "A shared record is not registered, so a model that names it exports a different formal value than the same record nested in it (or does not compile)."
   },
   {
+    "id": "shared-type-linked-by-incidental-name",
+    "construct": "@TLAShared linkage from type positions",
+    "file": "Sources/SwiftTLACompilerSupport/LinkedDeclarations.swift",
+    "find": "        let finder = TypeNameFinder(viewMode: .sourceAccurate)\n        finder.walk(syntax)\n        return finder.names",
+    "replace": "        syntax.tokens(viewMode: .sourceAccurate).compactMap {\n            if case .identifier = $0.tokenKind { return $0.sourceIdentifierName }\n            return nil\n        }",
+    "expect_layer": "tests",
+    "expect_test": "SharedDeclarationTests",
+    "why": "A local value called SharedPhase pulls the shared enum into the model, so localValueNamedLikeLinkedType rejects the changed decoding or export when the linked and standard compilations are compared."
+  },
+  {
     "id": "refinement-binding-enum-literal-untyped",
     "construct": "Refinement Bind/Map of an enum literal",
     "file": "Sources/SwiftTLA/CompiledTypeChecker.swift",
