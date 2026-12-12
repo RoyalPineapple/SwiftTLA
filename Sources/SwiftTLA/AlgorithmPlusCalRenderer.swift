@@ -70,6 +70,10 @@ internal struct AlgorithmPlusCalRenderer {
         // A definedness guard rendered only in the authored algorithm can request its own helper.
         var support = module.supportDeclarations
         let declared = Set(support)
+        // A checked action can use a fold cell even when the authored statement uses FoldRight.
+        if let foldRight = formalRenderer.foldRightDefinition(), !declared.contains(foldRight) {
+            support.insert(foldRight, at: module.constants.count)
+        }
         support += formalRenderer.checkedCallDeclarations().filter { !declared.contains($0) }
         let prelude = support.isEmpty ? [""] : [""] + support + [""]
         return TLAModuleSource(name: module.name, extends: module.extendsModules, body: prelude + lines)

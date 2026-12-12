@@ -2134,10 +2134,12 @@ struct CompiledTLARenderer {
                 return preceding + [.emptySequence(guard_: "Len(\(sequence)) > 0")]
             case .foldFunction(let parameters, let direction):
                 guard let operands = try foldOperands(value, parameters: parameters) else { return nil }
+                guard !operands.inputs.isEmpty || !operands.combinations.isEmpty else { return [] }
+                let ordinal = checkedFoldCount
+                checkedFoldCount += 1
                 guard !operands.combinations.isEmpty else { return operands.inputs }
                 let cell = try foldFailureCell(value, parameters: parameters, direction: direction, sites: operands.combinations,
-                    ordinal: checkedFoldCount, stateNames: stateNames).value
-                checkedFoldCount += 1
+                    ordinal: ordinal, stateNames: stateNames).value
                 return operands.inputs + operands.combinations.enumerated().map {
                     $0.element.observingFoldCell(cell, site: $0.offset + 1)
                 }
