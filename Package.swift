@@ -33,6 +33,7 @@ let package = Package(
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
             .product(name: "PlusCalSyntax", package: "TLAPlusSyntax"),
+            .product(name: "TLCParser", package: "TLAPlusSyntax"),
             .product(name: "TLCSyntax", package: "TLAPlusSyntax")
         ], swiftSettings: settings),
         .target(name: "SwiftTLAMacros", dependencies: [
