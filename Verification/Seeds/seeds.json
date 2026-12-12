@@ -832,6 +832,16 @@
     "why": "A start chosen from every tree is no longer rejected with the rule that asks for an explicit finite domain."
   },
   {
+    "id": "engine-generator-omits-model-members",
+    "construct": "Engine generator inserts the formatted model member expansion",
+    "file": "Sources/SwiftTLAModelExpansion/MacroExpansionHost.swift",
+    "find": "guard !members.isEmpty else { return expanded.description }",
+    "replace": "guard members.isEmpty else { return expanded.description }",
+    "expect_layer": "tests",
+    "expect_test": "GeneratorHostNestingLimitTests/deepMachine",
+    "why": "The other macro roles still expand, but the generated machine body is missing. The checked-in machine provides a separate whole-file witness for a deep nonempty member expansion."
+  },
+  {
     "id": "host-table-drops-conformance",
     "construct": "macro tables: declarations, the plugin's list and the generator host's table",
     "file": "Sources/SwiftTLAModelExpansion/MacroExpansionHost.swift",

@@ -20,7 +20,7 @@ struct GeneratorDriverAgreementTests {
     /// A unique-name scheme unlike swifttla-generate's, as the compiler's is.
     static let compilerNames = "$s15CompilerFixture"
 
-    /// Expands every macro in `file` as swifttla-generate does, with the host's unique-name scheme.
+    /// The stock SwiftSyntax host expands every role in `file` with the compiler-shaped unique-name scheme.
     static func expand(_ file: SourceFileSyntax, uniqueNamePrefix: String) -> String {
         let context = BasicMacroExpansionContext(expansionDiscriminator: uniqueNamePrefix,
             sourceFiles: [file: .init(moduleName: "Model", fullFilePath: absolutePath)])
@@ -35,7 +35,11 @@ struct GeneratorDriverAgreementTests {
     /// given the absolute path.
     static func expansions(_ source: String) throws -> (generator: String, compiler: String) {
         let file = Parser.parse(source: source)
-        return (expand(file, uniqueNamePrefix: "__macro_local_"), expand(file, uniqueNamePrefix: compilerNames))
+        let context = BasicMacroExpansionContext(expansionDiscriminator: "__macro_local_",
+            sourceFiles: [file: .init(moduleName: "Model", fullFilePath: absolutePath)])
+        let generated = try MacroExpansionHost.expandEngineModel(file, in: context)
+        #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
+        return (generated, expand(file, uniqueNamePrefix: compilerNames))
     }
 
     /// Where two lists of members' tokens first differ, with the next tokens of each.
@@ -69,6 +73,18 @@ struct GeneratorDriverAgreementTests {
         let inserted = expanded.memberBlock.members.suffix(members.count).map { Self.tokens($0.decl) }
         let written = members.map { Self.tokens($0) }
         #expect(inserted == written, "\(Self.firstDifference(inserted, written))")
+    }
+
+    @Test("The generator retains an authored name that resembles a generated-member marker")
+    func preservesAuthoredAlias() throws {
+        let source = try String(contentsOf: Self.fixture, encoding: .utf8)
+        let anchor = "enum SourceLayoutModel {"
+        try #require(source.components(separatedBy: anchor).count == 2)
+        let alias = "typealias `__swiftTLAGeneratorMember0` = Swift.Void"
+        let (generator, compiler) = try Self.expansions(source.replacingOccurrences(of: anchor, with: "\(anchor)\n    \(alias)"))
+        #expect(generator.components(separatedBy: alias).count == 2)
+        #expect(generator.contains("public struct Machine:"))
+        #expect(compiler == generator)
     }
 
     @Test("a public State's default helpers have the same names whichever host expands them")
