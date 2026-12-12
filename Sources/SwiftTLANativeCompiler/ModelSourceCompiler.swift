@@ -86,9 +86,11 @@ package enum TLASpecVerifier {
             throw ModelMacroError.missingSpecification(typeName: typeName)
         }
 
-        let shared = linked.sharedDeclarations(namedIn: declaration)
+        let typeParameters = try ModelTypeParameters.read(declaration)
+        let shared = try linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
+            actionNamespace: source.header?.actions)
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: memberList, actionNamespace: source.header?.actions,
-            typeParameters: ModelTypeParameters.read(declaration), linked: shared)
+            typeParameters: typeParameters, linked: shared)
         var input = SpecParser.ParseInput(name: source.name, closure: source.closure)
         input.modelTypeName = typeName
         input.sourceTypes = sourceMetadata
