@@ -51,6 +51,28 @@ struct AuthoredStorageTests {
         }
     }
 
+    @Test("Distinct reachable states, and distinct tuples of formal dictionaries, hash apart")
+    func seenStateKeysHashApart() throws {
+        // A seen-state set probes by hash; equal hashes for distinct keys make each probe compare in full.
+        var reached = [try Model.Machine.makeMachine()]
+        var index = 0
+        while index < reached.count {
+            let machine = reached[index]
+            index += 1
+            for (_, successor) in try machine.successors() where !reached.contains(where: { $0.state == successor.state }) {
+                reached.append(successor)
+            }
+        }
+        #expect(Set(reached.map(\.snapshot.hashValue)).count == reached.count)
+        // A VIEW of two ledgers is a Pair of formal dictionaries (nano-medium's seen-state key).
+        let keys = (0..<64).map { value in
+            Pair<FormalDictionary<Int, Int>, FormalDictionary<Int, Int>>(
+                first: [0: value % 8, 1: value / 8], second: [value: 1])
+        }
+        #expect(Set(keys).count == keys.count)
+        #expect(Set(keys.map(\.hashValue)).count == keys.count)
+    }
+
     @Test("A payload record is the action's own argument")
     func payloadIsTheAuthoredRecord() throws {
         let initial = try Model.Machine.makeMachine()

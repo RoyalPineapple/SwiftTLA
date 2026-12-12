@@ -1,3 +1,8 @@
+package struct PlusCalInitialSelectionNames: Sendable {
+    let initial: String
+    let specification: String
+}
+
 /// The text between `\* BEGIN TRANSLATION` and `\* END TRANSLATION` in an exported PlusCal file.
 ///
 /// It is our translation of the algorithm: the formal module that the compiler rendered for the same
@@ -5,6 +10,17 @@
 /// constants, assumptions and definitions before the algorithm, and the properties after it. The official
 /// translator replaces this text with its own translation, so the two can be checked against each other.
 enum PlusCalTranslationSection {
+    struct SpecificationSelection {
+        let original: String
+        let profile: String
+    }
+
+    struct InitialSelection {
+        let names: PlusCalInitialSelectionNames
+        let specification: String
+        let ordinaryPredicates: [String]
+    }
+
     /// Splits the module between the translation and the declarations after it.
     ///
     /// A declaration after the translation that the translation itself uses (an initial-state predicate,
@@ -13,15 +29,59 @@ enum PlusCalTranslationSection {
     ///   - module: the rendered formal module of the program.
     ///   - before: the declarations that the PlusCal file states outside the translation and the translation never uses.
     ///   - after: the declarations that the PlusCal file states after the translation.
-    static func split(module: String, before: [String], after: [String]) -> (translation: [String], after: [String]) {
+    static func split(
+        module: String, before: [String], after: [String],
+        selecting specification: SpecificationSelection? = nil,
+        initialSelection: InitialSelection? = nil) throws -> (translation: [String], after: [String]) {
+        var body = declarations(in: moduleBody(module))
+        if let specification {
+            guard let baseline = body.firstIndex(where: { definedName($0) == specification.original }),
+                  let profile = body.firstIndex(where: { definedName($0) == specification.profile }), baseline != profile else {
+                throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
+                    path: "plusCal.fairnessProfile", expected: "distinct base and selected specification definitions",
+                    actual: "missing definition for \(specification.original) or \(specification.profile)",
+                    nextSafeAction: "Compile the PlusCal export from the model with the selected fairness profile.")
+            }
+            // The profile is already encoded in the PlusCal labels. The translator replaces the
+            // embedded translation and writes its selected behavior under this same name.
+            body[baseline] = "Spec" + String(body[profile].dropFirst(specification.profile.count))
+            body.remove(at: profile)
+        }
         var after = after
+        if let selection = initialSelection {
+            let specificationName = specification == nil ? selection.specification : "Spec"
+            guard let initial = body.firstIndex(where: { definedName($0) == "Init" }),
+                  let spec = body.first(where: { definedName($0) == specificationName }) else {
+                throw invalidInitialSelection()
+            }
+            var selectedSpec = spec.split(separator: "\n").map(String.init)
+            guard selectedSpec.count > 1, selectedSpec[1] == "  /\\ Init" else { throw invalidInitialSelection() }
+            selectedSpec[0] = "\(selection.names.specification) =="
+            selectedSpec[1] = "  /\\ \(selection.names.initial)"
+            // These declarations must survive replacement of the compiler's translation. The
+            // selected predicate follows its authored invariant, which remains outside as well.
+            after.append(selection.names.initial + String(body[initial].dropFirst("Init".count)))
+            after.append(selectedSpec.joined(separator: "\n"))
+            let predicates = selection.ordinaryPredicates
+            switch predicates.count {
+            case 0: body[initial] = "Init == TRUE"
+            case 1: body[initial] = "Init == \(predicates[0])"
+            default: body[initial] = (["Init =="] + predicates.map { "  /\\ \($0)" }).joined(separator: "\n")
+            }
+        }
         while true {
-            let translation = lines(module: module, outside: before + after)
+            let translation = lines(body: body, outside: before + after)
             let used = identifiers(in: translation)
             let referenced = after.filter { declaration in definedName(declaration).map(used.contains) ?? false }
             guard !referenced.isEmpty else { return (translation, after) }
             after.removeAll(where: referenced.contains)
         }
+    }
+
+    private static func invalidInitialSelection() -> CompilationDiagnostic {
+        .init(code: .compilationIdentityMismatch, stage: .rendering, path: "plusCal.initialStates",
+            expected: "the compiled Init and its specification", actual: "missing selected initialization",
+            nextSafeAction: "Compile the PlusCal export from the model with the selected initial predicate.")
     }
 
     private static func identifiers(in lines: [String]) -> Set<String> {
@@ -35,13 +95,12 @@ enum PlusCalTranslationSection {
     }
 
     /// - Parameters:
-    ///   - module: the rendered formal module of the program.
+    ///   - body: the rendered declarations of the formal module.
     ///   - outside: the declarations that the PlusCal file states before or after the translation.
-    private static func lines(module: String, outside: [String]) -> [String] {
-        let body = moduleBody(module)
+    private static func lines(body: [String], outside: [String]) -> [String] {
         let outsideText = Set(outside.flatMap(declarations))
         let outsideNames = Set(outside.flatMap(declarations).compactMap(definedName))
-        let kept = declarations(in: body).filter { declaration in
+        let kept = body.filter { declaration in
             !outsideText.contains(declaration) && !(definedName(declaration).map(outsideNames.contains) ?? false)
         }
         var lines: [String] = []

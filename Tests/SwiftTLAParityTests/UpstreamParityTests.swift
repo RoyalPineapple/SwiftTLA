@@ -263,6 +263,20 @@ struct UpstreamParityTests {
 
         let plusCal = try rendered.plusCalBundle()
         #expect(plusCal.root.tla.contains("ncs:-"))
+        #expect(plusCal.cfg.hasPrefix("SPECIFICATION Spec\n"))
+        let bundledSpec = try #require(plusCal.root.tla.range(of: "\nSpec ==\n"))
+        let end = try #require(plusCal.root.tla.range(of: "\\* END TRANSLATION"))
+        try #require(bundledSpec.upperBound < end.lowerBound)
+        let bundledObligation = try #require(plusCal.root.tla[bundledSpec.upperBound..<end.lowerBound]
+            .split(separator: "\n").first { $0.contains("WF_") })
+        #expect(bundledObligation == obligation)
+
+        let graphBundle = try rendered.plusCalBundle(checking: [], checkDeadlock: false)
+        #expect(graphBundle.tla == plusCal.tla)
+        #expect(graphBundle.cfg.hasPrefix("SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\n"))
+        #expect(graphBundle.cfg.contains("CONSTANT Proc = {p1, p2, p3}\n"))
+        #expect(!graphBundle.cfg.contains("INVARIANT MutualExclusion"))
+        #expect(!graphBundle.cfg.contains("PROPERTY DeadlockFreedom"))
     }
 
     @Test("three-process Dijkstra generated checker completes its selected liveness")

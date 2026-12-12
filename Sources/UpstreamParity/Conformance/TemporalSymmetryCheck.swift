@@ -292,7 +292,7 @@ package struct TemporalSymmetryCheck: Sendable {
   }
 
   package func checkedSymmetryGraph(_ native: NativeModelRun) throws -> GraphRun {
-    guard native.graph.isComplete, native.checks.properties.isEmpty,
+    guard native.graph.isComplete, !native.graph.usesView, native.checks.properties.isEmpty,
           let deadlock = native.checks.deadlock else {
       throw EvidenceFormatError.invalidField(record: "symmetry", field: "native graph or deadlock check")
     }

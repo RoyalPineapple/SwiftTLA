@@ -54,23 +54,21 @@ func runPlusCalWitness(_ arguments: [String]) throws -> Bool {
     guard timeout.isFinite, timeout > 0 else { throw PlusCalWitnessError.usage }
 
     let rendered = try declaration.renderModel(root: root)
-    let exported = try rendered.plusCalBundle()
-    // No checks: the witness compares the reachable graphs, which every selected check reads.
-    let configuration = try rendered.tlaBundle(checking: [], checkDeadlock: false).cfg
-    let ours = exported.replacingConfiguration(configuration)
+    // Both translations name the selected behavior Spec. A direct TLA profile name
+    // would disappear when the official translator replaces the translation section.
+    let ours = try rendered.plusCalBundle(checking: [], checkDeadlock: false)
 
     try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
     let translation = output.appendingPathComponent("translator")
     try FileManager.default.createDirectory(at: translation, withIntermediateDirectories: false)
-    let source = translation.appendingPathComponent("\(exported.root.name).tla")
-    try Data(exported.root.tla.utf8).write(to: source, options: .atomic)
+    let source = translation.appendingPathComponent("\(ours.root.name).tla")
+    try Data(ours.root.tla.utf8).write(to: source, options: .atomic)
     let log = translation.appendingPathComponent("pcal.trans.log")
     guard try translate(source, java: tools.java, jar: tools.jar, log: log) else {
         throw PlusCalWitnessError.translatorRejected(log.path)
     }
     let translated = try String(contentsOf: source, encoding: .utf8)
-    let theirs = TLAModuleBundle.external(root: .init(name: exported.root.name, tla: translated, cfg: configuration),
-        imports: exported.imports)
+    let theirs = try GeneratedTLCOracle.translatorBundle(translated, replacingTranslationIn: ours)
 
     let work = output.appendingPathComponent("work")
     try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
@@ -85,11 +83,14 @@ func runPlusCalWitness(_ arguments: [String]) throws -> Bool {
     }
     let comparison = output.appendingPathComponent("comparison")
     try FileManager.default.createDirectory(at: comparison, withIntermediateDirectories: false)
-    // Both modules name the program's variables and actions as our translation does, so neither side
-    // takes an upstream port's source names.
+    // pcal.trans inlines a single loop without a pc into Next. Only rename that side,
+    // and only if our entire Next is the same single, parameterless action.
+    let inlined = rendered.actions.count == 1 && rendered.actions[0].arguments.isEmpty
+        && ours.root.tla.contains("\nNext == \(rendered.actions[0].emittedBaseName)\n")
+        && !translated.contains("\n\(rendered.actions[0].emittedBaseName) ==")
     let difference = try ValidationEvidenceComparison.compareTLCGraphs(caseID: declaration.id,
         generated: graphs[0], reference: graphs[1], actions: rendered.actions, in: comparison,
-        spoolExecutable: validationExecutableURL(), referenceKind: "upstream")
+        spoolExecutable: validationExecutableURL(), referenceKind: inlined ? "pluscal-next" : "upstream")
     let report: [String: Any] = [
         "schema": "swifttla.pluscal-translator-witness", "caseID": declaration.id,
         "result": difference == nil ? "exact" : "different", "difference": (difference as Any?) ?? NSNull()

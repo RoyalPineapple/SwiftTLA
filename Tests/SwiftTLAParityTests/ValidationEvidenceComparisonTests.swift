@@ -464,6 +464,28 @@ struct ValidationEvidenceComparisonTests {
             generated: generated, reference: reference, actions: actions, in: root) == nil)
     }
 
+    @Test("official PlusCal can inline a sole action into Next without changing its edges")
+    func inlinedPlusCalNext() throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let generated = root.appendingPathComponent("generated.bin")
+        let reference = root.appendingPathComponent("reference.bin")
+        try tlcGraph(edgeCount: 1).write(to: generated)
+        try tlcGraph(edgeCount: 1, actionName: "Next").write(to: reference)
+        func compare(_ declarations: [RenderedAction], kind: String = "pluscal-next") throws -> String? {
+            try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
+                generated: generated, reference: reference, actions: declarations, in: root, referenceKind: kind)
+        }
+        let single = [actions[0]]
+        #expect(try compare(single) == nil)
+        #expect(throws: ValidationEvidenceComparisonError.self) { try compare(actions) }
+        #expect(throws: ValidationEvidenceComparisonError.self) { try compare(single, kind: "upstream") }
+        try tlcGraph(edgeCount: 1, actionName: "Other").write(to: reference)
+        #expect(throws: ValidationEvidenceComparisonError.self) { try compare(single) }
+        try tlcGraph(edgeCount: 1, actionName: "Next", reverseEdge: true).write(to: reference)
+        #expect(try compare(single) == "complete labeled edge set")
+    }
+
     @Test("substituted TLC actions retain the selected outer label")
     func substitutedActionUsesOuterLabel() throws {
         let root = try fixture()

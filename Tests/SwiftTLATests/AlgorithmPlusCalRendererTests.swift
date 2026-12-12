@@ -44,6 +44,7 @@ struct AlgorithmPlusCalRendererTests {
         }
         let rendered = try specification.compile().productExport(registering: [Member.self])
         for bundle in [rendered.tlaBundle, try rendered.plusCalBundle()] {
+            #expect(!bundle.tla.split(separator: "\n").contains { $0.hasPrefix("EXTENDS ") && $0.contains("TLC") })
             #expect(bundle.tla.contains("CONSTANTS node\n"))
             #expect(bundle.cfg.contains("CONSTANT node = node\n"))
         }
@@ -94,6 +95,10 @@ struct AlgorithmPlusCalRendererTests {
         #expect(rendered.contains("repeat: while ((count < 2)) {"))
         #expect(rendered.contains("when (count >= 0);"))
         #expect(rendered.contains("assert (count < 3);"))
+        // The official translator turns the nested assertion into a call to TLC!Assert.
+        let header = try #require(rendered.split(separator: "\n").first { $0.hasPrefix("EXTENDS ") })
+        let modules = header.split { $0 == " " || $0 == "," }
+        #expect(modules.filter { $0 == "TLC" }.count == 1)
         #expect(rendered.contains("\\in {1, 2})"))
         #expect(rendered.contains("\\in 3..4)"))
         #expect(rendered.contains("[flags EXCEPT ![self] = TRUE]"))

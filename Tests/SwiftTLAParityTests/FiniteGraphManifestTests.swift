@@ -20,6 +20,10 @@ struct FiniteGraphManifestTests {
     let scenarios = try modelValidationScenarios()
     let ids = Set(scenarios.map(\.id))
     #expect(ids.count == scenarios.count)
+    // Keep an independent registration list in the parity log for comparison with the shard runs.
+    for (index, entry) in scenarios.enumerated() {
+      print("Registered scenario \(index) \(entry.id)")
+    }
     for (id, name) in [
       ("ewd840-0", "EWD840"),
       ("ewd840-ap", "APEWD840"),

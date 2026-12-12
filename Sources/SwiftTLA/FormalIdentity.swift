@@ -265,6 +265,23 @@ public func _combineFormalHash<Value: TLAValueType>(_ value: Value, into hasher:
     Value._formalHash(value, into: &hasher)
 }
 
+/// A checked VIEW value used as a seen-state key. Source validity has already been checked
+/// by the compiler and the machine's typed state boundary.
+@_documentation(visibility: internal)
+public struct _NativeViewKey<Value: TLAValueType>: Hashable, Sendable {
+    public let value: Value
+
+    @inlinable public init(_ value: Value) { self.value = value }
+
+    @inlinable public static func == (lhs: Self, rhs: Self) -> Bool {
+        Value._formallyEqual(lhs.value, rhs.value)
+    }
+
+    @inlinable public func hash(into hasher: inout Hasher) {
+        Value._formalHash(value, into: &hasher)
+    }
+}
+
 extension Int {
     @inlinable public static var _formalKind: _FormalKind { .integer }
     @inlinable public static func _formallyEqual(_ lhs: Int, _ rhs: Int) -> Bool { lhs == rhs }

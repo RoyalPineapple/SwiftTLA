@@ -969,6 +969,8 @@ struct CompiledLowerer {
             case .when(let expression, _):
                 result.append(.when(try lower(expression, at: "\(statementPath).condition", scope: scope)))
             case .assert(let expression):
+                // pcal.trans emits TLC!Assert. Reserve its names before assigning binders.
+                requiredStandardModules.insert(.tlc)
                 result.append(.assert(try lower(expression, at: "\(statementPath).condition", scope: scope)))
             case .set(let target, let value):
                 result.append(.set(

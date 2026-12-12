@@ -176,3 +176,17 @@ where KeyIdentity.IdentifiedValue: TLAValueType, ValueIdentity.IdentifiedValue: 
         }
     }
 }
+
+extension _NativeDictionary: _SourceValueEquality
+where KeyIdentity: FormalCollectionElement, ValueIdentity: FormalCollectionElement {
+    func sourceEquals(_ other: Self) -> Bool {
+        guard count == other.count else { return false }
+        for (key, value) in storage {
+            guard let index = other.storage.index(forKey: key) else { return false }
+            let entry = other.storage[index]
+            guard sourceValuesEqual(key.value, entry.key.value),
+                  sourceValuesEqual(value, entry.value) else { return false }
+        }
+        return true
+    }
+}

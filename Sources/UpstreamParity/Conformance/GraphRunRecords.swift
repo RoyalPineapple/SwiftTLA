@@ -7,6 +7,9 @@ import Foundation
 
 package enum GraphRunRecords {
   package static func write(_ run: GraphRun, to url: URL) throws {
+    guard !run.usesView else {
+      throw EvidenceFormatError.invalidField(record: url.lastPathComponent, field: "finite graph records require full snapshots")
+    }
     let temporary = url.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).jsonl")
     try Data().write(to: temporary, options: .withoutOverwriting)
     defer { try? FileManager.default.removeItem(at: temporary) }

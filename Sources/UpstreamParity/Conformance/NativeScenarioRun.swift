@@ -38,6 +38,9 @@ package struct NativeScenarioRun: Sendable {
     package let coverage: ScenarioCheckCoverage
 
     package init<Scenario: ModelValidationScenario>(_ scenario: Scenario, rendered supplied: RenderedSpecification? = nil, maximumStates: Int) throws {
+        if case .simulation = scenario.checkingMode {
+            throw NativeValidationRunnerError.unavailable("simulation requires sampled validation")
+        }
         let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         let checkCoverage = try ScenarioCheckCoverage(scenario)
         let names = scenario.formalPropertyNames
@@ -54,10 +57,20 @@ package struct NativeScenarioRun: Sendable {
         let initial = try scenario.initialMachines()
         let fairness = scenario.behavior == .specification
             ? try initial.first.map { try scenario.fairnessConditions(on: $0) } : nil
+        let search = scenario.usesView
+            ? scenario.search(initial, maximumStates: maximumStates)
+            : ReachabilityGraph.search(initial, maximumStates: maximumStates)
         switch try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,
-            checking: scenario.checking, behavior: scenario.behavior, fairness: fairness) {
-        case .exhausted(let graph): native = .exhausted(try NativeModelRun(graph, rendered: rendered))
+            checking: scenario.checking, behavior: scenario.behavior, fairness: fairness, search: search) {
+        case .exhausted(let graph):
+            native = .exhausted(try NativeModelRun(graph, rendered: rendered, viewStarts: scenario.usesView ? initial : nil))
         case .counterexample(let result):
+            if scenario.usesView {
+                guard let start = initial.first(where: { $0.snapshot == result.trace.first?.state }) else {
+                    throw ExplorationError.replayMismatch(step: 0)
+                }
+                _ = try start.replay(result)
+            }
             native = .counterexample(try NativeCounterexampleRun(result, initialMachines: initial,
                 rendered: rendered, maximumStates: maximumStates))
         }
@@ -85,8 +98,11 @@ package struct NativeScenarioRun: Sendable {
     }
 
     package func validateComparison(_ graph: GraphComparison, checks: [PropertyComparison]) throws {
-        guard case .exhausted = native else {
+        guard case .exhausted(let run) = native else {
             throw EvidenceFormatError.invalidField(record: name, field: "counterexample is not a complete graph")
+        }
+        guard !run.graph.usesView else {
+            throw EvidenceFormatError.invalidField(record: name, field: "comparison requires a complete graph of full snapshots")
         }
         let expectedPaths = Set(expectations.keys.map { ModelCheck.property($0).artifactPath })
             .union(deadlockExpectation == nil ? [] : [ModelCheck.deadlock.artifactPath])

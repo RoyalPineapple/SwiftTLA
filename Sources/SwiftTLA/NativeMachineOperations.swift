@@ -482,6 +482,12 @@ public enum _NativeMachineOperations: Sendable {
         return try enumerate()
     }
 
+    /// Checks the authored value before a caller-provided snapshot enters a tuple VIEW.
+    @_documentation(visibility: internal)
+    public static func _validateViewInitialValue<Value: TLAValueType>(_ value: Value, path: String) throws {
+        guard value.sourceIssue == nil else { throw TLAStateProjectionDiagnostic.invalidValue(path: path) }
+    }
+
     /// Converts a value between two Swift representations of one formal type.
     ///
     /// A value of the target's own Swift type is returned as it is. Any other
@@ -856,7 +862,9 @@ public enum _NativeMachineOperations: Sendable {
                 failures.append(failure)
                 continue
             }
-            if let update { try emit(update) }
+            if let update {
+                do { try emit(update) } catch { throw _preserveNativeEvaluationFailures(error, failures) }
+            }
         }
         return failures
     }
