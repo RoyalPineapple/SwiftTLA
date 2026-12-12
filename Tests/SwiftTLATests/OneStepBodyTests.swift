@@ -104,12 +104,13 @@ private struct MachineFunctions {
 /// A step with one outcome at most has one body in the generated machine, which the checker, `send` and the run
 /// call; no other function holds its update text.
 struct OneStepBodyTests {
-    @Test("Adding sequential actions grows the set of shared bodies without nesting another dispatch")
-    func sharedBodiesAsActionsGrow() throws {
+    @Test("Adding sequential actions preserves the shared execution path and nesting", arguments: [false, true])
+    func sharedBodiesAsActionsGrow(recordsOverflow: Bool) throws {
         var depths: [Int] = []
         for count in [1, 4, 16] {
             let names = (0..<count).map { "advance\($0)" }
-            let steps = names.map { "Do(Action.\($0)) { state.value += 1 }" }
+            let operation = recordsOverflow ? "+" : "-"
+            let steps = names.map { "Do(Action.\($0)) { Assign(state.value, to: state.value \(operation) 1) }" }
             let source = """
                 @TLAModel
                 enum Counter {
@@ -126,20 +127,44 @@ struct OneStepBodyTests {
             let members = try model.nativeMembers()
             let declaration = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
             let machine = MachineFunctions(declaration.memberBlock.members.map(\.decl))
-            let send = try #require(machine.functions["_commitSelected"],
-                "count=\(count), steps=\(machine.stepOrdinals), actions=\(model.program.layout.actions.map(\.renderedName)), send=\(machine.functions["send"]?.trimmedDescription ?? "absent")")
+            let send = try #require(machine.functions["send"])
             let run = try #require(machine.functions["runToCompletion"])
             #expect(machine.secondCopies().isEmpty)
             let actions = model.program.behavior.actions.filter { !model.program.layout.actions[$0.id.ordinal].isTermination }
             try #require(actions.count == count)
+            let report = model.executionReport
+            if recordsOverflow {
+                // Ordered additions record the failing assignment through the successor visitor.
+                let runStep = try #require(machine.functions["_runStep"])
+                let apply = try #require(machine.functions["_applySelected"])
+                let outcome = try #require(machine.functions["_sendOutcome"])
+                #expect(runStep.trimmedDescription.contains("try send(action)"))
+                #expect(send.trimmedDescription.contains("_applySelected(action)"))
+                #expect(apply.trimmedDescription.contains("_sendOutcome(for: action)"))
+                #expect(outcome.trimmedDescription.contains("_visitSuccessors(for: action,"))
+            } else {
+                #expect(send.trimmedDescription.contains("_commitSelected(action)"))
+            }
             for action in actions {
                 let ordinal = action.id.ordinal
                 let step = "_step\(ordinal)"
                 let visitor = try #require(machine.functions["_visitSuccessors\(ordinal)"])
-                #expect(machine.stepOrdinals.contains(ordinal))
-                #expect(MachineFunctions.calls(visitor, step))
-                #expect(MachineFunctions.calls(send, step))
-                #expect(MachineFunctions.calls(run, step))
+                let name = model.program.layout.actions[ordinal].declaration.name
+                let route = try #require(report.actions.first { $0.name == name })
+                if recordsOverflow {
+                    #expect(route.path == .tree(.recordsAssignmentFailure))
+                    #expect(route.run == .send)
+                    #expect(machine.functions[step] == nil)
+                    #expect(machine.functions["_visitUpdates\(ordinal)"] != nil)
+                    #expect(visitor.trimmedDescription.contains("_visitUpdates\(ordinal)(from:"))
+                    #expect(run.trimmedDescription.contains("_runStep(.\(name),"))
+                } else {
+                    let commit = try #require(machine.functions["_commitSelected"])
+                    #expect(machine.stepOrdinals.contains(ordinal))
+                    #expect(MachineFunctions.calls(visitor, step))
+                    #expect(MachineFunctions.calls(commit, step))
+                    #expect(MachineFunctions.calls(run, step))
+                }
             }
             var depth = 0, maximum = 0
             for token in declaration.tokens(viewMode: .sourceAccurate) {
@@ -149,7 +174,7 @@ struct OneStepBodyTests {
             }
             depths.append(maximum)
             let text = declaration.trimmedDescription
-            print("machine-growth actions=\(count) bytes=\(text.utf8.count) lines=\(text.split(separator: "\n").count) braces=\(maximum)")
+            print("machine-growth op=\(operation) actions=\(count) bytes=\(text.utf8.count) lines=\(text.split(separator: "\n").count) braces=\(maximum)")
         }
         #expect(depths[2] == depths[1])
     }
