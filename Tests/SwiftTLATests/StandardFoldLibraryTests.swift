@@ -1,3 +1,4 @@
+import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 import Testing
@@ -62,34 +63,79 @@ struct StandardFoldLibraryTests {
             #expect(local.contains("ELSE \(definition.2)) IN \(iterator)(\(definition.3))"), "\(tla)")
         }
 
-        var calledDefinitions: Set<Substring> = []
+        try #require(definitions.count == 1, "\(tla)")
+
+        var checkedHelpers: Set<Substring> = []
         for action in ["fold", "empty", "overflow"] {
             let emitted = try #require(rendered.actions.first { $0.sourceName == action }, "\(tla)")
             let line = try #require(lines.first { $0.hasPrefix("\(emitted.renderedName) == ") }, "\(tla)")
-            let arguments = #/\btotal' = (\w+)\(LAMBDA (\w+), (\w+) : ([^,]+), 5, LAMBDA (\w+) : ([^,]+), LAMBDA (\w+) : /#
-            let call = try #require(line.firstMatch(of: arguments), "\(line)\n\(tla)")
-            #expect(definitions.contains(call.1), "\(tla)")
-            calledDefinitions.insert(call.1)
-            #expect(call.4 == "(\(call.2) - (2 * \(call.3)))", "\(line)")
-            let mapped = action == "overflow" ? "(\(Int.max) + \(call.5))" : "(\(call.5) * \(call.5))"
-            #expect(call.6 == mapped, "\(line)")
-
-            let tail = line[call.range.upperBound...]
-            let choice = try #require(tail.firstMatch(of: #/^(.+), (elements|\{\})\)/#), "\(line)")
-            let members = try #require(choice.1.firstMatch(of: #/\{(\w+) \\in (\w+) : /#), "\(line)")
-            #expect(members.2 == call.7, "\(line)")
-            #expect(choice.1.contains("CHOOSE \(members.1) \\in "), "\(line)")
-            if action == "empty" {
-                #expect(choice.2 == "{}", "\(line)")
-                #expect(choice.1[members.range.upperBound...].hasPrefix("TRUE}"), "\(line)")
-            } else {
-                #expect(choice.2 == "elements", "\(line)")
-                let maximum = try #require(choice.1.firstMatch(of: #/\\A (\w+) \\in (\w+): /#), "\(line)")
-                #expect(maximum.2 == call.7, "\(line)")
-                #expect(choice.1[maximum.range.upperBound...].hasPrefix("(\(members.1) >= \(maximum.1))"), "\(line)")
-            }
+            let call = try #require(line.firstMatch(of: #/ == \(LET (\w+) == (__SwiftTLACheckedCall[0-9]+)\(/#), "\(line)")
+            let assignment = try #require(line.firstMatch(of: #/ THEN \(LET (\w+) == \w+\.value IN /#), "\(line)")
+            let (result, helper, value) = (call.1, call.2, assignment.1)
+            #expect(checkedHelpers.insert(helper).inserted, "\(line)")
+            let members = action == "empty" ? "{}" : "elements"
+            let input = "\(helper)(\(cell("5")), \(cell(members)))"
+            let body = "(LET \(value) == \(result).value IN ((TRUE /\\ total' = \(value)) /\\ UNCHANGED elements))"
+            #expect(line == "\(emitted.renderedName) == (LET \(result) == \(input) IN IF \(result).site = 0 THEN \(body) ELSE FALSE)")
+            try checkFoldHelper(helper, in: lines, action: action)
         }
-        #expect(calledDefinitions == definitions, "\(tla)")
+    }
+
+    private func cell(_ value: String) -> String { "[site |-> 0, operands |-> <<>>, value |-> \(value)]" }
+
+    private func checkFoldHelper(_ helper: Substring, in lines: [Substring], action: String) throws {
+        let signature = #/^LOCAL (\w+)\((\w+), (\w+)\) == \(LET RECURSIVE (\w+)\(_, _\), (\w+)\(_, _\), (\w+)\(_, _\), (\w+)\(_\), (\w+)\(_\)$/#
+        let index = try #require(lines.firstIndex { $0.hasPrefix("LOCAL \(helper)(") })
+        let header = try #require(lines[index].wholeMatch(of: signature), "\(lines[index])")
+        let (entry, iterate, combine, map, choose) = (header.4, header.5, header.6, header.7, header.8)
+        #expect(Set([entry, iterate, combine, map, choose]).count == 5)
+        let code = lines.dropFirst(index + 1).prefix(6).map { $0.trimmingCharacters(in: .whitespaces) }
+        try #require(code.count == 6)
+        func binding(_ ordinal: Int) -> String { "\(helper)Cell\(ordinal)" }
+        #expect(code[0] == "\(entry)(\(binding(0)), \(binding(1))) == \(iterate)(\(binding(1)), \(binding(0)))")
+        #expect(code[5] == "IN \(entry)(\(header.2), \(header.3)))")
+
+        let (remaining, base, selected) = (binding(2), binding(3), binding(8))
+        let recursion = "(LET \(selected) == \(choose)(\(remaining)) IN \(combine)(\(map)(\(selected)), \(iterate)("
+        let singleton = "(LET \(binding(9)) == \(selected) IN IF \(binding(9)).site = 0 THEN \(cell("{\(binding(9)).value}")) ELSE \(binding(9)))"
+        let difference = "(LET \(binding(10)) == \(remaining) IN IF \(binding(10)).site = 0 THEN "
+            + "(LET \(binding(11)) == \(singleton) IN IF \(binding(11)).site = 0 THEN "
+            + "\(cell("(\(binding(10)).value \\ \(binding(11)).value)")) ELSE \(binding(11))) ELSE \(binding(10)))"
+        let count = "(LET \(binding(4)) == \(remaining) IN IF \(binding(4)).site = 0 THEN "
+            + "\(cell("Cardinality(\(binding(4)).value)")) ELSE \(binding(4)))"
+        let empty = "(LET \(binding(5)) == \(count) IN IF \(binding(5)).site = 0 THEN "
+            + "(LET \(binding(6)) == \(cell("0")) IN IF \(binding(6)).site = 0 THEN "
+            + "\(cell("(\(binding(5)).value = \(binding(6)).value)")) ELSE \(binding(6))) ELSE \(binding(5)))"
+        let nonempty = "(LET \(binding(7)) == \(empty) IN IF \(binding(7)).site = 0 THEN "
+            + "\(cell("(~\(binding(7)).value)")) ELSE \(binding(7)))"
+        #expect(code[1] == "\(iterate)(\(remaining), \(base)) == (LET \(binding(12)) == \(nonempty) IN IF \(binding(12)).site = 0 THEN "
+            + "(IF \(binding(12)).value THEN \(recursion)\(difference), \(base))) ELSE \(base)) ELSE \(binding(12)))")
+
+        let (factor, rest, mapped, product) = (binding(15), binding(16), binding(17), binding(18))
+        #expect(code[2].hasPrefix("\(combine)(\(binding(13)), \(binding(14))) == (LET \(mapped) == \(binding(13)) IN IF \(mapped).site = 0 THEN "
+            + "(LET \(product) == (LET \(factor) == \(cell("2")) IN IF \(factor).site = 0 THEN "
+            + "(LET \(rest) == \(binding(14)) IN IF \(rest).site = 0 THEN "))
+        #expect(code[2].contains("THEN \(cell("(\(factor).value * \(rest).value)")) ELSE [site |-> 1, operands |-> <<\(factor).value, \(rest).value>>]) "
+            + "ELSE \(rest)) ELSE \(factor)) IN IF \(product).site = 0 THEN "))
+        #expect(code[2].hasSuffix("THEN \(cell("(\(mapped).value - \(product).value)")) ELSE [site |-> 2, operands |-> <<\(mapped).value, \(product).value>>]) "
+            + "ELSE \(product)) ELSE \(mapped))"))
+
+        let (item, left, right) = (binding(19), binding(20), binding(21))
+        // The export spells Int.max using decimal limbs that fit in individual TLC integer tokens.
+        let maximum = "((9 * 1000000000 + 223372036) * 1000000000 + 854775807)"
+        let lhs = action == "overflow" ? cell(maximum) : item
+        let arithmetic = "(\(left).value \(action == "overflow" ? "+" : "*") \(right).value)"
+        #expect(code[3].hasPrefix("\(map)(\(item)) == (LET \(left) == \(lhs) IN IF \(left).site = 0 THEN "
+            + "(LET \(right) == \(item) IN IF \(right).site = 0 THEN "))
+        #expect(code[3].hasSuffix("THEN \(cell(arithmetic)) ELSE [site |-> 3, operands |-> <<\(left).value, \(right).value>>]) ELSE \(right)) ELSE \(left))"))
+
+        let selector = try #require(code[4].firstMatch(of: #/ == \{(\w+) \\in /#), "\(code[4])").1
+        let (input, selection, candidates, other) = (binding(22), binding(23), binding(24), binding(25))
+        let order = action == "empty" ? "TRUE" : "(\\A other \\in \(selection).value : (\(selector) >= other))"
+        let chosen = "(CHOOSE \(selector) \\in \(candidates) : \\A \(other) \\in \(candidates) : \(selector) <= \(other))"
+        #expect(code[4] == "\(choose)(\(input)) == (LET \(selection) == \(input) IN IF \(selection).site = 0 THEN "
+            + "(LET \(candidates) == {\(selector) \\in \(selection).value : \(order)} IN IF \(candidates) = {} THEN "
+            + "[site |-> 4, operands |-> <<>>] ELSE \(cell(chosen))) ELSE \(selection))")
     }
 }
 
