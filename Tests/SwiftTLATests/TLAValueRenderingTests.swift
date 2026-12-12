@@ -78,6 +78,9 @@ struct TLAValueRenderingTests {
         #expect(quoted.expressionSyntax == nil)
         #expect(quoted.description == #"<<"__SwiftTLA_UTF8_V1__65CC81", "tab\tquote\"">>"#)
 
+        let symbols = TLAValue.set([.constant("e\u{301}"), .constant("z")])
+        #expect(symbols.description.utf8.elementsEqual("{z, e\u{301}}".utf8))
+
         let keywordField = TLAValue.record(["CASE": .bool(false)])
         #expect(keywordField.expressionSyntax == nil)
         #expect(keywordField.description == "[CASE |-> FALSE]")

@@ -26,17 +26,18 @@ enum TLAExpressionSource: CustomStringConvertible {
         value._tlaForm()
     }
 
-    /// Match TLC export order, including punctuation and trivia, without printing typed subtrees.
     static func orderedSet(_ elements: [Self]) -> Self {
-        let keyed = elements.map { element -> (element: Self, chunks: [[UInt8]]) in
-            switch element {
-            case .syntax(let value):
-                return (element, value.tokens().flatMap { [$0.leadingTrivia, $0.spelling] })
-            case .text(let value): return (element, [Array(value.utf8)])
-            }
+        let typed = elements.compactMap(\.expression)
+        guard typed.count == elements.count else {
+            // Raw symbols can contain non-ASCII text. Preserve Swift String ordering for those sets.
+            return .text("{\(elements.map(\.description).sorted().joined(separator: ", "))}")
         }
-        let sorted = keyed.sorted { $0.chunks.joined().lexicographicallyPrecedes($1.chunks.joined()) }
-        return .set(sorted.map(\.element))
+        // Constructed names and encoded literals are ASCII. Compare across token boundaries.
+        let keyed = typed.map { value in
+            (value, value.tokens().flatMap { [$0.leadingTrivia, $0.spelling] })
+        }
+        let sorted = keyed.sorted { $0.1.joined().lexicographicallyPrecedes($1.1.joined()) }
+        return .syntax(SetEnumerationExprSyntax(elements: sorted.map(\.0)).expression)
     }
 
     static func set(_ elements: [Self]) -> Self {
