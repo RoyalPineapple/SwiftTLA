@@ -101,7 +101,7 @@ package enum LeastCircularSubstringModel {
                     !Finished() || state.input.keys.allSatisfy { shift in
                         let candidate = FormalCall(as: ZeroBasedSequence<Int>.self, "Rotation", state.input, state.bestStart)
                         let other = FormalCall(as: ZeroBasedSequence<Int>.self, "Rotation", state.input, shift)
-                        return ZSequences.lexicographicallyPrecedesOrEquals(candidate, other)
+                        return ZeroBasedSequenceOperators.lexicographicallyPrecedesOrEquals(candidate, other)
                             && (candidate != other || state.bestStart <= shift)
                     }
                 }

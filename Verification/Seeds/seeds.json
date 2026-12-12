@@ -930,5 +930,15 @@
     "expect_layer": "tests",
     "expect_test": "StandardFunctionLibraryTests/collectionUtilities",
     "why": "A nonempty sequence may have distinct first and last elements."
+  },
+  {
+    "id": "standard-zero-based-order-skips-first-index",
+    "construct": "Typed recursive zero-based sequence comparison",
+    "file": "Sources/SwiftTLAStandardLibraries/ZeroBasedSequenceOperators.swift",
+    "find": "isLexLeq(left, right, index + 1)",
+    "replace": "isLexLeq(left, right, index + 2)",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests/recursiveZeroBasedOrder",
+    "why": "After an equal head, the first unequal elements may be at index 1. Skipping that index changes the comparison or reads beyond the prefix."
   }
 ]
