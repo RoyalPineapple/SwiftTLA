@@ -28,7 +28,7 @@ private func counterSource(actions: [String], operation: String) -> String {
         @TLAModel
         enum Counter {
             struct State {
-                var value: Int = 0
+                var value: Int
                 var written: Bool = false
             }
             enum Action: String, CaseIterable, Sendable { case \(actions.joined(separator: ", ")) }
