@@ -71,20 +71,39 @@ struct PlusCalFileLayoutTests {
 
             VARIABLES x
 
+            Limit == N
+
             Inv == x \\in 0..N
 
             Init ==
               /\\ x = 0
               /\\ Inv
 
+            Next ==
+              \\/ x' = Limit
+              \\/ x' = 0
+
             Other == x = 0
             ====
 
             """
         let sections = try PlusCalTranslationSection.split(module: module,
-            before: ["CONSTANT N", "ASSUME N > 0"], after: ["Inv == x \\in 0..N", "Other == x = 0"])
+            before: ["CONSTANT N", "ASSUME N > 0", "Limit == 1 + (N - 1)"],
+            after: ["Inv == x \\in 0..N", "Other == x = 0"])
         #expect(sections.after == ["Other == x = 0"])
-        #expect(sections.translation == ["VARIABLES x", "", "Inv == x \\in 0..N", "", "Init ==", "  /\\ x = 0", "  /\\ Inv"])
+        #expect(sections.translation.joined(separator: "\n") == """
+            VARIABLES x
+
+            Inv == x \\in 0..N
+
+            Init ==
+              /\\ x = 0
+              /\\ Inv
+
+            Next ==
+              \\/ x' = Limit
+              \\/ x' = 0
+            """)
     }
 
     @Test("The selected start and matching specification survive replacement of the translation")
