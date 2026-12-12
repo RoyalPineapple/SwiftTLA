@@ -812,6 +812,16 @@
     "why": "A step that writes an array element in place before its branches and then is disabled or fails keeps the new element instead of putting the old one back."
   },
   {
+    "id": "staged-operand-escapes-conditional-write",
+    "construct": "a collection operand evaluated before the arm that stages its write",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Step.swift",
+    "find": "if !armSteps.contains(site.assignment) { staged.append((name, type)) }",
+    "replace": "if !armSteps.contains(index) {\n                        staged.append((name, type))\n                        if armSteps.contains(site.assignment) { applies.append(\"_ = \\(name)\") }\n                    }",
+    "expect_layer": "tests",
+    "expect_test": "OneStepBodyTests",
+    "why": "A collection operand evaluated before a branch and written in just one arm escapes evaluation twice, unconditionally and as part of the pending write. The generated step should return only the pending write."
+  },
+  {
     "id": "bipartite-matching-owned-candidate-not-seen-in-committed-machine",
     "construct": "conformance algorithm run by the trace parser: bipartite matching",
     "file": "Sources/SwiftTLA/Generated/BipartiteMatching.swift",
