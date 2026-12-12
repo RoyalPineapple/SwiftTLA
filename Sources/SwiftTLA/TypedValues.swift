@@ -279,6 +279,14 @@ public func Subsets<Domain: FormalSetValue>(
   Expr(.powerSet(values.stateExpr))
 }
 
+/// Gives an inferred configuration power set the authored storage for its subsets.
+@_documentation(visibility: internal)
+public func _configurationSubsets<Domain: FormalSetValue, Storage: FormalSetValue>(
+  of values: some TypedExpression<Domain>, as: Storage.Type
+) -> Expr<SetExpr<Storage>> where Storage.Element == Domain.Element {
+  Expr(Subsets(of: values).stateExpr)
+}
+
 // swiftlint:disable identifier_name
 /// All non-empty subsets of a finite formal set.
 ///
