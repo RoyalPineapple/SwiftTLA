@@ -1,11 +1,45 @@
 import Foundation
 import Testing
 import UpstreamParity
-import SwiftTLA
+@testable import SwiftTLA
 
 /// Every module text and every `.cfg` comes from one frame and one configuration writer.
 /// The expected texts below are written by hand from the TLA+ module layout.
 struct ModuleFrameAssemblyTests {
+    @Test("The declared state order and typed substitutions survive independent module construction")
+    func declarationIdentity() throws {
+        func module(_ operand: String) throws -> TLAModuleSource {
+            let frame = TLAModuleSource.Declarations(wire: nil, constants: ["Limit"],
+                assumptions: [.init("Limit", .int(2))], symmetry: [], variables: ["z", "a"])
+            let instance = try TLAModuleSource.Section.instance("Copy", of: "Model",
+                bindings: [("Source", .reference(operand)), ("Maximum", .reference("Limit"))])
+            guard case .syntax(let nodes) = instance, case .instance(let copy)? = nodes.first else {
+                Issue.record("Expected a typed INSTANCE")
+                throw CancellationError()
+            }
+            #expect(copy.substitutions.map(\.name.text) == ["Source", "Maximum"])
+            return TLAModuleSource(name: "Host", headerComments: [], extends: ["Naturals"], declarations: frame,
+                body: [instance, instance.forwarding("Spec", as: "Preserved", through: "Copy")])
+        }
+        let source = try module("z")
+        #expect(source.variableNames == ["z", "a"])
+        #expect(try Set([source, module("z"), module("a")]).count == 2)
+        #expect(source.text == """
+            ---- MODULE Host ----
+            EXTENDS Naturals
+
+            CONSTANTS Limit
+            ASSUME Limit = 2
+
+            VARIABLES z, a
+
+            Copy == INSTANCE Model WITH Source <- z, Maximum <- Limit
+            Preserved == Copy!Spec
+            ====
+
+            """)
+    }
+
     @Test("the frame writes the header, both declarations, EXTENDS, the body and appended definitions before one terminator")
     func frameWritesEveryPiece() {
         let encoded = "\"\(FormalStringEncoding.prefix)41\""
