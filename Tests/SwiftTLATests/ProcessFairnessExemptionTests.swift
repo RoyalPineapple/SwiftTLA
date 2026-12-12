@@ -82,6 +82,21 @@ struct ProcessFairnessExemptionTests {
         #expect(strictRender.tlaBundle.cfg.contains("SPECIFICATION Spec"))
         #expect(relaxedRender.tlaBundle.cfg.contains("SPECIFICATION SwiftTLAProfile0"))
         #expect(relaxedRender.tlaBundle.tla.contains("SwiftTLAProfile0 =="))
+        func obligations(in rendered: RenderedSpecification) throws -> [Substring] {
+            let plusCal = try rendered.plusCalBundle()
+            #expect(plusCal.cfg.hasPrefix("SPECIFICATION Spec\n"))
+            let spec = try #require(plusCal.root.tla.range(of: "\nSpec ==\n"))
+            return plusCal.root.tla[spec.upperBound...].split(separator: "\n", omittingEmptySubsequences: false)
+                .prefix(while: { !$0.isEmpty && !$0.hasPrefix("\\*") }).filter { $0.contains("WF_") }
+        }
+        let strictObligations = try obligations(in: strictRender)
+        let relaxedObligations = try obligations(in: relaxedRender)
+        #expect(strictObligations.count == 1 && relaxedObligations.count == 1)
+        let strictObligation = try #require(strictObligations.first)
+        let relaxedObligation = try #require(relaxedObligations.first)
+        #expect(strictObligation.contains("ncs(_process)"))
+        #expect(!relaxedObligation.contains("ncs(_process)"))
+        #expect(relaxedObligation.contains("cs(_process)"))
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
             in: syntaxSpecification(ScenarioFairnessSelectionModel.self, in: "ProcessFairnessExemptionFixtures.swift")))
         let profile = try #require(program.behavior.fairnessProfiles.first)
