@@ -6,11 +6,8 @@ import SwiftSyntaxMacros
 import Testing
 @testable import SwiftTLAModelExpansion
 
-/// The macros are listed three times: declared in `Sources/SwiftTLAMacros/Macros.swift`, provided by the compiler
-/// plugin in `Sources/SwiftTLAPlugin/Plugin.swift`, and repeated in `MacroExpansionHost.macros` for the hosts outside
-/// the compiler. The plugin must declare its own types (the compiler finds a macro by plugin module and type name), so
-/// the lists cannot be one. They must agree: each declared macro is in the plugin's list and in the host's table, with
-/// the same type, roles and conformances, and no list has an entry the others lack.
+/// Compare the public declarations, the exact executable inventory named by each declaration,
+/// and the generator host's table. Each executable supplies only its own entry points.
 @Suite("The declared macros, the plugin's list and the generator host's table agree")
 struct MacroTableAgreementTests {
     static func source(_ path: String) throws -> String {
@@ -21,6 +18,7 @@ struct MacroTableAgreementTests {
     struct Declared: Hashable {
         let name: String
         let type: String
+        let plugin: String
         let roles: Set<String>
         let conformances: [String]
     }
@@ -48,7 +46,9 @@ struct MacroTableAgreementTests {
             let external = macro.definition?.value.as(MacroExpansionExprSyntax.self)
             let type = external?.arguments.first { $0.label?.text == "type" }?.expression
                 .as(StringLiteralExprSyntax.self)?.representedLiteralValue ?? "<no #externalMacro type>"
-            let entry = Declared(name: macro.name.text, type: type, roles: roles, conformances: conformances)
+            let plugin = external?.arguments.first { $0.label?.text == "module" }?.expression
+                .as(StringLiteralExprSyntax.self)?.representedLiteralValue ?? "<no #externalMacro module>"
+            let entry = Declared(name: macro.name.text, type: type, plugin: plugin, roles: roles, conformances: conformances)
             if let earlier = declared[entry.name], earlier != entry {
                 disagreements.append("the overloads of `\(entry.name)` differ: \(earlier) and \(entry)")
             }
@@ -100,19 +100,21 @@ struct MacroTableAgreementTests {
     }
 
     /// Every way the three lists disagree.
-    static func mismatches(declarations: String, plugin: String, host table: [String: MacroSpec]) throws -> [String] {
+    static func mismatches(declarations: String, plugins: [String: String], host table: [String: MacroSpec]) throws -> [String] {
         let (declared, disagreements) = Self.declarations(in: declarations)
-        let provided = Self.providedTypes(in: plugin)
         let hosted = try Self.hosted(table)
         var mismatches = disagreements
-        if provided.isEmpty { mismatches.append("no `providingMacros` list in the plugin's source") }
-        if Set(provided).count != provided.count { mismatches.append("the plugin provides a type twice: \(provided)") }
-        let declaredTypes = Set(declared.values.map(\.type))
-        for type in declaredTypes.subtracting(provided).sorted() {
-            mismatches.append("`\(type)` is declared but not in the plugin's providingMacros")
-        }
-        for type in Set(provided).subtracting(declaredTypes).sorted() {
-            mismatches.append("the plugin provides `\(type)`, which no macro declares")
+        for module in Set(plugins.keys).union(declared.values.map(\.plugin)).sorted() {
+            let provided = plugins[module].map(providedTypes(in:)) ?? []
+            if provided.isEmpty { mismatches.append("no `providingMacros` list in `\(module)`") }
+            if Set(provided).count != provided.count { mismatches.append("`\(module)` provides a type twice: \(provided)") }
+            let declaredTypes = Set(declared.values.filter { $0.plugin == module }.map(\.type))
+            for type in declaredTypes.subtracting(provided).sorted() {
+                mismatches.append("`\(type)` is declared but not in `\(module)`")
+            }
+            for type in Set(provided).subtracting(declaredTypes).sorted() {
+                mismatches.append("`\(module)` provides `\(type)`, which no macro declares there")
+            }
         }
         for name in Set(hosted.keys).subtracting(declared.keys).sorted() {
             mismatches.append("the host's table has `\(name)`, which is not declared")
@@ -137,35 +139,59 @@ struct MacroTableAgreementTests {
         return mismatches
     }
 
-    @Test("every declared macro is in the plugin's list and the host's table, with the same type, roles and conformances")
+    private static let declarationPlugin = "SwiftTLADeclarationPlugin"
+    private static let modelPlugin = "SwiftTLAModelPlugin"
+
+    private static func declarations() throws -> String {
+        try source("Sources/SwiftTLADeclarations/Declarations.swift") + "\n" + source("Sources/SwiftTLAMacros/Macros.swift")
+    }
+
+    private static func plugins() throws -> [String: String] {
+        try Dictionary(uniqueKeysWithValues: [declarationPlugin, modelPlugin].map { name in
+            (name, try source("Sources/\(name)/Plugin.swift"))
+        })
+    }
+
+    @Test("every macro is in its plugin and the generator table, with the same type, roles and conformances")
     func listsAgree() throws {
-        let mismatches = try Self.mismatches(declarations: Self.source("Sources/SwiftTLAMacros/Macros.swift"),
-                                             plugin: Self.source("Sources/SwiftTLAPlugin/Plugin.swift"),
+        let declarations = try Self.declarations()
+        let mismatches = try Self.mismatches(declarations: declarations, plugins: Self.plugins(),
                                              host: MacroExpansionHost.macros)
         #expect(mismatches.isEmpty, "\(mismatches.joined(separator: "\n"))")
+        let entries = Self.declarations(in: declarations).declared
+        #expect(entries["TLALibrary"]?.plugin == Self.declarationPlugin)
+        #expect(entries["TLAShared"]?.plugin == Self.declarationPlugin)
+        #expect(entries["spec"]?.plugin == Self.modelPlugin)
+        #expect(entries["TLAModel"]?.plugin == Self.modelPlugin)
     }
 
     @Test("a declaration that adds a conformance the host's table lacks is reported")
     func missingConformanceIsReported() throws {
-        let declarations = try Self.source("Sources/SwiftTLAMacros/Macros.swift")
+        let declarations = try Self.declarations()
         let original = "@attached(extension, conformances: FiniteTLAValueDomain)\n"
         #expect(declarations.contains(original))
         let changed = declarations.replacingOccurrences(
             of: original, with: "@attached(extension, conformances: FiniteTLAValueDomain, Sendable)\n")
-        let mismatches = try Self.mismatches(declarations: changed,
-                                             plugin: Self.source("Sources/SwiftTLAPlugin/Plugin.swift"),
+        let mismatches = try Self.mismatches(declarations: changed, plugins: Self.plugins(),
                                              host: MacroExpansionHost.macros)
         #expect(mismatches == ["`_TLAFiniteEnum` declares conformances [\"FiniteTLAValueDomain\", \"Sendable\"]; "
             + "the host's table gives [\"FiniteTLAValueDomain\"]"])
     }
 
-    @Test("a macro type the plugin does not provide is reported")
-    func unprovidedTypeIsReported() throws {
-        let plugin = try Self.source("Sources/SwiftTLAPlugin/Plugin.swift")
-        let changed = plugin.replacingOccurrences(of: "        EffectsMacro.self,\n", with: "")
-        #expect(changed != plugin)
-        let mismatches = try Self.mismatches(declarations: Self.source("Sources/SwiftTLAMacros/Macros.swift"),
-                                             plugin: changed, host: MacroExpansionHost.macros)
-        #expect(mismatches == ["`EffectsMacro` is declared but not in the plugin's providingMacros"])
+    @Test("registering a macro in the wrong plugin is reported even though the union of inventories agrees")
+    func wrongPluginIsReported() throws {
+        var plugins = try Self.plugins()
+        let model = try #require(plugins[Self.modelPlugin])
+        let declarations = try #require(plugins[Self.declarationPlugin])
+        let stray = "        LibraryMacro.self,\n"
+        #expect(declarations.contains(stray))
+        plugins[Self.declarationPlugin] = declarations.replacingOccurrences(of: stray, with: "")
+        plugins[Self.modelPlugin] = model.replacingOccurrences(of: "        ModelMacro.self,\n",
+            with: "        ModelMacro.self,\n" + stray)
+        let mismatches = try Self.mismatches(declarations: Self.declarations(), plugins: plugins, host: MacroExpansionHost.macros)
+        #expect(mismatches == [
+            "`LibraryMacro` is declared but not in `SwiftTLADeclarationPlugin`",
+            "`SwiftTLAModelPlugin` provides `LibraryMacro`, which no macro declares there"
+        ])
     }
 }
