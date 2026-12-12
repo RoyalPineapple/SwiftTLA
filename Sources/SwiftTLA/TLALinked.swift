@@ -8,6 +8,13 @@ public protocol TLALinked: SendableMetatype {
     static var tlaLinkage: TLALinkage { get }
 }
 
+/// A `@TLALibrary` whose authored helpers belong to an existing formal module.
+/// The module declares the formal name, parameters, imports and any definitions that remain in the formal core.
+/// Consumers call its operators through an explicit `Instance`.
+public protocol TLAFormalLibrary: SendableMetatype {
+    static var module: TLASpec { get }
+}
+
 /// What a linked declaration gives the models that name it.
 public enum TLALinkage: Sendable {
     /// A formal-core module built with `TLASpec`: SwiftTLA's standard modules and imported upstream TLA+ modules.

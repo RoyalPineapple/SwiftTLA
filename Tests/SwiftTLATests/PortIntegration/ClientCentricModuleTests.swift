@@ -1,9 +1,80 @@
 import UpstreamFormalModules
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLANativeCompiler
 
 @Suite("ClientCentric formal module")
 struct ClientCentricModuleTests {
+  private static func source(valuesArgument: String = #"ModuleArgument("Values", value: SetExpr<Int>.literal(7)),"#) -> String {
+    """
+    @TLAModel enum ClientCentricProbe {
+        struct Operation {
+            let op: String
+            let key: Int
+            let value: Int
+        }
+        struct State { var result: Operation = Operation(op: "read", key: 0, value: 0) }
+        enum Step: String, CaseIterable, Sendable { case update }
+        static var spec: TLASpec {
+            #spec(State.self, actions: Step.self) { state in
+                Instance("CC", of: ClientCentric.module, with: [
+                    ModuleArgument("Keys", value: SetExpr<Int>.literal(4)),
+                    \(valuesArgument)
+                ])
+                Do(Step.update) { state.result.set(ModuleCall(as: Operation.self, "CC", "w", 4, 7)) }
+            }
+        }
+    }
+    """
+  }
+
+  private static var linked: [any TLALinked.Type] {
+    [Folds.self, FunctionsModule.self, ClientCentric.self, KeyValueStoreUtil.self]
+  }
+
+  @Test("typed ClientCentric helpers preserve the parameterized module and explicit instance")
+  func typedConstructorsUseTheNamedInstance() throws {
+    guard case .librarySource = ClientCentric.tlaLinkage else {
+      Issue.record("Expected the constructor helpers to come from the linked authored library")
+      return
+    }
+    let model = try CompiledModel(source: Self.source(), declarationNamed: "ClientCentricProbe", linked: Self.linked)
+    let bundle = try model.render().tlaBundle
+    let library = try #require(bundle.imports.first { $0.name == "ClientCentric" })
+    #expect(bundle.tla.contains("CC == INSTANCE ClientCentric WITH Keys <- {4}, Values <- {7}"))
+    #expect(!bundle.tla.contains("ClientCentric == INSTANCE"))
+    #expect(library.tla.contains("EXTENDS"))
+    #expect(library.tla.contains("Util"))
+    #expect(library.tla.split(separator: "\n").filter { $0.hasPrefix("w(") }.count == 1)
+    #expect(library.tla.split(separator: "\n").filter { $0.hasPrefix("r(") }.count == 1)
+
+    let resolved = try FormalModuleClosure.resolve(root: model.parsedSpecification).linkedOperators.formalOperatorDefinitions
+    for (constructor, kind) in [("r", "read"), ("w", "write")] {
+      let output = try compiledValue(.operatorApplication(.reference("CC!\(constructor)", arity: 2), [
+        .value(.int(4)), .value(.int(7))
+      ]), formalOperators: resolved)
+      #expect(output == .record(["op": .string(kind), "key": .int(4), "value": .int(7)]))
+    }
+  }
+
+  @Test("a typed module instance requires its declared parameter bindings")
+  func rejectsTheWrongInstanceParameter() throws {
+    let controls = [
+      (#"ModuleArgument("Missing", value: SetExpr<Int>.literal(7)),"#,
+        "Instance arguments must name declarations exported by 'ClientCentric'."),
+      ("", "Instance of 'ClientCentric' is missing bindings for: Values.")
+    ]
+    for (argument, message) in controls {
+      do {
+        _ = try CompiledModel(source: Self.source(valuesArgument: argument),
+          declarationNamed: "ClientCentricProbe", linked: Self.linked)
+        Issue.record("Expected an invalid ClientCentric instance to fail")
+      } catch let diagnostic as SourceParseDiagnostic {
+        #expect(diagnostic.message == message)
+      }
+    }
+  }
+
   @Test("an instance resolves namespaced executable operators")
   func instanceResolvesSnapshotIsolation() throws {
     let keys = SetExpr<TestKey>(.key)

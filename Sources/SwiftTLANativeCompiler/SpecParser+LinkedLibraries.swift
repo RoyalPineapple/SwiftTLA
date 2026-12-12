@@ -34,38 +34,78 @@ extension ParserSession {
         _ call: FunctionCallExprSyntax, scope: TypedFacadeScope
     ) -> (String, FunctionDeclSyntax)? {
         guard let receiver = linkedLibraryReceiver(call, scope: scope),
-              case .declaration(let library) = receiver.entry else { return nil }
-        let functions = HelperFunctionSyntax.staticFunctions(in: library.memberBlock.members).filter {
-            $0.name.sourceIdentifierName == receiver.function
-                && !$0.modifiers.contains { ["private", "fileprivate"].contains($0.name.text) }
-        }
+              case .declaration(let library, formalModule: nil) = receiver.entry else { return nil }
+        let functions = exportedLibraryFunctions(in: library).filter { $0.name.sourceIdentifierName == receiver.function }
         guard functions.count == 1 else { return nil }
         return (receiver.name, functions[0])
     }
 
-    /// Build the same imported module an explicitly named instance would use, but only for the definitions
-    /// actually reached through typed calls. The existing resolver and native emitter compile their bodies.
+    private func exportedLibraryFunctions(in library: EnumDeclSyntax) -> [FunctionDeclSyntax] {
+        HelperFunctionSyntax.staticFunctions(in: library.memberBlock.members).filter {
+            !$0.modifiers.contains { ["private", "fileprivate"].contains($0.name.text) }
+        }
+    }
+
+    /// Keep a declared formal module and add its authored operators before the explicit instance is created.
+    func explicitFormalLibrary(named name: String, source: ExprSyntax) -> TLASpec? {
+        guard let entry = linkedLibraries[name] else { return nil }
+        switch entry {
+        case .ambiguous(let names):
+            linkedLibraryDiagnostic = linkedLibraryDiagnostic ?? SourceParseDiagnostic(
+                message: "Ambiguous linked Swift library '\(name)'.", source: source,
+                expected: "one linked library named '\(name)'", actual: names.joined(separator: ", "),
+                nextSafeAction: "Link only the intended library or give the libraries distinct Swift names."
+            )
+            return nil
+        case .declaration(_, formalModule: nil):
+            return nil
+        case .declaration(let syntax, formalModule: .some(let base)):
+            guard importedModules[name] == nil else {
+                linkedLibraryDiagnostic = linkedLibraryDiagnostic ?? SourceParseDiagnostic(
+                    message: "Ambiguous linked formal module '\(name)'.", source: source)
+                return nil
+            }
+            do {
+                let names = exportedLibraryFunctions(in: syntax).map { $0.name.sourceIdentifierName }
+                var module = try composeLibrary(named: name, syntax: syntax, base: base, startingAt: names)
+                module.requiresCompleteInstanceBindings = true
+                return module
+            } catch {
+                linkedLibraryDiagnostic = linkedLibraryDiagnostic ?? SourceParseDiagnostic(
+                    message: "Library '\(name)': \(error)", source: source)
+                return nil
+            }
+        }
+    }
+
+    /// The implicit instance of an ordinary linked library contains its reached helper definitions.
     func linkedLibraryInstances() throws(SourceParseDiagnostic) -> [FormalModuleInstance] {
         var instances: [FormalModuleInstance] = []
         for (libraryName, calls) in reachedLibraryFunctions.sorted(by: { $0.key < $1.key }) {
-            guard case .declaration(let library) = linkedLibraries[libraryName] else { continue }
+            guard case .declaration(let library, formalModule: nil) = linkedLibraries[libraryName] else { continue }
             let names = calls.keys.sorted()
             do {
-                let functions = try ModelHelperFunctions.read(
-                    in: library.memberBlock.members, startingAt: names)
-                let source = try SourceDeclarationTypes.metadata(in: library.memberBlock.members)
-                var remaining = linkedLibraries
-                remaining.removeValue(forKey: libraryName)
-                let parser = ParserSession(sourceTypes: source, importedModules: importedModules, linkedLibraries: remaining)
-                let definitions = try parser.helperDefinitions(functions)
-                var module = TLASpec(name: libraryName, variables: [], actions: [], invariants: [])
-                module.formalOperatorDefinitions = definitions
-                module.moduleInstances = try parser.linkedLibraryInstances()
+                let base = TLASpec(name: libraryName, variables: [], actions: [], invariants: [])
+                let module = try composeLibrary(named: libraryName, syntax: library, base: base, startingAt: names)
                 instances.append(FormalModuleInstance(libraryName, of: module))
             } catch {
                 throw SourceParseDiagnostic(message: "Library '\(libraryName)': \(error)", source: calls[names[0]]!)
             }
         }
         return instances
+    }
+
+    private func composeLibrary(
+        named name: String, syntax: EnumDeclSyntax, base: TLASpec, startingAt names: [String]
+    ) throws -> TLASpec {
+        let functions = try ModelHelperFunctions.read(in: syntax.memberBlock.members, startingAt: names)
+        let source = try SourceDeclarationTypes.metadata(in: syntax.memberBlock.members)
+        var remaining = linkedLibraries
+        remaining.removeValue(forKey: name)
+        let parser = ParserSession(sourceTypes: source, importedModules: importedModules, linkedLibraries: remaining)
+        var module = base
+        module.formalOperatorDefinitions += try parser.helperDefinitions(functions)
+        module.moduleInstances += try parser.linkedLibraryInstances()
+        return module
     }
 }

@@ -1638,9 +1638,16 @@ extension ParserSession {
             components.diagnostics.append(.init(message: "An Instance cannot bind the same parameter twice.", source: call))
             return
         }
-        let declaredTargets = Set(module.formalParameters.map(\.name)).union(module.variables.map(\.name))
-        guard Set(arguments.map(\.parameter)).isSubset(of: declaredTargets) else {
+        let bound = Set(arguments.map(\.parameter))
+        let parameters = Set(module.formalParameters.map(\.name))
+        guard bound.isSubset(of: parameters.union(module.variables.map(\.name))) else {
             components.diagnostics.append(.init(message: "Instance arguments must name declarations exported by '\(module.name)'.", source: call))
+            return
+        }
+        let missing = parameters.subtracting(bound).sorted()
+        if module.requiresCompleteInstanceBindings, !missing.isEmpty {
+            components.diagnostics.append(.init(
+                message: "Instance of '\(module.name)' is missing bindings for: \(missing.joined(separator: ", ")).", source: call))
             return
         }
         guard let phase = plusCalPhase(call), let dependencies = plusCalDependencies(call) else {
@@ -1706,7 +1713,7 @@ extension ParserSession {
         guard let member = expression.as(MemberAccessExprSyntax.self),
               member.declName.baseName.sourceIdentifierName == "module",
               let type = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName else { return nil }
-        return importedModules[type]
+        return explicitFormalLibrary(named: type, source: expression) ?? importedModules[type]
     }
 
     func mergeVariableDeclaration(

@@ -14,7 +14,9 @@ let package = Package(
         .package(url: "https://github.com/swiftlang/swift-syntax", from: "602.0.0")
     ],
     targets: [
-        .target(name: "UpstreamFormalModules", dependencies: [.product(name: "SwiftTLA", package: "SwiftTLA")],
+        .target(name: "UpstreamFormalModules", dependencies: [
+            .product(name: "SwiftTLA", package: "SwiftTLA"), .product(name: "SwiftTLADeclarations", package: "SwiftTLA")
+        ],
             path: "Sources/UpstreamPorts/KeyValueStore/Modules", swiftSettings: settings),
         .target(name: "GermanProtocolTypes", dependencies: [.product(name: "SwiftTLA", package: "SwiftTLA"), .product(name: "SwiftTLAMacros", package: "SwiftTLA")],
             swiftSettings: settings),

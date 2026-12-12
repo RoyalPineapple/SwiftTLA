@@ -402,6 +402,16 @@
     "why": "The abstract module is written from its typed program, which holds only what its behaviour uses. Without a behaviour the nested module is empty and the root's Refines == Instance!Spec names nothing; SANY rejects the module."
   },
   {
+    "id": "typed-formal-instance-accepts-one-unbound-parameter",
+    "construct": "A named instance of a typed formal library with required parameters",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser+SpecBuilder.swift",
+    "find": "        if module.requiresCompleteInstanceBindings, !missing.isEmpty {",
+    "replace": "        if module.requiresCompleteInstanceBindings, missing.count > 1 {",
+    "expect_layer": "tests",
+    "expect_test": "ClientCentricModuleTests",
+    "why": "The binding for Values is missing, but the Swift model can still evaluate CC!w because it does not read Values. The instance must diagnose the omitted parameter before emitting an incomplete formal substitution."
+  },
+  {
     "id": "export-suffixed-copy-counts-as-instance-call",
     "construct": "named instance: a typed copy written under a suffixed name",
     "file": "Sources/SwiftTLA/SpecCompilation.swift",

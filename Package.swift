@@ -130,7 +130,7 @@ let hasPorts = Context.environment["SWIFTTLA_UPSTREAM_EXAMPLES"] == "1"
     && FileManager.default.fileExists(atPath: Context.packageDirectory + "/Ports/Package.swift")
 if hasPorts {
     package.targets += [
-        .target(name: "UpstreamFormalModules", dependencies: ["SwiftTLA"],
+        .target(name: "UpstreamFormalModules", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
             path: "Ports/Sources/UpstreamPorts/KeyValueStore/Modules", swiftSettings: settings),
         // The German protocol's shared types (@TLAShared), linked by UpstreamModelPlugin.
         .target(name: "GermanProtocolTypes", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
