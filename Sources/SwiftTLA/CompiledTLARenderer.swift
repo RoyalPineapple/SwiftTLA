@@ -2580,11 +2580,7 @@ struct CompiledTLARenderer {
         guard let layout = layout.moduleInstances.first(where: { $0.id == instance.id }) else {
             throw missing("module instance", instance.id.ordinal)
         }
-        let arguments = try instance.arguments.map {
-            "\($0.parameter) <- \(try state($0.value))"
-        }.joined(separator: ", ")
-        let withClause = arguments.isEmpty ? "" : " WITH \(arguments)"
-        return "\(layout.formalName) == INSTANCE \(moduleNames[layout.moduleName] ?? layout.moduleName)\(withClause)"
+        return try instanceDeclaration(layout, arguments: instance.arguments)
     }
 
     /// Only successful, mandatory reads on the left of a short circuit establish a view.

@@ -12,19 +12,14 @@ struct ImportedDefinition: Sendable, Equatable {
 }
 
 /// A named instance of an imported module that the export can write as an `INSTANCE` line.
-struct ImportedInstance: Sendable, Equatable {
+struct ImportedInstance: Sendable {
     let formalName: String
     let module: String
-    /// The `WITH` substitutions as the author wrote them, empty when there are none.
-    let substitutions: String
+    /// Keep resolved operands until the importing module chooses its exported names.
+    let instance: CompiledModuleInstance
     /// Whether a substitution reads a state variable. The PlusCal module writes its INSTANCE lines before the
     /// algorithm declares the variables, so such an instance is not written there.
     let readsState: Bool
-
-    /// The line that declares the instance, with its module's exported name.
-    func declaration(moduleNames: [String: String]) -> String {
-        "\(formalName) == INSTANCE \(moduleNames[module] ?? module)" + (substitutions.isEmpty ? "" : " WITH \(substitutions)")
-    }
 }
 
 /// Modules whose operators TLC replaces by Java code when the CommunityModules jar is on its class path.
@@ -84,12 +79,6 @@ extension CompiledTypeInputs {
     /// from values, state variables and model parameters with set, tuple, record and integer operators only.
     /// An argument that calls a definition or binds a name keeps the instance out of the export.
     func importedInstances() -> [ModuleInstanceID: ImportedInstance] {
-        let renderer = CompiledTLARenderer(moduleName: moduleMetadata.name,
-            reservedNames: moduleMetadata.modelValueNames.union(moduleMetadata.modelValueSymbols.values)
-                .union(moduleMetadata.constants.map(\.name)),
-            layout: layout, bindings: bindings, operators: semantics.operators, actions: semantics.behavior.actions,
-            functions: [], parameterDomains: semantics.behavior.parameterDomains,
-            modelValueSymbols: moduleMetadata.modelValueSymbols)
         let parameters = Set(layout.parameters.map(\.binder))
         func readsState(_ expression: CompiledExpression) -> Bool {
             var pending = [expression]
@@ -103,10 +92,14 @@ extension CompiledTypeInputs {
             var pending = [expression]
             while let node = pending.popLast() {
                 switch node.operation {
-                case .value, .stateVariable, .integerSet, .stringSet, .typeParameterValues, .add, .subtract, .multiply, .negate,
+                case .value(let value):
+                    guard (try? value.rendered(using: layout)) != nil else { return false }
+                case .stateVariable(let id):
+                    guard layout.variables.indices.contains(id.ordinal) else { return false }
+                case .integerSet, .stringSet, .typeParameterValues, .add, .subtract, .multiply, .negate,
                      .setLiteral, .union, .intersection, .setDifference, .integerRange, .tupleLiteral, .recordLiteral:
                     break
-                case .boundValue(let binder) where parameters.contains(binder): break
+                case .boundValue(let binder) where parameters.contains(binder) && bindings.binderName(binder) != nil: break
                 default: return false
                 }
                 pending += node.children
@@ -116,11 +109,9 @@ extension CompiledTypeInputs {
         var instances: [ModuleInstanceID: ImportedInstance] = [:]
         for instance in semantics.moduleInstances {
             guard let declared = layout.moduleInstances.first(where: { $0.id == instance.id }),
-                  instance.arguments.allSatisfy({ isPlain($0.value) }),
-                  let arguments = try? instance.arguments.map({ "\($0.parameter) <- \(try renderer.state($0.value))" })
-            else { continue }
+                  instance.arguments.allSatisfy({ isPlain($0.value) }) else { continue }
             instances[instance.id] = .init(formalName: declared.formalName, module: declared.moduleName,
-                substitutions: arguments.joined(separator: ", "),
+                instance: instance,
                 readsState: instance.arguments.contains { readsState($0.value) })
         }
         return instances

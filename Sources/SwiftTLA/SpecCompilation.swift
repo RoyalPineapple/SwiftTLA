@@ -2634,7 +2634,7 @@ extension CompiledProgram {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
         }
         // An instance called by name is declared before the definitions that call it.
-        let instances = instancesCalledByName(exported).map { $0.declaration(moduleNames: declarations.moduleNames) }
+        let instances = try instancesCalledByName(exported).map(renderer.importedInstance)
         let prelude = try constants + instances + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))
             + formalModuleReplacements.map(renderer.formalModuleReplacement) + renderer.assumptions(behavior)
         let define = try defineSection.filter {
@@ -3117,7 +3117,7 @@ extension CompiledProgram {
             }
         }
         replacements = uniqueReplacements
-        let instanceLines = calledInstances.map { $0.declaration(moduleNames: moduleNames) }
+        let instanceLines = try calledInstances.map(renderer.importedInstance)
         // The root module states the types of its state variables, just before its assumptions; a module it
         // instances does not repeat them.
         let typeInvariant = structuralPath.isEmpty ? typeOK(configuredIntegers: renderer.configuredInt64 != nil) : nil
