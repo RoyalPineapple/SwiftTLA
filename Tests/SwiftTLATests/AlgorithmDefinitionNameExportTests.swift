@@ -23,6 +23,19 @@ struct AlgorithmDefinitionNameExportTests {
         return (module.renderedModuleSource, try #require(try program.renderAuthoredPlusCal(declarations: module)).text)
     }
 
+    // PlusCal calls the named definition. The direct action must commit the same checked
+    // increment that supplies its overflow report, without evaluating the raw call a second time.
+    private func expectCheckedIncrement(_ source: String) {
+        let call = "__SwiftTLACheckedCall0([site |-> 0, operands |-> <<>>, value |-> count])"
+        #expect(source.contains("__SwiftTLACheckedCall0Cell2 == [site |-> 0, operands |-> <<>>, value |-> 1]"))
+        #expect(source.contains("value |-> (__SwiftTLACheckedCall0Cell1.value + __SwiftTLACheckedCall0Cell2.value)"))
+        #expect(source.contains("\nadvance == (((pc = \"advance\")) = TRUE /\\ "
+            + "(LET __SwiftTLACheckedCall0Result == \(call) IN IF __SwiftTLACheckedCall0Result.site = 0 THEN "
+            + "(LET __atomic_0 == __SwiftTLACheckedCall0Result.value IN "
+            + "((TRUE /\\ count' = __atomic_0) /\\ pc' = \"Done\")) ELSE FALSE))\n"))
+        #expect(source.contains("\n__SwiftTLAOverflowOperands0 == \(call).operands\n"))
+    }
+
     @Test("a definition of a model with an algorithm is exported under the author's name in both modules")
     func exportsAuthoredNameBesideAnAlgorithm() throws {
         let exports = try exports(program(definition: "Increment"))
@@ -31,7 +44,7 @@ struct AlgorithmDefinitionNameExportTests {
             #expect(text.contains("\nIncrement(value0) == (value0 + 1)\n"))
             #expect(!text.contains("resolvedFunction"))
         }
-        #expect(exports.direct.contains("(LET __atomic_0 == Increment(count) IN "))
+        expectCheckedIncrement(exports.direct)
         #expect(exports.plusCal.contains("with (__atomic_0 = Increment(count)) {"))
     }
 
@@ -44,7 +57,7 @@ struct AlgorithmDefinitionNameExportTests {
             #expect(text.contains("\n__NamedSteps_resolvedFunction0(value0) == (value0 + 1)\n"))
             #expect(!text.contains("\(definition)("))
         }
-        #expect(exports.direct.contains("(LET __atomic_0 == __NamedSteps_resolvedFunction0(count) IN "))
+        expectCheckedIncrement(exports.direct)
         #expect(exports.plusCal.contains("with (__atomic_0 = __NamedSteps_resolvedFunction0(count)) {"))
     }
 }
