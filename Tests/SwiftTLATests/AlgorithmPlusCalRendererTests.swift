@@ -104,11 +104,13 @@ struct AlgorithmPlusCalRendererTests {
         #expect(rendered.contains("[flags EXCEPT ![self] = TRUE]"))
         #expect(rendered.contains("flags :="))
         #expect(rendered.contains("""
-              either {
-                goto repeat;
-              } or {
-                skip;
-              };
+                      either {
+                        local := __atomic_1 || count := __atomic_3;
+                        goto repeat;
+                      } or {
+                        skip;
+                        local := __atomic_1 || count := __atomic_3;
+                      };
         """))
         #expect(rendered.contains("\n  done:\n    goto Done;\n"))
         #expect(rendered.contains("} *)"))
