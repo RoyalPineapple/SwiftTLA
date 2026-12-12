@@ -211,7 +211,9 @@ struct OneStepBodyTests {
         #expect(staged.filter { $0 == "_pending0" }.count == 1)
         #expect(!staged.contains("_element0"))
         #expect(machine.secondCopies() == [])
-        let run = try #require(machine.functions["runToCompletion"])
-        #expect(MachineFunctions.calls(run, step))
+        let visitor = try #require(machine.functions["_visitSuccessors\(action.id.ordinal)"])
+        let send = try #require(machine.functions["_commitSelected"])
+        #expect(MachineFunctions.calls(visitor, step))
+        #expect(MachineFunctions.calls(send, step))
     }
 }

@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Evaluates an append before the branch, but publishes it only if the other arm did not replace it.
+/// Independent Do permits a later write to supersede the append. A PlusCal label cannot write items twice.
 @TLAModel
 enum ConditionalCapturedCollection {
     struct Configuration {
@@ -16,22 +16,18 @@ enum ConditionalCapturedCollection {
 
     enum Action: String, CaseIterable, Sendable {
         case advance
-        case Terminating
     }
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self,
               named: "ConditionalCapturedCollection") { (initialScope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: initialScope, input: .value(config.input))
-            Algorithm("ConditionalCapturedCollection") {
-                Do(Action.advance) {
-                    state.items.append(4)
-                    If(state.input.count == 2) {
-                        Assign(state.items, to: state.input)
-                    }
-                    Assign(state.observed, to: state.input[state.input.count - 1])
-                    Stop()
+            Do(Action.advance) {
+                state.items.append(4)
+                If(state.input.count == 2) {
+                    Assign(state.items, to: state.input)
                 }
+                Assign(state.observed, to: state.input[state.input.count - 1])
             }
         }
     }
