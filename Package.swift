@@ -29,7 +29,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "SwiftTLA", dependencies: [
-            crypto, .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax")
+            crypto, .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+            .product(name: "PlusCalSyntax", package: "TLAPlusSyntax")
         ], swiftSettings: settings),
         .target(name: "SwiftTLAMacros", dependencies: [
             "SwiftTLA", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLAModelPlugin"

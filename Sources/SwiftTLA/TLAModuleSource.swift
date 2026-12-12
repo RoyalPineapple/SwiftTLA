@@ -12,11 +12,13 @@ package struct TLAModuleSource: Sendable, Hashable {
     /// declarations stay in the library's syntax tree until the output boundary.
     enum Section: Sendable, Hashable {
         case syntax(DeclListSyntax)
+        case syntaxFragment(prefix: String, node: Syntax)
         case rendered(String)
 
         var text: String {
             switch self {
             case .syntax(let declarations): declarations.description
+            case .syntaxFragment(let prefix, let node): prefix + node.description
             case .rendered(let text): text
             }
         }
@@ -26,9 +28,9 @@ package struct TLAModuleSource: Sendable, Hashable {
         static func == (lhs: Self, rhs: Self) -> Bool {
             switch (lhs, rhs) {
             case (.syntax(let a), .syntax(let b)):
-                a == b || a.tokens().elementsEqual(b.tokens()) {
-                    $0.leadingTrivia == $1.leadingTrivia && $0.spelling == $1.spelling
-                }
+                sameSyntax(a, b)
+            case (.syntaxFragment(let prefixA, let a), .syntaxFragment(let prefixB, let b)):
+                prefixA == prefixB && sameSyntax(a, b)
             case (.rendered(let a), .rendered(let b)): a == b
             default: false
             }
@@ -37,11 +39,24 @@ package struct TLAModuleSource: Sendable, Hashable {
         func hash(into hasher: inout Hasher) {
             switch self {
             case .syntax(let declarations):
-                for token in declarations.tokens() {
-                    hasher.combine(token.leadingTrivia)
-                    hasher.combine(token.spelling)
-                }
+                Self.hashSyntax(declarations, into: &hasher)
+            case .syntaxFragment(let prefix, let node):
+                hasher.combine(prefix)
+                Self.hashSyntax(node, into: &hasher)
             case .rendered(let text): hasher.combine(text)
+            }
+        }
+
+        private static func sameSyntax<Node: SyntaxProtocol>(_ a: Node, _ b: Node) -> Bool {
+            a == b || a.tokens().elementsEqual(b.tokens()) {
+                $0.leadingTrivia == $1.leadingTrivia && $0.spelling == $1.spelling
+            }
+        }
+
+        private static func hashSyntax(_ node: some SyntaxProtocol, into hasher: inout Hasher) {
+            for token in node.tokens() {
+                hasher.combine(token.leadingTrivia)
+                hasher.combine(token.spelling)
             }
         }
     }
@@ -83,17 +98,20 @@ package struct TLAModuleSource: Sendable, Hashable {
     var body: [String] { (declarations?.lines ?? []) + content.map(\.text) }
 
     init(name: String, headerComments: [String], extends: [String], declarations: Declarations, body: [Section]) {
-        self.init(name: name, headerComments: headerComments, extends: extends, body: [])
-        content = body
+        self.init(name: name, headerComments: headerComments, extends: extends, sections: body)
         self.declarations = declarations
         variableNames = declarations.variables
     }
 
     package init(name: String, headerComments: [String] = [], extends: [String], body: [String]) {
+        self.init(name: name, headerComments: headerComments, extends: extends, sections: body.map(Section.rendered))
+    }
+
+    init(name: String, headerComments: [String] = [], extends: [String], sections: [Section]) {
         self.name = name
         self.headerComments = headerComments
         imports = extends
-        content = body.map(Section.rendered)
+        content = sections
     }
 
     /// The module with these definitions after its body, before the terminator.
