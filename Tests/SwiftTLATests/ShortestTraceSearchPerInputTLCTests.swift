@@ -40,8 +40,7 @@ struct ShortestTraceSearchPerInputTLCTests {
             .terminates
         ]
         let scenario = Machine.ValidationScenario.run(id, configuration: configuration, checking: checks, deadlock: nil)
-        let project = packageRoot()
-        let source = project.appendingPathComponent("Sources/SwiftTLAEngineModels/ShortestTraceSearch.swift")
+        let source = packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/ShortestTraceSearch.swift")
         let compiler = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch")
         let rendered = try compiler.render(validation: scenario)
 
@@ -50,33 +49,11 @@ struct ShortestTraceSearchPerInputTLCTests {
         #expect(final.trace == input.trace)
         #expect(final.traceEdges == input.traceEdges)
 
-        let toolRoot = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
-        let toolchain = try JSONDecoder().decode(PinnedTLCToolchain.self, from: Data(contentsOf:
-            project.appendingPathComponent("Verification/FiniteGraph/toolchain.json")))
-        #if arch(arm64)
-        let architecture = "arm64"
-        #else
-        let architecture = "x86_64"
-        #endif
-        let pin = try referencePin(from: toolchain, javaArchive: #require(toolchain.java.archives[architecture]), toolRoot: toolRoot)
-        let tools = try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: project, pin: pin)
-
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let native = directory.appendingPathComponent("swift")
-        let oracle = directory.appendingPathComponent("tlc")
         let maximumStates = 128
-        let swiftReport = try NativeValidationRunner.run(scenario: scenario, caseID: id, rendered: rendered,
-            maximumStates: maximumStates, to: native)
-        let tlcReport = try GeneratedTLCOracle.capture(scenario: scenario, id: id, rendered: rendered,
-            maximumStates: maximumStates, timeout: 120, tools: tools, pin: pin, to: oracle)
-        let comparison = try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: id,
-            native: native, oracle: oracle, rendered: rendered, to: directory.appendingPathComponent("comparison"))
-        try #require(swiftReport.graphComplete && tlcReport.graphComplete && comparison.graphCompared)
-        try #require(comparison.result == "exact", "\(id): \(comparison.difference ?? "no difference recorded")")
-        #expect(Set(comparison.properties.keys) == rendered.checkNames)
-        #expect(comparison.properties.count == checks.count)
-        #expect(comparison.properties.values.allSatisfy { $0 == .satisfied })
+        let (swiftReport, oracle) = try expectCompleteConfiguredTLCMatch(scenario: scenario, caseID: id,
+            rendered: rendered, maximumStates: maximumStates, in: directory)
 
         if index == 0 {
             // Both inputs have the same roots, goal, counts and verdicts. Swapping the two
