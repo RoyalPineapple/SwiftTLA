@@ -1,4 +1,5 @@
 import Foundation
+import TLAPlusSyntax
 
 @usableFromInline
 enum FormalStringIdentity {
@@ -162,7 +163,27 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    public var description: String { _tlaForm() }
+    public var description: String { _tlaForm().spelling }
+
+    /// Literal syntax using the value's names as supplied. The caller resolves model-value symbols before rendering.
+    var expressionSyntax: TLAPlusSyntax.ExprSyntax? { _tlaForm().syntax }
+
+    private enum RenderedForm {
+        case expression(ExprSyntax)
+        case text(String)
+
+        var syntax: ExprSyntax? {
+            guard case .expression(let syntax) = self else { return nil }
+            return syntax
+        }
+
+        var spelling: String {
+            switch self {
+            case .expression(let syntax): syntax.description
+            case .text(let spelling): spelling
+            }
+        }
+    }
 
     package var isTLCConfigurationLiteral: Bool {
         switch self {
@@ -176,10 +197,10 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    private func _tlaForm(_ depth: Int = 0) -> String {
+    private func _tlaForm(_ depth: Int = 0) -> RenderedForm {
         switch self {
         case .int(let n): return Self._integerForm(n)
-        case .bool(let b): return b ? "TRUE" : "FALSE"
+        case .bool(let b): return .expression(.boolean(b))
         case .string(let value):
             var literal = "\""
             for scalar in FormalStringEncoding.encode(value).unicodeScalars {
@@ -193,47 +214,117 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
                 default: literal.unicodeScalars.append(scalar)
                 }
             }
-            return literal + "\""
-        case .set(let s):
-            return "{\(s.map { $0._tlaForm(depth) }.sorted().joined(separator: ", "))}"
-        case .tuple(let t):
-            return "<<\(t.map { $0._tlaForm(depth) }.joined(separator: ", "))>>"
-        case .record(let r):
-            if r.fields.isEmpty || !r.fields.allSatisfy({ isTLARecordFieldName($0.name) }) {
-                let entries = r.fields.map { (Self.string($0.name), $0.value) }
-                // shortcut: preserve duplicate-key payloads until their value contract is resolved.
-                if Set(entries.map { $0.0 }).count == entries.count {
-                    return Self.function(Dictionary(uniqueKeysWithValues: entries))._tlaForm(depth)
-                }
+            return .text(literal + "\"")
+        case .set(let values):
+            // Set spelling is ordered by the rendered members. Function domains use their own key order.
+            let members = values.map {
+                let form = $0._tlaForm(depth)
+                return (syntax: form.syntax, spelling: form.spelling)
+            }.sorted { $0.spelling < $1.spelling }
+            let elements = members.compactMap(\.syntax)
+            if elements.count == members.count {
+                return .expression(SetEnumerationExprSyntax(elements: elements).expression)
             }
-            let fields = r.fields.map { "\($0.name) |-> \($0.value._tlaForm(depth))" }
-            return "[\(fields.joined(separator: ", "))]"
-        case .function(let mapping):
-            let sorted = mapping.sorted(by: { $0.key < $1.key })
-            let innerDepth = depth + 1
-            var xs = "__tla_fn_\(depth)"
-            if sorted.isEmpty { return "[\(xs) \\in {} |-> TRUE]" }
-            let rendered = sorted.map { (key: $0.key._tlaForm(innerDepth), value: $0.value._tlaForm(innerDepth)) }
-            while rendered.contains(where: { $0.key.contains(xs) || $0.value.contains(xs) }) { xs += "_" }
-            let values = Set(sorted.map(\.value))
-            let domain = "{\(rendered.map(\.key).joined(separator: ", "))}"
-            if values.count == 1 {
-                return "[\(xs) \\in \(domain) |-> \(rendered[0].value)]"
+            return .text("{\(members.map(\.spelling).joined(separator: ", "))}")
+        case .tuple(let values):
+            let members = values.map { $0._tlaForm(depth) }
+            let elements = members.compactMap(\.syntax)
+            if elements.count == members.count { return .expression(.tuple(elements)) }
+            return .text("<<\(members.map(\.spelling).joined(separator: ", "))>>")
+        case .record(let record): return Self._recordForm(record, depth: depth)
+        case .function(let mapping): return Self._functionForm(mapping, depth: depth)
+        case .constant(let name):
+            if isTLADeclarationName(name), let identifier = try? IdentifierSyntax(validating: name) {
+                return .expression(.reference(identifier))
             }
-            let body = rendered.map { "(\(xs) = \($0.key)) -> \($0.value)" }.joined(separator: " [] ")
-            return "[\(xs) \\in \(domain) |-> CASE \(body)]"
-
-        case .constant(let name): return name
+            return .text(name)
         }
     }
 
-    private static func _integerForm(_ value: Int) -> String {
+    private static func _recordForm(_ record: TLARecord, depth: Int) -> RenderedForm {
+        let literalNames = !record.fields.isEmpty && record.fields.allSatisfy { isTLARecordFieldName($0.name) }
+        if !literalNames {
+            let entries = record.fields.map { (Self.string($0.name), $0.value) }
+            // Preserve duplicate-key payloads until their value contract is resolved.
+            if Set(entries.map { $0.0 }).count == entries.count {
+                return _functionForm(Dictionary(uniqueKeysWithValues: entries), depth: depth)
+            }
+        }
+        let fields = record.fields.map { (name: $0.name, form: $0.value._tlaForm(depth)) }
+        if literalNames, Set(fields.map(\.name)).count == fields.count {
+            let typedFields = fields.compactMap { field -> (IdentifierSyntax, ExprSyntax)? in
+                guard let identifier = try? IdentifierSyntax(validating: field.name),
+                      let value = field.form.syntax else { return nil }
+                return (identifier, value)
+            }
+            if typedFields.count == fields.count, let syntax = try? RecordExprSyntax(.literal, fields: typedFields) {
+                return .expression(syntax.expression)
+            }
+        }
+        let rendered = fields.map { "\($0.name) |-> \($0.form.spelling)" }
+        return .text("[\(rendered.joined(separator: ", "))]")
+    }
+
+    private static func _functionForm(_ mapping: [Self: Self], depth: Int) -> RenderedForm {
+        let entries = mapping.sorted { $0.key < $1.key }.map {
+            (key: $0.key._tlaForm(depth + 1), value: $0.value._tlaForm(depth + 1))
+        }
+        let rendered = entries.map { (key: $0.key.spelling, value: $0.value.spelling) }
+        var name = "__tla_fn_\(depth)"
+        while rendered.contains(where: { $0.key.contains(name) || $0.value.contains(name) }) { name += "_" }
+        let constantValue = Set(mapping.values).count == 1
+        if let syntax = _functionSyntax(entries, binder: name, constantValue: constantValue) {
+            return .expression(syntax)
+        }
+        let domain = "{\(rendered.map(\.key).joined(separator: ", "))}"
+        if rendered.isEmpty { return .text("[\(name) \\in \(domain) |-> TRUE]") }
+        if constantValue { return .text("[\(name) \\in \(domain) |-> \(rendered[0].value)]") }
+        let body = rendered.map { "(\(name) = \($0.key)) -> \($0.value)" }.joined(separator: " [] ")
+        return .text("[\(name) \\in \(domain) |-> CASE \(body)]")
+    }
+
+    private static func _functionSyntax(
+        _ entries: [(key: RenderedForm, value: RenderedForm)], binder name: String, constantValue: Bool
+    ) -> ExprSyntax? {
+        guard let binder = try? IdentifierSyntax(validating: name) else { return nil }
+        let keys = entries.compactMap(\.key.syntax)
+        guard keys.count == entries.count else { return nil }
+        let body: ExprSyntax
+        if entries.isEmpty {
+            body = .boolean(true)
+        } else if constantValue {
+            guard let value = entries[0].value.syntax else { return nil }
+            body = value
+        } else {
+            let variable = ExprSyntax.reference(binder)
+            var arms: [CaseArmSyntax] = []
+            for (key, entry) in zip(keys, entries) {
+                // The binary builder groups prefix operands, changing the legacy negative-key spelling.
+                guard key.expressionKind != .prefix(.negative), let value = entry.value.syntax else { return nil }
+                arms.append(.init(condition: .parentheses(.equal(variable, key)), value: value))
+            }
+            guard let cases = try? CaseExprSyntax(arms: arms) else { return nil }
+            body = cases.expression
+        }
+        let domain = SetEnumerationExprSyntax(elements: keys).expression
+        return (try? FunctionConstructorExprSyntax(name: binder, domain: domain, body: body))?.expression
+    }
+
+    private static func _integerForm(_ value: Int) -> RenderedForm {
         // TLC parses only 32-bit natural literals; split larger values into small operands.
         let radix = 1_000_000_000
-        guard value < -radix || value > radix else { return "\(value)" }
-        let quotient = value / radix
+        if (-radix...radix).contains(value) {
+            let literal = ExprSyntax.integer(value.magnitude)
+            return .expression(value < 0 ? PrefixOperatorExprSyntax(operator: .negative, operand: literal).expression : literal)
+        }
+        let quotient = _integerForm(value / radix)
         let remainder = value % radix
-        return "(\(_integerForm(quotient)) * \(radix) \(remainder < 0 ? "-" : "+") \(remainder.magnitude))"
+        if value > 0, let factor = quotient.syntax {
+            let product = ExprSyntax.binary(factor, .multiply, .integer(UInt(radix)))
+            return .expression(.parentheses(.add(product, .integer(remainder.magnitude))))
+        }
+        // The large-negative spelling relies on SANY's grouping of unary minus and multiplication.
+        return .text("(\(quotient.spelling) * \(radix) \(remainder < 0 ? "-" : "+") \(remainder.magnitude))")
     }
 }
 
