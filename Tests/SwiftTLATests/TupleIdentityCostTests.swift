@@ -61,3 +61,55 @@ struct TupleIdentityCostTests {
         #expect(sourceReads.count > 0)
     }
 }
+
+extension TupleIdentityCostTests {
+    @Test("Generated tuple VIEW checking and capture merge only states with the same projection")
+    func generatedViewQuotient() throws {
+        typealias Machine = TupleViewAdmissionModel.Machine
+        let scenario = Machine.ValidationScenario.run("admission", checking: [], deadlock: nil, view: .evaluated)
+        let starts = try scenario.initialMachines()
+        #expect(starts.count == 4)
+        #expect(Set(starts.map(\.snapshot)).count == 4)
+
+        let checked = try scenario.runValidation(initialMachines: starts, maximumStates: 4, checking: scenario.checking,
+            stopOnViolation: false, stopOnReachability: false) { _ in }
+        #expect(checked.completion == .exhausted)
+        #expect(checked.initialStates == 2)
+        #expect(checked.states == 2)
+
+        let view = try #require(TLAStateProjection.Token(validating: "View"))
+        var seen: Set<TLAValue> = []
+        let captured = try scenario.captureValidation(initialMachines: starts, maximumStates: 4, checking: scenario.checking,
+            stopOnViolation: false, stopOnReachability: false, fairness: []) { observation in
+                guard case .state = observation.event else { return }
+                guard case .evaluated(let value) = observation.identity else {
+                    Issue.record("Expected an evaluated tuple VIEW for each representative")
+                    return
+                }
+                var collector = _NativeProjectionCollector()
+                try collector.field(view, value) { value, sink in try value._visitFormalValue(into: &sink) }
+                seen.insert(try #require(try collector.projection().value(for: view)))
+            }
+        #expect(captured.completion == .exhausted)
+        #expect(captured.initialStates == 2)
+        #expect(captured.states == 2)
+        let offsets = TLAValue.function([.int(0): .int(7)])
+        #expect(seen == [.tuple([offsets, .int(1)]), .tuple([offsets, .int(2)])])
+    }
+
+    @Test("An unchecked refinement snapshot is validated before evaluating its tuple VIEW")
+    func rejectsMalformedViewStart() throws {
+        typealias Machine = TupleViewAdmissionModel.Machine
+        let scenario = Machine.ValidationScenario.run("admission", checking: [], deadlock: nil, view: .evaluated)
+        let bad = Machine._machineForRefinement(.init(offsets: .init(_function: [1: 7]), key: Int.max, omitted: 0))
+        let diagnostic = TLAStateProjectionDiagnostic.invalidValue(path: "ZeroBasedSequence requires keys 0..<count")
+        #expect(throws: diagnostic) {
+            _ = try scenario.runValidation(initialMachines: [bad], maximumStates: 4, checking: scenario.checking,
+                stopOnViolation: false, stopOnReachability: false) { _ in Issue.record("An invalid state was admitted") }
+        }
+        #expect(throws: diagnostic) {
+            _ = try scenario.captureValidation(initialMachines: [bad], maximumStates: 4, checking: scenario.checking,
+                stopOnViolation: false, stopOnReachability: false, fairness: []) { _ in Issue.record("An invalid state was admitted") }
+        }
+    }
+}
