@@ -95,8 +95,11 @@ struct ProcessFairnessExemptionTests {
         func obligations(in rendered: RenderedSpecification) throws -> [Substring] {
             let plusCal = try rendered.plusCalBundle()
             #expect(plusCal.cfg.hasPrefix("SPECIFICATION Spec\n"))
-            let spec = try #require(plusCal.root.tla.range(of: "\nSpec ==\n"))
-            return plusCal.root.tla[spec.upperBound...].split(separator: "\n", omittingEmptySubsequences: false)
+            guard let spec = plusCal.tla.range(of: "\nSpec ==\n") else {
+                Issue.record("The bundled PlusCal translation has no Spec definition")
+                return []
+            }
+            return plusCal.tla[spec.upperBound...].split(separator: "\n", omittingEmptySubsequences: false)
                 .prefix(while: { !$0.isEmpty && !$0.hasPrefix("\\*") }).filter { $0.contains("WF_") }
         }
         let strictObligations = try obligations(in: strictRender)

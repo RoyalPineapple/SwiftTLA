@@ -1,5 +1,6 @@
 import PortTestScope
 import UpstreamPorts
+import SwiftTLA
 import Foundation
 import Testing
 @testable import UpstreamParity
@@ -32,17 +33,20 @@ struct PlusCalPortExportTests {
         #expect(!translation.contains("\nInv =="))
         #expect(surviving.contains("\nInv =="))
 
-        func definition(_ name: String, in module: some StringProtocol) throws -> String {
-            let header = try #require(module.range(of: "\n\(name) ==\n"))
+        func definition(_ name: String, in module: some StringProtocol) -> String {
+            guard let header = module.range(of: "\n\(name) ==\n") else {
+                Issue.record("Missing definition for \(name)")
+                return ""
+            }
             return module[header.upperBound...].split(separator: "\n", omittingEmptySubsequences: false)
                 .prefix(while: { $0.first?.isWhitespace == true }).joined(separator: "\n")
         }
-        let ordinary = try definition("Init", in: translation)
+        let ordinary = definition("Init", in: translation)
         let baseControl = try #require(ordinary.split(separator: "\n").first { $0.contains("pc =") })
         #expect(baseControl.contains("|-> \"ncs\""))
         #expect(!ordinary.contains("/\\ Inv"))
-        let selectedInit = try definition(String(selected), in: surviving)
-        #expect(selectedInit == (try definition("Init", in: direct.tla)))
+        let selectedInit = definition(String(selected), in: surviving)
+        #expect(selectedInit == definition("Init", in: direct.tla))
         #expect(selectedInit.contains("pc \\in [1..N -> {\"cs\", \"e1\""))
         #expect(selectedInit.contains("/\\ Inv"))
 
@@ -55,8 +59,8 @@ struct PlusCalPortExportTests {
         #expect(specDirective.hasPrefix("SPECIFICATION "))
         let specName = specDirective.dropFirst("SPECIFICATION ".count)
         #expect(specName != "Spec")
-        let selectedBehavior = try definition(String(specName), in: surviving).split(separator: "\n")
-        let directBehavior = try definition("Spec", in: direct.tla).split(separator: "\n")
+        let selectedBehavior = definition(String(specName), in: surviving).split(separator: "\n")
+        let directBehavior = definition("Spec", in: direct.tla).split(separator: "\n")
         #expect(selectedBehavior.first.map(String.init) == "  /\\ \(selected)")
         #expect(selectedBehavior.dropFirst() == directBehavior.dropFirst())
     }
