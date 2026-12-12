@@ -257,8 +257,8 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         }
         let components = try fairComponents(in: states, fairness: fairness, enabled: enabled)
 
-        let reachable = try traversal.reachable(from: initialStates)
         var prefixes = traversal.prefixPaths(in: nil)
+        let reachable = try prefixes.reachable(from: initialStates)
         let orderedInitialStates = initialStates.sorted(by: stateOrder)
         var witness: FairLassoWitness<State, Action?>?
         for source in reachable.sorted(by: stateOrder) {
@@ -581,12 +581,11 @@ package struct GraphEdge<State: Hashable & Sendable, Action: Hashable & Sendable
 }
 
 /// Adapts the checker's explicit edges to the generated search's one-based state numbers.
-/// Reachability uses the original row order. Witnesses and SCCs share the same stable edge sort.
+/// Reachability, witness prefixes and SCCs share the same stable edge sort.
 private struct LivenessTraversal<State: Hashable & Sendable, Action: Hashable & Sendable>: Sendable {
     let states: [State]
     let numbers: [State: Int]
     let edges: [GraphEdge<State, Action>]
-    let original: LivenessAdjacency
     let ordered: LivenessAdjacency
 
     init(states: Set<State>, transitions: [State: [GraphEdge<State, Action>]],
@@ -598,22 +597,19 @@ private struct LivenessTraversal<State: Hashable & Sendable, Action: Hashable & 
         var offsets = [0]
         offsets.reserveCapacity(states.count + 1)
         var targets: [Int] = []
-        var orderedTargets: [Int] = []
         var orderedEdges: [GraphEdge<State, Action>] = []
         for state in allStates {
             let row = transitions[state] ?? []
             // Incomplete or invalid public analysis is rejected before these rows are used.
-            targets.append(contentsOf: row.compactMap { numbers[$0.target] })
             for edge in row.sorted(by: orderedBy) {
                 guard let target = numbers[edge.target] else { continue }
-                orderedTargets.append(target)
+                targets.append(target)
                 orderedEdges.append(edge)
             }
             offsets.append(targets.count)
         }
         edges = orderedEdges
-        original = .init(offsets: offsets, targets: targets, originalPositions: nil)
-        ordered = .init(offsets: offsets, targets: orderedTargets, originalPositions: nil)
+        ordered = .init(offsets: offsets, targets: targets, originalPositions: nil)
     }
 
     func orderedEdges(from state: State) -> ArraySlice<GraphEdge<State, Action>> {
@@ -623,9 +619,8 @@ private struct LivenessTraversal<State: Hashable & Sendable, Action: Hashable & 
 
     func reachable(from initial: [State], in allowed: Set<State>? = nil) throws -> Set<State> {
         guard !initial.isEmpty else { return [] }
-        let graph = allowed.map { original.restrictingTargets(to: numbered($0)) } ?? original
-        let result = try graph.search(from: initial.compactMap { numbers[$0] })
-        return Set(result.queue.map { states[$0 - 1] })
+        var paths = prefixPaths(in: allowed)
+        return try paths.reachable(from: initial)
     }
 
     func prefixPaths(in allowed: Set<State>?) -> LivenessPrefixPaths<State, Action> {
@@ -677,6 +672,16 @@ private struct LivenessPrefixPaths<State: Hashable & Sendable, Action: Hashable 
     let graph: LivenessAdjacency
     let allowed: Set<State>?
     var trees: [Int: (parent: [Int], parentEdge: [Int])] = [:]
+
+    mutating func reachable(from initial: [State]) throws -> Set<State> {
+        let roots = initial.compactMap { traversal.numbers[$0] }
+        let searched = try graph.search(from: roots)
+        // A single root yields the same ordered predecessor tree as a prefix search from that root.
+        if roots.count == 1, let root = roots.first {
+            trees[root] = (searched.parent, searched.parentEdge)
+        }
+        return Set(searched.queue.map { traversal.states[$0 - 1] })
+    }
 
     mutating func path(from source: State, to destination: State) throws -> ([State], [GraphEdge<State, Action>])? {
         guard allowed?.contains(source) != false, allowed?.contains(destination) != false,
