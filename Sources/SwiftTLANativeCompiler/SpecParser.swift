@@ -433,7 +433,13 @@ package final class ParserSession {
         var modules: [String: TLASpec] = [:]
     }
     let importedModules: [String: TLASpec]
-    let linkedLibraries: [String: EnumDeclSyntax]
+    enum LinkedLibrary {
+        case declaration(EnumDeclSyntax)
+        case ambiguous([String])
+    }
+
+    let linkedLibraries: [String: LinkedLibrary]
+    var linkedLibraryDiagnostic: SourceParseDiagnostic?
     var reachedLibraryFunctions: [String: [String: FunctionCallExprSyntax]] = [:]
     var specBindings = SpecBindings()
     var algorithmParseFailure: String?
@@ -448,7 +454,7 @@ package final class ParserSession {
     /// expression in a session with a constant environment, unbound-name rule and outer scope of their choosing.
     package init(
         sourceTypes: SourceTypeMetadata = .init(), importedModules: [String: TLASpec] = [:],
-        linkedLibraries: [String: EnumDeclSyntax] = [:],
+        linkedLibraries: [String: LinkedLibrary] = [:],
         modelTypeName: String? = nil, effectBinding: String? = nil,
         configurationReceiver: String? = nil, configurationFields: [AuthoredStateField] = [],
         authoredState: AuthoredStateBinding = .init(),
@@ -3327,7 +3333,7 @@ package enum SpecParser {
         package var modelTypeName: String?
         package var sourceTypes = SourceTypeMetadata()
         package var importedModules: [String: TLASpec] = [:]
-        package var linkedLibrarySources: [String: String] = [:]
+        package var linkedLibrarySources: [String: LinkedDeclarations.LibrarySource] = [:]
         /// The registered State, when the header names one.
         package var authoredState: (header: SpecTypeHeader, state: StructDeclSyntax)?
         package var configurationReceiver: String?
@@ -3363,8 +3369,13 @@ package enum SpecParser {
 
     /// Parses one model's `#spec` closure. Throws the first source diagnostic.
     package static func parse(_ input: ParseInput) throws -> ParsedSource {
-        let libraries = input.linkedLibrarySources.compactMapValues {
-            Parser.parse(source: $0).statements.first?.item.as(EnumDeclSyntax.self)
+        let libraries: [String: ParserSession.LinkedLibrary] = input.linkedLibrarySources.compactMapValues {
+            switch $0 {
+            case .declaration(let source):
+                return Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self)
+                    .map(ParserSession.LinkedLibrary.declaration)
+            case .ambiguous(let names): return .ambiguous(names)
+            }
         }
         func session(_ authoredState: ParserSession.AuthoredStateBinding = .init(),
                      configurationFields: [AuthoredStateField] = []) -> ParserSession {
@@ -3374,7 +3385,15 @@ package enum SpecParser {
                 authoredState: authoredState, armLocation: input.armLocation)
         }
         let authoredState = try input.authoredState.map {
-            try session().authoredStateBinding($0.header, state: $0.state, closure: input.closure)
+            let parser = session()
+            let binding: ParserSession.AuthoredStateBinding
+            do {
+                binding = try parser.authoredStateBinding($0.header, state: $0.state, closure: input.closure)
+            } catch {
+                throw parser.linkedLibraryDiagnostic ?? error
+            }
+            if let diagnostic = parser.linkedLibraryDiagnostic { throw diagnostic }
+            return binding
         } ?? .init()
         var configurationFields: [AuthoredStateField] = []
         if let configuration = input.configuration {
@@ -3387,7 +3406,7 @@ package enum SpecParser {
         let parser = session(authoredState, configurationFields: configurationFields)
         let helpers = try parser.helperDefinitions(input.helperFunctions)
         var specification = parser.parseSpecClosure(named: input.name, input.closure)
-        if let diagnostic = specification.diagnostics.first { throw diagnostic }
+        if let diagnostic = parser.linkedLibraryDiagnostic ?? specification.diagnostics.first { throw diagnostic }
         try specification.addHelperDefinitions(helpers, declarations: input.helperFunctions)
         specification.moduleInstances += try parser.linkedLibraryInstances()
         specification.observesTransitionEffects = input.observesTransitionEffects

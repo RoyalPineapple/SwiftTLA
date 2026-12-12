@@ -23,7 +23,7 @@ struct LibraryDeclarationTests {
     private static let second = SecondLibraryNamespace.CounterLibrary.self
 
     private static func source(write: String = "state.count.set(CounterLibrary.advance(state.count))", setup: String = "") -> String {
-        return """
+        """
             @TLAModel enum LibraryCounter {
                 struct State { var count: Int = 0 }
                 enum Action: String, CaseIterable, Sendable { case advance }
@@ -39,7 +39,7 @@ struct LibraryDeclarationTests {
 
     @Test("the imported library reaches just the definitions used by the typed call")
     func exportsOnlyReachedLibraryDefinitions() throws {
-        let source = Self.source(write: "state.count.set(CounterLibrary.advance(state.count))")
+        let source = Self.source()
         let linked = TLAStandardLibrary.linked + [CounterLibrary.self]
         let model = try CompiledModel(source: source, declarationNamed: "LibraryCounter", linked: linked)
         let bundle = try model.render().tlaBundle
@@ -73,8 +73,8 @@ struct LibraryDeclarationTests {
 
     @Test("one linked declaration resolves its own body, including a repeated link")
     func distinctBodiesAndRepeatedMetatype() throws {
-        let libraries: [(any TLALinked.Type, Int)] = [(Self.first, 101), (Self.second, 202)]
-        for (type, result) in libraries {
+        let libraries: [(any TLALinked.Type, Int, Int)] = [(Self.first, 101, 202), (Self.second, 202, 101)]
+        for (type, expectedIncrement, otherIncrement) in libraries {
             func bundle(_ linked: [any TLALinked.Type]) throws -> TLAModuleBundle {
                 try CompiledModel(source: Self.source(), declarationNamed: "LibraryCounter", linked: linked).render().tlaBundle
             }
@@ -82,7 +82,9 @@ struct LibraryDeclarationTests {
             let twice = try bundle([type, type])
             #expect(once == twice)
             let library = try #require(once.imports.first { $0.name == "CounterLibrary" })
-            #expect(library.tla.contains("== \(result)"))
+            #expect(library.tla.contains("advance("))
+            #expect(library.tla.contains("\(expectedIncrement)"))
+            #expect(!library.tla.contains("\(otherIncrement)"))
         }
     }
 

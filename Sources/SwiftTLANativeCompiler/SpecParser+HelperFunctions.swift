@@ -173,6 +173,7 @@ extension ParserSession {
                                         helper name: String) throws(SourceParseDiagnostic) -> StateExpr {
         algorithmParseFailure = nil
         guard let value = decodeTypedFacadeValue(syntax, scope: scope) else {
+            if let diagnostic = linkedLibraryDiagnostic { throw diagnostic }
             let reason = algorithmParseFailure.map { " " + $0 } ?? ""
             algorithmParseFailure = nil
             throw SourceParseDiagnostic(
@@ -186,6 +187,7 @@ extension ParserSession {
 
     /// `name(arguments)`, where `name` is a helper the model calls, or a closure parameter of the helper being read.
     func decodeHelperFunctionCall(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
+        guard !recordLinkedLibraryAmbiguity(call, scope: scope) else { return nil }
         if let (library, function) = linkedLibraryFunction(call, scope: scope) {
             do {
                 let signature = try helperSignature(function)

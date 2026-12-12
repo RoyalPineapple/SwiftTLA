@@ -850,5 +850,15 @@
     "expect_layer": "tests",
     "expect_test": "LibraryDeclarationTests",
     "why": "The call still carries its library-qualified name but no model instance binds it. The library suite uses the real plugin and named imported module, and a seeded compile-time rejection also catches this broken binding."
+  },
+  {
+    "id": "linked-library-keeps-one-metatype-per-short-name",
+    "construct": "Resolution of linked authored Swift library names",
+    "file": "Sources/SwiftTLACompilerSupport/LinkedDeclarations.swift",
+    "find": "                libraries[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] =\n                    SharedSource(type: entry, text: source)",
+    "replace": "                libraries[entry.tlaSwiftName] = [ObjectIdentifier(entry): SharedSource(type: entry, text: source)]",
+    "expect_layer": "tests",
+    "expect_test": "LibraryDeclarationTests/rejectsAmbiguousLibraryCalls",
+    "why": "Two different metatypes become one registry entry, so the model quietly binds its call to whichever library the plugin lists last. The named test requires a source diagnostic that lists both candidates in both link orders."
   }
 ]

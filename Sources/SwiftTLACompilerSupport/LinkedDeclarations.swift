@@ -11,27 +11,38 @@ package struct LinkedDeclarations: Sendable {
     }
 
     package let modules: [String: TLASpec]
-    package let librarySources: [String: String]
+    package enum LibrarySource: Sendable {
+        case declaration(String)
+        case ambiguous([String])
+    }
+
+    package let librarySources: [String: LibrarySource]
     /// Keep every distinct declaration even when the Swift names or sources coincide.
     private let sharedSources: [String: [ObjectIdentifier: SharedSource]]
 
     package init(_ linked: [any TLALinked.Type]) {
         var modules: [String: TLASpec] = [:]
-        var librarySources: [String: String] = [:]
+        var libraries: [String: [ObjectIdentifier: SharedSource]] = [:]
         var sharedSources: [String: [ObjectIdentifier: SharedSource]] = [:]
         for entry in linked {
             switch entry.tlaLinkage {
             case .formalModule(let module):
                 if modules[entry.tlaSwiftName] == nil { modules[entry.tlaSwiftName] = module }
             case .librarySource(let source):
-                if librarySources[entry.tlaSwiftName] == nil { librarySources[entry.tlaSwiftName] = source }
+                libraries[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] =
+                    SharedSource(type: entry, text: source)
             case .source(let source):
                 sharedSources[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] =
                     SharedSource(type: entry, text: source)
             }
         }
         self.modules = modules
-        self.librarySources = librarySources
+        self.librarySources = libraries.mapValues { candidates in
+            if candidates.count == 1, let declaration = candidates.values.first {
+                return .declaration(declaration.text)
+            }
+            return .ambiguous(candidates.values.map { Self.displayName(of: $0.type) }.sorted())
+        }
         self.sharedSources = sharedSources
     }
 
@@ -60,10 +71,7 @@ package struct LinkedDeclarations: Sendable {
         while let (name, use, owner) = pending.popLast() {
             guard reached[name] == nil, let candidates = sharedSources[name] else { continue }
             guard candidates.count == 1, let candidate = candidates.values.first else {
-                let names = candidates.values.map {
-                    String(reflecting: $0.type).split(separator: ".")
-                        .filter { !$0.hasPrefix("(unknown context at ") }.joined(separator: ".")
-                }.sorted().joined(separator: ", ")
+                let names = candidates.values.map { Self.displayName(of: $0.type) }.sorted().joined(separator: ", ")
                 let dependency = owner.map { " It is referenced by linked type '\($0)'." } ?? ""
                 throw SourceParseDiagnostic(
                     message: "Ambiguous linked Swift type '\(name)'.\(dependency)", source: use,
@@ -78,6 +86,11 @@ package struct LinkedDeclarations: Sendable {
             }
         }
         return reached.keys.sorted().compactMap { reached[$0] }
+    }
+
+    private static func displayName(of type: any TLALinked.Type) -> String {
+        String(reflecting: type).split(separator: ".")
+            .filter { !$0.hasPrefix("(unknown context at ") }.joined(separator: ".")
     }
 
     private static func localTypeNames(in members: MemberBlockItemListSyntax) -> Set<String> {
