@@ -12,8 +12,8 @@ Static mode: test existence only. No test results were supplied, so the
 ## Summary
 
 - Rows: 121 (66 closed, 55 open)
-- Rows naming at least one test: 31
-- Closed rows naming no guarding test: 35
+- Rows naming at least one test: 47
+- Closed rows naming no guarding test: 19
 - Problems found by this run: 0
 
 ## Closed rows with no guarding test
@@ -21,47 +21,31 @@ Static mode: test existence only. No test results were supplied, so the
 These rows are closed, but the ledger names no test that
 guards them. Until a test is named, nothing in CI keeps them closed.
 
-- `I1` Repair independent signed integer output checks and remove the direct-literal producer self-comparison.
 - `I3` Repair finite scalar action-call encoding and domain order in the existing output check.
 - `I4` Check the emitted fairness-free `Spec` body against its compiled state frame and Init/Next connection.
 - `I5i` Keep generated nested-link allocation independent of runtime parameter values.
-- `I5j` Preserve captured state reads in zero-based sequence literals and fills.
-- `I5n` Retain every reached native action failure through the existing validation callback.
-- `I5q` Check Init, stuttering Next and the complete frame for emitted base and fairness-profile specifications.
-- `I5s` Emit checked Int initialization failure-event sets across supported nondeterministic prefixes.
 - `I5u` Check complete unprojected fairness clauses for Next, unbound actions and unbound action groups.
-- `I5w` Allocate physical operator names without changing source lookup or operator identity.
 - `I5x` Preserve accepted model-parameter keyword names while allocating legal formal constants.
-- `I5ab` Preserve record keys through legal TLA construction, access and configured-value transport.
 - `I5ac` Preserve literal constructors in source keys and compilation fingerprints.
 - `I5ao` Reduce repeated native dispatcher stack storage for ordinary expression traversal.
-- `I5ap` Preserve resolved nominal identity in stored native sets and function keys.
-- `M0c` Separate call-depth and missing-context errors from logical recursive-domain failures in existing initial recovery.
 - `M0d` Check the existing zero-variable initial function with the complete output contract.
 - `M0.3` State the exact existing pilot domain.
 - `M0.5` Define the complete-program theorem statement before its component proofs.
-- `M1.2a` Derive the available typed root-state read child for the unshadowed, parameter-free scoped initializer route.
 - `M1.2b` Check the concrete ready-read evaluator instance and its complete initialization parent.
-- `M1.3a` Derive the call-free Int addition node case from its established child contracts.
 - `L1a` Connect the registered Algorithm's unannotated shared literal declaration to its compiled child and root.
 - `L2` State the independent literal outcome and its empty read/failure effects in the existing expression rules.
-- `L3a` Derive scalar literal extraction and recognized value-initializer acceptance from the actual code.
-- `L3b` Derive scalar constructor normalization and mandatory lowerer-check coverage from actual callers.
 - `L3c` Derive separation of live compiled expression occurrences and preservation of occurrence identity across copies.
-- `L3d` Derive typed literal transport through actual checking and resolution for the compiled pilot case.
-- `L3e` Supply the primitive input type for the unannotated scoped shared literal route.
 - `L3f` Derive the resolved initializer's target order and reached ID-prefix domain from the actual runtime.
 - `L4a` Retain token text and operator classification in the complete Int initial-output check.
 - `L4b` Check parsed statements for recognized scalar Int action captures and writes.
 - `L4c` Bind emitted primitive annotations independently of model declarations named Int, Bool, String or Swift.
-- `L4d` Derive the actual emitted literal binding, state assembly and TLA leaf constraint under named interpretation conditions.
 - `L5a` Check the concrete literal evaluator instance and its complete initialization parent.
 
 ## All rows
 
 | id | title | state | tests found/total | tests passed | layers | open |
 |---|---|---|---|---|---|---|
-| `I1` | Repair independent signed integer output checks and remove the direct-literal producer self-comparison. | closed | 0/0 |  |  | The row defers remaining proof limits to the prose below it; it names none itself. |
+| `I1` | Repair independent signed integer output checks and remove the direct-literal producer self-comparison. | closed | 1/1 |  | ledger-tests | The row defers remaining proof limits to the prose below it; it names none itself. |
 | `I2` | Make the existing CFG check retain selected behavior and all configuration directives. | closed | 3/3 |  | ledger-tests | The row names no remaining obligation. |
 | `I3` | Repair finite scalar action-call encoding and domain order in the existing output check. | closed | 0/0 |  |  | The row names no remaining obligation. |
 | `I4` | Check the emitted fairness-free `Spec` body against its compiled state frame and Init/Next connection. | closed | 0/0 |  |  | Fairness terms and profile bodies retain separate open obligations. |
@@ -75,25 +59,25 @@ guards them. Until a test is named, nothing in CI keeps them closed.
 | `I5g` | Route expression-form integer configuration values through existing definitions. | closed | 2/2 |  | ledger-tests | Pinned evaluator capacity and general integer correspondence remain separate open obligations. |
 | `I5h` | Share definition-backed final binding for closed constants and runtime parameters. | closed | 2/2 |  | ledger-tests | General formal imports, module replacements, integer representation and implementation correspondence remain open. |
 | `I5i` | Keep generated nested-link allocation independent of runtime parameter values. | closed | 0/0 |  |  | General namespace/source correspondence, formal imports and module-operator forwarding remain open. |
-| `I5j` | Preserve captured state reads in zero-based sequence literals and fills. | closed | 0/0 |  |  | General binder/source correspondence remains open. |
+| `I5j` | Preserve captured state reads in zero-based sequence literals and fills. | closed | 1/1 |  | ledger-tests | General binder/source correspondence remains open. |
 | `I5k` | Bind authored procedure parameters and their backing state to the same allocated formal name. | closed | 1/1 |  | ledger-tests | The row names no remaining obligation. |
 | `I5l` | Reserve `Terminating` for actual generated or authored termination contexts, preserving a free formal-core action name. | closed | 1/1 |  | ledger-tests | General namespace/control correspondence remains open. |
 | `I5m` | Reserve imported standard operator names during variable and action allocation. | closed | 1/1 |  | ledger-tests | Other declaration and import namespaces remain open. |
-| `I5n` | Retain every reached native action failure through the existing validation callback. | closed | 0/0 |  |  | Complete action event sites, before-prefix values and TLA event correspondence remain open. |
+| `I5n` | Retain every reached native action failure through the existing validation callback. | closed | 2/2 |  | ledger-tests | Complete action event sites, before-prefix values and TLA event correspondence remain open. |
 | `I5o` | Prevent lexical binders from capturing selected standard-module operators. | closed | 1/1 |  | ledger-tests | Other declaration namespaces, opaque imports and general binding correspondence remain open. |
 | `I5p` | Keep source property identities and labels while allocating distinct formal property names. | closed | 2/2 |  | ledger-tests | Other declarations, opaque imports and general binding correspondence remain open. |
-| `I5q` | Check Init, stuttering Next and the complete frame for emitted base and fairness-profile specifications. | closed | 0/0 |  |  | Projected, bound and mixed unsupported fairness tails, checker soundness and reconstructed export-metadata correspondence remain open. |
+| `I5q` | Check Init, stuttering Next and the complete frame for emitted base and fairness-profile specifications. | closed | 1/1 |  | ledger-tests | Projected, bound and mixed unsupported fairness tails, checker soundness and reconstructed export-metadata correspondence remain open. |
 | `I5r` | Allocate formal operator names against owning-module standard exports and generated declarations, preserving source IDs through imports and qualified instances. | closed | 2/2 |  | ledger-tests | Importer-only reserved symbols, late configured/runtime values, opaque imports and general namespace correspondence remain open. |
-| `I5s` | Emit checked Int initialization failure-event sets across supported nondeterministic prefixes. | closed | 0/0 |  |  | Order, multiplicity, other failure kinds and generic correspondence remain open. |
+| `I5s` | Emit checked Int initialization failure-event sets across supported nondeterministic prefixes. | closed | 2/2 |  | ledger-tests | Order, multiplicity, other failure kinds and generic correspondence remain open. |
 | `I5t` | Keep runtime parameter constants distinct from generated declarations and project their actual formal names into generated configuration metadata. | closed | 1/1 |  | ledger-tests | General namespace and source/backend correspondence remain open. |
 | `I5u` | Check complete unprojected fairness clauses for Next, unbound actions and unbound action groups. | closed | 0/0 |  |  | Generic fairness meaning, source/metadata correspondence and checker soundness remain open. |
 | `I5v` | Allocate legal TLA declaration names for accepted fairness-token prefixes and letterless identifiers. | closed | 1/1 |  | ledger-tests | Operator, module, constant/model-value, record-payload and explicit external-contract namespaces remain separate owned boundaries; general name correspondence remains open. |
-| `I5w` | Allocate physical operator names without changing source lookup or operator identity. | closed | 0/0 |  |  | Explicit contracts and general namespace/source/backend correspondence remain open. |
+| `I5w` | Allocate physical operator names without changing source lookup or operator identity. | closed | 3/3 |  | ledger-tests | Explicit contracts and general namespace/source/backend correspondence remain open. |
 | `I5x` | Preserve accepted model-parameter keyword names while allocating legal formal constants. | closed | 0/0 |  |  | Arbitrary value encoding, explicit contracts and general name correspondence remain open. |
 | `I5y` | Reserve predefined TLA names during physical declaration and binder allocation. | closed | 1/1 |  | ledger-tests | Constants/model values and explicit module contracts retain separate encoding obligations. |
 | `I5z` | Allocate physical formal-instance namespaces while retaining source handles and IDs. | closed | 1/1 |  | ledger-tests | Module names, generated-instance contracts, raw values and general namespace/source/backend interpretation remain open. |
 | `I5aa` | Allocate module-file names consistently across headers, references and export metadata. | closed | 2/2 |  | ledger-tests | General namespace soundness, generated/opaque module contracts, raw values, SANY interpretation and all complete six-link proof rows remain open. |
-| `I5ab` | Preserve record keys through legal TLA construction, access and configured-value transport. | closed | 0/0 |  |  | Duplicate raw keys, nested function/effectful children, generic projection, source/backend/kernel interpretation and complete observations remain open. |
+| `I5ab` | Preserve record keys through legal TLA construction, access and configured-value transport. | closed | 1/1 |  | ledger-tests | Duplicate raw keys, nested function/effectful children, generic projection, source/backend/kernel interpretation and complete observations remain open. |
 | `I5ac` | Preserve literal constructors in source keys and compilation fingerprints. | closed | 0/0 |  |  | General source-key injectivity, source/ID/backend interpretation and all complete six-link proof rows remain open. |
 | `I5ad` | Preserve closed-constant source names and values through legal output symbols. | closed | 1/1 |  | ledger-tests | Identity model-value encoding, later sibling/generated/runtime namespaces and general source/backend/observation correspondence retain separate obligations. |
 | `I5ae` | Keep operational action errors out of completed model-failure observations. | closed | 4/4 |  | ledger-tests | Full error/source correspondence, complete event sites and prefixes, TLA observations and checker/kernel soundness remain open. |
@@ -107,11 +91,11 @@ guards them. Until a test is named, nothing in CI keeps them closed.
 | `I5am` | Carry source values and shapes through raw expression decoding. | closed | 1/1 |  | ledger-tests | Values and shapes use that same frame; generic source/implementation correspondence is still open. |
 | `I5an` | Preserve known `Expr` wrapper shapes before source member and selector queries. | closed | 1/1 |  | ledger-tests | General contextual inference, opaque aliases, binding/overload interpretation, value conversion and source/IR/Swift/TLA/helper/kernel composition remain open. |
 | `I5ao` | Reduce repeated native dispatcher stack storage for ordinary expression traversal. | closed | 0/0 |  |  | General resource bounds, emitted-code equivalence and whole-language preservation still require proof. |
-| `I5ap` | Preserve resolved nominal identity in stored native sets and function keys. | closed | 0/0 |  |  | Record operands in SetExpr data constructors, raw string views/storage, source/IR/output/helper interpretation and checker composition remain open. |
+| `I5ap` | Preserve resolved nominal identity in stored native sets and function keys. | closed | 3/3 |  | ledger-tests | Record operands in SetExpr data constructors, raw string views/storage, source/IR/output/helper interpretation and checker composition remain open. |
 | `I6` | Reconcile implementation coverage with the accepted-constructor inventory. | open | 0/0 |  |  | Whole row is open: Reconcile implementation coverage with the accepted-constructor inventory. |
 | `M0a` | Extend the existing integer-enumeration guard to unbounded sequence enumeration. | closed | 1/1 |  | ledger-tests | Does not complete the observation contract (M0.1). |
 | `M0b` | Propagate finite collection representation limits through the same branch handler. | closed | 1/1 |  | ledger-tests | Does not complete the observation contract (M0.1). |
-| `M0c` | Separate call-depth and missing-context errors from logical recursive-domain failures in existing initial recovery. | closed | 0/0 |  |  | Not a completion of the observation or checking proofs. |
+| `M0c` | Separate call-depth and missing-context errors from logical recursive-domain failures in existing initial recovery. | closed | 3/3 |  | ledger-tests | Not a completion of the observation or checking proofs. |
 | `M0d` | Check the existing zero-variable initial function with the complete output contract. | closed | 0/0 |  |  | Output-check result only; complete initialization proof remains open. |
 | `M0.1` | Define complete observations in the existing outcome rules. | open | 0/0 |  |  | Whole row is open: Define complete observations in the existing outcome rules. |
 | `M0.2` | Resolve the failure-set and event-trace relationship. | open | 0/0 |  |  | Whole row is open: Resolve the failure-set and event-trace relationship. |
@@ -120,10 +104,10 @@ guards them. Until a test is named, nothing in CI keeps them closed.
 | `M0.5` | Define the complete-program theorem statement before its component proofs. | closed | 0/0 |  |  | The row names no remaining obligation. |
 | `M1.1` | Complete all six links for E LIT. | open | 0/0 |  |  | Whole row is open: Complete all six links for E LIT. |
 | `M1.2` | Complete all six links for E READ. | open | 0/0 |  |  | Whole row is open: Complete all six links for E READ. |
-| `M1.2a` | Derive the available typed root-state read child for the unshadowed, parameter-free scoped initializer route. | closed | 0/0 |  |  | Read rule for the one scoped route only; full E READ (M1.2) remains open. |
+| `M1.2a` | Derive the available typed root-state read child for the unshadowed, parameter-free scoped initializer route. | closed | 1/1 |  | ledger-tests | Read rule for the one scoped route only; full E READ (M1.2) remains open. |
 | `M1.2b` | Check the concrete ready-read evaluator instance and its complete initialization parent. | closed | 0/0 |  |  | Other constructors and selected checks keep their own agreement premises; full M1.2 remains open. |
 | `M1.3` | Complete all six links for E ADD. | open | 0/0 |  |  | Whole row is open: Complete all six links for E ADD. |
-| `M1.3a` | Derive the call-free Int addition node case from its established child contracts. | closed | 0/0 |  |  | This is a scoped manual code-case result with separate regression evidence; all six E ADD links, the full visitor mapping and complete TLA initial-event correspondence remain open. |
+| `M1.3a` | Derive the call-free Int addition node case from its established child contracts. | closed | 3/3 |  | ledger-tests | This is a scoped manual code-case result with separate regression evidence; all six E ADD links, the full visitor mapping and complete TLA initial-event correspondence remain open. |
 | `M1.4` | Derive `ExpressionPlan` from actual accepted input and actual compilation. | open | 0/0 |  |  | Whole row is open: Derive `ExpressionPlan` from actual accepted input and actual compilation. |
 | `M1.5` | Prove the existing output checks are sound for these routes. | open | 0/0 |  |  | Whole row is open: Prove the existing output checks are sound for these routes. |
 | `M1.6` | Instantiate both assignment and initializer composition with these results. | open | 0/0 |  |  | Whole row is open: Instantiate both assignment and initializer composition with these results. |
@@ -168,17 +152,17 @@ guards them. Until a test is named, nothing in CI keeps them closed.
 | `L1a` | Connect the registered Algorithm's unannotated shared literal declaration to its compiled child and root. | closed | 0/0 |  |  | Other placements, overrides, binding and full L1 remain open. |
 | `L2` | State the independent literal outcome and its empty read/failure effects in the existing expression rules. | closed | 0/0 |  |  | Does not prove parsing, source binding or a complete observation contract. |
 | `L3` | Prove the actual source/compiled literal cases preserve `n`, Int type and empty children. | open | 0/0 |  |  | Whole row is open: Prove the actual source/compiled literal cases preserve `n`, Int type and empty children. |
-| `L3a` | Derive scalar literal extraction and recognized value-initializer acceptance from the actual code. | closed | 0/0 |  |  | Full L3 and its source/type/call-coverage obligations remain open. |
-| `L3b` | Derive scalar constructor normalization and mandatory lowerer-check coverage from actual callers. | closed | 0/0 |  |  | Resolved typing, later identity transport and full L3 remain open. |
+| `L3a` | Derive scalar literal extraction and recognized value-initializer acceptance from the actual code. | closed | 2/2 |  | ledger-tests | Full L3 and its source/type/call-coverage obligations remain open. |
+| `L3b` | Derive scalar constructor normalization and mandatory lowerer-check coverage from actual callers. | closed | 2/2 |  | ledger-tests | Resolved typing, later identity transport and full L3 remain open. |
 | `L3c` | Derive separation of live compiled expression occurrences and preservation of occurrence identity across copies. | closed | 0/0 |  |  | Cache context completeness, payload/type transport and full L3 remain open. |
-| `L3d` | Derive typed literal transport through actual checking and resolution for the compiled pilot case. | closed | 0/0 |  |  | Source typing, other scope routes and full L3 remain open. |
-| `L3e` | Supply the primitive input type for the unannotated scoped shared literal route. | closed | 0/0 |  |  | Other annotations/placements and full L3 remain open. |
+| `L3d` | Derive typed literal transport through actual checking and resolution for the compiled pilot case. | closed | 2/2 |  | ledger-tests | Source typing, other scope routes and full L3 remain open. |
+| `L3e` | Supply the primitive input type for the unannotated scoped shared literal route. | closed | 1/1 |  | ledger-tests | Other annotations/placements and full L3 remain open. |
 | `L3f` | Derive the resolved initializer's target order and reached ID-prefix domain from the actual runtime. | closed | 0/0 |  |  | General value typing, printed-name projections, emitted-language interpretation and complete event histories remain open. |
 | `L4` | Prove the accepted Swift literal tokens and TLA integer encoding denote that same `n`. | open | 0/0 |  |  | Whole row is open: Prove the accepted Swift literal tokens and TLA integer encoding denote that same `n`. |
 | `L4a` | Retain token text and operator classification in the complete Int initial-output check. | closed | 0/0 |  |  | Does not complete L4 or establish general parser-recovery soundness. |
 | `L4b` | Check parsed statements for recognized scalar Int action captures and writes. | closed | 0/0 |  |  | This is implementation closure only; unsupported value routes and general parser soundness remain open. |
 | `L4c` | Bind emitted primitive annotations independently of model declarations named Int, Bool, String or Swift. | closed | 0/0 |  |  | Library/helper binding, TLA interpretation and full L4 remain open. |
-| `L4d` | Derive the actual emitted literal binding, state assembly and TLA leaf constraint under named interpretation conditions. | closed | 0/0 |  |  | Syntax/name/library/TLA interpretation, full-width checking and full L4 remain open. |
+| `L4d` | Derive the actual emitted literal binding, state assembly and TLA leaf constraint under named interpretation conditions. | closed | 1/1 |  | ledger-tests | Syntax/name/library/TLA interpretation, full-width checking and full L4 remain open. |
 | `L5` | Instantiate the literal child cases in the expression and initializer composition modules. | open | 0/0 |  |  | Whole row is open: Instantiate the literal child cases in the expression and initializer composition modules. |
 | `L5a` | Check the concrete literal evaluator instance and its complete initialization parent. | closed | 0/0 |  |  | The retained source, runner and tool receipts bind that result to the published revision; full L5 and actual source/backend correspondence remain open. |
 | `L6` | Retain the proof inputs and existing owner regressions for the exact implementation revision. | open | 0/0 |  |  | Whole row is open: Retain the proof inputs and existing owner regressions for the exact implementation revision. |
