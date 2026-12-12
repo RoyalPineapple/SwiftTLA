@@ -9,6 +9,7 @@ package struct ScenarioCheckCoverage: Codable, Equatable, Sendable {
     package let coversCompleteScenario: Bool
     package let propertyDisplayNames: [String: String]
     package let postconditionName: String?
+    package let selectedViewOperator: String?
 
     package init<Scenario: ModelValidationScenario>(_ scenario: Scenario) throws {
         let names = scenario.formalPropertyNames
@@ -29,10 +30,12 @@ package struct ScenarioCheckCoverage: Codable, Equatable, Sendable {
         coversCompleteScenario = omitted.isEmpty
             && (checksDeadlock || !Scenario.Machine.checksDeadlock)
             && behavior == .specification
+            && !scenario.usesView
         propertyDisplayNames = Dictionary(uniqueKeysWithValues: names.map {
             ($0.value, displayNames[$0.key]!)
         })
         postconditionName = scenario.postconditionName
+        selectedViewOperator = scenario.selectedViewOperator
     }
 
     package static func annotateUpstream<Scenario: ModelValidationScenario>(

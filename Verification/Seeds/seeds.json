@@ -740,5 +740,35 @@
     "expect_layer": "tests",
     "expect_test": "ValidationEvidenceComparisonTests/inlinedPlusCalNext",
     "why": "The official translator writes Next for a single loop. Requiring the local action spelling rejects its matching edge before comparison."
+  },
+  {
+    "id": "corpus-check-bypasses-selected-view",
+    "construct": "Configured VIEW identity in the corpus native scenario runner",
+    "file": "Sources/UpstreamParity/Conformance/NativeScenarioRun.swift",
+    "find": "let search = scenario.usesView\n            ? scenario.search(initial, maximumStates: maximumStates)\n            : ReachabilityGraph.search(initial, maximumStates: maximumStates)",
+    "replace": "let search = ReachabilityGraph.search(initial, maximumStates: maximumStates)",
+    "expect_layer": "tests",
+    "expect_test": "NativeScenarioViewRoutingTests/respectsSelectedView",
+    "why": "The same configured VIEW that leaves two checked representatives in streaming validation reaches a hidden third state in the captured run, producing a counterexample for an invariant the configured view holds."
+  },
+  {
+    "id": "native-state-cutoff-discards-buffered-evaluation-failure",
+    "construct": "A reached model failure remains observable when a later successful sibling reaches the state budget",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "return interruption.retaining(failures)",
+    "replace": "return interruption.retaining([])",
+    "expect_layer": "tests",
+    "expect_test": "SearchAgreementTests/stateLimitPreservesEarlierAlternativeFailure",
+    "why": "The graph report incorrectly returns incomplete after division by zero was already evaluated. The streaming visitor also loses that failure event. The test checks both fallback Either and compact Choose at their first over-budget successor."
+  },
+  {
+    "id": "graph-runner-accepts-simulation",
+    "construct": "Selected simulation cannot enter exhaustive graph construction",
+    "file": "Sources/UpstreamParity/Conformance/NativeScenarioRun.swift",
+    "find": "        if case .simulation = scenario.checkingMode {\n            throw NativeValidationRunnerError.unavailable(\"simulation requires sampled validation\")\n        }\n        let rendered = try renderCorpusValidation(scenario, rendered: supplied)",
+    "replace": "        let rendered = try renderCorpusValidation(scenario, rendered: supplied)",
+    "expect_layer": "tests",
+    "expect_test": "EWD840AnimationCorpusExecutionTests/graphRunnerRejectsSimulation",
+    "why": "The graph runner ignores the published simulation request and reaches the one-state cap instead of rejecting the unsupported mode."
   }
 ]

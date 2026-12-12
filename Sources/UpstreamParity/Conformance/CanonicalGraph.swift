@@ -733,6 +733,8 @@ package enum GraphRunError: Error, Equatable, Sendable {
 package struct GraphRun: Equatable, Sendable {
     /// Whether the producer finished enumerating the configured state space.
     package let isComplete: Bool
+    /// VIEW retains representatives. Edges between them need not replay as concrete transitions.
+    package let usesView: Bool
     package let graph: CanonicalGraph
     package let observableActions: Set<String>
     package let outcome: GraphRunOutcome
@@ -743,7 +745,8 @@ package struct GraphRun: Equatable, Sendable {
         graph: CanonicalGraph,
         observableActions: Set<String>,
         outcome: GraphRunOutcome,
-        trace: GraphTrace? = nil
+        trace: GraphTrace? = nil,
+        usesView: Bool = false
     ) throws {
         for action in graph.observedActions where !observableActions.contains(action) {
             throw GraphRunError.graphActionUndeclared(action)
@@ -754,12 +757,14 @@ package struct GraphRun: Equatable, Sendable {
         try trace?.validate(in: graph)
 
         self.isComplete = isComplete
+        self.usesView = usesView
         self.graph = graph
         self.observableActions = observableActions
         self.outcome = outcome
         self.trace = trace
     }
 
+    /// Completion and a conclusive outcome within the configured state space.
     package var isComparable: Bool {
         isComplete && outcome.isConclusive
     }

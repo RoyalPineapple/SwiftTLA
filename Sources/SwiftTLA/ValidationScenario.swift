@@ -267,7 +267,7 @@ extension ModelValidationScenario {
     }
 
     /// The scenario's own run of the search, so a selected VIEW decides state identity.
-    private func search(_ initial: [Machine], maximumStates: Int) -> ReachabilityGraph<Machine>.Search {
+    package func search(_ initial: [Machine], maximumStates: Int) -> ReachabilityGraph<Machine>.Search {
         { checking, stopOnViolation, stopOnReachability, fairness, emit in
             try runValidation(initialMachines: initial, maximumStates: maximumStates, checking: checking,
                 stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)

@@ -10,6 +10,7 @@ package enum GraphDifference: Equatable, Sendable {
     case initialStates(tlc: Set<CanonicalStateKey>, swift: Set<CanonicalStateKey>)
     case states(tlc: Set<CanonicalStateKey>, swift: Set<CanonicalStateKey>)
     case edges(tlc: Set<CanonicalEdge>, swift: Set<CanonicalEdge>)
+    case viewProjection(tlc: Bool, swift: Bool)
     case completion(tlc: Bool, swift: Bool)
     case outcome(tlc: GraphRunOutcome, swift: GraphRunOutcome)
 }
@@ -28,6 +29,9 @@ package func compareFiniteGraphs(
     tlc: GraphRun,
     swift: GraphRun
 ) -> GraphComparison {
+    guard !tlc.usesView, !swift.usesView else {
+        return GraphComparison(differences: [.viewProjection(tlc: tlc.usesView, swift: swift.usesView)])
+    }
     var differences: [GraphDifference] = []
     if (tlc.graph.variableNames == swift.graph.variableNames) == false
         || (tlc.observableActions == swift.observableActions) == false {
@@ -60,6 +64,9 @@ package func compareFiniteGraphs(
 }
 
 package func graphMismatchTraces(tlc: GraphRun, swift: GraphRun) throws -> [GraphTrace] {
+    guard !tlc.usesView, !swift.usesView else {
+        throw EvidenceFormatError.invalidField(record: "graph comparison", field: "concrete graphs for mismatch traces")
+    }
     guard tlc.isComparable, swift.isComparable else {
         throw EvidenceFormatError.invalidField(record: "graph comparison", field: "complete graphs")
     }

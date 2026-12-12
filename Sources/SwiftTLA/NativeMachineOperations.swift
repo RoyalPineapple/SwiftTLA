@@ -862,7 +862,9 @@ public enum _NativeMachineOperations: Sendable {
                 failures.append(failure)
                 continue
             }
-            if let update { try emit(update) }
+            if let update {
+                do { try emit(update) } catch { throw _preserveNativeEvaluationFailures(error, failures) }
+            }
         }
         return failures
     }

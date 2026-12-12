@@ -82,6 +82,12 @@ extension GraphDifference {
       )
     case .edges(let tlc, let swift):
       return edgeDifferenceReport(expected: tlc, actual: swift)
+    case .viewProjection(let tlc, let swift):
+      return .init(
+        whatFailed: "A graph uses VIEW representatives.", whereItFailed: "finite graph identity",
+        expected: "Full snapshots from both explorations.",
+        actual: "TLC uses VIEW: \(tlc); Swift uses VIEW: \(swift).",
+        nextSafeAction: "Compare VIEW evidence through the configured scenario comparison.")
     case .completion(let tlc, let swift):
       return .init(
         whatFailed: "Exploration is incomplete.", whereItFailed: "finite graph completion",

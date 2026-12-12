@@ -36,8 +36,19 @@ struct NativeScenarioViewRoutingTests {
         let captured = try NativeScenarioRun(viewed, rendered: rendered, maximumStates: 3)
         try captured.validateExpectations()
         let graph = try #require(captured.native.graph)
+        #expect(graph.isComplete && graph.usesView)
         #expect(graph.graph.states.count == 2)
         #expect(graph.graph.edges.count == 2)
         #expect(captured.native.checks.properties["historyBelowTwo"] == .satisfied)
+        #expect(captured.coverage.selectedViewOperator == selected)
+        #expect(!captured.coverage.coversCompleteScenario)
+
+        let fullClaim = try GraphRun(isComplete: true, graph: graph.graph,
+            observableActions: graph.observableActions, outcome: graph.outcome)
+        #expect(compareFiniteGraphs(tlc: fullClaim, swift: graph).differences == [.viewProjection(tlc: false, swift: true)])
+        #expect(throws: EvidenceFormatError.invalidField(record: viewed.name,
+            field: "comparison requires a complete graph of full snapshots")) {
+            try captured.validateComparison(.init(differences: []), checks: [])
+        }
     }
 }

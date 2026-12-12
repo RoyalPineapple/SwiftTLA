@@ -1252,6 +1252,8 @@ extension NativeSwiftEmitter {
         } else {
             failureBinding = "var"
         }
+        let interruption = action.body.emitsAtMostOneCandidate ? "cause"
+            : "SwiftTLA._preserveNativeEvaluationFailures(cause, failures)"
         return ("""
             \(failureBinding) failures: [NativeMachineEvaluationError] = []
             func emit(_ update: _Updates) throws {
@@ -1261,7 +1263,7 @@ extension NativeSwiftEmitter {
             \(declarations.joined(separator: "\n"))
             do { try _actionPart0(_Updates(), emit) }
             catch let stop as _StopSuccessorTraversal {
-                if let cause = stop.cause { throw cause }
+                if let cause = stop.cause { throw \(interruption) }
                 throw stop
             }
             return failures

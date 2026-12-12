@@ -81,7 +81,8 @@ package struct NativeModelRun: Sendable {
 
   package init<Machine: StateMachine>(
     _ native: ReachabilityGraph<Machine>,
-    rendered: RenderedSpecification, checkingDeadlock: Bool = false, for finiteGraphCase: FiniteGraphCase? = nil
+    rendered: RenderedSpecification, checkingDeadlock: Bool = false, for finiteGraphCase: FiniteGraphCase? = nil,
+    viewStarts: [Machine]? = nil
   ) throws {
     guard native.safetyViolations.keys.allSatisfy(native.contains),
           native.reachabilityTargets.values.allSatisfy({ $0.allSatisfy(native.contains) }) else {
@@ -119,13 +120,39 @@ package struct NativeModelRun: Sendable {
     func stateKey(_ snapshot: Machine.Snapshot) throws -> CanonicalStateKey {
       try projectedStates.key(for: snapshot, in: native)
     }
+    // A VIEW edge may point at a representative that the recorded action did not produce.
+    func validateConcreteReplay(_ steps: [(action: Machine.Action?, state: Machine.Snapshot)]) throws {
+      guard let viewStarts else { return }
+      guard let first = steps.first, first.action == nil,
+            var machine = viewStarts.first(where: { $0.snapshot == first.state }) else {
+        throw ExplorationError.replayMismatch(step: 0)
+      }
+      for index in steps.indices.dropFirst() {
+        let step = steps[index]
+        if let action = step.action {
+          guard let next = try machine.successor(for: action, matching: step.state) else {
+            throw ExplorationError.replayMismatch(step: index)
+          }
+          machine = next
+        } else if machine.snapshot != step.state {
+          throw ExplorationError.replayMismatch(step: index)
+        }
+      }
+    }
     func path(_ steps: [(action: Machine.Action?, state: Machine.Snapshot)]) throws -> GraphTrace {
-      GraphTrace(id: "native-path", steps: try steps.map {
+      try validateConcreteReplay(steps)
+      return GraphTrace(id: "native-path", steps: try steps.map {
         GraphTraceStep(state: try stateKey($0.state), action: try $0.action.map(actionName))
       })
     }
     func lasso(_ witness: FairLassoWitness<Machine.Snapshot, Machine.Action?>) throws -> GraphTrace {
-      try GraphTrace(id: "native-lasso", witness: witness, stateKey: stateKey, actionName: actionName)
+      let trace = try GraphTrace(id: "native-lasso", witness: witness, stateKey: stateKey, actionName: actionName)
+      if viewStarts != nil {
+        let prefix = zip([nil] + witness.prefixActions, witness.prefix)
+        let cycle = zip(witness.cycleActions, witness.cycle.dropFirst())
+        try validateConcreteReplay((Array(prefix) + Array(cycle)).map { (action: $0.0, state: $0.1) })
+      }
+      return trace
     }
     var properties = Dictionary(uniqueKeysWithValues:
       (invariantNames.union(refinementNames)).map { ($0, PropertyResult.satisfied) })
@@ -196,7 +223,7 @@ package struct NativeModelRun: Sendable {
     let canonical = try CanonicalGraph(native, projectedStates: projectedStates,
       renderedActionNames: renderedNames)
     let graph = try GraphRun(isComplete: true, graph: canonical,
-      observableActions: canonical.observedActions, outcome: .noViolation)
+      observableActions: canonical.observedActions, outcome: .noViolation, usesView: viewStarts != nil)
     try self.init(rendered: rendered, graph: graph, checks: .init(properties: properties, deadlock: deadlock),
       reachabilityTargets: reachabilityTargets)
   }
