@@ -53,8 +53,9 @@ the TLA+ renderer, and the native checker. `Sources/SwiftTLANativeCompiler`
 holds the syntax parser (`SpecParser*`) and the Swift emitter
 (`NativeSwiftEmitter*`), with shared source and output helpers in
 `Sources/SwiftTLACompilerSupport` and model expansion in
-`Sources/SwiftTLAModelExpansion`. `Sources/SwiftTLAPlugin` holds only the macro
-entry points. A consumer
+`Sources/SwiftTLAModelExpansion`. The two plugin executables hold only macro
+entry points. Libraries and shared types can import `SwiftTLADeclarations` and
+use the declaration plugin without loading the model compiler. A consumer
 can build and check a generated machine using only the `SwiftTLA` and
 `SwiftTLAMacros` products. `Sources/UpstreamParity/Conformance`, the TLC bridge,
 and CI consume product outputs to establish independent agreement; they own
@@ -106,8 +107,7 @@ the Swift generated from them. Each model is in `Sources/SwiftTLAEngineModels`;
 where the runtime and the compiler call it. A pass numbers its inputs, runs the
 machine to completion with `Model.run(_:)` (`TerminatingAlgorithm`), and maps the
 numbers back. Today the lowerer orders variable initializations with
-`DependencyOrder` (first ready in declaration order) and finds recursive local
-operators with `ShortestTraceSearch` run with no goal (the states it reaches).
+`DependencyOrder` (first ready in declaration order).
 It orders actions by their ENABLED reads with `DependencyOrder` and closes
 those reads with `ShortestTraceSearch` run with no goal from each action's
 reads. `InitializationCertificate` certifies the resolved initialization plan;
@@ -116,9 +116,21 @@ it shares nothing with `DependencyOrder`, whose order it checks.
 The module linker finds the module closure and checks a bundle's closure with
 `PostOrderClosure` (depth-first post-order from roots, or the first cycle),
 takes each entry's sub-closure with `ShortestTraceSearch`, and folds the
-visible symbols with `VisibleSymbols`. One model answers one question:
-`PostOrderClosure` stops at the first cycle and records the edges it reads,
-while the liveness checker's strongly connected components cover every node.
+visible symbols with `VisibleSymbols`. The export orders a module's own
+definitions with `DependencyOrder` (once for the definitions declared before
+the instances, once for those after), closes the imported modules and the
+functions called against substituted initial state with `ShortestTraceSearch`
+run with no goal, and chooses and orders the PlusCal `define` section with
+`ShortestTraceSearch` and `PostOrderClosure` (`ExportGraph` in
+`SpecCompilation.swift`). Every "is this function recursive"
+question is one run of `StronglyConnectedComponents` through `CallCycles`: a
+node is recursive when its component has more than one node or it calls
+itself. The lowerer asks it for LET operators, the resolver for definitions
+with an operator parameter (TLA+ has no such `RECURSIVE` operator), the export
+for locals that stay in a `LET`, and the macro's helper reader for recursive
+helpers. One model answers one question: `PostOrderClosure` stops at the first
+cycle and records the edges it reads, while `StronglyConnectedComponents`
+covers every node, for these call graphs and for the liveness checker.
 
 The compiler therefore compiles the models of its own algorithms. The
 committed machines are right for a tree when they are a fixed point: a

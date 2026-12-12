@@ -267,6 +267,8 @@ public indirect enum StateExpr: Hashable, Sendable {
     case value(TLAValue)
     case integerSet
     case stringSet
+    /// Every value of the model's type parameter with this name: TLA+'s `CONSTANT` set of keys.
+    case typeParameterValues(String)
     case variable(String)
     case parameter(ParameterReference)
     case checkingRegister(CheckingRegisterReference)
@@ -362,7 +364,26 @@ public indirect enum StateExpr: Hashable, Sendable {
     /// A scoped TLA+ `LET name == value IN body` value expression.
     case letValue(String, StateExpr, StateExpr)
     case letIn([LocalOperator], StateExpr)
+    /// A `switch` over a value of an enum whose cases carry payloads: one arm for each case, in declaration order.
+    /// TLA+ reads it as a `CASE` on the record's tag with a `LET` for each bound payload value.
+    case variantSwitch(StateExpr, [StateVariantArm])
 
+}
+
+/// One arm of a `switch` over an enum whose cases carry payloads: the case, its payload labels (nil when the payload
+/// is an unlabelled tuple), a name for each payload value the pattern binds (nil for `_`), and the arm's value.
+public struct StateVariantArm: Hashable, Sendable {
+    public let caseName: String
+    public let labels: [String]?
+    public let bindings: [String?]
+    public let body: StateExpr
+
+    package init(caseName: String, labels: [String]?, bindings: [String?], body: StateExpr) {
+        self.caseName = caseName
+        self.labels = labels
+        self.bindings = bindings
+        self.body = body
+    }
 }
 
 extension StateExpr {

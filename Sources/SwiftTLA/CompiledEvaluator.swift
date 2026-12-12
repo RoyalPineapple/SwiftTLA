@@ -39,6 +39,7 @@ package enum EvalError: Error, CustomStringConvertible, Equatable, Sendable {
     case nonEnumerableSequenceDomain
     case nonEnumerableIntegerDomain
     case nonEnumerableStringDomain
+    case nonEnumerableKeyDomain
     case collectionCardinalityOverflow(NativeMachineEvaluationError.CollectionOperation, operands: [Int])
     case divisionByZero
     case negativeModuloDivisor(Int)
@@ -74,6 +75,7 @@ package enum EvalError: Error, CustomStringConvertible, Equatable, Sendable {
         case .nonEnumerableSequenceDomain: return NativeMachineEvaluationError.nonEnumerableSequenceDomain.description
         case .nonEnumerableIntegerDomain: return NativeMachineEvaluationError.nonEnumerableIntegerDomain.description
         case .nonEnumerableStringDomain: return NativeMachineEvaluationError.nonEnumerableStringDomain.description
+        case .nonEnumerableKeyDomain: return NativeMachineEvaluationError.nonEnumerableKeyDomain.description
         case .powerSetTooLarge(let actualCount, let maximumCount):
             return "Power-set input has \(actualCount) members; the maximum is \(maximumCount)"
         case .collectionCardinalityOverflow(let operation, let operands):
@@ -105,6 +107,7 @@ extension EvalError {
         case .nonEnumerableSequenceDomain: .nonEnumerableSequenceDomain
         case .nonEnumerableIntegerDomain: .nonEnumerableIntegerDomain
         case .nonEnumerableStringDomain: .nonEnumerableStringDomain
+        case .nonEnumerableKeyDomain: .nonEnumerableKeyDomain
         case .collectionCardinalityOverflow(let operation, let operands):
             .collectionCardinalityOverflow(operation, operands: operands)
         case .divisionByZero: .divisionByZero
@@ -135,6 +138,7 @@ extension NativeMachineEvaluationError {
         case .nonEnumerableSequenceDomain: .nonEnumerableSequenceDomain
         case .nonEnumerableIntegerDomain: .nonEnumerableIntegerDomain
         case .nonEnumerableStringDomain: .nonEnumerableStringDomain
+        case .nonEnumerableKeyDomain: .nonEnumerableKeyDomain
         case .integerOverflow(let operation, let operands): .integerOverflow(operation, operands: operands)
         case .divisionByZero: .divisionByZero
         case .negativeModuloDivisor(let divisor): .negativeModuloDivisor(divisor)
@@ -973,10 +977,16 @@ struct CompiledEvaluator: Sendable {
                     tasks.append(.expression(space.children[1], scope))
                     tasks.append(.expression(space.children[0], scope))
                     tasks.append(.expression(expression.children[0], scope))
+                case .variantSwitch:
+                    guard let equivalent = expression.variantSwitchAsCase() else {
+                        throw EvalError.noMatchingCase
+                    }
+                    tasks.append(.expression(equivalent, scope))
                 case .letIn(_):
                     let body = expression.children[0]
 
                     tasks.append(.expression(body, scope))
+                case .typeParameterValues: schedule(expression.operation, expression.children)
                 case .integerSet, .stringSet, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .assertView, .negate, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .not, .printT, .printReturning, .setLiteral, .in, .subset, .union, .intersection, .setDifference, .cardinality, .powerSet, .sequenceSet, .unionAll, .integerRange, .tupleLiteral, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleAppend, .tupleHead, .tupleTail, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .recordLiteral, .recordAccess, .domain, .sequenceFromSet, .sequenceFromFunction, .setSum, .functionSet, .randomSubset, .randomElement:
                     schedule(expression.operation, expression.children)
                 case .tupleReplacing, .tupleSwapping:
@@ -1109,6 +1119,7 @@ extension CompiledOperation {
             values.append(.integer(set.count))
         case .integerSet: throw EvalError.nonEnumerableIntegerDomain
         case .stringSet: throw EvalError.nonEnumerableStringDomain
+        case .typeParameterValues: throw EvalError.nonEnumerableKeyDomain
         case .sequenceSet:
             let value = try popValue(from: &values)
             guard case .set(let members) = value else {

@@ -281,11 +281,15 @@ enum VisibleSymbols {
                                 Do(Action.nextLocal) {
                                     If(state.local < config.localOffsets[state.module + 1]) {
                                         state.local += 1
-                                        state.position.set(config.chainOffsets[config.locals[state.local] + 1])
-                                        state.value.set(config.chainAtoms[state.position])
-                                        state.position.set(state.position - 1)
-                                        state.low.set(config.chainOffsets[config.locals[state.local]] + 1)
-                                        Goto(Action.qualify)
+                                        // A step assigns each variable once, as a PlusCal label does.
+                                        let _swiftTLASaved_last = config.chainOffsets[config.locals[state.local] + 1]
+                                        Let(_swiftTLASaved_last, file: "SwiftTLA/VisibleSymbols.swift", line: 156, column: 25) { last  in
+
+                                                                    state.value.set(config.chainAtoms[last])
+                                                                    state.position.set(last - 1)
+                                                                    state.low.set(config.chainOffsets[config.locals[state.local]] + 1)
+                                                                    Goto(Action.qualify)
+                                        }
                                     } else: {
                                         state.fromEdge.set(true)
                                         Goto(Action.nextEdge)
@@ -446,7 +450,7 @@ enum VisibleSymbols {
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
         fileprivate static var _configurationIdentity: String {
-            "32eead92d24c3de1d338ccaee718a3bff83e0ea617c057b882ed1b52a4786eb5"
+            "48314e7fb87d4e3d74f646901b14875b486de65bc6ab4744f3508b5663844704"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`atomCount`: .init(swiftName: "atomCount", formalName: "atomCount"),
@@ -505,7 +509,7 @@ enum VisibleSymbols {
             }
             public typealias Property = VisibleSymbols.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "32eead92d24c3de1d338ccaee718a3bff83e0ea617c057b882ed1b52a4786eb5"
+                "48314e7fb87d4e3d74f646901b14875b486de65bc6ab4744f3508b5663844704"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -856,16 +860,14 @@ enum VisibleSymbols {
                         try SwiftTLA._nativeFormalProjection([])
                     }
                     evaluatingInitializerOrdinal = 0
-                    let _value_start_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                    let _value_start_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                         let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`moduleCount`
-                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                         return _arithmetic2
-                                            }()))).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_0_2_2_0_0_4_e0_9: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_0_2_2_0_0_4_e0_9, 0)
-                                })))
+                                }())).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.start == _value_start_0 else {
                         return

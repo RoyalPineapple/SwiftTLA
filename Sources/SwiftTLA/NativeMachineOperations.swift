@@ -1,3 +1,57 @@
+import Foundation
+
+/// Applies one generated refinement mapping. `Target` is the abstract model's field type, which the call takes
+/// from the field it is passed to; the generated body builds that type field by field or case by case.
+@inlinable
+public func _refinementMapping<Source, Target>(_ value: Source, _ convert: (Source) throws -> Target) rethrows -> Target {
+    try convert(value)
+}
+
+/// Applies one generated refinement mapping to a function: `Target` is the abstract model's dictionary type,
+/// taken from the field it is passed to, so each key and value conversion is inferred from its key and value types.
+@inlinable
+public func _refinementFunction<Source: Sequence, SourceKey, SourceValue, Target: _NativeFunctionStorage>(
+    _ function: Source, key: (SourceKey) throws -> Target.Key, value: (SourceValue) throws -> Target.Value
+) rethrows -> Target where Source.Element == (key: SourceKey, value: SourceValue) {
+    var result = Target()
+    for entry in function { result[try key(entry.key)] = try value(entry.value) }
+    return result
+}
+
+/// A concrete formal string mapped into the abstract model: the same formal string, the author's `String`, or the
+/// abstract enum case whose raw value is that string. Swift picks the overload from the field it is passed to.
+@inlinable
+public func _refinementString(_ value: _NativeString) throws -> _NativeString { value }
+
+@inlinable
+public func _refinementString(_ value: _NativeString) throws -> String { try _NativeMachineOperations.authoredString(value) }
+
+@inlinable
+public func _refinementString<Target: RawRepresentable>(_ value: _NativeString) throws -> Target where Target.RawValue == String {
+    try _NativeMachineOperations.refinementRawValue(value.formalString)
+}
+
+/// A concrete integer mapped into the abstract model: the same integer, or the abstract enum case whose raw value
+/// it is. Swift picks the overload from the field it is passed to.
+@inlinable
+public func _refinementInteger(_ value: Int) throws -> Int { value }
+
+@inlinable
+public func _refinementInteger<Target: RawRepresentable>(_ value: Int) throws -> Target where Target.RawValue == Int {
+    try _NativeMachineOperations.refinementRawValue(value)
+}
+
+/// A concrete enum case mapped into the abstract model: the same value when the field has the same type, or the
+/// abstract case with the same raw value. A case the abstract enum lacks throws at that value.
+@inlinable
+public func _refinementCase<Value>(_ value: Value) throws -> Value { value }
+
+@inlinable
+public func _refinementCase<Source: RawRepresentable, Target: RawRepresentable>(_ value: Source) throws -> Target
+where Source.RawValue == Target.RawValue {
+    try _NativeMachineOperations.refinementRawValue(value.rawValue)
+}
+
 /// A failed value operation while executing a generated Swift machine.
 public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStringConvertible {
     public enum IntegerOperation: String, Equatable, Sendable {
@@ -23,6 +77,7 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
     case nonEnumerableSequenceDomain
     case nonEnumerableIntegerDomain
     case nonEnumerableStringDomain
+    case nonEnumerableKeyDomain
     case integerOverflow(IntegerOperation, operands: [Int])
     case divisionByZero
     case negativeModuloDivisor(Int)
@@ -39,7 +94,7 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
     @_documentation(visibility: internal)
     public var isModelEvaluationFailure: Bool {
         switch self {
-        case .nonEnumerableIntegerDomain, .nonEnumerableStringDomain, .nonEnumerableSequenceDomain,
+        case .nonEnumerableIntegerDomain, .nonEnumerableStringDomain, .nonEnumerableKeyDomain, .nonEnumerableSequenceDomain,
              .collectionCardinalityOverflow, .powerSetTooLarge,
              .recursionDepthExceeded, .checkingContextRequired:
             false
@@ -70,6 +125,8 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
             return "The mathematical integer domain cannot be exhaustively enumerated"
         case .nonEnumerableStringDomain:
             return "The mathematical string domain cannot be exhaustively enumerated"
+        case .nonEnumerableKeyDomain:
+            return "Every value of a key type cannot be enumerated: bind the keys in the configuration"
         case .divisionByZero: return "Division by zero"
         case .negativeModuloDivisor(let divisor): return "Modulo requires a positive divisor; received \(divisor)"
         case .indexOutOfBounds(let index, let count): return "Index \(index) out of bounds (1..\(count))"
@@ -485,8 +542,44 @@ public enum _NativeMachineOperations: Sendable {
         return target
     }
 
+    /// The author's `Swift.String` for a formal string a record field stores as `String`.
+    ///
+    /// A Swift string reads back in canonical composition, so a formal string that is not composed
+    /// that way has no `String` that keeps it, and is rejected.
+    public static func authoredString(_ value: _NativeString) throws -> String {
+        let text = value.formalString
+        guard text.precomposedStringWithCanonicalMapping.utf8.elementsEqual(text.utf8) else {
+            throw TLAStateProjectionDiagnostic.invalidValue(path: "Swift.String")
+        }
+        return text
+    }
+
+    /// The author's Swift `Set` for a set computed with formal identity, which a record field stores as `Set`.
+    ///
+    /// Two members the formal identity keeps apart and Swift equality merges are rejected.
+    public static func authoredSet<Identity: _NativeSetIdentity>(_ value: _NativeSet<Identity>) throws -> Set<Identity.IdentifiedValue>
+    where Identity.IdentifiedValue: Hashable {
+        let members = Set(value)
+        guard members.count == value.count else {
+            throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Set<Identity.IdentifiedValue>.self))
+        }
+        return members
+    }
+
+    /// A concrete model value mapped to the abstract model's case with the same formal name.
+    public static func refinementRawValue<Target: RawRepresentable>(_ name: Target.RawValue) throws -> Target {
+        guard let value = Target(rawValue: name) else {
+            throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Target.self))
+        }
+        return value
+    }
+
     public static func stringSet() throws -> Set<FormalString> {
         throw NativeMachineEvaluationError.nonEnumerableStringDomain
+    }
+
+    public static func typeParameterValues<Key: TLAKey>(of type: Key.Type) throws -> Set<Key> {
+        throw NativeMachineEvaluationError.nonEnumerableKeyDomain
     }
 
     public static func integerSet() throws -> Set<Int> {
@@ -776,6 +869,12 @@ public enum _NativeMachineOperations: Sendable {
         throw NativeMachineEvaluationError.noSatisfyingChoice
     }
 
+    /// The zero-based offsets of the sequence `[i \in 1..length |-> ...]`: none when `length < 1`.
+    @inlinable
+    public static func sequenceOffsets(length: Int) -> Range<Int> {
+        0..<Swift.max(0, length)
+    }
+
     @inlinable
     public static func sequenceElements<Element: Sendable>(_ function: [Int: Element]) throws -> [Element] {
         try (0..<function.count).map { offset in
@@ -784,6 +883,11 @@ public enum _NativeMachineOperations: Sendable {
             }
             return element
         }
+    }
+
+    @inlinable
+    public static func sequenceElements<Element: Hashable & Sendable>(_ function: ZeroBasedSequence<Element>) throws -> [Element] {
+        try sequenceElements(function._indexedValues)
     }
 
     @inlinable
@@ -900,6 +1004,10 @@ public enum _NativeMachineOperations: Sendable {
 
     @inlinable
     public static func functionDomain<Key: Hashable & Sendable, Value: Sendable>(_ function: [Key: Value]) -> Set<Key> {
+        Set(function.keys)
+    }
+
+    public static func functionDomain<Value: Hashable>(_ function: ZeroBasedSequence<Value>) -> Set<Int> {
         Set(function.keys)
     }
 

@@ -4,6 +4,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
 import Testing
+import PortRegistry
 import UpstreamFormalModules
 import UpstreamPorts
 @testable import SwiftTLA
@@ -41,7 +42,7 @@ struct PublishedPortCompilerTests {
         let model = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == declaration })
         let spec = try #require(try ModelSpecificationSyntax.find(in: model.memberBlock.members, defaultName: declaration))
-        let compiled = try CompiledModel(declaration: model, fileName: source.path, modules: UpstreamFormalModules.providers)
+        let compiled = try CompiledModel(declaration: model, fileName: source.path, linked: publishedPorts().linked)
         let machine = try #require(try compiled.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
         let members = machine.memberBlock.members.map(\.decl)
         if let action = spec.header?.actions {

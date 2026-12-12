@@ -6,20 +6,17 @@ import SwiftTLAModelExpansion
 // The compiler finds a macro by plugin module and type name, so the types are declared here.
 // Their implementations are in SwiftTLAModelExpansion, shared with swifttla-generate.
 public struct ModelMacro: ModelExpansion {
-    public static let formalModules: [String: TLASpec] = [:]
+    public static var linked: [any TLALinked.Type] { TLAStandardLibrary.linked }
 }
 public struct AuthoredConfigurationMacro: AuthoredConfigurationExpansion {}
 public struct ConfigurationDomainMacro: ConfigurationDomainExpansion {}
 public struct AuthoredStateMacro: AuthoredStateExpansion {}
 public struct FormalNameMacro: FormalNameExpansion {}
 public struct EffectsMacro: EffectsExpansion {}
-public struct FiniteEnumMacro: FiniteEnumExpansion {}
-public struct ValueEnumMacro: ValueEnumExpansion {}
-public struct RecordValueMacro: RecordValueExpansion {}
 public struct SpecExpressionMacro: SpecExpressionExpansion {}
 
 @main
-struct SwiftTLAPlugin: CompilerPlugin {
+struct SwiftTLAModelPlugin: CompilerPlugin {
     let providingMacros: [Macro.Type] = [
         ModelMacro.self,
         AuthoredConfigurationMacro.self,
@@ -27,9 +24,6 @@ struct SwiftTLAPlugin: CompilerPlugin {
         AuthoredStateMacro.self,
         FormalNameMacro.self,
         EffectsMacro.self,
-        FiniteEnumMacro.self,
-        ValueEnumMacro.self,
-        RecordValueMacro.self,
         SpecExpressionMacro.self
     ]
 }

@@ -110,7 +110,7 @@ struct GuardedStepExecutionTests {
             .replacingOccurrences(of: "1 / divisor", with: "1")
         let parsed = Parser.parse(source: booleanSource)
         let variant = try #require(parsed.statements.first?.item.as(EnumDeclSyntax.self))
-        let (compiled, source, _) = try TLASpecVerifier.parseAndVerifyRetainingSpecification(variant)
+        let (compiled, source, _) = try TLASpecVerifier.parseAndVerifyRetainingSpecification(variant, linked: LinkedDeclarations(TLAStandardLibrary.linked))
         let procedure = try #require(source.sourceAlgorithms.first?.model.procedures.first)
         let localRoots = Set(procedure.parameters.map(\.root) + procedure.locals.map(\.root))
         #expect(compiled.program.layout.variables.contains { $0.declaration.name == "bodyReady" })
@@ -152,13 +152,18 @@ struct GuardedStepExecutionTests {
 
         let failing = try CheckedGuardOverflow.Machine.makeMachine(.init(count: Int.max))
         let before = failing.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(
-            .addition, operands: [Int.max, 1])) {
+        let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
+        #expect(throws: overflow) {
             try failing.successors(for: .advance)
         }
         #expect(failing.snapshot == before)
+        let outcome = try MachineValidator.run(initialMachines: [failing], maximumStates: 2,
+            checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
+        #expect(outcome.completion == .evaluationFailure(overflow))
+        #expect(outcome.states == 1 && outcome.edges == 0)
 
         let rendered = try compiledFixture(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        // TypeOK is always selected beside the evaluation check.
+        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK", "TypeOK"]))
     }
 }

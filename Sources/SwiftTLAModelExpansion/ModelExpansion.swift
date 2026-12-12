@@ -3,6 +3,7 @@ import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftDiagnostics
 import SwiftParser
+import SwiftTLADeclarationExpansion
 import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftTLANativeCompiler
@@ -32,9 +33,10 @@ private final class AssumedRecordTypeUse: SyntaxVisitor {
     }
 }
 
-/// Macro plugins may supply their own compiled formal modules by Swift declaration name.
+/// A model macro, written once here. A plugin supplies only its linked list: the formal modules and shared declarations
+/// its models may name. `@TLAModelPlugin` writes it from the plugin's attribute.
 public protocol ModelExpansion: MemberMacro, MemberAttributeMacro, ExtensionMacro {
-    static var formalModules: [String: TLASpec] { get }
+    static var linked: [any TLALinked.Type] { get }
 }
 
 private struct DeclarationFacts {
@@ -44,6 +46,8 @@ private struct DeclarationFacts {
     let hasMachine: Bool
     let configured: Bool
     let stateIdentityFields: [String]
+    /// The enums with payloads the model uses: each gets its formal value from `@_TLAVariantValue`.
+    let variants: Set<String>
     let configurationIdentityFields: [String]
     let actionIdentityPayloads: [(name: String, positions: [Int])]
 
@@ -53,6 +57,7 @@ private struct DeclarationFacts {
             return nil
         })
         enums = types.enumNames
+        variants = types.enumNames.intersection(model.program.enums.variants.keys)
         hasState = !model.isPair && !model.program.layout.variables.isEmpty
         // A pair is not a model definition: its two models are.
         hasMachine = !model.isPair && (hasState || !model.program.behavior.actions.isEmpty)
@@ -65,10 +70,10 @@ private struct DeclarationFacts {
 
 extension ModelExpansion {
     /// What the attribute and extension roles need from the compiled model. Each role is a separate callback, so
-    /// each compiles the declaration again: the facts are a function of the declaration and the plugin's modules.
+    /// each compiles the declaration again: the facts are a function of the declaration and the plugin's linked list.
     fileprivate static func declarationFacts(_ declaration: some DeclGroupSyntax) -> DeclarationFacts? {
         guard declaration.asProtocol(NamedDeclSyntax.self) != nil,
-              let model = try? TLASpecVerifier.parseAndVerify(declaration, modules: formalModules) else { return nil }
+              let model = try? TLASpecVerifier.parseAndVerify(declaration, linked: linked) else { return nil }
         return DeclarationFacts(model, types: NativeTypeDeclarations(model: model))
     }
 
@@ -158,38 +163,23 @@ extension ModelExpansion {
             }
             return ["@_TLARecordValue"]
         }
-        guard let enumDeclaration = member.as(EnumDeclSyntax.self),
-              let inheritance = enumDeclaration.inheritanceClause
-        else { return [] }
-        let inheritedNames = SourceDeclarationTypes.inheritedTypeNames(in: inheritance)
-        if SourceDeclarationTypes.infersFiniteEnumConformance(inheritedNames) {
-            guard declarationFacts(declaration)?.enums.contains(enumDeclaration.name.sourceIdentifierName) == true
-            else { return [] }
-            return ["@_TLAFiniteEnum"]
+        if let variant = member.as(EnumDeclSyntax.self),
+           declarationFacts(declaration)?.variants.contains(variant.name.sourceIdentifierName) == true {
+            return ["@_TLAVariantValue"]
         }
-        let memberNames = Set(enumDeclaration.memberBlock.members.compactMap {
-            if let variable = $0.decl.as(VariableDeclSyntax.self) {
-                return variable.bindings.compactMap {
-                    $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
-                }.first
-            }
-            return nil
-        })
-        if inheritedNames.contains("FormalCollectionElement") { return ["@_TLAFiniteEnum"] }
-        if inheritedNames.contains("FiniteTLAValueDomain"),
-           !memberNames.contains("defaultValue"),
-           !memberNames.contains("finiteValues") {
-            return ["@_TLAFiniteEnum"]
+        guard let enumDeclaration = member.as(EnumDeclSyntax.self), enumDeclaration.inheritanceClause != nil,
+              let value = NestedValueMacro(enumDeclaration) else { return [] }
+        if SourceDeclarationTypes.infersFiniteEnumConformance(
+            SourceDeclarationTypes.inheritedTypeNames(in: enumDeclaration.inheritanceClause)),
+           declarationFacts(declaration)?.enums.contains(enumDeclaration.name.sourceIdentifierName) != true {
+            return []
         }
-        if inheritedNames.contains("TLAValueType"), !memberNames.contains("defaultValue") {
-            return ["@_TLAValueEnum"]
-        }
-        return []
+        return [value.attribute]
     }
 
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax, conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         if let action = declaration.as(EnumDeclSyntax.self), node.attributeName.trimmedDescription == "_TLAActionPayloads" {
-            var members = AuthoredIdentityMembers.actions(action, formalPayloads: AuthoredIdentityMembers.payloads(in: node))
+            var members = IdentityMembers.actions(action, formalPayloads: IdentityMembers.payloads(in: node))
             if let labels = try SourceDeclarationTypes.actionLabels(in: action) {
                 let cases = labels.cases.compactMap { entry -> String? in
                     guard case .string(let value) = entry.value else { return nil }
@@ -204,8 +194,9 @@ extension ModelExpansion {
                 message: ModelDiagnostic("model-instance-stored-state", message: TLASpecVerifier.storedInstanceMessage)))
             return []
         }
+        let helpers = TLASpecVerifier.helperOverloads(in: declaration)
         do {
-            let model = try TLASpecVerifier.parseAndVerify(declaration, modules: formalModules) { arm in
+            let model = try TLASpecVerifier.parseAndVerify(declaration, linked: linked) { arm in
                 guard let endToken = arm.rightParen,
                       let start = context.location(of: arm.calledExpression, at: .afterLeadingTrivia, filePathMode: .filePath),
                       let end = context.location(of: endToken, at: .beforeTrailingTrivia, filePathMode: .filePath),
@@ -218,16 +209,16 @@ extension ModelExpansion {
                 else { return nil }
                 return AuthoredBranchLocationSpelling.literal(file: path, line: line, column: column, endLine: endLine, endColumn: endColumn)
             }
-            return try SwiftNativeCompiler.members(for: model)
+            return try helpers + SwiftNativeCompiler.members(for: model)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
-            return []
+            return helpers
         } catch let diagnostic as CompilationDiagnostic {
             context.diagnose(modelCompilationDiagnostic(diagnostic, in: declaration))
-            return []
+            return helpers
         } catch let diagnostic as ModelMacroError {
             context.diagnose(modelMacroDiagnostic(diagnostic, in: declaration))
-            return []
+            return helpers
         } catch {
             throw error
         }

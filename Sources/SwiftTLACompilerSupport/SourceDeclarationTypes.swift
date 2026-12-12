@@ -45,9 +45,10 @@ package enum SourceDeclarationTypes {
 
     package static func metadata(
         in members: MemberBlockItemListSyntax,
-        enums: [SourceEnum]? = nil, actionNamespace: String? = nil, typeParameters: [String] = []
+        enums: [SourceEnum]? = nil, actionNamespace: String? = nil, typeParameters: [String] = [],
+        linked: [DeclSyntax] = []
     ) throws -> SourceTypeMetadata {
-        let enums = try enums ?? collectEnumVariables(from: members)
+        var enums = try enums ?? collectEnumVariables(from: members)
         var typeNames = Set<String>()
         for member in members {
             let name: TokenSyntax?
@@ -66,6 +67,16 @@ package enum SourceDeclarationTypes {
         var structs = Dictionary(uniqueKeysWithValues: members.compactMap { member in
             member.decl.as(StructDeclSyntax.self).map { ($0.name.text, $0) }
         })
+        // A shared declaration from a linked module is a top-level type. The model's own type of the same name
+        // shadows it, as in Swift.
+        let shared = linked.filter { declaration in
+            guard let name = declaration.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName else { return false }
+            return !typeNames.contains(name) && !typeParameters.contains(name)
+        }
+        for declaration in shared {
+            if let record = declaration.as(StructDeclSyntax.self) { structs[record.name.text] = record }
+        }
+        enums += try collectEnumVariables(from: MemberBlockItemListSyntax(shared.map { MemberBlockItemSyntax(decl: $0) }))
         var allEnums = enums
         if let actionNamespace, let action = members.compactMap({ $0.decl.as(EnumDeclSyntax.self) })
             .first(where: { $0.name.text == actionNamespace }) {
@@ -77,8 +88,11 @@ package enum SourceDeclarationTypes {
             if let labels = try actionLabels(in: action) { allEnums.append(labels) }
             allEnums += try collectEnumVariables(from: action.memberBlock.members, prefix: actionNamespace + ".")
         }
+        let variants = collectVariantEnums(from: members, excluding: actionNamespace).merging(
+            collectVariantEnums(from: MemberBlockItemListSyntax(shared.map { MemberBlockItemSyntax(decl: $0) }), excluding: nil)
+        ) { own, _ in own }
         return SourceTypeMetadata(aliases: aliases, structs: structs, enums: allEnums, actionNamespace: actionNamespace,
-            typeParameters: typeParameters)
+            typeParameters: typeParameters, variants: variants)
     }
 
     /// Qualified spellings must name the module that owns the recognized type.
@@ -345,6 +359,7 @@ package enum ModelMacroError: Error, CustomStringConvertible, Equatable {
     case unsupportedEnumEncoding(typeName: String)
     case emptyFiniteEnum
     case emptyValueEnum
+    case invalidSharedDeclaration
 
     package var description: String {
         switch self {
@@ -363,6 +378,7 @@ package enum ModelMacroError: Error, CustomStringConvertible, Equatable {
             "Enum \(typeName) case '\(caseName)' requires an integer or string literal raw value"
         case .emptyFiniteEnum: "A SwiftTLA finite enum must declare at least one case"
         case .emptyValueEnum: "A SwiftTLA value enum must declare at least one case"
+        case .invalidSharedDeclaration: "@TLAShared requires a struct or an enum"
         }
     }
 }

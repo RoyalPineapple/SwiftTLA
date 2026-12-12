@@ -1,3 +1,4 @@
+import Foundation
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftBasicFormat
@@ -137,7 +138,10 @@ struct NativeSwiftEmitter {
         if let name = shared.names[signature] { return "\(model.machineTypeName).\(name)" }
         let name = "\(prefix)\(shared.declarations.count)"
         shared.names[signature] = name
-        shared.declarations.append("private static let \(name): \(type) = \(value)")
+        // A generic type has no static stored properties; a generic machine computes its constants.
+        shared.declarations.append(program.typeParameters.isEmpty
+            ? "private static let \(name): \(type) = \(value)"
+            : "private static var \(name): \(type) { \(value) }")
         return "\(model.machineTypeName).\(name)"
     }
 
@@ -202,17 +206,16 @@ struct NativeSwiftEmitter {
             enabledActionIDs.formUnion(condition.enabledActions)
         }
         self.enabledActionIDs = enabledActionIDs
-        typeDeclarations = sharedTypes ?? NativeTypeDeclarations(model: model)
+        let types = sharedTypes ?? NativeTypeDeclarations(model: model)
+        typeDeclarations = types
         variableNames = nativeVariableSlots(program.layout)
-        let zeroBasedFields = Set(model.api.variables.compactMap { field -> VariableID? in
-            guard model.authoredHeader?.state != nil,
-                  program.layout.variables[field.id.ordinal].authoredCollectionStorage == .zeroBasedSequence else { return nil }
+        // A stored zero-based sequence is checked for offsets 0..<count when written.
+        zeroBasedStateFields = Set(model.api.variables.compactMap { field -> VariableID? in
+            guard model.authoredHeader?.state != nil, let type = program.variableTypes[field.id],
+                  types.zeroBasedCollections.contains(type) else { return nil }
             return field.id
         })
-        zeroBasedStateFields = zeroBasedFields
-        stateMemberNames = Dictionary(uniqueKeysWithValues: model.api.variables.map {
-            ($0.id, $0.swiftIdentifier + (zeroBasedFields.contains($0.id) ? "._indexedValues" : ""))
-        })
+        stateMemberNames = Dictionary(uniqueKeysWithValues: model.api.variables.map { ($0.id, $0.swiftIdentifier) })
     }
 
     /// Plan only functions reached by native emission, once per function identity.
@@ -251,16 +254,19 @@ struct NativeSwiftEmitter {
         case .string: return nativeStringValueType
         case .modelValue: return "_ModelValue"
         case .controlLocation: return "_ControlLocation"
-        case .parameter: throw unsupported("a generic model is not emitted yet")
+        // A nested type of a generic model sees the model's type parameter by name.
+        case .parameter(let name): return name
         case .named(let name):
             if name.hasSuffix("?") { return "Swift.Optional<\(try swiftType(.named(String(name.dropLast()))))>" }
+            // A shared declaration of a linked module is a top-level type, not a member of the model.
+            if model.sharedTypeNames.contains(name) { return name }
             return sourceNominalPrefix.map { name.contains(".") ? name : "\($0).`\(name)`" } ?? name
         case .oneOf(let first, let second):
             if let name = typeDeclarations.names[type] { return name }
             return "OneOf<\(try swiftType(first)), \(try swiftType(second))>"
         case .nominalRecord(let name, _): return typeDeclarations.names[type] ?? name
         case .tuple(let elements) where NativeTypeDeclarations.usesPublicTuple(type, authoredRecords: model.authoredStorageRecords):
-            let name = elements.count == 2 ? "Pair" : elements.count == 3 ? "Triple" : "Quintuple"
+            let name = ["Pair", "Triple", "Quadruple", "Quintuple"][elements.count - 2]
             return "\(name)<\(try elements.map(swiftType).joined(separator: ", "))>"
         case .finite, .union, .record, .tuple:
             guard let name = typeDeclarations.names[type] else {
@@ -274,6 +280,9 @@ struct NativeSwiftEmitter {
             return "Set<\(try swiftType(element))>"
         case .array(let element): return "[\(try swiftType(element))]"
         case .dictionary(let key, let value):
+            if typeDeclarations.zeroBasedCollections.contains(type) {
+                return "SwiftTLA.ZeroBasedSequence<\(try swiftType(value))>"
+            }
             if let ids = nativeDictionaryIdentities(for: type) {
                 return "SwiftTLA._NativeDictionary<_SetIdentity\(ids.key), _SetIdentity\(ids.value)>"
             }
@@ -283,12 +292,12 @@ struct NativeSwiftEmitter {
     }
 
     func nativeSetIdentity(for type: CompiledValueType) -> Int? {
-        guard case .set(let element) = type, containsSourceNominal(element) else { return nil }
+        guard case .set(let element) = type, typeDeclarations.usesFormalIdentity(type) else { return nil }
         return typeDeclarations.identityElements.firstIndex(of: element)
     }
 
     func nativeDictionaryIdentities(for type: CompiledValueType) -> (key: Int, value: Int)? {
-        guard case .dictionary(let key, let value) = type, containsSourceNominal(key),
+        guard case .dictionary(let key, let value) = type, typeDeclarations.usesFormalIdentity(type),
               let keyIndex = typeDeclarations.identityElements.firstIndex(of: key),
               let valueIndex = typeDeclarations.identityElements.firstIndex(of: value) else { return nil }
         return (keyIndex, valueIndex)
@@ -296,57 +305,50 @@ struct NativeSwiftEmitter {
 
     func dictionaryConstructor(_ type: CompiledValueType, inferred: Bool = false) throws -> String {
         guard case .dictionary(let key, let value) = type else { throw unsupported("dictionary constructor") }
-        if containsSourceNominal(key) { return try swiftType(type) }
+        if typeDeclarations.usesFormalIdentity(type) || typeDeclarations.zeroBasedCollections.contains(type) {
+            return try swiftType(type)
+        }
         return inferred ? "Dictionary" : "Dictionary<\(try swiftType(key)), \(try swiftType(value))>"
     }
 
     func variable(_ id: VariableID) -> String { variableNames[id]! }
+    /// The authored state variable `id` is stored as a Swift type other than the one generated code computes with.
     func needsStateProjection(_ id: VariableID) -> Bool {
-        guard model.authoredHeader?.state != nil,
-              case .dictionary(let key, let value) = program.variableTypes[id] else { return false }
-        let storage = program.layout.variables[id.ordinal].authoredCollectionStorage
-        if storage == .formalDictionary { return !isFormalSourceType(.dictionary(key, value)) }
-        guard storage != nil, storage != .swiftNativeDictionary else { return false }
-        if nativeDictionaryIdentities(for: .dictionary(key, value)) != nil { return true }
-        // Scalar strings and structured collection members can use distinct native storage.
-        func requiresBridge(_ type: CompiledValueType) -> Bool {
-            switch type {
-            case .int, .bool, .named, .nominalRecord: return false
-            case .array(let element): return requiresBridge(element)
-            default: return true
-            }
-        }
-        return requiresBridge(key) || requiresBridge(value)
+        guard model.authoredHeader?.state != nil, let type = program.variableTypes[id],
+              let authored = program.layout.variables[id.ordinal].authoredSwiftType else { return false }
+        if case .builder = authored { return false }
+        return authored != computedSwiftType(type)
     }
 
-    /// `swiftType(type)` is the author's own Swift type for a value the author stores as `type`,
-    /// and no value of it can carry a source issue: every identity in it is equality of formal values.
-    /// Authored `FormalDictionary` storage of such a type needs no projection in either direction.
-    ///
-    /// The author's spelling is a `FormalCollectionElement`, so an element that resolves to a set or a
-    /// dictionary is a `FormalSet` or a `FormalDictionary`, a union is a `OneOf`, and a string is a `FormalString`.
-    /// - An enum's identity is its case. Distinct declared formal values make it the formal value.
-    /// - A source record and a `OneOf` compare formal values; their components follow the same rule.
-    /// - `Int`, `Bool` and `FormalString` compare their formal values.
-    /// - A set or dictionary is native storage here only when each identity it uses is a typealias of the source type.
-    func isFormalSourceType(_ type: CompiledValueType) -> Bool {
+    /// The Swift type `swiftType(type)` names, in the terms of an authored spelling. A type the
+    /// emitter declares itself, which no author can spell, is `nil`.
+    func computedSwiftType(_ type: CompiledValueType) -> AuthoredSwiftType? {
         switch type {
-        case .int, .bool, .string: return true
+        case .int: return .int
+        case .bool: return .bool
+        case .string: return .formalString
         case .named(let name):
-            guard model.sourceSetIdentities.contains(name), let cases = program.enums.cases[name] else { return false }
-            return Set(cases.map(\.value)).count == cases.count
-        case .nominalRecord(let name, let fields):
-            return typeDeclarations.names[type] == nil && model.sourceSetIdentities.contains(name)
-                && model.authoredSwiftStringFields[type] == nil && model.authoredSwiftSetFields[type] == nil
-                && fields.allSatisfy { isFormalSourceType($0.type) }
+            return name.hasSuffix("?") ? .optional(.nominal(String(name.dropLast()))) : .nominal(name)
         case .oneOf(let first, let second):
-            return typeDeclarations.names[type] == nil && isFormalSourceType(first) && isFormalSourceType(second)
+            guard typeDeclarations.names[type] == nil, let first = computedSwiftType(first),
+                  let second = computedSwiftType(second) else { return nil }
+            return .oneOf(first, second)
+        case .nominalRecord(let name, _):
+            return typeDeclarations.names[type] == nil ? .nominal(name) : nil
+        case .tuple(let elements) where NativeTypeDeclarations.usesPublicTuple(type, authoredRecords: model.authoredStorageRecords):
+            let members = elements.compactMap(computedSwiftType)
+            return members.count == elements.count ? .tuple(members) : nil
         case .set(let element):
-            return nativeSetIdentity(for: type) != nil && identityIsSourceType(element) && isFormalSourceType(element)
+            guard let member = computedSwiftType(element) else { return nil }
+            guard nativeSetIdentity(for: type) != nil else { return .swiftSet(member) }
+            return identityIsSourceType(element) ? .formalSet(member) : nil
+        case .array(let element): return computedSwiftType(element).map(AuthoredSwiftType.array)
         case .dictionary(let key, let value):
-            return nativeDictionaryIdentities(for: type) != nil && identityIsSourceType(key) && identityIsSourceType(value)
-                && isFormalSourceType(key) && isFormalSourceType(value)
-        default: return false
+            guard let keyType = computedSwiftType(key), let valueType = computedSwiftType(value) else { return nil }
+            if typeDeclarations.zeroBasedCollections.contains(type) { return .zeroBasedSequence(valueType) }
+            guard nativeDictionaryIdentities(for: type) != nil else { return .swiftDictionary(keyType, valueType) }
+            return identityIsSourceType(key) && identityIsSourceType(value) ? .formalDictionary(keyType, valueType) : nil
+        default: return nil
         }
     }
 
@@ -355,7 +357,7 @@ struct NativeSwiftEmitter {
             return "try SwiftTLA._NativeMachineOperations.checkedProjection(\(value))"
         }
         if zeroBasedStateFields.contains(id) {
-            return "try .init(_validatingOffsets: \(value))"
+            return "try (\(value))._checkingOffsets()"
         }
         return value
     }
@@ -471,27 +473,66 @@ struct NativeSwiftEmitter {
         }
     }
 
+    /// A field of an authored record that the author stores as a Swift type other than the one generated code
+    /// computes with: a Swift `String` for a formal string, or a Swift `Set` for a set computed with formal identity.
+    enum AuthoredFieldStorage {
+        case swiftString
+        case swiftSet(identity: Int)
+    }
+
+    func authoredFieldStorage(_ type: CompiledValueType, index: Int) -> AuthoredFieldStorage? {
+        guard case .nominalRecord(_, let fields) = type,
+              let authored = model.authoredRecordFields[type]?[fields[index].name] else { return nil }
+        let computed = computedSwiftType(fields[index].type)
+        switch (authored, computed) {
+        case (.swiftString, .formalString?): return .swiftString
+        case (.swiftSet(let member), .formalSet(let computedMember)?) where member == computedMember:
+            return nativeSetIdentity(for: fields[index].type).map { .swiftSet(identity: $0) }
+        default: return nil
+        }
+    }
+
+    /// Every field of every authored record is the author's type, the computed type, or one of the two
+    /// storages `authoredFieldStorage` reads and writes. Any other spelling has no generated form.
+    func verifyAuthoredRecordFields() throws {
+        for type in typeDeclarations.nominalRecords {
+            guard case .nominalRecord(let name, let fields) = type, let authored = model.authoredRecordFields[type] else { continue }
+            for (index, field) in fields.enumerated() {
+                guard let spelling = authored[field.name], authoredFieldStorage(type, index: index) == nil else { continue }
+                if case .builder = spelling { continue }
+                guard let computed = computedSwiftType(field.type), computed != spelling else { continue }
+                throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+                    path: "types.\(name).\(field.name)", expected: "the field's Swift type \(computed)",
+                    actual: "\(spelling)", nextSafeAction: "Declare the field with the Swift type the model computes with.")
+            }
+        }
+    }
+
     func fieldRead(_ base: String, type: CompiledValueType, index: Int) -> String {
         let read = base + "." + fieldName(type, index: index)
-        let field = fieldName(type, index: index, escaped: false)
-        if model.authoredSwiftStringFields[type]?.contains(field) == true {
-            return "SwiftTLA._NativeString(sourceString: \(read))"
+        switch authoredFieldStorage(type, index: index) {
+        case .swiftString: return "SwiftTLA._NativeString(sourceString: \(read))"
+        case .swiftSet(let identity): return "SwiftTLA._NativeSet<_SetIdentity\(identity)>(\(read))"
+        case nil: return read
         }
-        if model.authoredSwiftSetFields[type]?.contains(field) == true,
-           let fieldType = type.recordFields?[index].type,
-           let identity = nativeSetIdentity(for: fieldType) {
-            return "SwiftTLA._NativeSet<_SetIdentity\(identity)>(\(read))"
-        }
-        return read
     }
 
     func fieldArgument(_ value: String, type: CompiledValueType, index: Int) -> String {
         let field = fieldName(type, index: index, escaped: false)
-        if model.authoredSwiftStringFields[type]?.contains(field) == true
-            || model.authoredSwiftSetFields[type]?.contains(field) == true {
-            return field + ": try SwiftTLA._NativeMachineOperations.checkedProjection(" + value + ")"
+        switch authoredFieldStorage(type, index: index) {
+        case .swiftString: return field + ": try SwiftTLA._NativeMachineOperations.authoredString(" + value + ")"
+        case .swiftSet: return field + ": try SwiftTLA._NativeMachineOperations.authoredSet(" + value + ")"
+        case nil: return field + ": " + value
         }
-        return field + ": " + value
+    }
+
+    /// A record field argument from a literal. A string in canonical composition is the author's `String` literal itself.
+    func fieldLiteralArgument(_ value: CompiledValue, as fieldType: CompiledValueType, type: CompiledValueType, index: Int) throws -> String {
+        guard case .string(let text) = value, case .swiftString? = authoredFieldStorage(type, index: index),
+              text.precomposedStringWithCanonicalMapping.utf8.elementsEqual(text.utf8) else {
+            return fieldArgument(try literal(value, as: fieldType), type: type, index: index)
+        }
+        return fieldName(type, index: index, escaped: false) + ": " + String(reflecting: text)
     }
 
     func finiteCaseName(_ members: [CompiledValue], index: Int) -> String {
@@ -570,7 +611,7 @@ struct NativeSwiftEmitter {
                 guard let value = value.fields.first(where: { $0.key == .string(field.name) })?.value else {
                     throw unsupported("record field \(field.name)")
                 }
-                return fieldArgument(try literal(value, as: field.type), type: type, index: index)
+                return try fieldLiteralArgument(value, as: field.type, type: type, index: index)
             }
             return "\(name)(\(arguments.joined(separator: ", ")))"
         default: throw unsupported("literal \(value) as \(type)")
@@ -737,7 +778,8 @@ struct NativeSwiftEmitter {
         case .string: body = "return lhs < rhs"
         case .bool: body = "return !lhs && rhs"
         case .controlLocation, .modelValue: body = "return lhs.rawValue < rhs.rawValue"
-        case .parameter: throw unsupported("a generic model is not emitted yet")
+        // Only iteration order: the compiler rejects every result that depends on the order of keys.
+        case .parameter: body = "return lhs.tlaValue < rhs.tlaValue"
         case .finite(let members):
             let cases = members.indices.map { "case .\(finiteCaseName(members, index: $0)): return \($0)" }.joined(separator: "\n")
             let rank = rankFunction(type: name, cases: cases)
@@ -813,6 +855,7 @@ struct NativeSwiftEmitter {
                      .exists(let binding), .choose(let binding), .sequenceSelect(let binding),
                      .functionLiteral(let binding), .letValue(let binding): bound.insert(binding)
                 case .foldFunction(let bindings): bound.formUnion(bindings)
+                case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
                 case .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                      .enabledAction, .nextState, .stutteringStep, .printT, .printReturning:
                     inputs.contextDependent = true
@@ -1146,10 +1189,11 @@ struct NativeSwiftEmitter {
                  .functionLiteral(let binder), .letValue(let binder):
                 bound.insert(binder)
             case .foldFunction(let binders): bound.formUnion(binders)
+            case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
             case .stateVariable, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                  .enabledAction, .nextState, .stutteringStep, .printT, .printReturning, .call,
                  .checkedCall, .operatorReference, .operatorApplication, .letIn,
-                 .integerSet, .stringSet:
+                 .integerSet, .stringSet, .typeParameterValues:
                 return false
             default: break
             }
@@ -1163,7 +1207,7 @@ struct NativeSwiftEmitter {
         activeFunctions: Set<ResolvedFunctionID>
     ) throws -> String {
         switch id.operation {
-        case .checkingRegister, .setCheckingRegister, .integerSet, .stringSet, .checkingLevel,
+        case .checkingRegister, .setCheckingRegister, .integerSet, .stringSet, .typeParameterValues, .checkingLevel,
              .checkingDiameter, .stutteringStep, .printT, .printReturning, .nextState:
             return try contextExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate:
@@ -1210,7 +1254,7 @@ struct NativeSwiftEmitter {
             return try functionApplicationExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .except, .recordLiteral, .recordAccess:
             return try aggregateExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        case .caseExpr, .letValue, .call:
+        case .caseExpr, .letValue, .call, .variantSwitch:
             return try controlExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .operatorReference, .operatorApplication, .letIn, .checkedCall: throw unsupported("operator call must be resolved before native emission")
         }
@@ -1237,6 +1281,7 @@ struct NativeSwiftEmitter {
             return "(try { () throws -> \(try swiftType(id.resultType)) in\nguard \(context) != nil else { throw NativeMachineEvaluationError.checkingContextRequired }\n\(body)\n}())"
         case .integerSet: return "(try SwiftTLA._NativeMachineOperations.integerSet())"
         case .stringSet: return "(try SwiftTLA._NativeMachineOperations.stringSet())"
+        case .typeParameterValues(let name): return "(try SwiftTLA._NativeMachineOperations.typeParameterValues(of: \(name).self))"
         case .checkingLevel:
             if let checkingLevelName { return checkingLevelName }
             guard let context = checkingContextName else {
@@ -1825,18 +1870,22 @@ struct NativeSwiftEmitter {
             guard case .set(let element) = childType(0) else { throw unsupported("sequence from set") }
             return "(\(try emit(0)).sorted(by: \(try ordering(element))))"
         case .sequenceFromFunction:
+            if let mapping = try oneBasedMapping(node.children[0], result: node.resultType, state: state,
+                substitutions: substitutions, activeFunctions: activeFunctions) {
+                return mapping
+            }
             return "(try SwiftTLA._NativeMachineOperations.sequenceElements(\(try emit(0))))"
         case .powerSet:
-            let forming = containsSourceNominal(node.resultType) ? ", forming: \(try swiftType(node.resultType)).self" : ""
+            let forming = ", forming: \(try swiftType(node.resultType)).self"
             return "(try SwiftTLA._NativeMachineOperations.powerSet(\(try emit(0))\(forming)))"
         case .sequenceSet:
-            let forming = containsSourceNominal(node.resultType) ? ", forming: \(try swiftType(node.resultType)).self" : ""
+            let forming = ", forming: \(try swiftType(node.resultType)).self"
             return "(try SwiftTLA._NativeMachineOperations.sequenceSet(\(try emit(0))\(forming)))"
         case .unionAll:
             guard case .set = node.resultType else { throw unsupported("UNION result") }
             return "(\(try emit(0)).reduce(into: \(try swiftType(node.resultType))()) { $0.formUnion($1) })"
         case .functionSet:
-            let forming = containsSourceNominal(node.resultType) ? ", forming: \(try swiftType(node.resultType)).self" : ""
+            let forming = ", forming: \(try swiftType(node.resultType)).self"
             return "(try SwiftTLA._NativeMachineOperations.functionSet(\(try emit(0)), \(try emit(1))\(forming)))"
         case .randomSubset:
             if case .functionSet = node.children[1].operation,
@@ -1844,7 +1893,7 @@ struct NativeSwiftEmitter {
                 let functionSet = node.children[1]
                 let domain = try self.expression(functionSet.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
                 let range = try self.expression(functionSet.children[1], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-                let forming = containsSourceNominal(node.resultType) ? ", forming: \(try swiftType(node.resultType)).self" : ""
+                let forming = ", forming: \(try swiftType(node.resultType)).self"
                 return "(try SwiftTLA._NativeMachineOperations.randomFunctionSubset(upTo: \(try emit(0)), from: \(domain), to: \(range)\(forming)))"
             }
             return "(try SwiftTLA._NativeMachineOperations.randomSubset(upTo: \(try emit(0)), from: \(try emit(1))))"
@@ -1863,7 +1912,7 @@ struct NativeSwiftEmitter {
         var functions: Set<ResolvedFunctionID> = []
         while let node = pending.popLast() {
             switch node.operation {
-            case .functionSet, .integerRange, .sequenceSet, .integerSet, .stringSet, .powerSet: return true
+            case .functionSet, .integerRange, .sequenceSet, .integerSet, .stringSet, .typeParameterValues, .powerSet: return true
             case .call(let id) where functions.insert(id).inserted:
                 pending.append(program[id].body)
             case .ifThenElse: pending += node.children.dropFirst()
@@ -1898,7 +1947,7 @@ struct NativeSwiftEmitter {
         }
         let body: String
         switch node.operation {
-        case .integerSet, .stringSet:
+        case .integerSet, .stringSet, .typeParameterValues:
             body = "return { _ in true }"
         case .sequenceSet, .powerSet:
             let members = try predicate(node.children[0])
@@ -2213,6 +2262,43 @@ struct NativeSwiftEmitter {
         }
     }
 
+    /// `[i \in 1..n |-> e]` as a sequence: the elements in index order, built straight into an array.
+    /// The whole-function route builds the set `1..n`, sorts it and keys a dictionary by it first.
+    /// Both evaluate `n`, then `e` for each index from one upwards, and give the empty sequence when `n < 1`.
+    private mutating func oneBasedMapping(
+        _ function: CompiledExpression, result: CompiledValueType, state: String,
+        substitutions: [BinderID: String], activeFunctions: Set<ResolvedFunctionID>
+    ) throws -> String? {
+        guard case .functionLiteral(let binding) = function.operation, function.dictionaryKeyChange == nil,
+              case .dictionary(.int, let element) = function.resultType, result == .array(element),
+              expressionValues[function] == nil, function.children.count == 2,
+              case .integerRange = function.children[0].operation, expressionValues[function.children[0]] == nil,
+              function.children[0].children[0].operation == .value(.integer(1)),
+              function.children[1].resultType == element
+        else { return nil }
+        let length = try expression(function.children[0].children[1], state: state,
+            substitutions: substitutions, activeFunctions: activeFunctions)
+        let body = try expression(function.children[1], state: state,
+            substitutions: substitutions, activeFunctions: activeFunctions)
+        let elementType = try swiftType(element)
+        let offsets = "SwiftTLA._NativeMachineOperations.sequenceOffsets(length: \(length))"
+        var pending = [function.children[1]], readsIndex = false
+        while !readsIndex, let node = pending.popLast() {
+            readsIndex = node.operation == .boundValue(binding)
+            pending.append(contentsOf: node.children)
+        }
+        guard readsIndex else {
+            return "(try \(offsets).map { (_: \(nativeIntType)) throws -> \(elementType) in \(body) })"
+        }
+        // An offset below the length cannot overflow when it becomes a one-based index.
+        return """
+        (try \(offsets).map { (_offset: \(nativeIntType)) throws -> \(elementType) in
+            let \(binder(binding)): \(nativeIntType) = _offset + 1
+            return \(body)
+        })
+        """
+    }
+
     private mutating func functionLiteralExpression(_ node: CompiledExpression, binding: BinderID, state: String,
         substitutions: [BinderID: String], activeFunctions: Set<ResolvedFunctionID>) throws -> String {
         func emit(_ index: Int) throws -> String {
@@ -2294,6 +2380,37 @@ struct NativeSwiftEmitter {
         """
     }
 
+    /// A case of an authored enum with payloads, built with the enum's own case: `Tree.node(left, key, right)`.
+    /// The tag operand names the case; the payload is one tuple of values, or one operand for each labelled value.
+    private mutating func variantCaseValue(
+        _ node: CompiledExpression, variant: CompiledVariantType, state: String, substitutions: [BinderID: String],
+        activeFunctions: Set<ResolvedFunctionID>
+    ) throws -> String {
+        guard case .value(.string(let caseName)) = node.children.first?.computation.operation,
+              let declared = variant.variantCase(named: caseName) else { throw unsupported("case of \(variant.name)") }
+        let typeName = try swiftType(node.resultType)
+        guard !declared.payload.isEmpty else { return "\(typeName).`\(caseName)`" }
+        let operands: [CompiledExpression]
+        if declared.labels == nil {
+            let tuple = node.children[1].computation
+            guard case .tupleLiteral = tuple.operation, tuple.children.count == declared.payload.count else {
+                throw unsupported("payload of \(variant.name).\(caseName)")
+            }
+            operands = tuple.children
+        } else {
+            operands = Array(node.children.dropFirst())
+        }
+        var arguments: [String] = []
+        for (index, operand) in operands.enumerated() {
+            var value = try expression(operand, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            if declared.payload[index] == .string {
+                value = "try SwiftTLA._NativeMachineOperations.authoredString(\(value))"
+            }
+            arguments.append(declared.labels.map { "\($0[index]): \(value)" } ?? value)
+        }
+        return "\(typeName).`\(caseName)`(\(arguments.joined(separator: ", ")))"
+    }
+
     private mutating func aggregateExpression(
         _ id: CompiledExpression, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
@@ -2367,6 +2484,10 @@ struct NativeSwiftEmitter {
             }())
             """
         case .recordLiteral(let declarations):
+            if case .named(let name) = node.resultType, let variant = program.enums.variants[name] {
+                return try variantCaseValue(node, variant: variant, state: state, substitutions: substitutions,
+                    activeFunctions: activeFunctions)
+            }
             let result = node.resultType
             guard let fields = result.recordFields else { throw unsupported("record literal") }
             if fields.map(\.name) == declarations {
@@ -2492,6 +2613,30 @@ struct NativeSwiftEmitter {
             let bodyCode = try self.expression(node.children[1], state: state, substitutions: nested, activeFunctions: activeFunctions)
             let declaration = try cachedBinding(named: binder(binding), type: valueType, value: valueCode)
             return "(try { () throws -> \(try swiftType(result)) in\n\(declaration)\nreturn \(bodyCode)\n}())"
+        case .variantSwitch(let arms):
+            // Swift's own switch over the authored enum: one case for each arm, binding each named payload value.
+            guard case .named(let name) = childType(0), let variant = program.enums.variants[name] else {
+                throw unsupported("switch over \(childType(0).swiftType)")
+            }
+            var cases: [String] = []
+            for (index, arm) in arms.enumerated() {
+                guard let declared = variant.variantCase(named: arm.caseName) else { throw unsupported("case \(arm.caseName)") }
+                var nested = substitutions
+                var patterns: [String] = []
+                for (binder, type) in zip(arm.binders, declared.payload) {
+                    guard let binder else { patterns.append("_"); continue }
+                    // The authored payload holds a Swift String; generated code computes with formal strings.
+                    nested[binder] = type == .string
+                        ? "SwiftTLA._NativeString(sourceString: \(self.binder(binder)))" : self.binder(binder)
+                    nativeBinderTypes[binder] = type
+                    patterns.append("let \(self.binder(binder))")
+                }
+                let value = try self.expression(node.children[index + 1], state: state, substitutions: nested,
+                    activeFunctions: activeFunctions)
+                let pattern = "`\(arm.caseName)`" + (patterns.isEmpty ? "" : "(\(patterns.joined(separator: ", ")))")
+                cases.append("case .\(pattern): return \(value)")
+            }
+            return "(try { () throws -> \(try swiftType(node.resultType)) in\nswitch \(try emit(0)) {\n\(cases.joined(separator: "\n"))\n}\n}())"
         case .call(let call):
             return try resolvedCall(call, argumentRoots: node.children, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         default: throw unsupported("controlExpression operation")

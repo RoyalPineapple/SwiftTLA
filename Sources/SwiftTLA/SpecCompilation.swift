@@ -248,15 +248,18 @@ package struct CompiledGeneratedModelBinding: Sendable {
     package let fieldName: String
     package let value: CompiledStateQuery
     package let projected: Bool
+    /// The type the value is checked against: the enum of an enum literal passed with `to:`/`from:`.
+    package let expectedType: CompiledValueType?
 
-    package init(fieldName: String, value: CompiledStateQuery, projected: Bool = false) {
+    package init(fieldName: String, value: CompiledStateQuery, projected: Bool = false, expectedType: CompiledValueType? = nil) {
         self.fieldName = fieldName
         self.value = value
         self.projected = projected
+        self.expectedType = expectedType
     }
 
     func map(_ transform: (CompiledExpression) throws -> CompiledExpression) rethrows -> Self {
-        .init(fieldName: fieldName, value: try value.map(transform), projected: projected)
+        .init(fieldName: fieldName, value: try value.map(transform), projected: projected, expectedType: expectedType)
     }
 }
 
@@ -270,10 +273,14 @@ package struct CompiledGeneratedModelRefinement: Sendable {
     package let state: [CompiledGeneratedModelBinding]
 
     func map(_ transform: (CompiledExpression) throws -> CompiledExpression) rethrows -> Self {
+        try mapBindings { try $0.map(transform) }
+    }
+
+    func mapBindings(_ transform: (CompiledGeneratedModelBinding) throws -> CompiledGeneratedModelBinding) rethrows -> Self {
         .init(id: id, name: name, instanceName: instanceName, targetModelType: targetModelType,
             behavior: behavior,
-            parameters: try parameters.map { try $0.map(transform) },
-            state: try state.map { try $0.map(transform) })
+            parameters: try parameters.map(transform),
+            state: try state.map(transform))
     }
 }
 
@@ -290,11 +297,13 @@ struct CompiledModuleMetadata: Sendable {
     let formalDefinitionCount: Int
     let recursiveFunctionCount: Int
     let orderedIntActionNames: Set<String>
+    /// The model's key type parameters: each is a `CONSTANT` set of keys. Set by the export.
+    var typeParameters: [String] = []
 
     func constantDeclaration(including additionalNames: [String]) -> String? {
         let formalConstants = formalParameters.filter { $0.kind == .constant }.map(\.name)
         let symbols = modelValueNames.map { modelValueSymbols[$0] ?? $0 }
-        let names = Set(constants.map(\.name) + formalConstants + additionalNames).union(symbols).sorted()
+        let names = Set(constants.map(\.name) + formalConstants + additionalNames + typeParameters).union(symbols).sorted()
         return names.isEmpty ? nil : "CONSTANTS \(names.joined(separator: ", "))"
     }
 
@@ -346,6 +355,78 @@ fileprivate struct CompiledModule: Sendable {
     let preferredStart: [(field: String, value: CompiledValue)]?
 }
 
+/// The orderings and closures the export runs over numbered nodes. Each one runs an existing engine model;
+/// nodes are numbered from one, and `successors[n - 1]` lists the targets of node `n`.
+enum ExportGraph {
+    /// The order a module declares its own definitions in, or the definitions it cannot order.
+    struct DefinitionOrder: Equatable, Sendable {
+        var beforeInstances: [Int] = []
+        var afterInstances: [Int] = []
+        /// The definitions of the first group that cannot be ordered, in declaration order. Empty when both
+        /// groups are ordered.
+        var unplaced: [Int] = []
+    }
+
+    /// Each definition after the definitions it depends on (`DependencyOrder`, once per group). The
+    /// definitions that read an instance form the second group, declared after the instances, which may
+    /// use every definition of the first. A definition of the first group that depends on one of the
+    /// second can never be placed, so it waits for itself.
+    static func definitionOrder(dependencies: [[Int]], readsInstance: [Bool]) throws -> DefinitionOrder {
+        var result = DefinitionOrder()
+        for second in [false, true] {
+            let group = dependencies.indices.filter { readsInstance[$0] == second }.map { $0 + 1 }
+            let positions = Dictionary(uniqueKeysWithValues: group.enumerated().map { ($1, $0 + 1) })
+            let groupDependencies = group.enumerated().map { position, number in
+                Set(dependencies[number - 1].compactMap { positions[$0] ?? (second ? nil : position + 1) }).sorted()
+            }
+            let ordering = try DependencyOrder.run(.init(dependencies: groupDependencies))
+            guard ordering.order.count == group.count else {
+                return .init(unplaced: group.indices.filter { ordering.rank[$0] == 0 }.map { group[$0] })
+            }
+            if second {
+                result.afterInstances = ordering.order.map { group[$0 - 1] }
+            } else {
+                result.beforeInstances = ordering.order.map { group[$0 - 1] }
+            }
+        }
+        return result
+    }
+
+    /// Which nodes the search with no goal (`ShortestTraceSearch`, goal 0) reaches from `initial`: one flag
+    /// for each node.
+    static func reached(successors: [[Int]], from initial: [Int]) throws -> [Bool] {
+        try ShortestTraceSearch.run(.init(successors: successors, initial: initial)).level.map { $0 > 0 }
+    }
+
+    /// The modules the direct imports reach through import edges, the direct imports included.
+    static func importClosure(directImports: [String], edges: [(importing: String, imported: String)]) throws
+        -> Set<String> {
+        let names = Set(directImports + edges.flatMap { [$0.importing, $0.imported] }).sorted()
+        let numbers = Dictionary(uniqueKeysWithValues: names.enumerated().map { ($1, $0 + 1) })
+        let successors = names.map { name in edges.filter { $0.importing == name }.compactMap { numbers[$0.imported] } }
+        let reached = try reached(successors: successors, from: directImports.compactMap { numbers[$0] })
+        return Set(names.indices.filter { reached[$0] }.map { names[$0] })
+    }
+
+    /// The functions of the PlusCal `define` section, callees first. A defined function stays when it does
+    /// not reach itself and no function outside the section reaches it: everything reached in one or more
+    /// calls from outside leaves (`ShortestTraceSearch`, goal 0). The section is then acyclic, and is
+    /// written in post-order from each member in number order (`PostOrderClosure`).
+    static func defineSection(callees: [[Int]], defined: Set<Int>) throws -> [Int] {
+        let nodes = callees.indices.map { $0 + 1 }
+        let candidates = try defined.sorted().filter { try !reached(successors: callees, from: callees[$0 - 1])[$0 - 1] }
+        let outside = Set(nodes).subtracting(candidates).sorted()
+        let calledFromOutside = try reached(successors: callees, from: outside.flatMap { callees[$0 - 1] })
+        let section = candidates.filter { !calledFromOutside[$0 - 1] }
+        let members = Set(section)
+        let placement = try PostOrderClosure.run(.init(
+            successors: nodes.map { members.contains($0) ? callees[$0 - 1].filter(members.contains) : [] },
+            roots: section))
+        precondition(placement.cycle.isEmpty, "A define section without self-reaching functions is acyclic")
+        return placement.order
+    }
+}
+
 /// Formal dependencies retain compiled declarations until the export boundary.
 struct CompiledModuleImports: Sendable {
     fileprivate let root: String
@@ -360,14 +441,12 @@ struct CompiledModuleImports: Sendable {
     }
 
     private func selectedNames(_ directImports: [String]) -> Set<String> {
-        var selected = Set(directImports)
-        var pending = directImports
-        while let name = pending.popLast() {
-            for edge in dependencies where edge.importingModule == name {
-                if selected.insert(edge.importedModule).inserted { pending.append(edge.importedModule) }
-            }
+        do {
+            return try ExportGraph.importClosure(directImports: directImports,
+                edges: dependencies.map { ($0.importingModule, $0.importedModule) })
+        } catch {
+            preconditionFailure("The import closure search failed on a numbered graph: \(error)")
         }
-        return selected
     }
 
     /// The modules that a replacement configures, in the root or in any import.
@@ -562,7 +641,8 @@ public struct RenderedSpecification: Sendable {
             intrinsicInvariants: configuration.intrinsicInvariants,
             invariants: configuration.invariants, reachabilityProperties: configuration.reachabilityProperties,
             properties: configuration.properties, refinements: configuration.refinements, initialAndNextRefinements: configuration.initialAndNextRefinements,
-            symmetry: configuration.symmetry, viewOperators: configuration.viewOperators, view: configuration.view,
+            symmetry: configuration.symmetry, derivedSymmetry: configuration.derivedSymmetry,
+            viewOperators: configuration.viewOperators, view: configuration.view,
             postconditionOperators: configuration.postconditionOperators, postcondition: configuration.postcondition)
         func configured(_ module: FramedModuleBundle) throws -> FramedModuleBundle {
             let definitions = module.bundle.usesConfiguredInt64 ? configuredDefinitions : mathematicalDefinitions
@@ -604,8 +684,8 @@ public struct RenderedSpecification: Sendable {
                  declarations: [String], _generatedConstants: [ConstantDecl], checkDeadlock: Bool, _generatedIntegerBitWidth: Int,
                  _generatedIntrinsicInvariants: [String],
                  invariants: [String], reachabilityProperties: [String], properties: [String], refinements: [String],
-                 symmetry: [String], viewOperators: [String] = [], postconditionOperators: [String] = [],
-                 actions: [RenderedAction], _generatedPlusCal: Result<TLAModuleSource, CompilationDiagnostic>? = nil,
+                 symmetry: [String], _derivedSymmetry: String? = nil, viewOperators: [String] = [],
+                 postconditionOperators: [String] = [], actions: [RenderedAction], _generatedPlusCal: Result<TLAModuleSource, CompilationDiagnostic>? = nil,
                  _generatedPlusCalProfiles: [String: Result<TLAModuleSource, CompilationDiagnostic>] = [:],
                  _assumptionsOnly: Bool = false, _behaviorSpecificationName: String = "Spec",
                  _generatedParameters: [(name: String, value: TLAValue)] = [],
@@ -634,7 +714,7 @@ public struct RenderedSpecification: Sendable {
             declarations: declarations, checkDeadlock: checkDeadlock,
             intrinsicInvariants: _generatedIntrinsicInvariants,
             invariants: invariants, reachabilityProperties: reachabilityProperties, properties: properties, refinements: refinements,
-            symmetry: symmetry, viewOperators: viewOperators,
+            symmetry: symmetry, derivedSymmetry: _derivedSymmetry, viewOperators: viewOperators,
             postconditionOperators: postconditionOperators)
         let name = source.name
         let module = FramedModuleBundle(source: source, cfg: try configuration.render(usesSymmetryReduction: false),
@@ -760,7 +840,8 @@ public struct RenderedSpecification: Sendable {
             properties: configuration.properties, refinements: configuration.refinements + [name],
             initialAndNextRefinements: behavior == .initialAndNext
                 ? configuration.initialAndNextRefinements.union([name]) : configuration.initialAndNextRefinements,
-            symmetry: configuration.symmetry, viewOperators: configuration.viewOperators, view: configuration.view,
+            symmetry: configuration.symmetry, derivedSymmetry: configuration.derivedSymmetry,
+            viewOperators: configuration.viewOperators, view: configuration.view,
             postconditionOperators: configuration.postconditionOperators,
             postcondition: configuration.postcondition)
         let instanceBody = "INSTANCE \(target.root.name)"
@@ -1046,7 +1127,7 @@ public struct RenderedSpecification: Sendable {
                 behavior: behavior, specificationName: profileOperator)
             .selectingSymmetry(symmetry).selectingView(view).selectingPostcondition(postcondition)
         func bundle(_ original: FramedModuleBundle, using configuration: TLCConfiguration) throws -> FramedModuleBundle {
-            original.configured(try configuration.render(usesSymmetryReduction: symmetry != nil))
+            original.configured(try configuration.render(usesSymmetryReduction: !configuration.symmetry.isEmpty))
         }
         func selectedBundle(_ original: Result<FramedModuleBundle, CompilationDiagnostic>,
                             using configuration: TLCConfiguration) throws -> Result<FramedModuleBundle, CompilationDiagnostic> {
@@ -1200,6 +1281,10 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case unsupportedTypeParameterOperation
         case orderDependentTypeParameterUse
         case unsupportedCanonicalCandidateOrder
+        /// A model spells one collection type two ways (a Swift `Set`/`Dictionary` and a `FormalSet`/`FormalDictionary`).
+        case mixedCollectionSpelling
+        /// A type that writes its own `==` or `hash(into:)` is used in model state.
+        case customEqualityInModelState
         case unresolvedGeneratedValueShape
         case emptyFormalModuleClosure
         case cyclicFormalModule
@@ -1706,33 +1791,25 @@ extension TLASpec {
                 )
             }
         }
-        let before = definitions.indices.filter { instanceNames.isDisjoint(with: definitions[$0].plusCalDependencies) }
-        let after = definitions.indices.filter { !instanceNames.isDisjoint(with: definitions[$0].plusCalDependencies) }
-        func ordered(_ indices: [Int], declared: Set<String>) throws -> [Int] {
-            var pending = indices
-            var emitted = declared
-            var result: [Int] = []
-            while let index = pending.firstIndex(where: { definitions[$0].plusCalDependencies.allSatisfy(emitted.contains) }) {
-                let definition = pending.remove(at: index)
-                result.append(definition)
-                emitted.insert(definitions[definition].name)
-            }
-            guard pending.isEmpty else {
-                throw CompilationDiagnostic(
-                    code: .cyclicDirectModuleDependency,
-                    stage: .linking,
-                    path: "definitions",
-                    expected: "an acyclic declaration dependency graph",
-                    actual: pending.map { definitions[$0].name }.joined(separator: ", "),
-                    nextSafeAction: "Break the declaration cycle, then compile again."
-                )
-            }
-            return result
+        // Definitions are numbered from one in declaration order. A dependency on an instance is met once the
+        // instances are declared, so it only moves the definition to the second group.
+        let numbers = Dictionary(uniqueKeysWithValues: definitions.enumerated().map { ($1.name, $0 + 1) })
+        let order = try ExportGraph.definitionOrder(
+            dependencies: definitions.map { definition in
+                definition.plusCalDependencies.filter { !instanceNames.contains($0) }.compactMap { numbers[$0] }
+            },
+            readsInstance: definitions.map { !instanceNames.isDisjoint(with: $0.plusCalDependencies) })
+        guard order.unplaced.isEmpty else {
+            throw CompilationDiagnostic(
+                code: .cyclicDirectModuleDependency,
+                stage: .linking,
+                path: "definitions",
+                expected: "an acyclic declaration dependency graph",
+                actual: order.unplaced.map { definitions[$0 - 1].name }.joined(separator: ", "),
+                nextSafeAction: "Break the declaration cycle, then compile again."
+            )
         }
-        return (
-            try ordered(before, declared: []),
-            try ordered(after, declared: Set(before.map { definitions[$0].name }).union(instanceNames))
-        )
+        return (order.beforeInstances.map { $0 - 1 }, order.afterInstances.map { $0 - 1 })
     }
 
     private func validateUnique(
@@ -1948,7 +2025,8 @@ extension TLASpec {
                 }
                 return CompiledGeneratedModelBinding(fieldName: binding.fieldName,
                     value: .init(expression: expression, operators: lowerer.operators,
-                        actionDependencies: semantics.behavior.enabledActionDependencies), projected: binding.projected)
+                        actionDependencies: semantics.behavior.enabledActionDependencies), projected: binding.projected,
+                    expectedType: binding.valueType)
             }
             let state = try refinement.fieldMappings.map { mapping in
                 let expression = try lowerer.refinementExpression(mapping.source,
@@ -1956,7 +2034,7 @@ extension TLASpec {
                 return CompiledGeneratedModelBinding(fieldName: mapping.fieldName,
                     value: .init(expression: expression, operators: lowerer.operators,
                         actionDependencies: semantics.behavior.enabledActionDependencies),
-                    projected: mapping.projected)
+                    projected: mapping.projected, expectedType: mapping.valueType)
             }
             return .init(id: property.id, name: refinement.name,
                 instanceName: instance.name, targetModelType: instance.targetModelType,
@@ -2084,7 +2162,7 @@ extension TLASpec {
             return NamedVar(name: variable.name, initialization: .value(value), tlaName: variable.tlaName,
                 displayLabel: variable.displayLabel, generatedSwiftType: variable.generatedSwiftType,
                 resolvedValueType: variable.resolvedValueType,
-                authoredCollectionStorage: variable.authoredCollectionStorage, origin: variable.origin)
+                authoredSwiftType: variable.authoredSwiftType, origin: variable.origin)
         }
         return folded
     }
@@ -2489,11 +2567,12 @@ extension CompiledProgram {
         renderer.functionNames = exported.names
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
-        renderer.localDefinitions = localDefinitionPlacement(exported)
+        renderer.operatorParameters = operatorParameters
+        renderer.localDefinitions = try localDefinitionPlacement(exported)
         let constants = metadata.constants.sorted { $0.name < $1.name }.map {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
         }
-        let defineSection = plusCalDefineSection(renderer.functionsReadingStateByName)
+        let defineSection = try plusCalDefineSection(renderer.functionsReadingStateByName, callees: numberedCallees)
         // An instance called by name is declared before the definitions that call it.
         let instances = instancesCalledByName(exported).map { $0.declaration(moduleNames: declarations.moduleNames) }
         let prelude = try constants + instances + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))
@@ -2504,6 +2583,7 @@ extension CompiledProgram {
         let selectedAlgorithm = fairnessProfile.map { authoredAlgorithm.selecting($0, layout: layout) }
             ?? authoredAlgorithm
         let views = try behavior.validationViews.map { "__SwiftTLAView\($0.index) == \(try renderer.state($0.expression))" }
+        let typeInvariant = typeOK(configuredIntegers: false)
         let postconditions = try behavior.validationScenarios.compactMap { scenario in
             try scenario.postcondition.map {
                 "\(scenario.postconditionName!) == \(try renderer.state($0))"
@@ -2511,8 +2591,10 @@ extension CompiledProgram {
         }
         let module = try metadata.authoredPlusCalModule(algorithm: selectedAlgorithm,
             layout: layout, declarations: declarations,
-            prelude: prelude, define: define, postTranslation: declarations.instances + views + postconditions,
-            parameterNames: layout.parameters.map { binderNames[$0.binder]! }, requiredModules: requiredStandardModules)
+            prelude: prelude, define: define,
+            postTranslation: declarations.instances + views + postconditions + (typeInvariant.map { [$0.definition] } ?? []),
+            parameterNames: layout.parameters.map { binderNames[$0.binder]! },
+            requiredModules: requiredStandardModules.union(typeInvariant?.modules ?? []))
         return try AlgorithmPlusCalRenderer(module: module, formalRenderer: renderer).render()
     }
 
@@ -2546,15 +2628,17 @@ extension CompiledProgram {
         renderer.functionNames = exported.names
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
+        renderer.operatorParameters = operatorParameters
         return renderer
     }
 
     /// The names that the module declares at its top level before any resolved function is named.
-    private var declaredNames: Set<String> {
+    var declaredNames: Set<String> {
         var reserved = Set(layout.declarations.filter { $0.kind != .variable }.map(\.name))
             .union(layout.variables.map(\.formalName)).union(layout.properties.map(\.formalName))
         reserved.formUnion(moduleMetadata.constants.map(\.name))
         reserved.formUnion(layout.parameters.map { $0.reference.name })
+        reserved.formUnion(typeParameters)
         reserved.formUnion(layout.moduleInstances.map(\.namespace))
         reserved.formUnion(refinements.map(\.name))
         reserved.formUnion(generatedRefinements.map(\.name))
@@ -2596,6 +2680,17 @@ extension CompiledProgram {
     /// those modules. Functions that share a name and differ in text keep a generated name each.
     var exportedFunctions: ExportedFunctions {
         var result = importedFunctionsByName
+        if let plan = operatorParameters {
+            // An enclosed local is written in its owner's LET, under its local name where no top-level name has it.
+            let others = { (names: [ResolvedFunctionID: String]) in names.filter { plan.owners[$0.key] == nil }.values }
+            let taken = occupiedNames.union(others(authoredFunctionNames)).union(others(localFunctionNames))
+                .union(others(specializedFunctionNames))
+            for (id, name) in plan.localNames {
+                var candidate = name
+                while taken.contains(candidate) { candidate += "_" }
+                result.names[id] = candidate
+            }
+        }
         var instances: [String: [ResolvedFunctionID]] = [:]
         for (id, name) in authoredFunctionNames { instances[name, default: []].append(id) }
         if !localFunctionNames.isEmpty {
@@ -2624,10 +2719,30 @@ extension CompiledProgram {
             }
             for name in differing.keys { merged[name] = nil }
         }
+        // Copies of one imported operator with operator parameters differ only in their callbacks, which the export
+        // writes at each call; copies with the same text are one definition.
+        var aliases: [ResolvedFunctionID: ResolvedFunctionID] = [:]
+        if let plan = operatorParameters {
+            let copies = Dictionary(grouping: specializedFunctionNames.filter {
+                plan.signatures[$0.key] != nil && result.names[$0.key] == nil
+            }, by: \.value).mapValues { $0.map(\.key).sorted { $0.ordinal < $1.ordinal } }.filter { $0.value.count > 1 }
+            if !copies.isEmpty {
+                var candidate = result
+                for (name, ids) in copies { for id in ids { candidate.names[id] = name } }
+                let renderer = expressionRenderer(candidate)
+                for ids in copies.values {
+                    guard let texts = try? ids.map(renderer.resolvedFunctionDefinition), Set(texts).count == 1 else { continue }
+                    for id in ids.dropFirst() {
+                        aliases[id] = ids[0]
+                        result.withoutDefinition.insert(id)
+                    }
+                }
+            }
+        }
         // Instances of one name whose texts differ keep the author's name with a numeric suffix, in resolution order;
         // so does each copy of an imported operator that is not called by its own name.
         var separate = instances.filter { _, ids in ids.contains { result.names[$0] == nil } }
-        for (id, name) in specializedFunctionNames where result.names[id] == nil {
+        for (id, name) in specializedFunctionNames where result.names[id] == nil && aliases[id] == nil {
             separate[name, default: []].append(id)
         }
         if !separate.isEmpty {
@@ -2650,6 +2765,7 @@ extension CompiledProgram {
                 }
             }
         }
+        for (copy, first) in aliases { result.names[copy] = result.names[first] }
         return result
     }
 
@@ -2722,27 +2838,25 @@ extension CompiledProgram {
     /// module declares its definitions before the algorithm's variables, so in a model with an algorithm only
     /// the functions of its `define` section read the state by name (`plusCalDefineSection`).
     var functionsReadingStateByName: Set<ResolvedFunctionID> {
-        var pending = behavior.initializations.map { initialization -> CompiledExpression in
+        var roots = behavior.initializations.map { initialization -> CompiledExpression in
             switch initialization.initialization {
             case .value(let expression), .memberOf(let expression): expression
             }
         }
         if let selected = behavior.initialInvariant {
-            pending += behavior.invariants.filter { $0.id == selected }.map(\.predicate.expression)
+            roots += behavior.invariants.filter { $0.id == selected }.map(\.predicate.expression)
         }
-        var substituted: Set<ResolvedFunctionID> = []
-        var visited: Set<CompiledExpression> = []
-        while let expression = pending.popLast() {
-            guard visited.insert(expression).inserted else { continue }
-            if case .call(let id) = expression.operation, substituted.insert(id).inserted {
-                pending.append(self[id].body)
-                if let domainGuard = self[id].domainGuard { pending.append(domainGuard) }
-            }
-            pending.append(contentsOf: expression.children)
+        do {
+            // The functions called against substituted values: those the roots call, and everything they reach.
+            let callees = numberedCallees
+            let substituted = try ExportGraph.reached(successors: callees,
+                from: Self.calledFunctions(in: roots).map { $0.ordinal + 1 })
+            let candidates = Set(functions.indices.filter { !substituted[$0] }.map(ResolvedFunctionID.init(ordinal:)))
+            guard authoredAlgorithm != nil else { return candidates }
+            return Set(try plusCalDefineSection(candidates, callees: callees))
+        } catch {
+            preconditionFailure("A closure search over the call graph failed on a numbered graph: \(error)")
         }
-        let candidates = Set(functions.indices.map(ResolvedFunctionID.init(ordinal:))).subtracting(substituted)
-        guard authoredAlgorithm != nil else { return candidates }
-        return Set(plusCalDefineSection(candidates))
     }
 
     /// The functions that the PlusCal module writes in its `define` section, callees first.
@@ -2752,51 +2866,37 @@ extension CompiledProgram {
     /// A function goes in `define` when the author placed its definition there, it is not recursive, no
     /// function outside the section calls it (the section comes after every other definition), and it is not
     /// called against substituted initial-state values.
-    func plusCalDefineSection(_ candidates: Set<ResolvedFunctionID>) -> [ResolvedFunctionID] {
+    /// `callees` is `numberedCallees`.
+    func plusCalDefineSection(_ candidates: Set<ResolvedFunctionID>, callees: [[Int]]) throws -> [ResolvedFunctionID] {
         guard !plusCalDefineFunctions.isEmpty else { return [] }
-        var callees: [ResolvedFunctionID: Set<ResolvedFunctionID>] = [:]
-        for index in functions.indices {
-            let caller = ResolvedFunctionID(ordinal: index)
-            var pending = [self[caller].body] + (self[caller].domainGuard.map { [$0] } ?? [])
-            var visited: Set<CompiledExpression> = []
-            while let expression = pending.popLast() {
-                guard visited.insert(expression).inserted else { continue }
-                if case .call(let callee) = expression.operation { callees[caller, default: []].insert(callee) }
-                pending += expression.children
-            }
-        }
-        func reaches(_ target: ResolvedFunctionID, from start: ResolvedFunctionID) -> Bool {
-            var pending = Array(callees[start] ?? [])
-            var visited: Set<ResolvedFunctionID> = []
-            while let current = pending.popLast() {
-                if current == target { return true }
-                if visited.insert(current).inserted { pending += callees[current] ?? [] }
-            }
-            return false
-        }
-        var section = plusCalDefineFunctions.intersection(candidates).filter { !reaches($0, from: $0) }
-        var changed = true
-        while changed {
-            changed = false
-            for (caller, called) in callees where !section.contains(caller) {
-                let reached = called.intersection(section)
-                guard !reached.isEmpty else { continue }
-                section.subtract(reached)
-                changed = true
-            }
-        }
-        var ordered: [ResolvedFunctionID] = []
-        var placed: Set<ResolvedFunctionID> = []
-        func place(_ id: ResolvedFunctionID) {
-            guard placed.insert(id).inserted else { return }
-            for callee in (callees[id] ?? []).intersection(section).sorted(by: { $0.ordinal < $1.ordinal }) { place(callee) }
-            ordered.append(id)
-        }
-        for id in section.sorted(by: { $0.ordinal < $1.ordinal }) { place(id) }
-        return ordered
+        return try ExportGraph.defineSection(callees: callees,
+            defined: Set(plusCalDefineFunctions.intersection(candidates).map { $0.ordinal + 1 }))
+            .map { ResolvedFunctionID(ordinal: $0 - 1) }
     }
 
-    private var exportedModelValueNames: Set<String> {
+    /// The call graph of the resolved functions, numbered from one (function `ordinal + 1`): the functions
+    /// that each one's body and domain guard call, in increasing order.
+    var numberedCallees: [[Int]] {
+        functions.map { function in
+            Self.calledFunctions(in: [function.body] + (function.domainGuard.map { [$0] } ?? []))
+                .map { $0.ordinal + 1 }.sorted()
+        }
+    }
+
+    /// The functions that the expressions call directly, not through the functions they call.
+    static func calledFunctions(in expressions: [CompiledExpression]) -> Set<ResolvedFunctionID> {
+        var pending = expressions
+        var visited: Set<CompiledExpression> = []
+        var called: Set<ResolvedFunctionID> = []
+        while let expression = pending.popLast() {
+            guard visited.insert(expression).inserted else { continue }
+            if case .call(let callee) = expression.operation { called.insert(callee) }
+            pending += expression.children
+        }
+        return called
+    }
+
+    var exportedModelValueNames: Set<String> {
         refinements.reduce(moduleMetadata.modelValueNames.union(CompiledValue.modelValueNames(
             in: moduleMetadata.constants.map { CompiledValue(formal: $0.value) }))) {
             $0.union($1.abstract.exportedModelValueNames)
@@ -2825,6 +2925,7 @@ extension CompiledProgram {
             rootName: name, namespace: !structuralPath.isEmpty, configured: !formalModuleReplacements.isEmpty,
             reserving: reservedModuleNames)
         metadata.name = moduleNames[moduleMetadata.name]!
+        metadata.typeParameters = typeParameters
         let renderedName = metadata.name
         let renderedOwner = structuralPath.isEmpty ? renderedName : owningRoot
         var replacements = formalModuleReplacements.map { $0.configuration(moduleNames: moduleNames) }
@@ -2854,7 +2955,8 @@ extension CompiledProgram {
         renderer.functionNames = exported.names
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
-        renderer.localDefinitions = localDefinitionPlacement(exported)
+        renderer.operatorParameters = operatorParameters
+        renderer.localDefinitions = try localDefinitionPlacement(exported)
         // A generated refinement's mappings are written into this module after it is rendered
         // (`renderGeneratedModelValue`), so a fold there calls this module's FoldRight.
         if generatedRefinements.contains(where: { ($0.parameters + $0.state).contains { $0.value.expression.containsFold } }) {
@@ -2963,13 +3065,18 @@ extension CompiledProgram {
         }
         replacements = uniqueReplacements
         let instanceLines = calledInstances.map { $0.declaration(moduleNames: moduleNames) }
+        // The root module states the types of its state variables, just before its assumptions; a module it
+        // instances does not repeat them.
+        let typeInvariant = structuralPath.isEmpty ? typeOK(configuredIntegers: renderer.configuredInt64 != nil) : nil
         var result = try metadata.assembleModule(behavior: behavior, renderer: renderer,
-            definitions: [], definitionsBeforeInstances: instanceLines, definitionsAfterInstances: [], instances: instances,
+            definitions: [], definitionsBeforeInstances: instanceLines + (typeInvariant.map { [$0.definition] } ?? []),
+            definitionsAfterInstances: [], instances: instances,
             recursiveFunctions: renderer.resolvedFunctionDefinitions(), renderedRefinements: renderedRefinements,
             renderedFormalModuleReplacements: formalModuleReplacements.map(renderer.formalModuleReplacement),
             configuration: metadata.tlcConfiguration(specificationName: layout.specificationName, behavior: behavior, replacements: replacements,
-                refinementNames: refinements.map(\.name), hasState: !layout.variables.isEmpty),
-            requiredStandardModules: requiredStandardModules,
+                refinementNames: refinements.map(\.name), hasState: !layout.variables.isEmpty)
+                .includingIntrinsicInvariant(typeInvariant?.name),
+            requiredStandardModules: requiredStandardModules.union(typeInvariant?.modules ?? []),
             importedNames: metadata.imports.map { moduleNames[$0] ?? $0 }, instancesAfterBehavior: true)
         result.moduleReplacements = replacements
         result.imports = imports
@@ -3589,7 +3696,7 @@ private extension CompiledModuleMetadata {
             switch expression.operation {
             case .value, .stateVariable, .controlLocation:
                 return true
-            case .integerSet, .stringSet:
+            case .integerSet, .stringSet, .typeParameterValues:
                 return expression.children.isEmpty
             case .convert, .setLiteral, .integerRange, .equal, .ifThenElse:
                 return expression.children.allSatisfy(isTotalInitialExpression)

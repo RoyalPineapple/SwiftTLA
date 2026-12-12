@@ -19,8 +19,11 @@ extension NativeSwiftEmitter {
         let tokens = fields.map { field in
             "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: field.formalName)))!"
         }.joined(separator: ", ")
-        let table = DeclSyntax(stringLiteral: """
+        // A generic type has no static stored properties; a generic machine computes its table.
+        let table = DeclSyntax(stringLiteral: program.typeParameters.isEmpty ? """
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [\(tokens)]
+        """ : """
+        private static var __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] { [\(tokens)] }
         """)
         // Fields are visited in the projection's canonical order: the UTF-8 order of their formal names.
         let order = fields.indices.sorted { fields[$0].formalName.utf8.lexicographicallyPrecedes(fields[$1].formalName.utf8) }
@@ -66,7 +69,7 @@ extension NativeSwiftEmitter {
             "try { () throws -> SwiftTLA.TLAValue in\nswitch \(value) {\n\(cases.joined(separator: "\n"))\n} }()"
         }
         switch type {
-        case .parameter: throw unsupported("a generic model is not emitted yet")
+        case .parameter: return "\(value).tlaValue"
         case .int: return "SwiftTLA._nativeFormalInt(\(value))"
         case .bool: return "SwiftTLA.TLAValue.bool(\(value))"
         case .string: return "SwiftTLA._nativeFormalString(\(value).formalString)"
@@ -75,6 +78,9 @@ extension NativeSwiftEmitter {
             return switching(program.layout.controlLocations.map {
                 "case .location\($0.id.ordinal): return SwiftTLA._nativeFormalString(\(String(reflecting: $0.formalName)))"
             })
+        case .named(let name) where program.enums.variants[name] != nil:
+            // The enum's own conformance writes its tagged records, recursively.
+            return "\(value).tlaValue"
         case .named(let name):
             guard let members = program.enums.cases[name] else { throw unsupported("unresolved formal enum: \(name)") }
             return switching(try members.map {
@@ -123,7 +129,7 @@ extension NativeSwiftEmitter {
             "try { () throws -> \(resultType) in \(body) }()"
         }
         switch type {
-        case .parameter: throw unsupported("a generic model is not emitted yet")
+        case .parameter: throw unsupported("a formal initial state that holds a key")
         case .int:
             return decode("guard case .integer(let result) = \(value) else { \(invalid) }; return result")
         case .bool:
@@ -132,6 +138,8 @@ extension NativeSwiftEmitter {
             return decode("guard case .string(let result) = \(value) else { \(invalid) }; return SwiftTLA._NativeString(formalString: result)")
         case .modelValue:
             return decode("guard case .string(let name) = \(value), let result = _ModelValue(rawValue: name) else { \(invalid) }; return result")
+        case .named(let name) where program.enums.variants[name] != nil:
+            throw unsupported("a formal initial state that holds the enum with payloads \(name)")
         case .named(let name):
             guard let members = program.enums.cases[name] else { throw unsupported("unresolved formal enum: \(name)") }
             let choices = try members.map { member in
@@ -270,13 +278,15 @@ extension NativeSwiftEmitter {
             }
         }
         switch type {
-        case .parameter: throw unsupported("a generic model is not emitted yet")
+        // String keys project as strings and model values as constants: known only when the keys are seen.
+        case .parameter: return .mixed
         case .int: return .integers
         case .string: return .strings { "\($0).formalString" }
         case .controlLocation:
             let locations = program.layout.controlLocations
             return classify(locations.map { .string($0.formalName) }, cases: locations.map { "location\($0.id.ordinal)" })
         case .bool, .modelValue, .set, .array, .tuple, .record, .nominalRecord, .dictionary: return .mapping
+        case .named(let name) where program.enums.variants[name] != nil: return .mapping
         case .named(let name):
             guard let members = program.enums.cases[name], !members.isEmpty else { return .mixed }
             return classify(try literals(members.map(\.value)), cases: members.map { enumMember($0.name, of: name) })
@@ -307,7 +317,7 @@ extension NativeSwiftEmitter {
     func formalVisit(_ type: CompiledValueType) throws -> String {
         try sharedFormalVisit(type) {
             switch type {
-            case .parameter: throw unsupported("a generic model is not emitted yet")
+            case .parameter: return "try out.projected(value.tlaValue)"
             case .int: return "try out.integer(value)"
             case .bool: return "try out.boolean(value)"
             case .string: return "try out.string(value.formalString)"
@@ -321,6 +331,8 @@ extension NativeSwiftEmitter {
                 return "switch value {\n" + program.layout.controlLocations.map {
                     "case .location\($0.id.ordinal): \(formalLiteralVisit(.string($0.formalName)))"
                 }.joined(separator: "\n") + "\n}"
+            case .named(let name) where program.enums.variants[name] != nil:
+                return "try out.projected(value.tlaValue)"
             case .named(let name):
                 guard let members = program.enums.cases[name] else { throw unsupported("unresolved formal enum: \(name)") }
                 return "switch value {\n" + (try members.map {

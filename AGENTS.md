@@ -31,6 +31,37 @@
 - A generated machine holds one body for each step. The run loop, `send` and the checker all call that body. The checker does not have a copy of its own.
 - Speed comes from making the one path faster, never from a second path.
 
+## Kept On Purpose
+
+These stay as they are, each for the reason given. A change that turns one of them into a model, or removes it, updates this list in the same pull request.
+
+- **Compiler passes stay hand-written Swift** (parser, resolver, type checker, lowerer, emitter, renderer). This includes the algorithms inside them: type inference and joins, expression rewriting, argument membership and function inlining. They work on the compiler's own types, the type tree (`CompiledValueType`) and the expression tree (`CompiledExpression`, about 85 cases, with value and identity payloads). A model cannot name those types. It would need its own copy of each type and a conversion at every call, which is the mirror pattern that "One Way" forbids. Type joins also run inside the type checker's inner loops, where a machine per call would cost speed. Recursive data in models (enums with payloads) does not change this. Revisit only if the compiler's own types become model types. A pass still follows "Compiler Passes and Validation" below.
+- **`MachineSimulator`**: a random walk is a different job from exhaustive checking, not a second checker.
+- **`swifttla-generate`**: the bootstrap driver that runs the macro expansion outside the compiler, so the engine machines can be generated and committed. It links the same model and declaration expansions as the two compiler plugins, so every macro runs the same code. Only the one-line macro types are declared twice: swift-syntax finds a macro by the type's full name (`SwiftTLAModelPlugin.ModelMacro`), so the plugin module must declare them, and an executable cannot be imported. `MacroExpansionHost` holds the generator's copies. A test checks that the macro declarations, the plugin's list and the host's table name the same macros with the same roles and conformances, and the two hosts behave the same.
+- **The macro roles**: one generator, split across roles because a member macro cannot write into nested types.
+- **The PlusCal renderer**: a different output language, built on the same expression renderer as the TLA+ export.
+
+## PlusCal Fidelity
+
+- Every algorithm construct is a PlusCal or TLA+ construct and obeys its restrictions. Our exported PlusCal is then valid by construction, and Lamport's translator is an independent witness of what the compiler means.
+- SwiftTLA may be stricter than PlusCal. It is never looser: it never accepts a model whose exported PlusCal the official translator rejects. A model whose PlusCal the translator accepts must still compile.
+- Before you add or change an algorithm construct, find its row in the [PlusCal mapping](Documentation/DSLDesign.md#pluscal-mapping) and keep the row true. A construct without a row is not added.
+
+| SwiftTLA | PlusCal / TLA+ | Rules inherited (manual section) |
+|---|---|---|
+| `Macro` | `macro`, expanded inline before export | no label, `while`, `call`, `return`, `goto` or `Stop` in the body (3.5) |
+| `Do`, `While`, `Loop` step | one label | each variable assigned at most once on a control path; a call sets the callee's parameters and locals; `call` is last or followed by `return`; `return`, `goto` and `Stop` are last; nothing follows a compound statement that contains one of them (3.7) |
+| `Procedure`, `Call`, `Return` | `procedure`, `call`, `return` | recursion through the procedure stack; a call is a statement, never an expression; locals initialized with `=` only (3.4) |
+| helper function (lane `takeover/fold-export`) | operator in the `define` block | pure: no procedure call, no label; reads global variables at the start of the step (3.6) |
+| `switch` with payload bindings (enum with payloads) in a helper | `CASE v.tag = "c" -> LET x == v.values[i] IN e [] ...` in the operator | an expression; every case handled, so no `OTHER`; no label or call (3.6) |
+
+## Types First
+
+- SwiftTLA uses Swift's type system to make TLA+ better. For each feature, ask what a Swift type can prove, so that TLC has less to check or checks more soundly. See [types first](Documentation/DSLDesign.md#types-first).
+- Types carry structure and proofs about structure: which values exist, which operations a value supports, which steps and claims belong to which model. A fact the type checker proves is not checked again at run time or by TLC unless the check is an independent witness of the translation.
+- The search stays in the generated machine and in TLC. No computation in the type checker: no type-level arithmetic or search, nothing undecidable, nothing whose failure is an unreadable type error.
+- A type-derived reduction or domain is computed once by the compiler and used by native checking and the TLA+ export alike. It is never a second path, and it never rejects a valid model.
+
 ## Typed Boundaries
 
 Treat string-keyed and otherwise untyped data as a guarded boundary.

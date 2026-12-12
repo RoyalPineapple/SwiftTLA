@@ -21,10 +21,8 @@
 /// parent's lowlink to `current`'s and goes back to the parent, or to `nextRoot` from a root.
 ///
 /// The stack is an array of `count` entries; `top` says how many are in use, so pushing and popping
-/// write one element. A step that branches writes its array elements inside the branches: the
-/// generated run changes an array's own buffer for an element write in a branch or in a step without
-/// branches, and copies the array for one written before the branches. Recursion is the chain of parents, and each state keeps the position of the last
-/// edge it has read (`cursor`).
+/// write one element, which the generated run writes in the array's own buffer. Recursion is the chain
+/// of parents, and each state keeps the position of the last edge it has read (`cursor`).
 ///
 /// The steps of `LivenessChecker.stronglyConnectedComponents` before this machine replaced it, and
 /// where each one is here (the caller numbers the allowed states in state order and lists for each one
@@ -876,11 +874,9 @@ enum StronglyConnectedComponents {
                         try SwiftTLA._nativeFormalProjection([])
                     }
                     evaluatingInitializerOrdinal = 0
-                    let _value_index_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`count`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_0_2_2_0_0_4_e0_3: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_0_2_2_0_0_4_e0_3, 0)
-                                })))
+                    let _value_index_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: configuration.`count`).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.index == _value_index_0 else {
                         return
@@ -889,11 +885,9 @@ enum StronglyConnectedComponents {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_index_0))])
                     }
                     evaluatingInitializerOrdinal = 1
-                    let _value_lowlink_1: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`count`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_1_2_2_0_0_4_e0_4: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_1_2_2_0_0_4_e0_4, 0)
-                                })))
+                    let _value_lowlink_1: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: configuration.`count`).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.lowlink == _value_lowlink_1 else {
                         return
@@ -902,11 +896,9 @@ enum StronglyConnectedComponents {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_index_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_lowlink_1))])
                     }
                     evaluatingInitializerOrdinal = 2
-                    let _value_component_2: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`count`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_2_2_2_0_0_4_e0_5: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_2_2_2_0_0_4_e0_5, 0)
-                                })))
+                    let _value_component_2: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: configuration.`count`).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.component == _value_component_2 else {
                         return
@@ -915,11 +907,9 @@ enum StronglyConnectedComponents {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_index_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_lowlink_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_component_2))])
                     }
                     evaluatingInitializerOrdinal = 3
-                    let _value_parent_3: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`count`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_3_2_2_0_0_4_e0_6: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_3_2_2_0_0_4_e0_6, 0)
-                                })))
+                    let _value_parent_3: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: configuration.`count`).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.parent == _value_parent_3 else {
                         return
@@ -928,11 +918,9 @@ enum StronglyConnectedComponents {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_index_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_lowlink_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_component_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_parent_3))])
                     }
                     evaluatingInitializerOrdinal = 4
-                    let _value_cursor_4: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`count`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_4_2_2_0_0_4_e0_7: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_4_2_2_0_0_4_e0_7, 0)
-                                })))
+                    let _value_cursor_4: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: configuration.`count`).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.cursor == _value_cursor_4 else {
                         return
@@ -941,11 +929,9 @@ enum StronglyConnectedComponents {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_index_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_lowlink_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_component_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_parent_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try StronglyConnectedComponents.Machine._nativeFormalValue0(_value_cursor_4))])
                     }
                     evaluatingInitializerOrdinal = 5
-                    let _value_stack_5: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceElements(Dictionary(uniqueKeysWithValues: try (try SwiftTLA._NativeMachineOperations.integerRange(1, configuration.`count`)).sorted(by: { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return lhs < rhs
-                                    }).map { (___binder_5_2_2_0_0_4_e0_8: SwiftTLA.TLAValue.IntegerLiteralType) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType) in
-                                    (___binder_5_2_2_0_0_4_e0_8, 0)
-                                })))
+                    let _value_stack_5: [SwiftTLA.TLAValue.IntegerLiteralType] = (try SwiftTLA._NativeMachineOperations.sequenceOffsets(length: configuration.`count`).map { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                            0
+                        })
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.stack == _value_stack_5 else {
                         return
@@ -3252,7 +3238,7 @@ enum StronglyConnectedComponents {
                                                 let _sequenceIndex = _member_55
                                                 return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                                     }()) == _number_53)
-                                        }))).sorted(by: StronglyConnectedComponents.Machine._nativeOrder11).allSatisfy { (_part_54: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                        }), forming: Set<Set<SwiftTLA.TLAValue.IntegerLiteralType>>.self)).sorted(by: StronglyConnectedComponents.Machine._nativeOrder11).allSatisfy { (_part_54: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                 (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                         func _predicate149() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                             return try _predicate147() || _predicate148()

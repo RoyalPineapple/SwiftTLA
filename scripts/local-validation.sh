@@ -312,7 +312,8 @@ run_guarded() {
         macro_key="$({
             printf '%s\n' 'swiftpm-local-validation-macro-sources-v1'
             git ls-files --cached --others --exclude-standard -z -- \
-                Sources/SwiftTLA Sources/SwiftTLANativeCompiler Sources/SwiftTLAPlugin Sources/SwiftTLAMacros Sources/SwiftTLACompilerSupport Sources/SwiftTLAModelExpansion \
+                Sources/SwiftTLA Sources/SwiftTLANativeCompiler Sources/SwiftTLAModelPlugin Sources/SwiftTLADeclarationPlugin Sources/SwiftTLAMacros Sources/SwiftTLADeclarations \
+                Sources/SwiftTLACompilerSupport Sources/SwiftTLAModelExpansion Sources/SwiftTLADeclarationExpansion \
                 Ports/Plugins Ports/Sources/UpstreamPorts/KeyValueStore/Modules |
                 while IFS= read -r -d '' input_path; do
                     if [[ -f "$input_path" && ! -L "$input_path" ]]; then

@@ -22,10 +22,8 @@ import SwiftTLAMacros
 /// parent's lowlink to `current`'s and goes back to the parent, or to `nextRoot` from a root.
 ///
 /// The stack is an array of `count` entries; `top` says how many are in use, so pushing and popping
-/// write one element. A step that branches writes its array elements inside the branches: the
-/// generated run changes an array's own buffer for an element write in a branch or in a step without
-/// branches, and copies the array for one written before the branches. Recursion is the chain of parents, and each state keeps the position of the last
-/// edge it has read (`cursor`).
+/// write one element, which the generated run writes in the array's own buffer. Recursion is the chain
+/// of parents, and each state keeps the position of the last edge it has read (`cursor`).
 ///
 /// The steps of `LivenessChecker.stronglyConnectedComponents` before this machine replaced it, and
 /// where each one is here (the caller numbers the allowed states in state order and lists for each one

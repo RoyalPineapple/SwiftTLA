@@ -1,0 +1,64 @@
+import Testing
+import SwiftTLA
+
+/// A generated machine stores and computes with the author's own types: no mirror of an authored record and no
+/// conversion between the author's type and another Swift type for the same value.
+@Suite("Authored storage")
+struct AuthoredStorageTests {
+    private typealias Model = AuthoredStorageModel
+
+    @Test("Generated code declares no mirror record and converts no authored value")
+    func generatedCodeUsesTheAuthoredTypes() throws {
+        let members = try generatedMemberSources(of: "AuthoredStorageModel", in: "AuthoredStorageFixtures.swift")
+        #expect(!members.isEmpty)
+        for (name, source) in members {
+            #expect(!source.contains("NativeRecord"), "\(name) declares or uses a mirror record")
+            #expect(!source.contains("checkedProjection"), "\(name) converts an authored value")
+        }
+    }
+
+    private func state(_ label: String, _ count: Int, a: Set<Model.Node>, b: Set<Model.Node>) -> Model.State {
+        Model.State(note: Model.Note(label: label, count: count),
+                    counts: [1: count == 1 ? 1 : 0, 2: count == 2 ? 1 : 0],
+                    links: [.a: a, .b: b])
+    }
+
+    @Test("The reachable states are the hand-derived ones")
+    func reachableStates() throws {
+        // Hand-derived: one write of x or y (each counted once) or one mark with t, which counts nothing,
+        // and each node may link to b once.
+        var expected: [Model.State] = []
+        for (label, count) in [("start", 0), ("x", 1), ("y", 2), ("t", 3)] {
+            for a: Set<Model.Node> in [[], [.b]] {
+                for b: Set<Model.Node> in [[], [.b]] { expected.append(state(label, count, a: a, b: b)) }
+            }
+        }
+        let initial = try Model.Machine.makeMachine()
+        #expect(initial.state == state("start", 0, a: [], b: []))
+        var reached = [initial]
+        var index = 0
+        while index < reached.count {
+            let machine = reached[index]
+            index += 1
+            #expect(try machine.violatedInvariants(atLevel: 0).isEmpty)
+            for (_, successor) in try machine.successors() where !reached.contains(where: { $0.state == successor.state }) {
+                reached.append(successor)
+            }
+        }
+        #expect(reached.count == expected.count)
+        for state in expected {
+            #expect(reached.contains { $0.state == state }, "missing \(state)")
+        }
+    }
+
+    @Test("A payload record is the action's own argument")
+    func payloadIsTheAuthoredRecord() throws {
+        let initial = try Model.Machine.makeMachine()
+        let written = try initial.successors(for: .write(note: Model.Note(label: "y", count: 2)))
+        #expect(written.map(\.state) == [state("y", 2, a: [], b: [])])
+        #expect(try initial.successors(for: .write(note: Model.Note(label: "z", count: 2))).isEmpty)
+        #expect(try initial.successors(for: .link(from: .a)).map(\.state.links) == [[.a: [.b], .b: []]])
+        #expect(try initial.successors(for: .mark(tag: Model.Tag(name: "t"))).map(\.state.note) == [Model.Note(label: "t", count: 3)])
+        #expect(try initial.successors(for: .mark(tag: Model.Tag(name: "u"))).isEmpty)
+    }
+}

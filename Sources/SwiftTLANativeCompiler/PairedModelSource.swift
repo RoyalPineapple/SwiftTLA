@@ -19,11 +19,11 @@ package enum PairedModelSource {
 
     /// The pair written in `declaration`, or nil when its `spec` is an ordinary one.
     package static func machines(in declaration: some DeclGroupSyntax & NamedDeclSyntax,
-                                 modules: [String: TLASpec] = [:]) throws -> PairedMachines? {
-        try read(in: declaration, modules: modules)?.machines
+                                 linked: [any TLALinked.Type] = TLAStandardLibrary.linked) throws -> PairedMachines? {
+        try read(in: declaration, linked: LinkedDeclarations(linked))?.machines
     }
 
-    static func read(in declaration: some DeclGroupSyntax, modules: [String: TLASpec] = [:]) throws -> Reading? {
+    static func read(in declaration: some DeclGroupSyntax, linked: LinkedDeclarations) throws -> Reading? {
         let members = declaration.memberBlock.members
         guard let specification = try PairedSpecificationSyntax.find(in: members) else { return nil }
         guard let pair = declaration.as(EnumDeclSyntax.self)?.name.text,
@@ -32,9 +32,9 @@ package enum PairedModelSource {
                 source: specification.closure)
         }
         let first = try member(specification.first, handle: specification.firstHandle, in: members, pair: pair,
-            closure: specification.closure, modules: modules)
+            closure: specification.closure, linked: linked)
         let second = try member(specification.second, handle: specification.secondHandle, in: members, pair: pair,
-            closure: specification.closure, modules: modules)
+            closure: specification.closure, linked: linked)
 
         var wires: [PairedMachines.Wire] = []
         for item in specification.closure.statements {
@@ -219,9 +219,9 @@ package enum PairedModelSource {
     }
 
     private static func member(_ name: String, handle: String, in members: MemberBlockItemListSyntax, pair: String,
-                               closure: ClosureExprSyntax, modules: [String: TLASpec]) throws -> Member {
+                               closure: ClosureExprSyntax, linked: LinkedDeclarations) throws -> Member {
         let declaration = try PairedSpecificationSyntax.nestedModel(named: name, in: members, pair: pair, at: closure)
-        let model = try TLASpecVerifier.parsedModel(declaration, modules: modules)
+        let model = try TLASpecVerifier.parsedModel(declaration, linked: linked)
         let enums = try SourceDeclarationTypes.collectEnumVariables(from: model.members, prefix: name + ".")
         var specification = model.specification
         // Both models may declare a type with the same name, so the combined model names each type through its model.

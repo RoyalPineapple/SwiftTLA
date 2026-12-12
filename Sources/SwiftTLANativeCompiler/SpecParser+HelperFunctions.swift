@@ -1,0 +1,341 @@
+import SwiftSyntax
+import SwiftTLA
+import SwiftTLACompilerSupport
+
+/// Helper functions: a `static func` of the model that `#spec` calls is one formal definition.
+///
+/// A value parameter is a value parameter of the definition. A closure parameter is an operator parameter: the
+/// body calls it as `value(item)`, and each call passes a `LAMBDA`, another helper's name or a closure parameter
+/// of the enclosing helper. The type checker specialises the definition once for each call's argument types and
+/// callbacks, as it does for any definition with operator parameters.
+extension ParserSession {
+    /// A helper's parameters, as its calls and its definition read them.
+    struct HelperSignature {
+        struct Parameter {
+            /// The argument label a call writes, or nil for `_`.
+            let label: String?
+            let name: String
+            /// The declared type of a value parameter, or the input types of a closure parameter.
+            let types: [TypeSyntax]
+            /// The number of values a closure parameter takes, or nil for a value parameter.
+            let arity: Int?
+            let shape: CompiledValueType?
+            /// The Swift spelling of a value parameter's type, when it names no generic parameter of the helper.
+            let typeName: String?
+        }
+        let name: String
+        let generics: Set<String>
+        let parameters: [Parameter]
+    }
+
+    static func helperBodyRule(_ name: String) -> String {
+        "Helper function '\(name)' must hold `let` declarations followed by one returned expression; "
+            + "a helper cannot mutate, loop or have side effects."
+    }
+
+    static func helperResultRule(_ name: String) -> String {
+        "Helper function '\(name)' must declare its result type, as in `-> Int`; the compiler does not infer a "
+            + "helper's result, through recursion or otherwise."
+    }
+
+    /// Reads every helper's signature, then each body, callees first. The signatures are the session's for the walk
+    /// of `#spec` that follows.
+    func helperDefinitions(_ helpers: ModelHelperFunctions) throws(SourceParseDiagnostic) -> [FormalOperatorDefinition] {
+        var signatures: [String: HelperSignature] = [:]
+        for helper in helpers.helpers {
+            signatures[helper.name] = try helperSignature(helper.declaration)
+        }
+        helperSignatures = signatures
+        var definitions: [FormalOperatorDefinition] = []
+        for helper in helpers.helpers {
+            guard let signature = signatures[helper.name] else { continue }
+            definitions.append(try helperDefinition(helper, signature: signature))
+        }
+        return definitions
+    }
+
+    private func helperSignature(_ declaration: FunctionDeclSyntax) throws(SourceParseDiagnostic) -> HelperSignature {
+        let name = declaration.name.sourceIdentifierName
+        guard declaration.signature.returnClause != nil else {
+            throw SourceParseDiagnostic(message: Self.helperResultRule(name), source: declaration.signature)
+        }
+        guard declaration.signature.effectSpecifiers == nil, declaration.body != nil else {
+            throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: declaration.signature)
+        }
+        let generics = Set(declaration.genericParameterClause?.parameters.map(\.name.text) ?? [])
+        var parameters: [HelperSignature.Parameter] = []
+        for parameter in declaration.signature.parameterClause.parameters {
+            let local = (parameter.secondName ?? parameter.firstName).sourceIdentifierName
+            let label = parameter.firstName.tokenKind == .wildcard ? nil : parameter.firstName.sourceIdentifierName
+            let rejection = SourceParseDiagnostic(
+                message: "Helper function '\(name)' parameter '\(local)' must take a value, or a closure that takes values "
+                    + "and returns a value, with no default.",
+                source: parameter)
+            guard parameter.ellipsis == nil, parameter.defaultValue == nil else { throw rejection }
+            if let closure = HelperFunctionSyntax.closureType(parameter.type) {
+                let result = closure.returnClause.type.trimmedDescription
+                guard closure.effectSpecifiers == nil, result != "Void", result != "()",
+                      closure.parameters.allSatisfy({ !$0.type.is(AttributedTypeSyntax.self)
+                          && HelperFunctionSyntax.closureType($0.type) == nil }) else { throw rejection }
+                parameters.append(.init(label: label, name: local, types: closure.parameters.map(\.type),
+                    arity: closure.parameters.count, shape: nil, typeName: nil))
+                continue
+            }
+            guard !parameter.type.is(AttributedTypeSyntax.self) else { throw rejection }
+            let generic = parameter.type.tokens(viewMode: .sourceAccurate).contains { generics.contains($0.text) }
+            parameters.append(.init(label: label, name: local, types: [parameter.type], arity: nil,
+                shape: helperShape(parameter.type, generics: generics, bindings: [:]),
+                typeName: generic ? nil : parameter.type.trimmedDescription))
+        }
+        return HelperSignature(name: name, generics: generics, parameters: parameters)
+    }
+
+    /// The shape of a helper's parameter type, with the helper's generic parameters bound where a call shows them.
+    private func helperShape(_ type: TypeSyntax, generics: Set<String>,
+                             bindings: [String: CompiledValueType]) -> CompiledValueType? {
+        if let identifier = type.as(IdentifierTypeSyntax.self), generics.contains(identifier.name.text) {
+            return bindings[identifier.name.text] ?? .unknown
+        }
+        if let array = type.as(ArrayTypeSyntax.self) {
+            return .array(helperShape(array.element, generics: generics, bindings: bindings) ?? .unknown)
+        }
+        guard type.tokens(viewMode: .sourceAccurate).contains(where: { generics.contains($0.text) }) else {
+            return try? sourceTypeResolver.resolve(type)
+        }
+        switch type.as(IdentifierTypeSyntax.self)?.name.text {
+        case "Set": return .set(.unknown)
+        case "Dictionary": return .dictionary(.unknown, .unknown)
+        default: return nil
+        }
+    }
+
+    /// Binds the generic parameters that a value parameter's declared type shows in the argument's shape.
+    private func bindGenerics(_ type: TypeSyntax, to shape: CompiledValueType?, generics: Set<String>,
+                              into bindings: inout [String: CompiledValueType]) {
+        guard let shape, shape != .unknown else { return }
+        if let identifier = type.as(IdentifierTypeSyntax.self), generics.contains(identifier.name.text) {
+            bindings[identifier.name.text] = bindings[identifier.name.text] ?? shape
+        } else if let array = type.as(ArrayTypeSyntax.self), case .array(let element) = shape {
+            bindGenerics(array.element, to: element, generics: generics, into: &bindings)
+        }
+    }
+
+    private func helperDefinition(_ helper: ModelHelperFunctions.Helper,
+                                  signature: HelperSignature) throws(SourceParseDiagnostic) -> FormalOperatorDefinition {
+        let name = signature.name
+        guard let body = helper.declaration.body, let last = body.statements.last else {
+            throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: helper.declaration)
+        }
+        decodesHelperBody = true
+        defer { decodesHelperBody = false }
+        var scope = TypedFacadeScope.empty
+        for parameter in signature.parameters {
+            if let arity = parameter.arity {
+                scope = scope.extending(operatorParameter: parameter.name, arity: arity)
+            } else {
+                scope = scope.extending(binding: parameter.name, to: .variable(parameter.name), shape: parameter.shape)
+            }
+        }
+        var lets: [(name: String, value: StateExpr)] = []
+        for statement in body.statements.dropLast() {
+            guard let declaration = statement.item.as(VariableDeclSyntax.self), declaration.bindingSpecifier.text == "let",
+                  declaration.bindings.count == 1, let binding = declaration.bindings.first, binding.accessorBlock == nil,
+                  let local = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
+                  let initializer = binding.initializer?.value else {
+                throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: statement)
+            }
+            lets.append((local, try decodeHelperExpression(initializer, scope: scope, helper: name)))
+            scope = scope.extending(binding: local, to: .variable(local), shape: typedFacadeValueType(initializer, scope: scope))
+        }
+        let resultSyntax: ExprSyntax
+        if let returned = last.item.as(ReturnStmtSyntax.self), let expression = returned.expression {
+            resultSyntax = expression
+        } else if body.statements.count == 1, case .expr(let expression) = last.item {
+            resultSyntax = expression
+        } else if body.statements.count == 1, let choice = last.item.as(ExpressionStmtSyntax.self)?.expression,
+                  choice.is(SwitchExprSyntax.self) {
+            // A `switch` statement whose cases are single expressions is the helper's returned value.
+            resultSyntax = choice
+        } else {
+            throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: last)
+        }
+        var result = try decodeHelperExpression(resultSyntax, scope: scope, helper: name)
+        for binding in lets.reversed() { result = .letValue(binding.name, binding.value, result) }
+        // In an authored PlusCal file the definition belongs in the `define` block, after the helpers it calls.
+        return FormalOperatorDefinition(name: name,
+            parameters: signature.parameters.map { parameter in
+                parameter.arity.map { .operator(parameter.name, arity: $0) } ?? .value(parameter.name, typeName: parameter.typeName)
+            },
+            body: result, plusCalPhase: .define, plusCalDependencies: helper.callees)
+    }
+
+    private func decodeHelperExpression(_ syntax: ExprSyntax, scope: TypedFacadeScope,
+                                        helper name: String) throws(SourceParseDiagnostic) -> StateExpr {
+        algorithmParseFailure = nil
+        guard let value = decodeTypedFacadeValue(syntax, scope: scope) else {
+            if let diagnostic = linkedLibraryDiagnostic { throw diagnostic }
+            let reason = algorithmParseFailure.map { " " + $0 } ?? ""
+            algorithmParseFailure = nil
+            throw SourceParseDiagnostic(
+                message: "Helper function '\(name)' uses an expression the model language does not support.\(reason)",
+                source: syntax)
+        }
+        return value
+    }
+
+    // MARK: - Calls
+
+    /// `name(arguments)`, where `name` is a helper the model calls, or a closure parameter of the helper being read.
+    func decodeHelperFunctionCall(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
+        guard !recordLinkedLibraryAmbiguity(call, scope: scope) else { return nil }
+        if let (library, function) = linkedLibraryFunction(call, scope: scope) {
+            do {
+                let signature = try helperSignature(function)
+                guard let expression = decodeHelperApplication(call, signature: signature,
+                    referenceName: "\(library)!\(signature.name)", scope: scope) else { return nil }
+                if reachedLibraryFunctions[library]?[signature.name] == nil {
+                    reachedLibraryFunctions[library, default: [:]][signature.name] = call
+                }
+                return expression
+            } catch {
+                algorithmParseFailure = "\(library).\(function.name.sourceIdentifierName): \(error.message)"
+                return nil
+            }
+        }
+        guard let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) else { return nil }
+        if let parameter = scope.operatorParameter(for: reference) {
+            guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+                  call.arguments.count == parameter.arity, call.arguments.allSatisfy({ $0.label == nil }) else { return nil }
+            var values: [FormalCallArgument] = []
+            for argument in call.arguments {
+                guard let value = decodeTypedFacadeValue(argument.expression, scope: scope) else { return nil }
+                values.append(.value(value))
+            }
+            return .operatorApplication(.reference(parameter.name, arity: parameter.arity), values)
+        }
+        let name = reference.baseName.sourceIdentifierName
+        guard !scope.containsBinding(named: name), let helper = helperSignatures[name] else { return nil }
+        return decodeHelperApplication(call, signature: helper, referenceName: name, scope: scope)
+    }
+
+    private func decodeHelperApplication(
+        _ call: FunctionCallExprSyntax, signature helper: HelperSignature,
+        referenceName: String, scope: TypedFacadeScope
+    ) -> StateExpr? {
+        let name = referenceName
+        var supplied: [(label: String?, expression: ExprSyntax, trailing: Bool)] = call.arguments.map {
+            ($0.label?.text, $0.expression, false)
+        }
+        if let closure = call.trailingClosure { supplied.append((nil, ExprSyntax(closure), true)) }
+        supplied += call.additionalTrailingClosures.map { ($0.label.text, ExprSyntax($0.closure), true) }
+        guard supplied.count == helper.parameters.count else {
+            algorithmParseFailure = algorithmParseFailure
+                ?? "Helper function '\(name)' takes \(helper.parameters.count) arguments; the call supplies \(supplied.count)."
+            return nil
+        }
+        var bindings: [String: CompiledValueType] = [:]
+        for (parameter, argument) in zip(helper.parameters, supplied) where parameter.arity == nil {
+            guard let type = parameter.types.first else { continue }
+            bindGenerics(type, to: typedFacadeValueType(argument.expression, scope: scope), generics: helper.generics, into: &bindings)
+        }
+        var arguments: [FormalCallArgument] = []
+        for (parameter, argument) in zip(helper.parameters, supplied) {
+            guard argument.trailing || argument.label == parameter.label else { return nil }
+            if let arity = parameter.arity {
+                let shapes = parameter.types.map { helperShape($0, generics: helper.generics, bindings: bindings) }
+                guard let callback = helperCallback(argument.expression, arity: arity, inputs: shapes, scope: scope) else {
+                    algorithmParseFailure = algorithmParseFailure ?? "Helper function '\(name)' parameter '\(parameter.name)' "
+                        + "takes a closure, a helper function or a closure parameter of the enclosing helper."
+                    return nil
+                }
+                arguments.append(.operator(callback))
+            } else {
+                guard let value = decodeTypedFacadeValue(argument.expression, scope: scope) else { return nil }
+                arguments.append(.value(value))
+            }
+        }
+        return .operatorApplication(.reference(name, arity: helper.parameters.count), arguments)
+    }
+
+    /// The operator a call passes for a closure parameter: a `LAMBDA` from a closure, or the name of a helper or of a
+    /// closure parameter of the enclosing helper.
+    private func helperCallback(_ expression: ExprSyntax, arity: Int, inputs: [CompiledValueType?],
+                                scope: TypedFacadeScope) -> FormalOperator? {
+        if let reference = expression.as(DeclReferenceExprSyntax.self) {
+            if let parameter = scope.operatorParameter(for: reference) {
+                return parameter.arity == arity ? .reference(parameter.name, arity: arity) : nil
+            }
+            let name = reference.baseName.sourceIdentifierName
+            guard !scope.containsBinding(named: name), let helper = helperSignatures[name],
+                  helper.parameters.count == arity, helper.parameters.allSatisfy({ $0.arity == nil }) else { return nil }
+            return .reference(name, arity: arity)
+        }
+        guard let closure = expression.as(ClosureExprSyntax.self) else { return nil }
+        let names = closureParameterNames(in: closure)
+        guard names.isEmpty || names.count == arity else { return nil }
+        var bodyScope = scope
+        var binders: [String] = []
+        for index in 0..<arity {
+            let source = names.isEmpty ? "$\(index)" : names[index]
+            let binder = bodyScope.binderName(for: source, in: closure, ordinal: index)
+            let shape = index < inputs.count ? inputs[index] : nil
+            bodyScope = bodyScope.extending(binding: source, to: .variable(binder), shape: shape == .unknown ? nil : shape)
+            binders.append(binder)
+        }
+        guard let (bodySyntax, resultScope) = scopedClosureResult(closure, scope: bodyScope),
+              let body = decodeTypedFacadeValue(bodySyntax, scope: resultScope) else { return nil }
+        return .lambda(FormalLambda(parameters: binders, body: body))
+    }
+
+    // MARK: - Iteration
+
+    /// `sequence.reduce(initial) { result, element in ... }`: Swift's fold, which combines the first element first.
+    ///
+    /// The model language's fold combines the last element first (`FoldRight`), so this is the fold of the reversed
+    /// sequence, `[i \in 1..Len(s) |-> s[Len(s) + 1 - i]]`.
+    func decodeSequenceReduce(_ call: FunctionCallExprSyntax, base: StateExpr, baseType: CompiledValueType?,
+                              scope: TypedFacadeScope) -> StateExpr? {
+        let closureArgument = call.trailingClosure ?? call.arguments.dropFirst().first?.expression.as(ClosureExprSyntax.self)
+        guard case .array(let element) = baseType, let closure = closureArgument,
+              call.arguments.count == (call.trailingClosure == nil ? 2 : 1), call.additionalTrailingClosures.isEmpty,
+              let initialArgument = call.arguments.first, initialArgument.label == nil,
+              let initial = decodeTypedFacadeValue(initialArgument.expression, scope: scope) else {
+            algorithmParseFailure = algorithmParseFailure
+                ?? "reduce takes an initial value and a closure of two parameters, over an array."
+            return nil
+        }
+        let names = closureParameterNames(in: closure)
+        guard names.isEmpty || names.count == 2 else { return nil }
+        let sources = names.isEmpty ? ["$0", "$1"] : names
+        let accumulator = scope.binderName(for: sources[0], in: closure, ordinal: 0)
+        var bodyScope = scope.extending(binding: sources[0], to: .variable(accumulator),
+            shape: typedFacadeValueType(initialArgument.expression, scope: scope))
+        let member = bodyScope.binderName(for: sources[1], in: closure, ordinal: 1)
+        bodyScope = bodyScope.extending(binding: sources[1], to: .variable(member), shape: element == .unknown ? nil : element)
+        guard let (bodySyntax, resultScope) = scopedClosureResult(closure, scope: bodyScope),
+              let body = decodeTypedFacadeValue(bodySyntax, scope: resultScope) else { return nil }
+        let occupied = base.freeVariableNames.union(initial.freeVariableNames).union(body.freeVariableNames)
+            .union([accumulator, member])
+        let sequence = StateExpr.freshBoundName("__sequence", avoiding: occupied)
+        let index = StateExpr.freshBoundName("__index", avoiding: occupied.union([sequence]))
+        let length = StateExpr.tupleLength(.variable(sequence))
+        let reversed = StateExpr.sequenceFromFunction(.functionLiteral(.integerRange(.int(1), length), index,
+            .tupleDynamicAccess(.variable(sequence), .subtract(.add(length, .int(1)), .variable(index)))))
+        return .letValue(sequence, base,
+            .foldFunction(FormalLambda(parameters: [member, accumulator], body: body), initial: initial, sequence: reversed))
+    }
+}
+
+extension TLASpec {
+    /// Puts the helpers' definitions before the definitions `#spec` declares. A helper may not share a name with one.
+    mutating func addHelperDefinitions(_ definitions: [FormalOperatorDefinition],
+                                       declarations: ModelHelperFunctions) throws(SourceParseDiagnostic) {
+        for (definition, helper) in zip(definitions, declarations.helpers)
+        where formalOperatorDefinitions.contains(where: { $0.name == definition.name }) {
+            throw SourceParseDiagnostic(
+                message: "Helper function '\(definition.name)' has the name of a FormalDefinition. Rename one of them.",
+                source: helper.declaration.name)
+        }
+        formalOperatorDefinitions = definitions + formalOperatorDefinitions
+    }
+}

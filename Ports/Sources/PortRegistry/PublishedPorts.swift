@@ -1,4 +1,5 @@
 import Foundation
+import GermanProtocolTypes
 import SwiftTLA
 import UpstreamParity
 import UpstreamPorts
@@ -14,7 +15,7 @@ package func publishedPorts() -> PortCatalog {
         "sent": .init(in: [.set], fields: vote), "rcvd": .init(in: [.sequence, .set], fields: vote)
     ]
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
-        refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"], formalModules: UpstreamFormalModules.providers,
+        refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"], linked: TLAStandardLibrary.linked + [ClientCentric.self, KeyValueStoreUtil.self, Node.self, CacheState.self, Command.self],
         referenceRecords: ["dining-philosophers": hunger, "ap-dining-philosophers": hunger],
         referenceTuples: ["ap-readers-writers": request, "readers-writers": request,
                           "bosco-bosco": votes, "bosco-apbosco": votes,

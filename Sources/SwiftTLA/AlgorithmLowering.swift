@@ -1107,6 +1107,7 @@ enum AlgorithmLowerer {
     private static func rewrite(_ expression: StateExpr, localRoots: Set<String>) -> StateExpr {
         func rewritten(_ expression: StateExpr, localRoots: Set<String>) -> StateExpr {
             switch expression {
+            case .typeParameterValues: return expression
             case .sourceIssue, .value, .integerSet, .stringSet, .parameter, .checkingRegister, .checkingLevel, .checkingDiameter, .programCounter, .procedureStack, .controlLocation:
                 return expression
             case .setCheckingRegister(let reference, let value):
@@ -1260,6 +1261,11 @@ enum AlgorithmLowerer {
                     rewritten(value, localRoots: localRoots),
                     rewritten(body, localRoots: localRoots.subtracting([name]))
                 )
+            case .variantSwitch(let subject, let arms):
+                return .variantSwitch(rewritten(subject, localRoots: localRoots), arms.map { arm in
+                    StateVariantArm(caseName: arm.caseName, labels: arm.labels, bindings: arm.bindings,
+                        body: rewritten(arm.body, localRoots: localRoots.subtracting(arm.bindings.compactMap { $0 })))
+                })
             case .letIn(let operators, let body):
                 return .letIn(
                     operators.map { operation in

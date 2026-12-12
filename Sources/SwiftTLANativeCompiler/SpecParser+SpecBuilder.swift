@@ -76,11 +76,14 @@ extension ParserSession {
                       call.arguments.count == 1, let value = call.arguments.first, value.label == nil,
                       call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty {
                 (input, isDomain) = (value.expression, member.declName.baseName.text == "oneOf")
+                if isDomain, let variant = variantOfAllValues(input) {
+                    throw SourceParseDiagnostic(message: Self.variantDomainRule(variant), source: input)
+                }
             } else {
                 throw SourceParseDiagnostic(message: "Initialize this field with .value(expression) or .oneOf(domain).", source: field.identifier)
             }
             return AuthoredStateBinding.Field(field: field, type: type,
-                collection: try field.authoredCollectionStorage(using: sourceTypeResolver), input: input, isDomain: isDomain)
+                authored: try field.authoredSwiftType(using: sourceTypeResolver), input: input, isDomain: isDomain)
         }
         return binding
     }
@@ -165,8 +168,8 @@ extension ParserSession {
                 }
                 let storage = sourceTypeResolver.normalizedStateType(field.type, resolved: entry.type)
                 components.variables.append(.init(name: field.name, initialization: initialization, tlaName: field.tlaName, displayLabel: field.displayLabel,
-                    generatedSwiftType: entry.collection == nil ? storage.spelling : field.type,
-                    resolvedValueType: storage.resolved, authoredCollectionStorage: entry.collection, origin: .source))
+                    generatedSwiftType: entry.authored?.isCollection == true ? field.type : storage.spelling,
+                    resolvedValueType: storage.resolved, authoredSwiftType: entry.authored, origin: .source))
                 declarationLocations.state[field.name, default: []].append(field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset)
                 sourceScope = sourceScope.declaringField(nil, root: field.name, shape: entry.type)
             }
@@ -999,7 +1002,7 @@ extension ParserSession {
            let type = typedFacadeType(base) {
             switch (type.name, member.declName.baseName.sourceIdentifierName) {
             case ("SetExpr", "literal"), ("TupleExpr", "literal"), ("Pair", "literal"), ("Triple", "literal"),
-                 ("Quintuple", "literal"),
+                 ("Quadruple", "literal"), ("Quintuple", "literal"),
                  ("Record", "literal"), ("Function", "literal"), ("PartialFunction", "literal"),
                  ("ZeroBasedSequence", "literal"), ("ZeroBasedSequence", "filled"), ("Function", "mapping"),
                  ("Dictionary", "mapping"), ("FormalDictionary", "mapping"):
@@ -1231,8 +1234,7 @@ extension ParserSession {
             }
             components.imports.append(module)
             if call.arguments.contains(where: { $0.label?.text == "configuring" }) {
-                guard let provider = formalModuleProvider(from: argument),
-                      let configuration = parseFormalModuleConfiguration(call, provider: provider)
+                guard let configuration = parseFormalModuleConfiguration(call, importing: module)
                 else {
                     components.diagnostics.append(.init(
                         message: "Import configuration requires a supported typed module configuration.",
@@ -1672,17 +1674,19 @@ extension ParserSession {
         return names
     }
 
+    /// The one supported configuration is `ZSequences.boundedNaturalNumbers(through:)`. The configuration's type
+    /// must name the same registry entry as the imported module, and that entry must be the ZSequences module.
     private func parseFormalModuleConfiguration(
         _ call: FunctionCallExprSyntax,
-        provider: FormalModuleProvider
+        importing module: TLASpec
     ) -> FormalModuleConfiguration? {
         guard let argument = call.arguments.first(where: { $0.label?.text == "configuring" })?.expression
         else { return nil }
-        guard provider == .zeroBasedSequences,
+        guard module.name == ZSequences.module.name,
               let call = argument.as(FunctionCallExprSyntax.self),
               let member = call.calledExpression.as(MemberAccessExprSyntax.self),
               let configurationType = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName,
-              FormalModuleProvider(sourceType: configurationType) == provider,
+              importedModules[configurationType]?.name == module.name,
               member.declName.baseName.sourceIdentifierName == "boundedNaturalNumbers",
               call.arguments.count == 1,
               call.arguments.first?.label?.text == "through",
@@ -1690,14 +1694,6 @@ extension ParserSession {
               let upperBound = decodeTypedFacadeValue(bounds, scope: sourceScope)
         else { return nil }
         return ZSequences.boundedNaturalNumbers(through: Expr<Int>(upperBound))
-    }
-
-    private func formalModuleProvider(from expression: ExprSyntax) -> FormalModuleProvider? {
-        guard let member = expression.as(MemberAccessExprSyntax.self),
-              member.declName.baseName.sourceIdentifierName == "module",
-              let sourceType = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName
-        else { return nil }
-        return FormalModuleProvider(sourceType: sourceType)
     }
 
     private func formalModule(
@@ -1710,7 +1706,7 @@ extension ParserSession {
         guard let member = expression.as(MemberAccessExprSyntax.self),
               member.declName.baseName.sourceIdentifierName == "module",
               let type = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName else { return nil }
-        return FormalModuleProvider(sourceType: type)?.module ?? importedModules[type]
+        return importedModules[type]
     }
 
     func mergeVariableDeclaration(
@@ -1727,7 +1723,7 @@ extension ParserSession {
             initialization: replacement.initialization,
             generatedSwiftType: replacement.generatedSwiftType ?? existing.generatedSwiftType,
             resolvedValueType: replacement.resolvedValueType ?? existing.resolvedValueType,
-            authoredCollectionStorage: replacement.authoredCollectionStorage ?? existing.authoredCollectionStorage,
+            authoredSwiftType: replacement.authoredSwiftType ?? existing.authoredSwiftType,
             origin: replacement.origin
         )
     }

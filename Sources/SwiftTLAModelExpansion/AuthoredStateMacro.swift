@@ -69,8 +69,8 @@ extension AuthoredStateExpansion {
             "public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] { [\(raw: keys.isEmpty ? ":" : keys)] }",
             "public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] { [\(raw: names.isEmpty ? ":" : names)] }",
         ]
-        members += AuthoredIdentityMembers.record(fields: fields.map(\.name),
-            formalFields: AuthoredIdentityMembers.fields(in: node))
+        members += IdentityMembers.record(fields: fields.map(\.name),
+            formalFields: IdentityMembers.fields(in: node))
         if fields.first?.preferredInitial != nil {
             members.append("public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: Void) -> Fields { Fields(\(raw: bindings(scoped: false, fixed: true))) }")
         }

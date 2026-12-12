@@ -9,7 +9,8 @@ package func nativeRecordValueMembers(fields: [String], access: String) -> Strin
         "record.fields[\($0.offset)].name == \(String(reflecting: $0.element))"
     }
     let decoded = fields.enumerated().map { index, field in
-        "let raw\(index) = record.value(named: \(String(reflecting: field))), let value\(index) = Self._formalRecordValue(raw\(index), for: \\Self.`\(field)`)"
+        "let raw\(index) = record.value(named: \(String(reflecting: field))), "
+            + "let value\(index) = Self._formalRecordValue(raw\(index), for: \\Self.`\(field)`)"
     }
     let guards = (["case .record(let record) = formalValue"] + names + decoded).joined(separator: ",\n")
     let arguments = fields.enumerated().map { "\($0.element): value\($0.offset)" }.joined(separator: ", ")

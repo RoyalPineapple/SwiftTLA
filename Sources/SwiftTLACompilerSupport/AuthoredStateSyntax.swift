@@ -28,9 +28,9 @@ package struct AuthoredStateField {
         case .inferred(let type): type
         }
     }
-    package func authoredCollectionStorage(using resolver: SourceTypeResolver) throws -> AuthoredCollectionStorage? {
+    package func authoredSwiftType(using resolver: SourceTypeResolver) throws -> AuthoredSwiftType? {
         guard case .annotated(let type) = fieldType else { return nil }
-        return try resolver.authoredCollectionStorage(for: type)
+        return try resolver.authoredSwiftType(for: type)
     }
 
     package let initial: ExprSyntax?
@@ -48,7 +48,11 @@ package struct AuthoredStateField {
 
     package indirect enum ImplicitConfigurationDomain {
         case integers, booleans, strings, enumeration(String)
+        /// Every value of the model's type parameter with this name.
+        case keys(String)
         case subsets(Self, storage: String?), sequences(Self)
+        /// Every function from the first domain to the second: a dictionary input.
+        case functions(Self, Self)
 
         package var swiftExpression: String {
             switch self {
@@ -56,9 +60,11 @@ package struct AuthoredStateField {
             case .booleans: "Bool.all"
             case .strings: "FormalString.all"
             case .enumeration(let name): name + ".all"
+            case .keys(let name): name + ".all(named: " + String(reflecting: name) + ")"
             case .subsets(let member, let storage):
                 "Subsets(of: " + member.swiftExpression + (storage.map { ".assuming(" + $0 + ".self)" } ?? "") + ")"
             case .sequences(let member): "Sequences(of: " + member.swiftExpression + ")"
+            case .functions(let key, let value): "Functions(from: " + key.swiftExpression + ", to: " + value.swiftExpression + ")"
             }
         }
 
@@ -68,12 +74,17 @@ package struct AuthoredStateField {
             case .booleans: return Bool.all.stateExpr
             case .strings: return FormalString.all.stateExpr
             case .enumeration(let name): return enumValues(name).map { .value(.set(Set($0))) }
+            case .keys(let name): return .typeParameterValues(name)
             case .subsets(let member, let storage):
                 guard let domain = member.expression(using: resolver, enumValues: enumValues) else { return nil }
                 guard let storage else { return .powerSet(domain) }
                 guard let shape = try? resolver.formalShape(for: storage), shape.isSupported else { return nil }
                 return .powerSet(.assertView(domain, shape))
             case .sequences(let member): return member.expression(using: resolver, enumValues: enumValues).map(StateExpr.sequenceSet)
+            case .functions(let key, let value):
+                guard let keys = key.expression(using: resolver, enumValues: enumValues),
+                      let values = value.expression(using: resolver, enumValues: enumValues) else { return nil }
+                return .functionSet(keys, values)
             }
         }
     }
@@ -89,22 +100,42 @@ package struct AuthoredStateField {
         }
     }
 
-    private static func configurationDomain(_ type: TypeSyntax) -> ImplicitConfigurationDomain? {
+    private static func configurationDomain(_ type: TypeSyntax, typeParameters: [String]) -> ImplicitConfigurationDomain? {
         if let identifier = type.as(IdentifierTypeSyntax.self) {
             if identifier.name.text == "FormalString", identifier.genericArgumentClause == nil { return .strings }
+            if identifier.genericArgumentClause == nil, typeParameters.contains(identifier.name.text) {
+                return .keys(identifier.name.text)
+            }
+            if identifier.name.text == "Array", let element = identifier.genericArgumentClause?.arguments.first?.argument.as(TypeSyntax.self),
+               ModelTypeParameters.mentions(element, typeParameters),
+               let domain = configurationDomain(element, typeParameters: typeParameters) {
+                return .sequences(domain)
+            }
             if ["Set", "FormalSet"].contains(identifier.name.text), let arguments = identifier.genericArgumentClause?.arguments,
                arguments.count == 1, let element = arguments.first?.argument.as(TypeSyntax.self),
-               let domain = configurationDomain(element) {
-                let inferred = identifier.name.text == "Set" && ["Int", "Bool", "FormalString"].contains(element.trimmedDescription)
+               let domain = configurationDomain(element, typeParameters: typeParameters) {
+                let inferred = identifier.name.text == "Set"
+                    && (["Int", "Bool", "FormalString"].contains(element.trimmedDescription) || typeParameters.contains(element.trimmedDescription))
                 return .subsets(domain, storage: inferred ? nil : type.trimmedDescription)
             }
+        }
+        if let dictionary = type.as(DictionaryTypeSyntax.self), ModelTypeParameters.mentions(dictionary.key, typeParameters),
+           let key = configurationDomain(dictionary.key, typeParameters: typeParameters),
+           let value = configurationDomain(dictionary.value, typeParameters: typeParameters) {
+            return .functions(key, value)
+        }
+        if let array = type.as(ArrayTypeSyntax.self), ModelTypeParameters.mentions(array.element, typeParameters),
+           let domain = configurationDomain(array.element, typeParameters: typeParameters) {
+            return .sequences(domain)
         }
         if let resolved = try? SourceTypeResolver().resolve(type) { return defaultDomain(for: resolved) }
         guard let nominal = type.as(IdentifierTypeSyntax.self), nominal.genericArgumentClause == nil else { return nil }
         return .enumeration(nominal.name.trimmedDescription)
     }
 
-    package static func read(_ state: StructDeclSyntax, configuration: Bool = false) throws -> [Self] {
+    /// `typeParameters` are the model's key type parameters; a configuration input of a key type takes
+    /// every key as its implicit domain.
+    package static func read(_ state: StructDeclSyntax, configuration: Bool = false, typeParameters: [String] = []) throws -> [Self] {
         var earlierFields: [String: Int] = [:]
         var preferred: [String: ExprSyntax]?
         var stored: [MemberBlockItemSyntax] = []
@@ -209,7 +240,7 @@ package struct AuthoredStateField {
                     throw SourceParseDiagnostic(message: "Declare a Configuration input with an explicit type and no initial value.", source: binding)
                 }
                 if domain == nil {
-                    implicitDomain = configurationDomain(annotation.type)
+                    implicitDomain = configurationDomain(annotation.type, typeParameters: typeParameters)
                     guard implicitDomain != nil else {
                         throw SourceParseDiagnostic(message: "Supply @TLADomain when the field type has no implicit configuration domain.", source: binding)
                     }

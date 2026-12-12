@@ -17,7 +17,7 @@ struct ChoiceScopeTests {
             return
         }
         let rendered = try compilation.productExport()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let failure = try #require(rendered.tlaBundle.root.tla.split(separator: "\n").first {
             $0.hasPrefix("__SwiftTLAChoiceFailure0 ==")
         })

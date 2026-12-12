@@ -96,9 +96,9 @@ private func compileAgainstTestProducts(
         let classicModules = products.appendingPathComponent("Modules")
         let modules = fm.fileExists(atPath: classicModules.path) ? classicModules : products
         #if os(Linux)
-        var names = ["SwiftTLAMacros", "SwiftTLA", "Crypto", "CryptoBoringWrapper"]
+        var names = ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLA", "Crypto", "CryptoBoringWrapper"]
         #else
-        var names = ["SwiftTLAMacros", "SwiftTLA", "Crypto"]
+        var names = ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLA", "Crypto"]
         #endif
         if usingCompiler {
             names += ["SwiftTLANativeCompiler", "SwiftTLACompilerSupport", "SwiftBasicFormat", "SwiftDiagnostics",
@@ -108,8 +108,11 @@ private func compileAgainstTestProducts(
         let swiftLinkInputs = try names.flatMap {
             try externalConsumerObjects($0, products: products, usesSwift: true)
         }
-        guard let plugin = ["SwiftTLAPlugin", "SwiftTLAPlugin-tool"].map({ products.appendingPathComponent($0) })
-            .first(where: { fm.isExecutableFile(atPath: $0.path) }) else { throw CocoaError(.fileNoSuchFile) }
+        let pluginArguments = try ["SwiftTLADeclarationPlugin", "SwiftTLAModelPlugin"].flatMap { name in
+            guard let executable = [name, name + "-tool"].map({ products.appendingPathComponent($0) })
+                .first(where: { fm.isExecutableFile(atPath: $0.path) }) else { throw CocoaError(.fileNoSuchFile) }
+            return ["-load-plugin-executable", executable.path + "#" + name]
+        }
         let directory = (externalConsumerScratch ?? fm.temporaryDirectory)
             .appendingPathComponent("generated-consumer-\(UUID().uuidString)")
         try fm.createDirectory(at: directory, withIntermediateDirectories: false)
@@ -163,8 +166,8 @@ private func compileAgainstTestProducts(
         if strict { driver += ["-warnings-as-errors", "-enable-experimental-feature", "StrictConcurrency"] }
         let build = try runExternalConsumerProcess(driver + [
             "-swift-version", "5", "-module-name", moduleName, "-I", modules.path,
-            "-load-plugin-executable", plugin.path + "#SwiftTLAPlugin", "-o", executable.path,
-        ] + inputs.map(\.path) + linkInputs.map(\.path) + linkerFlags)
+            "-o", executable.path,
+        ] + pluginArguments + inputs.map(\.path) + linkInputs.map(\.path) + linkerFlags)
         guard build.status == 0, run else { return build }
         return try runExternalConsumerProcess([executable.path])
     }

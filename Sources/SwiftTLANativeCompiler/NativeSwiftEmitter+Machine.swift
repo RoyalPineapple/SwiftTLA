@@ -39,7 +39,7 @@ extension NativeSwiftEmitter {
         let configurationComparison: String
         if program.layout.parameters.isEmpty {
             configurationComparison = "true"
-        } else if model.projectedConfigurationFields.isEmpty {
+        } else if !projectsConfiguration {
             configurationComparison = "configuration == other.configuration"
         } else {
             configurationComparison = """
@@ -149,6 +149,7 @@ extension NativeSwiftEmitter {
     }
 
     mutating func machineMembers(nested: Bool = false) throws -> [DeclSyntax] {
+        try verifyAuthoredRecordFields()
         var declarations = try machineBody(nested: nested)
         if !nested {
             // A pair has no actor: the application runs the pair on the main actor through its session.
@@ -308,7 +309,7 @@ extension NativeSwiftEmitter {
 
     private func authoredDictionaryIdentity(_ id: VariableID) -> Bool {
         guard model.authoredHeader?.state != nil,
-              program.layout.variables[id.ordinal].authoredCollectionStorage == .swiftDictionary,
+              program.layout.variables[id.ordinal].authoredSwiftType?.isSwiftDictionaryOfFormalValues == true,
               let type = program.variableTypes[id] else { return false }
         return containsSourceNominal(type) || needsStateProjection(id)
     }
@@ -330,14 +331,7 @@ extension NativeSwiftEmitter {
                 || (includingPublicState && !snapshotPublicFields().isEmpty) else { return [] }
         let bodies = try structuralIdentityBodies(fields: fields, cases: cases,
             includingPublicState: includingPublicState)
-        return try nativeDeclarations("""
-        public static func == (lhs: Self, rhs: Self) -> \(nativeBoolType) {
-            \(bodies.equality)
-        }
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            \(bodies.hashing)
-        }
-        """)
+        return IdentityMembers.members(bodies)
     }
 
     private func structuralEquivalence(_ type: CompiledValueType) throws -> String {
@@ -380,42 +374,19 @@ extension NativeSwiftEmitter {
         if let value {
             equality = "return " + equal(value, "lhs", "rhs")
             hashing = hash(value, "value", into: "hasher")
-        } else if cases.isEmpty {
-            let publicFields = includingPublicState ? snapshotPublicFields() : []
-            let stateComparisons = publicFields.isEmpty
-                ? (includingPublicState ? ["lhs.state == rhs.state"] : [])
-                : publicFields.map {
-                    let path = "state." + member($0.name)
-                    return $0.formal ? AuthoredIdentityMembers.formalEquality("lhs." + path, "rhs." + path)
-                        : "lhs.\(path) == rhs.\(path)"
-                }
-            let comparisons = stateComparisons + fields.map {
-                equal($0.type, "lhs." + member($0.name), "rhs." + member($0.name))
-            }
-            equality = (comparisons.map { "guard \($0) else { return false }" } + ["return true"]).joined(separator: "\n")
-            let stateHashes = publicFields.isEmpty ? (includingPublicState ? ["hasher.combine(state)"] : [])
-                : publicFields.map {
-                    let path = "state." + member($0.name)
-                    return $0.formal ? AuthoredIdentityMembers.formalHash(path) : "hasher.combine(\(path))"
-                }
-            hashing = (stateHashes + fields.map { hash($0.type, "self." + member($0.name), into: "hasher") })
-                .joined(separator: "\n")
         } else {
-            func pattern(_ name: String, _ types: [CompiledValueType], _ prefix: String) -> String {
-                "." + name + (types.isEmpty ? "" : "(" + types.indices.map { "let \(prefix)\($0)" }.joined(separator: ", ") + ")")
+            func typed(_ type: CompiledValueType) -> IdentityMembers.Comparison {
+                .init(equal: { equal(type, $0, $1) }, hash: { hash(type, $0, into: "hasher") })
             }
-            equality = "switch (lhs, rhs) {\n" + cases.map { value in
-                let comparisons = value.types.enumerated().map {
-                    equal($0.element, "_lhs\($0.offset)", "_rhs\($0.offset)")
-                }.joined(separator: " && ")
-                return "case (\(pattern(value.name, value.types, "_lhs")), \(pattern(value.name, value.types, "_rhs"))): return \(comparisons.isEmpty ? "true" : comparisons)"
-            }.joined(separator: "\n") + (cases.count > 1 ? "\ndefault: return false" : "") + "\n}"
-            hashing = "switch self {\n" + cases.enumerated().map { offset, value in
-                let payload = value.types.enumerated().map {
-                    hash($0.element, "_value\($0.offset)", into: "hasher")
-                }.joined(separator: "\n")
-                return "case \(pattern(value.name, value.types, "_value")): hasher.combine(\(offset))\n\(payload)"
-            }.joined(separator: "\n") + "\n}"
+            if cases.isEmpty {
+                let publicFields = includingPublicState ? snapshotPublicFields() : []
+                let state: [(path: String, comparison: IdentityMembers.Comparison)] = publicFields.isEmpty
+                    ? (includingPublicState ? [("state", .swift)] : [])
+                    : publicFields.map { ("state." + member($0.name), $0.formal ? .formal : .swift) }
+                (equality, hashing) = IdentityMembers.structBodies(state + fields.map { (member($0.name), typed($0.type)) })
+            } else {
+                (equality, hashing) = IdentityMembers.enumBodies(cases.map { ($0.name, $0.types.map(typed)) })
+            }
         }
         var equalityHelpers: [String] = []
         var hashHelpers: [String] = []
@@ -647,7 +618,7 @@ extension NativeSwiftEmitter {
             })
             declarations += value
         }
-        for (index, type) in typeDeclarations.records.enumerated() {
+        for type in typeDeclarations.records {
             let elements: [CompiledValueType]
             switch type {
             case .tuple(let items): elements = items
@@ -669,7 +640,7 @@ extension NativeSwiftEmitter {
             let formalConformance = formalFields.isEmpty ? "" : ", SwiftTLA._GeneratedRecordValue"
             let formalMembers = formalFields.isEmpty ? "" : "\n" + nativeRecordValueMembers(fields: formalFields, access: memberAccess)
             var value = try nativeDeclarations("""
-            \(typeAccess)struct NativeRecord\(index): Hashable, Sendable\(formalConformance) {
+            \(typeAccess)struct \(typeDeclarations.names[type]!): Hashable, Sendable\(formalConformance) {
                 \(fields)
                 \(memberAccess)init(\(parameters)) { \(assignments) }\(formalMembers)
             }
@@ -727,7 +698,9 @@ extension NativeSwiftEmitter {
     }
 
     func updateDeclarations() throws -> [DeclSyntax] {
-        let fields = try program.layout.variables.map { "var \(variable($0.id)): \(try swiftType(program.variableTypes[$0.id]!))? = nil" }.joined(separator: "\n")
+        let fields = try program.layout.variables.map {
+            "var \(variable($0.id)): \(try swiftType(program.variableTypes[$0.id]!))? = nil"
+        }.joined(separator: "\n")
         let carrySlots = zeroBasedStateFields.sorted { $0.ordinal < $1.ordinal }.map(variable)
         let carryFields = carrySlots.map { "var _carry_\($0) = false" }.joined(separator: "\n")
         let carryMerges = carrySlots.map { slot in
@@ -876,8 +849,7 @@ extension NativeSwiftEmitter {
                        case .set(.dictionary) = expression.computation.resultType {
                         let from = try self.expression(operands.domain.children[0], state: "")
                         let to = try self.expression(operands.domain.children[1], state: "")
-                        let forming = containsSourceNominal(expression.computation.resultType)
-                            ? ", forming: \(try swiftType(expression.computation.resultType)).self" : ""
+                        let forming = ", forming: \(try swiftType(expression.computation.resultType)).self"
                         sample = "try SwiftTLA._NativeMachineOperations.randomFunctionSubset(upTo: \(name)_sampleLimit, from: \(from), to: \(to)\(forming))"
                         exhaustive = "try SwiftTLA._NativeMachineOperations.randomFunctionInitialSupport(upTo: \(name)_sampleLimit, from: \(from), to: \(to)\(forming))"
                     } else {
@@ -1089,7 +1061,9 @@ extension NativeSwiftEmitter {
             let _decoded\(variable.id.ordinal): \(try swiftType(type)) = \(try formalJSONValue("_json\(index)", type: type))
             """
         }.joined(separator: "\n")
-        let fields = model.api.variables.map { "\($0.swiftIdentifier): \(authoredStateValue($0.id, from: "_decoded\($0.id.ordinal)"))" }.joined(separator: ", ")
+        let fields = model.api.variables.map {
+            "\($0.swiftIdentifier): \(authoredStateValue($0.id, from: "_decoded\($0.id.ordinal)"))"
+        }.joined(separator: ", ")
         let appendedArguments = arguments.isEmpty ? "" : ", \(arguments)"
         return try nativeDeclarations("""
         @_documentation(visibility: internal)
@@ -1829,7 +1803,10 @@ extension NativeSwiftEmitter {
                 CodeBlockItemListSyntax(statements)
             }
             declarations.append(DeclSyntax(declaration))
-            checks.append("if checking.contains(.\(propertyCases[invariant.id]!)), try !Self._invariant\(invariant.id.ordinal)(in: _execution, atLevel: level\(arguments)) { result.append(.\(propertyCases[invariant.id]!)) }")
+            checks.append(
+                "if checking.contains(.\(propertyCases[invariant.id]!)), "
+                + "try !Self._invariant\(invariant.id.ordinal)(in: _execution, atLevel: level\(arguments)) "
+                + "{ result.append(.\(propertyCases[invariant.id]!)) }")
         }
         declarations += try fragments.declarations("""
         public static var invariantProperties: [Property] { [\(program.behavior.invariants.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
@@ -1844,10 +1821,14 @@ extension NativeSwiftEmitter {
                 \(try projectingStateOnce { emitter in try emitter.expression(property.predicate.expression) })
             }
             """)
-            reachabilityChecks.append("if checking.contains(.\(propertyCases[property.id]!)), try Self._reachable\(property.id.ordinal)(in: _execution\(arguments)) { result.append(.\(propertyCases[property.id]!)) }")
+            reachabilityChecks.append(
+                "if checking.contains(.\(propertyCases[property.id]!)), "
+                + "try Self._reachable\(property.id.ordinal)(in: _execution\(arguments)) "
+                + "{ result.append(.\(propertyCases[property.id]!)) }")
         }
         declarations += try fragments.declarations("""
-        public static var reachabilityProperties: [Property] { [\(program.behavior.reachabilityProperties.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
+        public static var reachabilityProperties: [Property] { \
+        [\(program.behavior.reachabilityProperties.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             \(reachabilityChecks.isEmpty ? "return []" : "var result: [Property] = []\n" + reachabilityChecks.joined(separator: "\n") + "\nreturn result")
         }

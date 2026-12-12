@@ -3,6 +3,7 @@ package enum CompiledOperation: Hashable, Sendable {
     case value(CompiledValue)
     case integerSet
     case stringSet
+    case typeParameterValues(String)
     case stateVariable(VariableID)
     case boundValue(BinderID)
     case checkingRegister(CheckingRegisterID)
@@ -83,6 +84,8 @@ package enum CompiledOperation: Hashable, Sendable {
     case checkedCall(CheckedOperatorCall, origin: OperatorID?, operatorParameters: Set<OperatorID>)
     case operatorApplication(CompiledFormalOperator, [CompiledFormalCallArgument])
     case letIn([OperatorID])
+    /// Children: the subject, then one value for each arm.
+    case variantSwitch([CompiledVariantArm])
 
     package var diagnosticName: String {
         Mirror(reflecting: self).children.first?.label ?? String(describing: self)

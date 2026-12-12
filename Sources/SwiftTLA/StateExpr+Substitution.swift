@@ -94,7 +94,7 @@ extension StateExpr {
         case .processLocalFamily(let name): return replacements.values[.processLocalFamily(name)] ?? expr
         case .currentProcess: return replacements.values[.currentProcess] ?? expr
         case .programCounter, .procedureStack: return expr
-        case .value, .integerSet, .stringSet, .controlLocation: return expr
+        case .value, .integerSet, .stringSet, .typeParameterValues, .controlLocation: return expr
         case .enabledAction(let name, let argument): return .enabledAction(name, argument: argument.map { sub($0) })
         case .add(let l, let r): return .add(sub(l), sub(r))
         case .subtract(let l, let r): return .subtract(sub(l), sub(r))
@@ -205,6 +205,13 @@ extension StateExpr {
         case .letValue(let binder, let value, let body):
             let scoped = underBinder(binder, body: body)
             return .letValue(scoped.name, sub(value), scoped.body)
+        case .variantSwitch(let subject, let arms):
+            return .variantSwitch(sub(subject), arms.map { arm in
+                let scoped = underParameters(arm.bindings.compactMap { $0 }, body: arm.body)
+                var names = scoped.parameters.makeIterator()
+                return StateVariantArm(caseName: arm.caseName, labels: arm.labels,
+                    bindings: arm.bindings.map { $0 == nil ? nil : names.next() }, body: scoped.body)
+            })
         case .letIn(let operators, let body):
             return .letIn(
                 operators.map { operation in
@@ -255,6 +262,7 @@ extension StateExpr {
         }
         func visit(_ expression: StateExpr) -> StateExpr {
             switch expression {
+            case .typeParameterValues: return expression
             case .sourceIssue, .value, .integerSet, .stringSet, .variable, .parameter, .checkingRegister, .checkingLevel, .checkingDiameter, .processLocalFamily, .currentProcess, .programCounter, .procedureStack, .controlLocation: return expression
             case .enabledAction(let name, let argument): return .enabledAction(name, argument: argument.map(visit))
             case .setCheckingRegister(let reference, let value): return .setCheckingRegister(reference, visit(value))
@@ -376,6 +384,11 @@ extension StateExpr {
             case .recursiveCall(let name, let arguments): return .recursiveCall(rename(name), arguments.map(visit))
             case .letValue(let name, let value, let body):
                 return .letValue(name, visit(value), visitUnderBindings([name], body))
+            case .variantSwitch(let subject, let arms):
+                return .variantSwitch(visit(subject), arms.map { arm in
+                    StateVariantArm(caseName: arm.caseName, labels: arm.labels, bindings: arm.bindings,
+                        body: visitUnderBindings(Set(arm.bindings.compactMap { $0 }), arm.body))
+                })
             case .letIn(let operators, let body):
                 let shadowed = Set(operators.map(\.name))
                 let nestedApplications = activeLocalFunctionApplications.filter { !shadowed.contains($0.key) }

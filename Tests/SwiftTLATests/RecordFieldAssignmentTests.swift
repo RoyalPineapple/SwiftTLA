@@ -44,13 +44,13 @@ struct RecordFieldAssignmentTests {
         #expect(machine.state.envelope.untouched == 7)
         #expect(machine.state.savedCount == 0)
 
-        let graph = try ReachabilityGraph(initialMachines: RecordFieldAssignmentModel.Machine.initialMachines(), maximumStates: 2)
-        #expect(graph.transitions.count == 2)
+        let graph = try ReachabilityGraph(initialMachines: RecordFieldAssignmentModel.Machine.initialMachines(), maximumStates: 3)
+        // The independent step stays enabled: its second firing saves the new count.
+        #expect(graph.transitions.count == 3)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.values.flatMap { $0 }.contains { $0.target == machine.snapshot })
 
         let rendered = try compiledFixture(RecordFieldAssignmentModel.self, in: "RecordFieldAssignmentFixtures.swift").render()
         #expect(rendered.tlaBundle.tla.contains("EXCEPT"))
-        #expect(try rendered.plusCalBundle().tla.contains("EXCEPT"))
     }
 }

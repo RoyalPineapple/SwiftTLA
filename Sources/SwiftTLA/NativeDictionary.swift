@@ -12,9 +12,15 @@ public protocol _NativeFunctionStorage {
     init()
     @discardableResult
     mutating func updateValue(_ value: Value, forKey key: Key) -> Value?
+    /// Replaces the value of a key the function already maps, in place; an absent key leaves it unchanged.
+    mutating func replaceValue(_ value: Value, forKey key: Key)
 }
 
-extension Dictionary: _NativeFunctionStorage {}
+extension Dictionary: _NativeFunctionStorage {
+    @inlinable public mutating func replaceValue(_ value: Value, forKey key: Key) {
+        if let index = index(forKey: key) { values[index] = value }
+    }
+}
 
 /// Key identity used when counting and building distinct finite functions.
 @_documentation(visibility: internal)
@@ -63,6 +69,9 @@ public struct _NativeDictionary<KeyIdentity: _NativeSetIdentity, ValueIdentity: 
     @inlinable @discardableResult
     public mutating func removeValue(forKey key: Key) -> Value? {
         storage.removeValue(forKey: StoredKey(value: key))
+    }
+    @inlinable public mutating func replaceValue(_ value: Value, forKey key: Key) {
+        if let index = storage.index(forKey: StoredKey(value: key)) { storage.values[index] = value }
     }
     public struct Iterator: IteratorProtocol, Sequence, Sendable {
         @usableFromInline var base: Dictionary<StoredKey, Value>.Iterator
