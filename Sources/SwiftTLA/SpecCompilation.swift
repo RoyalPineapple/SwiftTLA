@@ -413,8 +413,10 @@ enum ExportGraph {
     /// calls from outside leaves (`ShortestTraceSearch`, goal 0). The section is then acyclic, and is
     /// written in post-order from each member in number order (`PostOrderClosure`).
     static func defineSection(callees: [[Int]], defined: Set<Int>) throws -> [Int] {
+        guard !defined.isEmpty else { return [] }
         let nodes = callees.indices.map { $0 + 1 }
-        let candidates = try defined.sorted().filter { try !reached(successors: callees, from: callees[$0 - 1])[$0 - 1] }
+        let cycles = try CallCycles(successors: callees.map { $0.map { $0 - 1 } })
+        let candidates = defined.sorted().filter { !cycles.recursive.contains($0 - 1) }
         let outside = Set(nodes).subtracting(candidates).sorted()
         let calledFromOutside = try reached(successors: callees, from: outside.flatMap { callees[$0 - 1] })
         let section = candidates.filter { !calledFromOutside[$0 - 1] }
@@ -2566,13 +2568,13 @@ extension CompiledProgram {
         let exported = exportedFunctions
         renderer.functionNames = exported.names
         renderer.functionsWithoutDefinition = exported.withoutDefinition
-        renderer.functionsReadingStateByName = functionsReadingStateByName
+        let defineSection = try stateReadingFunctionOrder()
+        renderer.functionsReadingStateByName = Set(defineSection)
         renderer.operatorParameters = operatorParameters
         renderer.localDefinitions = try localDefinitionPlacement(exported)
         let constants = metadata.constants.sorted { $0.name < $1.name }.map {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
         }
-        let defineSection = try plusCalDefineSection(renderer.functionsReadingStateByName, callees: numberedCallees)
         // An instance called by name is declared before the definitions that call it.
         let instances = instancesCalledByName(exported).map { $0.declaration(moduleNames: declarations.moduleNames) }
         let prelude = try constants + instances + renderer.resolvedFunctionDefinitions(excluding: Set(defineSection))
@@ -2836,8 +2838,18 @@ extension CompiledProgram {
     /// substituted state: the initial-state failure predicates name the candidate value of each earlier
     /// variable, in every initializer and in the invariant selected for the initial states. The PlusCal
     /// module declares its definitions before the algorithm's variables, so in a model with an algorithm only
-    /// the functions of its `define` section read the state by name (`plusCalDefineSection`).
+    /// the functions in its `define` section can read state by name.
     var functionsReadingStateByName: Set<ResolvedFunctionID> {
+        do {
+            return Set(try stateReadingFunctionOrder())
+        } catch {
+            preconditionFailure("A closure search over the call graph failed on a numbered graph: \(error)")
+        }
+    }
+
+    /// In an authored algorithm this is the ordered `define` section. Its functions are nonrecursive,
+    /// are unreachable from functions outside the section, and are not called with substituted initial state.
+    private func stateReadingFunctionOrder() throws -> [ResolvedFunctionID] {
         var roots = behavior.initializations.map { initialization -> CompiledExpression in
             switch initialization.initialization {
             case .value(let expression), .memberOf(let expression): expression
@@ -2846,54 +2858,17 @@ extension CompiledProgram {
         if let selected = behavior.initialInvariant {
             roots += behavior.invariants.filter { $0.id == selected }.map(\.predicate.expression)
         }
-        do {
-            // The functions called against substituted values: those the roots call, and everything they reach.
-            let callees = numberedCallees
-            let substituted = try ExportGraph.reached(successors: callees,
-                from: Self.calledFunctions(in: roots).map { $0.ordinal + 1 })
-            let candidates = Set(functions.indices.filter { !substituted[$0] }.map(ResolvedFunctionID.init(ordinal:)))
-            guard authoredAlgorithm != nil else { return candidates }
-            return Set(try plusCalDefineSection(candidates, callees: callees))
-        } catch {
-            preconditionFailure("A closure search over the call graph failed on a numbered graph: \(error)")
+        // The export graph numbers functions from one and visits direct callees in ordinal order.
+        let callees = functions.map { $0.callees.map { $0.ordinal + 1 }.sorted() }
+        let substituted = try ExportGraph.reached(successors: callees,
+            from: ResolvedFunction.calledFunctions(in: roots).map { $0.ordinal + 1 })
+        let candidates = functions.indices.filter { !substituted[$0] }
+        if authoredAlgorithm == nil {
+            return candidates.map(ResolvedFunctionID.init(ordinal:))
         }
-    }
-
-    /// The functions that the PlusCal module writes in its `define` section, callees first.
-    ///
-    /// The translator writes `define` after the algorithm's variables, so these functions read the state by
-    /// name; every other function is written before the algorithm and takes the state it reads as parameters.
-    /// A function goes in `define` when the author placed its definition there, it is not recursive, no
-    /// function outside the section calls it (the section comes after every other definition), and it is not
-    /// called against substituted initial-state values.
-    /// `callees` is `numberedCallees`.
-    func plusCalDefineSection(_ candidates: Set<ResolvedFunctionID>, callees: [[Int]]) throws -> [ResolvedFunctionID] {
-        guard !plusCalDefineFunctions.isEmpty else { return [] }
-        return try ExportGraph.defineSection(callees: callees,
-            defined: Set(plusCalDefineFunctions.intersection(candidates).map { $0.ordinal + 1 }))
+        let defined = Set(candidates.filter { plusCalDefineFunctions.contains(.init(ordinal: $0)) }.map { $0 + 1 })
+        return try ExportGraph.defineSection(callees: callees, defined: defined)
             .map { ResolvedFunctionID(ordinal: $0 - 1) }
-    }
-
-    /// The call graph of the resolved functions, numbered from one (function `ordinal + 1`): the functions
-    /// that each one's body and domain guard call, in increasing order.
-    var numberedCallees: [[Int]] {
-        functions.map { function in
-            Self.calledFunctions(in: [function.body] + (function.domainGuard.map { [$0] } ?? []))
-                .map { $0.ordinal + 1 }.sorted()
-        }
-    }
-
-    /// The functions that the expressions call directly, not through the functions they call.
-    static func calledFunctions(in expressions: [CompiledExpression]) -> Set<ResolvedFunctionID> {
-        var pending = expressions
-        var visited: Set<CompiledExpression> = []
-        var called: Set<ResolvedFunctionID> = []
-        while let expression = pending.popLast() {
-            guard visited.insert(expression).inserted else { continue }
-            if case .call(let callee) = expression.operation { called.insert(callee) }
-            pending += expression.children
-        }
-        return called
     }
 
     var exportedModelValueNames: Set<String> {

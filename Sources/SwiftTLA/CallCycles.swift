@@ -36,8 +36,13 @@ package struct CallCycles: Sendable {
 extension ResolvedFunction {
     /// The functions this function's body and domain guard call, not descending into the called functions.
     var callees: Set<ResolvedFunctionID> {
+        Self.calledFunctions(in: [body] + (domainGuard.map { [$0] } ?? []))
+    }
+
+    /// The functions called directly by the roots, without visiting the called functions.
+    static func calledFunctions(in roots: [CompiledExpression]) -> Set<ResolvedFunctionID> {
         var callees: Set<ResolvedFunctionID> = []
-        var pending = [body] + (domainGuard.map { [$0] } ?? [])
+        var pending = roots
         var visited: Set<CompiledExpression> = []
         while let expression = pending.popLast() {
             guard visited.insert(expression).inserted else { continue }
