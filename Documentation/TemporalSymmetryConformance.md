@@ -41,6 +41,29 @@ one `source-input`, one `swift-graph.jsonl`, and the independently captured
 any native or TLC counterexamples. Graphs are not copied into property folders.
 Native graph artifacts remain available even if the TLC toolchain is unavailable.
 
+### Native leads-to traversal
+
+The native checker finds the states reachable from the triggers without crossing
+the response. For each witness it finds a prefix from a checked start to a trigger,
+then searches the response-free graph from that trigger to the cycle. Both searches
+use `ShortestTraceSearch`. Prefix reconstruction uses the original labeled edge
+position, including after filtering edges. Edges compare by action and then target,
+with input order breaking ties between parallel edges. Among candidate witnesses,
+the checker compares prefix length, cycle length, state sequence, and action sequence.
+
+For one response scope, a retained predecessor tree answers multiple destinations
+from the same source. The cache keeps predecessor storage linear in the graph.
+Sources beyond that capacity can require a new search for a different destination.
+
+`LivenessTraversalTests/manyTriggerWitness` checks 64 triggers and two tied fair
+cycles. Its earlier action leads through the response, its surviving parallel
+edges distinguish original labels, and its second query changes the response on the
+same checker. The test exercises repeated destinations and more sources than the
+bounded prefix cache retains. It checks verdicts, fair components and exact witness
+edges. The separate `LivenessTraversalBenchmarkTests/largeTransitionWitness`
+measures the existing 500,000-state workload. The many-trigger case has no timing
+assertion or search-count instrumentation.
+
 ## Symmetry cases
 
 Each symmetry case uses one generated Swift machine. SwiftTLA renders raw and
