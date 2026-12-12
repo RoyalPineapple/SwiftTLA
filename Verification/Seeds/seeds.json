@@ -940,5 +940,15 @@
     "expect_layer": "tests",
     "expect_test": "StandardFunctionLibraryTests/recursiveZeroBasedOrder",
     "why": "After an equal head, the first unequal elements may be at index 1. Skipping that index changes the comparison or reads beyond the prefix."
+  },
+  {
+    "id": "standard-zero-based-rotation-negative-remainder",
+    "construct": "Typed zero-based rotation at a negative shift",
+    "file": "Sources/SwiftTLAStandardLibraries/ZeroBasedSequenceOperators.swift",
+    "find": "return remainder < 0 ? remainder + count : remainder",
+    "replace": "return remainder < 0 ? 0 - remainder : remainder",
+    "expect_layer": "tests",
+    "expect_test": "SequenceIndexConversionTests/typedRotationInSwift",
+    "why": "A negative Swift remainder must wrap from the end of the sequence, not reflect across zero."
   }
 ]

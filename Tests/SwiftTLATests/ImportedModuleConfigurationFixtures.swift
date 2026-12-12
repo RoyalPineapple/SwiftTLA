@@ -61,7 +61,7 @@ enum ConfiguredSequenceMachine {
 
             let worker = Algorithm(label: "Worker") {
                 Do(Action.rotate) {
-                    Assign(state.sequence, to: ZSequences.rotation(of: state.sequence, leftBy: 1))
+                    Assign(state.sequence, to: ZeroBasedSequenceOperators.rotation(of: state.sequence, leftBy: 1))
                 }
                 Invariant("lengthPreserved") { ZeroBasedSequenceOperators.length(of: state.sequence) == state.length }
                 Invariant("rotationsPreserveLength") {
