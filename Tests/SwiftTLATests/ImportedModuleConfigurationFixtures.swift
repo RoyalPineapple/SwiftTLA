@@ -57,16 +57,16 @@ enum ConfiguredSequenceMachine {
             Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: config.maximum))
             let state = State.initially(in: initialScope,
                 sequence: .oneOf(ZSequences.sequences(over: Set<Int>([0, 1]))),
-                length: .value(ZSequences.length(of: State.initial(\.sequence))))
+                length: .value(ZeroBasedSequenceOperators.length(of: State.initial(\.sequence))))
 
             let worker = Algorithm(label: "Worker") {
                 Do(Action.rotate) {
                     Assign(state.sequence, to: ZSequences.rotation(of: state.sequence, leftBy: 1))
                 }
-                Invariant("lengthPreserved") { ZSequences.length(of: state.sequence) == state.length }
+                Invariant("lengthPreserved") { ZeroBasedSequenceOperators.length(of: state.sequence) == state.length }
                 Invariant("rotationsPreserveLength") {
                     ForAll(in: ZSequences.rotations(of: state.sequence)) { rotation in
-                        ZSequences.length(of: rotation.seq) == state.length && rotation.shift >= 0
+                        ZeroBasedSequenceOperators.length(of: rotation.seq) == state.length && rotation.shift >= 0
                     }
                 }
             }
