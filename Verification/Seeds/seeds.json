@@ -940,5 +940,25 @@
     "expect_layer": "tests",
     "expect_test": "StandardFunctionLibraryTests/collectionUtilities",
     "why": "A nonempty sequence may have distinct first and last elements."
+  },
+  {
+    "id": "exploration-omits-edge-to-earlier-state",
+    "construct": "seen-target callback accounting in the Swift exploration driver",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "try emitEvent(.edge(source: source, action: action, target: target))\n                        return true",
+    "replace": "if target >= source { try emitEvent(.edge(source: source, action: action, target: target)) }\n                        return true",
+    "expect_layer": "tests",
+    "expect_test": "ExplorationDriverTests/retainsCallbackEdges",
+    "why": "The real back edge disappears from the event stream and retained graph while the summary still reports the same states, findings and edge count. The paired run whose input omits the back edge should still pass."
+  },
+  {
+    "id": "exploration-discards-repeated-forward-callback",
+    "construct": "callback multiplicity at the Swift exploration driver boundary",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "try emitEvent(.edge(source: source, action: action, target: target))\n                        return true",
+    "replace": "if target <= source { try emitEvent(.edge(source: source, action: action, target: target)) }\n                        return true",
+    "expect_layer": "tests",
+    "expect_test": "ExplorationDriverTests/retainsCallbackEdges",
+    "why": "The second root-to-middle callback is identical and the target is already numbered. Dropping it changes the event and graph multiplicity despite identical states and findings. The test injects callbacks at the driver boundary after any model-side deduplication."
   }
 ]
