@@ -50,7 +50,8 @@ struct LivenessTraversalTests {
         let firstSink = 68
         let secondSink = 69
         let beyondResponse = 70
-        let firstTrigger = triggers.lowerBound
+        let detour = 71
+        let firstDirectTrigger = triggers.upperBound - 4
 
         func edge(_ source: Int, _ action: Int, _ target: Int) -> GraphEdge<Int, Int> {
             .init(source: source, action: action, target: target)
@@ -61,15 +62,14 @@ struct LivenessTraversalTests {
             left: [edge(left, 1, firstSink), edge(left, 1, secondSink)],
             right: [edge(right, 1, secondSink), edge(right, 1, firstSink)],
             firstSink: [edge(firstSink, 50, firstSink), edge(firstSink, 40, firstSink)],
+            detour: [edge(detour, 1, right)],
         ]
         for trigger in triggers {
-            transitions[trigger] = [
-                edge(trigger, 30, left),
-                edge(trigger, 22, right), edge(trigger, 21, right),
-                edge(trigger, 1, response),
-            ]
+            transitions[trigger] = trigger < firstDirectTrigger
+                ? [edge(trigger, 20, detour), edge(trigger, 1, response)]
+                : [edge(trigger, 30, left), edge(trigger, 22, right), edge(trigger, 21, right), edge(trigger, 1, response)]
         }
-        let checker = LivenessChecker<Int, Int, Int>(states: Set(initial...beyondResponse), transitions: transitions,
+        let checker = LivenessChecker<Int, Int, Int>(states: Set(initial...detour), transitions: transitions,
             fairness: [(1, false)], matches: { $0 == $1 },
             actionOrder: { $0 / 10 < $1 / 10 }, stateOrder: { $0 < $1 })
         let isTrigger: @Sendable (Int, Int) -> Bool = { state, _ in triggers.contains(state) }
@@ -80,16 +80,17 @@ struct LivenessTraversalTests {
             initialStates: [initial], renderScope: String.init)
         #expect(failing.status == .violated)
         #expect(Set(failing.fairComponents) == [Set([firstSink]), Set([secondSink])])
-        #expect(Set(failing.rejectedComponents) == Set((Array(triggers) + [left, right]).map { Set([$0]) }))
+        #expect(Set(failing.rejectedComponents) == Set((Array(triggers) + [left, right, detour]).map { Set([$0]) }))
         let witness = try #require(failing.witness)
-        #expect(witness.prefix == [initial, firstTrigger, right, firstSink])
+        // The 60 earlier sources have longer prefixes. The winning source comes after the cache fills.
+        #expect(witness.prefix == [initial, firstDirectTrigger, right, firstSink])
         #expect(witness.prefixActions == [0, 22, 1])
         #expect(witness.cycle == [firstSink, firstSink])
         #expect(witness.cycleActions == [40])
 
         // Rechecking with a different response removes both continuations out of every trigger.
         let holding = try checker.analyze(.leadsTo(isTrigger, { state, _ in
-            state == initial || state == response || state == left || state == right
+            state == initial || state == response || state == left || state == right || state == detour
         }), initialStates: [initial], renderScope: String.init)
         #expect(holding.status == .satisfied)
         #expect(holding.witness == nil)

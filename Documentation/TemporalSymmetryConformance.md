@@ -58,8 +58,9 @@ Sources beyond that capacity can require a new search for a different destinatio
 `LivenessTraversalTests/manyTriggerWitness` checks 64 triggers and two tied fair
 cycles. Its earlier action leads through the response, its surviving parallel
 edges distinguish original labels, and its second query changes the response on the
-same checker. The test exercises repeated destinations and more sources than the
-bounded prefix cache retains. It checks verdicts, fair components and exact witness
+same checker. Repeated destinations exercise prefix reuse, and the shortest witness
+comes from a source encountered after the bounded prefix cache fills. The test
+checks verdicts, fair components and exact witness
 edges. The separate `LivenessTraversalBenchmarkTests/largeTransitionWitness`
 measures the existing 500,000-state workload. The many-trigger case has no timing
 assertion or search-count instrumentation.
