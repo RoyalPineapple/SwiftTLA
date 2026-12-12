@@ -1519,10 +1519,18 @@
       "id": "L4c",
       "title": "Bind emitted primitive annotations independently of model declarations named Int, Bool, String or Swift.",
       "state": "closed",
-      "tests": [],
-      "layers": [],
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/GeneratedStateMachineTests.swift",
+          "suite": "GeneratedStateMachineTests",
+          "test": "specExpressionMacroCompilesExternally"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
       "open": "Library/helper binding, TLA interpretation and full L4 remain open.",
-      "note": "Source primitive shadowing and standalone spelling tests cover separate parts. No located current control compiles emitted primitive annotations with conflicting client declarations for Int, Bool, String and Swift."
+      "note": "The external SpecExpressionMacro client shadows Int, Bool and String in the macro expansion file, proves those spellings resolve to local types there, and sends a transition. It then requires the resulting fields to type-check as explicit Swift primitives and match their expected values. Module-name shadowing of Swift remains outside this control."
     },
     {
       "id": "L4d",

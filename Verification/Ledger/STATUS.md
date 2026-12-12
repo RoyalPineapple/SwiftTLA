@@ -12,8 +12,8 @@ Static mode: test existence only. No test results were supplied, so the
 ## Summary
 
 - Rows: 121 (66 closed, 55 open)
-- Rows naming at least one test: 52
-- Closed rows naming no guarding test: 14
+- Rows naming at least one test: 53
+- Closed rows naming no guarding test: 13
 - Problems found by this run: 0
 
 ## Closed rows with no guarding test
@@ -33,7 +33,6 @@ guards them. Until a test is named, nothing in CI keeps them closed.
 - `L2` State the independent literal outcome and its empty read/failure effects in the existing expression rules.
 - `L4a` Retain token text and operator classification in the complete Int initial-output check.
 - `L4b` Check parsed statements for recognized scalar Int action captures and writes.
-- `L4c` Bind emitted primitive annotations independently of model declarations named Int, Bool, String or Swift.
 - `L5a` Check the concrete literal evaluator instance and its complete initialization parent.
 
 ## All rows
@@ -156,7 +155,7 @@ guards them. Until a test is named, nothing in CI keeps them closed.
 | `L4` | Prove the accepted Swift literal tokens and TLA integer encoding denote that same `n`. | open | 0/0 |  |  | Whole row is open: Prove the accepted Swift literal tokens and TLA integer encoding denote that same `n`. |
 | `L4a` | Retain token text and operator classification in the complete Int initial-output check. | closed | 0/0 |  |  | Does not complete L4 or establish general parser-recovery soundness. |
 | `L4b` | Check parsed statements for recognized scalar Int action captures and writes. | closed | 0/0 |  |  | This is implementation closure only; unsupported value routes and general parser soundness remain open. |
-| `L4c` | Bind emitted primitive annotations independently of model declarations named Int, Bool, String or Swift. | closed | 0/0 |  |  | Library/helper binding, TLA interpretation and full L4 remain open. |
+| `L4c` | Bind emitted primitive annotations independently of model declarations named Int, Bool, String or Swift. | closed | 1/1 |  | ledger-tests | Library/helper binding, TLA interpretation and full L4 remain open. |
 | `L4d` | Derive the actual emitted literal binding, state assembly and TLA leaf constraint under named interpretation conditions. | closed | 1/1 |  | ledger-tests | Syntax/name/library/TLA interpretation, full-width checking and full L4 remain open. |
 | `L5` | Instantiate the literal child cases in the expression and initializer composition modules. | open | 0/0 |  |  | Whole row is open: Instantiate the literal child cases in the expression and initializer composition modules. |
 | `L5a` | Check the concrete literal evaluator instance and its complete initialization parent. | closed | 0/0 |  |  | The retained source, runner and tool receipts bind that result to the published revision; full L5 and actual source/backend correspondence remain open. |
