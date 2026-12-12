@@ -562,6 +562,7 @@ Section numbers refer to *A PlusCal User's Manual, C-Syntax, Version 1.8*.
 | `Macro { … }` | `macro name(…) { … }` | expanded inline before export, as the translator expands it. The body has no label, `while`, `call`, `return`, `goto` or `Stop` (3.5). It may call an earlier macro. |
 | `FormalDefinition`, definition before the algorithm | operator before the algorithm comment | reads no algorithm variable (3.6). |
 | Definition that reads algorithm variables; helper function (lane `takeover/fold-export`) | operator in the `define` block | pure: no call, no label. It reads global variables at the start of the step, even after an assignment in that step (3.6). |
+| `switch` with payload bindings over an enum whose cases carry payloads, in a helper function | `CASE v.tag = "c1" -> e1 [] v.tag = "c2" -> LET x == v.values[1] IN e2` in the operator's body | an expression: each case is one expression, every case is handled (Swift proves it, so the `CASE` needs no `OTHER`), `default` stands for each case not named. No label, no statement, no call inside (3.6). |
 | `Invariant`, `Reachable`, temporal properties, constraints | definitions after `\* END TRANSLATION` | they may name `pc` and `stack`. |
 
 A compound statement (`If`, `Either`, `With`, `Choose`, `Let`) that contains a `Goto`, `Call`, `Return` or `Stop` is the last statement of its sequence.
@@ -1880,6 +1881,66 @@ immutable local `let` declarations that name supported typed model expressions;
 and helper functions for values. Any other Swift function body is not imported
 into either backend. An unsupported call fails at the call site, naming the call
 and its missing model-expression contract.
+
+### Recursive data
+
+A model may hold an enum whose cases carry payloads, such as
+
+```swift
+indirect enum Tree: Hashable, Sendable {
+    case leaf
+    case node(Tree, Int, Tree)
+}
+```
+
+in its `State`, build it with its own cases (`.node(.leaf, value, .leaf)`,
+`Tree.leaf`) and read it with a `switch` that binds payload values (`case
+.node(let left, _, let right):`) in a helper function's body. Helpers may
+recurse over it as over any value (see below). Swift's type system proves the
+structure: every tree is finite and well formed, and every `switch` handles
+every case. TLC does the search. `SearchTreeProbe` in
+`Tests/SwiftTLATests/RecursiveDataFixtures.swift` is the named case;
+`RecursiveDataContractTests` checks each rule below.
+
+- **Storage.** The generated machine stores and computes with the authored
+  enum itself: a case is `Tree.node(...)`, a `switch` is Swift's `switch`.
+  The model macro gives the enum its formal conformance with
+  `@_TLAVariantValue`.
+- **Types.** The compiler names the enum `.named("Tree")` wherever it occurs,
+  and the program's type table (`CompiledEnums.variants`) holds its cases and
+  the type of each payload value. A payload that names the enum is again
+  `.named("Tree")`, so a recursive type is a finite tree of types with a
+  back-reference by name.
+- **TLA+ value (decision 1).** A case with a payload is a record tagged with
+  the case name: `[tag |-> "node", values |-> <<l, k, r>>]`, or
+  `[tag |-> "node", left |-> l, key |-> k]` when the case labels every payload
+  value. A case without a payload, in an enum that has payload cases, is the
+  tag alone, `[tag |-> "leaf"]`, so that every value of the type is a record
+  and TLC can compare any two. A case labels all its payload values or none,
+  and no label is `tag`. An enum without payloads is unchanged: its cases are
+  the strings or integers they are today.
+- **`switch` (decision 5).** `CASE` on the tag, with a `LET` for each bound
+  payload value: `CASE (t).tag = "leaf" -> 0 [] (t).tag = "node" -> (LET l ==
+  (t).values[1] r == (t).values[3] IN ...)`. The arms are disjoint and Swift
+  proves them exhaustive, so the `CASE` has no `OTHER`. See the PlusCal
+  mapping.
+- **TypeOK (decision 2).** The set of all trees is infinite, so `TypeOK`
+  checks a value of the enum with a predicate, never membership in a set:
+  `RECURSIVE __SwiftTLATypeOKIsTree(_)`, one disjunct for each case, which
+  checks the record's fields, then its tag, then each payload value.
+- **Equality (decision 4).** Structural: Swift's synthesized `Hashable`,
+  which the enum must declare. A hand-written `==` or `hash(into:)` is
+  rejected as for any type in model state.
+- **Finite bounds (decision 3).** A tree that steps build needs no bound: it
+  is as large as the steps make it, and TLC explores what they reach. A
+  starting value chosen from "any tree" has no finite domain; the compiler
+  rejects it and asks for an explicit finite domain (a literal set or array of
+  values). There is no size or depth bound feature.
+- **No recursion through closures (decision 6),** as for helpers.
+- **Not yet supported:** a `switch` as a step's statement (write it in a
+  helper), a struct that contains itself through a collection
+  (`struct Node { var children: [Node] }`), sets and dictionary keys of an
+  enum with payloads, and a model parameter of such a type.
 
 ### Helper functions
 

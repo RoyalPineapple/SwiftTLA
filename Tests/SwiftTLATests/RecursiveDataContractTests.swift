@@ -108,7 +108,8 @@ struct RecursiveDataContractTests {
         // A case with a payload carries its values in order.
         #expect(tla.contains("[tag |-> \"node\", values |-> <<[tag |-> \"leaf\"], value, [tag |-> \"leaf\"]>>]"), "\(tla)")
         // The helpers recurse, as TLA+ RECURSIVE operators.
-        let recursive = try #require(tla.split(separator: "\n").first { $0.hasPrefix("RECURSIVE ") }, "\(tla)")
+        let recursive = try #require(tla.split(separator: "\n").first { $0.hasPrefix("RECURSIVE ") && $0.contains("insert") },
+            "\(tla)")
         for signature in ["insert(_, _)", "size(_)", "contains(_, _)"] {
             #expect(recursive.contains(signature), "\(signature) is missing from \(recursive)")
         }
