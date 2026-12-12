@@ -69,11 +69,14 @@ that the compiler already constructs every node.
 | S4 | `SpecCompilation`, `TypeOKRendering`, `InitialIntFailureObservation`, `RenderedTemporalObligation`, `DerivedKeySymmetry` | Construct predicates, Init, primed writes, unchanged fields, enabledness, Next, Spec, VIEW, symmetry, refinement, fairness and temporal checks structurally. |
 | S5 | `ConfiguredInt64CheckingView`, `PlusCalTranslationSection`, refinement linking | Use resolved identities for dependencies. Use typed visitors and rewriters for source inspection, helper removal and operand edits. Preserve unrelated bytes and reject malformed helpers. |
 | S6 | `AlgorithmPlusCalRenderer` and authored algorithm mapping | Construct definitions, variables, macros, statements, labels, processes, procedures and fairness with PlusCalSyntax. Validate through the official translator. |
-| S7 | `TLCConfiguration` | Move directive syntax and printing to prospective TLCSyntax and TLCParser products when available. SwiftTLA still selects the directives. |
+| S7 | `TLCConfiguration` | SwiftTLA selects checks and promotes composite constants to operators. Use TLCSyntax for the resulting bindings and directives. Preserve independently supplied reference files through selection. |
 | S8 | Remaining production syntax spellings | Retire replaced writers, scanners, formatting helpers and transition paths. Keep intentional source fixtures and independent checks. |
 
-The first construction slice handles named instances with supported scalar and model-value
-set substitutions. Other operands still go through the existing expression renderer.
+For example, the compiler promotes a composite configuration value to a named operator.
+The CFG writer receives the resulting replacement directly. It should never need to split
+a printed equality to discover the constant name, or decide again which values to promote.
+When a model value has the spelling NEXT, its position in that binding distinguishes it
+from the directive that selects the transition relation.
 For each family, compare the whole bundle from the same input, including ordered imports
 and configuration. Require equal bytes where formatting is unchanged and explain every
 difference. Check SANY and TLC independently, compare the complete configured labeled
