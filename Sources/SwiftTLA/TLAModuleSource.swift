@@ -1,3 +1,5 @@
+import TLAPlusSyntax
+
 /// The one writer of a module's frame: the `MODULE` line, header comments, `EXTENDS`, the body and the terminator.
 ///
 /// Definitions known only after rendering (configured constant values, linked generated refinements and
@@ -35,9 +37,9 @@ package struct TLAModuleSource: Sendable, Hashable {
 
     package var text: String {
         let header = [moduleLine] + headerComments
-        let declarations = imports.isEmpty ? content : ["EXTENDS \(imports.joined(separator: ", "))"] + content
+        let declarations = imports.isEmpty ? content : [extendsLine] + content
         let encodesStrings = (header + declarations).contains { $0.contains(FormalStringEncoding.prefix) }
-        return (header + (encodesStrings ? [FormalStringEncoding.declaration] : []) + declarations + ["===="])
+        return (header + (encodesStrings ? [FormalStringEncoding.declaration] : []) + declarations + [Self.terminator])
             .joined(separator: "\n") + "\n"
     }
 
@@ -47,13 +49,34 @@ package struct TLAModuleSource: Sendable, Hashable {
     package func checkingView() throws -> Self {
         guard declaresConfiguredInt64 else { return self }
         guard headerComments == [ConfiguredInt64.declaration] else { throw ConfiguredInt64.invalidCheckingView() }
-        let view = try ConfiguredInt64.checkingModuleView(([moduleLine] + headerComments + content).joined(separator: "\n"))
-        guard view.hasPrefix(moduleLine + "\n") else { throw ConfiguredInt64.invalidCheckingView() }
+        let header = moduleLine
+        let view = try ConfiguredInt64.checkingModuleView(([header] + headerComments + content).joined(separator: "\n"))
+        guard view.hasPrefix(header + "\n") else { throw ConfiguredInt64.invalidCheckingView() }
         var result = self
         result.headerComments = []
-        result.content = [String(view.dropFirst(moduleLine.count + 1))]
+        result.content = [String(view.dropFirst(header.count + 1))]
         return result
     }
 
-    private var moduleLine: String { "---- MODULE \(name) ----" }
+    private static let space = [UInt8(ascii: " ")]
+    private static let terminator = TokenSyntax(.delimiter, text: "====").description
+
+    // ModuleSyntax takes typed declarations. The body still contains rendered declarations and PlusCal comments.
+    private var moduleLine: String {
+        [
+            TokenSyntax(.delimiter, text: "----"),
+            TokenSyntax(.keyword, text: "MODULE", leadingTrivia: Self.space),
+            TokenSyntax(.identifier, text: name, leadingTrivia: Self.space),
+            TokenSyntax(.delimiter, text: "----", leadingTrivia: Self.space)
+        ].map(\.description).joined()
+    }
+
+    private var extendsLine: String {
+        var tokens = [TokenSyntax(.keyword, text: "EXTENDS")]
+        for (index, name) in imports.enumerated() {
+            if index > 0 { tokens.append(TokenSyntax(.punctuation, text: ",")) }
+            tokens.append(TokenSyntax(.identifier, text: name, leadingTrivia: Self.space))
+        }
+        return tokens.map(\.description).joined()
+    }
 }

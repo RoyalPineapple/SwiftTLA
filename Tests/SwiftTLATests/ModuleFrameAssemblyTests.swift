@@ -9,11 +9,12 @@ struct ModuleFrameAssemblyTests {
     @Test("the frame writes the header, both declarations, EXTENDS, the body and appended definitions before one terminator")
     func frameWritesEveryPiece() {
         let encoded = "\"\(FormalStringEncoding.prefix)41\""
-        let source = TLAModuleSource(name: "Framed", headerComments: [ConfiguredInt64.declaration],
+        let source = TLAModuleSource(name: "Framed", headerComments: [ConfiguredInt64.declaration, "\\* model header"],
             extends: ["Integers", "TLC"], body: ["", "X == \(encoded)"]).appending(["Y == X", ""])
         #expect(source.text == """
             ---- MODULE Framed ----
             \(ConfiguredInt64.declaration)
+            \\* model header
             \(FormalStringEncoding.declaration)
             EXTENDS Integers, TLC
 
@@ -24,6 +25,8 @@ struct ModuleFrameAssemblyTests {
 
             """)
         #expect(TLAModuleSource(name: "Empty", extends: [], body: []).text == "---- MODULE Empty ----\n====\n")
+        #expect(TLAModuleSource(name: "Empty", extends: ["TLC"], body: [""]).text
+            == "---- MODULE Empty ----\nEXTENDS TLC\n\n====\n")
     }
 
     @Test("checking views retain ordered imports when the helper block is removed")
