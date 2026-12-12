@@ -2361,7 +2361,10 @@ struct NativeSwiftEmitter {
         }
         var arguments: [String] = []
         for (index, operand) in operands.enumerated() {
-            let value = try expression(operand, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            var value = try expression(operand, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            if declared.payload[index] == .string {
+                value = "try SwiftTLA._NativeMachineOperations.authoredString(\(value))"
+            }
             arguments.append(declared.labels.map { "\($0[index]): \(value)" } ?? value)
         }
         return "\(typeName).`\(caseName)`(\(arguments.joined(separator: ", ")))"
@@ -2581,7 +2584,9 @@ struct NativeSwiftEmitter {
                 var patterns: [String] = []
                 for (binder, type) in zip(arm.binders, declared.payload) {
                     guard let binder else { patterns.append("_"); continue }
-                    nested[binder] = self.binder(binder)
+                    // The authored payload holds a Swift String; generated code computes with formal strings.
+                    nested[binder] = type == .string
+                        ? "SwiftTLA._NativeString(sourceString: \(self.binder(binder)))" : self.binder(binder)
                     nativeBinderTypes[binder] = type
                     patterns.append("let \(self.binder(binder))")
                 }

@@ -142,3 +142,54 @@ enum SearchTreeGrowth {
         }
     }
 }
+
+/// An enum with a labelled `String` payload in state: the authored payload is a Swift `String`, which the generated
+/// machine converts to and from its formal strings at the case and at the `switch`.
+@TLAModel
+enum NamedEventProbe {
+    enum Event: Hashable, Sendable {
+        case none
+        case named(label: String, count: Int)
+    }
+
+    struct State {
+        var event: Event = .none
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case start
+        case repeatLast
+    }
+
+    static func label(_ event: Event) -> String {
+        switch event {
+        case .none: ""
+        case .named(let text, _): text
+        }
+    }
+
+    static func count(_ event: Event) -> Int {
+        switch event {
+        case .none: 0
+        case .named(_, let times): times
+        }
+    }
+
+    static func repeated(_ event: Event) -> Event {
+        .named(label: label(event), count: count(event) + 1)
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "NamedEventProbe") { state in
+            Do(Action.start) {
+                Guard(count(state.event) == 0)
+                state.event.set(.named(label: "go", count: 1))
+            }
+            Do(Action.repeatLast) {
+                Guard(count(state.event) > 0 && count(state.event) < 3)
+                state.event.set(repeated(state.event))
+            }
+            Invariant("LabelIsGo") { label(state.event) == "" || label(state.event) == "go" }
+        }
+    }
+}

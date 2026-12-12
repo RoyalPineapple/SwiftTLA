@@ -1937,8 +1937,11 @@ every case. TLC does the search. `SearchTreeProbe` in
   rejects it and asks for an explicit finite domain (a literal set or array of
   values). There is no size or depth bound feature.
 - **No recursion through closures (decision 6),** as for helpers.
+- **`String` payloads** are the author's Swift `String`; the machine converts
+  at the case and at the `switch`, as it does for a record's `String` field.
 - **Not yet supported:** a `switch` as a step's statement (write it in a
-  helper), a struct that contains itself through a collection
+  helper), a case built from state values in a step (`.named(label:
+  label(state.event))`: build it in a helper; a literal case is fine), a struct that contains itself through a collection
   (`struct Node { var children: [Node] }`), sets and dictionary keys of an
   enum with payloads, and a model parameter of such a type.
 

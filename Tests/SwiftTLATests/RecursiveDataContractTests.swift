@@ -89,6 +89,22 @@ struct RecursiveDataContractTests {
         #expect(graph.transitions.count == 15)
     }
 
+    /// Fails without the String conversions at the case and at the `switch` (the fixture does not build: the case
+    /// takes a Swift `String`, the machine computes with formal strings).
+    @Test("a labelled String payload is the author's String in the machine and a labelled field in the export")
+    func stringPayload() throws {
+        var machine = try NamedEventProbe.Machine.makeMachine()
+        try machine.send(.start)
+        try machine.send(.repeatLast)
+        #expect(machine.state.event == .named(label: "go", count: 2))
+        #expect(NamedEventProbe.Event.named(label: "go", count: 2).tlaValue == .record(TLARecord([
+            .init("tag", .string("named")), .init("label", "go".tlaValue), .init("count", .int(2)),
+        ])))
+        let tla = try compiledFixture(NamedEventProbe.self, in: Self.fixture).render().tlaBundle.root.tla
+        #expect(tla.contains("[tag |-> \"named\", label |-> \"go\", count |-> 1]"), "\(tla)")
+        #expect(tla.contains("(LET text == (event).label IN text)"), "\(tla)")
+    }
+
     @Test("a tree's formal value is the tagged record, and it reads back")
     func formalValueRoundTrip() throws {
         let tree = Tree.node(.leaf, 7, .leaf)
