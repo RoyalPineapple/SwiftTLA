@@ -154,8 +154,7 @@ package struct NativeModelRun: Sendable {
       }
       return trace
     }
-    var properties = Dictionary(uniqueKeysWithValues:
-      (invariantNames.union(refinementNames)).map { ($0, PropertyResult.satisfied) })
+    var properties = Dictionary(uniqueKeysWithValues: invariantNames.map { ($0, PropertyResult.satisfied) })
     var deadlock: PropertyResult? = native.checking.checkDeadlock || checkingDeadlock ? .satisfied : nil
     var paths: [Machine.Snapshot: GraphTrace] = [:]
     func trace(to snapshot: Machine.Snapshot) throws -> GraphTrace {
@@ -197,16 +196,22 @@ package struct NativeModelRun: Sendable {
         deadlock = .violated(try trace(to: first))
       }
     }
-    for (property, failure) in native.refinementFailures {
+    for property in native.checking.properties {
       let name = try propertyName(property)
-      let witness: GraphTrace
-      switch failure {
-      case .initialState(let snapshot): witness = try trace(to: snapshot)
-      case .transition(let source, let action, let target):
-        witness = try path(native.trace(to: source) + [(action, target)])
-      case .fairness(_, let cycle): witness = try lasso(cycle)
+      guard refinementNames.contains(name) else { continue }
+      switch native.refinementVerdict(for: property) {
+      case .satisfied: properties[name] = .satisfied
+      case .unavailable: properties[name] = .unavailable
+      case .violated(let failure):
+        let witness: GraphTrace
+        switch failure {
+        case .initialState(let snapshot): witness = try trace(to: snapshot)
+        case .transition(let source, let action, let target):
+          witness = try path(native.trace(to: source) + [(action, target)])
+        case .fairness(_, let cycle): witness = try lasso(cycle)
+        }
+        properties[name] = .violated(witness)
       }
-      properties[name] = .violated(witness)
     }
     for (property, analysis) in native.temporalResults {
       let name = try propertyName(property)

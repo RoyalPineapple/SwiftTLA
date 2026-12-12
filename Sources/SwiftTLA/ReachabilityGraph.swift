@@ -516,6 +516,19 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     public let behavior: ModelBehavior
     /// State identity used by the search that produced this graph.
     public let searchIdentity: NativeSearchIdentity
+    private let viewOmittedSnapshots: Bool
+
+    package enum RefinementVerdict: Sendable {
+        case satisfied
+        case violated(RefinementFailure<Machine.Snapshot, Machine.Action>)
+        case unavailable
+    }
+
+    /// The verdict for a selected refinement. A concrete failure is decisive even if VIEW omitted other behavior.
+    package func refinementVerdict(for property: Machine.Property) -> RefinementVerdict {
+        if let failure = refinementFailures[property] { return .violated(failure) }
+        return viewOmittedSnapshots ? .unavailable : .satisfied
+    }
 
     public var initialStates: Set<Machine.Snapshot> { Set(initialIDs.map { snapshots[$0] }) }
 
@@ -736,6 +749,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         actions = capture.actions
         witnessEdges = capture.witnessTopology(excluding: viewEvidence?.redirectedEdges ?? [])
         searchIdentity = viewEvidence == nil ? .fullSnapshot : .view
+        viewOmittedSnapshots = viewEvidence?.omittedSnapshots == true
         arrivals = capture.arrivals
         var violations = capture.violations
         if checking.checkDeadlock {
@@ -766,7 +780,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                     renderScope: { fairness[$0].name }).map(state: { snapshots[$0] }, action: { $0 })
                 // A retained concrete lasso can establish a violation. Proving satisfaction needs
                 // the behaviors of the discarded snapshots as well.
-                if result.status == .satisfied, viewEvidence?.omittedSnapshots == true {
+                if result.status == .satisfied, viewOmittedSnapshots {
                     return .init(status: .unavailable, reason: .viewOmittedSnapshots,
                         enabledActions: result.enabledActions, fairComponents: result.fairComponents,
                         rejectedComponents: result.rejectedComponents)

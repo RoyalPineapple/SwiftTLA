@@ -154,8 +154,7 @@ package enum NativeValidationRunner {
         if decisive, batch.violatedInvariants.isEmpty && batch.reachedProperties.isEmpty {
             throw NativeValidationRunnerError.unavailable("selected decisive safety witness")
         }
-        var temporalResults: [Scenario.Property: TemporalAnalysis<Scenario.Machine.Snapshot, Scenario.Machine.Action?>] = [:]
-        var refinementFailures: [Scenario.Property: RefinementFailure<Scenario.Machine.Snapshot, Scenario.Machine.Action>] = [:]
+        let graph: ReachabilityGraph<Scenario.Machine>?
         if preparation.needsGraph {
             if let fairnessFailure = preparation.fairnessFailure { throw fairnessFailure }
             guard let enabledness = batch.fairnessEnabledness else {
@@ -165,13 +164,13 @@ package enum NativeValidationRunner {
                 throw NativeValidationRunnerError.unavailable("concrete VIEW edges")
             }
             // The properties that need the whole graph: the selected ones that are neither invariants nor goals.
-            let complete = try ReachabilityGraph(machine: preparation.first, capture: capture,
+            graph = try ReachabilityGraph(machine: preparation.first, capture: capture,
                 checking: .init(properties: scenario.checking.properties.subtracting(preparation.safety),
                     checkDeadlock: false),
                 behavior: scenario.behavior, fairness: preparation.fairness, enabledness: enabledness,
                 viewEvidence: batch.viewEvidence)
-            temporalResults = complete.temporalResults
-            refinementFailures = complete.refinementFailures
+        } else {
+            graph = nil
         }
         var properties: [String: ValidationVerdict] = [:]
         for property in scenario.checking.properties.sorted(by: { names[$0]! < names[$1]! }) {
@@ -181,14 +180,18 @@ package enum NativeValidationRunner {
                 verdict = batch.violatedInvariants.contains(property) ? .violated : .satisfied
             } else if preparation.reachability.contains(property) {
                 verdict = batch.reachedProperties.contains(property) ? .reached : .unreachable
-            } else if let analysis = temporalResults[property] {
+            } else if let analysis = graph?.temporalResults[property] {
                 switch analysis.status {
                 case .satisfied: verdict = .satisfied
                 case .violated: verdict = .violated
                 case .unavailable: throw NativeValidationRunnerError.unavailable(name)
                 }
-            } else if preparation.refinement.contains(property) {
-                verdict = refinementFailures[property] == nil ? .satisfied : .violated
+            } else if preparation.refinement.contains(property), let graph {
+                switch graph.refinementVerdict(for: property) {
+                case .satisfied: verdict = .satisfied
+                case .violated: verdict = .violated
+                case .unavailable: throw NativeValidationRunnerError.unavailable(name)
+                }
             } else {
                 throw ExplorationError.unsupportedValidationProperty(name)
             }
