@@ -537,7 +537,8 @@ package enum UpstreamTLCParity {
                 caseID: id,
                 generated: reusedInput ?? generatedGraphOutput.appendingPathComponent("graph-events.bin.gz"),
                 reference: referenceGraphOutput.appendingPathComponent("graph-events.bin.gz"),
-                actions: rendered.actions, in: directory, spoolExecutable: spoolExecutable, prepared: prepared)
+                actions: rendered.actions, in: directory, maximumGeneratedStates: maximumStates,
+                spoolExecutable: spoolExecutable, prepared: prepared)
         }
         let report = UpstreamTLCParityReport(
             schema: "swifttla.upstream-tlc-parity", caseID: id,
@@ -555,8 +556,8 @@ package enum UpstreamTLCParity {
 
     /// A cache hit retains TLC's output, not the comparator's previous verdict.
     package static func recompareCached(
-        id: String, decisive: Bool, actions: [RenderedAction], in directory: URL,
-        spoolExecutable: URL? = nil
+        id: String, decisive: Bool, actions: [RenderedAction], maximumStates: Int,
+        in directory: URL, spoolExecutable: URL? = nil
     ) throws -> UpstreamTLCParityReport {
         let previous = try JSONDecoder().decode(UpstreamTLCParityReport.self,
             from: Data(contentsOf: directory.appendingPathComponent("comparison.json")))
@@ -603,7 +604,7 @@ package enum UpstreamTLCParity {
         }
         let difference = try ValidationEvidenceComparison.compareTLCGraphs(
             caseID: id, generated: graph("generated"), reference: graph("reference"),
-            actions: actions, in: directory, spoolExecutable: spoolExecutable)
+            actions: actions, in: directory, maximumGeneratedStates: maximumStates, spoolExecutable: spoolExecutable)
         let refreshed = report(difference)
         try write(refreshed, to: directory)
         return refreshed
@@ -611,14 +612,14 @@ package enum UpstreamTLCParity {
 
     /// Diagnostic replay of two completed TLC graphs; selected verdicts remain separate.
     package static func compareRetainedGraphs(
-        id: String, actions: [RenderedAction], in directory: URL, to output: URL,
-        spoolExecutable: URL? = nil
+        id: String, actions: [RenderedAction], maximumStates: Int, in directory: URL,
+        to output: URL, spoolExecutable: URL? = nil
     ) throws -> String? {
         try ValidationEvidenceComparison.compareTLCGraphs(
             caseID: id,
             generated: try completedRetainedGraph("generated", id: id, in: directory),
             reference: try completedRetainedGraph("reference", id: id, in: directory),
-            actions: actions, in: output, spoolExecutable: spoolExecutable)
+            actions: actions, in: output, maximumGeneratedStates: maximumStates, spoolExecutable: spoolExecutable)
     }
 
     private static func completedRetainedGraph(_ side: String, id: String, in directory: URL) throws -> URL {

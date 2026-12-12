@@ -77,6 +77,23 @@ struct ValidationEvidenceComparisonTests {
         #expect(!coverage.coversCompleteScenario)
     }
 
+    @Test("matching complete graphs must fit the generated TLC state budget", arguments: [1, 2])
+    func completeGeneratedGraphHonorsStateBudget(maximumStates: Int) throws {
+        let root = try fixture(maximumStates: maximumStates)
+        defer { try? FileManager.default.removeItem(at: root) }
+        if maximumStates == 2 {
+            let comparison = try compare(root)
+            #expect(comparison.result == "exact")
+            #expect(comparison.graphCompared)
+        } else {
+            #expect(throws: ValidationEvidenceComparisonError.generatedTLCStateLimitExceeded(
+                maximumStates: 1, observedStates: 2)) {
+                _ = try compare(root)
+            }
+            #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("comparison/comparison.json").path))
+        }
+    }
+
     @Test("procedure source names map to emitted native and TLC action names")
     func procedureActionAliasMatches() throws {
         let root = try fixture(nativeAction: "enter", tlcAction: "enter")
@@ -594,14 +611,14 @@ struct ValidationEvidenceComparisonTests {
         let output = root.appendingPathComponent("replay")
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
         #expect(try UpstreamTLCParity.compareRetainedGraphs(
-            id: "fixture", actions: actions, in: root, to: output) == nil)
+            id: "fixture", actions: actions, maximumStates: 2, in: root, to: output) == nil)
 
         let referenceProcess = root.appendingPathComponent("reference-graph/tlc-process.json")
         let incomplete: [String: Any] = ["caseID": "fixture", "invocation": ["exitStatus": 12]]
         try JSONSerialization.data(withJSONObject: incomplete).write(to: referenceProcess)
         #expect(throws: UpstreamTLCParityError.invalidOutcome("retained TLC graph: reference-graph")) {
             try UpstreamTLCParity.compareRetainedGraphs(
-                id: "fixture", actions: actions, in: root, to: root.appendingPathComponent("rejected"))
+                id: "fixture", actions: actions, maximumStates: 2, in: root, to: root.appendingPathComponent("rejected"))
         }
     }
 
@@ -626,11 +643,20 @@ struct ValidationEvidenceComparisonTests {
         let report = root.appendingPathComponent("comparison.json")
         try JSONEncoder().encode(prior).write(to: report)
         #expect(try UpstreamTLCParity.recompareCached(
-            id: "fixture", decisive: false, actions: actions, in: root).result == "exact")
+            id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root).result == "exact")
 
+        #expect(throws: ValidationEvidenceComparisonError.generatedTLCStateLimitExceeded(
+            maximumStates: 1, observedStates: 2)) {
+            _ = try UpstreamTLCParity.recompareCached(
+                id: "fixture", decisive: false, actions: actions, maximumStates: 1, in: root)
+        }
+        let overBudget = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
+        #expect(overBudget.result != "exact")
+
+        try JSONEncoder().encode(prior).write(to: report)
         try writeGzip(tlcGraph(edgeCount: 1, source: 303, target: 404, actionName: "Other"), to: reference)
         #expect(try UpstreamTLCParity.recompareCached(
-            id: "fixture", decisive: false, actions: actions, in: root).difference
+            id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root).difference
             == "complete labeled edge set")
         let retained = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
         #expect(retained.result == "different")
@@ -664,7 +690,7 @@ struct ValidationEvidenceComparisonTests {
     private func fixture(nativeTarget: Int = 1, nativeEdgeTarget: UInt64 = 1,
         nativeAction: String = "advance", tlcAction: String = "advance",
         nativeInitial: UInt64 = 0,
-        edgeCount: Int = 1, reverseEdge: Bool = false, stateCount: Int = 2,
+        edgeCount: Int = 1, reverseEdge: Bool = false, stateCount: Int = 2, maximumStates: Int = 100,
         graphComplete: Bool = true, tlcExitStatus: Int = 0,
         scenarioName: String? = nil, omitSelectedVerdicts: Bool = false,
         skipCheckedPass: Bool = false, nativeFailureProperty: String = "InitiallyZero",
@@ -690,14 +716,14 @@ struct ValidationEvidenceComparisonTests {
             "Safe": "satisfied", "StaysZero": "violated"]
         let verdicts = omitSelectedVerdicts ? [:] : allVerdicts.filter { selected.contains($0.key) }
         var nativeReport: [String: Any] = [
-            "schema": "swifttla.native-validation-report", "scenario": name, "maximumStates": 100,
+            "schema": "swifttla.native-validation-report", "scenario": name, "maximumStates": maximumStates,
             "graphComplete": graphComplete, "initialStates": 1, "states": stateCount,
             "edges": edgeCount + (reverseEdge ? 1 : 0) + (stateCount > 2 ? 1 : 0), "properties": verdicts,
             "deadlockSelected": scenario.checking.checkDeadlock
         ]
         var oracleReport: [String: Any] = [
             "schema": "swifttla.generated-tlc-oracle", "caseID": "fixture",
-            "scenario": name, "maximumStates": 100, "graphComplete": graphComplete,
+            "scenario": name, "maximumStates": maximumStates, "graphComplete": graphComplete,
             "graphInputSHA256": String(repeating: "0", count: 64),
             "properties": verdicts, "deadlockSelected": scenario.checking.checkDeadlock
         ]

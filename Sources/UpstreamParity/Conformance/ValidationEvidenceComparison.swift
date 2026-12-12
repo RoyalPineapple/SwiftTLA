@@ -19,6 +19,7 @@ package struct ValidationEvidenceComparisonReport: Codable, Sendable {
 
 package enum ValidationEvidenceComparisonError: Error, Equatable {
     case invalidEvidence(String)
+    case generatedTLCStateLimitExceeded(maximumStates: Int, observedStates: Int)
     case sortingFailed(Int32)
     case spoolingFailed(Int32)
 }
@@ -89,8 +90,8 @@ package enum ValidationEvidenceComparison {
 
     package static func compareTLCGraphs(
         caseID: String, generated: URL, reference: URL,
-        actions: [RenderedAction], in directory: URL, spoolExecutable: URL? = nil,
-        prepared: GeneratedSpool? = nil, referenceKind: String = "reference"
+        actions: [RenderedAction], in directory: URL, maximumGeneratedStates: Int? = nil,
+        spoolExecutable: URL? = nil, prepared: GeneratedSpool? = nil, referenceKind: String = "reference"
     ) throws -> String? {
         let generatedRoot = directory.appendingPathComponent("generated-graph-spool")
         let referenceRoot = directory.appendingPathComponent("reference-graph-spool")
@@ -103,6 +104,9 @@ package enum ValidationEvidenceComparison {
         let generatedGraph = try measured("generated TLC spool") {
             try spoolTLC(generated, caseID: caseID, actions: actions,
                 in: generatedRoot, executable: spoolExecutable, kind: "upstream", prepared: prepared)
+        }
+        if let maximumGeneratedStates {
+            try requireGeneratedStateBudget(generatedGraph, maximumStates: maximumGeneratedStates)
         }
         let referenceGraph = try measured("reference TLC spool") {
             try spoolTLC(reference, caseID: caseID, actions: actions,
@@ -208,6 +212,7 @@ package enum ValidationEvidenceComparison {
                         caseID: caseID, actions: actions, in: tlcRoot,
                         executable: spoolExecutable, kind: "native", prepared: prepared)
                 }
+                try requireGeneratedStateBudget(tlcGraph, maximumStates: tlc.maximumStates)
                 difference = try measured("complete graph") {
                     try Self.compareGraph(swiftGraph: swiftGraph, tlcGraph: tlcGraph,
                         swiftRoot: swiftRoot, tlcRoot: tlcRoot)
@@ -365,6 +370,13 @@ package enum ValidationEvidenceComparison {
             self.edgeCount = edgeCount
             self.binaryEdges = binaryEdges
             self.witness = witness
+        }
+    }
+
+    private static func requireGeneratedStateBudget(_ graph: Spool, maximumStates: Int) throws {
+        guard graph.stateCount <= maximumStates else {
+            throw ValidationEvidenceComparisonError.generatedTLCStateLimitExceeded(
+                maximumStates: maximumStates, observedStates: graph.stateCount)
         }
     }
 

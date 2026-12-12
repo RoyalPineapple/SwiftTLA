@@ -44,7 +44,7 @@ func runUpstream(arguments: [String]) -> Never {
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
             let difference = try UpstreamTLCParity.compareRetainedGraphs(
                 id: declaration.id, actions: try declaration.renderModel().actions,
-                in: evidence, to: output,
+                maximumStates: declaration.exploration.maximumStateLimit, in: evidence, to: output,
                 spoolExecutable: validationExecutableURL())
             let result = difference == nil ? "exact" : "different"
             let report: [String: Any] = [
@@ -114,8 +114,8 @@ func runUpstream(arguments: [String]) -> Never {
                 }
                 let report = try UpstreamTLCParity.recompareCached(
                     id: declaration.id, decisive: declaration.comparisonMode == .decisiveCounterexample,
-                    actions: declaration.renderModel().actions, in: directory,
-                    spoolExecutable: validationExecutableURL())
+                    actions: declaration.renderModel().actions, maximumStates: declaration.exploration.maximumStateLimit,
+                    in: directory, spoolExecutable: validationExecutableURL())
                 print("upstream \(declaration.id): \(report.result)")
                 exit(report.result == "exact" ? 0 : 2)
             }
