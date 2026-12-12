@@ -460,12 +460,32 @@ struct CompiledModuleImports: Sendable {
 
     /// The imported module whose own text declares the operator with this exported name.
     func module(declaring name: String) -> String? {
-        modules.first { module in
-            let operators = module.semantics.operators
-            return (Array(operators.formalDefinitionIDs.prefix(module.metadata.formalDefinitionCount))
-                + Array(operators.recursiveFunctionIDs.prefix(module.metadata.recursiveFunctionCount)))
-                .contains { module.bindings.operatorName($0) == name }
-        }?.metadata.name
+        modules.first { declares(name, in: $0) }?.metadata.name
+    }
+
+    /// Resolve a linked operator's nested qualifiers against the INSTANCE declarations of its imported modules.
+    func nestedOperatorModules(declaring name: String, through qualifiers: ArraySlice<String>,
+                               startingAt importName: String) -> [String]? {
+        var path = [importName]
+        var owner = importName
+        for qualifier in qualifiers {
+            guard let module = modules.first(where: { $0.metadata.name == owner }),
+                  let instance = module.layout.moduleInstances.first(where: { $0.formalName == qualifier })
+            else { return nil }
+            owner = instance.moduleName
+            path.append(owner)
+        }
+        guard let module = modules.first(where: { $0.metadata.name == owner }), declares(name, in: module)
+        else { return nil }
+        return path
+    }
+
+    private func declares(_ name: String, in module: CompiledModule) -> Bool {
+        let operators = module.semantics.operators
+        return operators.formalDefinitionIDs.prefix(module.metadata.formalDefinitionCount)
+            .contains { module.bindings.operatorName($0) == name }
+            || operators.recursiveFunctionIDs.prefix(module.metadata.recursiveFunctionCount)
+            .contains { module.bindings.operatorName($0) == name }
     }
 
     fileprivate func names(for directImports: [String], rootName: String,
