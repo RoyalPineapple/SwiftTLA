@@ -900,5 +900,15 @@
     "expect_layer": "tests",
     "expect_test": "StandardFunctionLibraryTests/restrictAndRange",
     "why": "Returning every original key loses the requested restriction."
+  },
+  {
+    "id": "standard-zero-based-length-always-empty",
+    "construct": "Typed zero-based sequence length",
+    "file": "Sources/SwiftTLAStandardLibraries/ZeroBasedSequenceOperators.swift",
+    "find": "        sequence.count",
+    "replace": "        0",
+    "expect_layer": "tests",
+    "expect_test": "ImportedModuleConfigurationTests/executesConfiguredSequenceDomains",
+    "why": "A configured start containing a nonempty sequence must store the actual sequence length."
   }
 ]

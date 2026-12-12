@@ -110,9 +110,10 @@ extension ParserSession {
         }
         guard let identifier = type.as(IdentifierTypeSyntax.self) else { return nil }
         switch identifier.name.text {
-        case "Set":
-            let element = identifier.genericArgumentClause?.arguments.first?.argument.as(TypeSyntax.self)
-            return .set(element.flatMap { helperShape($0, generics: generics, bindings: bindings) } ?? .unknown)
+        case "Set", "ZeroBasedSequence":
+            let syntax = identifier.genericArgumentClause?.arguments.first?.argument.as(TypeSyntax.self)
+            let element = syntax.flatMap { helperShape($0, generics: generics, bindings: bindings) } ?? .unknown
+            return identifier.name.text == "Set" ? .set(element) : .dictionary(.int, element)
         case "Dictionary": return .dictionary(.unknown, .unknown)
         default: return nil
         }
