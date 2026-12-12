@@ -755,7 +755,7 @@
     "id": "state-reading-closure-ignores-initializer-calls",
     "construct": "compile-time algorithm run by the export: functions called against substituted initial state (ShortestTraceSearch)",
     "file": "Sources/SwiftTLA/SpecCompilation.swift",
-    "find": "from: Self.calledFunctions(in: roots).map { $0.ordinal + 1 })",
+    "find": "from: ResolvedFunction.calledFunctions(in: roots).map { $0.ordinal + 1 })",
     "replace": "from: [])",
     "expect_layer": "tests",
     "expect_test": "StateReadingDefinitionExportTests",
@@ -1070,5 +1070,25 @@
     "expect_layer": "tests",
     "expect_test": "StandardFoldLibraryTests/checkedFoldOrder",
     "why": "Evaluating recursion before mapping changes the first overflow operand from the first chosen member to the last."
+  },
+  {
+    "id": "pluscal-define-omits-transitive-outside-reachability",
+    "construct": "PlusCal definition placement around a mutually recursive call graph",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "        let section = candidates.filter { !calledFromOutside[$0 - 1] }",
+    "replace": "        _ = calledFromOutside\n        let section = candidates",
+    "expect_layer": "tests",
+    "expect_test": "PlusCalDefineSectionTests/excludesCalleesOfMutualRecursion",
+    "why": "The SCC excludes the recursive pair, but its acyclic callees must also move before the algorithm. The nonrecursive caller of the pair must remain in define, together with the independent definitions in their original order."
+  },
+  {
+    "id": "resolved-call-graph-ignores-domain-guard",
+    "construct": "Resolved function recursion and PlusCal placement through domain guards",
+    "file": "Sources/SwiftTLA/CallCycles.swift",
+    "find": "        Self.calledFunctions(in: [body] + (domainGuard.map { [$0] } ?? []))",
+    "replace": "        Self.calledFunctions(in: [body])",
+    "expect_layer": "tests",
+    "expect_test": "CallCycleTests/includesCallsFromDomainGuards",
+    "why": "A function whose body is constant can call a second function in its domain guard. If the second calls back, both belong to the same recursive component."
   }
 ]
