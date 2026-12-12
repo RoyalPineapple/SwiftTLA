@@ -88,6 +88,49 @@ struct SearchAgreementTests {
 
     // A failing step ends the check with the error the step throws. The streaming search, which
     // does not keep a graph, records it and goes on.
+    @Test("A reached alternative failure survives the state limit on a later successful sibling")
+    func stateLimitPreservesEarlierAlternativeFailure() throws {
+        try expectEarlierFailure(EitherBranchDivisionFailureModel.Machine.makeMachine(), action: .pick)
+        try expectEarlierFailure(MixedCandidateDivisionFailureModel.Machine.makeMachine(), action: .pick)
+    }
+
+    private func expectEarlierFailure<Machine: StateMachine>(_ initial: Machine, action: Machine.Action) throws {
+        let checks = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
+        let failure = MachineActionEvaluationFailure(action: action, reason: .divisionByZero)
+        #expect(throws: failure) {
+            try initial.checkReport(properties: [], checkDeadlock: false, maximumStates: 1)
+        }
+
+        for (limit, expectedEvents) in [(1, ["initial", "failure"]), (2, ["initial", "successor", "edge", "failure"])] {
+            var events: [String] = []
+            let summary = try MachineValidator.run(initialMachines: [initial], maximumStates: limit,
+                checking: checks, stopOnViolation: true) { event in
+                switch event {
+                case .state(_, _, let initial, _, _): events.append(initial ? "initial" : "successor")
+                case .edge: events.append("edge")
+                case .evaluationFailure(let source, let failedAction, let reason):
+                    #expect(source == 0 && failedAction == action && reason == .divisionByZero)
+                    events.append("failure")
+                case .deadlock, .invariantFailure, .reachability:
+                    Issue.record("Unexpected event: \(event)")
+                }
+            }
+            #expect(summary.completion == .evaluationFailure(.divisionByZero))
+            #expect(summary.firstEvaluationFailure == .divisionByZero)
+            #expect(events == expectedEvents)
+        }
+    }
+
+    @Test("A state limit still stops before an unevaluated failing alternative")
+    func stateLimitDoesNotReachLaterFailure() throws {
+        let initial = try SendCandidateOrderModel.Machine.makeMachine()
+        let report = try initial.checkReport(properties: [], checkDeadlock: false, maximumStates: 1)
+        guard case .incomplete = report.outcome else {
+            Issue.record("Expected the state limit before the later division by zero")
+            return
+        }
+    }
+
     @Test("A failing step ends the check with the step's error")
     func stepEvaluationFailure() throws {
         typealias Machine = SearchAgreementFailingStep.Machine
