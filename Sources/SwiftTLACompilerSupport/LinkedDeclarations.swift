@@ -11,22 +11,27 @@ package struct LinkedDeclarations: Sendable {
     }
 
     package let modules: [String: TLASpec]
+    package let librarySources: [String: String]
     /// Keep every distinct declaration even when the Swift names or sources coincide.
     private let sharedSources: [String: [ObjectIdentifier: SharedSource]]
 
     package init(_ linked: [any TLALinked.Type]) {
         var modules: [String: TLASpec] = [:]
+        var librarySources: [String: String] = [:]
         var sharedSources: [String: [ObjectIdentifier: SharedSource]] = [:]
         for entry in linked {
             switch entry.tlaLinkage {
             case .formalModule(let module):
                 if modules[entry.tlaSwiftName] == nil { modules[entry.tlaSwiftName] = module }
+            case .librarySource(let source):
+                if librarySources[entry.tlaSwiftName] == nil { librarySources[entry.tlaSwiftName] = source }
             case .source(let source):
                 sharedSources[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] =
                     SharedSource(type: entry, text: source)
             }
         }
         self.modules = modules
+        self.librarySources = librarySources
         self.sharedSources = sharedSources
     }
 

@@ -142,13 +142,18 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
     // Shared declarations in their own module, for the tests of models that name them.
     package.targets.append(.target(name: "SharedTypeFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
         path: "Tests/SharedTypeFixtures", swiftSettings: settings))
+    package.targets.append(.macro(name: "LibraryFixturePlugin", dependencies: [
+        "SharedTypeFixtures", "SwiftTLA", "SwiftTLAModelExpansion",
+        .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+        .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
+    ], path: "Tests/LibraryFixturePlugin", swiftSettings: settings))
     let portTestDependencies: [Target.Dependency] = hasPorts ? ["PortTestScope", "UpstreamPorts", "UpstreamFormalModules"] : []
     package.targets.append(
         .testTarget(name: "SwiftTLATests", dependencies: [
             "SwiftTLA",
             "SwiftTLAMacros",
             "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
-            "SharedTypeFixtures",
+            "SharedTypeFixtures", "LibraryFixturePlugin",
             "SwiftTLANativeCompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity",

@@ -39,6 +39,11 @@ public macro _TLAVariantValue() = #externalMacro(module: "SwiftTLAPlugin", type:
           named(_formalKind))
 public macro TLAShared() = #externalMacro(module: "SwiftTLAPlugin", type: "SharedTypeMacro")
 
+/// Links an authored namespace of Swift helper functions into a model plugin.
+@attached(member, names: arbitrary)
+@attached(extension, conformances: TLALinked, names: named(tlaSwiftName), named(tlaLinkage))
+public macro TLALibrary() = #externalMacro(module: "SwiftTLAPlugin", type: "LibraryMacro")
+
 /// Declares a source model for `@TLAModel`.
 ///
 /// `#spec` is the compile-time boundary for the PlusCal-shaped authoring DSL.

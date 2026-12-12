@@ -433,6 +433,8 @@ package final class ParserSession {
         var modules: [String: TLASpec] = [:]
     }
     let importedModules: [String: TLASpec]
+    let linkedLibraries: [String: EnumDeclSyntax]
+    var reachedLibraryFunctions: [String: [String: FunctionCallExprSyntax]] = [:]
     var specBindings = SpecBindings()
     var algorithmParseFailure: String?
     var algorithmSourceDiagnostic: SourceParseDiagnostic?
@@ -446,6 +448,7 @@ package final class ParserSession {
     /// expression in a session with a constant environment, unbound-name rule and outer scope of their choosing.
     package init(
         sourceTypes: SourceTypeMetadata = .init(), importedModules: [String: TLASpec] = [:],
+        linkedLibraries: [String: EnumDeclSyntax] = [:],
         modelTypeName: String? = nil, effectBinding: String? = nil,
         configurationReceiver: String? = nil, configurationFields: [AuthoredStateField] = [],
         authoredState: AuthoredStateBinding = .init(),
@@ -453,6 +456,7 @@ package final class ParserSession {
         constants: [ConstantDecl] = [], allowsUnboundValueNames: Bool = true, scope: TypedFacadeScope = .empty
     ) {
         self.importedModules = importedModules
+        self.linkedLibraries = linkedLibraries
         self.sourceTypes = sourceTypes
         sourceTypeResolver = SourceTypeResolver(metadata: sourceTypes)
         sourceModelTypeName = modelTypeName
@@ -2458,6 +2462,10 @@ package final class ParserSession {
     }
 
     private func typedCallValueType(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> CompiledValueType? {
+        if let (_, function) = linkedLibraryFunction(call, scope: scope),
+           let result = function.signature.returnClause?.type {
+            return try? sourceTypeResolver.resolve(result)
+        }
         if compilerGrammarName(in: call.calledExpression) == "Expr",
            call.arguments.count == 1, let value = call.arguments.first?.expression {
             if let type = typedFacadeType(call.calledExpression)?.argument(at: 0) {
@@ -3319,6 +3327,7 @@ package enum SpecParser {
         package var modelTypeName: String?
         package var sourceTypes = SourceTypeMetadata()
         package var importedModules: [String: TLASpec] = [:]
+        package var linkedLibrarySources: [String: String] = [:]
         /// The registered State, when the header names one.
         package var authoredState: (header: SpecTypeHeader, state: StructDeclSyntax)?
         package var configurationReceiver: String?
@@ -3354,10 +3363,13 @@ package enum SpecParser {
 
     /// Parses one model's `#spec` closure. Throws the first source diagnostic.
     package static func parse(_ input: ParseInput) throws -> ParsedSource {
+        let libraries = input.linkedLibrarySources.compactMapValues {
+            Parser.parse(source: $0).statements.first?.item.as(EnumDeclSyntax.self)
+        }
         func session(_ authoredState: ParserSession.AuthoredStateBinding = .init(),
                      configurationFields: [AuthoredStateField] = []) -> ParserSession {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
-                modelTypeName: input.modelTypeName, effectBinding: input.effectBinding,
+                linkedLibraries: libraries, modelTypeName: input.modelTypeName, effectBinding: input.effectBinding,
                 configurationReceiver: input.configurationReceiver, configurationFields: configurationFields,
                 authoredState: authoredState, armLocation: input.armLocation)
         }
@@ -3377,6 +3389,7 @@ package enum SpecParser {
         var specification = parser.parseSpecClosure(named: input.name, input.closure)
         if let diagnostic = specification.diagnostics.first { throw diagnostic }
         try specification.addHelperDefinitions(helpers, declarations: input.helperFunctions)
+        specification.moduleInstances += try parser.linkedLibraryInstances()
         specification.observesTransitionEffects = input.observesTransitionEffects
         specification.preferredStart = authoredState.preferredStart?.map { ($0.field, $0.value) }
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,

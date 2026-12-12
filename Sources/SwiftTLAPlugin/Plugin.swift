@@ -19,6 +19,7 @@ public struct RecordValueMacro: RecordValueExpansion {}
 public struct VariantValueMacro: VariantValueExpansion {}
 public struct SpecExpressionMacro: SpecExpressionExpansion {}
 public struct SharedTypeMacro: SharedTypeExpansion {}
+public struct LibraryMacro: LibraryExpansion {}
 
 @main
 struct SwiftTLAPlugin: CompilerPlugin {
@@ -34,6 +35,7 @@ struct SwiftTLAPlugin: CompilerPlugin {
         RecordValueMacro.self,
         VariantValueMacro.self,
         SpecExpressionMacro.self,
-        SharedTypeMacro.self
+        SharedTypeMacro.self,
+        LibraryMacro.self
     ]
 }
