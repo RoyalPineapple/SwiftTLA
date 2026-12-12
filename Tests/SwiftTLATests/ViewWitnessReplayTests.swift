@@ -61,4 +61,32 @@ struct ViewWitnessReplayTests {
         #expect(witness.cycle == [initial, initial])
         #expect(witness.cycleActions == [nil])
     }
+
+    @Test("a VIEW merging two initial snapshots leaves a temporal result undetermined")
+    func initialSnapshotOmissionIsDetectedWithoutAnyRedirectedEdge() throws {
+        typealias Machine = ViewLassoCounter.Machine
+        let run = Run.run("starts", checking: [.reachesEnd], deadlock: nil,
+            behavior: .initialAndNext, view: .phaseOnly)
+        let start = try Machine.makeMachine()
+        var terminal = start
+        try terminal.send(.advance)
+        try terminal.send(.advance)
+        #expect(start.state.phase == terminal.state.phase)
+
+        for (second, status) in [(terminal, TemporalAnalysisStatus.satisfied), (start, .unavailable)] {
+            let initial = [terminal, second]
+            let result = try ReachabilityGraph<Machine>.check(initialMachines: initial, maximumStates: 4,
+                checking: run.checking, behavior: run.behavior, fairness: nil) { checking, stop, goal, fairness, emit in
+                    try run.runValidation(initialMachines: initial, maximumStates: 4, checking: checking,
+                        stopOnViolation: stop, stopOnReachability: goal, fairness: fairness, emit: emit)
+                }
+            guard case .exhausted(let graph) = result else {
+                Issue.record("Expected the retained terminal representative to exhaust")
+                continue
+            }
+            #expect(graph.initialStates == [terminal.snapshot])
+            #expect(graph.transitions[terminal.snapshot]?.isEmpty == true)
+            #expect(graph.temporalResults[.reachesEnd]?.status == status)
+        }
+    }
 }
