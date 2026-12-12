@@ -67,6 +67,8 @@ struct PlusCalPortExportTests {
 
     @Test("PlusCal includes the record predicates used by its validation declarations",
           arguments: ["multipaxos-smr-multipaxos-mc-small", "slush-small", "slush-medium"])
+    // Debug SwiftParser exhausts a macOS test worker's stack on the nested MultiPaxos source.
+    @MainActor
     func checkedRecordsAreInScope(_ id: String) throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../..")
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
