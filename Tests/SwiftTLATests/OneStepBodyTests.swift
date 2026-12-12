@@ -6,6 +6,16 @@ import Testing
 @testable import SwiftTLA
 @testable import SwiftTLANativeCompiler
 
+/// Parse generated declarations with the same stack as the command-line generator. A Swift Testing
+/// worker on macOS has only 512 KB. Keep the assertions on the original test task.
+func onGeneratorStack<Value: Sendable>(_ work: @escaping @Sendable () -> Value) async -> Value {
+    await withCheckedContinuation { continuation in
+        let thread = Thread { continuation.resume(returning: work()) }
+        thread.stackSize = 8 << 20
+        thread.start()
+    }
+}
+
 /// The functions a generated machine declares, read from its syntax.
 private struct MachineFunctions {
     /// Each member function by name.
@@ -25,19 +35,11 @@ private struct MachineFunctions {
     /// thread (512 KB on macOS) on the engine machines' nested expressions. The compiler parses them on its own large
     /// stack, so the file is parsed here on a thread with the 8 MB a main thread has.
     init(file: String) async throws {
-        let source = await Self.parseOnLargeStack(file)
+        let source = await onGeneratorStack { Parser.parse(source: file) }
         let model = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first)
         let machine = try #require(model.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .first { $0.name.text == "Machine" })
         self.init(machine.memberBlock.members.map(\.decl))
-    }
-
-    private static func parseOnLargeStack(_ file: String) async -> SourceFileSyntax {
-        await withCheckedContinuation { continuation in
-            let thread = Thread { continuation.resume(returning: Parser.parse(source: file)) }
-            thread.stackSize = 8 << 20
-            thread.start()
-        }
     }
 
     /// The action ordinals that have a step body.

@@ -15,22 +15,23 @@ struct GeneratorHostNestingLimitTests {
     static let name = "InitializationCertificate"
 
     @Test("a model whose machine nests deeper than 20 levels", .timeLimit(.minutes(1)))
-    func deepMachine() throws {
+    func deepMachine() async throws {
         // The plugin compiled this model into SwiftTLAEngineModels.
         _ = InitializationCertificate.Machine.self
         let fileName = "\(Self.name).swift"
         let source = try String(contentsOf: packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/\(fileName)"),
                                 encoding: .utf8)
         let members = try CompiledModel(source: source, declarationNamed: Self.name, fileName: fileName).nativeMembers()
-        let deeperThanDefault = members.contains { Parser.parse(source: $0.description).hasMaximumNestingLevelOverflow }
-
-        let file = Parser.parse(source: source)
-        let context = BasicMacroExpansionContext(
-            sourceFiles: [file: .init(moduleName: "SwiftTLA", fullFilePath: fileName)])
-        let expanded = file.expand(macroSpecs: MacroExpansionHost.macros, contextGenerator: { node in
-            BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
-        }, indentationWidth: .spaces(4))
-        let messages = context.diagnostics.map(\.message)
+        let (deeperThanDefault, messages, expanded) = await onGeneratorStack {
+            let exceedsLimit = members.contains { Parser.parse(source: $0.description).hasMaximumNestingLevelOverflow }
+            let file = Parser.parse(source: source)
+            let context = BasicMacroExpansionContext(
+                sourceFiles: [file: .init(moduleName: "SwiftTLA", fullFilePath: fileName)])
+            let expanded = file.expand(macroSpecs: MacroExpansionHost.macros, contextGenerator: { node in
+                BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
+            }, indentationWidth: .spaces(4))
+            return (exceedsLimit, context.diagnostics.map(\.message), expanded.description)
+        }
 
         if deeperThanDefault {
             // A debug build of swift-syntax: the host stops before its reparse, and says the model is valid.
@@ -39,7 +40,8 @@ struct GeneratorHostNestingLimitTests {
         } else {
             // A release build: the host writes the members CompiledModel writes.
             #expect(messages.isEmpty, "\(messages)")
-            let model = try #require(Parser.parse(source: expanded.description).statements.lazy
+            let file = await onGeneratorStack { Parser.parse(source: expanded) }
+            let model = try #require(file.statements.lazy
                 .compactMap { $0.item.as(EnumDeclSyntax.self) }.first { $0.name.text == Self.name })
             let inserted = model.memberBlock.members.suffix(members.count).map { GeneratorDriverAgreementTests.tokens($0.decl) }
             let written = members.map { GeneratorDriverAgreementTests.tokens($0) }
