@@ -1789,25 +1789,22 @@ Retain a specialized type only where its semantics require one: a total finite
 function, for example, is not the same as a partial dictionary. Such exceptions
 must not become a second general-purpose record or collection API.
 
-### The authored types are the generated machine's storage
+### Authored collection types
 
-A generated machine stores and computes with the author's own types: the
-`State` struct, the record structs, the enums, and the arrays, sets,
-dictionaries and zero-based sequences the author declared. It declares no
-mirror of an authored type and converts nothing between a mirror and the
-author's type.
+The generated machine accepts and returns the authored `State`, including
+collection fields written through type aliases. Computation can use a
+different representation where formal identity requires it.
 
-Two rules make that possible. The compiler reports each as an error at
-compile time, with the rule's name and what to change.
+The compiler diagnoses violations of these two rules at compile time.
 
 **One spelling of each collection type** (`mixedCollectionSpelling`). A model
 writes each collection type the same way everywhere in its `State`,
-`Configuration` and records. A set of `Node` is either `Set<Node>` or
-`FormalSet<Node>` in one model, not both; a dictionary from `Key` to `Int` is
-either `[Key: Int]` or `FormalDictionary<Key, Int>`; a function from offsets
-is either `ZeroBasedSequence<Int>` or `[Int: Int]`. Generated code then
-computes with the type the author wrote. To fix the error, choose one
-spelling and use it for every field of that type:
+`Configuration` and records. Choose either `Set<Node>` or `FormalSet<Node>`
+for a set of nodes, and either `[Key: Int]` or `FormalDictionary<Key, Int>`
+for a dictionary from `Key` to `Int`. Use `ZeroBasedSequence`
+for contiguous offsets starting at zero and `Dictionary` for sparse keys.
+To fix a spelling error, choose one representation and use it for every
+field of that type:
 
 ```swift
 struct State {
@@ -1826,11 +1823,17 @@ distinction the custom equality was hiding as a field. A static
 `equal`/`hash(_:into:)` pair that declares a `FormalCollectionElement`'s
 identity is not custom equality.
 
-A Swift `Set` or `Dictionary` is computed as the Swift collection the author
-wrote when Swift equality of its members is their formal equality: integers,
-booleans, strings, enums whose cases have distinct formal values, and records,
-tuples, arrays and `OneOf`s of those. Otherwise the compiler computes it with
-formal identity, which the author spells `FormalSet` or `FormalDictionary`.
+Swift sets and dictionaries can use types whose Swift equality agrees with
+formal identity, including integers and enums with distinct formal values.
+`FormalSet` and `FormalDictionary` use formal identity for their members and
+keys.
+
+An authored `[String: Int]` field keeps its type. Its Swift keys enter the model
+in Unicode NFC. A transition that tries to store a decomposed formal string as
+a Swift key fails even when the dictionary has no equivalent key. The generated
+machine also rejects any conversion that would merge keys and preserves its
+snapshot when a send fails. Use `FormalString` keys when different Unicode
+spellings must remain distinct.
 
 **Refinement mappings between two models' types.** A refinement maps the
 concrete model's state into the abstract model's. When the two models declare
@@ -2041,14 +2044,17 @@ The left reduction computes `((10 - 1) - 2) - 3`. The right fold computes
 `1 - (2 - (3 - 10))`. Either returns the starting value on empty input.
 Plain Swift arrays in helpers use Swift's own left-to-right `reduce`.
 
-For an existing sequence call `Fold(values, startingWith: seed) { item, result in … }`,
-use `values.foldRight(seed) { item, result in … }` to keep the direction and
-closure argument order. For example, checked addition starting at zero on
-`[Int.max, 1, -1]` overflows at the second element with `reduce` and returns
-`Int.max` with `foldRight`.
+The existing sequence call `Fold(values, startingWith: seed) { item, result in … }`
+still folds from last to first. Use `values.foldRight(seed) { item, result in … }`
+to keep its direction and closure argument order during migration. These
+operations take sequences. Supply an explicit sequence when a calculation
+depends on the order of values drawn from a set or dictionary.
 
-Both export through the same TLA+ `FoldRight` operator. The compiler reverses
-the sequence positions for `reduce` and binds its closure's accumulator first.
+For checked operations, the traversal order determines the first reached failure.
+Checked addition from zero over `[Int.max, 1, -1]` fails at the second element
+with operands `Int.max` and `1` under `reduce`. The same input under `foldRight`
+first combines `-1` with zero, then `1` with that result, and returns `Int.max`.
+A failing action leaves its pre-action snapshot intact.
 
 ### A library in its own module
 

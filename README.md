@@ -48,10 +48,10 @@ After that call, `value < 5` still holds. A second `send(.advance)` throws
 `GeneratedMachineError.noMatchingSuccessor` because `Stop()` finished the
 algorithm. The value stays at one.
 
-Declare only `advance` in the source enum. SwiftTLA adds the real
-`.Terminating` case for the completed algorithm. The terminal transition
-leaves the entire snapshot unchanged. A switch over `SequentialCounter.Action`
-that lists each case needs a `.Terminating` branch too.
+SwiftTLA adds the `.Terminating` case to this enum. After the algorithm finishes,
+sending `.Terminating` leaves the entire snapshot unchanged. A switch over
+`SequentialCounter.Action` that lists each case needs a `.Terminating` branch
+too. An existing model can keep its explicit terminal case.
 
 ## Write the system rules
 

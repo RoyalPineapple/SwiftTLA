@@ -49,7 +49,10 @@ enum BoundedCounter {
 
 This counter advances once. `when:` decides whether the step can start.
 `Stop()` finishes the process after that step. Raising the guard to
-`value < 5` still permits just one increment.
+`value < 5` still permits just one increment. This model declares its terminal
+case explicitly. The [first counter](../README.md#write-and-run-your-first-action)
+lets the compiler add it. Both expose `.Terminating` and leave the complete
+snapshot unchanged when that action is sent after completion.
 
 Choose the form that matches the rule you want to write.
 
@@ -74,12 +77,13 @@ action in TLC. Readers–Writers declares `case enqueueReadRequest = "TryRead"`.
 | --- | --- |
 | `try machine.send(.enqueueReadRequest(actor: 1))` | `TryRead(1)` |
 
-Sets, sequences, and functions use standard Swift `Set`, `Array`, and
-`Dictionary` values. Tuples and structural records use generated immutable
-structs. Named Swift records keep their declared types. Both record forms
-expose typed fields. Finite unions become generated enums containing
-exactly their declared values. These mappings apply recursively to nested
-values.
+Authored collection fields keep the declared Swift type, including type
+aliases. See [authored collection types](DSLDesign.md#authored-collection-types)
+for collection spelling and key conversion. Tuples and structural records use
+generated immutable structs. Named Swift records keep their declared types.
+Both record forms expose typed fields. Finite unions become generated enums
+containing exactly their declared values. These mappings apply recursively to
+nested values.
 
 Use `try machine.send(action)` to apply an action with exactly one successor.
 It returns `Void`. Read `machine.state` after success. Save any fields you need
