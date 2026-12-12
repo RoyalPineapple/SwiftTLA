@@ -1002,6 +1002,16 @@
     "why": "Without the callback's arithmetic failure sites, the emitted fold cannot expose the first mapping overflow to the actual public-action TLA probe."
   },
   {
+    "id": "checked-helper-definition-left-in-pluscal-translation",
+    "construct": "A checked helper called from an authored PlusCal guard",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "+ (renderer.shapeOperators?.definitions ?? []) + renderer.checkedCallDeclarations(),",
+    "replace": "+ (renderer.shapeOperators?.definitions ?? []),",
+    "expect_layer": "tests",
+    "expect_test": "AlgorithmPlusCalRendererTests/checkedGuardRetainsItsDefinition",
+    "why": "The original direct checked helper stays inside the disposable translation region while the authored guard requests its prelude definition, leaving two declarations of the same operator."
+  },
+  {
     "id": "standard-zero-based-rotation-negative-remainder",
     "construct": "Typed zero-based rotation at a negative shift",
     "file": "Sources/SwiftTLAStandardLibraries/ZeroBasedSequenceOperators.swift",

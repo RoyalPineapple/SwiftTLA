@@ -1842,7 +1842,7 @@ struct CompiledTLARenderer {
         guard !sites.isEmpty else { return nil }
         let arguments = functions[entry.ordinal].parameters.map { _ in local() }
         let declaration = "LOCAL \(callSyntax(name, arguments)) == (LET RECURSIVE \(signatures.joined(separator: ", "))\n    "
-            + bodies.joined(separator: "\n    ") + "\nIN \(callSyntax(function(entry), arguments)))"
+            + bodies.joined(separator: "\n    ") + "\n    IN \(callSyntax(function(entry), arguments)))"
         return CheckedCallDefinition(name: name, declaration: declaration, sites: sites)
     }
 
