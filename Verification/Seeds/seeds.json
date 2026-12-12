@@ -1,5 +1,15 @@
 [
   {
+    "id": "standard-pointwise-enumerates-second-domain",
+    "construct": "Pointwise function domain",
+    "file": "Sources/SwiftTLAStandardLibraries/FunctionOperators.swift",
+    "find": "Swift.Dictionary(uniqueKeysWithValues: left.keys.map { key in",
+    "replace": "Swift.Dictionary(uniqueKeysWithValues: right.keys.map { key in",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests",
+    "why": "The function must produce exactly the first dictionary's keys even when the second contains extra keys."
+  },
+  {
     "id": "native-subtract-returns-zero",
     "construct": "Int subtraction",
     "file": "Sources/SwiftTLA/NativeMachineOperations.swift",

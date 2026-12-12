@@ -1,6 +1,7 @@
 import Foundation
 import SwiftSyntax
 import SwiftTLA
+import SwiftTLAStandardLibraries
 import SwiftTLACompilerSupport
 
 /// Reads a pair of machines from the declaration that holds both models and their wires.

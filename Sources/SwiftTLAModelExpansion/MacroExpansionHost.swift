@@ -19,7 +19,7 @@ package enum MacroExpansionHost {
     // The same one-line macro types the compiler plugin declares, except the model macro, which checks the nesting.
     package struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
         private struct Expansion: ModelExpansion {
-            static var linked: [any TLALinked.Type] { TLAStandardLibrary.linked }
+            static var linked: [any TLALinked.Type] { standardLinkedDeclarations }
         }
 
         package static func expansion(

@@ -17,6 +17,7 @@ let package = Package(
         .library(name: "SwiftTLA", targets: ["SwiftTLA"]),
         .library(name: "SwiftTLAMacros", targets: ["SwiftTLAMacros"]),
         .library(name: "SwiftTLADeclarations", targets: ["SwiftTLADeclarations"]),
+        .library(name: "SwiftTLAStandardLibraries", targets: ["SwiftTLAStandardLibraries"]),
         .library(name: "SwiftTLAPortChecker", targets: ["SwiftTLAPortChecker", "UpstreamParity"]),
         .library(name: "SwiftTLAModelExpansion", targets: ["SwiftTLAModelExpansion"]),
         .library(name: "SwiftTLANativeCompiler", targets: ["SwiftTLANativeCompiler"])
@@ -27,7 +28,11 @@ let package = Package(
     ],
     targets: [
         .target(name: "SwiftTLA", dependencies: [crypto], swiftSettings: settings),
-        .target(name: "SwiftTLAMacros", dependencies: ["SwiftTLA", "SwiftTLADeclarations", "SwiftTLAModelPlugin"], swiftSettings: settings),
+        .target(name: "SwiftTLAMacros", dependencies: [
+            "SwiftTLA", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLAModelPlugin"
+        ], swiftSettings: settings),
+        .target(name: "SwiftTLAStandardLibraries", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
+            swiftSettings: settings),
         .target(name: "SwiftTLADeclarations", dependencies: ["SwiftTLA", "SwiftTLADeclarationPlugin"], swiftSettings: settings),
         .target(name: "SwiftTLACompilerSupport", dependencies: [
             "SwiftTLA",
@@ -39,6 +44,7 @@ let package = Package(
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             "SwiftTLA",
             "SwiftTLACompilerSupport",
+            "SwiftTLAStandardLibraries",
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),

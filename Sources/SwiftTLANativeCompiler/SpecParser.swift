@@ -1,5 +1,6 @@
 import SwiftTLACompilerSupport
 import SwiftTLA
+import SwiftTLAStandardLibraries
 import SwiftSyntax
 import SwiftParser
 import SwiftBasicFormat
@@ -1117,6 +1118,11 @@ package final class ParserSession {
             default: return nil
             }
         }
+        if decodesHelperBody, let unwrap = expression.as(ForceUnwrapExprSyntax.self),
+           let subscriptCall = unwrap.expression.as(SubscriptCallExprSyntax.self),
+           case .dictionary = typedFacadeValueType(subscriptCall.calledExpression, scope: scope) {
+            return decodeTypedFacadeValue(unwrap.expression, scope: scope)
+        }
         if let subscriptCall = expression.as(SubscriptCallExprSyntax.self) {
             guard subscriptCall.arguments.count == 1,
                   let base = decodeTypedFacadeValue(subscriptCall.calledExpression, scope: scope),
@@ -1923,6 +1929,10 @@ package final class ParserSession {
         if let dictionary = expression.as(DictionaryExprSyntax.self) {
             return decodeDictionaryLiteral(dictionary, scope: scope, expectedType: expectedType)
         }
+        if decodesHelperBody, let call = expression.as(FunctionCallExprSyntax.self),
+           let mapping = decodeUniqueDictionaryMapping(call, scope: scope) {
+            return mapping
+        }
         if let call = expression.as(FunctionCallExprSyntax.self),
            typedFacadeType(call.calledExpression)?.name == "Dictionary" {
             guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return .some(nil) }
@@ -2725,6 +2735,34 @@ package final class ParserSession {
 
     /// `Array(values.dropFirst())` and `Array(values.dropLast())`: Swift drops nothing from an empty array, where
     /// TLA+ `Tail` is undefined, so an empty array is its own result.
+    /// A mapping that returns each existing dictionary key unchanged cannot create duplicate keys.
+    private func decodeUniqueDictionaryMapping(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
+        guard Self.sourceTypePath(call.calledExpression) == ["Swift", "Dictionary"],
+              call.arguments.count == 1, let argument = call.arguments.first,
+              argument.label?.text == "uniqueKeysWithValues",
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+              let map = argument.expression.as(FunctionCallExprSyntax.self),
+              let access = map.calledExpression.as(MemberAccessExprSyntax.self),
+              access.declName.baseName.text == "map", map.arguments.isEmpty, map.additionalTrailingClosures.isEmpty,
+              let keys = access.base?.as(MemberAccessExprSyntax.self),
+              keys.declName.baseName.text == "keys", let dictionary = keys.base,
+              case .dictionary(let keyType, _) = typedFacadeValueType(dictionary, scope: scope),
+              let source = decodeTypedFacadeValue(dictionary, scope: scope),
+              let closure = map.trailingClosure,
+              closureParameterNames(in: closure).count == 1,
+              let parameter = closureParameterNames(in: closure).first,
+              closure.statements.count == 1,
+              case .expr(let expression) = closure.statements.first?.item,
+              let pair = expression.as(TupleExprSyntax.self), pair.elements.count == 2,
+              pair.elements.allSatisfy({ $0.label == nil }),
+              pair.elements.first?.expression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == parameter,
+              let value = pair.elements.last?.expression else { return nil }
+        let keyBinder = structuralBinderName(.expression, of: closure)
+        let bodyScope = scope.extending(binding: parameter, to: .variable(keyBinder), shape: keyType)
+        guard let body = decodeTypedFacadeValue(value, scope: bodyScope) else { return nil }
+        return .functionLiteral(.domain(source), keyBinder, body)
+    }
+
     func decodeShortenedArray(_ expression: ExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
         guard let shortened = Self.shortenedArrayBase(expression),
               case .array? = typedFacadeValueType(shortened.base, scope: scope),

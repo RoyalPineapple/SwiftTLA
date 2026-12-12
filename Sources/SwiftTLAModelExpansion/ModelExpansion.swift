@@ -8,6 +8,9 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftTLANativeCompiler
 
+/// The default linked declarations shared by built-in and author-defined model plugins.
+public var standardLinkedDeclarations: [any TLALinked.Type] { TLAStandardLibrary.linked }
+
 // MARK: - Macros
 
 private final class AssumedRecordTypeUse: SyntaxVisitor {
