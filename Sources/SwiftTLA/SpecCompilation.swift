@@ -3257,7 +3257,7 @@ private extension CompiledModuleMetadata {
             moduleName: name, moduleNames: renderer.moduleNames,
             source: directOutput.source, constantValues: constants,
             localDefinitions: (renderer.foldRightDefinition().map { [$0] } ?? []) + renderer.outlineDefinitions
-                + (renderer.shapeOperators?.definitions ?? []),
+                + (renderer.shapeOperators?.definitions ?? []) + renderer.checkedCallDeclarations(),
             evaluationFailureDeclarations: directOutput.evaluationFailureDeclarations,
             initialEvaluationFailure: directOutput.initialFailureAggregate,
             initialEvaluationFailureRecord: directOutput.initialFailureRecord,
@@ -3343,6 +3343,7 @@ private extension CompiledModuleMetadata {
         func completedSource() -> TLAModuleSource {
             var completed = lines
             let definitions = renderer.outlineDefinitions + (renderer.shapeOperators?.definitions ?? [])
+                + renderer.checkedCallDeclarations()
             if !definitions.isEmpty {
                 completed.insert(contentsOf: definitions + [""], at: stringOrderOffset)
             }
@@ -3538,7 +3539,8 @@ private extension CompiledModuleMetadata {
             }
             // Preserve callback precedence without imposing a traversal order on independent alternatives.
             if behavior.actions[index].body.emitsAtMostOneCandidate,
-               choiceFailure == nil, orderedSites.contains(where: { $0.operation != nil }) {
+               orderedSites.contains(where: { $0.operation != nil }),
+               try choiceFailure == nil || renderer.choiceIsOrderedByCheckedCall(behavior.actions[index].body) {
                 orderedActionFailures[emittedName] = orderedSites
             }
             for call in renderedAction.calls where call.arguments.isEmpty == false {

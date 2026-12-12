@@ -299,6 +299,11 @@ struct PublicActionExpectationTests {
             .init("empty", sending: .empty, from: machine.state, toProduce: empty),
             .init("folded", sending: .fold, from: machine.state, toProduce: folded)
         ]
+        let native = expectations.map {
+            $0._check(make: { try Model.Machine.makeMachine($0) },
+                send: { try $0.send($1) }, state: { $0.state }).verdict
+        }
+        #expect(native == [.passed, .failed, .passed, .passed])
         let contracts = try expectations.map { expectation in
             try expectation._formalContract(state: { state in
                 let start = try Model.Machine.makeMachine(state)
@@ -309,11 +314,31 @@ struct PublicActionExpectationTests {
         let rendered = try model.render().selectingChecks(ModelChecks<String>(properties: []),
             formalPropertyNames: [:], publicActions: contracts)
         #expect(rendered.publicActionChecks.map(\.name) == expectations.map(\.reference.name))
+        let overflow = try machine.formalCall(for: .overflow).name
+        let actual = try #require(rendered.tlaBundle.root.tla.split(separator: "\n").first { $0.hasPrefix("\(overflow) == ") })
+        #expect(actual.contains("__SwiftTLACheckedCall"))
+        #expect(actual.contains(".site = 0 THEN"))
+        #expect(actual.contains("total' = "))
+        #expect(actual.contains(".value) ELSE FALSE"))
         for check in rendered.publicActionChecks {
             for file in check.bundle.files {
                 Attachment.record(Array(file.tla.utf8), named: "\(check.name)-\(file.name).tla")
             }
             Attachment.record(Array(check.bundle.cfg.utf8), named: "\(check.name).cfg")
+            if ["first-mapping", "later-mapping"].contains(check.name) {
+                let operand = check.name == "first-mapping" ? 3 : 2
+                let tuple = "<<\(TLAValue.int(.max)), \(operand)>>"
+                #expect(check.bundle.root.tla.contains("MatchesOverflow"))
+                #expect(check.bundle.root.tla.contains(tuple))
+                #expect(check.bundle.root.tla.contains("~ENABLED ("))
+                let base = try #require(check.bundle.imports.first { $0.name == rendered.tlaBundle.root.name })
+                #expect(base.tla.contains("__SwiftTLAOverflowOperands"))
+                #expect(base.tla.contains("LET RECURSIVE"))
+                #expect(!rendered.tlaBundle.usesConfiguredInt64)
+                // The scalar Int64 wire does not support a set-valued model with resolved calls.
+                // The raw TLA expression represents Int.max mathematically, outside TLC's IntValue range.
+                continue
+            }
             if let (tools, pin) = try pinnedTools() {
                 let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
                 try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
@@ -321,7 +346,7 @@ struct PublicActionExpectationTests {
                 let verdict = try GeneratedTLCOracle.publicActionVerdict(bundle: check.bundle, invariant: check.invariant,
                     postcondition: check.postcondition, id: check.name, maximumStates: 10, timeout: 60,
                     tools: tools, pin: pin, work: work, retained: work.appendingPathComponent("observed"))
-                #expect(verdict == (check.name == "later-mapping" ? .violated : .satisfied))
+                #expect(verdict == .satisfied)
             }
         }
     }

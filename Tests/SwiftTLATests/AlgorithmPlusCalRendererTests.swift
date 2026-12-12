@@ -184,6 +184,35 @@ struct AlgorithmPlusCalRendererTests {
         #expect(defineRange.lowerBound < stateHelperRange.lowerBound)
     }
 
+    @Test("checked helper declarations used by an authored guard survive PlusCal retranslation")
+    func checkedGuardRetainsItsDefinition() throws {
+        let count = Var<Int>("count")
+        let spec = TLASpec("CheckedGuard") {
+            FormalDefinition("BelowLimit", taking: Int.self) { value in (value + 1) < 3 }
+            Algorithm("CheckedGuard") {
+                Do(TestControlLabel.stop) {
+                    Guard(FormalCall(as: Bool.self, "BelowLimit", count))
+                    Stop()
+                }
+            }.withFormalDeclarations([Variable(count, 0)])
+        }
+        let rendered = try spec.compile().productExport()
+        let module = try rendered.plusCalBundle().root.tla
+        let algorithm = try #require(module.range(of: "(*--algorithm CheckedGuard"))
+        let translation = try #require(module.range(of: "\\* BEGIN TRANSLATION"))
+        let headers = module.split(separator: "\n").filter { $0.hasPrefix("LOCAL __SwiftTLACheckedCall") }
+        let use = try #require(module[algorithm.upperBound..<translation.lowerBound].split(separator: "\n").first {
+            $0.contains("when ") && $0.contains("__SwiftTLACheckedCall")
+        }, "\(module)")
+        let declaration = try #require(headers.first { header in
+            let name = header.dropFirst("LOCAL ".count).prefix { $0 != "(" }
+            return use.contains("\(name)(")
+        }, "\(module)")
+        #expect(headers.filter { $0 == declaration }.count == 1)
+        #expect(module[..<algorithm.lowerBound].contains(declaration))
+        #expect(rendered.tlaBundle.root.tla.contains(declaration))
+    }
+
     @Test("renders formal definitions in their declaration section")
     func rendersDirectFormalDefinitionInDefine() throws {
         let count = Var<Int>("count")
