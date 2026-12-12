@@ -144,6 +144,25 @@ struct KeyTypeParameterTests {
             SwiftTLA.ModelValue("k3"), emptyNamespace: emptyNamespace))
     }
 
+    @Test("both configuration routes retain symbolic domains for key sequences and their subsets")
+    func nestedKeyConfigurationDomains() throws {
+        let scope = SpecificationScope()
+        _ = KeyedChains<SwiftTLA.ModelValue>.Configuration._parameters.register(in: scope)
+        let chains = try #require(scope.parameters.first { $0.reference.name == "chains" })
+        let distinct = try #require(scope.parameters.first { $0.reference.name == "expectedDistinct" })
+        let sequences = StateExpr.sequenceSet(.typeParameterValues("Key"))
+        #expect(chains.domain == .sequenceSet(sequences))
+        #expect(distinct.domain == .powerSet(sequences))
+
+        let program = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains").program
+        let parameter = try #require(program.layout.parameters.first { $0.reference.name == "expectedDistinct" })
+        let domain = try #require(program.behavior.parameterDomains[parameter.binder])
+        #expect(program.bindingTypes[parameter.binder] == .set(.array(.parameter("Key"))))
+        #expect(domain.operation == .powerSet)
+        #expect(domain.children.map(\.operation) == [.sequenceSet])
+        #expect(domain.children.first?.children.map(\.operation) == [.typeParameterValues("Key")])
+    }
+
     @Test("TLC checks each ordered key chain and the final distinct set over model values",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
     func tlcChecksNestedKeyChains(emptyNamespace: Bool) throws {
