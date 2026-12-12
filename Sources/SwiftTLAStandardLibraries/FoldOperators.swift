@@ -1,3 +1,4 @@
+import SwiftTLA
 import SwiftTLADeclarations
 
 /// Finite folds whose order is determined by the supplied choice operator.
