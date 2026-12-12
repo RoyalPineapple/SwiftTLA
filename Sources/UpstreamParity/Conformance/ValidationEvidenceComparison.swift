@@ -63,18 +63,33 @@ package enum ValidationEvidenceComparison {
         let caseID: String
         let actions: [RenderedAction]
         let directory: URL
+        private let maximumStates: Int
 
         package init(
-            native _: URL, oracle: URL, caseID: String, maximumStates _: Int,
+            native: URL, oracle: URL, caseID: String, maximumStates: Int,
             actions: [RenderedAction], directory: URL, executable: URL? = nil
         ) throws {
             self.input = oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz")
             self.caseID = caseID
             self.actions = actions
             self.directory = directory
+            self.maximumStates = maximumStates
+            let decoder = JSONDecoder()
+            let swift = try decoder.decode(NativeValidationReport.self,
+                from: Data(contentsOf: native.appendingPathComponent("report.json")))
+            let tlc = try decoder.decode(GeneratedTLCOracleReport.self,
+                from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
+            try requireBudget(native: swift.maximumStates, generated: tlc.maximumStates)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             try measured("shared generated TLC spool") {
                 _ = try spoolTLC(input, caseID: caseID, actions: actions, in: directory, executable: executable, kind: "native")
+            }
+        }
+
+        fileprivate func requireBudget(native: Int, generated: Int) throws {
+            guard native == maximumStates, generated == maximumStates else {
+                throw ValidationEvidenceComparisonError.invalidEvidence(
+                    "state limit mismatch: requested \(maximumStates), native \(native), generated TLC \(generated)")
             }
         }
 
@@ -155,6 +170,7 @@ package enum ValidationEvidenceComparison {
             from: Data(contentsOf: native.appendingPathComponent("report.json")))
         let tlc = try decoder.decode(GeneratedTLCOracleReport.self,
             from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
+        try prepared?.requireBudget(native: swift.maximumStates, generated: tlc.maximumStates)
         guard swift.schema == "swifttla.native-validation-report",
               tlc.schema == "swifttla.generated-tlc-oracle",
               tlc.caseID == caseID, swift.scenario == tlc.scenario,
