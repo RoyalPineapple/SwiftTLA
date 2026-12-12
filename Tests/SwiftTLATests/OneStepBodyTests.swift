@@ -104,6 +104,55 @@ private struct MachineFunctions {
 /// A step with one outcome at most has one body in the generated machine, which the checker, `send` and the run
 /// call; no other function holds its update text.
 struct OneStepBodyTests {
+    @Test("Adding sequential actions grows the set of shared bodies without nesting another dispatch")
+    func sharedBodiesAsActionsGrow() throws {
+        var depths: [Int] = []
+        for count in [1, 4, 16] {
+            let names = (0..<count).map { "advance\($0)" }
+            let steps = names.map { "Do(Action.\($0)) { state.value += 1 }" }
+            let source = """
+                @TLAModel
+                enum Counter {
+                    struct State { var value: Int = 0 }
+                    enum Action: String, CaseIterable, Sendable { case \(names.joined(separator: ", ")) }
+                    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
+                        Algorithm("counter") {
+                            \(steps.joined(separator: "\n"))
+                        }
+                    }
+                }
+                """
+            let model = try CompiledModel(source: source, declarationNamed: "Counter")
+            let members = try model.nativeMembers()
+            let declaration = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
+            let machine = MachineFunctions(declaration.memberBlock.members.map(\.decl))
+            let send = try #require(machine.functions["_commitSelected"])
+            let run = try #require(machine.functions["runToCompletion"])
+            #expect(machine.secondCopies().isEmpty)
+            let actions = model.program.behavior.actions.filter { !model.program.layout.actions[$0.id.ordinal].isTermination }
+            try #require(actions.count == count)
+            for action in actions {
+                let ordinal = action.id.ordinal
+                let step = "_step\(ordinal)"
+                let visitor = try #require(machine.functions["_visitSuccessors\(ordinal)"])
+                #expect(machine.stepOrdinals.contains(ordinal))
+                #expect(MachineFunctions.calls(visitor, step))
+                #expect(MachineFunctions.calls(send, step))
+                #expect(MachineFunctions.calls(run, step))
+            }
+            var depth = 0, maximum = 0
+            for token in declaration.tokens(viewMode: .sourceAccurate) {
+                if token.tokenKind == .leftBrace { depth += 1 }
+                if token.tokenKind == .rightBrace { depth -= 1 }
+                maximum = max(maximum, depth)
+            }
+            depths.append(maximum)
+            let text = declaration.trimmedDescription
+            print("machine-growth actions=\(count) bytes=\(text.utf8.count) lines=\(text.split(separator: "\n").count) braces=\(maximum)")
+        }
+        #expect(depths[2] == depths[1])
+    }
+
     @Test("each committed engine machine has one body for each step with one outcome, and no second copy")
     func engineMachines() async throws {
         let directory = packageRoot().appendingPathComponent("Sources/SwiftTLA/Generated")
