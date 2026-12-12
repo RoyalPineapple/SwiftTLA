@@ -15,6 +15,7 @@ private enum NativeCommandError: Error, CustomStringConvertible {
             return "Usage: tlc-validate native list"
                 + " | native run --case <id-or-all> --output <directory> --maximum-states <positive-integer>"
                 + " | native check --case <id-or-all> --maximum-states <positive-integer>"
+                + " | native report --case <id-or-all> --maximum-states <positive-integer> [--all-starts]"
         case .unknownScenario(let id): return "unknown scenario: \(id)"
         case .outputExists(let path): return "output already exists: \(path)"
         case .noStateSearch(let id): return "\(id) checks assumptions only; it has no state search to check"
@@ -31,6 +32,7 @@ func runNative(arguments: [String]) -> Never {
             exit(0)
         }
         if arguments.first == "check" { runNativeCheck(arguments: arguments) }
+        if arguments.first == "report" { runNativeReport(arguments: arguments) }
         guard arguments.count == 7, arguments[0] == "run", arguments[1] == "--case",
               arguments[3] == "--output", arguments[5] == "--maximum-states",
               let maximumStates = Int(arguments[6]), maximumStates > 0 else {
@@ -93,14 +95,8 @@ private func runNativeCheck(arguments: [String]) -> Never {
             throw NativeCommandError.usage
         }
         let loadStartedAt = DispatchTime.now().uptimeNanoseconds
-        let selected = try modelValidationScenarios(caseID: arguments[2] == "all" ? nil : arguments[2])
+        let selected = try nativeSearchScenarios(arguments[2])
         let loadNanoseconds = DispatchTime.now().uptimeNanoseconds - loadStartedAt
-        guard !selected.isEmpty else {
-            if arguments[2] != "all", try !assumptionValidationScenarios(caseID: arguments[2]).isEmpty {
-                throw NativeCommandError.noStateSearch(arguments[2])
-            }
-            throw NativeCommandError.unknownScenario(arguments[2])
-        }
         print("native check: scenarios loaded in \(seconds(loadNanoseconds)) s")
         var batch = CorpusRenderBatch()
         var failures = 0
@@ -125,6 +121,43 @@ private func runNativeCheck(arguments: [String]) -> Never {
         writeDiagnostic("native: \(error)\n")
         exit(2)
     }
+}
+
+private func runNativeReport(arguments: [String]) -> Never {
+    do {
+        let allStarts = arguments.count == 6 && arguments[5] == "--all-starts"
+        guard arguments.count == 5 || allStarts, arguments[1] == "--case", arguments[3] == "--maximum-states",
+              let maximumStates = Int(arguments[4]), maximumStates > 0 else {
+            throw NativeCommandError.usage
+        }
+        var failures = 0
+        for (id, scenario) in try nativeSearchScenarios(arguments[2]) {
+            do {
+                let report = try scenario.checkReport(maximumStates: maximumStates)
+                print("native report \(id)\n\(report)")
+                if allStarts {
+                    print("All starting candidates")
+                    for snapshot in try report.startingSnapshotDescriptions() { print(snapshot) }
+                }
+            } catch {
+                failures += 1
+                writeDiagnostic("native report \(id): \(error)\n")
+            }
+        }
+        exit(failures == 0 ? 0 : 2)
+    } catch {
+        writeDiagnostic("native: \(error)\n")
+        exit(2)
+    }
+}
+
+private func nativeSearchScenarios(_ requestedCase: String) throws -> [(id: String, scenario: any ModelValidationScenario)] {
+    let selected = try modelValidationScenarios(caseID: requestedCase == "all" ? nil : requestedCase)
+    if !selected.isEmpty { return selected }
+    if requestedCase != "all", try !assumptionValidationScenarios(caseID: requestedCase).isEmpty {
+        throw NativeCommandError.noStateSearch(requestedCase)
+    }
+    throw NativeCommandError.unknownScenario(requestedCase)
 }
 
 private func seconds(_ nanoseconds: UInt64) -> String {

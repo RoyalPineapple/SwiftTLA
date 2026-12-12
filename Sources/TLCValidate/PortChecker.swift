@@ -19,6 +19,7 @@ public enum PortChecker {
                 Usage: tlc-validate <command>
                   reference capture|compare --case <id> --module <root.tla> --config <model.cfg> --output <new-directory> [--native <directory>] [Importer=path/to/Import.tla ...]
                   native list | run --case <id-or-all> --output <directory> --maximum-states <positive-integer>
+                  native report --case <id-or-all> --maximum-states <positive-integer> [--all-starts]
                   oracle run --case <id-or-all> --output <directory> --maximum-states <positive-integer>
                   oracle export --case <id> --output <new-directory>
                   oracle export-pluscal --output <new-directory> --swift-tla-sha <sha> <case-id> ...
