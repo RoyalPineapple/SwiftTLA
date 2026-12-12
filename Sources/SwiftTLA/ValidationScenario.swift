@@ -288,7 +288,9 @@ extension ModelValidationScenario {
     public func checkReport(maximumStates: Int) throws -> NativeCheckReport<Machine> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let (initial, fairness) = try nativeCheckInputs()
-        let postcondition = postconditionName.map { (name: $0, expected: postconditionExpectation ?? .satisfied) }
+        let postcondition = postconditionName.map {
+            (name: $0, expected: postconditionExpectation ?? .satisfied, evaluate: postconditionSatisfied(after:))
+        }
         let scenario = NativeCheckReport<Machine>.Context.Scenario(displayName: displayName, configuredCheckingMode: checkingMode,
             formalSymmetry: selectedSymmetry, selectedFairnessProfile: selectedFairnessProfileName)
         return try NativeCheckReport(initial: initial, checking: checking, maximumStates: maximumStates,

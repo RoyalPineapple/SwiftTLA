@@ -1382,6 +1382,26 @@
     "why": "The same unreachable goal is informational for a direct query, fails a scenario requiring a witness, and meets a scenario expecting it unreachable. Omitting expectations conflates these results."
   },
   {
+    "id": "native-report-skips-completed-postcondition",
+    "construct": "selected postcondition evaluated with the native traversal summary",
+    "file": "Sources/SwiftTLA/NativeCheckReport.swift",
+    "find": "observed = try postcondition.evaluate(traversalSummary).map { $0 ? .satisfied : .violated }",
+    "replace": "observed = nil",
+    "expect_layer": "tests",
+    "expect_test": "NativeCheckReportTests/postconditionOutcome",
+    "why": "Search exhaustion alone establishes no checking-diameter postcondition. The same exhausted traversal must supply its actual result, while a limited run leaves the postcondition undetermined."
+  },
+  {
+    "id": "native-report-drops-early-default-fairness",
+    "construct": "native traversal fairness on a direct check interrupted by the state limit",
+    "file": "Sources/SwiftTLA/NativeCheckReport.swift",
+    "find": "traversalFairness = scopes.map(FairnessScope.init)",
+    "replace": "traversalFairness = []",
+    "expect_layer": "tests",
+    "expect_test": "NativeCheckReportTests/incompleteDefaultFairness",
+    "why": "The traversal still uses weak fairness selected by the machine. The interrupted report must carry those scopes without implying that temporal analysis ran."
+  },
+  {
     "id": "implicit-terminal-case-not-emitted",
     "construct": "Real authored enum case for the compiler-owned terminal edge",
     "file": "Sources/SwiftTLAModelExpansion/ModelExpansion.swift",
