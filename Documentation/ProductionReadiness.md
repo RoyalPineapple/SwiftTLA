@@ -29,34 +29,32 @@ All gates run in this repository's GitHub Actions. No external repository takes 
 
 | Tier | When | What runs | What it proves |
 | --- | --- | --- | --- |
-| Per pull request | Every push to a pull request into `main` | `ci.yml` (Swift test legs, Apple client, corpus export; skipped for a prose-only pull request) and the `Validation smoke (not admission)` job of `validation-pipeline.yml` | The change builds and passes tests, and five fast cases still match TLC. It is not admission. |
-| Nightly | 02:17 UTC on the head of `main` | `validation-pipeline.yml`, full matrix, admission mode | `Independent validation admission` for that `main` SHA. |
-| Nightly | 03:43 UTC on the head of `main` | `ci.yml`, every job including the slow scenarios suite | The tests pass on `main`. |
-| Per release | On demand, for the release SHA | `validation-pipeline.yml`, full matrix, admission mode, results saved | Admission for the exact released commit. |
+| Per change | Every push to a pull request into `main`, and every push to `main` (skipped for a prose-only pull request) | `ci.yml`: the product tests on one debug build; one release build with the upstream ports and every test target, which checks the committed engine machines and exports the PlusCal corpus (`canonical-corpus-<SHA>`); the corpus Swift tests from that build in shards (`corpus-tests (parity)`: port compiler, client-centric, parity and `UpstreamParityTests`; `corpus-tests (k/12)`: every registered validation scenario's declared outcome); the external consumer; the Apple jobs | The change builds, passes the product and corpus Swift tests, and every scenario reaches its declared outcome in Swift. No TLC runs on the corpus. It is not admission. |
+| Per release | On demand, for an explicit SHA | `validation-pipeline.yml`, dispatched with `swift_tla_sha`, full matrix, admission mode, results saved | Admission for the exact released commit: generated-machine and upstream TLC parity for every case, and temporal and symmetry comparison. |
 
-The smoke cases are `channel`, `cigarette-smokers`, `missionaries-and-cannibals`,
-`chang-roberts-mc`, and `string-literals` (`SMOKE_CASE_IDS` in the workflow). Each
-has a state limit of at most 1,000 and an upstream TLC timeout of at most 120 seconds
-in `Ports/Verification/FiniteGraph/cases.json`, and four have earlier hosted matches
-in the coverage ledger. Together they cover two small upstream TLA+ specifications
-(`Channel`, `CigaretteSmokers`), a case with an explicit exhaustive graph comparison
-(`MissionariesAndCannibals`), a PlusCal algorithm (`ChangRoberts`), and a repository
-validation model with string values. They use the same
-`case_ids` route as a dispatched family diagnostic.
+`validation-pipeline.yml` has no automatic trigger: it runs only when dispatched,
+always for an explicit SHA. There is no pull-request smoke run and no nightly run.
+A dispatch can also run a candidate diagnostic for one case (`case_id`) or a
+family (`case_ids`), or replay retained evidence (`replay_run_id`).
 
-Only an unfiltered run can pass admission. A filtered run, a focused run, or the
-smoke run reports under a different job name and skips the temporal/symmetry job.
+To run the port and corpus tests on a branch without a pull request, dispatch
+`ci.yml` on that branch (`gh workflow run ci.yml --ref <branch>`); it runs the
+same jobs as a pull request. Locally, run one suite through the wrapper, for
+example `./scripts/local-validation.sh swiftpm-test "UpstreamParityTests"`.
+
+Only an unfiltered run can pass admission. A filtered run or a focused run
+reports under a different job name and skips the temporal/symmetry job.
 
 ## Qualify a release commit
 
 1. Merge the candidate commit to `main`.
 2. Record the full 40-character SwiftTLA commit SHA.
 3. Wait for the required `ci.yml` jobs to pass for that SHA.
-4. Make sure that `canonical-corpus-<SwiftTLA SHA>` exists for that SHA.
+4. Make sure that `canonical-corpus-<SwiftTLA SHA>` exists for that SHA. The
+   `swift-release-build` job of every `ci.yml` run uploads it.
 5. Run the full validation pipeline in admission mode against that SHA. It runs
    generated-machine and upstream TLC parity for every case, and temporal and symmetry
-   comparison. A green nightly run for the same SHA
-   also qualifies.
+   comparison.
 6. Wait for `Independent validation admission` to pass.
 7. Save the results: download the run's artifacts and attach them to the GitHub
    release for that SHA. Actions artifacts expire, so a run URL alone is not a

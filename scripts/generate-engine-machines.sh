@@ -30,11 +30,13 @@
 # still exists, so change that API in two steps: add the new API, regenerate, then remove the old one.
 #
 # swifttla-generate is built in release: the models' invariants nest deeper than swift-syntax's
-# parser allows in a debug build.
+# parser allows in a debug build. SWIFTTLA_BUILD_FLAGS adds flags to that build, so CI can reuse the
+# release build it has already made with the same flags.
 set -euo pipefail
 
 mode="${1:-write}"
 [[ "$mode" == write || "$mode" == --check ]] || { sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
+read -r -a build_flags <<< "${SWIFTTLA_BUILD_FLAGS:-}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
@@ -43,9 +45,9 @@ trap 'rm -rf "$scratch"' EXIT
 
 # Builds swifttla-generate from the tree as it is, then writes every machine into directory $1.
 generate() {
-    swift build -c release --product swifttla-generate >&2
+    swift build -c release ${build_flags[@]+"${build_flags[@]}"} --product swifttla-generate >&2
     local tool
-    tool="$(swift build -c release --product swifttla-generate --show-bin-path)/swifttla-generate"
+    tool="$(swift build -c release ${build_flags[@]+"${build_flags[@]}"} --product swifttla-generate --show-bin-path)/swifttla-generate"
     mkdir -p "$1"
     for model in Sources/SwiftTLAEngineModels/*.swift; do
         local name
