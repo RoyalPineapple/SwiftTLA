@@ -1,0 +1,43 @@
+import SwiftTLA
+import Testing
+import UpstreamParity
+
+struct NativeScenarioViewRoutingTests {
+    @Test("The corpus runner uses the chosen VIEW for its state count and invariant result")
+    func respectsSelectedView() throws {
+        typealias Machine = SearchAgreementViewedInvariants.Machine
+        let scenarios = try Machine.validationScenarios()
+        let viewed = try #require(scenarios.first { $0.name == "merged" })
+        let concrete = Machine.ValidationScenario.run("concrete", checking: viewed.checking.properties,
+            deadlock: nil, behavior: viewed.behavior)
+        let model = try compiledFixture(SearchAgreementViewedInvariants.self, in: "SearchAgreementFixtures.swift")
+
+        // The comparison runs start identically. Only the identity that admits new states changes.
+        let concreteStarts = try concrete.initialMachines().map(\.snapshot)
+        let viewedStarts = try viewed.initialMachines().map(\.snapshot)
+        #expect(concreteStarts == viewedStarts)
+        let complete = try NativeScenarioRun(concrete, rendered: model.render(validation: concrete), maximumStates: 3)
+        guard case .violated(let witness)? = complete.native.checks.properties["historyBelowTwo"] else {
+            Issue.record("Expected the complete-state run to find the hidden counterexample")
+            return
+        }
+        #expect(witness.steps.count == 3)
+
+        let rendered = try model.render(validation: viewed)
+        let selected = try #require(viewed.selectedViewOperator)
+        let configuration = try #require(rendered.tlaBundle.root.cfg)
+        #expect(configuration.contains("VIEW \(selected)"))
+        #expect(rendered.checkNames == ["historyBelowTwo"])
+        let streamed = try viewed.runValidation(maximumStates: 3, checking: viewed.checking,
+            stopOnViolation: true, stopOnReachability: false) { _ in }
+        #expect(streamed.completion == .exhausted)
+        #expect(streamed.states == 2 && streamed.edges == 2)
+
+        let captured = try NativeScenarioRun(viewed, rendered: rendered, maximumStates: 3)
+        try captured.validateExpectations()
+        let graph = try #require(captured.native.graph)
+        #expect(graph.graph.states.count == 2)
+        #expect(graph.graph.edges.count == 2)
+        #expect(captured.native.checks.properties["historyBelowTwo"] == .satisfied)
+    }
+}
