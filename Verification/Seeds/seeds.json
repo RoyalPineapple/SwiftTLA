@@ -1122,6 +1122,16 @@
     "why": "The call still names the correct linked operator, but the emitted private helper appears before its INSTANCE. The test checks the qualified call and both local and instance ordering in the imported module. It needs no TLC and does not check other library dependency shapes."
   },
   {
+    "id": "linked-export-discards-nested-instance-path",
+    "construct": "compiler-owned imports through nested module instances",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "        var path = [importName]",
+    "replace": "        guard qualifiers.isEmpty else { return nil }\n        var path = [importName]",
+    "expect_layer": "tests",
+    "expect_test": "LibraryDeclarationTests/nestedLibraryInstancePrecedesConsumers",
+    "why": "Discarding the resolved inner operator forces all transitive callers to flatten into the root and loses both imported modules. The test checks the declared closure, the root call and each step of the imported call chain."
+  },
+  {
     "id": "checked-operator-callback-drops-state-capture",
     "construct": "ordered checked results from operator parameters that read state",
     "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
