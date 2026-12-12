@@ -83,12 +83,41 @@ struct ResolvedFunctionRenderingTests {
             "RECURSIVE __ResolvedCalls_resolvedFunction0(_)",
             "__ResolvedCalls_resolvedFunction0(\(parameter)) == (\(parameter) + 1)"
         ])
-        #expect(try renderer.action(#require(program.behavior.actions.first).body) == "count' = __ResolvedCalls_resolvedFunction0(count)")
-        let module = try program.renderModule()
+        let action = try #require(program.behavior.actions.first).body
+        guard case .assign(_, let value) = action else {
+            Issue.record("Expected the resolved increment assignment")
+            return
+        }
+        #expect(try renderer.state(value) == "__ResolvedCalls_resolvedFunction0(count)")
+
+        let helper = "__SwiftTLACheckedCall0"
+        let call = "\(helper)([site |-> 0, operands |-> <<>>, value |-> count])"
+        let result = "\(helper)Result"
+        let write = "(LET \(result) == \(call) IN IF \(result).site = 0 THEN (count' = \(result).value) ELSE FALSE)"
+        #expect(try renderer.action(action) == write)
+
+        let source = try program.renderModule().renderedModuleSource
+        let lines = source.split(separator: "\n")
         // The module export names the only instance of the module's own definition after the author.
-        #expect(module.renderedModuleSource.contains("advance == count' = Increment(count)"))
-        #expect(module.renderedModuleSource.contains("Increment(\(parameter)) == (\(parameter) + 1)"))
-        #expect(!module.renderedModuleSource.contains("__ResolvedCalls_resolvedFunction"))
+        #expect(lines.contains { $0 == "Increment(\(parameter)) == (\(parameter) + 1)" })
+        #expect(!source.contains("__ResolvedCalls_resolvedFunction"))
+        #expect(lines.contains { $0 == "advance == \(write)" })
+        #expect(lines.contains { $0 == "LOCAL \(helper)(\(helper)Cell3) == (LET RECURSIVE \(helper)Fn0(_)" })
+        #expect(lines.contains { $0 == "    IN \(helper)Fn0(\(helper)Cell3))" })
+
+        let input = "\(helper)Cell0"
+        let left = "\(helper)Cell1", right = "\(helper)Cell2"
+        let definition = try #require(lines.first { $0.hasPrefix("    \(helper)Fn0(") })
+        #expect(definition.hasPrefix("    \(helper)Fn0(\(input)) == (LET \(left) == \(input) IN IF \(left).site = 0 "
+            + "THEN (LET \(right) == [site |-> 0, operands |-> <<>>, value |-> 1] IN IF \(right).site = 0 THEN (IF "))
+        #expect(definition.contains("ELSE (IF \(right).value > 0 THEN \(left).value <= "
+            + "((9 * 1000000000 + 223372036) * 1000000000 + 854775807) - (\(right).value)"))
+        #expect(definition.hasSuffix(" THEN [site |-> 0, operands |-> <<>>, value |-> (\(left).value + \(right).value)] "
+            + "ELSE [site |-> 1, operands |-> <<\(left).value, \(right).value>>]) ELSE \(right)) ELSE \(left))"))
+        #expect(lines.contains { $0 == "__SwiftTLAOverflowFailure0 == ~((\(call).site # 1))" })
+        #expect(lines.contains { $0 == "__SwiftTLAOverflowOperands0 == \(call).operands" })
+        #expect(lines.contains(#"__SwiftTLAOverflowOperation0 == "addition""#))
+
         var native = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ResolvedCalls")))
         let members = try native.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!members.contains("public static func render("))
