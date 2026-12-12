@@ -680,5 +680,15 @@
     "expect_layer": "tests",
     "expect_test": "KVsnapCorpusRenderingTests/compiledBundlesPreserveModuleClosureAndProperties",
     "why": "The PlusCal configuration still selects Termination, but its translation has no definition. The source remains available to a translator rerun, so the test inspects the actual bundled translation as shipped."
+  },
+  {
+    "id": "pluscal-witness-loses-dependency-edges",
+    "construct": "Declared module closure of the official PlusCal translation",
+    "file": "Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift",
+    "find": "imports: original.imports, dependencies: dependencies)",
+    "replace": "imports: original.imports, dependencies: dependencies.filter { _ in false })",
+    "expect_layer": "tests",
+    "expect_test": "KVsnapCorpusRenderingTests/retranslatedModuleRetainsImportedClosure",
+    "why": "Keeping the imported files but dropping their dependency edges prevents the official translation from reaching ClientCentric. The real KVsnap bundle must validate with its named instance and transitive imports."
   }
 ]
