@@ -110,7 +110,7 @@ struct GuardedStepExecutionTests {
             .replacingOccurrences(of: "1 / divisor", with: "1")
         let parsed = Parser.parse(source: booleanSource)
         let variant = try #require(parsed.statements.first?.item.as(EnumDeclSyntax.self))
-        let (compiled, source, _) = try TLASpecVerifier.parseAndVerifyRetainingSpecification(variant, linked: LinkedDeclarations([]))
+        let (compiled, source, _) = try TLASpecVerifier.parseAndVerifyRetainingSpecification(variant, linked: LinkedDeclarations(TLAStandardLibrary.linked))
         let procedure = try #require(source.sourceAlgorithms.first?.model.procedures.first)
         let localRoots = Set(procedure.parameters.map(\.root) + procedure.locals.map(\.root))
         #expect(compiled.program.layout.variables.contains { $0.declaration.name == "bodyReady" })
@@ -159,6 +159,6 @@ struct GuardedStepExecutionTests {
         #expect(failing.snapshot == before)
 
         let rendered = try compiledFixture(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
     }
 }

@@ -23,6 +23,10 @@ public macro _TLAValueEnum() = #externalMacro(module: "SwiftTLAPlugin", type: "V
           named(_formallyEqual), named(_formalHash), named(equal), named(hash), named(_formalKind))
 public macro _TLARecordValue() = #externalMacro(module: "SwiftTLAPlugin", type: "RecordValueMacro")
 
+/// The formal value of an enum whose cases carry payloads: a record tagged with the case name.
+@attached(extension, conformances: TLAValueType, names: named(defaultValue), named(tlaValue), named(init))
+public macro _TLAVariantValue() = #externalMacro(module: "SwiftTLAPlugin", type: "VariantValueMacro")
+
 /// A struct or enum that models in other modules use: declare it once, in a module the models' plugin links
 /// (`@TLAModelPlugin(Node.self, ...)`). A model names it as it names its own nested types, and two models that share it
 /// map it with `from:` instead of `projecting:`. Its formal value is the one the same declaration has nested in a model.

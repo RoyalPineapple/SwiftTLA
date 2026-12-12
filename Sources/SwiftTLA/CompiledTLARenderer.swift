@@ -2383,6 +2383,27 @@ struct CompiledTLARenderer {
                     }
                     tasks.append(.checkedView(shape, sourceType: value.resultType, start: parts.count))
                     tasks.append(.expression(value))
+                case .variantSwitch(let arms):
+                    // CASE on the tag; the arms are disjoint and cover every case, so the CASE needs no OTHER.
+                    let subject = expression.children[0]
+                    func field(_ name: String) -> String { isTLARecordFieldName(name) ? ".\(name)" : "[\(TLAValue.string(name))]" }
+                    var rendered: [StateRenderingTask] = [.text("(CASE ")]
+                    for (index, (arm, body)) in zip(arms, expression.children.dropFirst()).enumerated() {
+                        if index > 0 { rendered.append(.text(" [] ")) }
+                        rendered += [.text("("), .expression(subject),
+                                     .text(")\(field(CompiledVariantCase.tagField)) = \(TLAValue.string(arm.caseName)) -> ")]
+                        let bound = arm.binders.enumerated().compactMap { offset, binder in binder.map { (offset, $0) } }
+                        guard !bound.isEmpty else { rendered.append(.expression(body)); continue }
+                        rendered.append(.text("(LET "))
+                        for (position, (offset, binder)) in bound.enumerated() {
+                            let payload = arm.payloadField(offset)
+                            rendered += [.text("\(position > 0 ? " " : "")\(try binderName(binder)) == ("), .expression(subject),
+                                         .text(")\(field(payload.field))\(payload.position.map { "[\($0)]" } ?? "")")]
+                        }
+                        rendered += [.text(" IN "), .expression(body), .text(")")]
+                    }
+                    rendered.append(.text(")"))
+                    schedule(rendered)
                 case .nextState, .stutteringStep:
                     try schedule(expression.operation, expression.children)
                 case .value, .stateVariable, .boundValue:

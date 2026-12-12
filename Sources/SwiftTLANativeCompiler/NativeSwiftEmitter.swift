@@ -855,6 +855,7 @@ struct NativeSwiftEmitter {
                      .exists(let binding), .choose(let binding), .sequenceSelect(let binding),
                      .functionLiteral(let binding), .letValue(let binding): bound.insert(binding)
                 case .foldFunction(let bindings): bound.formUnion(bindings)
+                case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
                 case .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                      .enabledAction, .nextState, .stutteringStep, .printT, .printReturning:
                     inputs.contextDependent = true
@@ -1188,6 +1189,7 @@ struct NativeSwiftEmitter {
                  .functionLiteral(let binder), .letValue(let binder):
                 bound.insert(binder)
             case .foldFunction(let binders): bound.formUnion(binders)
+            case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
             case .stateVariable, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                  .enabledAction, .nextState, .stutteringStep, .printT, .printReturning, .call,
                  .checkedCall, .operatorReference, .operatorApplication, .letIn,
@@ -1252,7 +1254,7 @@ struct NativeSwiftEmitter {
             return try functionApplicationExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .except, .recordLiteral, .recordAccess:
             return try aggregateExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        case .caseExpr, .letValue, .call:
+        case .caseExpr, .letValue, .call, .variantSwitch:
             return try controlExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .operatorReference, .operatorApplication, .letIn, .checkedCall: throw unsupported("operator call must be resolved before native emission")
         }
@@ -2378,6 +2380,37 @@ struct NativeSwiftEmitter {
         """
     }
 
+    /// A case of an authored enum with payloads, built with the enum's own case: `Tree.node(left, key, right)`.
+    /// The tag operand names the case; the payload is one tuple of values, or one operand for each labelled value.
+    private mutating func variantCaseValue(
+        _ node: CompiledExpression, variant: CompiledVariantType, state: String, substitutions: [BinderID: String],
+        activeFunctions: Set<ResolvedFunctionID>
+    ) throws -> String {
+        guard case .value(.string(let caseName)) = node.children.first?.computation.operation,
+              let declared = variant.variantCase(named: caseName) else { throw unsupported("case of \(variant.name)") }
+        let typeName = try swiftType(node.resultType)
+        guard !declared.payload.isEmpty else { return "\(typeName).`\(caseName)`" }
+        let operands: [CompiledExpression]
+        if declared.labels == nil {
+            let tuple = node.children[1].computation
+            guard case .tupleLiteral = tuple.operation, tuple.children.count == declared.payload.count else {
+                throw unsupported("payload of \(variant.name).\(caseName)")
+            }
+            operands = tuple.children
+        } else {
+            operands = Array(node.children.dropFirst())
+        }
+        var arguments: [String] = []
+        for (index, operand) in operands.enumerated() {
+            var value = try expression(operand, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            if declared.payload[index] == .string {
+                value = "try SwiftTLA._NativeMachineOperations.authoredString(\(value))"
+            }
+            arguments.append(declared.labels.map { "\($0[index]): \(value)" } ?? value)
+        }
+        return "\(typeName).`\(caseName)`(\(arguments.joined(separator: ", ")))"
+    }
+
     private mutating func aggregateExpression(
         _ id: CompiledExpression, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
@@ -2451,6 +2484,10 @@ struct NativeSwiftEmitter {
             }())
             """
         case .recordLiteral(let declarations):
+            if case .named(let name) = node.resultType, let variant = program.enums.variants[name] {
+                return try variantCaseValue(node, variant: variant, state: state, substitutions: substitutions,
+                    activeFunctions: activeFunctions)
+            }
             let result = node.resultType
             guard let fields = result.recordFields else { throw unsupported("record literal") }
             if fields.map(\.name) == declarations {
@@ -2576,6 +2613,30 @@ struct NativeSwiftEmitter {
             let bodyCode = try self.expression(node.children[1], state: state, substitutions: nested, activeFunctions: activeFunctions)
             let declaration = try cachedBinding(named: binder(binding), type: valueType, value: valueCode)
             return "(try { () throws -> \(try swiftType(result)) in\n\(declaration)\nreturn \(bodyCode)\n}())"
+        case .variantSwitch(let arms):
+            // Swift's own switch over the authored enum: one case for each arm, binding each named payload value.
+            guard case .named(let name) = childType(0), let variant = program.enums.variants[name] else {
+                throw unsupported("switch over \(childType(0).swiftType)")
+            }
+            var cases: [String] = []
+            for (index, arm) in arms.enumerated() {
+                guard let declared = variant.variantCase(named: arm.caseName) else { throw unsupported("case \(arm.caseName)") }
+                var nested = substitutions
+                var patterns: [String] = []
+                for (binder, type) in zip(arm.binders, declared.payload) {
+                    guard let binder else { patterns.append("_"); continue }
+                    // The authored payload holds a Swift String; generated code computes with formal strings.
+                    nested[binder] = type == .string
+                        ? "SwiftTLA._NativeString(sourceString: \(self.binder(binder)))" : self.binder(binder)
+                    nativeBinderTypes[binder] = type
+                    patterns.append("let \(self.binder(binder))")
+                }
+                let value = try self.expression(node.children[index + 1], state: state, substitutions: nested,
+                    activeFunctions: activeFunctions)
+                let pattern = "`\(arm.caseName)`" + (patterns.isEmpty ? "" : "(\(patterns.joined(separator: ", ")))")
+                cases.append("case .\(pattern): return \(value)")
+            }
+            return "(try { () throws -> \(try swiftType(node.resultType)) in\nswitch \(try emit(0)) {\n\(cases.joined(separator: "\n"))\n}\n}())"
         case .call(let call):
             return try resolvedCall(call, argumentRoots: node.children, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         default: throw unsupported("controlExpression operation")

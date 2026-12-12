@@ -1821,6 +1821,7 @@ package final class ParserSession {
         let expectedType = expectedType ?? expectedEnumType.flatMap { try? sourceTypeResolver.resolve($0) }
         let expectedEnumType = expectedType?.enumerationType ?? expectedEnumType
         if let observation = effectObservation(expression, scope: scope) { return observation }
+        if let variant = decodeVariantExpression(expression, scope: scope, expectedType: expectedType) { return variant }
         if let decided = decodeTypedFacadeValueSection1(expression, scope: scope, expectedEnumType: expectedEnumType,
             expectedType: expectedType, requiresFormalResult: requiresFormalResult) { return decided }
         if let decided = decodeTypedFacadeValueSection2(expression, scope: scope, expectedEnumType: expectedEnumType,
@@ -2365,6 +2366,7 @@ package final class ParserSession {
         if SourceIntegerLiteral.value(expression) != nil || decodeSwiftIntegerBound(expression, scope: scope) != nil {
             return .int
         }
+        if let variant = variantValueType(expression, scope: scope) { return variant }
         if let call = expression.as(FunctionCallExprSyntax.self) {
             return typedCallValueType(call, scope: scope)
         }

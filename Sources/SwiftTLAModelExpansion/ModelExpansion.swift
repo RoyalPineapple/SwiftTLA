@@ -45,6 +45,8 @@ private struct DeclarationFacts {
     let hasMachine: Bool
     let configured: Bool
     let stateIdentityFields: [String]
+    /// The enums with payloads the model uses: each gets its formal value from `@_TLAVariantValue`.
+    let variants: Set<String>
     let configurationIdentityFields: [String]
     let actionIdentityPayloads: [(name: String, positions: [Int])]
 
@@ -54,6 +56,7 @@ private struct DeclarationFacts {
             return nil
         })
         enums = types.enumNames
+        variants = types.enumNames.intersection(model.program.enums.variants.keys)
         hasState = !model.isPair && !model.program.layout.variables.isEmpty
         // A pair is not a model definition: its two models are.
         hasMachine = !model.isPair && (hasState || !model.program.behavior.actions.isEmpty)
@@ -158,6 +161,10 @@ extension ModelExpansion {
                 guard use.found else { return [] }
             }
             return ["@_TLARecordValue"]
+        }
+        if let variant = member.as(EnumDeclSyntax.self),
+           declarationFacts(declaration)?.variants.contains(variant.name.sourceIdentifierName) == true {
+            return ["@_TLAVariantValue"]
         }
         guard let enumDeclaration = member.as(EnumDeclSyntax.self), enumDeclaration.inheritanceClause != nil,
               let value = NestedValueMacro(enumDeclaration) else { return [] }

@@ -16,6 +16,7 @@ public struct EffectsMacro: EffectsExpansion {}
 public struct FiniteEnumMacro: FiniteEnumExpansion {}
 public struct ValueEnumMacro: ValueEnumExpansion {}
 public struct RecordValueMacro: RecordValueExpansion {}
+public struct VariantValueMacro: VariantValueExpansion {}
 public struct SpecExpressionMacro: SpecExpressionExpansion {}
 public struct SharedTypeMacro: SharedTypeExpansion {}
 
@@ -31,6 +32,7 @@ struct SwiftTLAPlugin: CompilerPlugin {
         FiniteEnumMacro.self,
         ValueEnumMacro.self,
         RecordValueMacro.self,
+        VariantValueMacro.self,
         SpecExpressionMacro.self,
         SharedTypeMacro.self
     ]

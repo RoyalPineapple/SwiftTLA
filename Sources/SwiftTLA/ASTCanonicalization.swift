@@ -530,6 +530,22 @@ func stateKey(_ expression: StateExpr, environment: [String: String], next: inou
             case .letValue(let name, let value, let body):
                 tasks.append(.bind(.letValue, variable: name, body: body, environment: environment))
                 tasks.append(.expression(value, environment: environment))
+            case .variantSwitch(let subject, let arms):
+                var descriptions: [String] = []
+                var bodies: [(StateExpr, [String: String])] = []
+                for arm in arms {
+                    let (canonical, extended) = allocate(arm.bindings.compactMap { $0 }, environment: environment)
+                    var names = canonical.makeIterator()
+                    let bound = arm.bindings.map { $0 == nil ? "_" : names.next()! }
+                    descriptions.append("\(arm.caseName)\(arm.labels.map { "{\($0.joined(separator: ","))}" } ?? "")"
+                        + "(\(bound.joined(separator: ",")))")
+                    bodies.append((arm.body, extended))
+                }
+                tasks.append(.finish(arms.count + 1) { values in
+                    "variantSwitch(\(values[0]),[\(zip(descriptions, values.dropFirst()).map { "\($0):\($1)" }.joined(separator: ","))])"
+                })
+                for (body, extended) in bodies.reversed() { tasks.append(.expression(body, environment: extended)) }
+                tasks.append(.expression(subject, environment: environment))
             case .letIn(let operators, let body):
                 tasks.append(.letOperators(
                     operators,

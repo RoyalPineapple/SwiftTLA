@@ -178,6 +178,8 @@ private enum ExpressionCheckTask {
     case completeOccurrence(CheckedType)
     case caseOperands(index: Int, type: CompiledValueType, expected: CompiledValueType)
     case caseValue(index: Int, expected: CompiledValueType)
+    case variantArm(index: Int, type: CompiledValueType, expected: CompiledValueType)
+    case variantArmValue(index: Int, expected: CompiledValueType)
     case recordFields(ArraySlice<CompiledRecordEntry>, expected: CompiledValueType)
     case finishRecord(expected: CompiledValueType)
     case finishTuple(expected: CompiledValueType)
@@ -781,6 +783,17 @@ package struct CompiledTypeChecker: Sendable {
         }
     }
 
+    /// The fields of a variant case's record and their types: the tag, then the payload tuple or labelled values.
+    private static func variantFields(_ declared: CompiledVariantCase) -> [CompiledFieldType] {
+        var fields = [CompiledFieldType(name: CompiledVariantCase.tagField, type: .string)]
+        if let labels = declared.labels {
+            fields += zip(labels, declared.payload).map { CompiledFieldType(name: $0, type: $1) }
+        } else if !declared.payload.isEmpty {
+            fields.append(.init(name: CompiledVariantCase.valuesField, type: .tuple(declared.payload)))
+        }
+        return fields
+    }
+
     private func checkedType(
         _ source: CompiledValueType, expected: CompiledValueType, operandContexts: [CompiledValueType] = []
     ) throws -> CheckedType {
@@ -1336,6 +1349,14 @@ package struct CompiledTypeChecker: Sendable {
                         ancestors.append(expression)
                         operandFrames.append([:])
                         pending.append(.caseOperands(index: 0, type: expected, expected: expected))
+                    case .variantSwitch:
+                        // The subject first: its variant gives each arm's payload types.
+                        ancestors.append(expression)
+                        operandFrames.append([:])
+                        pending.append(contentsOf: [
+                            .variantArm(index: 1, type: expected, expected: expected),
+                            .discard, .retainOperand(0), .check(expression.children[0], expected: .unknown)
+                        ])
                     case .recordAccess(_):
                         let source = expression.children[0]
 
@@ -1432,6 +1453,20 @@ package struct CompiledTypeChecker: Sendable {
                         pending.append(contentsOf: [.updateKey(expected: expected), .discard, .retainOperand(0), .check(source, expected: expected)])
                     case .recordLiteral(let declarations):
                         let record = zip(declarations, expression.children).map { CompiledRecordEntry(name: $0, value: $1) }
+                        if case .named(let name) = expression.resultType, let variant = enums.variants[name] {
+                            // A case of an enum with payloads: the tag names the case, the other fields its payload.
+                            guard case .value(.string(let caseName)) = expression.children.first?.operation,
+                                  let declared = variant.variantCase(named: caseName),
+                                  declarations == declared.recordFieldNames else {
+                                throw CompiledValueType.diagnostic("variant.\(name)", "a case of \(name) is a tagged record of its declared case")
+                            }
+                            _ = try CompiledValueType.merge(expression.resultType, expected)
+                            ancestors.append(expression)
+                            operandFrames.append([:])
+                            pending.append(contentsOf: [.finishRecord(expected: expression.resultType),
+                                .recordFields(record[...], expected: .record(Self.variantFields(declared)))])
+                            break
+                        }
                         let context: CompiledValueType
                         if case .nominalRecord = expression.resultType {
                             context = try CompiledValueType.merge(expression.resultType, expected)
@@ -2347,6 +2382,44 @@ package struct CompiledTypeChecker: Sendable {
                         ])
                     }
                     }()
+                case .variantArm(let index, let type, let expected):
+                    try { () throws in
+                    guard let expression = ancestors.last, case .variantSwitch(let arms) = expression.operation,
+                          let subject = operandFrames.last?[0] else {
+                        throw CompiledValueType.diagnostic("variant", "missing checked switch")
+                    }
+                    guard case .named(let name) = subject.resultType, let variant = enums.variants[name] else {
+                        throw CompiledValueType.diagnostic("variant", "a switch reads a value of an enum with payloads, "
+                            + "not \(subject.resultType.swiftType)")
+                    }
+                    if index == expression.children.count {
+                        let checked = try checkedType(type, expected: expected)
+                        results.append(checked.type)
+                        try finish(.init(type: checked.type, computationType: checked.computationType,
+                            operandContexts: [subject.resultType] + Array(repeating: checked.computationType, count: arms.count)),
+                            in: &self)
+                        return
+                    }
+                    let arm = arms[index - 1]
+                    guard let declared = variant.variantCase(named: arm.caseName), declared.payload.count == arm.binders.count else {
+                        throw CompiledValueType.diagnostic("variant.\(name)", "\(name) has no case \(arm.caseName) "
+                            + "with \(arm.binders.count) payload values")
+                    }
+                    for (binder, payload) in zip(arm.binders, declared.payload) {
+                        if let binder { bindings[binder] = payload }
+                    }
+                    pending.append(contentsOf: [
+                        .variantArmValue(index: index + 1, expected: expected),
+                        .retainOperand(index), .check(expression.children[index], expected: type)
+                    ])
+                    }()
+                case .variantArmValue(let index, let expected):
+                    try { () throws in
+                    guard let type = results.popLast() else {
+                        throw CompiledValueType.diagnostic("variant", "missing checked switch arm")
+                    }
+                    pending.append(.variantArm(index: index, type: type, expected: expected))
+                    }()
                 case .caseValue(let index, let expected):
                     try { () throws in
                     guard let type = results.popLast() else {
@@ -2671,6 +2744,18 @@ package struct CompiledTypeChecker: Sendable {
                             throw CompiledValueType.diagnostic("record", "missing checked field")
                         }
                         return .init(name: name, type: child.resultType)
+                    }
+                    if case .named(let name) = expected, let variant = enums.variants[name],
+                       case .value(.string(let caseName))? = ancestors.last?.children.first?.operation,
+                       let declared = variant.variantCase(named: caseName) {
+                        let declaredFields = Self.variantFields(declared)
+                        for (field, declaration) in zip(fields, declaredFields) {
+                            _ = try CompiledValueType.merge(declaration.type, field.type)
+                        }
+                        let checked = try checkedType(expected, expected: expected, operandContexts: declaredFields.map(\.type))
+                        results.append(checked.type)
+                        try finish(checked, in: &self)
+                        return
                     }
                     let operandContexts = fields.map(\.type)
                     let result: CompiledValueType

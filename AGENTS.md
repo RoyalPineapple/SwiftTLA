@@ -43,6 +43,7 @@
 | `Do`, `While`, `Loop` step | one label | each variable assigned at most once on a control path; a call sets the callee's parameters and locals; `call` is last or followed by `return`; `return`, `goto` and `Stop` are last; nothing follows a compound statement that contains one of them (3.7) |
 | `Procedure`, `Call`, `Return` | `procedure`, `call`, `return` | recursion through the procedure stack; a call is a statement, never an expression; locals initialized with `=` only (3.4) |
 | helper function (lane `takeover/fold-export`) | operator in the `define` block | pure: no procedure call, no label; reads global variables at the start of the step (3.6) |
+| `switch` with payload bindings (enum with payloads) in a helper | `CASE v.tag = "c" -> LET x == v.values[i] IN e [] ...` in the operator | an expression; every case handled, so no `OTHER`; no label or call (3.6) |
 
 ## Types First
 

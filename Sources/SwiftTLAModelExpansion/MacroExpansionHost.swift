@@ -20,6 +20,7 @@ package enum MacroExpansionHost {
     package struct FiniteEnumMacro: FiniteEnumExpansion {}
     package struct ValueEnumMacro: ValueEnumExpansion {}
     package struct RecordValueMacro: RecordValueExpansion {}
+    package struct VariantValueMacro: VariantValueExpansion {}
     package struct SpecExpressionMacro: SpecExpressionExpansion {}
     package struct SharedTypeMacro: SharedTypeExpansion {}
 
@@ -30,6 +31,7 @@ package enum MacroExpansionHost {
         "_TLAFiniteEnum": MacroSpec(type: FiniteEnumMacro.self, conformances: ["FiniteTLAValueDomain"]),
         "_TLAValueEnum": MacroSpec(type: ValueEnumMacro.self),
         "_TLARecordValue": MacroSpec(type: RecordValueMacro.self, conformances: ["_GeneratedRecordValue"]),
+        "_TLAVariantValue": MacroSpec(type: VariantValueMacro.self, conformances: ["TLAValueType"]),
         "_TLAState": MacroSpec(type: AuthoredStateMacro.self, conformances: ["_AuthoredModelState"]),
         "_TLAConfiguration": MacroSpec(type: AuthoredConfigurationMacro.self, conformances: ["_AuthoredConfiguration"]),
         "TLAName": MacroSpec(type: FormalNameMacro.self),

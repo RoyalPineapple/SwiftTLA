@@ -16,6 +16,9 @@ struct TypeOKPredicate {
     let enumerations: [String: Set<CompiledValue>]
     /// The TLA+ text of a member of an enumeration, or nil when it cannot be written.
     let literal: (CompiledValue) -> String?
+    /// The enums whose cases carry payloads. Each has a `RECURSIVE` predicate, `<prefix>Is<name>(_)`, because the set
+    /// of its values may be infinite (every tree), so membership cannot be written as a set.
+    var variants: [String: CompiledVariantType] = [:]
 
     /// The standard modules a predicate reads; the module that holds it extends them.
     struct Needs: OptionSet {
@@ -49,6 +52,8 @@ struct TypeOKPredicate {
             return "\(value) \\in \(name)"
         case .finite(let members):
             return membership(value, members)
+        case .named(let name) where variants[name] != nil:
+            return "\(variantPredicateName(name))(\(value))"
         case .named(let name):
             return enumerations[name].flatMap { membership(value, $0.sorted()) }
         case .set(let element):
@@ -93,14 +98,67 @@ struct TypeOKPredicate {
         return "\(value) \\in {\(written.sorted().joined(separator: ", "))}"
     }
 
-    /// The `TypeOK` definition over `variables` (formal name and type), and the standard modules it reads,
-    /// or nil when no variable's type gives a conjunct.
+    /// The `TypeOK` definition over `variables` (formal name and type), preceded by the `RECURSIVE` predicates of
+    /// the enums with payloads it reads, and the standard modules it reads, or nil when no variable's type gives a
+    /// conjunct.
     func definition(named name: String, over variables: [(name: String, type: CompiledValueType)])
         -> (text: String, modules: Set<StandardModule>)? {
         var needs: Needs = []
         let conjuncts = variables.compactMap { predicate($0.name, $0.type, needs: &needs) }
         guard !conjuncts.isEmpty else { return nil }
-        return ("\(name) ==\n" + conjuncts.map { "    /\\ \($0)" }.joined(separator: "\n"), needs.modules)
+        let variantDefinitions = variantNames(in: variables.map(\.type)).flatMap { variantDefinition($0, needs: &needs) }
+        let typeOK = "\(name) ==\n" + conjuncts.map { "    /\\ \($0)" }.joined(separator: "\n")
+        return ((variantDefinitions + [typeOK]).joined(separator: "\n"), needs.modules)
+    }
+
+    func variantPredicateName(_ name: String) -> String {
+        prefix + "Is" + name.split(separator: ".").joined(separator: "_")
+    }
+
+    /// The variants `types` hold, directly or through a payload, in the order they are first met.
+    private func variantNames(in types: [CompiledValueType]) -> [String] {
+        var names: [String] = []
+        var pending = Array(types.reversed())
+        var visited: Set<CompiledValueType> = []
+        while let type = pending.popLast() {
+            guard visited.insert(type).inserted else { continue }
+            if case .named(let name) = type, let variant = variants[name] {
+                names.append(name)
+                pending.append(contentsOf: variant.cases.flatMap(\.payload).reversed())
+            }
+            pending.append(contentsOf: type.components.reversed())
+        }
+        return names
+    }
+
+    /// `RECURSIVE <prefix>Is<name>(_)` and its definition: one disjunct for each case, which checks the record's
+    /// fields, then its tag, then each payload value. Shape comes before field reads, so TLC's left-to-right `/\`
+    /// reads no field that is not there.
+    private func variantDefinition(_ name: String, needs: inout Needs) -> [String] {
+        guard let variant = variants[name] else { return [] }
+        let predicateName = variantPredicateName(name)
+        let value = prefix + "Value"
+        let tag = TLAValue.string(CompiledVariantCase.tagField).description
+        let disjuncts = variant.cases.map { item -> String in
+            let caseName = TLAValue.string(item.name).description
+            guard !item.payload.isEmpty else { return "\(value) = [\(CompiledVariantCase.tagField) |-> \(caseName)]" }
+            let fields = item.recordFieldNames.map { TLAValue.string($0).description }
+            var conjuncts = ["DOMAIN \(value) = {\(fields.joined(separator: ", "))}", "\(value)[\(tag)] = \(caseName)"]
+            let reads: [String]
+            if let labels = item.labels {
+                reads = labels.map { "\(value)[\(TLAValue.string($0).description)]" }
+            } else {
+                let values = "\(value)[\(TLAValue.string(CompiledVariantCase.valuesField).description)]"
+                conjuncts.append("DOMAIN \(values) = {\(item.payload.indices.map { "\($0 + 1)" }.joined(separator: ", "))}")
+                reads = item.payload.indices.map { "\(values)[\($0 + 1)]" }
+            }
+            conjuncts += zip(reads, item.payload).compactMap { read, type in
+                predicate(read, type, needs: &needs).map { "(\($0))" }
+            }
+            return "/\\ " + conjuncts.joined(separator: "\n       /\\ ")
+        }
+        return ["RECURSIVE \(predicateName)(_)",
+                "\(predicateName)(\(value)) ==\n" + disjuncts.map { "    \\/ \($0)" }.joined(separator: "\n")]
     }
 }
 
@@ -116,10 +174,11 @@ extension CompiledProgram {
         var prefix = "__SwiftTLATypeOK"
         while reserved.contains(where: { $0.hasPrefix(prefix) }) { prefix += "_" }
         let symbols = moduleMetadata.modelValueSymbols
-        let predicate = TypeOKPredicate(prefix: prefix, configuredIntegers: configuredIntegers,
+        var predicate = TypeOKPredicate(prefix: prefix, configuredIntegers: configuredIntegers,
             enumerations: enums.domains) { [layout] member in
             (try? member.rendered(using: layout)).map { RenderedSpecification.renamingModelValues($0, names: symbols).description }
         }
+        predicate.variants = enums.variants
         let variables = layout.variables.filter { $0.declaration.origin == .source }.compactMap { slot in
             variableTypes[slot.id].map { (name: slot.formalName, type: $0) }
         }

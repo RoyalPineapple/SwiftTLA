@@ -76,6 +76,9 @@ extension ParserSession {
                       call.arguments.count == 1, let value = call.arguments.first, value.label == nil,
                       call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty {
                 (input, isDomain) = (value.expression, member.declName.baseName.text == "oneOf")
+                if isDomain, let variant = variantOfAllValues(input) {
+                    throw SourceParseDiagnostic(message: Self.variantDomainRule(variant), source: input)
+                }
             } else {
                 throw SourceParseDiagnostic(message: "Initialize this field with .value(expression) or .oneOf(domain).", source: field.identifier)
             }
