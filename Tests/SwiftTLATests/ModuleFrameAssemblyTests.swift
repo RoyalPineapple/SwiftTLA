@@ -34,9 +34,9 @@ struct ModuleFrameAssemblyTests {
         let view = try source.checkingView()
         #expect(view.extends("Integers"))
         #expect(!view.extends("TLC"))
-        let extended = try #require(view.extending("TLC"))
+        let extended = view.extending("TLC")
         #expect(extended.extending("TLC") == extended)
-        #expect(extended.text == "---- MODULE WithImports ----\\nEXTENDS Integers, TLCExtra, TLC\\n\\nReady == TRUE\\n====\\n")
+        #expect(extended.text == "---- MODULE WithImports ----\nEXTENDS Integers, TLCExtra, TLC\n\nReady == TRUE\n====\n")
         #expect(!source.extends("TLC"))
     }
 

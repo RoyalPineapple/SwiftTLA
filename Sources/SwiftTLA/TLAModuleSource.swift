@@ -5,13 +5,14 @@
 package struct TLAModuleSource: Sendable, Hashable {
     package let name: String
     private var headerComments: [String]
-    /// The `EXTENDS` line, the body and any appended definitions: one element for each line or definition.
+    private var imports: [String]
     private var content: [String]
 
     package init(name: String, headerComments: [String] = [], extends: [String], body: [String]) {
         self.name = name
         self.headerComments = headerComments
-        content = (extends.isEmpty ? [] : ["EXTENDS \(extends.joined(separator: ", "))"]) + body
+        imports = extends
+        content = body
     }
 
     /// The module with these definitions after its body, before the terminator.
@@ -21,30 +22,22 @@ package struct TLAModuleSource: Sendable, Hashable {
         return result
     }
 
-    /// The module extending `module` as well, or nil when the frame cannot add it (its content is one block
-    /// of text, as a checking view's is).
-    package func extending(_ module: String) -> Self? {
+    package func extending(_ module: String) -> Self {
+        guard !extends(module) else { return self }
         var result = self
-        guard let first = content.first, first.hasPrefix("EXTENDS ") else {
-            result.content.insert("EXTENDS \(module)", at: 0)
-            return result
-        }
-        guard !first.contains("\n") else { return nil }
-        guard !first.dropFirst("EXTENDS ".count).components(separatedBy: ", ").contains(module) else { return self }
-        result.content[0] = first + ", " + module
+        result.imports.append(module)
         return result
     }
 
-    /// Whether the frame's `EXTENDS` line names `module`.
     package func extends(_ module: String) -> Bool {
-        guard let first = content.first, first.hasPrefix("EXTENDS "), !first.contains("\n") else { return false }
-        return first.dropFirst("EXTENDS ".count).components(separatedBy: ", ").contains(module)
+        imports.contains(module)
     }
 
     package var text: String {
         let header = [moduleLine] + headerComments
-        let encodesStrings = (header + content).contains { $0.contains(FormalStringEncoding.prefix) }
-        return (header + (encodesStrings ? [FormalStringEncoding.declaration] : []) + content + ["===="])
+        let declarations = imports.isEmpty ? content : ["EXTENDS \(imports.joined(separator: ", "))"] + content
+        let encodesStrings = (header + declarations).contains { $0.contains(FormalStringEncoding.prefix) }
+        return (header + (encodesStrings ? [FormalStringEncoding.declaration] : []) + declarations + ["===="])
             .joined(separator: "\n") + "\n"
     }
 
