@@ -32,8 +32,9 @@ private func counterSource(actions: [String], operation: String) -> String {
                 var written: Bool = false
             }
             enum Action: String, CaseIterable, Sendable { case \(actions.joined(separator: ", ")) }
-            static let spec: TLASpec = #spec(State.self, actions: Action.self,
-                initially: .init(value: .oneOf(SetExpr<Int>.literal(0, 9223372036854775807)))) { state in
+            static let spec: TLASpec = #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+                let state = State.initially(in: scope,
+                    value: .oneOf(SetExpr<Int>.literal(0, 9223372036854775807)))
                 Algorithm("counter") {
                     \(steps.joined(separator: "\n"))
                 }
