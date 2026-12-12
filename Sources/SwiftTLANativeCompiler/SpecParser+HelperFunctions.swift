@@ -72,11 +72,11 @@ extension ParserSession {
                     + "and returns a value, with no default.",
                 source: parameter)
             guard parameter.ellipsis == nil, parameter.defaultValue == nil else { throw rejection }
-            if let closure = ModelHelperFunctions.closureType(parameter.type) {
+            if let closure = HelperFunctionSyntax.closureType(parameter.type) {
                 let result = closure.returnClause.type.trimmedDescription
                 guard closure.effectSpecifiers == nil, result != "Void", result != "()",
                       closure.parameters.allSatisfy({ !$0.type.is(AttributedTypeSyntax.self)
-                          && ModelHelperFunctions.closureType($0.type) == nil }) else { throw rejection }
+                          && HelperFunctionSyntax.closureType($0.type) == nil }) else { throw rejection }
                 parameters.append(.init(label: label, name: local, types: closure.parameters.map(\.type),
                     arity: closure.parameters.count, shape: nil, typeName: nil))
                 continue

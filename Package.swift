@@ -16,6 +16,7 @@ let package = Package(
     products: [
         .library(name: "SwiftTLA", targets: ["SwiftTLA"]),
         .library(name: "SwiftTLAMacros", targets: ["SwiftTLAMacros"]),
+        .library(name: "SwiftTLADeclarations", targets: ["SwiftTLADeclarations"]),
         .library(name: "SwiftTLAPortChecker", targets: ["SwiftTLAPortChecker", "UpstreamParity"]),
         .library(name: "SwiftTLAModelExpansion", targets: ["SwiftTLAModelExpansion"]),
         .library(name: "SwiftTLANativeCompiler", targets: ["SwiftTLANativeCompiler"])
@@ -26,10 +27,12 @@ let package = Package(
     ],
     targets: [
         .target(name: "SwiftTLA", dependencies: [crypto], swiftSettings: settings),
-        .target(name: "SwiftTLAMacros", dependencies: ["SwiftTLA", "SwiftTLAPlugin"], swiftSettings: settings),
+        .target(name: "SwiftTLAMacros", dependencies: ["SwiftTLA", "SwiftTLADeclarations", "SwiftTLAModelPlugin"], swiftSettings: settings),
+        .target(name: "SwiftTLADeclarations", dependencies: ["SwiftTLA", "SwiftTLADeclarationPlugin"], swiftSettings: settings),
         .target(name: "SwiftTLACompilerSupport", dependencies: [
             "SwiftTLA",
             .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
         ], swiftSettings: settings),
         .target(name: "SwiftTLANativeCompiler", dependencies: [
@@ -49,8 +52,22 @@ let package = Package(
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], swiftSettings: settings),
+        .target(name: "SwiftTLADeclarationExpansion", dependencies: [
+            "SwiftTLA", "SwiftTLACompilerSupport",
+            .product(name: "SwiftBasicFormat", package: "swift-syntax"),
+            .product(name: "SwiftDiagnostics", package: "swift-syntax"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
+        ], swiftSettings: settings),
+        .macro(name: "SwiftTLADeclarationPlugin", dependencies: [
+            "SwiftTLADeclarationExpansion",
+            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
+        ], swiftSettings: settings),
         .target(name: "SwiftTLAModelExpansion", dependencies: [
-            "SwiftTLA", "SwiftTLANativeCompiler", "SwiftTLACompilerSupport", "SwiftTLAModelPluginMacro",
+            "SwiftTLA", "SwiftTLANativeCompiler", "SwiftTLACompilerSupport", "SwiftTLADeclarationExpansion", "SwiftTLAModelPluginMacro",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -60,7 +77,7 @@ let package = Package(
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
         ], swiftSettings: settings),
-        .macro(name: "SwiftTLAPlugin", dependencies: [
+        .macro(name: "SwiftTLAModelPlugin", dependencies: [
             "SwiftTLAModelExpansion", "SwiftTLA",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
@@ -110,7 +127,7 @@ if hasPorts {
         .target(name: "UpstreamFormalModules", dependencies: ["SwiftTLA"],
             path: "Ports/Sources/UpstreamPorts/KeyValueStore/Modules", swiftSettings: settings),
         // The German protocol's shared types (@TLAShared), linked by UpstreamModelPlugin.
-        .target(name: "GermanProtocolTypes", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
+        .target(name: "GermanProtocolTypes", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
             path: "Ports/Sources/GermanProtocolTypes", swiftSettings: settings),
         .macro(name: "UpstreamModelPlugin", dependencies: [
             "SwiftTLA", "SwiftTLAModelExpansion", "UpstreamFormalModules", "GermanProtocolTypes",
@@ -140,7 +157,7 @@ if hasPorts {
 
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests") {
     // Shared declarations in their own module, for the tests of models that name them.
-    package.targets.append(.target(name: "SharedTypeFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
+    package.targets.append(.target(name: "SharedTypeFixtures", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
         path: "Tests/SharedTypeFixtures", swiftSettings: settings))
     package.targets.append(.macro(name: "LibraryFixturePlugin", dependencies: [
         "SharedTypeFixtures", "SwiftTLA", "SwiftTLAModelExpansion",

@@ -1,5 +1,5 @@
 import SwiftTLA
-import SwiftTLAMacros
+import SwiftTLADeclarations
 
 // Shared declarations in their own module, as a model plugin links them (`@TLAModelPlugin(SharedPhase.self, ...)`).
 // SharedDeclarationTests compiles models that name them with the same linked list.

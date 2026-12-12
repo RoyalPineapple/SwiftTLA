@@ -1,5 +1,4 @@
 import SwiftSyntax
-import SwiftSyntaxBuilder
 import SwiftTLA
 import SwiftTLACompilerSupport
 
@@ -22,15 +21,6 @@ package struct ModelHelperFunctions {
 
     package static let empty = Self(helpers: [])
 
-    /// The static functions declared directly in the model, in declaration order.
-    package static func staticFunctions(in members: MemberBlockItemListSyntax) -> [FunctionDeclSyntax] {
-        members.compactMap { member in
-            guard let function = member.decl.as(FunctionDeclSyntax.self),
-                  function.modifiers.contains(where: { $0.name.text == "static" }) else { return nil }
-            return function
-        }
-    }
-
     /// The plain names a syntax tree refers to, in source order, without repeats. A member name (`.count` in
     /// `items.count`) is not a plain name.
     static func referencedNames(in node: some SyntaxProtocol) -> [String] {
@@ -42,7 +32,7 @@ package struct ModelHelperFunctions {
     /// The helpers `closure` calls, directly or through another helper, in the order they are first met. Nothing
     /// is checked: an overloaded name is left out, and a cycle is followed once.
     static func calledFunctions(in members: MemberBlockItemListSyntax, startingAt names: [String]) -> [FunctionDeclSyntax] {
-        let functions = staticFunctions(in: members)
+        let functions = HelperFunctionSyntax.staticFunctions(in: members)
         var byName: [String: FunctionDeclSyntax] = [:]
         for function in functions {
             byName[function.name.sourceIdentifierName] = byName[function.name.sourceIdentifierName] ?? function
@@ -72,7 +62,7 @@ package struct ModelHelperFunctions {
     static func read(in members: MemberBlockItemListSyntax, startingAt names: [String]) throws(SourceParseDiagnostic) -> Self {
         let called = calledFunctions(in: members, startingAt: names)
         guard !called.isEmpty else { return .empty }
-        let all = staticFunctions(in: members)
+        let all = HelperFunctionSyntax.staticFunctions(in: members)
         for function in called where all.filter({ $0.name.sourceIdentifierName == function.name.sourceIdentifierName }).count > 1 {
             throw SourceParseDiagnostic(
                 message: "Helper function '\(function.name.sourceIdentifierName)' is declared more than once. Give each helper its own name.",
@@ -129,7 +119,7 @@ package struct ModelHelperFunctions {
                                                       cycle members: [String]) throws(SourceParseDiagnostic) {
         let name = function.name.sourceIdentifierName
         guard !members.isEmpty else { return }
-        if let parameter = function.signature.parameterClause.parameters.first(where: { closureType($0.type) != nil }) {
+        if let parameter = function.signature.parameterClause.parameters.first(where: { HelperFunctionSyntax.closureType($0.type) != nil }) {
             let local = (parameter.secondName ?? parameter.firstName).text
             throw SourceParseDiagnostic(
                 message: recursionThroughClosureRule(name, cycle: members, reason: "it takes the closure parameter '\(local)'"),
@@ -203,63 +193,7 @@ extension ModelHelperFunctions {
     /// time it builds the same call, `Name(args)` with a `LAMBDA` for each closure. A helper whose signature has
     /// no such overload gets none; the parse reports it.
     package static func modelExpressionOverloads(in members: MemberBlockItemListSyntax, closure: ClosureExprSyntax) -> [DeclSyntax] {
-        calledFunctions(in: members, startingAt: referencedNames(in: closure)).compactMap { modelExpressionOverload($0) }
+        calledFunctions(in: members, startingAt: referencedNames(in: closure)).compactMap { HelperFunctionSyntax.modelExpressionOverload($0) }
     }
 
-    /// The function type of a closure parameter, without attributes such as `@escaping`.
-    static func closureType(_ type: TypeSyntax) -> FunctionTypeSyntax? {
-        if let attributed = type.as(AttributedTypeSyntax.self) { return closureType(attributed.baseType) }
-        if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first {
-            return closureType(only.type)
-        }
-        return type.as(FunctionTypeSyntax.self)
-    }
-
-    package static func modelExpressionOverload(_ function: FunctionDeclSyntax, library: String? = nil) -> DeclSyntax? {
-        let name = function.name.sourceIdentifierName
-        guard let result = function.signature.returnClause?.type.trimmedDescription,
-              function.signature.effectSpecifiers == nil else { return nil }
-        var generics = function.genericParameterClause?.parameters.map { parameter -> String in
-            let inherited = parameter.inheritedType.map { $0.trimmedDescription + " & " } ?? ""
-            return "\(parameter.name.text): \(inherited)SwiftTLA.TLAValueType"
-        } ?? []
-        var parameters: [String] = []
-        var arguments: [String] = []
-        for (position, parameter) in function.signature.parameterClause.parameters.enumerated() {
-            guard parameter.ellipsis == nil, parameter.defaultValue == nil,
-                  !parameter.type.is(AttributedTypeSyntax.self) || closureType(parameter.type) != nil else { return nil }
-            let local = (parameter.secondName ?? parameter.firstName).text
-            let spelling = parameter.secondName == nil ? parameter.firstName.text : "\(parameter.firstName.text) \(local)"
-            guard let closure = closureType(parameter.type) else {
-                parameters.append("\(spelling): some SwiftTLA.TypedExpression<\(parameter.type.trimmedDescription)>")
-                arguments.append(".value(\(local).stateExpr)")
-                continue
-            }
-            let resultType = "__HelperResult\(position)"
-            generics.append("\(resultType): SwiftTLA.TypedExpression<\(closure.returnClause.type.trimmedDescription)>")
-            let inputs = closure.parameters.map { "SwiftTLA.Expr<\($0.type.trimmedDescription)>" }
-            parameters.append("\(spelling): (\(inputs.joined(separator: ", "))) -> \(resultType)")
-            let binders = (0..<closure.parameters.count).map { "\"__\(name)_\(local)_\($0)\"" }
-            let values = zip(binders, closure.parameters).map { binder, input in
-                "SwiftTLA.Expr<\(input.type.trimmedDescription)>(SwiftTLA.StateExpr.variable(\(binder)))"
-            }
-            arguments.append(".operator(.lambda(SwiftTLA.FormalLambda(parameters: [\(binders.joined(separator: ", "))], "
-                + "body: \(local)(\(values.joined(separator: ", "))).stateExpr)))")
-        }
-        let genericClause = generics.isEmpty ? "" : "<\(generics.joined(separator: ", "))>"
-        let whereClause = function.genericWhereClause.map { " " + $0.trimmedDescription } ?? ""
-        let access = library == nil ? "" : function.modifiers.first(where: { ["public", "package"].contains($0.name.text) })
-            .map { $0.name.text + " " } ?? ""
-        let header = "\(access)static func \(name)\(genericClause)(\(parameters.joined(separator: ", "))) -> SwiftTLA.Expr<\(result)>\(whereClause)"
-        let formalName = library.map { "\($0)!\(name)" } ?? name
-        let call = "SwiftTLA.StateExpr.operatorApplication(.reference(\(String(reflecting: formalName)), "
-            + "arity: \(function.signature.parameterClause.parameters.count)), [\(arguments.joined(separator: ", "))])"
-        let overload: DeclSyntax = """
-            @_disfavoredOverload
-            \(raw: header) {
-                SwiftTLA.Expr<\(raw: result)>(\(raw: call))
-            }
-            """
-        return overload
-    }
 }

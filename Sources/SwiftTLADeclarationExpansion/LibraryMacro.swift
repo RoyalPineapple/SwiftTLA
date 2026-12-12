@@ -2,7 +2,6 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftTLACompilerSupport
-import SwiftTLANativeCompiler
 
 /// Carries an authored library to the model compiler and makes its Swift calls type-check inside `#spec`.
 public protocol LibraryExpansion: MemberMacro, ExtensionMacro {}
@@ -18,11 +17,11 @@ extension LibraryExpansion {
         }
         let name = library.name.sourceIdentifierName
         let source = StringLiteralExprSyntax(content: sharedSource(of: library, dropping: "TLALibrary"))
-        let overloads = ModelHelperFunctions.staticFunctions(in: library.memberBlock.members)
+        let overloads = HelperFunctionSyntax.staticFunctions(in: library.memberBlock.members)
             .filter { function in
                 !function.modifiers.contains { ["private", "fileprivate"].contains($0.name.text) }
             }
-            .compactMap { ModelHelperFunctions.modelExpressionOverload($0, library: name) }
+            .compactMap { HelperFunctionSyntax.modelExpressionOverload($0, library: name) }
         return ["private static let _tlaSource: Swift.String = \(source)"] + overloads
     }
 

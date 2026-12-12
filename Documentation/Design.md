@@ -53,8 +53,9 @@ the TLA+ renderer, and the native checker. `Sources/SwiftTLANativeCompiler`
 holds the syntax parser (`SpecParser*`) and the Swift emitter
 (`NativeSwiftEmitter*`), with shared source and output helpers in
 `Sources/SwiftTLACompilerSupport` and model expansion in
-`Sources/SwiftTLAModelExpansion`. `Sources/SwiftTLAPlugin` holds only the macro
-entry points. A consumer
+`Sources/SwiftTLAModelExpansion`. The two plugin executables hold only macro
+entry points. Libraries and shared types can import `SwiftTLADeclarations` and
+use the declaration plugin without loading the model compiler. A consumer
 can build and check a generated machine using only the `SwiftTLA` and
 `SwiftTLAMacros` products. `Sources/UpstreamParity/Conformance`, the TLC bridge,
 and CI consume product outputs to establish independent agreement; they own

@@ -13,16 +13,10 @@ public struct ConfigurationDomainMacro: ConfigurationDomainExpansion {}
 public struct AuthoredStateMacro: AuthoredStateExpansion {}
 public struct FormalNameMacro: FormalNameExpansion {}
 public struct EffectsMacro: EffectsExpansion {}
-public struct FiniteEnumMacro: FiniteEnumExpansion {}
-public struct ValueEnumMacro: ValueEnumExpansion {}
-public struct RecordValueMacro: RecordValueExpansion {}
-public struct VariantValueMacro: VariantValueExpansion {}
 public struct SpecExpressionMacro: SpecExpressionExpansion {}
-public struct SharedTypeMacro: SharedTypeExpansion {}
-public struct LibraryMacro: LibraryExpansion {}
 
 @main
-struct SwiftTLAPlugin: CompilerPlugin {
+struct SwiftTLAModelPlugin: CompilerPlugin {
     let providingMacros: [Macro.Type] = [
         ModelMacro.self,
         AuthoredConfigurationMacro.self,
@@ -30,12 +24,6 @@ struct SwiftTLAPlugin: CompilerPlugin {
         AuthoredStateMacro.self,
         FormalNameMacro.self,
         EffectsMacro.self,
-        FiniteEnumMacro.self,
-        ValueEnumMacro.self,
-        RecordValueMacro.self,
-        VariantValueMacro.self,
-        SpecExpressionMacro.self,
-        SharedTypeMacro.self,
-        LibraryMacro.self
+        SpecExpressionMacro.self
     ]
 }

@@ -2,13 +2,14 @@ import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftSyntaxMacros
+import SwiftTLADeclarationExpansion
 import SwiftTLA
 
 /// The macros a host outside the compiler expands: swifttla-generate, and tests that compare its output with the
 /// macro plugin's and `CompiledModel`'s. Each host gives every macro the declarations that enclose it
 /// (`allMacroLexicalContexts()`), as the compiler does.
 ///
-/// The table repeats the names, roles and conformances declared in `Sources/SwiftTLAMacros/Macros.swift`
+/// The table repeats the names, roles and conformances declared by `SwiftTLADeclarations` and `SwiftTLAMacros`.
 /// (`MacroTableAgreementTests` checks that they agree).
 ///
 /// One difference from the plugin, which this host cannot avoid: swift-syntax's `expand(macroSpecs:)` turns each

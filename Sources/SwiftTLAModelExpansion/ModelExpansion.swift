@@ -3,6 +3,7 @@ import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftDiagnostics
 import SwiftParser
+import SwiftTLADeclarationExpansion
 import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftTLANativeCompiler

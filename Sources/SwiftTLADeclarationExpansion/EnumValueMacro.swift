@@ -6,7 +6,6 @@ import SwiftDiagnostics
 import SwiftParser
 import SwiftTLA
 import SwiftTLACompilerSupport
-import SwiftTLANativeCompiler
 
 public protocol FiniteEnumExpansion: MemberMacro, ExtensionMacro {}
 extension FiniteEnumExpansion {

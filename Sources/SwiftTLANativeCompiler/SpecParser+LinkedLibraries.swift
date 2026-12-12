@@ -35,7 +35,7 @@ extension ParserSession {
     ) -> (String, FunctionDeclSyntax)? {
         guard let receiver = linkedLibraryReceiver(call, scope: scope),
               case .declaration(let library) = receiver.entry else { return nil }
-        let functions = ModelHelperFunctions.staticFunctions(in: library.memberBlock.members).filter {
+        let functions = HelperFunctionSyntax.staticFunctions(in: library.memberBlock.members).filter {
             $0.name.sourceIdentifierName == receiver.function
                 && !$0.modifiers.contains { ["private", "fileprivate"].contains($0.name.text) }
         }

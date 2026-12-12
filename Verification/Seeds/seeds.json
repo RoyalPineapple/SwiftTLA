@@ -860,5 +860,15 @@
     "expect_layer": "tests",
     "expect_test": "LibraryDeclarationTests/rejectsAmbiguousLibraryCalls",
     "why": "Two different metatypes become one registry entry, so the model quietly binds its call to whichever library the plugin lists last. The named test requires a source diagnostic that lists both candidates in both link orders."
+  },
+  {
+    "id": "declaration-plugin-drops-library-macro",
+    "construct": "Declaration plugin inventory",
+    "file": "Sources/SwiftTLADeclarationPlugin/Plugin.swift",
+    "find": "        LibraryMacro.self,\n",
+    "replace": "",
+    "expect_layer": "tests",
+    "expect_test": "MacroTableAgreementTests",
+    "why": "The public declaration and generator still name TLALibrary, but the specified plugin executable no longer supplies it. The inventory test compares each executable independently; macro resolution can also reject this during the build."
   }
 ]
