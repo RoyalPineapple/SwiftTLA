@@ -25,8 +25,8 @@ package struct AuthoredStateField {
     /// Generated Swift names inferred primitives explicitly so user declarations cannot shadow them.
     package var emittedType: String {
         switch fieldType {
-        case .inferred(.int): "Swift.Int"
-        case .inferred(.bool): "Swift.Bool"
+        case .inferred(.int): nativeIntTypeTokens.joined()
+        case .inferred(.bool): nativeBoolTypeTokens.joined()
         default: type
         }
     }

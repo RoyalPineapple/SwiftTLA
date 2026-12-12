@@ -2,6 +2,7 @@ import SwiftSyntax
 import SwiftTLA
 
 package let nativeIntTypeTokens = ["SwiftTLA", ".", "TLAValue", ".", "IntegerLiteralType"]
+package let nativeBoolTypeTokens = ["SwiftTLA", ".", "TLAValue", ".", "BooleanLiteralType"]
 
 package func nativeVariableSlots(_ layout: CompiledLayout) -> [VariableID: String] {
     Dictionary(uniqueKeysWithValues: layout.variables.map { variable in
