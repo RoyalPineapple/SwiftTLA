@@ -126,7 +126,8 @@ struct OneStepBodyTests {
             let members = try model.nativeMembers()
             let declaration = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
             let machine = MachineFunctions(declaration.memberBlock.members.map(\.decl))
-            let send = try #require(machine.functions["_commitSelected"])
+            let send = try #require(machine.functions["_commitSelected"],
+                "count=\(count), steps=\(machine.stepOrdinals), actions=\(model.program.layout.actions.map(\.renderedName)), send=\(machine.functions["send"]?.trimmedDescription ?? "absent")")
             let run = try #require(machine.functions["runToCompletion"])
             #expect(machine.secondCopies().isEmpty)
             let actions = model.program.behavior.actions.filter { !model.program.layout.actions[$0.id.ordinal].isTermination }
