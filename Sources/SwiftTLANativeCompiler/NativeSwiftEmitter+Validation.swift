@@ -217,6 +217,32 @@ extension NativeSwiftEmitter {
         }
         let arguments = hasConfiguration ? "configuration: configuration" : ""
         let hasRandomSubset = hasRandomSubsetInitializer
+        let viewReportCases = program.behavior.namedViews.enumerated().map {
+            "case \(program.behavior.validationScenarios.count + $0.offset): return \(String(reflecting: $0.element.name))"
+        }
+        var reportMetadata: [String] = []
+        if !viewReportCases.isEmpty {
+            reportMetadata.append("""
+            public var selectedViewName: \(nativeStringType)? {
+                switch selectedView {
+                \(viewReportCases.joined(separator: "\n"))
+                default: return nil
+                }
+            }
+            """)
+        }
+        if hasRandomSubset {
+            reportMetadata.append("""
+            public var usesSampledInitialStates: \(nativeBoolType) {
+                if case .simulation = checkingMode { return true }
+                return false
+            }
+            """)
+        }
+        let reportDeclarations = reportMetadata.isEmpty ? "" : "\n" + reportMetadata.joined(separator: "\n")
+        let sampledInitialOutcomes = hasRandomSubset
+            ? "if usesSampledInitialStates { return try .init(states: \(model.machineTypeName).sampledInitialMachines(\(arguments)), failures: []) }"
+            : ""
         let publicFields = try (model.supportsPublicActions ? model.api.variables : []).map { field in
             let name = program.layout.variables[field.id.ordinal].formalName
             let value = try formalValue(nativeStateValue(field.id, from: "state." + stateMemberNames[field.id]!), type: program.variableTypes[field.id]!)
@@ -307,7 +333,7 @@ extension NativeSwiftEmitter {
             \(peerAPI)
             \(viewDeclarations.joined(separator: "\n"))
             public var selectedViewOperator: \(nativeStringType)? { selectedView.map { "__SwiftTLAView" + \(nativeStringType)($0) } }
-            public var usesView: \(nativeBoolType) { selectedView != nil }
+            public var usesView: \(nativeBoolType) { selectedView != nil }\(reportDeclarations)
 
             public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> \(nativeBoolType)? {
                 guard case .exhausted = summary.completion else { return nil }
@@ -319,7 +345,7 @@ extension NativeSwiftEmitter {
             }
 
             public func initialOutcomes() throws -> SwiftTLA.InitialEvaluationOutcomes<Machine> {
-                \(hasRandomSubset ? "if case .simulation = checkingMode { return try .init(states: \(model.machineTypeName).sampledInitialMachines(\(arguments)), failures: []) }" : "")
+                \(sampledInitialOutcomes)
                 return try \(model.machineTypeName).initialOutcomes(\(arguments))
             }
             public func initialMachines() throws -> [\(model.machineTypeName)] {

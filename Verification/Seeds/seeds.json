@@ -1374,9 +1374,9 @@
   {
     "id": "native-report-labels-view-as-full-snapshot",
     "construct": "reported search identity for native validation with a VIEW",
-    "file": "Sources/SwiftTLA/ValidationScenario.swift",
-    "find": "search: (identity: usesView ? .view : .fullSnapshot, viewOperator: selectedViewOperator,",
-    "replace": "search: (identity: .fullSnapshot, viewOperator: selectedViewOperator,",
+    "file": "Sources/SwiftTLA/NativeCheckReport.swift",
+    "find": "searchIdentity = traversal?.identity ?? search.identity",
+    "replace": "searchIdentity = .fullSnapshot",
     "expect_layer": "tests",
     "expect_test": "SearchAgreementTests/viewedInvariants",
     "why": "The search and its findings stay the same, but the report labels reduced outcomes as full-snapshot checks and omits the scope disclosure. The test checks the typed identity and opening lines on exhaustion, counterexample and state-limit outcomes."
@@ -1440,6 +1440,76 @@
     "expect_layer": "tests",
     "expect_test": "NativeCheckReportTests/reachedGoalSurvivesEarlyStop",
     "why": "The traversal emits a match before the interruption. When reachability was required to fail, this observed match must fail the selection even with other results undetermined."
+  },
+  {
+    "id": "native-report-discards-authored-view-name",
+    "construct": "the authored name alongside the formal VIEW operator on a limited search",
+    "file": "Sources/SwiftTLA/ValidationScenario.swift",
+    "find": "startingSelection: startingSelection, selectedViewName: selectedViewName)",
+    "replace": "startingSelection: startingSelection, selectedViewName: nil)",
+    "expect_layer": "tests",
+    "expect_test": "NativeCheckReportTests/namedViewDuringInitialAdmission",
+    "why": "The traversal and formal operator stay identical. The initial-budget report must also identify the named source declaration."
+  },
+  {
+    "id": "native-report-uses-declared-identity-for-custom-run",
+    "construct": "observed state identity rather than nominal metadata from a custom scenario",
+    "file": "Sources/SwiftTLA/NativeCheckReport.swift",
+    "find": "searchIdentity = traversal?.identity ?? search.identity",
+    "replace": "searchIdentity = search.identity",
+    "expect_layer": "tests",
+    "expect_test": "NativeCheckReportTests/unavailableFairnessPreservesSafety",
+    "why": "A custom scenario advertises VIEW metadata but delegates to a full-snapshot traversal. Reporting the declared option mislabels both early exits."
+  },
+  {
+    "id": "native-report-forgets-visited-scope-on-budget-stop",
+    "construct": "observed traversal coverage at the configured state limit",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "if case .stateLimitExceeded(let limit) = error, let traversal = traversalCoverage() {\n                return ObservedNativeStateLimit(maximumStates: limit, traversal: traversal)\n            }",
+    "replace": "if case .stateLimitExceeded = error { return error }",
+    "expect_layer": "tests",
+    "expect_test": "NativeCheckReportTests/namedViewDuringInitialAdmission",
+    "why": "The public outcome still reports a limit. The earlier admitted VIEW identity and actual coverage must survive initial admission's interruption."
+  },
+  {
+    "id": "native-report-confuses-state-and-action-exclusions",
+    "construct": "the count of rejected successor states by the actual state constraint",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "else { exclusions?.successorStateCandidates += 1 }",
+    "replace": "else { exclusions?.actionCandidates += 1 }",
+    "expect_layer": "tests",
+    "expect_test": "NativeCheckReportTests/reportsStateConstraintRejections",
+    "why": "The reached goal still matches an excluded successor. The report must count the state-constraint rejection without making it an excluded action."
+  },
+  {
+    "id": "native-report-claims-fairness-resolution-when-query-throws",
+    "construct": "fairness resolution distinct from an empty list of applied scopes",
+    "file": "Sources/SwiftTLA/NativeCheckReport.swift",
+    "find": "fairnessResolved: { fairnessResolution = $0 ? .resolved : .unavailable },",
+    "replace": "fairnessResolved: { _ in fairnessResolution = .resolved },",
+    "expect_layer": "tests",
+    "expect_test": "NativeCheckReportTests/unavailableFairnessPreservesSafety",
+    "why": "The native search still finds the safety violation, but a throwing fairness query cannot be reported as a successful resolution."
+  },
+  {
+    "id": "native-report-misstates-sampled-starts",
+    "construct": "the report identifies initial candidates from the actual sampling route",
+    "file": "Sources/SwiftTLA/ValidationScenario.swift",
+    "find": "usesSampledInitialStates ? .sampledCandidates : .configuredCandidates",
+    "replace": ".configuredCandidates",
+    "expect_layer": "tests",
+    "expect_test": "NativeCheckReportTests/selectedInitialSampling",
+    "why": "Graph traversal explores two sampled starts and the ordinary configured run explores all three. Their start selections differ regardless of the graph algorithm."
+  },
+  {
+    "id": "native-simulation-report-loses-completed-traces",
+    "construct": "completed sample count from the generated simulation driver",
+    "file": "Sources/SwiftTLA/MachineSimulation.swift",
+    "find": "onCompletion?(control.state.tracesDone, exclusions)",
+    "replace": "onCompletion?(0, exclusions)",
+    "expect_layer": "tests",
+    "expect_test": "NativeCheckReportTests/selectedInitialSampling",
+    "why": "The simulation still produces a result. Its report must retain the actual completed trace count independently of its outcome and budget."
   },
   {
     "id": "implicit-terminal-case-not-emitted",

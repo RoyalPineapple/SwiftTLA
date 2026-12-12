@@ -1762,6 +1762,7 @@ extension NativeSwiftEmitter {
         declarations += try fragments.declarations("public static var hasActionConstraint: \(nativeBoolType) { \(program.behavior.actionConstraint != nil) }")
         if let constraint = program.behavior.constraint {
             declarations += try fragments.declarations("""
+            public static var hasStateConstraintForReport: \(nativeBoolType)? { true }
             private static func _constraintHolds(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
                 \(try projectingStateOnce { emitter in try emitter.expression(constraint.expression) })
             }

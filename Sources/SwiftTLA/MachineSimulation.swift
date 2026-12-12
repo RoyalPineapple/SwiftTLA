@@ -20,9 +20,20 @@ public struct NativeSimulationReport<Machine: StateMachine>: Sendable {
     public let startingSnapshots: [Machine.Snapshot]
     public let checking: ModelChecks<Machine.Property>
     public let behavior: ModelBehavior
+    public let startingSelection: NativeStartingSelection
+    /// VIEW settings for graph traversal. Random walks use concrete snapshots.
+    public let configuredViewName: String?
+    public let configuredViewOperator: String?
+    public let hasActionConstraint: Bool
+    /// Nil when the machine provides no declaration metadata.
+    public let hasStateConstraint: Bool?
+    /// Candidate occurrences rejected during initial admission and sampled walks.
+    public let exclusions: NativeConstraintExclusions
     /// The trace budget. A decisive finding can return sooner.
     public let maximumTraces: Int
     public let maximumDepth: Int
+    /// Walks that produced a result. An invariant violation during initial admission occurs before any walk.
+    public let completedTraces: Int
     /// Scopes supplied to the sampler, independently of whether it reached temporal analysis.
     public let suppliedFairness: [NativeCheckReport<Machine>.FairnessScope]
 }
@@ -43,6 +54,7 @@ public enum MachineSimulator {
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
         onTrace: ((NativeSimulationResult<Machine>) throws -> Void)? = nil,
+        onCompletion: ((Int, NativeConstraintExclusions) -> Void)? = nil,
         using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
         guard traceCount > 0 else { throw ExplorationError.invalidSimulationTraceCount(traceCount) }
@@ -52,10 +64,13 @@ public enum MachineSimulator {
         // The sampling, the checks and the traces stay here.
         var control = try SimulationControl.Machine.makeMachine(
             configuration: .init(traceCount: traceCount, maximumDepth: maximumDepth))
+        var exclusions: NativeConstraintExclusions? = onCompletion == nil ? nil : .init()
         do {
-            return try runControlled(initialMachines: initialMachines, maximumDepth: maximumDepth,
-                traceCount: traceCount, checking: checking, behavior: behavior, fairness: fairness,
-                onTrace: onTrace, control: &control, using: &generator)
+            let result = try runControlled(initialMachines: initialMachines, limits: (maximumDepth, traceCount),
+                checking: checking, behavior: behavior, fairness: fairness,
+                onTrace: onTrace, control: &control, exclusions: &exclusions, using: &generator)
+            if let exclusions { onCompletion?(control.state.tracesDone, exclusions) }
+            return result
         } catch {
             // A throw is a step too: the failure action of the phase it interrupts. A run that
             // found no initial state has already ended.
@@ -71,11 +86,11 @@ public enum MachineSimulator {
     }
 
     private static func runControlled<Machine: StateMachine, Generator: RandomNumberGenerator>(
-        initialMachines: [Machine], maximumDepth: Int, traceCount: Int,
+        initialMachines: [Machine], limits: (maximumDepth: Int, traceCount: Int),
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
         onTrace: ((NativeSimulationResult<Machine>) throws -> Void)?,
-        control: inout SimulationControl.Machine, using generator: inout Generator
+        control: inout SimulationControl.Machine, exclusions: inout NativeConstraintExclusions?, using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
         guard let first = initialMachines.first else {
             try control.send(.noInitialStates)
@@ -107,6 +122,8 @@ public enum MachineSimulator {
             if try machine.satisfiesStateConstraint() {
                 try control.send(.admitInitial)
                 eligibleInitial.append(machine)
+            } else {
+                exclusions?.initialStateCandidates += 1
             }
         }
         guard !eligibleInitial.isEmpty else {
@@ -115,19 +132,19 @@ public enum MachineSimulator {
         }
         try control.send(.finishAdmission)
 
-        var result = try runTrace(initialMachines: eligibleInitial, first: first, maximumDepth: maximumDepth,
+        var result = try runTrace(initialMachines: eligibleInitial, first: first, maximumDepth: limits.maximumDepth,
             checking: checking, behavior: behavior, fairness: selectedFairness,
-            control: &control, using: &generator)
+            control: &control, exclusions: &exclusions, using: &generator)
         try onTrace?(result)
-        for _ in 1..<traceCount {
+        for _ in 1..<limits.traceCount {
             if case .inconclusive = result {} else {
                 try control.send(.returnResult)
                 return result
             }
             try control.send(.continueRun)
-            result = try runTrace(initialMachines: eligibleInitial, first: first, maximumDepth: maximumDepth,
+            result = try runTrace(initialMachines: eligibleInitial, first: first, maximumDepth: limits.maximumDepth,
                 checking: checking, behavior: behavior, fairness: selectedFairness,
-                control: &control, using: &generator)
+                control: &control, exclusions: &exclusions, using: &generator)
             try onTrace?(result)
         }
         try control.send(.returnResult)
@@ -138,7 +155,7 @@ public enum MachineSimulator {
         initialMachines: [Machine], first: Machine, maximumDepth: Int, checking: ModelChecks<Machine.Property>,
         behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-        control: inout SimulationControl.Machine, using generator: inout Generator
+        control: inout SimulationControl.Machine, exclusions: inout NativeConstraintExclusions?, using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
         try control.send(.startTrace)
         var context = CheckingContext(registers: try first.initialCheckingRegisters())
@@ -170,7 +187,11 @@ public enum MachineSimulator {
                         return false
                     }
                     if permitted {
-                        if try successor.satisfiesStateConstraint() { eligible.append(successor) }
+                        if try successor.satisfiesStateConstraint() {
+                            eligible.append(successor)
+                        } else {
+                            exclusions?.successorStateCandidates += 1
+                        }
                     }
                     return true
                 }
@@ -179,6 +200,7 @@ public enum MachineSimulator {
                     hasRawSuccessor = hasRawSuccessor || !candidates.isEmpty
                     for successor in candidates {
                         let permitted = try machine.satisfiesActionConstraint(to: successor, checking: &context)
+                        if !permitted { exclusions?.actionCandidates += 1 }
                         if try !inspect(successor, permitted: permitted) { break }
                     }
                 } else {

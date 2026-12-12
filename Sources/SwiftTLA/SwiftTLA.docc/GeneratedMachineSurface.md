@@ -82,6 +82,32 @@ Scenario expectations use the same property type.
 A property from another model cannot identify a result in this model.
 `formalPropertyNames` maps property identities to names at the export or reporting boundary.
 
+`checkReport` gives the graph search's ending in `outcome` and the selected
+requirements' verdicts in `propertyResults`, `deadlockResult`, `postconditionResult`
+and `publicActions`. A violated property can match an expected violation.
+An exhausted search can still have a failed public action expectation.
+
+Read `searchIdentity` before interpreting a result. A VIEW check covers its
+retained representatives and applicable constraint boundaries. A scenario
+can supply both an authored `selectedViewName` and the formal
+`selectedViewOperator`. The report retains those names on state-limit and
+safety stops when they are available.
+
+`startingSnapshots` are the supplied candidates before exclusions and VIEW
+deduplication. `context.startingSelection` identifies candidates sampled
+from an initial domain. `context.traversal` records counts through the
+stopping point, including constraint-rejected occurrences. Missing counts
+and missing state-constraint declaration metadata appear as `nil`.
+`context.traversalFairness` contains the scopes that reached the traversal.
+`context.fairnessResolution` distinguishes successful resolution from
+unavailable fairness and initial-and-next behavior.
+
+`simulationReport(using:)` records its trace and depth budgets, the number
+of walks completed, and exclusions observed during those walks and initial
+admission. Configured VIEW names describe the scenario's graph setting.
+Random walks use concrete snapshots. An inconclusive sample leaves unvisited
+behaviors undetermined.
+
 ## Model-owned validation scenarios
 
 A peer declaration gives a configuration and its selected properties a Swift name.

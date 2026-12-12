@@ -29,6 +29,7 @@ public protocol StateMachine: Sendable {
     static var propertyDisplayNames: [Property: String] { get }
     static var checksDeadlock: Bool { get }
     static var hasActionConstraint: Bool { get }
+    static var hasStateConstraintForReport: Bool? { get }
     func assumptionsHold() throws -> Bool
     func satisfiesStateConstraint() throws -> Bool
     func satisfiesActionConstraint(to successor: Self,
@@ -460,6 +461,12 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
 
     package typealias PartialGoalPaths = [Machine.Property: [(action: Machine.Action?, state: Machine.Snapshot)]]
 
+    package struct CheckObservation {
+        let resolveFairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>])?
+        let fairnessResolved: (Bool) -> Void
+        let partialGoals: (PartialGoalPaths) -> Void
+    }
+
     private let machine: Machine
     /// Numbered topology: states in discovery order, and the edges of state `s` at
     /// positions `offsets[s]..<offsets[s + 1]` of `targets` and `actions`.
@@ -552,10 +559,10 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Machine.Property>?, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
-        search: Search, onPartialGoals: ((PartialGoalPaths) -> Void)? = nil) throws -> NativeCheckResult<Machine> {
+        search: Search, observation: CheckObservation? = nil) throws -> NativeCheckResult<Machine> {
         switch try run(initialMachines: initialMachines, maximumStates: maximumStates, checking: checking,
             behavior: behavior, fairness: fairness, stopOnViolation: true, stopOnReachability: nil,
-            search: search, onPartialGoals: onPartialGoals) {
+            search: search, observation: observation) {
         case .exhausted(let graph): return .exhausted(graph)
         case .counterexample(let counterexample): return .counterexample(counterexample)
         case .goal: throw ExplorationError.configurationMismatch
@@ -597,7 +604,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         checking: ModelChecks<Machine.Property>?, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
         stopOnViolation: Bool, stopOnReachability: Machine.Property?, search: Search,
-        onPartialGoals: ((PartialGoalPaths) -> Void)? = nil) throws -> Ending {
+        observation: CheckObservation? = nil) throws -> Ending {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         guard let initialMachine = initialMachines.first else { throw ExplorationError.noInitialStates }
         let checking = checking ?? ModelChecks(properties: Set(Machine.Property.allCases), checkDeadlock: Machine.checksDeadlock)
@@ -605,9 +612,14 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         var fairnessFailure: (any Error)?
         // Later refinement queries still need the original raw enabledness.
         if behavior == .specification {
-            do { scopes = try fairness ?? initialMachine.fairnessConditions() }
-            catch { fairnessFailure = error }
+            do {
+                scopes = try fairness ?? observation?.resolveFairness?(initialMachine) ?? initialMachine.fairnessConditions()
+            } catch {
+                fairnessFailure = error
+            }
+            observation?.fairnessResolved(fairnessFailure == nil)
         }
+        let onPartialGoals = observation?.partialGoals
         let retainingPartialGoals = onPartialGoals != nil && Machine.reachabilityProperties.contains(where: checking.properties.contains)
         var capture = ReachabilityGraphCapture<Machine>(retainingPartialGoals: retainingPartialGoals)
         let summary: MachineValidationSummary<Machine.Property>
@@ -618,6 +630,9 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         } catch ExplorationError.stateLimitExceeded(maximumStates) {
             if let onPartialGoals { onPartialGoals(try capture.partialGoalPaths()) }
             throw ExplorationError.stateLimitExceeded(maximumStates)
+        } catch let limit as ObservedNativeStateLimit {
+            if let onPartialGoals { onPartialGoals(try capture.partialGoalPaths()) }
+            throw limit
         }
         switch summary.completion {
         case .exhausted:

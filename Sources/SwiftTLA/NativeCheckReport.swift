@@ -1,5 +1,6 @@
 extension StateMachine {
     public var configurationForReport: String? { nil }
+    public static var hasStateConstraintForReport: Bool? { nil }
     public func describeForReport(_ snapshot: Snapshot) throws -> String { String(describing: snapshot) }
 
     public func checkReport(properties: Set<Property>, checkDeadlock: Bool, maximumStates: Int) throws -> NativeCheckReport<Self> {
@@ -25,6 +26,41 @@ public enum NativeSearchIdentity: Equatable, Sendable {
     case fullSnapshot
     /// Different complete snapshots can share the identity selected by a VIEW.
     case view
+}
+
+/// Where the invocation obtained its candidate starts.
+public enum NativeStartingSelection: Equatable, Sendable {
+    case currentSnapshot
+    /// Candidates returned by the scenario. This does not certify coverage of all legal starts.
+    case configuredCandidates
+    /// The invocation sampled an initial domain before starting the graph traversal or random walks.
+    case sampledCandidates
+}
+
+public enum NativeFairnessResolution: Equatable, Sendable {
+    /// Initial-and-next behavior does not request fairness.
+    case notRequested
+    /// The scope query succeeded. Temporal analysis can still be unavailable.
+    case resolved
+    /// The scope query threw, so no fairness conclusions can be drawn from the traversal.
+    case unavailable
+}
+
+/// Constraint rejections actually observed, counting candidate occurrences.
+public struct NativeConstraintExclusions: Equatable, Sendable {
+    public internal(set) var initialStateCandidates = 0
+    public internal(set) var successorStateCandidates = 0
+    /// Candidates rejected by the action constraint before applying a successor state constraint.
+    public internal(set) var actionCandidates = 0
+}
+
+/// Counts from the actual traversal up to the report's stopping point.
+public struct NativeTraversalCoverage: Equatable, Sendable {
+    public let identity: NativeSearchIdentity
+    public let initialIdentities: Int
+    public let distinctStates: Int
+    public let retainedTransitions: Int
+    public let exclusions: NativeConstraintExclusions
 }
 
 /// Findings from one concrete native check. Witnesses retain complete execution snapshots.
@@ -113,21 +149,29 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             public let formalSymmetry: String?
             /// The requested profile. Actual fairness scopes are reported separately.
             public let selectedFairnessProfile: String?
+            public let startingSelection: NativeStartingSelection
+            /// An authored VIEW name when a named view was selected.
+            public let selectedViewName: String?
         }
 
         public let behavior: ModelBehavior
         /// Nil for a check started from the current machine. Scenario inputs are listed in `startingSnapshots`.
         public let scenario: Scenario?
-        /// Whether the machine exposes a native action constraint. State-constraint presence and
-        /// excluded state or transition counts are unavailable through the report's traversal interface.
         public let hasActionConstraint: Bool
+        /// Nil when the machine provides no declaration metadata.
+        public let hasStateConstraint: Bool?
+        public let startingSelection: NativeStartingSelection
+        /// Nil when the search did not expose traversal counts.
+        public let traversal: NativeTraversalCoverage?
         /// The machine's configuration description, if provided by the machine.
         public let configurationDescription: String?
-        /// Scopes supplied when starting the search. Nil if resolved by the graph from the machine.
+        /// Scopes supplied by the scenario, or an empty list for initial-and-next behavior.
+        /// Nil if machine defaults apply or the scenario's query failed.
         public let suppliedFairness: [FairnessScope]?
         /// Scopes passed to the actual traversal, including before an early stop. These can be
         /// known even if evaluating the scopes later fails or temporal analysis is unavailable.
         public let traversalFairness: [FairnessScope]
+        public let fairnessResolution: NativeFairnessResolution
     }
 
     struct Requirements {
@@ -148,6 +192,8 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
     public let searchIdentity: NativeSearchIdentity
     /// The selected formal VIEW operator, when the scenario provides its name.
     public let selectedViewOperator: String?
+    /// The source name of the selected VIEW, when separately declared.
+    public let selectedViewName: String?
     public let propertyResults: [Machine.Property: SelectionResult]
     /// Nil if deadlock checking was not selected.
     public let deadlockResult: SelectionResult?
@@ -160,33 +206,44 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
     public let description: String
 
     init(initial: [Machine], checking: ModelChecks<Machine.Property>, maximumStates: Int,
-         behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?, scenario: Context.Scenario? = nil,
+         behavior: ModelBehavior, fairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>])?,
+         scenario: Context.Scenario? = nil,
          requirements: Requirements = .init(),
          search: (identity: NativeSearchIdentity, viewOperator: String?, run: ReachabilityGraph<Machine>.Search)) throws {
         publicActions = requirements.publicActions
         guard let machine = initial.first else { throw ExplorationError.noInitialStates }
         self.checking = checking
         self.maximumStates = maximumStates
-        searchIdentity = search.identity
-        selectedViewOperator = search.identity == .view ? search.viewOperator : nil
         startingSnapshots = initial.map(\.snapshot)
         var traversalSummary: MachineValidationSummary<Machine.Property>?
+        var traversal: NativeTraversalCoverage?
         var traversalFairness: [FairnessScope] = []
+        var fairnessResolution = NativeFairnessResolution.notRequested
         var partialGoalPaths: ReachabilityGraph<Machine>.PartialGoalPaths = [:]
+        let observation = ReachabilityGraph<Machine>.CheckObservation(resolveFairness: fairness,
+            fairnessResolved: { fairnessResolution = $0 ? .resolved : .unavailable },
+            partialGoals: { partialGoalPaths = $0 })
         do {
             switch try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,
-                checking: checking, behavior: behavior, fairness: fairness, search: { checks, stopOnViolation, stopOnReachability, scopes, emit in
+                checking: checking, behavior: behavior, fairness: nil, search: { checks, stopOnViolation, stopOnReachability, scopes, emit in
                     traversalFairness = scopes.map(FairnessScope.init)
-                    let result = try search.run(checks, stopOnViolation, stopOnReachability, scopes, emit)
+                    let result = try search.run(checks.retainingInvocationScope, stopOnViolation, stopOnReachability, scopes, emit)
                     traversalSummary = result
+                    traversal = result.traversal
                     return result
-                }, onPartialGoals: { partialGoalPaths = $0 }) {
+                }, observation: observation) {
             case .counterexample(let witness): outcome = .counterexample(witness)
             case .exhausted(let graph): outcome = .exhausted(graph)
             }
         } catch ExplorationError.stateLimitExceeded(maximumStates) {
             outcome = .incomplete
+        } catch let limit as ObservedNativeStateLimit where limit.maximumStates == maximumStates {
+            outcome = .incomplete
+            traversal = limit.traversal
         }
+        searchIdentity = traversal?.identity ?? search.identity
+        selectedViewOperator = searchIdentity == .view ? search.viewOperator : nil
+        selectedViewName = searchIdentity == .view ? scenario?.selectedViewName : nil
 
         func name(_ property: Machine.Property) -> String {
             Machine.propertyDisplayNames[property] ?? String(describing: property)
@@ -197,11 +254,12 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             let effects = requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")
             return try "\(label) → \(machine.describeForReport(state))\(effects)"
         }
-        var lines = ["Search identity · \(search.identity == .view ? "VIEW" : "full snapshot")"]
-        if search.identity == .view {
+        var lines = ["Search identity · \(searchIdentity == .view ? "VIEW" : "full snapshot")"]
+        if searchIdentity == .view {
             lines.append("Different complete snapshots may share this identity. Checks are scoped to retained representatives.")
             lines.append("Invariants and reachability also check applicable constraint boundaries.")
             if let selectedViewOperator { lines.append("VIEW operator · \(selectedViewOperator)") }
+            if let selectedViewName { lines.append("VIEW name · \(selectedViewName)") }
         }
         var goals: [Machine.Property: Goal] = [:]
         let selected = checking.properties.sorted { name($0) < name($1) }
@@ -341,20 +399,36 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         }
         if let scenario { lines.insert("Scenario \(scenario.displayName)", at: 0) }
         lines.append(try "Start: " + startingSnapshots.map { try machine.describeForReport($0) }.joined(separator: " | "))
+        let suppliedFairness: [FairnessScope]? = if behavior == .initialAndNext {
+            []
+        } else {
+            fairness != nil && fairnessResolution == .resolved ? traversalFairness : nil
+        }
         context = Context(behavior: behavior, scenario: scenario, hasActionConstraint: Machine.hasActionConstraint,
+            hasStateConstraint: Machine.hasStateConstraintForReport, startingSelection: scenario?.startingSelection ?? .currentSnapshot,
+            traversal: traversal,
             configurationDescription: machine.configurationForReport,
-            suppliedFairness: behavior == .initialAndNext ? [] : fairness?.map(FairnessScope.init),
-            traversalFairness: traversalFairness)
+            suppliedFairness: suppliedFairness, traversalFairness: traversalFairness, fairnessResolution: fairnessResolution)
         if let configuration = context.configurationDescription { lines.append("Configuration: " + configuration) }
         lines.append("Scope: \(maximumStates)-state limit · deadlock checking \(checking.checkDeadlock ? "on" : "off")")
         lines.append("Traversal · native graph · \(behavior == .specification ? "specification" : "initial and next")")
         let actionConstraint = context.hasActionConstraint ? "enabled" : "absent"
-        lines.append("Constraints · action constraint \(actionConstraint) · state-constraint declaration and excluded counts unavailable")
+        let stateConstraint = context.hasStateConstraint.map { $0 ? "enabled" : "absent" } ?? "declaration unavailable"
+        lines.append("Constraints · action constraint \(actionConstraint) · state constraint \(stateConstraint)")
+        if let traversal {
+            let excluded = traversal.exclusions
+            lines.append("Excluded candidates · \(excluded.initialStateCandidates) initial, \(excluded.successorStateCandidates) state, "
+                + "\(excluded.actionCandidates) action")
+        } else {
+            lines.append("Excluded candidate counts unavailable")
+        }
         if let scenario {
-            lines.append("Configured mode · \(scenario.configuredCheckingMode.rawValue) · coverage of legal starts unavailable")
+            let starts = scenario.startingSelection == .sampledCandidates ? "sampled initial candidates" : "configured initial candidates"
+            lines.append("Configured mode · \(scenario.configuredCheckingMode.rawValue) · \(starts)")
             if let symmetry = scenario.formalSymmetry { lines.append("Formal symmetry · \(symmetry) · applies to formal export only") }
             if let profile = scenario.selectedFairnessProfile { lines.append("Selected fairness profile · \(profile)") }
         }
+        if fairnessResolution == .unavailable { lines.append("Fairness scope resolution unavailable") }
         for action in publicActions {
             summary.record(action.verdict == .passed ? .satisfied : .violated, expecting: .satisfied)
             lines.append("\(action.name)  \(action.verdict) · \(action.detail)")
