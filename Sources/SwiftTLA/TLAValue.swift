@@ -185,19 +185,7 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         case .int(let n): return Self._integerForm(n)
         case .bool(let b): return .syntax(.boolean(b))
         case .string(let value):
-            var literal = "\""
-            for scalar in FormalStringEncoding.encode(value).unicodeScalars {
-                switch scalar {
-                case "\"": literal += "\\\""
-                case "\\": literal += "\\\\"
-                case "\n": literal += "\\n"
-                case "\r": literal += "\\r"
-                case "\t": literal += "\\t"
-                case "\u{c}": literal += "\\f"
-                default: literal.unicodeScalars.append(scalar)
-                }
-            }
-            return .text(literal + "\"")
+            return .syntax(StringLiteralExprSyntax(content: FormalStringEncoding.encode(value)).expression)
         case .set(let values):
             return .orderedSet(values.map { $0._tlaForm(depth) })
         case .tuple(let values):
