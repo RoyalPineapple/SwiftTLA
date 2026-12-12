@@ -2034,6 +2034,29 @@ struct CompiledTLARenderer {
         return "\(name)\(parameters.isEmpty ? "" : "(\(parameters))") == \(try state(definition.body))"
     }
 
+    /// The forward declarations that make cycles in an imported module's own definitions valid TLA+.
+    func formalRecursionDeclarations(_ ids: ArraySlice<OperatorID>) throws -> [String] {
+        let signatures = try ids.compactMap { id -> String? in
+            guard let operation = operators[id] else { throw missing("operator", id.ordinal) }
+            guard operation.isRecursive else { return nil }
+            guard !operation.parameters.contains(where: {
+                if case .operator = $0 { return true }
+                return false
+            }) else {
+                throw CompiledValueType.diagnostic("rendering.recursion",
+                    "a recursive formal definition must take only value parameters")
+            }
+            return try recursiveSignature(operation)
+        }
+        return signatures.isEmpty ? [] : ["RECURSIVE \(signatures.joined(separator: ", "))"]
+    }
+
+    private func recursiveSignature(_ operation: CompiledOperatorDefinition) throws -> String {
+        let name = try operatorName(operation.id)
+        let slots = Array(repeating: "_", count: operation.parameters.count).joined(separator: ", ")
+        return slots.isEmpty ? name : "\(name)(\(slots))"
+    }
+
     func recursiveFunction(_ id: OperatorID) throws -> (declaration: String, body: String) {
         guard let function = operators[id] else { throw missing("recursive function", id.ordinal) }
         let name = try operatorName(function.id)
@@ -2536,11 +2559,7 @@ struct CompiledTLARenderer {
                     }
                     let recursiveDeclarations = try operations
                         .filter { $0.isRecursive && $0.domain == nil }
-                        .map { operation in
-                            let name = try operatorName(operation.id)
-                            let slots = Array(repeating: "_", count: operation.parameters.count).joined(separator: ", ")
-                            return operation.parameters.isEmpty ? name : "\(name)(\(slots))"
-                        }
+                        .map(recursiveSignature)
                         .joined(separator: ", ")
                     parts.append("(LET ")
                     if recursiveDeclarations.isEmpty == false {

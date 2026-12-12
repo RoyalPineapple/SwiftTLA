@@ -98,11 +98,16 @@ extension StandardFunctionLibraryTests {
         let model = try compiledFixture(LinkedLexicographicOrderModel.self, in: "StandardFunctionLibraryFixtures.swift")
         let bundle = try model.render().tlaBundle
         let definition = try #require(bundle.imports.first { $0.name == "ZeroBasedSequenceOperators" })
-        #expect(definition.tla.split(separator: "\n").contains {
-            $0.hasPrefix("RECURSIVE ") && $0.contains("isLexLeq(_, _, _)")
-        })
-        #expect(definition.tla.contains("left[index]"))
-        #expect(definition.tla.contains("right[index]"))
+        let lines = definition.tla.split(separator: "\n")
+        let declaration = try #require(lines.firstIndex { $0 == "RECURSIVE isLexLeq(_, _, _)" }, "\(definition.tla)")
+        let recursiveDefinition = try #require(lines.firstIndex { $0.hasPrefix("isLexLeq(left, right, index) == ") },
+            "\(definition.tla)")
+        #expect(declaration < recursiveDefinition)
+        let recursiveBody = lines[recursiveDefinition]
+        #expect(recursiveBody.contains("left[index]"))
+        #expect(recursiveBody.contains("right[index]"))
+        #expect(recursiveBody.contains("isLexLeq(left, right, (index + 1))"))
+        #expect(lines.contains("lexicographicallyPrecedesOrEquals(left, right) == isLexLeq(left, right, 0)"))
         #expect(bundle.tla.contains("ZeroBasedSequenceOperators!lexicographicallyPrecedesOrEquals("))
     }
 }
