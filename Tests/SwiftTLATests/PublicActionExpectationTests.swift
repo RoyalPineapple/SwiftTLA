@@ -326,7 +326,8 @@ struct PublicActionExpectationTests {
         #expect(actual.contains("__SwiftTLACheckedCall"))
         #expect(actual.contains(".site = 0 THEN"))
         #expect(actual.contains("total' = "))
-        #expect(actual.contains(".value) ELSE FALSE"))
+        #expect(actual.contains(".value IN "))
+        #expect(actual.hasSuffix(" ELSE FALSE)"))
         for check in rendered.publicActionChecks {
             for file in check.bundle.files {
                 Attachment.record(Array(file.tla.utf8), named: "\(check.name)-\(file.name).tla")

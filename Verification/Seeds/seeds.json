@@ -1260,5 +1260,15 @@
     "expect_layer": "tests",
     "expect_test": "RecursiveDataContractTests/nestedVariantTypeOKDeclaresPayloadFirst",
     "why": "The outer predicate names the nested payload predicate before its definition without first declaring it. Single-variant models emit the same declaration."
+  },
+  {
+    "id": "ordered-call-forgets-scheduled-binding",
+    "construct": "Overflow in a scheduled library call with a choice",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "guard body.hasOnlyTotalFrameOperations(reading: binder) else { return false }",
+    "replace": "guard body.hasOnlyTotalFrameOperations() else { return false }",
+    "expect_layer": "tests",
+    "expect_test": "PublicActionExpectationTests/orderedFoldOutcome",
+    "why": "The terminal write copies the scheduled value. Rejecting that copy loses the ordered overflow report for the first mapping call."
   }
 ]

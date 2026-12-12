@@ -32,9 +32,8 @@ private struct CheckedCallOutcome {
     let local: String
     let sites: [CheckedCallSite]
 
-    func onSuccess(_ body: String) -> String {
-        "(LET \(local) == \(call) IN IF \(local).site = 0 THEN (\(body)) ELSE FALSE)"
-    }
+    var successPrefix: String { "(LET \(local) == \(call) IN IF \(local).site = 0 THEN (" }
+    var successSuffix: String { ") ELSE FALSE)" }
 }
 
 private enum CheckedCallSite {
@@ -896,7 +895,7 @@ struct CompiledTLARenderer {
                 case .assign(let variable, let value):
                     let target = try variableName(variable)
                     if let outcome = try checkedCallOutcome(value) {
-                        parts.append(outcome.onSuccess("\(target)' = \(outcome.local).value"))
+                        parts.append("\(outcome.successPrefix)\(target)' = \(outcome.local).value\(outcome.successSuffix)")
                     } else {
                         let assignment = "\(target)' = \(try state(value))"
                         let defined = try evaluationDefined(value)
@@ -929,6 +928,12 @@ struct CompiledTLARenderer {
                         .text(defined == nil ? "))" : ")) ELSE FALSE)")
                     ])
                 case .define(let binder, let value, let body):
+                    if let outcome = try checkedCallOutcome(value) {
+                        // Bind the value of the call that supplied the failure site and operands.
+                        parts.append("\(outcome.successPrefix)LET \(try binderName(binder)) == \(outcome.local).value IN ")
+                        schedule([.expression(body), .text(outcome.successSuffix)])
+                        continue
+                    }
                     let defined = try evaluationDefined(value)
                     if let defined { parts.append("(IF \(defined) THEN ") }
                     parts.append("(LET \(try binderName(binder)) == \(try state(value)) IN ")
@@ -1024,9 +1029,12 @@ struct CompiledTLARenderer {
         switch action {
         case .assign(_, let value):
             return try checkedCallOutcome(value) != nil
+        case .define(let binder, let value, let body):
+            guard body.hasOnlyTotalFrameOperations(reading: binder) else { return false }
+            return try checkedCallOutcome(value) != nil
         case .and(let lhs, let rhs):
-            if lhs.hasOnlyTotalFrameOperations { return try choiceIsOrderedByCheckedCall(rhs) }
-            if rhs.hasOnlyTotalFrameOperations { return try choiceIsOrderedByCheckedCall(lhs) }
+            if lhs.hasOnlyTotalFrameOperations() { return try choiceIsOrderedByCheckedCall(rhs) }
+            if rhs.hasOnlyTotalFrameOperations() { return try choiceIsOrderedByCheckedCall(lhs) }
             return false
         default:
             return false

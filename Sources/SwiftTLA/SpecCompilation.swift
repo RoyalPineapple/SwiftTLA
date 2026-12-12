@@ -3586,7 +3586,7 @@ private extension CompiledModuleMetadata {
                     "an action failure has no aggregate predicate")
             }
             // An empty row records a checked frame. An absent row means the exporter has no such evidence.
-            if aggregate == nil, behavior.actions[index].body.hasOnlyTotalFrameOperations {
+            if aggregate == nil, behavior.actions[index].body.hasOnlyTotalFrameOperations() {
                 orderedActionFailures[emittedName] = []
             }
             if let aggregate {
