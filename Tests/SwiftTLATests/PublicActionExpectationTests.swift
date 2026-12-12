@@ -282,6 +282,50 @@ struct PublicActionExpectationTests {
         }
     }
 
+    @Test("The exported fold reports the first mapping overflow and keeps the empty base")
+    func orderedFoldOutcome() throws {
+        typealias Model = StandardFoldLibraryModel
+        typealias Expectation = PublicActionExpectation<Model.State, Model.Action>
+        let machine = try Model.Machine.makeMachine()
+        var empty = machine.state
+        empty.total = 5
+        var folded = machine.state
+        folded.total = -35
+        let expectations: [Expectation] = [
+            .init("first-mapping", sending: .overflow, from: machine.state,
+                toFailWith: .integerOverflow(.addition, operands: [.max, 3])),
+            .init("later-mapping", sending: .overflow, from: machine.state,
+                toFailWith: .integerOverflow(.addition, operands: [.max, 2])),
+            .init("empty", sending: .empty, from: machine.state, toProduce: empty),
+            .init("folded", sending: .fold, from: machine.state, toProduce: folded)
+        ]
+        let contracts = try expectations.map { expectation in
+            try expectation._formalContract(state: { state in
+                let start = try Model.Machine.makeMachine(state)
+                return try start.formalProjection(of: start.snapshot)
+            }, call: machine.formalCall(for:))
+        }
+        let model = try compiledFixture(Model.self, in: "StandardFoldLibraryFixtures.swift")
+        let rendered = try model.render().selectingChecks(ModelChecks<String>(properties: []),
+            formalPropertyNames: [:], publicActions: contracts)
+        #expect(rendered.publicActionChecks.map(\.name) == expectations.map(\.reference.name))
+        for check in rendered.publicActionChecks {
+            for file in check.bundle.files {
+                Attachment.record(Array(file.tla.utf8), named: "\(check.name)-\(file.name).tla")
+            }
+            Attachment.record(Array(check.bundle.cfg.utf8), named: "\(check.name).cfg")
+            if let (tools, pin) = try pinnedTools() {
+                let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
+                defer { try? FileManager.default.removeItem(at: work) }
+                let verdict = try GeneratedTLCOracle.publicActionVerdict(bundle: check.bundle, invariant: check.invariant,
+                    postcondition: check.postcondition, id: check.name, maximumStates: 10, timeout: 60,
+                    tools: tools, pin: pin, work: work, retained: work.appendingPathComponent("observed"))
+                #expect(verdict == (check.name == "later-mapping" ? .violated : .satisfied))
+            }
+        }
+    }
+
     @Test("Expecting overflow from a total action produces a failed formal check")
     func impossibleOverflowIsACheckedOutcome() throws {
         typealias Model = GeneratedSkipFrameModel
