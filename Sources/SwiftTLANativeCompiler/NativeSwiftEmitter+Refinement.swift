@@ -258,7 +258,9 @@ extension NativeSwiftEmitter {
                 }
                 """)
                 checks.append("""
-                if checking.contains(.\(propertyCases[refinement.id]!)), let failure = try graph.refinementFailure(initialMachines: \(name).initialMachines(\(hasConfiguration ? "configuration: \(configuration)" : "")), mapping: _mapRefinement\(index)) {
+                if checking.contains(.\(propertyCases[refinement.id]!)), let failure = try graph.refinementFailure(\
+                initialMachines: \(name).initialMachines(\(hasConfiguration ? "configuration: \(configuration)" : "")), \
+                mapping: _mapRefinement\(index)) {
                     failures[.\(propertyCases[refinement.id]!)] = failure
                 }
                 """)

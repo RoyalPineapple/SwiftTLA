@@ -698,7 +698,9 @@ extension NativeSwiftEmitter {
     }
 
     func updateDeclarations() throws -> [DeclSyntax] {
-        let fields = try program.layout.variables.map { "var \(variable($0.id)): \(try swiftType(program.variableTypes[$0.id]!))? = nil" }.joined(separator: "\n")
+        let fields = try program.layout.variables.map {
+            "var \(variable($0.id)): \(try swiftType(program.variableTypes[$0.id]!))? = nil"
+        }.joined(separator: "\n")
         let carrySlots = zeroBasedStateFields.sorted { $0.ordinal < $1.ordinal }.map(variable)
         let carryFields = carrySlots.map { "var _carry_\($0) = false" }.joined(separator: "\n")
         let carryMerges = carrySlots.map { slot in
@@ -1059,7 +1061,9 @@ extension NativeSwiftEmitter {
             let _decoded\(variable.id.ordinal): \(try swiftType(type)) = \(try formalJSONValue("_json\(index)", type: type))
             """
         }.joined(separator: "\n")
-        let fields = model.api.variables.map { "\($0.swiftIdentifier): \(authoredStateValue($0.id, from: "_decoded\($0.id.ordinal)"))" }.joined(separator: ", ")
+        let fields = model.api.variables.map {
+            "\($0.swiftIdentifier): \(authoredStateValue($0.id, from: "_decoded\($0.id.ordinal)"))"
+        }.joined(separator: ", ")
         let appendedArguments = arguments.isEmpty ? "" : ", \(arguments)"
         return try nativeDeclarations("""
         @_documentation(visibility: internal)
@@ -1799,7 +1803,10 @@ extension NativeSwiftEmitter {
                 CodeBlockItemListSyntax(statements)
             }
             declarations.append(DeclSyntax(declaration))
-            checks.append("if checking.contains(.\(propertyCases[invariant.id]!)), try !Self._invariant\(invariant.id.ordinal)(in: _execution, atLevel: level\(arguments)) { result.append(.\(propertyCases[invariant.id]!)) }")
+            checks.append(
+                "if checking.contains(.\(propertyCases[invariant.id]!)), "
+                + "try !Self._invariant\(invariant.id.ordinal)(in: _execution, atLevel: level\(arguments)) "
+                + "{ result.append(.\(propertyCases[invariant.id]!)) }")
         }
         declarations += try fragments.declarations("""
         public static var invariantProperties: [Property] { [\(program.behavior.invariants.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
@@ -1814,10 +1821,14 @@ extension NativeSwiftEmitter {
                 \(try projectingStateOnce { emitter in try emitter.expression(property.predicate.expression) })
             }
             """)
-            reachabilityChecks.append("if checking.contains(.\(propertyCases[property.id]!)), try Self._reachable\(property.id.ordinal)(in: _execution\(arguments)) { result.append(.\(propertyCases[property.id]!)) }")
+            reachabilityChecks.append(
+                "if checking.contains(.\(propertyCases[property.id]!)), "
+                + "try Self._reachable\(property.id.ordinal)(in: _execution\(arguments)) "
+                + "{ result.append(.\(propertyCases[property.id]!)) }")
         }
         declarations += try fragments.declarations("""
-        public static var reachabilityProperties: [Property] { [\(program.behavior.reachabilityProperties.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
+        public static var reachabilityProperties: [Property] { \
+        [\(program.behavior.reachabilityProperties.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             \(reachabilityChecks.isEmpty ? "return []" : "var result: [Property] = []\n" + reachabilityChecks.joined(separator: "\n") + "\nreturn result")
         }
