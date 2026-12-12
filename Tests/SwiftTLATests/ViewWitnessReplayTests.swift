@@ -20,6 +20,7 @@ struct ViewWitnessReplayTests {
         let projectedClosingEdge = try #require(graph.transitions[middle]?.first)
         #expect(projectedClosingEdge.action == .advance)
         #expect(projectedClosingEdge.target == first)
+        #expect(try concrete.successor(for: projectedClosingEdge.action, matching: first) == nil)
         try concrete.send(projectedClosingEdge.action)
         #expect(concrete.state.phase == first.state.phase)
         #expect(concrete.state.history == 2)
@@ -29,9 +30,11 @@ struct ViewWitnessReplayTests {
 
         let temporal = try #require(graph.temporalResults[.reachesEnd])
         #expect(temporal.status == .unavailable)
-        #expect(temporal.reason.rawValue == "view-omitted-snapshots")
+        #expect(temporal.reason == .viewOmittedSnapshots)
         #expect(temporal.witness == nil)
         #expect(report.searchIdentity == .view)
+        #expect(report.propertyResults[.reachesEnd]?.observed == nil)
+        #expect(report.propertyResults[.reachesEnd]?.expected == .satisfied)
         #expect(report.selectionSummary == .undetermined)
         #expect(!report.description.contains("Repeat forever"))
     }
@@ -60,6 +63,58 @@ struct ViewWitnessReplayTests {
         #expect(witness.prefix == [initial])
         #expect(witness.cycle == [initial, initial])
         #expect(witness.cycleActions == [nil])
+    }
+
+    @Test("a fair concrete cycle remains replayable alongside a VIEW redirect", arguments: [false, true])
+    func fairCycleReplaysAcrossClosingEdge(usesView: Bool) throws {
+        typealias Machine = RepeatableViewedCycle.Machine
+        let run = Machine.ValidationScenario.run("repeat", checking: [.reachesEnd], deadlock: nil,
+            view: usesView ? .phaseOnly : nil)
+        let report = try run.checkReport(maximumStates: 4)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("Expected an exhausted graph with a temporal result")
+            return
+        }
+
+        let initial = try Machine.makeMachine()
+        var terminal = initial
+        try terminal.send(.advance)
+        let middle = terminal.snapshot
+        try terminal.send(.abandon)
+        #expect(terminal.state.phase == initial.state.phase)
+        #expect(terminal.state.history == 2)
+        #expect(try terminal.successors().isEmpty)
+        let redirected = try #require(graph.transitions[middle]?.first { $0.action == .abandon })
+        #expect(redirected.target == (usesView ? initial.snapshot : terminal.snapshot))
+        #expect(report.searchIdentity == (usesView ? .view : .fullSnapshot))
+        #expect(graph.transitions.count == (usesView ? 2 : 3))
+
+        let result = try #require(graph.temporalResults[.reachesEnd])
+        #expect(result.status == .violated)
+        #expect(result.reason == .violatingFairLasso)
+        #expect(report.propertyResults[.reachesEnd]?.observed == .violated)
+        #expect(report.selectionSummary == .failed)
+        #expect(report.effectiveFairness?.map(\.isStrong) == [false])
+        #expect(report.description.contains("Repeat forever"))
+
+        let witness = try #require(result.witness)
+        #expect(witness.prefix == [initial.snapshot])
+        #expect(witness.prefixActions.isEmpty)
+        #expect(witness.cycle == [initial.snapshot, middle, initial.snapshot])
+        #expect(witness.cycleActions == [.advance, .advance])
+
+        var replay = initial
+        for _ in 0..<2 {
+            for (action, target) in zip(witness.cycleActions, witness.cycle.dropFirst()) {
+                let action = try #require(action)
+                let before = replay.snapshot
+                #expect(try replay.isEnabled(action))
+                try replay.send(action)
+                #expect(replay.snapshot == target)
+                #expect(replay.state.history != before.state.history)
+            }
+            #expect(replay.snapshot == initial.snapshot)
+        }
     }
 
     @Test("a VIEW merging two initial snapshots leaves a temporal result undetermined")
