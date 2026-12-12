@@ -20,7 +20,6 @@ enum RecordFieldAssignmentModel {
 
     enum Action: String, CaseIterable, Sendable {
         case advance
-        case Terminating
     }
 
     static var spec: TLASpec {
@@ -28,17 +27,15 @@ enum RecordFieldAssignmentModel {
             let state = State.initially(in: initialScope,
                 envelope: .value(Envelope(packet: Packet(count: 0, ready: false), untouched: 7)))
 
-            let recordFieldAssignment = Algorithm(label: "RecordFieldAssignment") {
-                Do(Action.advance) {
-                    let saved = state.envelope
-                    Assign(state.envelope.packet.count, to: 1)
-                    Assign(state.envelope.packet.count, to: state.envelope.packet.count + 1)
-                    Assign(state.envelope.packet.ready, to: true)
-                    Assign(state.savedCount, to: saved.packet.count)
-                    Stop()
-                }
+            // An independent step: its writes compose in order. A step of an Algorithm is a PlusCal
+            // label, which assigns each variable, record fields included, at most once.
+            Do(Action.advance) {
+                let saved = state.envelope
+                Assign(state.envelope.packet.count, to: 1)
+                Assign(state.envelope.packet.count, to: state.envelope.packet.count + 1)
+                Assign(state.envelope.packet.ready, to: true)
+                Assign(state.savedCount, to: saved.packet.count)
             }
-            recordFieldAssignment
             Invariant("Bounded") { state.envelope.packet.count <= 2 }
         }
     }

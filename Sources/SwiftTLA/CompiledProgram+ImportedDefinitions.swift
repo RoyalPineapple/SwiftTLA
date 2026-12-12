@@ -104,7 +104,7 @@ extension CompiledTypeInputs {
             var pending = [expression]
             while let node = pending.popLast() {
                 switch node.operation {
-                case .value, .stateVariable, .integerSet, .stringSet, .add, .subtract, .multiply, .negate,
+                case .value, .stateVariable, .integerSet, .stringSet, .typeParameterValues, .add, .subtract, .multiply, .negate,
                      .setLiteral, .union, .intersection, .setDifference, .integerRange, .tupleLiteral, .recordLiteral:
                     break
                 case .boundValue(let binder) where parameters.contains(binder): break

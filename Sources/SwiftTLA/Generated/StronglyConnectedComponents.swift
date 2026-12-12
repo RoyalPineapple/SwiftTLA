@@ -3252,7 +3252,7 @@ enum StronglyConnectedComponents {
                                                 let _sequenceIndex = _member_55
                                                 return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
                                                     }()) == _number_53)
-                                        }))).sorted(by: StronglyConnectedComponents.Machine._nativeOrder11).allSatisfy { (_part_54: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                        }), forming: Set<Set<SwiftTLA.TLAValue.IntegerLiteralType>>.self)).sorted(by: StronglyConnectedComponents.Machine._nativeOrder11).allSatisfy { (_part_54: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                 (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                         func _predicate149() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                             return try _predicate147() || _predicate148()

@@ -467,6 +467,27 @@ public protocol FormalSequenceValue: FormalTupleValue {
 }
 extension TupleExpr: FormalSequenceValue {}
 
+// Swift tuple equality keeps source issues visible until the compiler checks the literal.
+// The existing formal hash can still serve Swift Hashable: unequal values may share a hash.
+// Composite values compare validity during the traversal they already need for equality.
+protocol _SourceValueEquality: TLAValueType {
+  func sourceEquals(_ other: Self) -> Bool
+}
+
+extension _SourceValueEquality {
+  fileprivate func sourceEqualsErased(_ other: any TLAValueType) -> Bool {
+    guard let other = other as? Self else { return false }
+    return sourceEquals(other)
+  }
+}
+
+func sourceValuesEqual<Value: TLAValueType>(_ lhs: Value, _ rhs: Value) -> Bool {
+  if let composite = lhs as? any _SourceValueEquality {
+    return composite.sourceEqualsErased(rhs)
+  }
+  return Value._formallyEqual(lhs, rhs) && lhs.sourceIssue == rhs.sourceIssue
+}
+
 /// A typed two-member TLA+ tuple.
 ///
 /// Use `Pair` when the two positions have different formal types. It can be
@@ -508,13 +529,10 @@ public struct Pair<First: TLAValueType, Second: TLAValueType>: TLAValueType, Has
   }
 
   public static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.sourceIssue == rhs.sourceIssue && _formallyEqual(lhs, rhs)
+    sourceValuesEqual(lhs.first, rhs.first) && sourceValuesEqual(lhs.second, rhs.second)
   }
 
-  public func hash(into hasher: inout Hasher) {
-    hasher.combine(sourceIssue)
-    Self._formalHash(self, into: &hasher)
-  }
+  public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 
   public static func literal(_ first: First, _ second: Second) -> Expr<Self> {
     Expr(.tupleLiteral([first.stateExpr, second.stateExpr]))
@@ -526,6 +544,10 @@ public struct Pair<First: TLAValueType, Second: TLAValueType>: TLAValueType, Has
 }
 
 extension Pair: FormalTupleValue {}
+
+extension Pair: _SourceValueEquality {
+  func sourceEquals(_ other: Self) -> Bool { self == other }
+}
 
 extension Pair: _NativeSetIdentity, FormalCollectionElement
 where First: FormalCollectionElement, Second: FormalCollectionElement {
@@ -584,13 +606,11 @@ public struct Triple<First: TLAValueType, Second: TLAValueType, Third: TLAValueT
   }
 
   public static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.sourceIssue == rhs.sourceIssue && _formallyEqual(lhs, rhs)
+    sourceValuesEqual(lhs.first, rhs.first) && sourceValuesEqual(lhs.second, rhs.second)
+      && sourceValuesEqual(lhs.third, rhs.third)
   }
 
-  public func hash(into hasher: inout Hasher) {
-    hasher.combine(sourceIssue)
-    Self._formalHash(self, into: &hasher)
-  }
+  public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 
   public static func literal(_ first: First, _ second: Second, _ third: Third) -> Expr<Self> {
     Expr(.tupleLiteral([first.stateExpr, second.stateExpr, third.stateExpr]))
@@ -611,6 +631,84 @@ public struct Triple<First: TLAValueType, Second: TLAValueType, Third: TLAValueT
 }
 
 extension Triple: FormalTupleValue {}
+
+extension Triple: _SourceValueEquality {
+  func sourceEquals(_ other: Self) -> Bool { self == other }
+}
+
+/// A typed four-member TLA+ tuple with independently typed positions.
+public struct Quadruple<First: TLAValueType, Second: TLAValueType, Third: TLAValueType,
+    Fourth: TLAValueType>: TLAValueType, Hashable, Sendable {
+  public static var formalValueShape: FormalValueShape {
+    .tuple([First.formalValueShape, Second.formalValueShape, Third.formalValueShape, Fourth.formalValueShape])
+  }
+  public let first: First
+  public let second: Second
+  public let third: Third
+  public let fourth: Fourth
+
+  public init(first: First = .defaultValue, second: Second = .defaultValue,
+              third: Third = .defaultValue, fourth: Fourth = .defaultValue) {
+    self.first = first
+    self.second = second
+    self.third = third
+    self.fourth = fourth
+  }
+
+  public init?(formalValue: TLAValue) {
+    guard case .tuple(let values) = formalValue, values.count == 4,
+          let first = First(formalValue: values[0]),
+          let second = Second(formalValue: values[1]),
+          let third = Third(formalValue: values[2]),
+          let fourth = Fourth(formalValue: values[3]),
+          first.sourceIssue == nil, second.sourceIssue == nil, third.sourceIssue == nil,
+          fourth.sourceIssue == nil else { return nil }
+    self.init(first: first, second: second, third: third, fourth: fourth)
+  }
+
+  public var sourceIssue: SourceModelIssue? {
+    first.sourceIssue ?? second.sourceIssue ?? third.sourceIssue ?? fourth.sourceIssue
+  }
+  public var tlaValue: TLAValue { .tuple([first.tlaValue, second.tlaValue, third.tlaValue, fourth.tlaValue]) }
+  public static var defaultValue: Self { Self() }
+
+  @inlinable public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool {
+    First._formallyEqual(lhs.first, rhs.first) && Second._formallyEqual(lhs.second, rhs.second)
+      && Third._formallyEqual(lhs.third, rhs.third) && Fourth._formallyEqual(lhs.fourth, rhs.fourth)
+  }
+
+  @inlinable public static func _formalHash(_ value: Self, into hasher: inout Hasher) {
+    _FormalHash.tuple(count: 4, into: &hasher)
+    First._formalHash(value.first, into: &hasher)
+    Second._formalHash(value.second, into: &hasher)
+    Third._formalHash(value.third, into: &hasher)
+    Fourth._formalHash(value.fourth, into: &hasher)
+  }
+
+  public static func == (lhs: Self, rhs: Self) -> Bool {
+    sourceValuesEqual(lhs.first, rhs.first) && sourceValuesEqual(lhs.second, rhs.second)
+      && sourceValuesEqual(lhs.third, rhs.third) && sourceValuesEqual(lhs.fourth, rhs.fourth)
+  }
+
+  public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
+
+  public static func literal(_ first: First, _ second: Second, _ third: Third, _ fourth: Fourth) -> Expr<Self> {
+    Expr(.tupleLiteral([first.stateExpr, second.stateExpr, third.stateExpr, fourth.stateExpr]))
+  }
+
+  public static func literal(
+    _ first: some TypedExpression<First>, _ second: some TypedExpression<Second>,
+    _ third: some TypedExpression<Third>, _ fourth: some TypedExpression<Fourth>
+  ) -> Expr<Self> {
+    Expr(.tupleLiteral([first.stateExpr, second.stateExpr, third.stateExpr, fourth.stateExpr]))
+  }
+}
+
+extension Quadruple: FormalTupleValue {}
+
+extension Quadruple: _SourceValueEquality {
+  func sourceEquals(_ other: Self) -> Bool { self == other }
+}
 
 /// A typed five-member TLA+ tuple with independently typed positions.
 public struct Quintuple<First: TLAValueType, Second: TLAValueType, Third: TLAValueType,
@@ -671,13 +769,12 @@ public struct Quintuple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
   public static var defaultValue: Self { Self() }
 
   public static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.sourceIssue == rhs.sourceIssue && _formallyEqual(lhs, rhs)
+    sourceValuesEqual(lhs.first, rhs.first) && sourceValuesEqual(lhs.second, rhs.second)
+      && sourceValuesEqual(lhs.third, rhs.third) && sourceValuesEqual(lhs.fourth, rhs.fourth)
+      && sourceValuesEqual(lhs.fifth, rhs.fifth)
   }
 
-  public func hash(into hasher: inout Hasher) {
-    hasher.combine(sourceIssue)
-    Self._formalHash(self, into: &hasher)
-  }
+  public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 
   public static func literal(_ first: First, _ second: Second, _ third: Third,
     _ fourth: Fourth, _ fifth: Fifth) -> Expr<Self> {
@@ -695,22 +792,37 @@ public struct Quintuple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
 
 extension Quintuple: FormalTupleValue {}
 
+extension Quintuple: _SourceValueEquality {
+  func sourceEquals(_ other: Self) -> Bool { self == other }
+}
+
 /// A finite formal sequence whose first element is at index zero.
 ///
 /// TLA+ represents this value as a function with domain `0..<(count)` for
 /// source algorithms that use `ZSequences`.
-public struct ZeroBasedSequence<Element: TLAValueType>: TLAValueType, Hashable, Sendable {
+public struct ZeroBasedSequence<Value: TLAValueType>: TLAValueType, Hashable, Sendable {
   @_documentation(visibility: internal)
-  public let _indexedValues: [Int: Element]
+  public private(set) var _indexedValues: [Int: Value]
 
   public init() { _indexedValues = [:] }
 
+  /// A function from integers that generated code computes with; its keys need not be `0..<count` until
+  /// it is stored in an authored field, which checks them with `_checkingOffsets()`.
   @_documentation(visibility: internal)
-  public init(_validatingOffsets values: [Int: Element]) throws {
-    guard values.keys.allSatisfy({ (0..<values.count).contains($0) }) else {
+  public init(_function values: [Int: Value]) { _indexedValues = values }
+
+  /// This value, when its keys are exactly `0..<count`. Generated code checks a value it stores.
+  @_documentation(visibility: internal)
+  public func _checkingOffsets() throws -> Self {
+    guard _indexedValues.keys.allSatisfy({ (0..<_indexedValues.count).contains($0) }) else {
       throw TLAStateProjectionDiagnostic.invalidValue(path: "ZeroBasedSequence requires keys 0..<count")
     }
-    _indexedValues = values
+    return self
+  }
+
+  @_documentation(visibility: internal)
+  public init(_validatingOffsets values: [Int: Value]) throws {
+    self = try Self(_function: values)._checkingOffsets()
   }
 
   public init?(formalValue: TLAValue) {
@@ -719,9 +831,9 @@ public struct ZeroBasedSequence<Element: TLAValueType>: TLAValueType, Hashable, 
       return
     }
     guard case .function(let values) = formalValue else { return nil }
-    var decoded: [Int: Element] = [:]
+    var decoded: [Int: Value] = [:]
     for (key, value) in values {
-      guard case .int(let index) = key, let element = Element(formalValue: value),
+      guard case .int(let index) = key, let element = Value(formalValue: value),
             element.preservesFormalValue(value) else { return nil }
       decoded[index] = element
     }
@@ -735,7 +847,7 @@ public struct ZeroBasedSequence<Element: TLAValueType>: TLAValueType, Hashable, 
   public static func == (lhs: Self, rhs: Self) -> Bool { lhs.tlaValue == rhs.tlaValue }
   public func hash(into hasher: inout Hasher) { hasher.combine(tlaValue) }
 
-  public func element(at index: Int) -> Element? {
+  public func element(at index: Int) -> Value? {
     _indexedValues[index]
   }
 
@@ -744,11 +856,11 @@ public struct ZeroBasedSequence<Element: TLAValueType>: TLAValueType, Hashable, 
     Expr(.value(.function([:])))
   }
 
-  public static func literal(_ elements: Element...) -> Expr<Self> {
+  public static func literal(_ elements: Value...) -> Expr<Self> {
     literal(elements.map(\.stateExpr))
   }
 
-  public static func literal(_ elements: any TypedExpression<Element>...) -> Expr<Self> {
+  public static func literal(_ elements: any TypedExpression<Value>...) -> Expr<Self> {
     literal(elements.map(\.stateExpr))
   }
 
@@ -758,17 +870,52 @@ public struct ZeroBasedSequence<Element: TLAValueType>: TLAValueType, Hashable, 
   /// code executes when the sequence is built.
   public static func filled(
     length: some TypedExpression<Int>,
-    with value: some TypedExpression<Element>
+    with value: some TypedExpression<Value>
   ) -> Expr<Self> {
     Expr(formalZeroBasedSequence(length: length.stateExpr, repeating: value.stateExpr))
   }
 
-  public static func filled(length: some TypedExpression<Int>, with value: Element) -> Expr<Self> {
+  public static func filled(length: some TypedExpression<Int>, with value: Value) -> Expr<Self> {
     filled(length: length, with: value.expr)
   }
 
   private static func literal(_ elements: [StateExpr]) -> Expr<Self> {
     Expr(formalZeroBasedSequence(elements))
+  }
+}
+
+// The function storage generated code computes with when the model stores this type.
+extension ZeroBasedSequence: Sequence, ExpressibleByDictionaryLiteral, _NativeFunctionStorage, _NativeFiniteFunction where Value: Hashable {
+  public typealias Key = Int
+  public typealias KeySet = Set<Int>
+  public typealias Element = (key: Int, value: Value)
+  public typealias Iterator = Dictionary<Int, Value>.Iterator
+
+  @inlinable public func makeIterator() -> Iterator { _indexedValues.makeIterator() }
+  public init(dictionaryLiteral elements: (Int, Value)...) {
+    self.init(_function: Dictionary(uniqueKeysWithValues: elements))
+  }
+  public init<S: Sequence>(uniqueKeysWithValues entries: S) where S.Element == (Int, Value) {
+    self.init(_function: Dictionary(uniqueKeysWithValues: entries))
+  }
+  public var count: Int { _indexedValues.count }
+  public var isEmpty: Bool { _indexedValues.isEmpty }
+  public var keys: Dictionary<Int, Value>.Keys { _indexedValues.keys }
+  public var values: Dictionary<Int, Value>.Values { _indexedValues.values }
+  public subscript(key: Int) -> Value? {
+    get { _indexedValues[key] }
+    set { _indexedValues[key] = newValue }
+  }
+  @discardableResult
+  public mutating func updateValue(_ value: Value, forKey key: Int) -> Value? {
+    _indexedValues.updateValue(value, forKey: key)
+  }
+  public mutating func replaceValue(_ value: Value, forKey key: Int) {
+    if let index = _indexedValues.index(forKey: key) { _indexedValues.values[index] = value }
+  }
+  @discardableResult
+  public mutating func removeValue(forKey key: Int) -> Value? {
+    _indexedValues.removeValue(forKey: key)
   }
 }
 
@@ -1293,6 +1440,26 @@ extension TypedExpression where ExpressionValue: FormalTupleValue {
   public func third<First: TLAValueType, Second: TLAValueType, Third: TLAValueType>() -> Expr<Third>
   where ExpressionValue == Triple<First, Second, Third> {
     Expr<Third>(.tupleAccess(stateExpr, 3))
+  }
+
+  public func first<First: TLAValueType, Second: TLAValueType, Third: TLAValueType, Fourth: TLAValueType>() -> Expr<First>
+  where ExpressionValue == Quadruple<First, Second, Third, Fourth> {
+    Expr<First>(.tupleAccess(stateExpr, 1))
+  }
+
+  public func second<First: TLAValueType, Second: TLAValueType, Third: TLAValueType, Fourth: TLAValueType>() -> Expr<Second>
+  where ExpressionValue == Quadruple<First, Second, Third, Fourth> {
+    Expr<Second>(.tupleAccess(stateExpr, 2))
+  }
+
+  public func third<First: TLAValueType, Second: TLAValueType, Third: TLAValueType, Fourth: TLAValueType>() -> Expr<Third>
+  where ExpressionValue == Quadruple<First, Second, Third, Fourth> {
+    Expr<Third>(.tupleAccess(stateExpr, 3))
+  }
+
+  public func fourth<First: TLAValueType, Second: TLAValueType, Third: TLAValueType, Fourth: TLAValueType>() -> Expr<Fourth>
+  where ExpressionValue == Quadruple<First, Second, Third, Fourth> {
+    Expr<Fourth>(.tupleAccess(stateExpr, 4))
   }
 
   public func first<First: TLAValueType, Second: TLAValueType, Third: TLAValueType,

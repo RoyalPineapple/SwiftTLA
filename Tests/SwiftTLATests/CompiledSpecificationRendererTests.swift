@@ -397,7 +397,7 @@ struct CompiledSpecificationRendererTests {
                 .choose(.setLiteral([.int(1)]), "candidate", .bool(false))))
         ], invariants: [])
         let emitted = try specification.compile().productExport()
-        #expect(emitted.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(emitted.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         #expect(emitted.tlaBundle.tla.contains("pick == (IF "))
         #expect(emitted.tlaBundle.tla.contains("__SwiftTLAChoiceFailure0 =="))
 
@@ -419,7 +419,8 @@ struct CompiledSpecificationRendererTests {
             .init(name: "advance", body: .assign(.named("result"), .int(1)))
         ], invariants: [])
         let emitted = try specification.compile().productExport()
-        #expect(emitted.intrinsicInvariantNames.isEmpty)
+        // TypeOK, the translation witness, is the only intrinsic invariant: no evaluation-failure check.
+        #expect(emitted.intrinsicInvariantNames == ["TypeOK"])
         #expect(!emitted.tlaBundle.tla.contains("__SwiftTLAAnyEvaluationFailure"))
     }
 

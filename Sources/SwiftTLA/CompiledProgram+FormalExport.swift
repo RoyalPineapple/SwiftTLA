@@ -18,8 +18,9 @@ extension CompiledProgram {
     }
 
     package func render(validation name: String?, configuration: TLAStateProjection? = nil,
-        publicActions: [FormalPublicActionContract] = [],
-        refinementTargets: [String: (program: CompiledProgram, includesControl: Bool)] = [:]) throws -> RenderedSpecification {
+                        publicActions: [FormalPublicActionContract] = [],
+                        refinementTargets: [String: (program: CompiledProgram, includesControl: Bool)] = [:],
+                        derivingKeySymmetry: Bool = true) throws -> RenderedSpecification {
         let selection = try name.map { name in
             guard let index = behavior.validationScenarios.firstIndex(where: { $0.name == name }) else {
                 throw CompiledValueType.diagnostic("validation", "unknown validation \(name)")
@@ -40,6 +41,7 @@ extension CompiledProgram {
         }
         var bindings = CompiledBindings()
         var parameters: [(name: String, value: TLAValue)] = []
+        var keys: [String: Set<TLAValue>] = [:]
         for parameter in layout.parameters {
             guard let name = binderNames[parameter.binder], let type = bindingTypes[parameter.binder],
                   let domain = behavior.parameterDomains[parameter.binder] else {
@@ -55,10 +57,17 @@ extension CompiledProgram {
             }
             let membership = CompiledExpression(operation: .in, resultType: .bool, children: [.init(operation: .boundValue(parameter.binder), resultType: type, children: []), domain])
             bindings = bindings.binding(value, to: parameter.binder)
-            guard try evaluate(membership, in: bindings) == .boolean(true) else {
+            // A key type's set is bound below to exactly the keys the configuration holds, so a domain
+            // over keys holds every configured value.
+            guard try type.typeParameter != nil || evaluate(membership, in: bindings) == .boolean(true) else {
                 throw CompiledValueType.diagnostic("configuration.\(name)", "value outside the declared domain")
             }
-            parameters.append((name, try value.rendered(using: layout)))
+            let rendered = try value.rendered(using: layout)
+            parameters.append((name, rendered))
+            Self.collectKeys(rendered, of: type, into: &keys)
+        }
+        for name in typeParameters {
+            parameters.append((name, .set(keys[name, default: []])))
         }
         let module = try renderModule()
         func visit(_ parameters: ArraySlice<CompiledActionBinding>, _ scope: CompiledBindings, _ values: [TLAValue],
@@ -100,16 +109,48 @@ extension CompiledProgram {
             do { return try renderAuthoredPlusCal(declarations: module, fairnessProfile: profile).map { .success($0) } }
             catch let diagnostic as CompilationDiagnostic { return .failure(diagnostic) }
         }
+        var plusCalModule = try plusCal(nil)
         var profiles: [String: Result<TLAModuleSource, CompilationDiagnostic>] = [:]
         for profile in behavior.fairnessProfiles { profiles[profile.name] = try plusCal(profile) }
         let config = module.configuration
-        var result = try RenderedSpecification(_generatedModule: module.source,
+        var source = module.source
+        // A model that declares its own symmetry, links a refinement or is a refinement's target keeps it;
+        // an assumption module has no graph to reduce.
+        let plusCalSources = ([plusCalModule] + Array(profiles.values)).compactMap { try? $0?.get() }
+        var symmetry = derivingKeySymmetry && moduleMetadata.symmetrySets.isEmpty && refinements.isEmpty
+            && generatedRefinements.isEmpty && !config.assumptionsOnly && !source.declaresConfiguredInt64
+            ? DerivedKeySymmetry.derive(parameters: parameters, keys: keys, typeParameters: typeParameters,
+                fixed: exportedModelValueNames, sources: ([source] + plusCalSources).map(\.text))
+            : nil
+        // The definitions read TLC's `Permutations`, so each module they join extends TLC, unless a name TLC
+        // exports could clash with one of its own.
+        func extendingTLC(_ module: TLAModuleSource) -> TLAModuleSource? {
+            guard module.extends(StandardModule.tlc.rawValue) || DerivedKeySymmetry.words(in: module.text)
+                .isDisjoint(with: StandardModule.tlc.exportedDeclarationNames) else { return nil }
+            return module.extending(StandardModule.tlc.rawValue)
+        }
+        if symmetry != nil, extendingTLC(source) == nil || plusCalSources.contains(where: { extendingTLC($0) == nil }) {
+            symmetry = nil
+        }
+        if let symmetry {
+            // The PlusCal modules share the root's configuration, so they define the operator it selects.
+            func adding(_ module: TLAModuleSource) -> TLAModuleSource {
+                (extendingTLC(module) ?? module).appending(symmetry.definitions)
+            }
+            source = adding(source)
+            plusCalModule = plusCalModule.map { $0.map(adding) }
+            profiles = profiles.mapValues { $0.map(adding) }
+            if let classes = symmetry.classes { parameters.append(classes) }
+        }
+        var result = try RenderedSpecification(_generatedModule: source,
             compilationIdentity: identity.value, declarations: config.declarations, _generatedConstants: module.constantValues,
             checkDeadlock: config.checkDeadlock, _generatedIntegerBitWidth: Int.bitWidth,
             _generatedIntrinsicInvariants: config.intrinsicInvariants, invariants: config.invariants,
             reachabilityProperties: config.reachabilityProperties, properties: config.properties, refinements: config.refinements,
-            symmetry: config.symmetry, viewOperators: config.viewOperators, postconditionOperators: config.postconditionOperators,
-            actions: actions, _generatedPlusCal: try plusCal(nil), _generatedPlusCalProfiles: profiles,
+            symmetry: config.symmetry + (symmetry.map { [$0.operatorName] } ?? []), _derivedSymmetry: symmetry?.operatorName,
+            viewOperators: config.viewOperators, postconditionOperators: config.postconditionOperators,
+            actions: actions, _generatedPlusCal: plusCalModule, _generatedPlusCalProfiles: profiles,
+            _generatedPlusCalInitialSelection: plusCalInitialSelectionNames,
             _assumptionsOnly: config.assumptionsOnly, _behaviorSpecificationName: config.specificationName,
             _generatedParameters: parameters, _generatedImports: try module.imports.map { file in
                 guard let owner = module.importedOwnership.first(where: { $0.moduleName == file.name }) else {
@@ -156,7 +197,8 @@ extension CompiledProgram {
                 }
                 return TLAStateProjection.Entry(token: key, value: try evaluate(binding.value.expression, in: bindings).rendered(using: layout))
             }
-            let abstract = try target.program.render(validation: nil, configuration: TLAStateProjection(validating: values), refinementTargets: remaining)
+            let abstract = try target.program.render(validation: nil, configuration: TLAStateProjection(validating: values),
+                refinementTargets: remaining, derivingKeySymmetry: false)
             result = try result.linkingGeneratedRefinement(refinement.name, instance: refinement.instanceName,
                 target: abstract, behavior: refinement.behavior, parameters: mappedParameters, state: mappedState)
         }
@@ -173,5 +215,23 @@ extension CompiledProgram {
             publicActions: publicActions)
         selected.compiledValidation = (scenario.name, identity)
         return selected
+    }
+}
+
+extension CompiledProgram {
+    /// The values of each key type that `value`, of type `type`, holds.
+    static func collectKeys(_ value: TLAValue, of type: CompiledValueType, into keys: inout [String: Set<TLAValue>]) {
+        var pending = [(value, type)]
+        while let (value, type) = pending.popLast() {
+            switch (type, value) {
+            case (.parameter(let name), _): keys[name, default: []].insert(value)
+            case (.set(let element), .set(let members)): pending += members.map { ($0, element) }
+            case (.array(let element), .tuple(let members)): pending += members.map { ($0, element) }
+            case (.tuple(let elements), .tuple(let members)): pending += zip(members, elements).map { ($0, $1) }
+            case (.dictionary(let key, let element), .function(let entries)):
+                pending += entries.flatMap { [($0.key, key), ($0.value, element)] }
+            default: break
+            }
+        }
     }
 }

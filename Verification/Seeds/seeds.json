@@ -275,8 +275,8 @@
     "id": "emitter-native-authored-storage-is-projected-again",
     "construct": "state read: authored storage of the computing type is read directly",
     "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift",
-    "find": "        if storage == .formalDictionary { return !isFormalSourceType(.dictionary(key, value)) }\n",
-    "replace": "        if storage == .formalDictionary { return true }\n",
+    "find": "        return authored != computedSwiftType(type)\n",
+    "replace": "        return true\n",
     "expect_layer": "tests",
     "expect_test": "NativeAuthoredStateStorageTests",
     "why": "A state dictionary whose authored type is the computing type is converted through the untyped value again at its reads. The search then pays a whole-variable conversion where a plain read is enough: nano-medium took 50 minutes."
@@ -550,5 +550,175 @@
     "expect_layer": "tests",
     "expect_test": "ModuleFrameAssemblyTests",
     "why": "The obligation's cfg names the model's own specification instead of the restricted behaviour: TLC checks the property from every initial state, not from the states the claim's condition selects, and reports a violation the native checker does not. The module text is unchanged; only the cfg differs."
+  },
+  {
+    "id": "fold-export-prints-fold-left",
+    "construct": "TLA+ renderer: sequence fold printed as FoldRight",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "parts.append(\"\\(foldRightNames[\"FoldRight\"]!)(LAMBDA",
+    "replace": "parts.append(\"FoldLeft(LAMBDA",
+    "expect_layer": "tests",
+    "expect_test": "SequenceFoldExportTests|TypedCollectionOperatorTests",
+    "why": "The export calls the fold FoldLeft. Swift Fold is a right fold, so for an order-dependent body such as element - accumulated the name promises the other order: TypedCollectionOperatorTests pins the machine's right-fold result (2 for <<1, 2, 2, 3>> from base 4) beside the exported FoldRight call."
+  },
+  {
+    "id": "operator-parameter-call-written-as-callback-copy",
+    "construct": "TLA+ renderer: definitions with operator parameters written as authored",
+    "file": "Sources/SwiftTLA/ProgramResolver.swift",
+    "find": "            parameterCalls[function, default: [:]][target] = origin",
+    "replace": "            directCalls[function, default: []].insert(target)",
+    "expect_layer": "tests",
+    "expect_test": "OperatorParameterExportTests",
+    "why": "The resolver no longer records which calls go through an operator parameter, so the export writes `op(a, b)` as a call to the callback's per-instance function, which has no definition: the body reads __Module_resolvedFunctionN(a, b) instead of op(a, b). The Swift machine is unchanged; only the hand-written export text sees it."
+  },
+  {
+    "id": "emitter-mirrors-an-authored-record-again",
+    "construct": "authored record: the author's struct is the only storage",
+    "file": "Sources/SwiftTLANativeCompiler/NativeTypeDeclarations.swift",
+    "find": "                nominalRecords.append(type)\n",
+    "replace": "                nominalRecords.append(type)\n                names[type] = \"Mirror\\(records.count)\"\n                records.append(type)\n",
+    "expect_layer": "tests",
+    "expect_test": "AuthoredStorageTests",
+    "why": "An authored record gets a generated mirror struct again, and every read and write of it converts between the mirror and the author's struct."
+  },
+  {
+    "id": "emitter-computes-swift-collections-with-formal-identity",
+    "construct": "authored collection: a Swift Set or Dictionary of the model's own types is computed as the author spelled it",
+    "file": "Sources/SwiftTLANativeCompiler/MacroCompilation.swift",
+    "find": "            if members.allSatisfy({ swiftEqualityIsFormal($0, program: program, surface: surface) }) { swift.insert(type) }\n",
+    "replace": "            if members.allSatisfy({ swiftEqualityIsFormal($0, program: program, surface: surface) }) { formal.insert(type) }\n",
+    "expect_layer": "tests",
+    "expect_test": "AuthoredStorageTests",
+    "why": "An authored [Node: Set<Node>] is computed as FormalDictionary of FormalSet again, so every read and write of the State field is projected between the two dictionary types."
+  },
+  {
+    "id": "helper-call-lambda-loses-its-parameter",
+    "construct": "TLA+ renderer: a LAMBDA passed for a helper's closure parameter",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "        return \"LAMBDA \\(parameters.joined(separator: \", \")) : \\(value)\"",
+    "replace": "        return \"LAMBDA \\(parameters.dropFirst().joined(separator: \", \")) : \\(value)\"",
+    "expect_layer": "tests",
+    "expect_test": "HelperFunctionContractTests",
+    "why": "The LAMBDA written at each call of a helper drops its first parameter: `total(shelves, LAMBDA  : level)` reads an unbound name. The Swift machine is unchanged; only the hand-written export text sees it (OperatorParameterExportTests too)."
+  },
+  {
+    "id": "helper-reduce-folds-last-element-first",
+    "construct": "Parser: Swift reduce inside a helper function",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser+HelperFunctions.swift",
+    "find": "            .tupleDynamicAccess(.variable(sequence), .subtract(.add(length, .int(1)), .variable(index)))))",
+    "replace": "            .tupleDynamicAccess(.variable(sequence), .variable(index))))",
+    "expect_layer": "tests",
+    "expect_test": "HelperFunctionContractTests",
+    "why": "`reduce` is no longer the fold of the reversed sequence, so it combines the last element first. `digits([1, 2])` is 21 in the machine and the export instead of 12: the machine test reads 21, and the checked graph violates AuditReadsTheShelvesInOrder."
+  },
+  {
+    "id": "pluscal-repeated-assignment-accepted",
+    "construct": "PlusCal labeling rule: one assignment per variable per step",
+    "file": "Sources/SwiftTLA/AlgorithmBuilder.swift",
+    "find": "if !path.isDisjoint(with: roots) { repeated = true }",
+    "replace": "if path.isEmpty && !path.isDisjoint(with: roots) { repeated = true }",
+    "expect_layer": "tests",
+    "expect_test": "PlusCalTranslatorRuleTests",
+    "why": "An Algorithm step that assigns one variable twice is accepted, so its exported PlusCal is one the translator rejects."
+  },
+  {
+    "id": "helper-conditional-swaps-its-branches",
+    "construct": "Parser: Swift's conditional `c ? a : b` in a helper function",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser.swift",
+    "find": "            return .ifThenElse(condition, yes, no)",
+    "replace": "            return .ifThenElse(condition, no, yes)",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveHelperContractTests",
+    "why": "`c ? a : b` becomes IF c THEN b ELSE a. The recursive `total` then returns 0 for any non-empty array: the machine settles a balance of 0 instead of 3, and the checked graph violates BalanceNeverExceedsTheEntries (`length` is 0)."
+  },
+  {
+    "id": "derived-key-symmetry-ignores-the-configuration",
+    "construct": "TLA+ export: symmetry derived from a key type parameter",
+    "file": "Sources/SwiftTLA/DerivedKeySymmetry.swift",
+    "find": "                if configuration.allSatisfy({ RenderedSpecification.renamingModelValues($0, names: swap) == $0 }) {",
+    "replace": "                if configuration.prefix(0).allSatisfy({ RenderedSpecification.renamingModelValues($0, names: swap) == $0 }) {",
+    "expect_layer": "tests",
+    "expect_test": "DerivedKeySymmetryTests",
+    "why": "The derivation no longer compares the configured values, so a key the configuration names (RootedVisit's first: Key, KeyedClosure's ordered seeds) is treated as interchangeable and TLC gets Permutations(Key): an unsound reduction. The class tests read one class, and the commutation witness finds a renaming that moves `first` and does not commute with the generated machine's steps."
+  },
+  {
+    "id": "typeok-drops-a-record-field",
+    "construct": "TLA+ export: TypeOK from the state variables' resolved types",
+    "file": "Sources/SwiftTLA/TypeOKRendering.swift",
+    "find": "            let names = fields.map { TLAValue.string($0.name).description }",
+    "replace": "            let names = fields.dropLast().map { TLAValue.string($0.name).description }",
+    "expect_layer": "tests",
+    "expect_test": "ExportedTypeOKTests",
+    "why": "TypeOK forgets a record's last field: DOMAIN note = {\"count\"} rejects every state TLC reaches, and no field predicate checks label. The predicate-text and AuthoredStorageModel tests read the missing field."
+  },
+  {
+    "id": "tuple-set-member-forgets-source-validity",
+    "construct": "Source validation of tuple set members",
+    "file": "Sources/SwiftTLA/TypedValues.swift",
+    "find": "  return Value._formallyEqual(lhs, rhs) && lhs.sourceIssue == rhs.sourceIssue",
+    "replace": "  return Value._formallyEqual(lhs, rhs)",
+    "expect_layer": "tests",
+    "expect_test": "TypedCollectionOperatorTests/rejectsInvalidAndCollidingSetMembers",
+    "why": "Swift Set can merge a source-invalid tuple into a valid tuple with the same formal value before the compiler sees the invalid declaration. The test checks both insertion orders and the compilation diagnostic. It does not measure identity cost."
+  },
+  {
+    "id": "authored-model-allows-custom-swift-identity",
+    "construct": "source validation of Swift identity for enum state",
+    "file": "Sources/SwiftTLANativeCompiler/MacroCompilation.swift",
+    "find": "        try Self.rejectCustomEquality(program: program, surface: surface)",
+    "replace": "",
+    "expect_layer": "tests",
+    "expect_test": "EnumDomainTests/rejectsCustomIntegerEnumIdentity",
+    "why": "A stored enum can now supply custom Swift equality or hashing. The source control adds exactly one override to the accepted enum fixture per run and requires the resolved type diagnostic."
+  },
+  {
+    "id": "pluscal-drops-translator-termination-definition",
+    "construct": "selected Termination operator in an exported PlusCal translation",
+    "file": "Sources/SwiftTLA/PlusCalTranslationSection.swift",
+    "find": "            !outsideText.contains(declaration) && !(definedName(declaration).map(outsideNames.contains) ?? false)",
+    "replace": "            definedName(declaration) != \"Termination\"\n                && !outsideText.contains(declaration) && !(definedName(declaration).map(outsideNames.contains) ?? false)",
+    "expect_layer": "tests",
+    "expect_test": "KVsnapCorpusRenderingTests/compiledBundlesPreserveModuleClosureAndProperties",
+    "why": "The PlusCal configuration still selects Termination, but its translation has no definition. The source remains available to a translator rerun, so the test inspects the actual bundled translation as shipped."
+  },
+  {
+    "id": "pluscal-witness-loses-dependency-edges",
+    "construct": "Declared module closure of the official PlusCal translation",
+    "file": "Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift",
+    "find": "imports: original.imports, dependencies: dependencies)",
+    "replace": "imports: original.imports, dependencies: dependencies.filter { _ in false })",
+    "expect_layer": "tests",
+    "expect_test": "KVsnapCorpusRenderingTests/retranslatedModuleRetainsImportedClosure",
+    "why": "Keeping the imported files but dropping their dependency edges prevents the official translation from reaching ClientCentric. The real KVsnap bundle must validate with its named instance and transitive imports."
+  },
+  {
+    "id": "pluscal-embedded-spec-retains-default-fairness",
+    "construct": "fairness profile in a PlusCal file and its bundled translation",
+    "file": "Sources/SwiftTLA/PlusCalTranslationSection.swift",
+    "find": "            body[baseline] = \"Spec\" + String(body[profile].dropFirst(specification.profile.count))",
+    "replace": "            // Leave the baseline fairness definition in place.",
+    "expect_layer": "tests",
+    "expect_test": "ProcessFairnessExemptionTests/scenarioFairnessSelection",
+    "why": "The authored PlusCal label still carries its exclusion and the configuration still selects Spec, but the bundled Spec applies default fairness before retranslation. The test checks the default and profiled obligations independently from the label spelling."
+  },
+  {
+    "id": "pluscal-omits-selected-initial-predicate",
+    "construct": "authored initial-state selection surviving PlusCal retranslation",
+    "file": "Sources/SwiftTLA/PlusCalTranslationSection.swift",
+    "find": "            after.append(selection.names.initial + String(body[initial].dropFirst(\"Init\".count)))",
+    "replace": "            // Leave only the stock initial predicate in the module.",
+    "expect_layer": "tests",
+    "expect_test": "PlusCalPortExportTests/bakeryKeepsItsSelectedInitialization",
+    "why": "Bakery's CFG still selects the alternate Init but its definition is missing. The normal Init starts all processes at ncs and cannot stand in for the selected invariant over every allowed control location."
+  },
+  {
+    "id": "tuple-view-start-skips-admission",
+    "construct": "Validation of externally supplied typed tuple VIEW starts",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Validation.swift",
+    "find": "if level == 1 { try Self.__swifttlaValidateViewStart(machine) }",
+    "replace": "if level == 0 { try Self.__swifttlaValidateViewStart(machine) }",
+    "expect_layer": "tests",
+    "expect_test": "TupleIdentityCostTests/rejectsMalformedViewStart",
+    "why": "An unchecked refinement snapshot with gapped offsets enters the tuple identity instead of failing before its overflowing VIEW expression."
   }
 ]

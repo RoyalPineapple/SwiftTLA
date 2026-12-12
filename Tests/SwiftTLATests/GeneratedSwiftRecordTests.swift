@@ -50,7 +50,7 @@ struct GeneratedSwiftRecordTests {
         #expect(lookup.removeValue(forKey: .init(count: 0, ready: false)) == 9)
         #expect(lookup.count == 1 && lookup.keys.contains(.init(count: 1, ready: false)))
         let different = GeneratedSwiftRecord.Packet(count: 9, ready: false)
-        #expect(machine.state.packet == different)
+        #expect(machine.state.packet != different)
         #expect(machine.state.packet.tlaValue != different.tlaValue)
         #expect(machine.state.packet.count == 0 && !machine.state.packet.ready)
         #expect(try machine.violatedInvariants(checking: [.Bounded], atLevel: 1).isEmpty)
@@ -108,7 +108,7 @@ struct GeneratedSwiftRecordTests {
                 archive: initial.archive, lookup: [one: oneValue, zero: zeroValue])
         }
 
-        #expect(zero == one)
+        #expect(zero != one)
         #expect(Set([initial, state(zeroValue: 0, oneValue: 1)]).count == 1)
         #expect(initial != state(zeroValue: 1, oneValue: 0))
     }

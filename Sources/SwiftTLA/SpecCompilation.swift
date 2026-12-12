@@ -170,6 +170,7 @@ package struct RenderedModule: Sendable, Equatable {
     let properties: [PropertyID: String]
     let constraint: String?
     let actionConstraint: String?
+    let ordinaryInitialPredicates: [String]
     package var temporalObligations: [PropertyID: [_RenderedTemporalObligation]] = [:]
     package var temporalBindingNames: [BinderID: String] = [:]
     package var actionFailureOperators: [String: String] = [:]
@@ -223,6 +224,7 @@ struct DirectModuleOutput {
     let initialFailureRecord: String?
     let actionFailures: [String: String]
     let orderedActionFailures: [String: [RenderedActionFailureSite]]
+    var ordinaryInitialPredicates: [String] = []
 }
 
 struct DirectModuleAction: Sendable, Equatable {
@@ -290,11 +292,13 @@ struct CompiledModuleMetadata: Sendable {
     let formalDefinitionCount: Int
     let recursiveFunctionCount: Int
     let orderedIntActionNames: Set<String>
+    /// The model's key type parameters: each is a `CONSTANT` set of keys. Set by the export.
+    var typeParameters: [String] = []
 
     func constantDeclaration(including additionalNames: [String]) -> String? {
         let formalConstants = formalParameters.filter { $0.kind == .constant }.map(\.name)
         let symbols = modelValueNames.map { modelValueSymbols[$0] ?? $0 }
-        let names = Set(constants.map(\.name) + formalConstants + additionalNames).union(symbols).sorted()
+        let names = Set(constants.map(\.name) + formalConstants + additionalNames + typeParameters).union(symbols).sorted()
         return names.isEmpty ? nil : "CONSTANTS \(names.joined(separator: ", "))"
     }
 
@@ -491,6 +495,7 @@ public struct RenderedSpecification: Sendable {
     public let actions: [RenderedAction]
     private let renderedPlusCalModule: Result<FramedModuleBundle, CompilationDiagnostic>?
     private let renderedPlusCalProfiles: [String: Result<FramedModuleBundle, CompilationDiagnostic>]
+    private let plusCalInitialSelection: PlusCalInitialSelectionNames?
     fileprivate let fairnessProfileOperators: [String: String]
     package let temporalObligations: [String: [_RenderedTemporalObligation]]
 
@@ -503,6 +508,7 @@ public struct RenderedSpecification: Sendable {
                  actions: [RenderedAction],
                  renderedPlusCalModule: Result<FramedModuleBundle, CompilationDiagnostic>?,
                  renderedPlusCalProfiles: [String: Result<FramedModuleBundle, CompilationDiagnostic>] = [:],
+                 plusCalInitialSelection: PlusCalInitialSelectionNames? = nil,
                  fairnessProfileOperators: [String: String] = [:],
                  temporalObligations: [String: [_RenderedTemporalObligation]] = [:]) throws {
         let tlaBundle = tlaModule.bundle
@@ -562,21 +568,26 @@ public struct RenderedSpecification: Sendable {
             intrinsicInvariants: configuration.intrinsicInvariants,
             invariants: configuration.invariants, reachabilityProperties: configuration.reachabilityProperties,
             properties: configuration.properties, refinements: configuration.refinements, initialAndNextRefinements: configuration.initialAndNextRefinements,
-            symmetry: configuration.symmetry, viewOperators: configuration.viewOperators, view: configuration.view,
+            symmetry: configuration.symmetry, derivedSymmetry: configuration.derivedSymmetry,
+            viewOperators: configuration.viewOperators, view: configuration.view,
             postconditionOperators: configuration.postconditionOperators, postcondition: configuration.postcondition)
-        func configured(_ module: FramedModuleBundle) throws -> FramedModuleBundle {
+        func configured(_ module: FramedModuleBundle, using moduleConfiguration: TLCConfiguration) throws -> FramedModuleBundle {
             let definitions = module.bundle.usesConfiguredInt64 ? configuredDefinitions : mathematicalDefinitions
             guard !definitions.isEmpty else { return module }
-            return module.appending(definitions, cfg: try configuration.render(usesSymmetryReduction: false))
+            return module.appending(definitions, cfg: try moduleConfiguration.render(usesSymmetryReduction: false))
         }
+        let plusCalConfiguration = try Self.selectingPlusCalChecks(
+            Set(configuration.invariants + configuration.reachabilityProperties + configuration.properties + configuration.refinements),
+            checkDeadlock: configuration.checkDeadlock, configuration: configuration,
+            profileOperators: fairnessProfileOperators, initialSelection: plusCalInitialSelection)
         func configuredResult(_ result: Result<FramedModuleBundle, CompilationDiagnostic>) throws
             -> Result<FramedModuleBundle, CompilationDiagnostic> {
             switch result {
-            case .success(let module): return .success(try configured(module))
+            case .success(let module): return .success(try configured(module, using: plusCalConfiguration))
             case .failure(let diagnostic): return .failure(diagnostic)
             }
         }
-        root = try configured(tlaModule)
+        root = try configured(tlaModule, using: configuration)
         self.configuration = configuration
         self.constantValues = constantValues
         self.parameterNames = parameterNames
@@ -591,6 +602,7 @@ public struct RenderedSpecification: Sendable {
         self.actions = actions
         self.renderedPlusCalModule = try renderedPlusCalModule.map(configuredResult)
         self.renderedPlusCalProfiles = try renderedPlusCalProfiles.mapValues(configuredResult)
+        self.plusCalInitialSelection = plusCalInitialSelection
         self.fairnessProfileOperators = fairnessProfileOperators
         self.temporalObligations = temporalObligations.mapValues { obligations in
             obligations.sorted {
@@ -604,9 +616,10 @@ public struct RenderedSpecification: Sendable {
                  declarations: [String], _generatedConstants: [ConstantDecl], checkDeadlock: Bool, _generatedIntegerBitWidth: Int,
                  _generatedIntrinsicInvariants: [String],
                  invariants: [String], reachabilityProperties: [String], properties: [String], refinements: [String],
-                 symmetry: [String], viewOperators: [String] = [], postconditionOperators: [String] = [],
-                 actions: [RenderedAction], _generatedPlusCal: Result<TLAModuleSource, CompilationDiagnostic>? = nil,
+                 symmetry: [String], _derivedSymmetry: String? = nil, viewOperators: [String] = [],
+                 postconditionOperators: [String] = [], actions: [RenderedAction], _generatedPlusCal: Result<TLAModuleSource, CompilationDiagnostic>? = nil,
                  _generatedPlusCalProfiles: [String: Result<TLAModuleSource, CompilationDiagnostic>] = [:],
+                 _generatedPlusCalInitialSelection: PlusCalInitialSelectionNames? = nil,
                  _assumptionsOnly: Bool = false, _behaviorSpecificationName: String = "Spec",
                  _generatedParameters: [(name: String, value: TLAValue)] = [],
                  _generatedImports: [(name: String, source: String, structuralPath: [String])] = [],
@@ -634,7 +647,7 @@ public struct RenderedSpecification: Sendable {
             declarations: declarations, checkDeadlock: checkDeadlock,
             intrinsicInvariants: _generatedIntrinsicInvariants,
             invariants: invariants, reachabilityProperties: reachabilityProperties, properties: properties, refinements: refinements,
-            symmetry: symmetry, viewOperators: viewOperators,
+            symmetry: symmetry, derivedSymmetry: _derivedSymmetry, viewOperators: viewOperators,
             postconditionOperators: postconditionOperators)
         let name = source.name
         let module = FramedModuleBundle(source: source, cfg: try configuration.render(usesSymmetryReduction: false),
@@ -646,12 +659,16 @@ public struct RenderedSpecification: Sendable {
                     .init(importingModule: $0.importingModule, importedModule: $0.importedModule, structuralPath: $0.structuralPath)
                 }))
         try module.bundle.validateDeclaredClosure()
+        let plusCalConfiguration = try Self.selectingPlusCalChecks(
+            Set(configuration.invariants + configuration.reachabilityProperties + configuration.properties + configuration.refinements),
+            checkDeadlock: configuration.checkDeadlock, configuration: configuration,
+            profileOperators: _generatedFairnessProfileOperators, initialSelection: _generatedPlusCalInitialSelection)
         func configuredPlusCal(_ result: Result<TLAModuleSource, CompilationDiagnostic>) throws
             -> Result<FramedModuleBundle, CompilationDiagnostic> {
             switch result {
             case .failure(let diagnostic): return .failure(diagnostic)
             case .success(let source):
-                let authored = FramedModuleBundle(source: source, cfg: module.bundle.root.cfg,
+                let authored = FramedModuleBundle(source: source, cfg: try plusCalConfiguration.render(usesSymmetryReduction: false),
                     imports: module.bundle.imports, provenance: module.bundle.provenance)
                 try authored.bundle.validateDeclaredClosure()
                 return .success(authored)
@@ -670,6 +687,7 @@ public struct RenderedSpecification: Sendable {
             },
             actions: actions, renderedPlusCalModule: plusCal,
             renderedPlusCalProfiles: plusCalProfiles,
+            plusCalInitialSelection: _generatedPlusCalInitialSelection,
             fairnessProfileOperators: _generatedFairnessProfileOperators,
             temporalObligations: _generatedTemporalObligations)
     }
@@ -760,7 +778,8 @@ public struct RenderedSpecification: Sendable {
             properties: configuration.properties, refinements: configuration.refinements + [name],
             initialAndNextRefinements: behavior == .initialAndNext
                 ? configuration.initialAndNextRefinements.union([name]) : configuration.initialAndNextRefinements,
-            symmetry: configuration.symmetry, viewOperators: configuration.viewOperators, view: configuration.view,
+            symmetry: configuration.symmetry, derivedSymmetry: configuration.derivedSymmetry,
+            viewOperators: configuration.viewOperators, view: configuration.view,
             postconditionOperators: configuration.postconditionOperators,
             postcondition: configuration.postcondition)
         let instanceBody = "INSTANCE \(target.root.name)"
@@ -816,10 +835,15 @@ public struct RenderedSpecification: Sendable {
             try module.bundle.validateDeclaredClosure()
             return module
         }
+        let plusCalConfiguration = try Self.selectingPlusCalChecks(
+            Set(selected.invariants + selected.reachabilityProperties + selected.properties + selected.refinements),
+            checkDeadlock: selected.checkDeadlock, configuration: selected,
+            profileOperators: fairnessProfileOperators, initialSelection: plusCalInitialSelection)
         func linkedResult(_ result: Result<FramedModuleBundle, CompilationDiagnostic>) throws
             -> Result<FramedModuleBundle, CompilationDiagnostic> {
             switch result {
-            case .success(let bundle): return .success(try linked(bundle))
+            case .success(let bundle):
+                return .success(try linked(bundle).configured(plusCalConfiguration.render(usesSymmetryReduction: false)))
             case .failure(let diagnostic): return .failure(diagnostic)
             }
         }
@@ -834,6 +858,7 @@ public struct RenderedSpecification: Sendable {
             orderedActionFailures: orderedActionFailures, actions: actions,
             renderedPlusCalModule: renderedPlusCalModule.map(linkedResult),
             renderedPlusCalProfiles: renderedPlusCalProfiles.mapValues(linkedResult),
+            plusCalInitialSelection: plusCalInitialSelection,
             fairnessProfileOperators: fairnessProfileOperators, temporalObligations: temporalObligations)
     }
 
@@ -1046,7 +1071,7 @@ public struct RenderedSpecification: Sendable {
                 behavior: behavior, specificationName: profileOperator)
             .selectingSymmetry(symmetry).selectingView(view).selectingPostcondition(postcondition)
         func bundle(_ original: FramedModuleBundle, using configuration: TLCConfiguration) throws -> FramedModuleBundle {
-            original.configured(try configuration.render(usesSymmetryReduction: symmetry != nil))
+            original.configured(try configuration.render(usesSymmetryReduction: !configuration.symmetry.isEmpty))
         }
         func selectedBundle(_ original: Result<FramedModuleBundle, CompilationDiagnostic>,
                             using configuration: TLCConfiguration) throws -> Result<FramedModuleBundle, CompilationDiagnostic> {
@@ -1056,11 +1081,11 @@ public struct RenderedSpecification: Sendable {
             }
         }
         let selectedPlusCal: Result<FramedModuleBundle, CompilationDiagnostic>?
+        let plusCalConfiguration = try Self.selectingPlusCalChecks(names, checkDeadlock: checks.checkDeadlock,
+            configuration: selected, profileOperators: fairnessProfileOperators, initialSelection: plusCalInitialSelection)
         if let fairnessProfile {
-            let profileConfiguration = try selected.selecting(names, checkDeadlock: checks.checkDeadlock,
-                specificationName: "Spec")
             if let profile = renderedPlusCalProfiles[fairnessProfile] {
-                selectedPlusCal = try selectedBundle(profile, using: profileConfiguration)
+                selectedPlusCal = try selectedBundle(profile, using: plusCalConfiguration)
             } else if renderedPlusCalModule != nil {
                 selectedPlusCal = .failure(.init(code: .unsupportedFairnessProfile, stage: .rendering,
                     path: "plusCal.fairnessProfile", expected: "a compiled profile-specific PlusCal bundle",
@@ -1069,7 +1094,7 @@ public struct RenderedSpecification: Sendable {
                 selectedPlusCal = nil
             }
         } else {
-            selectedPlusCal = try renderedPlusCalModule.map { try selectedBundle($0, using: selected) }
+            selectedPlusCal = try renderedPlusCalModule.map { try selectedBundle($0, using: plusCalConfiguration) }
         }
         var result = try Self(root: bundle(root, using: selected), configuration: selected,
             constantValues: constantValues, parameterNames: parameterNames,
@@ -1080,6 +1105,7 @@ public struct RenderedSpecification: Sendable {
             orderedActionFailures: orderedActionFailures, actions: actions,
             renderedPlusCalModule: selectedPlusCal,
             renderedPlusCalProfiles: renderedPlusCalProfiles,
+            plusCalInitialSelection: plusCalInitialSelection,
             fairnessProfileOperators: fairnessProfileOperators,
             temporalObligations: temporalObligations.filter { names.contains($0.key) })
         result.publicActionChecks = try publicActions.enumerated().map { try result.publicActionCheck($0.element, index: $0.offset) }
@@ -1120,6 +1146,22 @@ public struct RenderedSpecification: Sendable {
             )
         }
         return try renderedPlusCalModule.get().bundle
+    }
+
+    /// Selects checks on the already selected PlusCal behavior for an unreduced comparison.
+    package func plusCalBundle(checking checks: Set<String>, checkDeadlock: Bool) throws -> TLAModuleBundle {
+        let selected = try Self.selectingPlusCalChecks(checks, checkDeadlock: checkDeadlock,
+            configuration: configuration, profileOperators: fairnessProfileOperators, initialSelection: plusCalInitialSelection)
+        return try plusCalBundle().replacingConfiguration(selected.render(usesSymmetryReduction: false))
+    }
+
+    private static func selectingPlusCalChecks(
+        _ checks: Set<String>, checkDeadlock: Bool,
+        configuration: TLCConfiguration, profileOperators: [String: String],
+        initialSelection: PlusCalInitialSelectionNames?) throws -> TLCConfiguration {
+        let profileName = profileOperators.values.contains(configuration.specificationName) ? "Spec" : nil
+        return try configuration.selecting(checks, checkDeadlock: checkDeadlock,
+            specificationName: initialSelection?.specification ?? profileName, initialName: initialSelection?.initial)
     }
 }
 
@@ -1200,6 +1242,10 @@ public struct CompilationDiagnostic: Error, Sendable, Hashable, CustomStringConv
         case unsupportedTypeParameterOperation
         case orderDependentTypeParameterUse
         case unsupportedCanonicalCandidateOrder
+        /// A model spells one collection type two ways (a Swift `Set`/`Dictionary` and a `FormalSet`/`FormalDictionary`).
+        case mixedCollectionSpelling
+        /// A type that writes its own `==` or `hash(into:)` is used in model state.
+        case customEqualityInModelState
         case unresolvedGeneratedValueShape
         case emptyFormalModuleClosure
         case cyclicFormalModule
@@ -2084,7 +2130,7 @@ extension TLASpec {
             return NamedVar(name: variable.name, initialization: .value(value), tlaName: variable.tlaName,
                 displayLabel: variable.displayLabel, generatedSwiftType: variable.generatedSwiftType,
                 resolvedValueType: variable.resolvedValueType,
-                authoredCollectionStorage: variable.authoredCollectionStorage, origin: variable.origin)
+                authoredSwiftType: variable.authoredSwiftType, origin: variable.origin)
         }
         return folded
     }
@@ -2489,6 +2535,7 @@ extension CompiledProgram {
         renderer.functionNames = exported.names
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
+        renderer.operatorParameters = operatorParameters
         renderer.localDefinitions = localDefinitionPlacement(exported)
         let constants = metadata.constants.sorted { $0.name < $1.name }.map {
             "ASSUME \($0.name) = \(RenderedSpecification.renamingModelValues($0.value, names: metadata.modelValueSymbols))"
@@ -2504,16 +2551,39 @@ extension CompiledProgram {
         let selectedAlgorithm = fairnessProfile.map { authoredAlgorithm.selecting($0, layout: layout) }
             ?? authoredAlgorithm
         let views = try behavior.validationViews.map { "__SwiftTLAView\($0.index) == \(try renderer.state($0.expression))" }
+        let typeInvariant = typeOK(configuredIntegers: false)
         let postconditions = try behavior.validationScenarios.compactMap { scenario in
             try scenario.postcondition.map {
                 "\(scenario.postconditionName!) == \(try renderer.state($0))"
             }
         }
+        let initialSelection = try plusCalInitialSelectionNames.map { names in
+            var predicates = declarations.ordinaryInitialPredicates
+            if let index = layout.variables.firstIndex(where: { $0.declaration.origin == .programCounter }) {
+                predicates[index] = try authoredAlgorithm.initialControl(for: layout.variables[index].id, renderer: renderer)
+            }
+            return PlusCalTranslationSection.InitialSelection(names: names, specification: layout.specificationName,
+                ordinaryPredicates: predicates)
+        }
         let module = try metadata.authoredPlusCalModule(algorithm: selectedAlgorithm,
             layout: layout, declarations: declarations,
-            prelude: prelude, define: define, postTranslation: declarations.instances + views + postconditions,
-            parameterNames: layout.parameters.map { binderNames[$0.binder]! }, requiredModules: requiredStandardModules)
+            prelude: prelude, define: define,
+            postTranslation: declarations.instances + views + postconditions + (typeInvariant.map { [$0.definition] } ?? []),
+            parameterNames: layout.parameters.map { binderNames[$0.binder]! },
+            requiredModules: requiredStandardModules.union(typeInvariant?.modules ?? []), fairnessProfile: fairnessProfile,
+            initialSelection: initialSelection)
         return try AlgorithmPlusCalRenderer(module: module, formalRenderer: renderer).render()
+    }
+
+    var plusCalInitialSelectionNames: PlusCalInitialSelectionNames? {
+        guard authoredAlgorithm != nil, behavior.initialInvariant != nil else { return nil }
+        let reserved = occupiedNames.union(exportedFunctions.names.values)
+        func available(_ prefix: String) -> String {
+            var name = prefix
+            while reserved.contains(name) { name += "_" }
+            return name
+        }
+        return .init(initial: available("__SwiftTLASelectedInit"), specification: available("__SwiftTLASelectedSpec"))
     }
 
     package func renderModule() throws -> RenderedModule {
@@ -2546,15 +2616,17 @@ extension CompiledProgram {
         renderer.functionNames = exported.names
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
+        renderer.operatorParameters = operatorParameters
         return renderer
     }
 
     /// The names that the module declares at its top level before any resolved function is named.
-    private var declaredNames: Set<String> {
+    var declaredNames: Set<String> {
         var reserved = Set(layout.declarations.filter { $0.kind != .variable }.map(\.name))
             .union(layout.variables.map(\.formalName)).union(layout.properties.map(\.formalName))
         reserved.formUnion(moduleMetadata.constants.map(\.name))
         reserved.formUnion(layout.parameters.map { $0.reference.name })
+        reserved.formUnion(typeParameters)
         reserved.formUnion(layout.moduleInstances.map(\.namespace))
         reserved.formUnion(refinements.map(\.name))
         reserved.formUnion(generatedRefinements.map(\.name))
@@ -2596,6 +2668,17 @@ extension CompiledProgram {
     /// those modules. Functions that share a name and differ in text keep a generated name each.
     var exportedFunctions: ExportedFunctions {
         var result = importedFunctionsByName
+        if let plan = operatorParameters {
+            // An enclosed local is written in its owner's LET, under its local name where no top-level name has it.
+            let others = { (names: [ResolvedFunctionID: String]) in names.filter { plan.owners[$0.key] == nil }.values }
+            let taken = occupiedNames.union(others(authoredFunctionNames)).union(others(localFunctionNames))
+                .union(others(specializedFunctionNames))
+            for (id, name) in plan.localNames {
+                var candidate = name
+                while taken.contains(candidate) { candidate += "_" }
+                result.names[id] = candidate
+            }
+        }
         var instances: [String: [ResolvedFunctionID]] = [:]
         for (id, name) in authoredFunctionNames { instances[name, default: []].append(id) }
         if !localFunctionNames.isEmpty {
@@ -2624,10 +2707,30 @@ extension CompiledProgram {
             }
             for name in differing.keys { merged[name] = nil }
         }
+        // Copies of one imported operator with operator parameters differ only in their callbacks, which the export
+        // writes at each call; copies with the same text are one definition.
+        var aliases: [ResolvedFunctionID: ResolvedFunctionID] = [:]
+        if let plan = operatorParameters {
+            let copies = Dictionary(grouping: specializedFunctionNames.filter {
+                plan.signatures[$0.key] != nil && result.names[$0.key] == nil
+            }, by: \.value).mapValues { $0.map(\.key).sorted { $0.ordinal < $1.ordinal } }.filter { $0.value.count > 1 }
+            if !copies.isEmpty {
+                var candidate = result
+                for (name, ids) in copies { for id in ids { candidate.names[id] = name } }
+                let renderer = expressionRenderer(candidate)
+                for ids in copies.values {
+                    guard let texts = try? ids.map(renderer.resolvedFunctionDefinition), Set(texts).count == 1 else { continue }
+                    for id in ids.dropFirst() {
+                        aliases[id] = ids[0]
+                        result.withoutDefinition.insert(id)
+                    }
+                }
+            }
+        }
         // Instances of one name whose texts differ keep the author's name with a numeric suffix, in resolution order;
         // so does each copy of an imported operator that is not called by its own name.
         var separate = instances.filter { _, ids in ids.contains { result.names[$0] == nil } }
-        for (id, name) in specializedFunctionNames where result.names[id] == nil {
+        for (id, name) in specializedFunctionNames where result.names[id] == nil && aliases[id] == nil {
             separate[name, default: []].append(id)
         }
         if !separate.isEmpty {
@@ -2650,6 +2753,7 @@ extension CompiledProgram {
                 }
             }
         }
+        for (copy, first) in aliases { result.names[copy] = result.names[first] }
         return result
     }
 
@@ -2796,7 +2900,7 @@ extension CompiledProgram {
         return ordered
     }
 
-    private var exportedModelValueNames: Set<String> {
+    var exportedModelValueNames: Set<String> {
         refinements.reduce(moduleMetadata.modelValueNames.union(CompiledValue.modelValueNames(
             in: moduleMetadata.constants.map { CompiledValue(formal: $0.value) }))) {
             $0.union($1.abstract.exportedModelValueNames)
@@ -2825,6 +2929,7 @@ extension CompiledProgram {
             rootName: name, namespace: !structuralPath.isEmpty, configured: !formalModuleReplacements.isEmpty,
             reserving: reservedModuleNames)
         metadata.name = moduleNames[moduleMetadata.name]!
+        metadata.typeParameters = typeParameters
         let renderedName = metadata.name
         let renderedOwner = structuralPath.isEmpty ? renderedName : owningRoot
         var replacements = formalModuleReplacements.map { $0.configuration(moduleNames: moduleNames) }
@@ -2854,6 +2959,7 @@ extension CompiledProgram {
         renderer.functionNames = exported.names
         renderer.functionsWithoutDefinition = exported.withoutDefinition
         renderer.functionsReadingStateByName = functionsReadingStateByName
+        renderer.operatorParameters = operatorParameters
         renderer.localDefinitions = localDefinitionPlacement(exported)
         // A generated refinement's mappings are written into this module after it is rendered
         // (`renderGeneratedModelValue`), so a fold there calls this module's FoldRight.
@@ -2963,13 +3069,18 @@ extension CompiledProgram {
         }
         replacements = uniqueReplacements
         let instanceLines = calledInstances.map { $0.declaration(moduleNames: moduleNames) }
+        // The root module states the types of its state variables, just before its assumptions; a module it
+        // instances does not repeat them.
+        let typeInvariant = structuralPath.isEmpty ? typeOK(configuredIntegers: renderer.configuredInt64 != nil) : nil
         var result = try metadata.assembleModule(behavior: behavior, renderer: renderer,
-            definitions: [], definitionsBeforeInstances: instanceLines, definitionsAfterInstances: [], instances: instances,
+            definitions: [], definitionsBeforeInstances: instanceLines + (typeInvariant.map { [$0.definition] } ?? []),
+            definitionsAfterInstances: [], instances: instances,
             recursiveFunctions: renderer.resolvedFunctionDefinitions(), renderedRefinements: renderedRefinements,
             renderedFormalModuleReplacements: formalModuleReplacements.map(renderer.formalModuleReplacement),
             configuration: metadata.tlcConfiguration(specificationName: layout.specificationName, behavior: behavior, replacements: replacements,
-                refinementNames: refinements.map(\.name), hasState: !layout.variables.isEmpty),
-            requiredStandardModules: requiredStandardModules,
+                refinementNames: refinements.map(\.name), hasState: !layout.variables.isEmpty)
+                .includingIntrinsicInvariant(typeInvariant?.name),
+            requiredStandardModules: requiredStandardModules.union(typeInvariant?.modules ?? []),
             importedNames: metadata.imports.map { moduleNames[$0] ?? $0 }, instancesAfterBehavior: true)
         result.moduleReplacements = replacements
         result.imports = imports
@@ -3158,6 +3269,7 @@ private extension CompiledModuleMetadata {
             definitions: definitions, instances: instances, refinements: renderedRefinements,
             properties: Dictionary(uniqueKeysWithValues: invariants + temporalProperties),
             constraint: constraint, actionConstraint: actionConstraint,
+            ordinaryInitialPredicates: directOutput.ordinaryInitialPredicates,
             temporalObligations: Dictionary(uniqueKeysWithValues: try behavior.temporalProperties.compactMap { property in
                 guard let obligations = try renderer.temporalObligations(property.expression) else { return nil }
                 return (property.id, obligations)
@@ -3560,6 +3672,7 @@ private extension CompiledModuleMetadata {
         }
         initialPredicates += layout.variables.filter { intStateVariables.contains($0.id) }
             .map { intStatePredicate($0.formalName) }
+        let ordinaryInitialPredicates = behavior.initialInvariant == nil ? [] : initialPredicates
         var selectedInitialInvariant: CompiledStatePredicate?
         if let selected = behavior.initialInvariant {
             guard let invariant = behavior.invariants.first(where: { $0.id == selected }) else {
@@ -3589,7 +3702,7 @@ private extension CompiledModuleMetadata {
             switch expression.operation {
             case .value, .stateVariable, .controlLocation:
                 return true
-            case .integerSet, .stringSet:
+            case .integerSet, .stringSet, .typeParameterValues:
                 return expression.children.isEmpty
             case .convert, .setLiteral, .integerRange, .equal, .ifThenElse:
                 return expression.children.allSatisfy(isTotalInitialExpression)
@@ -3908,7 +4021,8 @@ private extension CompiledModuleMetadata {
         if instancesAfterBehavior { lines += instanceDeclarations }
         return DirectModuleOutput(source: completedSource(), evaluationFailureDeclarations: evaluationFailureDeclarations,
             evaluationInvariant: evaluationInvariant, initialFailureAggregate: initialFailureAggregate,
-            initialFailureRecord: initialFailureRecord, actionFailures: actionFailures, orderedActionFailures: orderedActionFailures)
+            initialFailureRecord: initialFailureRecord, actionFailures: actionFailures, orderedActionFailures: orderedActionFailures,
+            ordinaryInitialPredicates: ordinaryInitialPredicates)
     }
 
     func tlcConfiguration(specificationName: String, behavior: CompiledBehavior, replacements: [TLCModuleReplacement],

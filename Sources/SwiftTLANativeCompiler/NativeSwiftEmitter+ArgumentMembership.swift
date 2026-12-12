@@ -38,7 +38,7 @@ extension NativeSwiftEmitter {
         var functions: Set<ResolvedFunctionID> = []
         while let node = pending.popLast() {
             switch node.operation {
-            case .integerRange, .powerSet, .functionSet, .sequenceSet, .integerSet, .stringSet: return true
+            case .integerRange, .powerSet, .functionSet, .sequenceSet, .integerSet, .stringSet, .typeParameterValues: return true
             case .call(let id) where functions.insert(id).inserted: pending.append(program[id].body)
             default: break
             }

@@ -159,6 +159,6 @@ struct GuardedStepExecutionTests {
         #expect(failing.snapshot == before)
 
         let rendered = try compiledFixture(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 }

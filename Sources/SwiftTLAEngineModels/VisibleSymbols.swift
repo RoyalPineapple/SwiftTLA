@@ -152,9 +152,10 @@ enum VisibleSymbols {
                 Do(Action.nextLocal) {
                     If(state.local < config.localOffsets[state.module + 1]) {
                         state.local += 1
-                        state.position.set(config.chainOffsets[config.locals[state.local] + 1])
-                        state.value.set(config.chainAtoms[state.position])
-                        state.position.set(state.position - 1)
+                        // A step assigns each variable once, as a PlusCal label does.
+                        let last = config.chainOffsets[config.locals[state.local] + 1]
+                        state.value.set(config.chainAtoms[last])
+                        state.position.set(last - 1)
                         state.low.set(config.chainOffsets[config.locals[state.local]] + 1)
                         Goto(Action.qualify)
                     } else: {

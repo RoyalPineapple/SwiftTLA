@@ -46,7 +46,7 @@ struct ChoiceEvaluationFailureTests {
         #expect(modulo.contains("__SwiftTLAFirstFailingCandidate"))
         #expect(division.contains(" <= __SwiftTLAEarlierCandidate"))
         #expect(modulo.contains(" <= __SwiftTLAEarlierCandidate"))
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 
     @Test("Finite enum Choose candidates use canonical failure order")
@@ -230,7 +230,7 @@ struct ChoiceEvaluationFailureTests {
         }
 
         let rendered = try compiledFixture(SingleCandidateDivisionFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLADivisionByZeroFailure0 ==") })
     }
@@ -273,7 +273,7 @@ struct ChoiceEvaluationFailureTests {
         #expect(classifiedCallbackErrors == 0)
 
         let rendered = try compiledFixture(MixedCandidateDivisionFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
         let failure = try #require(definitions.first {
             $0.hasPrefix("__SwiftTLADivisionByZeroFailure0 ==")
@@ -312,7 +312,7 @@ struct ChoiceEvaluationFailureTests {
         #expect(edges.count == 2 && edges[0] == (0, 1) && edges[1] == (1, 1))
 
         let rendered = try compiledFixture(EitherBranchDivisionFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 
     @Test("An earlier Either failure wins when both branches fail differently")
@@ -358,7 +358,7 @@ struct ChoiceEvaluationFailureTests {
             $0.hasPrefix("__SwiftTLANegativeModuloDivisorFailure0 ==")
         })
         #expect(laterFailure.contains("divisor # 0"))
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 
     @Test("An earlier arithmetic failure suppresses a later choice failure")
@@ -637,7 +637,7 @@ struct ChoiceEvaluationFailureTests {
         #expect(successor.state.source == 1 && successor.state.result == 1)
 
         let rendered = try compiledFixture(BoundBodyChoiceFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let failure = try #require(rendered.tlaBundle.root.tla.split(separator: "\n").first {
             $0.hasPrefix("__SwiftTLAChoiceFailure0 ==")
         })
@@ -711,7 +711,7 @@ struct ChoiceEvaluationFailureTests {
             Issue.record("The source conditional no longer lowers to the proved choice-then-branch rule")
             return
         }
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
         let division = try #require(definitions.first {
@@ -747,7 +747,7 @@ struct ChoiceEvaluationFailureTests {
         }
 
         let rendered = try compiledFixture(ExpressionConditionalFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLADivisionByZeroFailure0 ==") })
@@ -786,7 +786,7 @@ struct ChoiceEvaluationFailureTests {
         }
 
         let rendered = try compiledFixture(ShortCircuitFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLADivisionByZeroFailure0 ==") })
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLADivisionByZeroFailure1 ==") })
@@ -947,7 +947,7 @@ struct ChoiceEvaluationFailureTests {
         }
 
         let rendered = try compiledFixture(BoundConditionalBodyFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLAChoiceFailure0 ==") })
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLADivisionByZeroFailure0 ==") })
@@ -967,7 +967,7 @@ struct ChoiceEvaluationFailureTests {
         #expect(successor.state.divisor == 1 && successor.state.result == 1)
 
         let rendered = try compiledFixture(UndefinedChoiceDomainModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let declarations = rendered.tlaBundle.root.tla.split(separator: "\n")
         let action = try #require(declarations.first { $0.hasPrefix("pick ==") })
         let failure = try #require(declarations.first {

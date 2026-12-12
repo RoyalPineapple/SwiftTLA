@@ -21,6 +21,26 @@ package struct TLAModuleSource: Sendable, Hashable {
         return result
     }
 
+    /// The module extending `module` as well, or nil when the frame cannot add it (its content is one block
+    /// of text, as a checking view's is).
+    package func extending(_ module: String) -> Self? {
+        var result = self
+        guard let first = content.first, first.hasPrefix("EXTENDS ") else {
+            result.content.insert("EXTENDS \(module)", at: 0)
+            return result
+        }
+        guard !first.contains("\n") else { return nil }
+        guard !first.dropFirst("EXTENDS ".count).components(separatedBy: ", ").contains(module) else { return self }
+        result.content[0] = first + ", " + module
+        return result
+    }
+
+    /// Whether the frame's `EXTENDS` line names `module`.
+    package func extends(_ module: String) -> Bool {
+        guard let first = content.first, first.hasPrefix("EXTENDS "), !first.contains("\n") else { return false }
+        return first.dropFirst("EXTENDS ".count).components(separatedBy: ", ").contains(module)
+    }
+
     package var text: String {
         let header = [moduleLine] + headerComments
         let encodesStrings = (header + content).contains { $0.contains(FormalStringEncoding.prefix) }

@@ -4,7 +4,7 @@ import SwiftTLAMacros
 @TLAModel
 enum AuthoredDictionaryKeyIdentityModel {
     enum Key: Int, CaseIterable, FormalCollectionElement { case first = 1, second = 2 }
-    typealias Values = [Key: Int]
+    typealias Values = FormalDictionary<Key, Int>
 
     struct State {
         var values: Values = [.first: 1, .second: 2]
@@ -29,8 +29,6 @@ enum DictionarySnapshotIdentityModel {
         let id: Int
         let group: Bool
 
-        static func == (lhs: Self, rhs: Self) -> Bool { lhs.group == rhs.group }
-        func hash(into hasher: inout Hasher) { hasher.combine(group) }
     }
 
     struct State { var values: [Key: Int] }

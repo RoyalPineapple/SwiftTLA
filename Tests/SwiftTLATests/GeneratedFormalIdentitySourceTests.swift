@@ -67,13 +67,15 @@ struct GeneratedFormalIdentitySourceTests {
 
     @Test("authored state compares fields holding source types formally and other fields with Swift equality")
     func stateIdentity() {
-        let members = AuthoredIdentityMembers.record(fields: ["count", "slot"], formalFields: ["slot"])
+        let members = IdentityMembers.record(fields: ["count", "slot"], formalFields: ["slot"])
         let source = members.map(\.trimmedDescription)
         #expect(source == [
-            "public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType { "
-                + "return lhs.`count` == rhs.`count` && SwiftTLA._formalValuesEqual(lhs.`slot`, rhs.`slot`) }",
-            "public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) { "
-                + "hasher.combine(self.`count`)\nSwiftTLA._combineFormalHash(self.`slot`, into: &hasher) }",
+            "public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {\n"
+                + "guard lhs.`count` == rhs.`count` else { return false }\n"
+                + "guard SwiftTLA._formalValuesEqual(lhs.`slot`, rhs.`slot`) else { return false }\n"
+                + "return true\n}",
+            "public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {\n"
+                + "hasher.combine(self.`count`)\nSwiftTLA._combineFormalHash(self.`slot`, into: &hasher)\n}",
         ])
     }
 
@@ -81,7 +83,7 @@ struct GeneratedFormalIdentitySourceTests {
     func actionIdentity() throws {
         let declaration = try #require(Parser.parse(source: "enum Action { case pick(Int, Slot)\ncase stop }")
             .statements.first?.item.as(EnumDeclSyntax.self))
-        let source = AuthoredIdentityMembers.actions(declaration, formalPayloads: ["pick": [1]])
+        let source = IdentityMembers.actions(declaration, formalPayloads: ["pick": [1]])
             .map(\.trimmedDescription).joined(separator: "\n")
         #expect(source.contains("case (.`pick`(let _lhs0, let _lhs1), .`pick`(let _rhs0, let _rhs1)): "
             + "return _lhs0 == _rhs0 && SwiftTLA._formalValuesEqual(_lhs1, _rhs1)"))

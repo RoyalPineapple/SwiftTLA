@@ -213,7 +213,7 @@ struct ArrayValueTests {
         for name in ["_step0", "_step1"] {
             _ = try #require(visitors.first { $0.name.text == name })
         }
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
     }
 
     @Test("sequence reads use one-based indices and report the complete failure payload")

@@ -3,6 +3,31 @@ import Testing
 @testable import UpstreamParity
 
 struct KVsnapCorpusRenderingTests {
+    @Test("replacing the PlusCal translation keeps the declared module dependencies")
+    func retranslatedModuleRetainsImportedClosure() throws {
+        let rendered = try compiledFixture(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift").render()
+        let original = try rendered.plusCalBundle()
+        let marker = "\\* BEGIN TRANSLATION\n"
+        let translation = original.tla.replacingOccurrences(of: marker, with: marker + "\\* external translation\n")
+        try #require(translation != original.tla)
+        let result = try GeneratedTLCOracle.translatorBundle(translation, replacingTranslationIn: original)
+        try result.validateDeclaredClosure()
+        #expect(result.tla == translation)
+        #expect(result.cfg == original.cfg)
+        #expect(result.imports.map(\.name) == ["Folds", "Functions", "Util", "ClientCentric"])
+        guard case .external(let dependencies) = result.provenance else {
+            Issue.record("The official translation must retain external provenance")
+            return
+        }
+        #expect(dependencies.contains { $0.importingModule == "KVsnap" && $0.importedModule == "ClientCentric" })
+
+        let changed = translation.replacingOccurrences(of: "INSTANCE ClientCentric", with: "INSTANCE Other")
+        try #require(changed != translation)
+        #expect(throws: GeneratedTLCOracle.Error.self) {
+            _ = try GeneratedTLCOracle.translatorBundle(changed, replacingTranslationIn: original)
+        }
+    }
+
     @Test("KVsnap compiled bundles preserve module closure and properties")
     func compiledBundlesPreserveModuleClosureAndProperties() throws {
         let rendered = try compiledFixture(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift").render()
@@ -21,6 +46,7 @@ struct KVsnapCorpusRenderingTests {
         #expect(bundle.cfg.contains("CONSTANT k1 = k1"))
         let plusCalBundle = try rendered.plusCalBundle()
         for configuration in [bundle.cfg, plusCalBundle.cfg] {
+            #expect(configuration.contains("SPECIFICATION Spec\n"))
             #expect(configuration.contains("PROPERTY Termination"))
             #expect(configuration.contains("CHECK_DEADLOCK TRUE"))
             #expect(!configuration.contains("SYMMETRY"))
@@ -33,7 +59,28 @@ struct KVsnapCorpusRenderingTests {
         #expect(plusCal.contains("InitialState =="))
         #expect(plusCal.contains("SnapshotIsolation == (\\A "))
         #expect(plusCal.contains("SnapshotIsolation_1(InitialState, Range_1(ops))"))
-        #expect(plusCal.contains("Termination ==") == false)
+        // The pinned upstream translation defines Termination within these markers. Re-translating
+        // the fair process replaces our definition, so no copy may occur outside the translation.
+        let lines = plusCal.split(separator: "\n")
+        let begin = try #require(lines.firstIndex(of: "\\* BEGIN TRANSLATION"))
+        let end = try #require(lines.firstIndex(of: "\\* END TRANSLATION"))
+        #expect(lines[..<begin].contains { $0.hasPrefix("fair process (") && $0.hasSuffix(#"\in {t1, t2, t3})"#) })
+        let terminationDefinitions = lines.indices.filter { lines[$0].drop(while: \.isWhitespace).hasPrefix("Termination ==") }
+        try #require(terminationDefinitions.count == 1)
+        let definitionIndex = try #require(terminationDefinitions.first)
+        #expect(begin < definitionIndex && definitionIndex < end)
+        let termination = lines[definitionIndex]
+        #expect(bundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("Termination ==") } == [termination])
+
+        // Upstream Termination is eventual Done for every ProcSet member. The authored model
+        // instantiates that process set with t1, t2 and t3.
+        let quantified = #"Termination == <>(\A "#
+        let processDomain = #" \in {t1, t2, t3} : "#
+        try #require(termination.hasPrefix(quantified))
+        let membership = try #require(termination.range(of: processDomain))
+        let binder = termination[..<membership.lowerBound].dropFirst(quantified.count)
+        try #require(!binder.isEmpty && binder.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" })
+        #expect(termination == #"\#(quantified)\#(binder)\#(processDomain)(pc[\#(binder)] = "Done"))"#)
         let initialState = try #require(plusCal.range(of: "InitialState =="))
         let copy = try #require(plusCal.range(of: "\nSnapshotIsolation_1("))
         let instanceLine = try #require(plusCal.range(of: "\n\(instance)\n"))
@@ -50,8 +97,7 @@ struct KVsnapCorpusRenderingTests {
             try bundle.validateDeclaredClosure()
             #expect(Set(bundle.imports.map(\.name)) == ["Folds", "Functions", "Util", "ClientCentric"])
             #expect(bundle.root.tla.contains("SnapshotIsolation == (\\A "))
-            // ClientCentric's own text is called through the instance in both modules. (LAMBDA arguments keep
-            // generated names until higher-order operators are exported as written.)
+            // ClientCentric's own text is called through the instance in both modules.
             #expect(bundle.root.tla.contains("CC!SeqToSet("))
             #expect(bundle.cfg.contains("INVARIANT SnapshotIsolation\n"))
             #expect(bundle.cfg.contains("INVARIANT TypeOK\n"))

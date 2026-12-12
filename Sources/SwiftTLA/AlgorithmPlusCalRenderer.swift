@@ -7,6 +7,8 @@ internal struct AuthoredPlusCalModule: Sendable {
     let defineDeclarations: [String]
     let postTranslationDeclarations: [String]
     let refinements: [String]
+    /// Our translation of the algorithm, placed where the official translator puts its own.
+    let translation: [String]
 
     var supportDeclarations: [String] {
         constants + preludeDeclarations
@@ -64,6 +66,9 @@ internal struct AlgorithmPlusCalRenderer {
             lines.append("}")
         }
         lines.append("} *)")
+        lines.append("\\* BEGIN TRANSLATION")
+        lines += module.translation
+        lines.append("\\* END TRANSLATION")
         lines += module.postTranslationDeclarations
         lines += module.refinements
         return TLAModuleSource(name: module.name, extends: module.extendsModules, body: lines)
@@ -229,4 +234,29 @@ internal struct AlgorithmPlusCalRenderer {
         return "{\(rendered.joined(separator: ", "))}"
     }
 
+}
+
+extension CompiledAuthoredPlusCalAlgorithmPlan {
+    /// The implicit initial control in a regular translation of this algorithm.
+    func initialControl(for variable: VariableID, renderer: CompiledTLARenderer) throws -> String {
+        func label(_ step: CompiledAuthoredPlusCalStep) throws -> String {
+            try TLAValue.string(renderer.controlLocationFormalName(step.label)).description
+        }
+        let name = try renderer.variableName(variable)
+        if let entry = sequentialSteps.first { return "\(name) = \(try label(entry))" }
+        let domains = try processes.compactMap { process -> (domain: String, entry: String)? in
+            guard let first = process.steps.first else { return nil }
+            return (try renderer.state(process.domain), try label(first))
+        }
+        guard let first = domains.first, let process = processes.first else {
+            throw CompilationDiagnostic(code: .invalidAuthoredPlusCalPlan, stage: .rendering,
+                path: "plusCal.initialControl", expected: "an authored first label to initialize control",
+                actual: "no process or sequential entry", nextSafeAction: "Compile the original algorithm with its entry label.")
+        }
+        let binder = try renderer.binderName(process.binder)
+        if domains.count == 1 { return "\(name) = [\(binder) \\in \(first.domain) |-> \(first.entry)]" }
+        let domain = domains.map { "(\($0.domain))" }.joined(separator: " \\cup ")
+        let cases = domains.map { "\(binder) \\in (\($0.domain)) -> \($0.entry)" }.joined(separator: " [] ")
+        return "\(name) = [\(binder) \\in (\(domain)) |-> CASE \(cases)]"
+    }
 }

@@ -6,8 +6,6 @@ enum RecordActionParameterModel {
     struct Packet: Hashable, Sendable {
         let count: Int
         let ready: Bool
-        static func == (lhs: Self, rhs: Self) -> Bool { lhs.ready == rhs.ready }
-        func hash(into hasher: inout Hasher) { hasher.combine(ready) }
     }
 
     struct State {

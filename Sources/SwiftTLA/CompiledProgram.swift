@@ -34,6 +34,8 @@ package struct CompiledProgram: Sendable {
     package var moduleName: String { moduleMetadata.name }
     package let layout: CompiledLayout
     package var expressionOutlining = ExpressionOutlining()
+    /// How the export writes definitions with operator parameters, when every higher-order function fits.
+    var operatorParameters: OperatorParameterExport?
     package let behavior: CompiledBehavior
     package let refinements: [CompiledRefinementProgram]
     package let generatedRefinements: [CompiledGeneratedModelRefinement]
@@ -45,6 +47,16 @@ package struct CompiledProgram: Sendable {
     }
 
     package let variableTypes: [VariableID: CompiledValueType]
+    /// The model's key type parameters that its state or configuration holds, in name order.
+    package var typeParameters: [String] {
+        var names: Set<String> = []
+        var pending = Array(variableTypes.values) + Array(bindingTypes.values)
+        while let type = pending.popLast() {
+            if case .parameter(let name) = type { names.insert(name) }
+            pending.append(contentsOf: type.components)
+        }
+        return names.sorted()
+    }
     package let checkingRegisterTypes: [CheckingRegisterID: CompiledValueType]
     package let bindingTypes: [BinderID: CompiledValueType]
     package let binderNames: [BinderID: String]

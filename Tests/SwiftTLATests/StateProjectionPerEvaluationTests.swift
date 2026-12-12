@@ -1,11 +1,11 @@
 import Testing
 import SwiftTLA
 
-/// An authored `FormalDictionary` variable whose storage differs from native storage is projected to the dictionary generated code computes with.
+/// An authored `[String: Int]` variable, whose Swift string keys differ from the formal strings generated code computes with, is projected.
 /// One evaluation of one snapshot projects it at most once, however often the evaluation reads it.
 @Suite("State projection per evaluation")
 struct StateProjectionPerEvaluationTests {
-    private static let nativeValues = "[SwiftTLA.TLAValue.IntegerLiteralType: SwiftTLA.TLAValue.IntegerLiteralType]"
+    private static let nativeValues = "[SwiftTLA._NativeString: SwiftTLA.TLAValue.IntegerLiteralType]"
 
     /// The hand-written lazy local that holds `values` projected from `snapshot`.
     private static func projection(named name: String, of snapshot: String) -> String {
@@ -59,7 +59,7 @@ struct StateProjectionPerEvaluationTests {
     private typealias Model = ProjectedStatePerEvaluationModel
 
     private func values(_ first: Int, _ second: Int, rounds: Int) -> Model.State {
-        Model.State(values: [1: first, 2: second], rounds: rounds)
+        Model.State(values: ["a": first, "b": second], rounds: rounds)
     }
 
     @Test("Successors, invariant verdicts and action constraint verdicts follow the specification")
