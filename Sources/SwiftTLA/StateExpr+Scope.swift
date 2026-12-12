@@ -88,7 +88,7 @@ extension StateExpr {
                 pending.append((predicate, bound.union([name])))
             case .setSum(let function, let set):
                 schedule([function, set], bound: bound)
-            case .foldFunction(let operation, let initial, let sequence):
+            case .foldFunction(let operation, let initial, let sequence, _):
                 pending.append((operation.body, bound.union(operation.parameters)))
                 schedule([initial, sequence], bound: bound)
             case .operatorApplication(let operation, let arguments):

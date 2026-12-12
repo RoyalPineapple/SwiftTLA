@@ -304,3 +304,37 @@ struct ArrayValueTests {
         #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK"))
     }
 }
+
+extension ArrayValueTests {
+    @Test("reduce and foldRight agree with their written order, including empty input")
+    func directionAndSeed() throws {
+        for (input, left, right) in [([Int](), 10, 10), ([1, 2, 3], 4, -8)] {
+            let ordinary = input.reduce(10) { $0 - $1 }
+            #expect(ordinary == left)
+            let forward = input.expr.reduce(10) { $0 - $1 }
+            let backward = input.expr.foldRight(10) { $0 - $1 }
+            #expect(try compiledValue(forward.stateExpr) == .int(left))
+            #expect(try compiledValue(backward.stateExpr) == .int(right))
+            let legacy = Fold(input.expr, startingWith: 10) { $0 - $1 }
+            #expect(try compiledValue(legacy.stateExpr) == .int(right))
+        }
+        var machine = try SequenceDirectionMachine.Machine.makeMachine()
+        try machine.send(.subtractLeft)
+        #expect(machine.state.result == 4)
+        try machine.send(.subtractRight)
+        #expect(machine.state.result == -8)
+    }
+
+    @Test("reduce fails on the first overflowing prefix while foldRight succeeds on the same input")
+    func firstOverflowInSequenceOrder() throws {
+        var machine = try SequenceDirectionMachine.Machine.makeMachine()
+        try machine.send(.prepareOverflow)
+        let before = machine.snapshot
+        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
+            try machine.send(.sumLeft)
+        }
+        #expect(machine.snapshot == before)
+        try machine.send(.sumRight)
+        #expect(machine.state.result == Int.max)
+    }
+}

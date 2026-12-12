@@ -2,6 +2,30 @@ import Testing
 @testable import SwiftTLA
 
 struct FormalStringRenderingTests {
+    @Test("typed formal string literals preserve exact token bytes")
+    func typedStringLiteralBytes() throws {
+        let cases = [
+            ("", #""""#),
+            ("\"\\\n\r\t\u{c}", #""\"\\\n\r\t\f""#),
+            ("\0\u{7}\u{8}\u{b}\u{1b}\u{1f}\u{7f}", #""__SwiftTLA_UTF8_V1__0007080B1B1F7F""#),
+            ("e\u{301}\u{2028}🐈", #""__SwiftTLA_UTF8_V1__65CC81E280A8F09F9088""#),
+            (FormalStringEncoding.prefix, #""__SwiftTLA_UTF8_V1__5F5F5377696674544C415F555446385F56315F5F""#)
+        ]
+        for (contents, expected) in cases {
+            let expression = try #require(TLAValue.string(contents).expressionSyntax)
+            #expect(String(describing: expression).utf8.elementsEqual(expected.utf8))
+        }
+    }
+
+    @Test("typed string keys keep the exact case expression and its fresh binder")
+    func typedStringFunctionBytes() throws {
+        let value = TLAValue.function([.string("__tla_fn_0"): .string("\0"), .string("z"): .int(1)])
+        let expected = #"[__tla_fn_0_ \in {"__tla_fn_0", "z"} |-> "#
+            + #"CASE (__tla_fn_0_ = "__tla_fn_0") -> "__SwiftTLA_UTF8_V1__00" [] (__tla_fn_0_ = "z") -> 1]"#
+        let expression = try #require(value.expressionSyntax)
+        #expect(String(describing: expression).utf8.elementsEqual(expected.utf8))
+    }
+
     @Test("TLA string literals escape ASCII syntax and encode Unicode reversibly")
     func escapedLiterals() throws {
         let ascii = "quote\" slash\\ newline\n return\r tab\t form\u{c}"

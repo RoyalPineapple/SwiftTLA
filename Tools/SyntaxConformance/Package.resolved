@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "tlaplussyntax",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/RoyalPineapple/TLAPlusSyntax.git",
+      "state" : {
+        "revision" : "302e9e3b07f4d84f5c703140dec66fefc3ff019c",
+        "version" : "0.0.4"
+      }
+    }
+  ],
+  "version" : 2
+}

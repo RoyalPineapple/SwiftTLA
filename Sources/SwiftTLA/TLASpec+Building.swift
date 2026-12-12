@@ -336,11 +336,13 @@ extension CompiledModuleMetadata {
     metadata.name = declarations.moduleName
     // Standard modules keep their canonical names; only user imports use the allocation map.
     metadata.imports = imports.map { declarations.moduleNames[$0] ?? $0 }
-    let constants = constantDeclaration(including: parameterNames).map { [$0] } ?? []
+    let names = constantNames(including: parameterNames)
+    let constants = names.isEmpty ? [] : [TLAModuleSource.names(.constants, names)]
     let preludeDeclarations = declarations.localDefinitions + prelude
     // The refinements stay after the translation too, but the translation never uses them.
-    let sections = try PlusCalTranslationSection.split(module: declarations.renderedModuleSource,
+    let sections = try PlusCalTranslationSection.split(body: declarations.source.body,
       before: constants + preludeDeclarations + declarations.refinements, after: postTranslationDeclarations,
+      definitions: declarations.specificationDefinitions,
       selecting: fairnessProfile.map { .init(original: layout.specificationName, profile: $0.operatorName) },
       initialSelection: initialSelection)
     let module = AuthoredPlusCalModule(

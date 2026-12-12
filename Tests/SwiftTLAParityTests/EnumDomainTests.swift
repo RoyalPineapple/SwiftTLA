@@ -4,48 +4,61 @@ import SwiftTLANativeCompiler
 import Testing
 
 struct EnumDomainTests {
+  private func renderIntegerToggle(named name: String, withTypeInvariant: Bool = false) throws -> RenderedSpecification {
+    let invariant = withTypeInvariant ? #"Invariant("TypeOK") { state.mode == Mode.idle || state.mode == Mode.active }"# : ""
+    return try CompiledModel(source: """
+      @TLAModel
+      enum IntegerToggle {
+        enum Mode: Int, CaseIterable { case idle = 0, active = 1 }
+        struct State { var mode: Mode = Mode.idle }
+        enum Action: String, CaseIterable, Sendable { case toggle }
+
+        static var spec: TLASpec {
+          #spec(State.self, actions: Action.self, named: "\(name)") { state in
+            SwiftTLA.Action("toggle") {
+              (state.mode == Mode.idle) && state.mode.becomes(Mode.active)
+                || (state.mode == Mode.active) && state.mode.becomes(Mode.idle)
+            }
+            \(invariant)
+          }
+        }
+      }
+      """, declarationNamed: "IntegerToggle").render()
+  }
+
   @Test("Int-backed enum TLA+ output uses raw values")
   func intEnumTLAOutput() throws {
-    let mode = Var<IntEnumToggleModel.Mode>("mode")
-    let spec = TLASpec("IntEnum") {
-      Variable(mode, IntEnumToggleModel.Mode.idle)
-      Action("toggle") {
-        (mode == IntEnumToggleModel.Mode.idle) && mode.becomes(IntEnumToggleModel.Mode.active)
-          || (mode == IntEnumToggleModel.Mode.active) && mode.becomes(IntEnumToggleModel.Mode.idle)
-      }
-    }
-    let tla = try spec.compile().productExport(registering: [IntEnumToggleModel.Mode.self]).tlaBundle.tla
+    let tla = try renderIntegerToggle(named: "IntEnum").tlaBundle.tla
     #expect(tla.contains("mode = 0"))
     #expect(tla.contains("toggle =="))
   }
 
   @Test("String-backed enum defaults use canonical Swift strings in TLA+ output")
   func stringEnumTLAOutput() throws {
-    let state = Var<StringEnumToggleModel.Status>("state")
-    let spec = TLASpec("StringEnum") {
-      Variable(state, StringEnumToggleModel.Status.on)
-      Action("toggle") {
-        (state == StringEnumToggleModel.Status.on) && state.becomes(StringEnumToggleModel.Status.off)
-          || (state == StringEnumToggleModel.Status.off) && state.becomes(StringEnumToggleModel.Status.on)
+    let tla = try CompiledModel(source: #"""
+      @TLAModel
+      enum StringEnum {
+        enum Status: String, CaseIterable { case on = "e\u{301}", off }
+        struct State { var state: Status = Status.on }
+        enum Action: String, CaseIterable, Sendable { case toggle }
+
+        static var spec: TLASpec {
+          #spec(State.self, actions: Action.self) { fields in
+            SwiftTLA.Action("toggle") {
+              (fields.state == Status.on) && fields.state.becomes(Status.off)
+                || (fields.state == Status.off) && fields.state.becomes(Status.on)
+            }
+          }
+        }
       }
-    }
-    let tla = try spec.compile().productExport(registering: [StringEnumToggleModel.Status.self]).tlaBundle.tla
+      """#, declarationNamed: "StringEnum").render().tlaBundle.tla
     #expect(tla.contains("state = \(TLAValue.string("é").description)"))
     #expect(tla.contains("toggle =="))
   }
 
   @Test("Enum-backed spec produces valid TLA+ bundle")
   func enumBundle() throws {
-    let mode = Var<IntEnumToggleModel.Mode>("mode")
-    let spec = TLASpec("IntEnumBundle") {
-      Variable(mode, IntEnumToggleModel.Mode.idle)
-      Action("toggle") {
-        (mode == IntEnumToggleModel.Mode.idle) && mode.becomes(IntEnumToggleModel.Mode.active)
-          || (mode == IntEnumToggleModel.Mode.active) && mode.becomes(IntEnumToggleModel.Mode.idle)
-      }
-      Invariant("TypeOK") { (mode == IntEnumToggleModel.Mode.idle) || (mode == IntEnumToggleModel.Mode.active) }
-    }
-    let bundle = try spec.compile().productExport(registering: [IntEnumToggleModel.Mode.self]).tlaBundle
+    let bundle = try renderIntegerToggle(named: "IntEnumBundle", withTypeInvariant: true).tlaBundle
     #expect(bundle.tla.contains("MODULE"))
     #expect(bundle.tla.contains("VARIABLES mode"))
     #expect(bundle.cfg.contains("INVARIANT TypeOK"))
@@ -53,14 +66,20 @@ struct EnumDomainTests {
 
   @Test("Enum vars work with stays expression")
   func enumStays() throws {
-    let phase = Var<IntEnumToggleModel.Mode>("phase")
-    let spec = TLASpec("EnumStays") {
-      Variable(phase, IntEnumToggleModel.Mode.idle)
-      Action("noop") {
-        (phase == IntEnumToggleModel.Mode.idle) && phase.stays
+    let tla = try CompiledModel(source: """
+      @TLAModel
+      enum EnumStays {
+        enum Mode: Int, CaseIterable { case idle = 0, active = 1 }
+        struct State { var phase: Mode = Mode.idle }
+        enum Action: String, CaseIterable, Sendable { case noop }
+
+        static var spec: TLASpec {
+          #spec(State.self, actions: Action.self) { state in
+            SwiftTLA.Action("noop") { (state.phase == Mode.idle) && state.phase.stays }
+          }
+        }
       }
-    }
-    let tla = try spec.compile().productExport(registering: [IntEnumToggleModel.Mode.self]).tlaBundle.tla
+      """, declarationNamed: "EnumStays").render().tlaBundle.tla
     #expect(tla.contains("UNCHANGED phase"))
   }
 

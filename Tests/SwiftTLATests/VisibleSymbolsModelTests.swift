@@ -118,6 +118,30 @@ struct VisibleSymbolsModelTests {
                 == .local(module: 1, name: ""))
     }
 
+    @Test("the first colliding import uses relationship order and the imported module's member order")
+    func firstImportClashKeepsOrder() throws {
+        let scopes = [
+            Scope(locals: ["a", "z"], relationships: []),
+            Scope(locals: ["z", "a"], relationships: []),
+            Scope(locals: ["a", "z"], relationships: [(2, nil), (1, nil)])
+        ]
+        #expect(try FormalModuleClosure.firstSymbolClash(scopes) == .relationship(module: 3, index: 1, name: "z"))
+    }
+
+    @Test("qualification retains empty atoms and compares Unicode names by Swift string equality")
+    func preservesEmptyAndCanonicallyEquivalentAtoms() throws {
+        #expect(try FormalModuleClosure.firstSymbolClash([]) == nil)
+        #expect(try FormalModuleClosure.firstSymbolClash([
+            Scope(locals: ["!x!"], relationships: []),
+            Scope(locals: ["!!x!"], relationships: [(1, nil), (1, "")])
+        ]) == .relationship(module: 2, index: 2, name: "!!x!"))
+
+        #expect(try FormalModuleClosure.firstSymbolClash([
+            Scope(locals: ["cafe\u{301}!x"], relationships: []),
+            Scope(locals: ["caf\u{00e9}!x"], relationships: [(1, nil)])
+        ]) == .relationship(module: 2, index: 1, name: "caf\u{00e9}!x"))
+    }
+
     @Test("runs agree with the hand-written fold on seeded random module lists")
     func foldsRandomModuleLists() throws {
         var generator = SeededGenerator(state: 0x5_1B01)

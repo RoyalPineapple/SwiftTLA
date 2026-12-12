@@ -308,6 +308,10 @@ public func _nativeFormalInt(_ value: Int) -> TLAValue { .int(value) }
 @_documentation(visibility: internal)
 public func _nativeFormalString(_ value: String) -> TLAValue { .string(value) }
 
+/// Bind Swift's canonical String equality in library scope, away from caller overloads.
+@_documentation(visibility: internal)
+@inlinable public func _nativeAuthoredStringsEqual(_ lhs: String, _ rhs: String) -> Bool { lhs == rhs }
+
 /// Validate generated projections in library scope, away from caller initializers.
 @_documentation(visibility: internal)
 public func _nativeFormalProjection(_ entries: [TLAStateProjection.Entry]) throws -> TLAStateProjection {
@@ -558,6 +562,30 @@ public enum _NativeMachineOperations: Sendable {
             throw TLAStateProjectionDiagnostic.invalidValue(path: "Swift.String")
         }
         return text
+    }
+
+    /// Convert just the keys of a dictionary whose values already have the computed storage type.
+    @_documentation(visibility: internal)
+    public static func formalStringKeyedDictionary<Value>(_ source: [String: Value]) throws -> [FormalString: Value] {
+        try projectingDictionaryKeys(source) { FormalString(sourceString: $0) }
+    }
+
+    /// Keep a formal dictionary's keys only when the authored String keys preserve them.
+    @_documentation(visibility: internal)
+    public static func authoredStringKeyedDictionary<Value>(_ source: [FormalString: Value]) throws -> [String: Value] {
+        try projectingDictionaryKeys(source) { try? authoredString($0) }
+    }
+
+    private static func projectingDictionaryKeys<SourceKey: Hashable, TargetKey: Hashable, Value>(
+        _ source: [SourceKey: Value], key: (SourceKey) -> TargetKey?
+    ) throws -> [TargetKey: Value] {
+        var target = [TargetKey: Value](minimumCapacity: source.count)
+        for (original, value) in source {
+            guard let converted = key(original), target.updateValue(value, forKey: converted) == nil else {
+                throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: [TargetKey: Value].self))
+            }
+        }
+        return target
     }
 
     /// The author's Swift `Set` for a set computed with formal identity, which a record field stores as `Set`.

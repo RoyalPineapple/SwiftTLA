@@ -49,6 +49,8 @@ struct SearchAgreementTests {
             try ReachabilityGraph(initialMachines: [initial], maximumStates: 1, checking: checks)
         }
         let report = try initial.checkReport(properties: [.BelowTwo], checkDeadlock: false, maximumStates: 1)
+        #expect(report.searchIdentity == .fullSnapshot)
+        #expect(report.description.hasPrefix("Search identity · full snapshot\n"))
         guard case .incomplete = report.outcome else {
             Issue.record("The report must stop at the state limit")
             return
@@ -241,10 +243,21 @@ struct SearchAgreementTests {
     @Test("check and checkReport find a violation in a viewed state and none in a merged one")
     func viewedInvariants() throws {
         typealias Machine = SearchAgreementViewedInvariants.Machine
+        func expectViewScope(_ report: NativeCheckReport<Machine>) {
+            #expect(report.searchIdentity == .view)
+            let scope = report.description.split(separator: "\n").dropFirst().prefix(3).map(String.init)
+            #expect(scope == [
+                "Search identity · VIEW",
+                "Different complete snapshots may share this identity. Checks are scoped to retained representatives.",
+                "Invariants and reachability also check applicable constraint boundaries.",
+            ])
+        }
         let scenarios = try Machine.validationScenarios()
         let merged = try #require(scenarios.first { $0.name == "merged" })
         let separate = try #require(scenarios.first { $0.name == "separate" })
         #expect(merged.usesView && separate.usesView)
+        let mergedViewOperator = try #require(merged.selectedViewOperator)
+        let separateViewOperator = try #require(separate.selectedViewOperator)
 
         // (0, 2) has the view of (0, 0), so it is never checked.
         guard case .exhausted(let graph) = try merged.check(maximumStates: 10) else {
@@ -254,17 +267,49 @@ struct SearchAgreementTests {
         #expect(graph.transitions.count == 2)
         #expect(graph.safetyViolations.isEmpty)
         let mergedReport = try merged.checkReport(maximumStates: 10)
+        expectViewScope(mergedReport)
+        #expect(mergedReport.selectedViewOperator == mergedViewOperator)
+        #expect(mergedReport.description.contains("VIEW operator · \(mergedViewOperator)"))
+        guard case .exhausted = mergedReport.outcome else {
+            Issue.record("Only the reduced search exhausts without a violation")
+            return
+        }
         #expect(mergedReport.description.contains("Search exhausted"))
         #expect(mergedReport.description.contains("historyBelowTwo  HELD in every checked state"))
+
+        let incomplete = try merged.checkReport(maximumStates: 1)
+        expectViewScope(incomplete)
+        #expect(incomplete.selectedViewOperator == mergedViewOperator)
+        #expect(incomplete.description.contains("VIEW operator · \(mergedViewOperator)"))
+        guard case .incomplete = incomplete.outcome else {
+            Issue.record("The VIEW search exceeds the one-state limit")
+            return
+        }
+        #expect(incomplete.description.contains("historyBelowTwo  UNDETERMINED · state limit"))
+
         // The same checks without the VIEW reach (0, 2).
+        let initialMachines = try merged.initialMachines()
         guard case .counterexample(let complete) = try ReachabilityGraph.check(
-            initialMachines: merged.initialMachines(), maximumStates: 10, checking: merged.checking) else {
+            initialMachines: initialMachines, maximumStates: 10, checking: merged.checking) else {
             Issue.record("Without the VIEW the third state is checked")
             return
         }
         #expect(complete.violations == [.invariant(.historyBelowTwo)])
         #expect(complete.trace.map(\.action) == [nil, .advance, .advance])
         #expect(complete.trace.map(\.state.state.history) == [0, 1, 2])
+        let initial = try #require(initialMachines.first)
+        let fullReport = try initial.checkReport(properties: merged.checking.properties,
+            checkDeadlock: merged.checking.checkDeadlock, maximumStates: 10)
+        #expect(fullReport.searchIdentity == .fullSnapshot)
+        #expect(fullReport.selectedViewOperator == nil)
+        #expect(fullReport.description.hasPrefix("Search identity · full snapshot\n"))
+        guard case .counterexample(let fullWitness) = fullReport.outcome else {
+            Issue.record("Full snapshot identity exposes the hidden history violation")
+            return
+        }
+        #expect(fullWitness.violations == complete.violations)
+        #expect(fullWitness.trace.map(\.state.state.history) == [0, 1, 2])
+        #expect(fullReport.description.contains("historyBelowTwo  VIOLATED"))
 
         guard case .counterexample(let counterexample) = try separate.check(maximumStates: 10) else {
             Issue.record("phaseStaysZero breaks in the second view state")
@@ -274,6 +319,9 @@ struct SearchAgreementTests {
         #expect(counterexample.trace.map(\.action) == [nil, .advance])
         #expect(counterexample.trace.map(\.state.state.phase) == [0, 1])
         let separateReport = try separate.checkReport(maximumStates: 10)
+        expectViewScope(separateReport)
+        #expect(separateReport.selectedViewOperator == separateViewOperator)
+        #expect(separateReport.description.contains("VIEW operator · \(separateViewOperator)"))
         guard case .counterexample(let reported) = separateReport.outcome else {
             Issue.record("The report must show the counterexample")
             return

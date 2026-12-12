@@ -31,6 +31,10 @@ extension AuthoredStateExpansion {
             defaultCalls[value] = call
             return call
         }
+        func preferredValue(_ expression: String, for field: AuthoredStateField) -> String {
+            // Moving a memberwise argument into the generic .value call loses the field's context for literals.
+            ".value((\(expression)) as \(field.type))"
+        }
         let parameters = fields.map { field in
             "\(field.identifier.text): \(field.type)" + (field.initial.map { " = " + defaultValue($0, for: field) } ?? "")
         }.joined(separator: ", ")
@@ -48,7 +52,7 @@ extension AuthoredStateExpansion {
                 let domain = usesIntRange(field)
                     ? supplied + ".map { .oneOf(SwiftTLA.IntRange($0.lowerBound, through: $0.upperBound)) }"
                     : supplied
-                argument = "initial: " + domain + " ?? .value(" + preferred.trimmedDescription + ")"
+                argument = "initial: " + domain + " ?? " + preferredValue(preferred.trimmedDescription, for: field)
             } else {
                 let supplied = "initially." + field.identifier.text
                 argument = "initial: " + (usesIntRange(field)
@@ -82,7 +86,7 @@ extension AuthoredStateExpansion {
             let assignments = ranged.map { "self.\($0.identifier.text) = \($0.identifier.text)" }.joined(separator: "\n")
             let initialFields = ranged.map { field in
                 "\(field.identifier.text): SwiftTLA.FieldInitialValue<\(field.type)>" +
-                    (field.preferredInitial.map { " = .value(" + defaultValue($0, for: field) + ")" } ?? "")
+                    (field.preferredInitial.map { " = " + preferredValue(defaultValue($0, for: field), for: field) } ?? "")
             }.joined(separator: ", ")
             members.append("public static func initially(in scope: SwiftTLA.SpecificationScope, \(raw: initialFields)) -> Fields { Fields(\(raw: bindings(scoped: true))) }")
             members.append("public struct InitialDomains: Sendable { \(raw: properties)\n public init(\(raw: parameters)) { \(raw: assignments) } }")

@@ -96,20 +96,25 @@ guard let formalPacket = projection.value(for: packetToken),
 @TLAModel
 enum SparseDictionarySurface {
   typealias Slots = [Int: Int]
+  typealias Flags = FormalDictionary<Int, Bool>
 
   struct State {
     var values: Slots
+    var flags: Flags
     var value: Int
 
-    static var initial: Self { .init(values: [0: 7, 2: 9], value: 2) }
+    static var initial: Self { .init(values: [0: 7, 2: 9], flags: [0: true, 2: false], value: 2) }
   }
 
-  enum Action: String, CaseIterable, Sendable { case update }
+  enum Action: String, CaseIterable, Sendable { case update, copyFlag }
 
   static var spec: TLASpec {
     #spec(State.self, actions: Action.self, initially: .init(value: 1...2)) { state in
       Do(Action.update) {
         Assign(state.values[2], to: state.value)
+      }
+      Do(Action.copyFlag) {
+        Assign(state.flags[2], to: state.flags[0])
       }
     }
   }
@@ -118,20 +123,31 @@ enum SparseDictionarySurface {
 private func checkSparseDictionarySurface() throws {
   typealias Machine = SparseDictionarySurface.Machine
   let starts = try Machine.initialMachines()
+  let initialFlags: SparseDictionarySurface.Flags = [0: true, 2: false]
   guard starts.count == 2, Set(starts.map(\.state.value)) == [1, 2],
-        starts.allSatisfy({ $0.state.values == [0: 7, 2: 9] }) else {
+        starts.allSatisfy({ $0.state.values == [0: 7, 2: 9] && $0.state.flags == initialFlags }) else {
     throw FixtureError.invalidTransition
   }
 
   var preferred = try Machine.makeMachine()
-  var selected = try Machine.makeMachine(.init(values: [0: 7, 2: 9], value: 1))
+  var selected = try Machine.makeMachine(.init(values: [0: 7, 2: 9], flags: initialFlags, value: 1))
   guard preferred.state == SparseDictionarySurface.State.initial else {
     throw FixtureError.invalidTransition
   }
   try preferred.send(.update)
   try selected.send(.update)
   let updated: SparseDictionarySurface.Slots = preferred.state.values
-  guard updated == [0: 7, 2: 2], selected.state.values == [0: 7, 2: 1] else {
+  guard updated == [0: 7, 2: 2], selected.state.values == [0: 7, 2: 1],
+        preferred.state.flags == initialFlags, selected.state.flags == initialFlags else {
+    throw FixtureError.invalidTransition
+  }
+
+  try preferred.send(.copyFlag)
+  let copied: SparseDictionarySurface.Flags = preferred.state.flags
+  let projection = try preferred.formalProjection(of: preferred.snapshot)
+  guard let flagsToken = TLAStateProjection.Token(validating: "flags"),
+        copied == [0: true, 2: true], preferred.state.values == updated,
+        projection.value(for: flagsToken) == copied.tlaValue else {
     throw FixtureError.invalidTransition
   }
 }

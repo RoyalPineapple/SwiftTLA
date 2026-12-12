@@ -9,8 +9,8 @@ private func predicate(_ type: CompiledValueType, configuredIntegers: Bool = fal
     var needs: TypeOKPredicate.Needs = []
     return TypeOKPredicate(prefix: "T", configuredIntegers: configuredIntegers, enumerations: enumerations) { member in
         switch member {
-        case .string(let text): TLAValue.string(text).description
-        case .integer(let number): TLAValue.int(number).description
+        case .string(let text): .string(text)
+        case .integer(let number): .int(number)
         default: nil
         }
     }.predicate("x", type, needs: &needs)
@@ -32,6 +32,7 @@ struct ExportedTypeOKTests {
             (.string, "x \\in STRING"),
             (.parameter("Key"), "x \\in Key"),
             (.finite([.string("b"), .string("a")]), "x \\in {\"a\", \"b\"}"),
+            (.finite([.integer(2), .integer(10)]), "x \\in {10, 2}"),
             (.set(.int), "\\A T0 \\in x : T0 \\in Int"),
             (.array(.bool), "DOMAIN x = 1..Len(x) /\\ \\A T0 \\in DOMAIN x : (x[T0] \\in BOOLEAN)"),
             (.array(.modelValue), "DOMAIN x = 1..Len(x)"),
@@ -39,7 +40,9 @@ struct ExportedTypeOKTests {
              "\\A T0 \\in DOMAIN x : (T0 \\in Key) /\\ (\\A T1 \\in x[T0] : T1 \\in STRING)"),
             (.record([.init(name: "count", type: .int), .init(name: "label", type: .string)]),
              "DOMAIN x = {\"count\", \"label\"} /\\ (x[\"count\"] \\in Int) /\\ (x[\"label\"] \\in STRING)"),
-            (.tuple([.bool, .modelValue]), "DOMAIN x = {1, 2} /\\ (x[1] \\in BOOLEAN)")
+            (.tuple([.bool, .modelValue]), "DOMAIN x = {1, 2} /\\ (x[1] \\in BOOLEAN)"),
+            (.tuple([.array(.bool)]),
+             "DOMAIN x = {1} /\\ (DOMAIN x[1] = 1..Len(x[1]) /\\ \\A T0 \\in DOMAIN x[1] : (x[1][T0] \\in BOOLEAN))")
           ])
     func predicateForEachType(type: CompiledValueType, expected: String) {
         #expect(predicate(type) == expected)

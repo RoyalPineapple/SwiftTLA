@@ -1,3 +1,4 @@
+import SwiftTLANativeCompiler
 import Testing
 @testable import SwiftTLA
 
@@ -22,18 +23,28 @@ struct TLCConfigurationSelectionTests {
 
     @Test("validation selects declared checks without changing the emitted model")
     func selectsChecksFromRenderedModel() throws {
-        let x = Var<Int>("x")
-        let rendered = try TLASpec("SelectedChecks") {
-            Variable(x, 0)
-            Action("Advance") { x.becomes(x + 1) }
-            Invariant("Nonnegative") { x >= 0 }
-            Eventually("Progress", x > 0)
-        }.compile().productExport()
+        let rendered = try CompiledModel(source: """
+        @TLAModel
+        enum SelectedChecks {
+            struct State { var x: Int = 0 }
+            enum Action: String, CaseIterable, Sendable { case Advance }
+
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self) { state in
+                    SwiftTLA.Action("Advance") { state.x.becomes(state.x + 1) }
+                    Invariant("WF_legacy") { state.x >= 0 }
+                    Invariant("Nonnegative") { state.x >= 0 }
+                    Eventually("Progress", state.x > 0)
+                }
+            }
+        }
+        """, declarationNamed: "SelectedChecks").render()
         let complete = try rendered.tlaBundle(checking: [], checkDeadlock: false)
         let invariant = try rendered.tlaBundle(checking: ["Nonnegative"], checkDeadlock: true)
         let temporal = try rendered.tlaBundle(checking: ["Progress"], checkDeadlock: false)
         let initialAndNext = try rendered.tlaBundle(checking: ["Nonnegative"], checkDeadlock: true, behavior: .initialAndNext)
-        for bundle in [complete, invariant, temporal, initialAndNext] {
+        let escaped = try rendered.tlaBundle(checking: ["_WF_legacy"], checkDeadlock: false)
+        for bundle in [complete, invariant, temporal, initialAndNext, escaped] {
             #expect(bundle.tla == rendered.tlaBundle.tla)
             #expect(bundle.imports == rendered.tlaBundle.imports)
             #expect(bundle.provenance == rendered.tlaBundle.provenance)
@@ -42,6 +53,7 @@ struct TLCConfigurationSelectionTests {
         #expect(invariant.cfg == "SPECIFICATION Spec\nCHECK_DEADLOCK TRUE\nINVARIANT TypeOK\nINVARIANT __SwiftTLAEvaluationOK\nINVARIANT Nonnegative\n")
         #expect(temporal.cfg == "SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\nINVARIANT TypeOK\nINVARIANT __SwiftTLAEvaluationOK\nPROPERTY Progress\n")
         #expect(initialAndNext.cfg == "INIT Init\nNEXT Next\nCHECK_DEADLOCK TRUE\nINVARIANT TypeOK\nINVARIANT __SwiftTLAEvaluationOK\nINVARIANT Nonnegative\n")
+        #expect(escaped.cfg.hasSuffix("INVARIANT _WF_legacy\n"))
         #expect(rendered.tlaBundle.cfg.contains("INVARIANT Nonnegative\nPROPERTY Progress\n"))
         #expect(throws: CompilationDiagnostic.self) {
             try rendered.tlaBundle(checking: ["Advance"], checkDeadlock: false)
@@ -53,11 +65,19 @@ struct TLCConfigurationSelectionTests {
 
     @Test("explicit TLC symmetry selection never silently becomes an unreduced check")
     func rejectsUnsupportedSymmetrySelection() throws {
-        let x = Var<Int>("x")
-        let noSymmetry = try TLASpec("NoSymmetry") {
-            Variable(x, 0)
-            Action("Stay") { x.stays }
-        }.compile().productExport()
+        let noSymmetry = try CompiledModel(source: """
+        @TLAModel
+        enum NoSymmetry {
+            struct State { var x: Int = 0 }
+            enum Action: String, CaseIterable, Sendable { case Stay }
+
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self) { state in
+                    SwiftTLA.Action("Stay") { state.x.stays }
+                }
+            }
+        }
+        """, declarationNamed: "NoSymmetry").render()
         #expect(throws: CompilationDiagnostic.self) {
             _ = try noSymmetry.tlaBundle(
                 checking: [], checkDeadlock: true,
@@ -68,13 +88,23 @@ struct TLCConfigurationSelectionTests {
             _ = try noSymmetry.tlaBundle(symmetryReduction: .enabled(maximumPermutationCount: 2))
         }
 
-        let declared = try TLASpec("DeclaredSymmetry") {
-            Variable(x, 0)
-            Action("Stay") { x.stays }
-            Invariant("Nonnegative") { x >= 0 }
-            Eventually("Progress", x > 0)
-            Symmetry("Members", Set([0, 1]))
-        }.compile().productExport()
+        let declared = try CompiledModel(source: """
+        @TLAModel
+        enum DeclaredSymmetry {
+            enum Member: Int, CaseIterable { case zero = 0, one = 1 }
+            struct State { var x: Int = 0 }
+            enum Action: String, CaseIterable, Sendable { case Stay }
+
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self) { state in
+                    SwiftTLA.Action("Stay") { state.x.stays }
+                    Invariant("Nonnegative") { state.x >= 0 }
+                    Eventually("Progress", state.x > 0)
+                    Symmetry("Members", Set(Member.all))
+                }
+            }
+        }
+        """, declarationNamed: "DeclaredSymmetry").render()
         #expect(try declared.tlaBundle(
             checking: ["Nonnegative"], checkDeadlock: true,
             symmetryReduction: .enabled(maximumPermutationCount: 2)
@@ -111,7 +141,7 @@ struct TLCConfigurationSelectionTests {
     @Test("independent property passes retain their selected behavior and configuration declarations")
     func retainsBehaviorAcrossPasses() throws {
         let configuration = TLCConfiguration(behavior: .initialAndNext,
-            declarations: ["CONSTANT N = 3", "CONSTRAINT Bound"], checkDeadlock: true,
+            declarations: [.constant("N", .int(3)), .constraint("Bound")], checkDeadlock: true,
             invariants: ["TypeOK"], properties: ["Progress"], symmetry: ["Nodes"])
         let temporal = try configuration.selecting(["Progress"], checkDeadlock: true)
         #expect(temporal.behavior == .initialAndNext)
@@ -137,7 +167,7 @@ struct TLCConfigurationSelectionTests {
     @Test("check selection preserves constants, constraints, and declaration order while disabling symmetry")
     func preservesConfigurationDeclarations() throws {
         let configuration = TLCConfiguration(
-            declarations: ["CONSTANT N = 3", "CONSTANT Text = \"a  b\"", "CONSTRAINT Bound"], checkDeadlock: true,
+            declarations: [.constant("N", .int(3)), .constant("Text", .string("a  b")), .constraint("Bound")], checkDeadlock: true,
             invariants: ["Second", "First"], properties: ["Progress"], symmetry: ["Nodes"],
             viewOperators: ["Visible"], postconditionOperators: ["Complete"])
         let selected = try configuration.selecting(["First", "Second"], checkDeadlock: false)
@@ -157,5 +187,54 @@ struct TLCConfigurationSelectionTests {
         let modifiers = try selected.selectingView("Visible").selectingPostcondition("Complete")
         let output = try modifiers.render(usesSymmetryReduction: false)
         #expect(output.hasSuffix("INVARIANT First\nVIEW Visible\nPOSTCONDITION Complete\n"))
+    }
+
+    @Test("the complete selection has one line per directive and ends in one newline")
+    func rendersCompleteSelection() throws {
+        let configuration = TLCConfiguration(specificationName: "Behavior", declarations: [], checkDeadlock: false,
+            intrinsicInvariants: ["TypeOK"], invariants: ["Second", "First"], reachabilityProperties: ["Witness"],
+            properties: [], refinements: ["Steps"], initialAndNextRefinements: ["Steps"], symmetry: ["Nodes"],
+            view: "Visible", postcondition: "Complete")
+        #expect(try configuration.render(usesSymmetryReduction: true) == """
+        SPECIFICATION Behavior
+        CHECK_DEADLOCK FALSE
+        INVARIANT TypeOK
+        INVARIANT Second
+        INVARIANT First
+        INVARIANT Witness
+        PROPERTY Steps
+        SYMMETRY Nodes
+        VIEW Visible
+        POSTCONDITION Complete
+
+        """)
+    }
+
+    @Test("configuring a reference retains its verbatim directive bytes")
+    func preservesReferenceConfigurationBytes() throws {
+        let configuration = TLCConfiguration(start: .declared,
+            declarations: [.external("INIT Start\nNEXT Move"), .external(""),
+                .external("\\* keep  spacing"), .external("CONSTRAINT Bound"),
+                .external("INVARIANT First\nINVARIANT WF_legacy")],
+            checkDeadlock: true, invariants: ["Last"],
+            properties: ["Progress"], symmetry: [], postcondition: "Complete")
+        #expect(try configuration.render(usesSymmetryReduction: false) == #"""
+        CHECK_DEADLOCK TRUE
+        INIT Start
+        NEXT Move
+
+        \* keep  spacing
+        CONSTRAINT Bound
+        INVARIANT First
+        INVARIANT WF_legacy
+        INVARIANT Last
+        PROPERTY Progress
+        POSTCONDITION Complete
+
+        """#)
+
+        let empty = TLCConfiguration(assumptionsOnly: true, declarations: [], checkDeadlock: false,
+            invariants: [], properties: [], symmetry: [])
+        #expect(try empty.render(usesSymmetryReduction: false).isEmpty)
     }
 }

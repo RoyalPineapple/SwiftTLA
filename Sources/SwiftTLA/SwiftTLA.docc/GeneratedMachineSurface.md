@@ -23,6 +23,12 @@ is permitted in the current state. Both methods can throw. `state` exposes the
 current values of declared variables; the machine also preserves compiler
 control state internally.
 
+Algorithms with a terminal step can omit `Terminating` from the authored
+`Action` enum. SwiftTLA adds the case if needed. Include it when listing every
+case in a Swift switch. It also appears in `allCases` on a `CaseIterable` action
+enum. When the machine finishes, sending the terminal action leaves its
+snapshot unchanged.
+
 SwiftUI stores the generated machine directly in `@State`. A successful
 `send(_:)` replaces the complete value with its next state.
 
@@ -55,6 +61,14 @@ An assumption-only model without parameters has one empty initial state.
 An empty set of initial states represents a different outcome.
 When domain membership does not require enumeration, you can supply a typed initial state to `makeMachine(_:)`.
 
+## Ordered sequence expressions
+
+In `#spec`, `state.values.reduce(seed) { result, item in … }` visits elements
+from first to last. Use `state.values.foldRight(seed) { item, result in … }`
+to visit from last to first. Both return the seed for an empty sequence.
+Replace older sequence calls to `Fold(state.values, startingWith: seed)` with
+`state.values.foldRight(seed)`, keeping the closure and its argument order.
+
 ## Property checks
 
 `violatedInvariants(atLevel:)` reports the `Property` values of false invariants without changing
@@ -67,6 +81,32 @@ Native result dictionaries use `Model.Property` keys, not strings.
 Scenario expectations use the same property type.
 A property from another model cannot identify a result in this model.
 `formalPropertyNames` maps property identities to names at the export or reporting boundary.
+
+`checkReport` gives the graph search's ending in `outcome` and the selected
+requirements' verdicts in `propertyResults`, `deadlockResult`, `postconditionResult`
+and `publicActions`. A violated property can match an expected violation.
+An exhausted search can still have a failed public action expectation.
+
+Read `searchIdentity` before interpreting a result. A VIEW check covers its
+retained representatives and applicable constraint boundaries. A scenario
+can supply both an authored `selectedViewName` and the formal
+`selectedViewOperator`. The report retains those names on state-limit and
+safety stops when they are available.
+
+`startingSnapshots` are the supplied candidates before exclusions and VIEW
+deduplication. `context.startingSelection` identifies candidates sampled
+from an initial domain. `context.traversal` records counts through the
+stopping point, including constraint-rejected occurrences. Missing counts
+and missing state-constraint declaration metadata appear as `nil`.
+`context.traversalFairness` contains the scopes that reached the traversal.
+`context.fairnessResolution` distinguishes successful resolution from
+unavailable fairness and initial-and-next behavior.
+
+`simulationReport(using:)` records its trace and depth budgets, the number
+of walks completed, and exclusions observed during those walks and initial
+admission. Configured VIEW names describe the scenario's graph setting.
+Random walks use concrete snapshots. An inconclusive sample leaves unvisited
+behaviors undetermined.
 
 ## Model-owned validation scenarios
 

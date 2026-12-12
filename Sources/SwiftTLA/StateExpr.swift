@@ -363,7 +363,7 @@ public indirect enum StateExpr: Hashable, Sendable {
     case functionSet(StateExpr, StateExpr)
     case randomSubset(StateExpr, StateExpr)
     case randomElement(StateExpr)
-    case foldFunction(FormalLambda, initial: StateExpr, sequence: StateExpr)
+    case foldFunction(FormalLambda, initial: StateExpr, sequence: StateExpr, direction: SequenceFoldDirection = .right)
 
     case operatorApplication(FormalOperator, [FormalCallArgument])
 

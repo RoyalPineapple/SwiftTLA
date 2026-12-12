@@ -62,13 +62,15 @@ struct PlusCalFileLayoutTests {
 
     @Test("A declaration after the translation that the translation uses stays in the translation")
     func usedDeclarationStaysInTranslation() throws {
-        let module = """
-            ---- MODULE M ----
-            EXTENDS Naturals
-
-            CONSTANT N
-            ASSUME N > 0
-
+        let body = [
+            "CONSTANT N", "ASSUME N > 0", "", "VARIABLES x", "", "Limit == N", "", "Inv == x \\in 0..N", "",
+            "Init ==\n  /\\ x = 0\n  /\\ Inv", "", "Next ==\n  \\/ x' = Limit\n  \\/ x' = 0", "", "Other == x = 0"
+        ]
+        let sections = try PlusCalTranslationSection.split(body: body,
+            before: ["CONSTANT N", "ASSUME N > 0", "Limit == 1 + (N - 1)"],
+            after: ["Inv == x \\in 0..N", "Other == x = 0"])
+        #expect(sections.after == ["Other == x = 0"])
+        #expect(sections.translation.joined(separator: "\n") == """
             VARIABLES x
 
             Inv == x \\in 0..N
@@ -77,13 +79,31 @@ struct PlusCalFileLayoutTests {
               /\\ x = 0
               /\\ Inv
 
-            Other == x = 0
-            ====
+            Next ==
+              \\/ x' = Limit
+              \\/ x' = 0
+            """)
+    }
 
-            """
-        let sections = try PlusCalTranslationSection.split(module: module,
-            before: ["CONSTANT N", "ASSUME N > 0"], after: ["Inv == x \\in 0..N", "Other == x = 0"])
-        #expect(sections.after == ["Other == x = 0"])
-        #expect(sections.translation == ["VARIABLES x", "", "Inv == x \\in 0..N", "", "Init ==", "  /\\ x = 0", "  /\\ Inv"])
+    @Test("The selected start and matching specification survive replacement of the translation")
+    func selectedInitialDeclarationsStayOutsideTranslation() throws {
+        let model = try compiledFixture(InvariantInitialStatesModel.self, in: "InvariantInitialStatesFixtures.swift")
+        let plusCal = try model.render().plusCalBundle()
+        let lines = plusCal.tla.split(separator: "\n")
+        let begin = try #require(lines.firstIndex(of: "\\* BEGIN TRANSLATION"))
+        let end = try #require(lines.firstIndex(of: "\\* END TRANSLATION"))
+        let translation = lines[(begin + 1)..<end]
+        let after = lines[(end + 1)...]
+        #expect(translation.contains("Init =="))
+        #expect(!translation.contains { $0.contains("AllowedInitial") })
+        #expect(translation.contains("Spec =="))
+        #expect(translation.contains("  /\\ Init"))
+        let invariant = try #require(after.firstIndex { $0.hasPrefix("AllowedInitial ==") })
+        let start = try #require(after.firstIndex(of: "__SwiftTLASelectedInit =="))
+        let spec = try #require(after.firstIndex(of: "__SwiftTLASelectedSpec =="))
+        #expect(invariant < start && start < spec)
+        #expect(after[start..<spec].contains { $0.contains("AllowedInitial") })
+        #expect(after[spec + 1] == "  /\\ __SwiftTLASelectedInit")
+        #expect(plusCal.cfg.hasPrefix("SPECIFICATION __SwiftTLASelectedSpec\n"))
     }
 }

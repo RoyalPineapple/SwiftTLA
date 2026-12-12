@@ -37,15 +37,60 @@ locations and procedure storage. The application-facing `State` can omit those
 implementation details; the generated `Snapshot` cannot. Equal application
 projections alone do not establish equal execution states.
 
+## Formal syntax ownership
+
+SwiftTLA owns the meaning of the formal program. [TLAPlusSyntax](https://github.com/RoyalPineapple/TLAPlusSyntax)
+owns its written representation. The goal is complete adoption across TLA+, PlusCal and TLC
+configurations. Keep the program structured until it crosses a source-file or textual API
+boundary. Serialize once.
+
+Both compilers start from the same resolved `CompiledProgram`. SwiftTLA decides binding,
+capture, formal identity, types, evaluation order, failure payloads, scheduling, generated
+operators, property selection and fairness. The syntax library owns grammar, precedence,
+parentheses, trivia, source locations, construction, traversal, rewriting and printing.
+Keep SwiftTLA's integer encoding, failure types and semantic IR out of the syntax library.
+Keep the configuration, dependency order, action labels and failure metadata on
+`RenderedModule` throughout migration.
+
+For example, adding TLC to an export consults the module's ordered import names. It must
+work before and after a checking view removes the encoded integer helpers. A change to
+line breaks or spacing must never change which modules the compiler thinks are imported.
+
+### Migration inventory
+
+These are the boundaries to replace. The presence of a typed parser does not imply
+that the compiler already constructs every node.
+
+| Stage | Current responsibility | Destination and acceptance |
+|---|---|---|
+| S1 | [Corpus conformance](../Tools/SyntaxConformance/README.md) | Require strict typed parsing and exact byte reconstruction for roots and dependencies. Test document parsing separately. Preserve CFGs independently. |
+| S2 | `TLAModuleSource`, `CompiledProgram+ImportedDefinitions`, `SpecCompilation` | Build module frames, imports, constants, variables, declarations and instance substitutions with syntax nodes. Keep mapped names and ordered operands until emission. |
+| S3 | `CompiledTLARenderer`, `TLAValue`, `ConfiguredInt64` | Return typed expressions for values and references, operators, control expressions, collections, functions, EXCEPT, bindings, quantifiers and higher-order arguments. Preserve checked arithmetic and failure order. |
+| S4 | `SpecCompilation`, `TypeOKRendering`, `InitialIntFailureObservation`, `RenderedTemporalObligation`, `DerivedKeySymmetry` | Construct predicates, Init, primed writes, unchanged fields, enabledness, Next, Spec, VIEW, symmetry, refinement, fairness and temporal checks structurally. |
+| S5 | `ConfiguredInt64CheckingView`, `PlusCalTranslationSection`, refinement linking | Use resolved identities for dependencies. Use typed visitors and rewriters for source inspection, helper removal and operand edits. Preserve unrelated bytes and reject malformed helpers. |
+| S6 | `AlgorithmPlusCalRenderer` and authored algorithm mapping | Construct definitions, variables, macros, statements, labels, processes, procedures and fairness with PlusCalSyntax. Validate through the official translator. |
+| S7 | `TLCConfiguration` | SwiftTLA selects checks and promotes composite constants to operators. Use TLCSyntax for the resulting bindings and directives. Preserve independently supplied reference files through selection. |
+| S8 | Remaining production syntax spellings | Retire replaced writers, scanners, formatting helpers and transition paths. Keep intentional source fixtures and independent checks. |
+
+For example, the compiler promotes a composite configuration value to a named operator.
+The CFG writer receives the resulting replacement directly. It should never need to split
+a printed equality to discover the constant name, or decide again which values to promote.
+When a model value has the spelling NEXT, its position in that binding distinguishes it
+from the directive that selects the transition relation.
+For each family, compare the whole bundle from the same input, including ordered imports
+and configuration. Require equal bytes where formatting is unchanged and explain every
+difference. Check SANY and TLC independently, compare the complete configured labeled
+graphs for affected finite cases and check selected failures, fairness and outcomes.
+Swap two well-formed operands to show that a wrong binding is detected even if the
+syntax remains valid. Remove the superseded path once those checks pass.
+
 ## Independent validation
 
 TLC runs only in separate validation infrastructure. Applications and Swift
 model checking must not invoke it. Tests of the validation protocol may use
-recorded data and process fixtures without executing TLC. Exception today:
-three tests in `Tests/SwiftTLATests` (two in `PublicActionExpectationTests`,
-one in `TransitionEffectDeliveryTests`) run pinned TLC when
-`FINITE_GRAPH_TOOL_ROOT` is set. The `swift-test-suites` CI job sets it; without
-it, those tests are skipped.
+recorded data and process fixtures without executing TLC. Tests guarded by
+`pinnedTLCIsInstalled` run pinned TLC when `FINITE_GRAPH_TOOL_ROOT` is set.
+The `swift-test-suites` CI job supplies the tools. Report skipped checks separately.
 
 The product owns the DSL, compiler, generated Swift machine, TLA+ output, and
 native checker. `Sources/SwiftTLA` holds the runtime, the compiler middle end,

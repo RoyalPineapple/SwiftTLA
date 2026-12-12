@@ -103,10 +103,47 @@ struct AlgorithmPlusCalRendererTests {
         #expect(rendered.contains("\\in 3..4)"))
         #expect(rendered.contains("[flags EXCEPT ![self] = TRUE]"))
         #expect(rendered.contains("flags :="))
-        #expect(rendered.contains("either {"))
-        #expect(rendered.contains("goto repeat;"))
-        #expect(rendered.contains("goto Done;"))
+        #expect(rendered.contains("""
+                      either {
+                        local := __atomic_1 || count := __atomic_3;
+                        goto repeat;
+                      } or {
+                        skip;
+                        local := __atomic_1 || count := __atomic_3;
+                      };
+        """))
+        #expect(rendered.contains("\n  done:\n    goto Done;\n"))
         #expect(rendered.contains("} *)"))
+    }
+
+    @Test("Authored labels with lexer-reserved spellings keep distinct program counters and goto targets")
+    func escapedControlLabels() throws {
+        enum Step: String, CaseIterable {
+            case entry = "WF_entry"
+            case second = "SF_second"
+            case last = "_"
+            case ordinary = "_WF_entry"
+        }
+        let compiled = try TLASpec("LabelNames") {
+            Algorithm("LabelNames") {
+                Do(Step.entry) { Goto(Step.second) }
+                Do(Step.second) { Goto(Step.last) }
+                Do(Step.last) { Goto(Step.ordinary) }
+                Do(Step.ordinary) { Goto(Step.entry) }
+            }
+        }.compile()
+        let outputs = try compiled.productExport()
+        let plusCal = try outputs.plusCalBundle().root.tla
+        let labels = try Step.allCases.map { step in
+            try #require(compiled.layout.controlLocations.first { $0.sourceName == step.rawValue }?.formalName)
+        }
+        #expect(Set(labels).count == 4)
+        #expect(labels.last == "_WF_entry")
+        for (label, target) in zip(labels, labels.dropFirst() + [labels[0]]) {
+            #expect(!label.hasPrefix("WF_") && !label.hasPrefix("SF_") && label != "_")
+            #expect(plusCal.contains("\(label):\n    goto \(target);"))
+            #expect(outputs.tlaBundle.root.tla.contains("\"\(label)\""))
+        }
     }
 
     @Test("compilation prepares process identifiers for PlusCal")
@@ -568,7 +605,7 @@ struct AlgorithmPlusCalRendererTests {
         let capturedArgument = try #require(rendered.range(of: "with (__atomic_2 = __atomic_1)"))
         let assignment = try #require(rendered.range(of: "output := __atomic_2;"))
         let call = try #require(rendered.range(of: "call inner(__atomic_2);"))
-        let tailReturn = try #require(rendered.range(of: "return;", range: call.upperBound..<rendered.endIndex))
+        let tailReturn = try #require(rendered.range(of: "\n        return;\n", range: call.upperBound..<rendered.endIndex))
         #expect(authoredBinding.lowerBound < capturedArgument.lowerBound)
         #expect(capturedArgument.lowerBound < assignment.lowerBound)
         #expect(assignment.lowerBound < call.lowerBound)

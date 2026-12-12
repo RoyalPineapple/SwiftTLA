@@ -1725,7 +1725,7 @@ struct CompiledLowerer {
                     scheduleBinding(domain, body, binder: try bound(name, in: nested, at: path), at: path, scope: scope, bodyScope: nested,
                         build: { .choose($0, $1, $2, preferredType: resultType) }, on: &tasks)
                     }()
-                case .foldFunction(let lambda, let initial, let sequence):
+                case .foldFunction(let lambda, let initial, let sequence, let direction):
                     try { () throws in
                     if let issue = lambda.sourceIssue {
                         throw issue.compilationDiagnostic(stage: .binding, path: "\(path).operator")
@@ -1734,7 +1734,8 @@ struct CompiledLowerer {
                     let nested = try bind(lambda.parameters, at: "\(path).parameters", scope: scope)
                     let parameters = try lambda.parameters.map { try bound($0, in: nested, at: path) }
                     schedule([(lambda.body, "\(path).body"), (initial, "\(path).initial"), (sequence, "\(path).sequence")], at: path, scope: scope, childScopes: [nested, scope, scope], build: {
-                        .foldFunction(parameters: parameters, body: $0[0].expression, initial: $0[1].expression, sequence: $0[2].expression)
+                        .foldFunction(parameters: parameters, body: $0[0].expression, initial: $0[1].expression,
+                                      sequence: $0[2].expression, direction: direction)
                     }, on: &tasks)
                     }()
                 case .operatorApplication(let operation, let arguments):

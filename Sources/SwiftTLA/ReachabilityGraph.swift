@@ -29,6 +29,7 @@ public protocol StateMachine: Sendable {
     static var propertyDisplayNames: [Property: String] { get }
     static var checksDeadlock: Bool { get }
     static var hasActionConstraint: Bool { get }
+    static var hasStateConstraintForReport: Bool? { get }
     func assumptionsHold() throws -> Bool
     func satisfiesStateConstraint() throws -> Bool
     func satisfiesActionConstraint(to successor: Self,
@@ -335,7 +336,7 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
     /// Invariants violated at the first arrival at each state, in the order the machine reports them.
     fileprivate private(set) var violations: [Machine.Snapshot: [SafetyViolation<Machine.Property>]] = [:]
     fileprivate private(set) var deadlocked: [Int] = []
-    fileprivate private(set) var goalWitnesses: [Machine.Property: Machine.Snapshot] = [:]
+    fileprivate private(set) var goalWitnesses: [Machine.Property: (snapshot: Machine.Snapshot, arrival: Arrival)] = [:]
     fileprivate private(set) var goalStates: [Machine.Property: Set<Machine.Snapshot>] = [:]
     fileprivate private(set) var arrivals: [Machine.Snapshot: Arrival] = [:]
     fileprivate private(set) var firstEvaluationFailure: MachineActionEvaluationFailure<Machine.Action>?
@@ -343,16 +344,21 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
     fileprivate private(set) var lastGoal: Finding?
     /// The arrival whose invariant failures arrive now, and whether it is the first at its state.
     private var currentArrival: (snapshot: Machine.Snapshot, arrival: Arrival, recorded: Bool)?
+    /// The actual discovery edge for each numbered representative, retained for interrupted reports with goals.
+    private var discoveryArrivals: [Arrival]?
 
-    package init() {}
+    package init(retainingPartialGoals: Bool = false) {
+        discoveryArrivals = retainingPartialGoals ? [] : nil
+    }
 
     package mutating func observe(_ event: MachineValidationEvent<Machine>) throws {
         switch event {
-        case .state(let id, let snapshot, let initial, _, _):
+        case .state(let id, let snapshot, let initial, let predecessor, let action):
             guard id == snapshots.count, ids.updateValue(id, forKey: snapshot) == nil else {
                 throw ExplorationError.configurationMismatch
             }
             snapshots.append(snapshot)
+            discoveryArrivals?.append(.init(source: predecessor, action: action))
             if initial { initialIDs.append(id) }
         case .edge(let source, let action, let target):
             guard snapshots.indices.contains(source), snapshots.indices.contains(target),
@@ -383,7 +389,7 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
         case .reachability(let property, let snapshot, let predecessor, let action):
             let arrival = Arrival(source: predecessor, action: action)
             goalStates[property, default: []].insert(snapshot)
-            if goalWitnesses[property] == nil { goalWitnesses[property] = snapshot }
+            if goalWitnesses[property] == nil { goalWitnesses[property] = (snapshot, arrival) }
             if arrivals.index(forKey: snapshot) == nil { arrivals[snapshot] = arrival }
             lastGoal = .arrival(snapshot, arrival, [])
         case .evaluationFailure(_, let action, let reason):
@@ -418,6 +424,27 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
             return prefix + [(action, snapshot)]
         }
     }
+
+    fileprivate func partialGoalPaths() throws -> ReachabilityGraph<Machine>.PartialGoalPaths {
+        guard let discoveryArrivals else { return [:] }
+        return try goalWitnesses.mapValues { witness in
+            // The final arrival may have been checked before admission. Follow the event's
+            // actual predecessor back through discovery edges, even when VIEW merged later edges.
+            var path = [(action: witness.arrival.action, state: witness.snapshot)]
+            var arrival = witness.arrival
+            var upperBound = discoveryArrivals.count
+            while let source = arrival.source {
+                guard source >= 0, source < upperBound, arrival.action != nil else {
+                    throw ExplorationError.configurationMismatch
+                }
+                arrival = discoveryArrivals[source]
+                path.append((arrival.action, snapshots[source]))
+                upperBound = source
+            }
+            guard arrival.action == nil else { throw ExplorationError.configurationMismatch }
+            return path.reversed()
+        }
+    }
 }
 
 /// A complete reachable graph with native safety and temporal results for one finite configuration.
@@ -431,6 +458,14 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         _ fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         _ emit: (MachineValidationEvent<Machine>) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property>
+
+    package typealias PartialGoalPaths = [Machine.Property: [(action: Machine.Action?, state: Machine.Snapshot)]]
+
+    package struct CheckObservation {
+        let resolveFairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>])?
+        let fairnessResolved: (Bool) -> Void
+        let partialGoals: (PartialGoalPaths) -> Void
+    }
 
     private let machine: Machine
     /// Numbered topology: states in discovery order, and the edges of state `s` at
@@ -524,10 +559,10 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Machine.Property>?, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
-        search: Search) throws -> NativeCheckResult<Machine> {
+        search: Search, observation: CheckObservation? = nil) throws -> NativeCheckResult<Machine> {
         switch try run(initialMachines: initialMachines, maximumStates: maximumStates, checking: checking,
             behavior: behavior, fairness: fairness, stopOnViolation: true, stopOnReachability: nil,
-            search: search) {
+            search: search, observation: observation) {
         case .exhausted(let graph): return .exhausted(graph)
         case .counterexample(let counterexample): return .counterexample(counterexample)
         case .goal: throw ExplorationError.configurationMismatch
@@ -568,7 +603,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Machine.Property>?, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
-        stopOnViolation: Bool, stopOnReachability: Machine.Property?, search: Search) throws -> Ending {
+        stopOnViolation: Bool, stopOnReachability: Machine.Property?, search: Search,
+        observation: CheckObservation? = nil) throws -> Ending {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         guard let initialMachine = initialMachines.first else { throw ExplorationError.noInitialStates }
         let checking = checking ?? ModelChecks(properties: Set(Machine.Property.allCases), checkDeadlock: Machine.checksDeadlock)
@@ -576,12 +612,27 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         var fairnessFailure: (any Error)?
         // Later refinement queries still need the original raw enabledness.
         if behavior == .specification {
-            do { scopes = try fairness ?? initialMachine.fairnessConditions() }
-            catch { fairnessFailure = error }
+            do {
+                scopes = try fairness ?? observation?.resolveFairness?(initialMachine) ?? initialMachine.fairnessConditions()
+            } catch {
+                fairnessFailure = error
+            }
+            observation?.fairnessResolved(fairnessFailure == nil)
         }
-        var capture = ReachabilityGraphCapture<Machine>()
-        let summary = try search(checking.retainingGraph, stopOnViolation, stopOnReachability != nil, scopes) {
-            try capture.observe($0)
+        let onPartialGoals = observation?.partialGoals
+        let retainingPartialGoals = onPartialGoals != nil && Machine.reachabilityProperties.contains(where: checking.properties.contains)
+        var capture = ReachabilityGraphCapture<Machine>(retainingPartialGoals: retainingPartialGoals)
+        let summary: MachineValidationSummary<Machine.Property>
+        do {
+            summary = try search(checking.retainingGraph, stopOnViolation, stopOnReachability != nil, scopes) {
+                try capture.observe($0)
+            }
+        } catch ExplorationError.stateLimitExceeded(maximumStates) {
+            if let onPartialGoals { onPartialGoals(try capture.partialGoalPaths()) }
+            throw ExplorationError.stateLimitExceeded(maximumStates)
+        } catch let limit as ObservedNativeStateLimit {
+            if let onPartialGoals { onPartialGoals(try capture.partialGoalPaths()) }
+            throw limit
         }
         switch summary.completion {
         case .exhausted:
@@ -607,6 +658,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 witness.locations = locations
                 witness.branchIDs = try authoredArms(along: trace, from: initialMachines)
             }
+            if let onPartialGoals { onPartialGoals(try capture.partialGoalPaths()) }
             return .counterexample(witness)
         case .decisiveReachability:
             guard let finding = capture.lastGoal else { throw ExplorationError.configurationMismatch }
@@ -666,7 +718,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         let goals = Set(Machine.reachabilityProperties).intersection(checking.properties)
         reachabilityTargets = Dictionary(uniqueKeysWithValues: goals.map { ($0, capture.goalStates[$0] ?? []) })
         reachabilityResults = Dictionary(uniqueKeysWithValues: goals.map { property in
-            (property, capture.goalWitnesses[property].map(ReachabilityOutcome.reached) ?? .unreachable)
+            (property, capture.goalWitnesses[property].map { .reached($0.snapshot) } ?? .unreachable)
         })
         self.checking = checking
         self.behavior = behavior

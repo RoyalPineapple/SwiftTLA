@@ -1,11 +1,26 @@
-import Foundation
-import SwiftParser
-import SwiftSyntax
+import SwiftTLANativeCompiler
 @testable import SwiftTLA
 import Testing
-import UpstreamParity
 
 @Suite(.serialized) struct ModuleCompositionTests {
+  private func renderedCounter(
+    named name: String = "Test", action: String = "advance", bound: Int = 3, declarations: String
+  ) throws -> RenderedSpecification {
+    try CompiledModel(source: """
+      @TLAModel
+      enum Counter {
+        struct State { var x: Int = 0 }
+        enum Action: String, CaseIterable, Sendable { case \(action) }
+        static var spec: TLASpec {
+          #spec(State.self, actions: Action.self, named: "\(name)") { state in
+            SwiftTLA.Action("\(action)") { state.x.becomes(state.x + 1).when(state.x < \(bound)) }
+            \(declarations)
+          }
+        }
+      }
+      """, declarationNamed: "Counter").render()
+  }
+
   @Test func constantsAndAssume() throws {
     let x = Var<Int>("x")
     let spec = TLASpec("Test") {
@@ -21,29 +36,19 @@ import UpstreamParity
   }
 
   @Test func fairnessWF() throws {
-    let x = Var<Int>("x")
-    let spec = TLASpec("Test") {
-      Variable(x, 0)
-      Action("advance") { x.becomes(x + 1).when(x < 3) }
-      WeakFairnessNext()
-    }
-    let tla = try spec.compile().productExport().tlaBundle.tla
+    let tla = try renderedCounter(declarations: "WeakFairnessNext()").tlaBundle.tla
     #expect(tla.contains("WF_x(Next)"))  // single var → no tuple brackets
   }
 
   @Test func generatedCfgReferencesNamedDefinitions() throws {
-    let x = Var<Int>("x")
-    let spec = TLASpec("Config") {
-      Variable(x, 0)
-      Action("advance") { x.becomes(x + 1).when(x < 2) }
-      Invariant("TypeOK") { x >= 0 }
-      Constraint(x <= 2)
+    let cfg = try renderedCounter(named: "Config", bound: 2, declarations: """
+      Invariant("TypeOK") { state.x >= 0 }
+      Constraint(state.x <= 2)
       WeakFairnessNext()
-    }
-
-    #expect(try spec.compile().productExport().tlaBundle.cfg.contains("CONSTRAINT StateConstraint"))
-    #expect(!(try spec.compile().productExport().tlaBundle.cfg.contains("CONSTRAINT (")))
-    #expect(!(try spec.compile().productExport().tlaBundle.cfg.contains("WF_")))
+      """).tlaBundle.cfg
+    #expect(cfg.contains("CONSTRAINT StateConstraint"))
+    #expect(!cfg.contains("CONSTRAINT ("))
+    #expect(!cfg.contains("WF_"))
   }
 
   @Test func generatedCfgAssignsConstants() throws {
@@ -57,13 +62,7 @@ import UpstreamParity
   }
 
   @Test func invariantOutput() throws {
-    let x = Var<Int>("x")
-    let spec = TLASpec("Test") {
-      Variable(x, 0)
-      Action("inc") { x.becomes(x + 1).when(x < 3) }
-      Invariant("Safety") { x >= 0 }
-    }
-    let bundle = try spec.compile().productExport().tlaBundle
+    let bundle = try renderedCounter(action: "inc", declarations: #"Invariant("Safety") { state.x >= 0 }"#).tlaBundle
     #expect(bundle.tla.split(separator: "\n").contains(
       #"Safety == __Test_Int64GreaterEqual(x, <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>)"#))
     #expect(bundle.cfg.contains("INVARIANT Safety"))
@@ -84,13 +83,7 @@ import UpstreamParity
   }
 
   @Test func extendsNaturals() throws {
-    let x = Var<Int>("x")
-    let spec = TLASpec("Test") {
-      Extends(.naturals)
-      Variable(x, 0)
-      Action("inc") { x.becomes(x + 1).when(x < 3) }
-    }
-    let tla = try spec.compile().productExport().tlaBundle.tla
+    let tla = try renderedCounter(action: "inc", declarations: "Extends(.naturals)").tlaBundle.tla
     #expect(tla.contains("Naturals"))
   }
 }

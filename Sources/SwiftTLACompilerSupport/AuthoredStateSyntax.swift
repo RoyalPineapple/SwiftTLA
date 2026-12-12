@@ -51,6 +51,8 @@ package struct AuthoredStateField {
         /// Every value of the model's type parameter with this name.
         case keys(String)
         case subsets(Self, storage: String?), sequences(Self)
+        /// A power set over a symbolic key domain, with the authored Swift storage type.
+        case keySubsets(Self, storage: String)
         /// Every function from the first domain to the second: a dictionary input.
         case functions(Self, Self)
 
@@ -63,6 +65,8 @@ package struct AuthoredStateField {
             case .keys(let name): name + ".all(named: " + String(reflecting: name) + ")"
             case .subsets(let member, let storage):
                 "Subsets(of: " + member.swiftExpression + (storage.map { ".assuming(" + $0 + ".self)" } ?? "") + ")"
+            case .keySubsets(let member, let storage):
+                "SwiftTLA._configurationSubsets(of: " + member.swiftExpression + ", as: " + storage + ".self)"
             case .sequences(let member): "Sequences(of: " + member.swiftExpression + ")"
             case .functions(let key, let value): "Functions(from: " + key.swiftExpression + ", to: " + value.swiftExpression + ")"
             }
@@ -80,6 +84,8 @@ package struct AuthoredStateField {
                 guard let storage else { return .powerSet(domain) }
                 guard let shape = try? resolver.formalShape(for: storage), shape.isSupported else { return nil }
                 return .powerSet(.assertView(domain, shape))
+            case .keySubsets(let member, _):
+                return member.expression(using: resolver, enumValues: enumValues).map(StateExpr.powerSet)
             case .sequences(let member): return member.expression(using: resolver, enumValues: enumValues).map(StateExpr.sequenceSet)
             case .functions(let key, let value):
                 guard let keys = key.expression(using: resolver, enumValues: enumValues),
@@ -116,6 +122,9 @@ package struct AuthoredStateField {
                let domain = configurationDomain(element, typeParameters: typeParameters) {
                 let inferred = identifier.name.text == "Set"
                     && (["Int", "Bool", "FormalString"].contains(element.trimmedDescription) || typeParameters.contains(element.trimmedDescription))
+                if identifier.name.text == "Set", !inferred, ModelTypeParameters.mentions(element, typeParameters) {
+                    return .keySubsets(domain, storage: type.trimmedDescription)
+                }
                 return .subsets(domain, storage: inferred ? nil : type.trimmedDescription)
             }
         }

@@ -1,3 +1,5 @@
+import TLAPlusSyntax
+
 /// The `TypeOK` invariant the export writes from the resolved type of each state variable: the types the
 /// generated Swift holds, which Swift's type checker has proved the generated machine keeps. TLC then checks
 /// that the rendered `Init` and `Next` keep them too, in every run, whatever invariants the author wrote.
@@ -14,8 +16,8 @@ struct TypeOKPredicate {
     let configuredIntegers: Bool
     /// The members of each named enumeration.
     let enumerations: [String: Set<CompiledValue>]
-    /// The TLA+ text of a member of an enumeration, or nil when it cannot be written.
-    let literal: (CompiledValue) -> String?
+    /// The formal value of a member of an enumeration, or nil when it cannot be written.
+    let literal: (CompiledValue) -> TLAValue?
     /// The enums whose cases carry payloads. Each has a `RECURSIVE` predicate, `<prefix>Is<name>(_)`, because the set
     /// of its values may be infinite (every tree), so membership cannot be written as a set.
     var variants: [String: CompiledVariantType] = [:]
@@ -37,48 +39,57 @@ struct TypeOKPredicate {
     /// The predicate that `value`, a TLA+ expression, has type `type`, or nil when the type gives none.
     /// Conjuncts that check shape come first, so TLC's left-to-right `/\` reads no field that is not there.
     func predicate(_ value: String, _ type: CompiledValueType, depth: Int = 0, needs: inout Needs) -> String? {
+        predicate(.reference(value), type, depth: depth, needs: &needs)
+    }
+
+    private func predicate(_ value: Operand, _ type: CompiledValueType, depth: Int, needs: inout Needs) -> String? {
         let bound = "\(prefix)\(depth)"
         switch type {
         case .int:
             guard !configuredIntegers else { return nil }
             needs.insert(.integers)
-            return "\(value) \\in Int"
+            return value.membership(in: .reference("Int"))
         case .bool:
-            return "\(value) \\in BOOLEAN"
+            return value.membership(in: .syntax(BuiltinSetExprSyntax(.boolean).expression))
         case .string, .controlLocation:
-            return "\(value) \\in STRING"
+            return value.membership(in: .syntax(BuiltinSetExprSyntax(.string).expression))
         case .parameter(let name):
             // The key type's configured set.
-            return "\(value) \\in \(name)"
+            return value.membership(in: .reference(name))
         case .finite(let members):
             return membership(value, members)
         case .named(let name) where variants[name] != nil:
-            return "\(variantPredicateName(name))(\(value))"
+            return Operand.reference(variantPredicateName(name)).applied(to: value).description
         case .named(let name):
             return enumerations[name].flatMap { membership(value, $0.sorted()) }
         case .set(let element):
-            return predicate(bound, element, depth: depth + 1, needs: &needs).map { "\\A \(bound) \\in \(value) : \($0)" }
+            return predicate(.reference(bound), element, depth: depth + 1, needs: &needs)
+                .map { universally(bound, in: value, body: $0) }
         case .array(let element):
             needs.formUnion([.integers, .sequences])
-            let shape = "DOMAIN \(value) = 1..Len(\(value))"
-            guard let item = predicate("\(value)[\(bound)]", element, depth: depth + 1, needs: &needs) else { return shape }
-            return "\(shape) /\\ \\A \(bound) \\in DOMAIN \(value) : (\(item))"
+            let domain = value.domain
+            let length = Operand.reference("Len").applied(to: value)
+            let shape = domain.equal(to: length.rangeFromOne)
+            guard let item = predicate(value[.reference(bound)], element, depth: depth + 1, needs: &needs) else { return shape }
+            return "\(shape) /\\ \(universally(bound, in: domain, body: "(\(item))"))"
         case .dictionary(let key, let element):
-            let parts = [predicate(bound, key, depth: depth + 1, needs: &needs),
-                         predicate("\(value)[\(bound)]", element, depth: depth + 1, needs: &needs)].compactMap { $0 }
+            let index = Operand.reference(bound)
+            let parts = [predicate(index, key, depth: depth + 1, needs: &needs),
+                         predicate(value[index], element, depth: depth + 1, needs: &needs)].compactMap { $0 }
             guard !parts.isEmpty else { return nil }
-            return "\\A \(bound) \\in DOMAIN \(value) : " + parts.map { "(\($0))" }.joined(separator: " /\\ ")
+            return universally(bound, in: value.domain, body: parts.map { "(\($0))" }.joined(separator: " /\\ "))
         case .record(let fields), .nominalRecord(_, let fields):
-            let names = fields.map { TLAValue.string($0.name).description }
-            let shape = "DOMAIN \(value) = {\(names.sorted().joined(separator: ", "))}"
+            let names = fields.map { Operand.literal(.string($0.name)) }
+            let shape = value.domain.equal(to: .orderedSet(names))
             let parts = zip(names, fields).compactMap { name, field in
-                predicate("\(value)[\(name)]", field.type, depth: depth, needs: &needs)
+                predicate(value[name], field.type, depth: depth, needs: &needs)
             }
             return ([shape] + parts.map { "(\($0))" }).joined(separator: " /\\ ")
         case .tuple(let elements):
-            let shape = "DOMAIN \(value) = {\(elements.indices.map { "\($0 + 1)" }.joined(separator: ", "))}"
-            let parts = elements.enumerated().compactMap { index, element in
-                predicate("\(value)[\(index + 1)]", element, depth: depth, needs: &needs)
+            let indices = elements.indices.map { Operand.syntax(.integer(UInt($0 + 1))) }
+            let shape = value.domain.equal(to: .set(indices))
+            let parts = zip(indices, elements).compactMap { index, element in
+                predicate(value[index], element, depth: depth, needs: &needs)
             }
             return ([shape] + parts.map { "(\($0))" }).joined(separator: " /\\ ")
         case .unknown, .modelValue, .union, .oneOf:
@@ -87,15 +98,27 @@ struct TypeOKPredicate {
         }
     }
 
-    private func membership(_ value: String, _ members: [CompiledValue]) -> String? {
+    private func membership(_ value: Operand, _ members: [CompiledValue]) -> String? {
         guard !members.isEmpty else { return nil }
         if configuredIntegers, members.contains(where: { if case .integer = $0 { true } else { false } }) { return nil }
-        var written: [String] = []
+        var written: [Operand] = []
         for member in members {
-            guard let text = literal(member) else { return nil }
-            written.append(text)
+            guard let formalValue = literal(member) else { return nil }
+            written.append(.literal(formalValue))
         }
-        return "\(value) \\in {\(written.sorted().joined(separator: ", "))}"
+        return value.membership(in: .orderedSet(written))
+    }
+
+    private func universally(_ bound: String, in domain: Operand, body: String) -> String {
+        let binding: String
+        if let domain = domain.expression, let name = try? IdentifierSyntax(validating: bound),
+           let syntax = try? QuantifierBindingSyntax(names: [name], domain: domain) {
+            binding = syntax.description
+        } else {
+            binding = "\(bound) \\in \(domain)"
+        }
+        // The quantifier constructor prints no space before the colon.
+        return "\\A \(binding) : \(body)"
     }
 
     /// The `TypeOK` definition over `variables` (formal name and type), preceded by the `RECURSIVE` predicates of
@@ -108,8 +131,7 @@ struct TypeOKPredicate {
         guard !conjuncts.isEmpty else { return nil }
         let names = variantNames(in: variables.map(\.type))
         // A payload predicate may be used before its body appears.
-        let signatures = names.map { "\(variantPredicateName($0))(_)" }
-        let declarations = signatures.isEmpty ? [] : ["RECURSIVE \(signatures.joined(separator: ", "))"]
+        let declarations = names.isEmpty ? [] : [recursiveDeclaration(names.map(variantPredicateName))]
         let variantDefinitions = names.compactMap { variantDefinition($0, needs: &needs) }
         let typeOK = "\(name) ==\n" + conjuncts.map { "    /\\ \($0)" }.joined(separator: "\n")
         return ((declarations + variantDefinitions + [typeOK]).joined(separator: "\n"), needs.modules)
@@ -117,6 +139,15 @@ struct TypeOKPredicate {
 
     func variantPredicateName(_ name: String) -> String {
         prefix + "Is" + name.split(separator: ".").joined(separator: "_")
+    }
+
+    private func recursiveDeclaration(_ names: [String]) -> String {
+        let identifiers = names.compactMap { try? IdentifierSyntax(validating: $0) }
+        if identifiers.count == names.count,
+           let declaration = try? RecursiveDeclSyntax(identifiers.map { .init(name: $0, arity: 1) }) {
+            return DeclListSyntax([.recursive(declaration)]).description
+        }
+        return "RECURSIVE " + names.map { "\($0)(_)" }.joined(separator: ", ")
     }
 
     /// The variants `types` hold, directly or through a payload, in the order they are first met.
@@ -140,27 +171,34 @@ struct TypeOKPredicate {
         guard let variant = variants[name] else { return nil }
         let predicateName = variantPredicateName(name)
         let value = prefix + "Value"
-        let tag = TLAValue.string(CompiledVariantCase.tagField).description
+        let argument = Operand.reference(value)
+        let tag = Operand.literal(.string(CompiledVariantCase.tagField))
         let disjuncts = variant.cases.map { item -> String in
-            let caseName = TLAValue.string(item.name).description
-            guard !item.payload.isEmpty else { return "\(value) = [\(CompiledVariantCase.tagField) |-> \(caseName)]" }
-            let fields = item.recordFieldNames.map { TLAValue.string($0).description }
-            var conjuncts = ["DOMAIN \(value) = {\(fields.joined(separator: ", "))}", "\(value)[\(tag)] = \(caseName)"]
-            let reads: [String]
+            let caseName = TLAValue.string(item.name)
+            guard !item.payload.isEmpty else {
+                let record = TLAValue.record(.init([.init(CompiledVariantCase.tagField, caseName)]))
+                return argument.equal(to: .literal(record))
+            }
+            let fields = item.recordFieldNames.map { Operand.literal(.string($0)) }
+            var conjuncts = [argument.domain.equal(to: .set(fields)), argument[tag].equal(to: .literal(caseName))]
+            let reads: [Operand]
             if let labels = item.labels {
-                reads = labels.map { "\(value)[\(TLAValue.string($0).description)]" }
+                reads = labels.map { argument[.literal(.string($0))] }
             } else {
-                let values = "\(value)[\(TLAValue.string(CompiledVariantCase.valuesField).description)]"
-                conjuncts.append("DOMAIN \(values) = {\(item.payload.indices.map { "\($0 + 1)" }.joined(separator: ", "))}")
-                reads = item.payload.indices.map { "\(values)[\($0 + 1)]" }
+                let values = argument[.literal(.string(CompiledVariantCase.valuesField))]
+                let indices = item.payload.indices.map { Operand.syntax(.integer(UInt($0 + 1))) }
+                conjuncts.append(values.domain.equal(to: .set(indices)))
+                reads = indices.map { values[$0] }
             }
             conjuncts += zip(reads, item.payload).compactMap { read, type in
-                predicate(read, type, needs: &needs).map { "(\($0))" }
+                predicate(read, type, depth: 0, needs: &needs).map { "(\($0))" }
             }
             return "/\\ " + conjuncts.joined(separator: "\n       /\\ ")
         }
         return "\(predicateName)(\(value)) ==\n" + disjuncts.map { "    \\/ \($0)" }.joined(separator: "\n")
     }
+
+    private typealias Operand = TLAExpressionSource
 }
 
 extension CompiledProgram {
@@ -177,7 +215,7 @@ extension CompiledProgram {
         let symbols = moduleMetadata.modelValueSymbols
         var predicate = TypeOKPredicate(prefix: prefix, configuredIntegers: configuredIntegers,
             enumerations: enums.domains) { [layout] member in
-            (try? member.rendered(using: layout)).map { RenderedSpecification.renamingModelValues($0, names: symbols).description }
+            (try? member.rendered(using: layout)).map { RenderedSpecification.renamingModelValues($0, names: symbols) }
         }
         predicate.variants = enums.variants
         let variables = layout.variables.filter { $0.declaration.origin == .source }.compactMap { slot in

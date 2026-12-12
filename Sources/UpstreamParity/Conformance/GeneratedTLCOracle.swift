@@ -1,4 +1,5 @@
 import Foundation
+import PlusCalParser
 import SwiftTLA
 
 package struct GeneratedTLCOracleReport: Codable, Sendable {
@@ -45,16 +46,17 @@ package enum GeneratedTLCOracle {
     package static func translatorBundle(
         _ translated: String, replacingTranslationIn original: TLAModuleBundle
     ) throws -> TLAModuleBundle {
-        func surroundings(_ text: String) throws -> (Substring, Substring) {
-            guard let start = text.range(of: "\n\\* BEGIN TRANSLATION\n"),
-                  let end = text.range(of: "\n\\* END TRANSLATION\n"), start.upperBound <= end.lowerBound else {
+        func surroundings(_ text: String) throws -> (ArraySlice<UInt8>, ArraySlice<UInt8>) {
+            let bytes = Array(text.utf8)
+            let document = PlusCalParser.Parser.parse(source: bytes)
+            guard let region = document.translationRegion, !region.bodyRange.isEmpty else {
                 throw Error.invalidOutcome("Expected a complete PlusCal translation section")
             }
-            return (text[..<start.lowerBound], text[end.upperBound...])
+            return (bytes[..<region.range.lowerBound], bytes[region.range.upperBound...])
         }
         let (before, after) = try surroundings(original.tla)
         let (prefix, suffix) = try surroundings(translated)
-        guard before.utf8.elementsEqual(prefix.utf8), after.utf8.elementsEqual(suffix.utf8) else {
+        guard before.elementsEqual(prefix), after.elementsEqual(suffix) else {
             throw Error.invalidOutcome("The translator changed source outside the translation section")
         }
         let dependencies: [TLAModuleBundle.ModuleDependency]

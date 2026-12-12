@@ -21,6 +21,28 @@ private func path(_ name: String, in report: MachineExecutionReport) -> MachineE
 }
 
 struct SequentialRunToCompletionTests {
+    @Test("send and checking publish only the reached arm's collection write after evaluation succeeds",
+          arguments: [[3], [3, 5], [3, 5, 7]])
+    func publishesCapturedCollectionOnlyOnSuccess(input: [Int]) throws {
+        let start = try ConditionalCapturedCollection.Machine.makeMachine(configuration: .init(input: input))
+        var sent = start
+        if input.count == 1 {
+            let failure = NativeMachineEvaluationError.indexOutOfBounds(index: 0, count: 1)
+            #expect(throws: failure) { try start.successors(for: .advance) }
+            #expect(throws: failure) { try sent.send(.advance) }
+            #expect(sent.snapshot == start.snapshot)
+            return
+        }
+
+        let successors = try start.successors(for: .advance)
+        #expect(successors.count == 1)
+        let checked = try #require(successors.first)
+        try sent.send(.advance)
+        #expect(checked.snapshot == sent.snapshot)
+        #expect(sent.state.items == (input.count == 2 ? [3, 5] : [1, 4]))
+        #expect(sent.state.observed == (input.count == 2 ? 3 : 5))
+    }
+
     @Test("a sum over the configured input run to completion equals stepping with send and equals plain Swift",
           arguments: [[Int](), [2], [3, 1, 2, 3, 0, -1], [-1, -1, 3, 3, 3, 2, 0, 1]])
     func sumsInput(input: [Int]) throws {

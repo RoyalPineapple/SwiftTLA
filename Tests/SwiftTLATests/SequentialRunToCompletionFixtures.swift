@@ -1,6 +1,38 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+/// Independent Do permits a later write to supersede the append. A PlusCal label cannot write items twice.
+@TLAModel
+enum ConditionalCapturedCollection {
+    struct Configuration {
+        @TLADomain(Sequences(of: IntRange(0, through: 9))) package let input: [Int]
+    }
+
+    struct State {
+        var input: [Int]
+        var items: [Int] = [1]
+        var observed: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, configuration: Configuration.self,
+              named: "ConditionalCapturedCollection") { (initialScope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: initialScope, input: .value(config.input))
+            Do(Action.advance) {
+                state.items.append(4)
+                If(state.input.count == 2) {
+                    Assign(state.items, to: state.input)
+                }
+                Assign(state.observed, to: state.input[state.input.count - 1])
+            }
+        }
+    }
+}
+
 /// Sums the configured input one element at a step, then appends the total to a log.
 @TLAModel
 enum SequentialInputSum {

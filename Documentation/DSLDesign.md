@@ -573,6 +573,16 @@ Each rule is enforced on the authored model, before the compiler reschedules a s
 
 ### Getting stuck and finishing
 
+An authored `Action` enum can omit the compiler-owned `Terminating` case.
+When the compiled algorithm has a terminal step, SwiftTLA adds the case if it
+is missing. After control reaches `Done`, that step leaves the entire snapshot
+unchanged. An explicit terminal case still works, and an authored step named
+`Terminating` keeps its own behavior.
+
+The implicit case is part of the Swift enum. A switch that lists every case
+must include it. For a string-backed `CaseIterable` action enum, it appears in
+`allCases` and has the raw value `"Terminating"` just as an explicit case does.
+
 Checking must report a reachable stuck state as a failure by default. A state is
 stuck when the machine has not finished and no executable transition is enabled.
 Authors must not need to add a declaration to enable this check.
@@ -1779,25 +1789,22 @@ Retain a specialized type only where its semantics require one: a total finite
 function, for example, is not the same as a partial dictionary. Such exceptions
 must not become a second general-purpose record or collection API.
 
-### The authored types are the generated machine's storage
+### Authored collection types
 
-A generated machine stores and computes with the author's own types: the
-`State` struct, the record structs, the enums, and the arrays, sets,
-dictionaries and zero-based sequences the author declared. It declares no
-mirror of an authored type and converts nothing between a mirror and the
-author's type.
+The generated machine accepts and returns the authored `State`, including
+collection fields written through type aliases. Computation can use a
+different representation where formal identity requires it.
 
-Two rules make that possible. The compiler reports each as an error at
-compile time, with the rule's name and what to change.
+The compiler diagnoses violations of these two rules at compile time.
 
 **One spelling of each collection type** (`mixedCollectionSpelling`). A model
 writes each collection type the same way everywhere in its `State`,
-`Configuration` and records. A set of `Node` is either `Set<Node>` or
-`FormalSet<Node>` in one model, not both; a dictionary from `Key` to `Int` is
-either `[Key: Int]` or `FormalDictionary<Key, Int>`; a function from offsets
-is either `ZeroBasedSequence<Int>` or `[Int: Int]`. Generated code then
-computes with the type the author wrote. To fix the error, choose one
-spelling and use it for every field of that type:
+`Configuration` and records. Choose either `Set<Node>` or `FormalSet<Node>`
+for a set of nodes, and either `[Key: Int]` or `FormalDictionary<Key, Int>`
+for a dictionary from `Key` to `Int`. Use `ZeroBasedSequence`
+for contiguous offsets starting at zero and `Dictionary` for sparse keys.
+To fix a spelling error, choose one representation and use it for every
+field of that type:
 
 ```swift
 struct State {
@@ -1816,11 +1823,17 @@ distinction the custom equality was hiding as a field. A static
 `equal`/`hash(_:into:)` pair that declares a `FormalCollectionElement`'s
 identity is not custom equality.
 
-A Swift `Set` or `Dictionary` is computed as the Swift collection the author
-wrote when Swift equality of its members is their formal equality: integers,
-booleans, strings, enums whose cases have distinct formal values, and records,
-tuples, arrays and `OneOf`s of those. Otherwise the compiler computes it with
-formal identity, which the author spells `FormalSet` or `FormalDictionary`.
+Swift sets and dictionaries can use types whose Swift equality agrees with
+formal identity, including integers and enums with distinct formal values.
+`FormalSet` and `FormalDictionary` use formal identity for their members and
+keys.
+
+An authored `[String: Int]` field keeps its type. Its Swift keys enter the model
+in Unicode NFC. A transition that tries to store a decomposed formal string as
+a Swift key fails even when the dictionary has no equivalent key. The generated
+machine also rejects any conversion that would merge keys and preserves its
+snapshot when a send fails. Use `FormalString` keys when different Unicode
+spellings must remain distinct.
 
 **Refinement mappings between two models' types.** A refinement maps the
 concrete model's state into the abstract model's. When the two models declare
@@ -2004,10 +2017,6 @@ enum Warehouse {
   declared on the module's `RECURSIVE` line, as in `RECURSIVE total(_)`, so it
   may call itself. In an authored PlusCal file the definition belongs in the
   `define` block.
-- **`reduce`** is Swift's fold: it combines the first element first. The
-  language's fold combines the last element first (`FoldRight`), so the export
-  folds the reversed sequence, `[i \in 1..Len(s) |-> s[Len(s) + 1 - i]]`, and
-  the order is the same.
 - **Type checking in Swift.** A call in `#spec` type-checks against an overload
   that the macro adds beside each called helper. The overload takes and returns
   typed model expressions. The model is compiled from the call's syntax, not by
@@ -2017,6 +2026,35 @@ enum Warehouse {
 - **Named cases.** kvsnap's `Util` module, whose `ReduceSet` is a definition
   with an operator parameter called with a `LAMBDA`, and the folds over arrays
   that the SwiftTLA engine models and libraries write out at each use.
+
+### Folding sequences
+
+Use `reduce` to combine elements from first to last. The closure takes the
+accumulator first, as Swift's `Sequence.reduce` does. Use `foldRight` to
+combine from last to first. Its closure takes the element first. For a
+sequence field `state.values` containing `[1, 2, 3]`, these expressions in
+`#spec` produce different results:
+
+```swift
+state.values.reduce(10) { result, item in result - item }    // 4
+state.values.foldRight(10) { item, result in item - result } // -8
+```
+
+The left reduction computes `((10 - 1) - 2) - 3`. The right fold computes
+`1 - (2 - (3 - 10))`. Either returns the starting value on empty input.
+Plain Swift arrays in helpers use Swift's own left-to-right `reduce`.
+
+The existing sequence call `Fold(values, startingWith: seed) { item, result in … }`
+still folds from last to first. Use `values.foldRight(seed) { item, result in … }`
+to keep its direction and closure argument order during migration. These
+operations take sequences. Supply an explicit sequence when a calculation
+depends on the order of values drawn from a set or dictionary.
+
+For checked operations, the traversal order determines the first reached failure.
+Checked addition from zero over `[Int.max, 1, -1]` fails at the second element
+with operands `Int.max` and `1` under `reduce`. The same input under `foldRight`
+first combines `-1` with zero, then `1` with that result, and returns `Int.max`.
+A failing action leaves its pre-action snapshot intact.
 
 ### A library in its own module
 

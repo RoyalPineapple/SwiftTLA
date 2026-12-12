@@ -293,6 +293,13 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     package let orderedActionFailureHistory: [ValidationActionFailureOccurrence]?
     /// A run that retains a graph returns the first failure of a fairness query here instead of throwing it.
     package let fairnessFailure: (any Error)?
+    let traversal: NativeTraversalCoverage?
+}
+
+/// Carries the observed prefix when a report requested traversal scope and reached its state budget.
+struct ObservedNativeStateLimit: Error {
+    let maximumStates: Int
+    let traversal: NativeTraversalCoverage
 }
 
 public struct MachineValidationTiming: Sendable {
@@ -473,6 +480,7 @@ public enum MachineValidator {
         var violated: Set<Machine.Property> = []
         var reached: Set<Machine.Property> = []
         var deadlockFound = false
+        var exclusions: NativeConstraintExclusions? = checking.capturesInvocationScope ? .init() : nil
         var firstEvaluationFailure = initialFailure
         var orderedActionFailureHistory: [ValidationActionFailureOccurrence]? =
             !stopOnViolation && !stopOnReachability && !retainsGraph && initialFailure == nil ? [] : nil
@@ -490,6 +498,28 @@ public enum MachineValidator {
         // Completed fairness queries must not preempt a decisive safety result.
         var fairnessFailure: (any Error)?
         let reachability = Set(Machine.reachabilityProperties).intersection(checking.properties)
+
+        func traversalCoverage() -> NativeTraversalCoverage? {
+            exclusions.map { exclusions in
+                .init(identity: usesView ? .view : .fullSnapshot, initialIdentities: initialCount, distinctStates: frontier.state.discovered,
+                      retainedTransitions: edgeCount, exclusions: exclusions)
+            }
+        }
+
+        func errorWithScope(_ error: ExplorationError) -> any Error {
+            if case .stateLimitExceeded(let limit) = error, let traversal = traversalCoverage() {
+                return ObservedNativeStateLimit(maximumStates: limit, traversal: traversal)
+            }
+            return error
+        }
+
+        func stopAtSuccessorBudget() throws -> Never {
+            do {
+                try frontier.stopAtSuccessorBudget()
+            } catch let error as ExplorationError {
+                throw errorWithScope(error)
+            }
+        }
 
         func summary(_ completion: MachineValidationSummary<Machine.Property>.Completion)
             -> MachineValidationSummary<Machine.Property> {
@@ -512,7 +542,7 @@ public enum MachineValidator {
                     eventNanoseconds: eventNanoseconds,
                     successorCalls: successorCalls),
                   orderedActionFailureHistory: orderedActionFailureHistory,
-                  fairnessFailure: retainsGraph ? fairnessFailure : nil)
+                  fairnessFailure: retainsGraph ? fairnessFailure : nil, traversal: traversalCoverage())
         }
 
         func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil) throws {
@@ -531,10 +561,13 @@ public enum MachineValidator {
         }
         var context = CheckingContext(registers: try first.initialCheckingRegisters())
 
-        func constraintHolds(_ machine: Machine) throws -> Bool {
+        func constraintHolds(_ machine: Machine, initial: Bool = false) throws -> Bool {
             let started = DispatchTime.now().uptimeNanoseconds
             let result = try machine.satisfiesStateConstraint()
             constraintNanoseconds += DispatchTime.now().uptimeNanoseconds - started
+            if !result {
+                if initial { exclusions?.initialStateCandidates += 1 } else { exclusions?.successorStateCandidates += 1 }
+            }
             return result
         }
 
@@ -591,7 +624,11 @@ public enum MachineValidator {
         func insertDiscovered(_ machine: Machine, snapshot: Machine.Snapshot, identity value: Identity,
                               lookup: SeenIdentities<Identity>.Lookup, level: Int, initial: Bool,
                               predecessor: Int?, action: Machine.Action?) throws -> Int {
-            try frontier.admit(machine, initial: initial)
+            do {
+                try frontier.admit(machine, initial: initial)
+            } catch let error as ExplorationError {
+                throw errorWithScope(error)
+            }
             let insertStarted = DispatchTime.now().uptimeNanoseconds
             let id = frontier.recordIdentity(value, at: lookup)
             seenInsertNanoseconds += DispatchTime.now().uptimeNanoseconds - insertStarted
@@ -607,7 +644,7 @@ public enum MachineValidator {
             guard sameConfiguration(machine) else { throw ExplorationError.configurationMismatch }
             guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
             if usesView {
-                let admitted = try constraintHolds(machine)
+                let admitted = try constraintHolds(machine, initial: true)
                 let snapshot = machine.snapshot
                 let value = admitted ? try identity(machine, 1) : nil
                 let lookup = value.map(stateID)
@@ -639,7 +676,7 @@ public enum MachineValidator {
                 try frontier.send(.initialReachability)
                 return summary(.decisiveReachability)
             }
-            guard try constraintHolds(machine) else { continue }
+            guard try constraintHolds(machine, initial: true) else { continue }
             let snapshot = machine.snapshot
             let value = try identity(machine, 1)
             let lookup = stateID(value)
@@ -684,6 +721,7 @@ public enum MachineValidator {
                         } catch { fairnessFailure = error }
                     }
                     if !permitted {
+                        exclusions?.actionCandidates += 1
                         let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action)
                         let failed = try checkInvariants(successor, atLevel: successorLevel,
                             predecessor: source, action: action)
@@ -794,7 +832,7 @@ public enum MachineValidator {
                                     break outcomeLoop
                                 }
                             } catch is SuccessorBudgetExhausted {
-                                try frontier.stopAtSuccessorBudget()
+                                try stopAtSuccessorBudget()
                             }
                         case .failure(let reason):
                             if try !evaluationFailure(action, reason) { break outcomeLoop }
@@ -814,7 +852,7 @@ public enum MachineValidator {
                         for reason in failure.pendingFailures {
                             if try !evaluationFailure(failure.action, reason) { break }
                         }
-                        if decision == nil { try frontier.stopAtSuccessorBudget() }
+                        if decision == nil { try stopAtSuccessorBudget() }
                         hasSuccessor = true
                     }
                 }

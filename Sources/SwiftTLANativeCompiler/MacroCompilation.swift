@@ -255,6 +255,10 @@ package final class MacroCompilation: Sendable {
         }
     }
 
+    package var terminalActionName: String? {
+        api.actions.first { program.layout.actions[$0.compiledAction.ordinal].isTermination }?.swiftIdentifier
+    }
+
     package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] {
         api.actions.compactMap { action in
             let bindings = zip(program[action.compiledAction].bindings, action.bindings).filter { $0.1.isPublic }

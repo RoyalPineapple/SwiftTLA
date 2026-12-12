@@ -39,6 +39,8 @@ enum SearchAgreementLimitBeforeViolation {
             Do(Action.stepToOne, when: state.value == 0) { Assign(state.value, to: 1) }
             Do(Action.stepToTwo, when: state.value == 0) { Assign(state.value, to: 2) }
             Invariant("BelowTwo") { state.value < 2 }
+            Reachable("FirstSuccessor") { state.value == 1 }
+            Reachable("Never") { state.value == 3 }
         }
     }
 }

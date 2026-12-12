@@ -75,12 +75,14 @@ extension NativeSwiftEmitter {
         // A variable written once outside any arm is staged in a constant; otherwise in an optional.
         var plainWrites: [VariableID: Int] = [:]
         var armWrites: Set<VariableID> = []
+        var armSteps: Set<Int> = []
         do {
             var depth = 0
             for (index, step) in steps.enumerated() {
+                if depth > 0 { armSteps.insert(index) }
                 switch step {
                 case .write(let id, _, _) where assignments[index] == nil && publications[index] == nil:
-                    if depth == 0, plainWrites[id] == nil, !armWrites.contains(id) {
+                    if !armSteps.contains(index), plainWrites[id] == nil, !armWrites.contains(id) {
                         plainWrites[id] = index
                     } else {
                         armWrites.insert(id)
@@ -102,7 +104,6 @@ extension NativeSwiftEmitter {
         var staging: [String] = []
         var staged: [(name: String, type: String)] = []
         var applies: [String] = []
-        var depth = 0
         var bindings: [(name: String, line: Int)] = []
         var read: Set<String> = []
         // The variables `evaluate` writes early, in their own buffers.
@@ -165,7 +166,8 @@ extension NativeSwiftEmitter {
                 for operand in site.operands {
                     let name = "_\(operand.role)\(ordinal)", type = try swiftType(operand.value.resultType)
                     lines.append("let \(name): \(type) = \(try source(of: operand.value))")
-                    if depth == 0 { staged.append((name, type)) }
+                    // A conditional write returns a pending value even if its operand was evaluated outside the arm.
+                    if !armSteps.contains(site.assignment) { staged.append((name, type)) }
                 }
                 if !site.checkedIndices.isEmpty { read.insert(variable(site.target)) }
                 lines += site.checkedIndices.map {
@@ -177,10 +179,10 @@ extension NativeSwiftEmitter {
                 written.insert(site.target)
                 empties[site.target] = site.empty
                 let mutation = site.mutation(of: variable(site.target), key: "_key\(ordinal)", element: "_element\(ordinal)")
-                if depth == 0 {
+                if !armSteps.contains(site.assignment) {
                     applies.append(mutation)
                 } else {
-                    // The arm's operands go out of scope at its end. A pending tuple carries them to the writes.
+                    // A pending value records both which write was reached and its evaluated operands.
                     let names = site.operands.map { "_\($0.role)\(ordinal)" }
                     let types = try site.operands.map { try swiftType($0.value.resultType) }
                     let tuple = names.count == 1 ? names[0] : "(" + names.joined(separator: ", ") + ")"
@@ -217,12 +219,10 @@ extension NativeSwiftEmitter {
                 }
             case .condition(let predicate, _):
                 lines.append("if \(try source(of: predicate)) {")
-                depth += 1
             case .otherwise:
                 lines.append("} else {")
             case .end:
                 lines.append("}")
-                depth -= 1
             case .choice:
                 throw unsupported("choice in a one-outcome step")
             }

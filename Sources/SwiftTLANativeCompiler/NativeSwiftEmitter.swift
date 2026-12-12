@@ -312,12 +312,31 @@ struct NativeSwiftEmitter {
     }
 
     func variable(_ id: VariableID) -> String { variableNames[id]! }
+
+    private enum AuthoredStateProjection {
+        case string
+        case stringKeyedDictionary
+        case checked
+    }
+
     /// The authored state variable `id` is stored as a Swift type other than the one generated code computes with.
     func needsStateProjection(_ id: VariableID) -> Bool {
+        stateProjection(id) != nil
+    }
+
+    private func stateProjection(_ id: VariableID) -> AuthoredStateProjection? {
         guard model.authoredHeader?.state != nil, let type = program.variableTypes[id],
-              let authored = program.layout.variables[id.ordinal].authoredSwiftType else { return false }
-        if case .builder = authored { return false }
-        return authored != computedSwiftType(type)
+              let authored = program.layout.variables[id.ordinal].authoredSwiftType else { return nil }
+        if case .builder = authored { return nil }
+        let computed = computedSwiftType(type)
+        if authored == computed { return nil }
+        switch (authored, computed) {
+        case (.swiftString, .formalString?): return .string
+        case (.swiftDictionary(.swiftString, let value), .swiftDictionary(.formalString, let computedValue)?)
+            where value == computedValue && value.usesNativeScalarStorage:
+            return .stringKeyedDictionary
+        default: return .checked
+        }
     }
 
     /// The Swift type `swiftType(type)` names, in the terms of an authored spelling. A type the
@@ -352,20 +371,44 @@ struct NativeSwiftEmitter {
         }
     }
 
+    func storesAuthoredString(_ id: VariableID) -> Bool {
+        needsStateProjection(id) && program.variableTypes[id] == .string
+            && program.layout.variables[id.ordinal].authoredSwiftType == .swiftString
+    }
+
     func authoredStateValue(_ id: VariableID, from value: String) -> String {
-        if needsStateProjection(id) {
-            return "try SwiftTLA._NativeMachineOperations.checkedProjection(\(value))"
+        switch stateProjection(id) {
+        case .string: return "try SwiftTLA._NativeMachineOperations.authoredString(\(value))"
+        case .stringKeyedDictionary: return "try SwiftTLA._NativeMachineOperations.authoredStringKeyedDictionary(\(value))"
+        case .checked: return "try SwiftTLA._NativeMachineOperations.checkedProjection(\(value))"
+        case nil: return zeroBasedStateFields.contains(id) ? "try (\(value))._checkingOffsets()" : value
         }
-        if zeroBasedStateFields.contains(id) {
-            return "try (\(value))._checkingOffsets()"
-        }
-        return value
     }
 
     func nativeStateValue(_ id: VariableID, from value: String) throws -> String {
-        guard needsStateProjection(id) else { return value }
-        let type = try swiftType(program.variableTypes[id]!)
-        return "(try SwiftTLA._NativeMachineOperations.checkedProjection(\(value)) as \(type))"
+        switch stateProjection(id) {
+        case .string: return "SwiftTLA._NativeString(sourceString: \(value))"
+        case .stringKeyedDictionary: return "(try SwiftTLA._NativeMachineOperations.formalStringKeyedDictionary(\(value)))"
+        case .checked:
+            let type = try swiftType(program.variableTypes[id]!)
+            return "(try SwiftTLA._NativeMachineOperations.checkedProjection(\(value)) as \(type))"
+        case nil: return value
+        }
+    }
+
+    func materializedSnapshotValue(_ id: VariableID, type: CompiledValueType) throws -> String {
+        guard case .stringKeyedDictionary = stateProjection(id), let field = stateMemberNames[id],
+              case .dictionary(_, let element) = type else {
+            return try formalValue(stateValue(id, prefix: "snapshot."), type: type, receiver: "Self")
+        }
+        // The typed state read is useful for computation. A materialized projection can apply the
+        // same NFC conversion as it builds the formal function, skipping the intermediate dictionary.
+        let key = "SwiftTLA._nativeFormalString(SwiftTLA._NativeString(sourceString: entry.key).formalString)"
+        let body = try formalDictionaryValueExpression("value", key: key, element: element)
+        let valueType = try swiftType(element)
+        let project = sharedFunctionName("_nativeFormalValue", signature:
+            "(_ value: [\(nativeStringType): \(valueType)]) throws -> SwiftTLA.TLAValue { return \(body) }")
+        return "try Self.\(project)(snapshot.state.\(field))"
     }
 
     func stateValue(_ id: VariableID, prefix: String = "state.") throws -> String {
@@ -854,7 +897,7 @@ struct NativeSwiftEmitter {
                 case .setFilter(let binding), .setMap(let binding), .forAll(let binding),
                      .exists(let binding), .choose(let binding), .sequenceSelect(let binding),
                      .functionLiteral(let binding), .letValue(let binding): bound.insert(binding)
-                case .foldFunction(let bindings): bound.formUnion(bindings)
+                case .foldFunction(let bindings, _): bound.formUnion(bindings)
                 case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
                 case .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                      .enabledAction, .nextState, .stutteringStep, .printT, .printReturning:
@@ -1188,7 +1231,7 @@ struct NativeSwiftEmitter {
                  .exists(let binder), .choose(let binder), .sequenceSelect(let binder),
                  .functionLiteral(let binder), .letValue(let binder):
                 bound.insert(binder)
-            case .foldFunction(let binders): bound.formUnion(binders)
+            case .foldFunction(let binders, _): bound.formUnion(binders)
             case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
             case .stateVariable, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                  .enabledAction, .nextState, .stutteringStep, .printT, .printReturning, .call,
@@ -1450,6 +1493,31 @@ struct NativeSwiftEmitter {
         }
     }
 
+    /// An operand whose formal string is the NFC of this Swift expression. An exact
+    /// formal string can use Swift equality here only if its spelling is already NFC.
+    private func canonicalSwiftStringOperand(
+        _ operand: CompiledExpression, state: String, substitutions: [BinderID: String]
+    ) -> String? {
+        guard operand.resultType == .string, expressionValues[operand] == nil,
+              outlineParameters == nil, program.expressionOutlining.uses[operand] == nil else { return nil }
+        switch operand.operation {
+        case .stateVariable(let id):
+            guard !state.isEmpty, storesAuthoredString(id), let member = stateMemberNames[id] else { return nil }
+            // The snapshot is immutable. A String read has no failing projection to defer.
+            return state + "state." + member
+        case .boundValue(let id):
+            guard substitutions[id] == nil, state != "nextState." || successorBindings[id] == nil,
+                  (nativeBinderTypes[id] ?? program.bindingTypes[id]) == .string,
+                  let parameter = program.layout.parameters.first(where: { $0.binder == id }),
+                  model.authoredConfigurationTypes[parameter.reference.name] == .swiftString else { return nil }
+            return "configuration.`\(parameter.reference.name)`"
+        case .value(.string(let text)) where text.precomposedStringWithCanonicalMapping.utf8.elementsEqual(text.utf8):
+            return String(reflecting: text)
+        default:
+            return nil
+        }
+    }
+
     private mutating func scalarExpression(
         _ id: CompiledExpression, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
@@ -1557,6 +1625,12 @@ struct NativeSwiftEmitter {
                     && _domainFunction.keys.allSatisfy { _domainBounds.0 <= $0 && $0 <= _domainBounds.1 }
             }())
             """
+        }
+        if expression == .equal || expression == .notEqual,
+           let lhs = canonicalSwiftStringOperand(node.children[0], state: state, substitutions: substitutions),
+           let rhs = canonicalSwiftStringOperand(node.children[1], state: state, substitutions: substitutions) {
+            let comparison = "SwiftTLA._nativeAuthoredStringsEqual(\(lhs), \(rhs))"
+            return expression == .equal ? comparison : "(!\(comparison))"
         }
         switch expression {
         case .enabledAction(let id):
@@ -2137,7 +2211,7 @@ struct NativeSwiftEmitter {
             try self.expression(node.children[index], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         }
         switch expression {
-        case .foldFunction(let parameters):
+        case .foldFunction(let parameters, let direction):
             guard parameters.count == 2 else { throw unsupported("fold arity") }
             var nested = substitutions
             nested[parameters[0]] = binder(parameters[0])
@@ -2145,7 +2219,8 @@ struct NativeSwiftEmitter {
             let body = try self.expression(node.children[0], state: state, substitutions: nested, activeFunctions: activeFunctions)
             let source = childType(2)
             let elements = try nativeSequenceElements(emit(2), source: source)
-            return "(try \(elements).reversed().reduce(\(try emit(1))) { \(binder(parameters[1])), \(binder(parameters[0])) in \(body) })"
+            let ordered = direction == .left ? elements : "\(elements).reversed()"
+            return "(try \(ordered).reduce(\(try emit(1))) { \(binder(parameters[1])), \(binder(parameters[0])) in \(body) })"
         case .sequenceSelect(let binding):
             let source = childType(0)
             let elements = try nativeSequenceElements(emit(0), source: source)

@@ -28,6 +28,30 @@ private func rejection(_ source: String) throws -> String? {
     }
 }
 
+private func chainConfiguration<Key: TLAKey>(_ a: Key, _ b: Key, _ c: Key, emptyNamespace: Bool)
+    -> KeyedChains<Key>.Configuration {
+    let chains = [[c, a], [], [a, c], [a], [c, a]]
+    let expected = emptyNamespace ? chains : [[a, b, c, a], [a, b], [a, b, a, c], [a, b, a], [a, b, c, a]]
+    return .init(namespace: emptyNamespace ? [] : [a, b], chains: chains, expected: expected,
+        expectedDistinct: Set(expected))
+}
+
+private func checkChainExecution<Key: TLAKey>(_ configuration: KeyedChains<Key>.Configuration) throws {
+    var machine = try KeyedChains<Key>.Machine.makeMachine(configuration: configuration)
+    #expect(machine.state.chains == configuration.chains)
+    #expect(machine.state.last.isEmpty && machine.state.seen.isEmpty && machine.state.visited == 0)
+    for (index, expected) in configuration.expected.enumerated() {
+        try machine.send(.qualify)
+        #expect(machine.state.visited == index + 1)
+        #expect(machine.state.last == expected)
+        #expect(machine.state.seen == Set(configuration.expected.prefix(index + 1)))
+        #expect(machine.state.chains == configuration.chains)
+    }
+    #expect(machine.state.seen == configuration.expectedDistinct)
+    #expect(machine.state.seen.count == 4)
+    #expect(try machine.successors(for: .qualify).isEmpty)
+}
+
 /// A model may take a key type parameter. Inside the model a key supports equality, set membership, use
 /// as a dictionary key and use as a sequence element, and nothing that depends on what the keys are or
 /// on the order of a set or dictionary of keys.
@@ -103,12 +127,103 @@ struct KeyTypeParameterTests {
         #expect(module.cfg.contains("CONSTANT keys = {k1, k2, k3}"), "\(module.cfg)")
     }
 
-    @Test("TLC finds the states counted by hand", .enabled(if: pinnedTLCIsInstalled))
-    func tlcCountsTheStates() throws {
+    @Test("a directive spelling keeps its identity as an authored model key")
+    func exportsDirectiveNamedKey() throws {
+        let key = SwiftTLA.ModelValue("NEXT")
+        let configuration = KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: [key])
+        var machine = try KeyedVisit<SwiftTLA.ModelValue>.Machine.makeMachine(configuration: configuration)
+        try machine.send(.insert(key: key))
+        #expect(machine.state.last == [key] && machine.state.seen == [key])
+
         let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
-        let rendered = try model.render(configuration: KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: Set(SwiftTLA.ModelValue.first(3))))
-        let (distinct, output) = try pinnedTLCDistinctStates(rendered, id: "keyed-visit")
-        #expect(distinct == keyedVisitStateCount(keys: 3), "\(output)")
+        let bundle = try model.render(configuration: configuration).tlaBundle
+        #expect(bundle.cfg.contains("CONSTANT Key = {NEXT}\n"))
+        #expect(bundle.cfg.contains("CONSTANT keys = {NEXT}\n"))
+    }
+
+    @Test("TLC finds the states counted by hand, including keys with directive spellings",
+          .enabled(if: pinnedTLCIsInstalled), arguments: [["k1", "k2", "k3"], ["NEXT"]])
+    func tlcCountsTheStates(names: [String]) throws {
+        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
+        let configuration = KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: Set(names.map(SwiftTLA.ModelValue.init)))
+        let rendered = try model.render(configuration: configuration)
+        let id = names == ["NEXT"] ? "keyed-visit-directive-key" : "keyed-visit"
+        let (distinct, output) = try pinnedTLCDistinctStates(rendered, id: id)
+        #expect(distinct == keyedVisitStateCount(keys: names.count), "\(output)")
+    }
+
+    @Test("generated key chains preserve concatenation order, empty chains, and set equality",
+          arguments: [false, true])
+    func runsNestedKeyChains(emptyNamespace: Bool) throws {
+        // An empty string is one atom, distinct from an empty chain.
+        try checkChainExecution(chainConfiguration("", "middle", "leaf", emptyNamespace: emptyNamespace))
+        try checkChainExecution(chainConfiguration(SwiftTLA.ModelValue("k1"), SwiftTLA.ModelValue("k2"),
+            SwiftTLA.ModelValue("k3"), emptyNamespace: emptyNamespace))
+    }
+
+    @Test("both configuration routes retain symbolic domains for key sequences and their subsets")
+    func nestedKeyConfigurationDomains() throws {
+        let scope = SpecificationScope()
+        _ = KeyedChains<SwiftTLA.ModelValue>.Configuration._parameters.register(in: scope)
+        let chains = try #require(scope.parameters.first { $0.reference.name == "chains" })
+        let distinct = try #require(scope.parameters.first { $0.reference.name == "expectedDistinct" })
+        let sequences = StateExpr.sequenceSet(.typeParameterValues("Key"))
+        #expect(chains.domain == .sequenceSet(sequences))
+        #expect(distinct.domain == .powerSet(sequences))
+
+        let program = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains").program
+        let parameter = try #require(program.layout.parameters.first { $0.reference.name == "expectedDistinct" })
+        let domain = try #require(program.behavior.parameterDomains[parameter.binder])
+        #expect(program.bindingTypes[parameter.binder] == .set(.array(.parameter("Key"))))
+        #expect(domain.operation == .powerSet)
+        #expect(domain.children.map(\.operation) == [.sequenceSet])
+        #expect(domain.children.first?.children.map(\.operation) == [.typeParameterValues("Key")])
+    }
+
+    @Test("composite key inputs reference declared model-value aliases in the configured module",
+          arguments: ["k3", "NEXT"])
+    func exportsModelValuesInCompositeKeys(last: String) throws {
+        let keys = [SwiftTLA.ModelValue("qualify"), SwiftTLA.ModelValue("k2"), SwiftTLA.ModelValue(last)]
+        let configuration = chainConfiguration(keys[0], keys[1], keys[2], emptyNamespace: false)
+        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains")
+        let rendered = try model.render(configuration: configuration)
+        let bundle = rendered.tlaBundle
+        let cfg = bundle.cfg.split(separator: "\n")
+        let declarations = Set(bundle.tla.split(separator: "\n").filter { $0.hasPrefix("CONSTANTS ") }
+            .flatMap { $0.dropFirst("CONSTANTS ".count).split(whereSeparator: { $0 == "," || $0.isWhitespace }) })
+        let aliases = try keys.map { key in
+            let suffix = " = \(key.name)"
+            let binding = try #require(cfg.first { $0.hasPrefix("CONSTANT ") && $0.hasSuffix(suffix) })
+            let alias = binding.dropFirst("CONSTANT ".count).dropLast(suffix.count)
+            #expect(declarations.contains(alias))
+            return alias
+        }
+        #expect(Set(aliases).count == 3)
+        #expect(aliases[0] != "qualify")
+        let assignment = "CONSTANT namespace <- "
+        let namespace = try #require(cfg.first { $0.hasPrefix(assignment) }).dropFirst(assignment.count)
+        #expect(bundle.tla.split(separator: "\n").contains(Substring("\(namespace) == <<\(aliases[0]), \(aliases[1])>>")))
+
+        let selected = try rendered.selectingChecks(ModelChecks<String>(properties: ["QualificationOrder"]),
+            formalPropertyNames: ["QualificationOrder": "QualificationOrder"]).tlaBundle
+        #expect(selected.tla == bundle.tla)
+        for (alias, key) in zip(aliases, keys) {
+            #expect(selected.cfg.split(separator: "\n").filter { $0 == "CONSTANT \(alias) = \(key.name)" }.count == 1)
+        }
+    }
+
+    @Test("TLC checks each ordered key chain and the final distinct set over model values",
+          .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
+    func tlcChecksNestedKeyChains(emptyNamespace: Bool) throws {
+        let configuration = chainConfiguration(SwiftTLA.ModelValue("k1"), SwiftTLA.ModelValue("k2"),
+            SwiftTLA.ModelValue("k3"), emptyNamespace: emptyNamespace)
+        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains")
+        let rendered = try model.render(configuration: configuration)
+        let checks: Set<String> = ["InputChains", "QualificationOrder", "DistinctQualifications"]
+        try #require(checks.isSubset(of: rendered.checkNames), "\(rendered.checkNames)")
+        let (distinct, output) = try pinnedTLCDistinctStates(rendered,
+            id: emptyNamespace ? "keyed-chains-empty-namespace" : "keyed-chains")
+        #expect(distinct == 6, "\(output)")
     }
 
     @Test("a key used as a dictionary key and compared for equality type-checks")

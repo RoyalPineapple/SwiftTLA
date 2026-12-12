@@ -37,6 +37,13 @@ struct GeneratedFormalIdentitySourceTests {
         #expect(!identity.contains("tlaValue"))
     }
 
+    @Test("a record initializer matches exact field spellings in formal order")
+    func recordInitializerNames() {
+        let members = nativeRecordValueMembers(fields: ["é", "zeta"], access: "")
+        #expect(members.contains(#"record.fields[0].name.utf8.elementsEqual("zeta".utf8)"#))
+        #expect(members.contains(#"record.fields[1].name.utf8.elementsEqual("é".utf8)"#))
+    }
+
     @Test("a record without fields is one formal value")
     func emptyRecordIdentity() throws {
         let members = nativeRecordValueMembers(fields: [], access: "")

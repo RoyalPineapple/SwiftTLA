@@ -715,11 +715,15 @@ private enum FoldGeneratedModel {
         #expect(machine.state.total == 2)
 
         let rendered = try compiledFixture(FoldGeneratedModel.self, in: "TypedCollectionOperatorTests.swift").render()
-        // Both modules call the one FoldRight definition that the root module carries.
-        for source in [rendered.tlaBundle.tla, try rendered.plusCalBundle().root.tla] {
-            #expect(source.contains("FoldRight(LAMBDA element, accumulated : (element - accumulated), values, 4)"))
-            #expect(source.components(separatedBy: "LOCAL FoldRight(").count == 2)
-        }
+        let formalAction = try #require(rendered.tlaBundle.tla.split(whereSeparator: \.isNewline)
+            .first { $0.hasPrefix("fold == ") })
+        #expect(formalAction.contains("value |-> (element - accumulated)"))
+        #expect(!formalAction.contains("FoldRight("))
+        let plusCal = try rendered.plusCalBundle().root.tla
+        let use = try #require(plusCal.range(of: "FoldRight(LAMBDA element, accumulated : (element - accumulated), values, 4)"))
+        let declaration = try #require(plusCal.range(of: "LOCAL FoldRight("))
+        #expect(declaration.lowerBound < use.lowerBound)
+        #expect(plusCal.components(separatedBy: "LOCAL FoldRight(").count == 2)
         #expect(rendered.tlaBundle.imports.map(\.name) == ["Folds", "Functions"])
 
         try machine.send(.sumFunction)

@@ -6,6 +6,7 @@ import SwiftTLA
 @Suite("State projection per evaluation")
 struct StateProjectionPerEvaluationTests {
     private static let nativeValues = "[SwiftTLA._NativeString: SwiftTLA.TLAValue.IntegerLiteralType]"
+    private static let keyConversion = "SwiftTLA._NativeMachineOperations.formalStringKeyedDictionary("
 
     /// The hand-written lazy local that holds `values` projected from `snapshot`.
     private static func projection(named name: String, of snapshot: String) -> String {
@@ -13,7 +14,7 @@ struct StateProjectionPerEvaluationTests {
         var \(name)Value: \(nativeValues)?
         func \(name)() throws -> \(nativeValues) {
             if let value = \(name)Value { return value }
-            let value = (try SwiftTLA._NativeMachineOperations.checkedProjection(\(snapshot).state.values) as \(nativeValues))
+            let value = (try \(keyConversion)\(snapshot).state.values))
             \(name)Value = value
             return value
         }
@@ -36,7 +37,7 @@ struct StateProjectionPerEvaluationTests {
         for (name, count) in reads {
             let body = try #require(functions[name], "missing \(name)")
             #expect(body.contains(projection), "\(name) declares the lazy projection")
-            #expect(occurrences(of: "checkedProjection(", in: body) == 1, "\(name) projects once")
+            #expect(occurrences(of: Self.keyConversion, in: body) == 1, "\(name) projects once")
             #expect(occurrences(of: "(try _projectedState0())", in: body) == count, "\(name) reads through the projection")
         }
     }
@@ -46,7 +47,7 @@ struct StateProjectionPerEvaluationTests {
         let body = try #require(try generatedFunctions()["_actionConstraintHolds"])
         #expect(body.contains(Self.projection(named: "_projectedState0", of: "state")))
         #expect(body.contains(Self.projection(named: "_projectedNextState0", of: "nextState")))
-        #expect(occurrences(of: "checkedProjection(", in: body) == 2)
+        #expect(occurrences(of: Self.keyConversion, in: body) == 2)
         #expect(occurrences(of: "(try _projectedState0())", in: body) == 3)
         #expect(occurrences(of: "(try _projectedNextState0())", in: body) == 2)
     }

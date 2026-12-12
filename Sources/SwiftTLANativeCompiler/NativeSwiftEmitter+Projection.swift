@@ -12,9 +12,8 @@ extension NativeSwiftEmitter {
             guard TLAStateProjection.Token(validating: name) != nil else {
                 throw unsupported("invalid formal state identifier: \(name)")
             }
-            let read = try stateValue(variable.id, prefix: "snapshot.")
             let type = program.variableTypes[variable.id]!
-            return (formalName: name, read: read, type: type)
+            return (formalName: name, id: variable.id, type: type)
         }
         let tokens = fields.map { field in
             "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: field.formalName)))!"
@@ -30,7 +29,8 @@ extension NativeSwiftEmitter {
         let visits = try order.map { index in
             let field = fields[index]
             let token = "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))"
-            return "try sink.field(\(token), \(field.read), \(try formalVisit(field.type)))"
+            let read = try stateValue(field.id, prefix: "snapshot.")
+            return "try sink.field(\(token), \(read), \(try formalVisit(field.type)))"
         }
         var sinkType = "__SwiftTLAProjectionSink"
         while fields.contains(where: { field in (try? swiftType(field.type))?.contains(sinkType) ?? false }) { sinkType += "_" }
@@ -52,7 +52,7 @@ extension NativeSwiftEmitter {
             """)
         } else {
             let entries = try fields.enumerated().map { index, field in
-                let value = try formalValue(field.read, type: field.type, receiver: "Self")
+                let value = try materializedSnapshotValue(field.id, type: field.type)
                 return "SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: \(index), value: \(value))"
             }.joined(separator: ",\n")
             projection = DeclSyntax(stringLiteral: """
@@ -109,17 +109,21 @@ extension NativeSwiftEmitter {
             }
             return "SwiftTLA.TLAValue.record(TLARecord([\(values.joined(separator: ", "))]))"
         case .dictionary(let key, let element):
-            return """
-            SwiftTLA.TLAValue.function(try \(value).reduce(into: [SwiftTLA.TLAValue: SwiftTLA.TLAValue]()) { result, entry in
-                let key = \(try formalValue("entry.key", type: key))
-                let value = \(try formalValue("entry.value", type: element))
-                guard result.updateValue(value, forKey: key) == nil else {
-                    throw TLAStateProjectionDiagnostic.invalidValue(path: "duplicate formal function key")
-                }
-            })
-            """
+            return try formalDictionaryValueExpression(value, key: formalValue("entry.key", type: key), element: element)
         case .unknown: throw unsupported("unresolved formal projection type")
         }
+    }
+
+    func formalDictionaryValueExpression(_ value: String, key: String, element: CompiledValueType) throws -> String {
+        """
+        SwiftTLA.TLAValue.function(try \(value).reduce(into: [SwiftTLA.TLAValue: SwiftTLA.TLAValue]()) { result, entry in
+            let key = \(key)
+            let value = \(try formalValue("entry.value", type: element))
+            guard result.updateValue(value, forKey: key) == nil else {
+                throw TLAStateProjectionDiagnostic.invalidValue(path: "duplicate formal function key")
+            }
+        })
+        """
     }
 
     func formalJSONValue(_ value: String, type: CompiledValueType) throws -> String {
@@ -180,7 +184,7 @@ extension NativeSwiftEmitter {
                 switch \(value) {
                 case .object(let fields):
                     for (name, item) in fields {
-                        guard let key = \(nativeIntType)(name), \(nativeStringType)(key) == name else { \(invalid) }
+                        guard let key = \(nativeIntType)(name), \(nativeStringType)(key).utf8.elementsEqual(name.utf8) else { \(invalid) }
                         guard result.updateValue(\(member), forKey: key) == nil else { \(invalid) }
                     }
                 case .array(let items):

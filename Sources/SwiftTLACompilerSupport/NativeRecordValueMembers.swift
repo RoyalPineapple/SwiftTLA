@@ -4,9 +4,10 @@ package func nativeRecordValueMembers(fields: [String], access: String) -> Strin
     let defaults = fields.map { "\($0): Self._formalRecordDefault(for: \\Self.`\($0)`)" }.joined(separator: ", ")
     let shapes = fields.map { ".init(name: \(String(reflecting: $0)), shape: Self._formalRecordShape(for: \\Self.`\($0)`))" }.joined(separator: ", ")
     let values = fields.map { ".init(\(String(reflecting: $0)), self.`\($0)`.tlaValue)" }.joined(separator: ", ")
-    // The same test as comparing the field-name array with `==`: the count, then each name with Swift `==`.
-    let names = ["record.fields.count == \(fields.count)"] + fields.sorted().enumerated().map {
-        "record.fields[\($0.offset)].name == \(String(reflecting: $0.element))"
+    let formalOrder = fields.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+    // Record field names use exact spelling, in the same order as TLARecord.
+    let names = ["record.fields.count == \(fields.count)"] + formalOrder.enumerated().map {
+        "record.fields[\($0.offset)].name.utf8.elementsEqual(\(String(reflecting: $0.element)).utf8)"
     }
     let decoded = fields.enumerated().map { index, field in
         "let raw\(index) = record.value(named: \(String(reflecting: field))), "
@@ -21,7 +22,6 @@ package func nativeRecordValueMembers(fields: [String], access: String) -> Strin
     let equalities = fields.map { "SwiftTLA._formalValuesEqual(lhs.`\($0)`, rhs.`\($0)`)" }
     // The field names are fixed, so their word is computed here, by the same function the formal
     // value's hash uses at run time, and emitted as a literal.
-    let formalOrder = fields.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
     let namesWord = "0x" + String(SwiftTLA._FormalHash.recordNamesWord(formalOrder), radix: 16)
     let hashes = ["SwiftTLA._FormalHash.record(namesWord: \(namesWord), into: &hasher)"] + formalOrder.map {
         "SwiftTLA._combineFormalHash(value.`\($0)`, into: &hasher)"

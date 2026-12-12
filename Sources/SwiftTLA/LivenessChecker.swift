@@ -90,6 +90,8 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
     let changes: @Sendable (State, State, Scope) -> Bool
     let actionOrder: @Sendable (Action, Action) -> Bool
     let stateOrder: @Sendable (State, State) -> Bool
+    private let edgeOrder: @Sendable (GraphEdge<State, Action>, GraphEdge<State, Action>) -> Bool
+    private let traversal: LivenessTraversal<State, Action>
     private let fairness: [(scope: Scope, isStrong: Bool)]
     private let enabled: [Scope: [State: Bool]]
 
@@ -110,6 +112,13 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         self.changes = changes
         self.actionOrder = actionOrder
         self.stateOrder = stateOrder
+        let edgeOrder: @Sendable (GraphEdge<State, Action>, GraphEdge<State, Action>) -> Bool = { lhs, rhs in
+            if Self.graphActionOrder(lhs.action, rhs.action, by: actionOrder) { return true }
+            if Self.graphActionOrder(rhs.action, lhs.action, by: actionOrder) { return false }
+            return stateOrder(lhs.target, rhs.target)
+        }
+        self.edgeOrder = edgeOrder
+        traversal = .init(states: states, transitions: transitions, orderedBy: edgeOrder)
         enabled = enabledness ?? Dictionary(uniqueKeysWithValues: Set(fairness.map(\.scope)).map { scope in
             let values = Dictionary(uniqueKeysWithValues: states.map { state in
                 let isEnabled = (transitions[state] ?? []).contains { edge in
@@ -164,13 +173,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
                 else { noStates.append(state) }
             }
             for (condition, initial) in [(yes, yesStates), (no, noStates)] where !initial.isEmpty {
-                var reachable = Set(initial)
-                var pending = initial
-                while let state = pending.popLast() {
-                    for edge in transitions[state] ?? [] where reachable.insert(edge.target).inserted {
-                        pending.append(edge.target)
-                    }
-                }
+                let reachable = try traversal.reachable(from: initial)
                 let branch = Self(states: reachable,
                     transitions: transitions.filter { reachable.contains($0.key) },
                     fairness: fairness, matches: matches, changes: changes,
@@ -216,21 +219,14 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             let triggers = Set(try states.compactMap { state in
                 try trigger(state, state) ? state : nil
             }).intersection(negative)
-            var cycleStates = triggers
-            var pending = Array(triggers)
-            while let state = pending.popLast() {
-                for edge in transitions[state] ?? []
-                    where negative.contains(edge.target) && cycleStates.insert(edge.target).inserted {
-                    pending.append(edge.target)
-                }
-            }
+            let cycleStates = try traversal.reachable(from: Array(triggers), in: negative)
             search = .init(cycleStates: cycleStates, prefixStates: triggers,
                 prefixContinuationStates: negative)
         case .always, .all, .conditional: preconditionFailure("Transition and compound conditions are checked before state liveness conditions")
         }
 
         let components = try fairComponents(in: search.cycleStates, fairness: fairness, enabled: enabled)
-        let witness = findWitness(
+        let witness = try findWitness(
             components.fair,
             initialStates: initialStates,
             prefixStates: search.prefixStates,
@@ -261,22 +257,18 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         }
         let components = try fairComponents(in: states, fairness: fairness, enabled: enabled)
 
-        var reachable = Set(initialStates)
-        var pending = initialStates
-        while let state = pending.popLast() {
-            for edge in explicitEdges(from: state) where reachable.insert(edge.target).inserted {
-                pending.append(edge.target)
-            }
-        }
+        var prefixes = traversal.prefixPaths(in: nil)
+        let reachable = try prefixes.reachable(from: initialStates)
+        let orderedInitialStates = initialStates.sorted(by: stateOrder)
         var witness: FairLassoWitness<State, Action?>?
         for source in reachable.sorted(by: stateOrder) {
             for edge in edges(from: source).sorted(by: edgeOrder) {
                 guard try !predicate(source, edge.target),
-                      let suffix = findWitness(components.fair, initialStates: [edge.target],
+                      let suffix = try findWitness(components.fair, initialStates: [edge.target],
                         prefixStates: nil, prefixContinuationStates: nil, cycleRequiredStates: nil,
                         fairness: fairness, enabled: enabled) else { continue }
-                for initial in initialStates.sorted(by: stateOrder) {
-                    guard let prefix = shortestPath(from: initial, to: source, in: nil) else { continue }
+                for initial in orderedInitialStates {
+                    guard let prefix = try prefixes.path(from: initial, to: source) else { continue }
                     let candidate = FairLassoWitness(
                         prefix: prefix.0 + [edge.target] + suffix.prefix.dropFirst(),
                         cycle: suffix.cycle,
@@ -305,7 +297,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         }
         let components = try fairComponents(in: cycleStates, fairness: fairness, enabled: enabled,
             allowsEdge: allowsEdge)
-        return findWitness(components.fair, initialStates: initialStates,
+        return try findWitness(components.fair, initialStates: initialStates,
             prefixStates: nil, prefixContinuationStates: nil,
             cycleRequiredStates: isStrong ? enabledStates : nil,
             fairness: fairness, enabled: enabled, allowsCycleEdge: allowsEdge)
@@ -391,9 +383,9 @@ extension LivenessChecker {
         fairness: [(scope: Scope, isStrong: Bool)],
         enabled: [Scope: [State: Bool]],
         allowsCycleEdge: (GraphEdge<State, Action>) -> Bool = { _ in true }
-    ) -> FairLassoWitness<State, Action?>? {
+    ) throws -> FairLassoWitness<State, Action?>? {
         // A required prefix or cycle state must exist before a witness can exist.
-        guard prefixStates?.isEmpty != true, cycleRequiredStates?.isEmpty != true else { return nil }
+        guard !components.isEmpty, prefixStates?.isEmpty != true, cycleRequiredStates?.isEmpty != true else { return nil }
         var bestWitness: FairLassoWitness<State, Action?>?
         func consider(_ candidate: FairLassoWitness<State, Action?>) {
             if let bestWitness, !witnessOrder(candidate, bestWitness) { return }
@@ -401,6 +393,8 @@ extension LivenessChecker {
         }
         let orderedInitialStates = initialStates.sorted(by: stateOrder)
         let requiredPrefixStates = prefixStates.map { $0.sorted(by: stateOrder) }
+        var prefixes = traversal.prefixPaths(in: prefixStates == nil ? prefixContinuationStates : nil)
+        var continuations = prefixStates.map { _ in traversal.prefixPaths(in: prefixContinuationStates) }
         for component in components {
             let requiredCycle = cycleRequiredStates?.intersection(component) ?? []
             if cycleRequiredStates != nil, requiredCycle.isEmpty { continue }
@@ -415,7 +409,7 @@ extension LivenessChecker {
                 ) else { continue }
                 for initial in orderedInitialStates {
                     if requiredPrefixStates == nil {
-                        if let prefix = shortestPath(from: initial, to: cycleStart, in: prefixContinuationStates) {
+                        if let prefix = try prefixes.path(from: initial, to: cycleStart) {
                             consider(.init(
                                 prefix: prefix.0,
                                 cycle: cycle.0,
@@ -425,8 +419,8 @@ extension LivenessChecker {
                         }
                     } else if let requiredPrefixStates {
                         for required in requiredPrefixStates {
-                            guard let first = shortestPath(from: initial, to: required, in: nil),
-                                  let second = shortestPath(from: required, to: cycleStart, in: prefixContinuationStates) else { continue }
+                            guard let first = try prefixes.path(from: initial, to: required),
+                                  let second = try continuations?.path(from: required, to: cycleStart) else { continue }
                             consider(.init(
                                 prefix: first.0 + second.0.dropFirst(),
                                 cycle: cycle.0,
@@ -520,34 +514,6 @@ extension LivenessChecker {
         return nil
     }
 
-    private func shortestPath(
-        from source: State,
-        to destination: State,
-        in allowed: Set<State>?
-    ) -> ([State], [GraphEdge<State, Action>])? {
-        guard allowed?.contains(source) != false, allowed?.contains(destination) != false else { return nil }
-        if source == destination { return ([source], []) }
-        var queue = [source]
-        var head = 0
-        var predecessors: [State: (State, GraphEdge<State, Action>)] = [:]
-        var seen: Set<State> = [source]
-        while head < queue.count {
-            let state = queue[head]; head += 1
-            for edge in edges(from: state).sorted(by: edgeOrder) where allowed?.contains(edge.target) != false && !seen.contains(edge.target) {
-                seen.insert(edge.target); predecessors[edge.target] = (state, edge)
-                if edge.target == destination {
-                    var states = [destination]; var actions: [GraphEdge<State, Action>] = []; var current = destination
-                    while let predecessor = predecessors[current] {
-                        actions.append(predecessor.1); states.append(predecessor.0); current = predecessor.0
-                    }
-                    return (states.reversed(), actions.reversed())
-                }
-                queue.append(edge.target)
-            }
-        }
-        return nil
-    }
-
     /// The strongly connected components of the allowed states over the allowed edges, in the order
     /// Tarjan's algorithm finishes them: roots in state order, edges in edge order.
     ///
@@ -566,7 +532,7 @@ extension LivenessChecker {
         offsets.reserveCapacity(ordered.count + 1)
         var targets: [Int] = []
         for state in ordered {
-            for edge in explicitEdges(from: state).sorted(by: edgeOrder) where allowsEdge(edge) {
+            for edge in traversal.orderedEdges(from: state) where allowsEdge(edge) {
                 if let number = numbers[edge.target] { targets.append(number) }
             }
             offsets.append(targets.count)
@@ -614,6 +580,139 @@ package struct GraphEdge<State: Hashable & Sendable, Action: Hashable & Sendable
     let target: State
 }
 
+/// Adapts the checker's explicit edges to the generated search's one-based state numbers.
+/// Reachability, witness prefixes and SCCs share the same stable edge sort.
+private struct LivenessTraversal<State: Hashable & Sendable, Action: Hashable & Sendable>: Sendable {
+    let states: [State]
+    let numbers: [State: Int]
+    let edges: [GraphEdge<State, Action>]
+    let ordered: LivenessAdjacency
+
+    init(states: Set<State>, transitions: [State: [GraphEdge<State, Action>]],
+         orderedBy: (GraphEdge<State, Action>, GraphEdge<State, Action>) -> Bool) {
+        let allStates = Array(states)
+        self.states = allStates
+        let numbers = Dictionary(uniqueKeysWithValues: allStates.enumerated().map { ($0.element, $0.offset + 1) })
+        self.numbers = numbers
+        var offsets = [0]
+        offsets.reserveCapacity(states.count + 1)
+        var targets: [Int] = []
+        var orderedEdges: [GraphEdge<State, Action>] = []
+        for state in allStates {
+            let row = transitions[state] ?? []
+            // Incomplete or invalid public analysis is rejected before these rows are used.
+            for edge in row.sorted(by: orderedBy) {
+                guard let target = numbers[edge.target] else { continue }
+                targets.append(target)
+                orderedEdges.append(edge)
+            }
+            offsets.append(targets.count)
+        }
+        edges = orderedEdges
+        ordered = .init(offsets: offsets, targets: targets, originalPositions: nil)
+    }
+
+    func orderedEdges(from state: State) -> ArraySlice<GraphEdge<State, Action>> {
+        guard let number = numbers[state] else { return [] }
+        return edges[ordered.row(number)]
+    }
+
+    func reachable(from initial: [State], in allowed: Set<State>? = nil) throws -> Set<State> {
+        guard !initial.isEmpty else { return [] }
+        var paths = prefixPaths(in: allowed)
+        return try paths.reachable(from: initial)
+    }
+
+    func prefixPaths(in allowed: Set<State>?) -> LivenessPrefixPaths<State, Action> {
+        let graph = allowed.map { ordered.restrictingTargets(to: numbered($0)) } ?? ordered
+        return .init(traversal: self, graph: graph, allowed: allowed)
+    }
+
+    private func numbered(_ members: Set<State>) -> Set<Int> {
+        Set(members.compactMap { numbers[$0] })
+    }
+}
+
+private struct LivenessAdjacency: Sendable {
+    let offsets: [Int]
+    let targets: [Int]
+    // A filtered target row preserves each surviving edge's position in the unfiltered row table.
+    let originalPositions: [Int]?
+
+    func row(_ number: Int) -> Range<Int> {
+        offsets[number - 1]..<offsets[number]
+    }
+
+    func restrictingTargets(to allowed: Set<Int>) -> Self {
+        var filteredOffsets = [0]
+        filteredOffsets.reserveCapacity(offsets.count)
+        var filteredTargets: [Int] = []
+        var positions: [Int] = []
+        for number in 1..<offsets.count {
+            for position in row(number) where allowed.contains(targets[position]) {
+                filteredTargets.append(targets[position])
+                positions.append(position)
+            }
+            filteredOffsets.append(filteredTargets.count)
+        }
+        return .init(offsets: filteredOffsets, targets: filteredTargets, originalPositions: positions)
+    }
+
+    func search(from initial: [Int]) throws -> ShortestTraceSearch.State {
+        let config = ShortestTraceSearch.Configuration(stateCount: offsets.count - 1, offsets: offsets,
+            targets: targets, initial: initial, goal: 0)
+        var machine = try ShortestTraceSearch.Machine.makeMachine(configuration: config)
+        try machine.runToCompletion(maximumSteps: config.stepBound)
+        return machine.state
+    }
+}
+
+private struct LivenessPrefixPaths<State: Hashable & Sendable, Action: Hashable & Sendable> {
+    let traversal: LivenessTraversal<State, Action>
+    let graph: LivenessAdjacency
+    let allowed: Set<State>?
+    var trees: [Int: (parent: [Int], parentEdge: [Int])] = [:]
+
+    mutating func reachable(from initial: [State]) throws -> Set<State> {
+        let roots = initial.compactMap { traversal.numbers[$0] }
+        let searched = try graph.search(from: roots)
+        // A single root yields the same ordered predecessor tree as a prefix search from that root.
+        if roots.count == 1, let root = roots.first {
+            trees[root] = (searched.parent, searched.parentEdge)
+        }
+        return Set(searched.queue.map { traversal.states[$0 - 1] })
+    }
+
+    mutating func path(from source: State, to destination: State) throws -> ([State], [GraphEdge<State, Action>])? {
+        guard allowed?.contains(source) != false, allowed?.contains(destination) != false,
+              let start = traversal.numbers[source], let end = traversal.numbers[destination] else { return nil }
+        if source == destination { return ([source], []) }
+        guard graph.targets[graph.row(start)].contains(where: { $0 != start }) else { return nil }
+
+        let tree: (parent: [Int], parentEdge: [Int])
+        if let cached = trees[start] {
+            tree = cached
+        } else {
+            let searched = try graph.search(from: [start])
+            tree = (searched.parent, searched.parentEdge)
+            // Keep storage linear in the graph even when a property has many possible triggers.
+            if trees.count < 1 + graph.targets.count / graph.offsets.count { trees[start] = tree }
+        }
+        guard tree.parentEdge[end - 1] != 0 else { return nil }
+
+        var states = [destination]
+        var edges: [GraphEdge<State, Action>] = []
+        var current = end
+        while current != start {
+            let position = tree.parentEdge[current - 1] - 1
+            edges.append(traversal.edges[graph.originalPositions?[position] ?? position])
+            current = tree.parent[current - 1]
+            states.append(traversal.states[current - 1])
+        }
+        return (states.reversed(), edges.reversed())
+    }
+}
+
 private struct CycleSearchConfiguration<State: Hashable & Sendable, Scope: Hashable & Sendable>: Hashable {
     let state: State
     let visitedRequiredState: Bool
@@ -638,13 +737,11 @@ private struct CycleSearchPath<State: Hashable & Sendable, Action: Hashable & Se
 }
 
 extension LivenessChecker {
-    private func edgeOrder(_ lhs: GraphEdge<State, Action>, _ rhs: GraphEdge<State, Action>) -> Bool {
-        if graphActionOrder(lhs.action, rhs.action) { return true }
-        if graphActionOrder(rhs.action, lhs.action) { return false }
-        return stateOrder(lhs.target, rhs.target)
+    private func graphActionOrder(_ lhs: Action?, _ rhs: Action?) -> Bool {
+        Self.graphActionOrder(lhs, rhs, by: actionOrder)
     }
 
-    private func graphActionOrder(_ lhs: Action?, _ rhs: Action?) -> Bool {
+    private static func graphActionOrder(_ lhs: Action?, _ rhs: Action?, by actionOrder: (Action, Action) -> Bool) -> Bool {
         switch (lhs, rhs) {
         case (nil, nil):
             return false

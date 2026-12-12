@@ -53,6 +53,7 @@ private struct DeclarationFacts {
     let variants: Set<String>
     let configurationIdentityFields: [String]
     let actionIdentityPayloads: [(name: String, positions: [Int])]
+    let terminalActionName: String?
 
     init(_ model: MacroCompilation, types: NativeTypeDeclarations) {
         records = Set(types.nominalRecords.compactMap {
@@ -68,6 +69,7 @@ private struct DeclarationFacts {
         stateIdentityFields = model.authoredStateIdentityFields
         configurationIdentityFields = model.authoredConfigurationIdentityFields
         actionIdentityPayloads = model.authoredActionIdentityPayloads
+        terminalActionName = model.terminalActionName
     }
 }
 
@@ -101,10 +103,6 @@ extension ModelExpansion {
             return []
         }
         if let action = member.as(EnumDeclSyntax.self),
-           action.memberBlock.members.contains(where: {
-               $0.decl.is(StructDeclSyntax.self) || $0.decl.is(EnumDeclSyntax.self)
-                   || $0.decl.as(EnumCaseDeclSyntax.self)?.elements.contains { $0.parameterClause != nil } == true
-           }),
            let host = declaration.asProtocol(NamedDeclSyntax.self),
            let specification = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text),
            specification.header?.actions == action.name.text, let facts = declarationFacts(declaration) {
@@ -116,11 +114,20 @@ extension ModelExpansion {
                 return nil
             }
             let identity = facts.actionIdentityPayloads
-            if !selected.isEmpty || !identity.isEmpty || !SourceDeclarationTypes.actionLabelCases(in: action).isEmpty {
+            let declaredCases = Set(action.memberBlock.members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }
+                .flatMap { $0.elements.map { $0.name.sourceIdentifierName } })
+            let implicitTerminal = facts.terminalActionName.flatMap { name in
+                declaredCases.contains(name) ? nil : name
+            }
+            if implicitTerminal != nil || !selected.isEmpty || !identity.isEmpty
+                || !SourceDeclarationTypes.actionLabelCases(in: action).isEmpty {
                 var arguments = selected.map { String(reflecting: $0) }
                 if !identity.isEmpty {
                     let entries = identity.map { "\(String(reflecting: $0.name)): \($0.positions)" }
                     arguments.append("formalIdentityPayloads: [\(entries.joined(separator: ", "))]")
+                }
+                if let implicitTerminal {
+                    arguments.append("implicitTerminal: \(String(reflecting: implicitTerminal))")
                 }
                 return [AttributeSyntax(stringLiteral: "@_TLAActionPayloads(\(arguments.joined(separator: ", ")))")]
             }
@@ -181,8 +188,24 @@ extension ModelExpansion {
     }
 
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax, conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
-        if let action = declaration.as(EnumDeclSyntax.self), node.attributeName.trimmedDescription == "_TLAActionPayloads" {
-            var members = IdentityMembers.actions(action, formalPayloads: IdentityMembers.payloads(in: node))
+        if var action = declaration.as(EnumDeclSyntax.self), node.attributeName.trimmedDescription == "_TLAActionPayloads" {
+            var members: [DeclSyntax] = []
+            if let implicitTerminal = node.arguments?.as(LabeledExprListSyntax.self)?.first(where: {
+                $0.label?.text == "implicitTerminal"
+            })?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue {
+                // Raw-value synthesis needs a literal on a macro-introduced case.
+                let inherited = SourceDeclarationTypes.inheritedTypeNames(in: action.inheritanceClause)
+                let terminal: EnumCaseDeclSyntax
+                if inherited.contains("String") {
+                    terminal = try EnumCaseDeclSyntax("case \(raw: implicitTerminal) = \(literal: implicitTerminal)")
+                } else {
+                    terminal = try EnumCaseDeclSyntax("case \(raw: implicitTerminal)")
+                }
+                let item = MemberBlockItemSyntax(decl: terminal)
+                action.memberBlock.members.append(item)
+                members.append(DeclSyntax(terminal))
+            }
+            members += IdentityMembers.actions(action, formalPayloads: IdentityMembers.payloads(in: node))
             if let labels = try SourceDeclarationTypes.actionLabels(in: action) {
                 let cases = labels.cases.compactMap { entry -> String? in
                     guard case .string(let value) = entry.value else { return nil }

@@ -374,40 +374,31 @@ extension ParserSession {
 
     // MARK: - Iteration
 
-    /// `sequence.reduce(initial) { result, element in ... }`: Swift's fold, which combines the first element first.
-    ///
-    /// The model language's fold combines the last element first (`FoldRight`), so this is the fold of the reversed
-    /// sequence, `[i \in 1..Len(s) |-> s[Len(s) + 1 - i]]`.
-    func decodeSequenceReduce(_ call: FunctionCallExprSyntax, base: StateExpr, baseType: CompiledValueType?,
-                              scope: TypedFacadeScope) -> StateExpr? {
+    func decodeSequenceFold(_ call: FunctionCallExprSyntax, base: StateExpr, baseType: CompiledValueType?,
+                            direction: SequenceFoldDirection, scope: TypedFacadeScope) -> StateExpr? {
         let closureArgument = call.trailingClosure ?? call.arguments.dropFirst().first?.expression.as(ClosureExprSyntax.self)
         guard case .array(let element) = baseType, let closure = closureArgument,
               call.arguments.count == (call.trailingClosure == nil ? 2 : 1), call.additionalTrailingClosures.isEmpty,
               let initialArgument = call.arguments.first, initialArgument.label == nil,
               let initial = decodeTypedFacadeValue(initialArgument.expression, scope: scope) else {
             algorithmParseFailure = algorithmParseFailure
-                ?? "reduce takes an initial value and a closure of two parameters, over an array."
+                ?? "A sequence fold takes an initial value and a closure of two parameters, over an array."
             return nil
         }
         let names = closureParameterNames(in: closure)
         guard names.isEmpty || names.count == 2 else { return nil }
         let sources = names.isEmpty ? ["$0", "$1"] : names
-        let accumulator = scope.binderName(for: sources[0], in: closure, ordinal: 0)
-        var bodyScope = scope.extending(binding: sources[0], to: .variable(accumulator),
-            shape: typedFacadeValueType(initialArgument.expression, scope: scope))
-        let member = bodyScope.binderName(for: sources[1], in: closure, ordinal: 1)
-        bodyScope = bodyScope.extending(binding: sources[1], to: .variable(member), shape: element == .unknown ? nil : element)
+        let resultType = typedFacadeValueType(initialArgument.expression, scope: scope)
+        let elementType = element == .unknown ? nil : element
+        let first = scope.binderName(for: sources[0], in: closure, ordinal: 0)
+        var bodyScope = scope.extending(binding: sources[0], to: .variable(first),
+            shape: direction == .left ? resultType : elementType)
+        let second = bodyScope.binderName(for: sources[1], in: closure, ordinal: 1)
+        bodyScope = bodyScope.extending(binding: sources[1], to: .variable(second),
+            shape: direction == .left ? elementType : resultType)
         guard let (bodySyntax, resultScope) = scopedClosureResult(closure, scope: bodyScope),
               let body = decodeTypedFacadeValue(bodySyntax, scope: resultScope) else { return nil }
-        let occupied = base.freeVariableNames.union(initial.freeVariableNames).union(body.freeVariableNames)
-            .union([accumulator, member])
-        let sequence = StateExpr.freshBoundName("__sequence", avoiding: occupied)
-        let index = StateExpr.freshBoundName("__index", avoiding: occupied.union([sequence]))
-        let length = StateExpr.tupleLength(.variable(sequence))
-        let reversed = StateExpr.sequenceFromFunction(.functionLiteral(.integerRange(.int(1), length), index,
-            .tupleDynamicAccess(.variable(sequence), .subtract(.add(length, .int(1)), .variable(index)))))
-        return .letValue(sequence, base,
-            .foldFunction(FormalLambda(parameters: [member, accumulator], body: body), initial: initial, sequence: reversed))
+        return .sequenceFold(direction, base, initial: initial, first: first, second: second, body: body)
     }
 }
 

@@ -1,28 +1,40 @@
 @testable import SwiftTLA
 import SwiftTLAMacros
+import SwiftTLANativeCompiler
 import Testing
 
 struct SymmetryExportTests {
     @Test("Ordinary specifications do not declare symmetry")
     func ordinarySpecificationsDoNotExportSymmetry() throws {
-        let counter = Var<Int>("counter")
-        let spec = TLASpec("Ordinary") {
-            Variable(counter, 0)
-        }
+        let bundle = try CompiledModel(source: """
+        @TLAModel
+        enum Ordinary {
+            struct State { var counter: Int = 0 }
 
-        let bundle = try spec.compile().productExport().tlaBundle
+            static var spec: TLASpec {
+                #spec(State.self) { state in }
+            }
+        }
+        """, declarationNamed: "Ordinary").render().tlaBundle
         #expect(!bundle.tla.contains("Permutations("))
         #expect(!bundle.cfg.contains("SYMMETRY"))
     }
 
     @Test("Declared symmetry remains available without reducing the default TLC check")
     func explicitSymmetryExportsToBothFiles() throws {
-        let spec = TLASpec("ExplicitSymmetry") {
-            Variable(Var<Int>("counter"), 0)
-            Symmetry("Members", Set([1, 2]))
-        }
+        let rendered = try CompiledModel(source: """
+        @TLAModel
+        enum ExplicitSymmetry {
+            enum Member: Int, CaseIterable { case one = 1, two = 2 }
+            struct State { var counter: Int = 0 }
 
-        let rendered = try spec.compile().productExport()
+            static var spec: TLASpec {
+                #spec(State.self) { state in
+                    Symmetry("Members", Set(Member.all))
+                }
+            }
+        }
+        """, declarationNamed: "ExplicitSymmetry").render()
         let bundle = rendered.tlaBundle
         #expect(bundle.tla.contains("SymmMembers == Permutations({1, 2})"))
         #expect(!bundle.cfg.contains("SYMMETRY"))

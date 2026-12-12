@@ -1,3 +1,5 @@
+import TLCSyntax
+
 struct TLCModuleReplacement: Equatable, Sendable {
     let moduleName: String
     let operatorName: String
@@ -25,10 +27,10 @@ package enum TLCStart: Equatable, Sendable {
         }
     }
 
-    var directives: [String] {
+    var directives: [(kind: DirectiveKind, name: String)] {
         switch self {
-        case .specification(let name): ["SPECIFICATION \(name)"]
-        case .initialAndNext(let initial, let next): ["INIT \(initial)", "NEXT \(next)"]
+        case .specification(let name): [(.specification, name)]
+        case .initialAndNext(let initial, let next): [(.initial, initial), (.next, next)]
         case .declared: []
         }
     }
@@ -41,7 +43,7 @@ package struct TLCConfiguration: Equatable, Sendable {
     package let specificationName: String
     let start: TLCStart
     package let assumptionsOnly: Bool
-    package let declarations: [String]
+    package let declarations: [TLCDeclaration]
     package let checkDeadlock: Bool
     package let intrinsicInvariants: [String]
     package let invariants: [String]
@@ -60,7 +62,7 @@ package struct TLCConfiguration: Equatable, Sendable {
 
     package init(behavior: ModelBehavior = .specification, specificationName: String = "Spec",
                  assumptionsOnly: Bool = false,
-                 declarations: [String], checkDeadlock: Bool, intrinsicInvariants: [String] = [], invariants: [String],
+                 declarations: [TLCDeclaration], checkDeadlock: Bool, intrinsicInvariants: [String] = [], invariants: [String],
                  reachabilityProperties: [String] = [], properties: [String], refinements: [String] = [],
                  initialAndNextRefinements: Set<String> = [], symmetry: [String],
                  derivedSymmetry: String? = nil, viewOperators: [String] = [], view: String? = nil,
@@ -75,7 +77,7 @@ package struct TLCConfiguration: Equatable, Sendable {
 
     /// A configuration for a module that is not the model's own behaviour: a wrapper module, an obligation, or an
     /// upstream reference module whose declarations carry their own behaviour directive.
-    package init(start: TLCStart, declarations: [String], checkDeadlock: Bool, invariants: [String],
+    package init(start: TLCStart, declarations: [TLCDeclaration], checkDeadlock: Bool, invariants: [String],
                  properties: [String], symmetry: [String], postcondition: String? = nil) {
         let behavior: ModelBehavior
         if case .initialAndNext = start { behavior = .initialAndNext } else { behavior = .specification }
@@ -89,7 +91,7 @@ package struct TLCConfiguration: Equatable, Sendable {
     }
 
     private init(start: TLCStart, behavior: ModelBehavior, specificationName: String, assumptionsOnly: Bool,
-                 declarations: [String], checkDeadlock: Bool, intrinsicInvariants: [String], invariants: [String],
+                 declarations: [TLCDeclaration], checkDeadlock: Bool, intrinsicInvariants: [String], invariants: [String],
                  reachabilityProperties: [String], properties: [String], refinements: [String],
                  initialAndNextRefinements: Set<String>, symmetry: [String], derivedSymmetry: String?,
                  viewOperators: [String], view: String?,
@@ -241,21 +243,34 @@ package struct TLCConfiguration: Equatable, Sendable {
     }
 
     package func render(usesSymmetryReduction: Bool) throws -> String {
-        if assumptionsOnly {
-            return declarations.joined(separator: "\n") + (declarations.isEmpty ? "" : "\n")
+        var source = ""
+        var directives: [DirectiveSyntax] = []
+        func append(_ kind: DirectiveKind, name: String) throws {
+            directives.append(try DirectiveSyntax(kind, values: [.init(identifier: name)]))
         }
-        let header = start.directives
-            + [checkDeadlock ? "CHECK_DEADLOCK TRUE" : "CHECK_DEADLOCK FALSE"]
-        let checks = (intrinsicInvariants + invariants + reachabilityProperties).map { "INVARIANT \($0)" }
-            + (properties + refinements).map { "PROPERTY \($0)" }
-        // TLC cannot soundly check liveness on a symmetry-reduced graph.
-        let reduction = usesSymmetryReduction && supportsSymmetryChecks ? symmetry.map { "SYMMETRY \($0)" } : []
-        var lines = header
-        lines.append(contentsOf: declarations)
-        lines.append(contentsOf: checks)
-        lines.append(contentsOf: reduction)
-        if let view { lines.append("VIEW \(view)") }
-        if let postcondition { lines.append("POSTCONDITION \(postcondition)") }
-        return lines.joined(separator: "\n") + "\n"
+
+        if !assumptionsOnly {
+            for directive in start.directives { try append(directive.kind, name: directive.name) }
+            directives.append(try DirectiveSyntax(.checkDeadlock, values: [.init(boolean: checkDeadlock)]))
+        }
+        for declaration in declarations {
+            if case .external(let line) = declaration {
+                source += ConfigurationSyntax(directives: directives).description + line + "\n"
+                directives.removeAll(keepingCapacity: true)
+            } else {
+                directives.append(try declaration.directive())
+            }
+        }
+        if !assumptionsOnly {
+            for name in intrinsicInvariants + invariants + reachabilityProperties { try append(.invariant, name: name) }
+            for name in properties + refinements { try append(.property, name: name) }
+            // TLC cannot soundly check liveness on a symmetry-reduced graph.
+            if usesSymmetryReduction && supportsSymmetryChecks {
+                for name in symmetry { try append(.symmetry, name: name) }
+            }
+            if let view { try append(.view, name: view) }
+            if let postcondition { try append(.postcondition, name: postcondition) }
+        }
+        return source + ConfigurationSyntax(directives: directives).description
     }
 }

@@ -1,19 +1,98 @@
 import Foundation
+import SwiftTLANativeCompiler
 import Testing
 import UpstreamParity
-import SwiftTLA
+@testable import SwiftTLA
 
 /// Every module text and every `.cfg` comes from one frame and one configuration writer.
 /// The expected texts below are written by hand from the TLA+ module layout.
 struct ModuleFrameAssemblyTests {
+    @Test("a linked generated refinement is a definition block the module frame writes before its terminator")
+    func frameWritesLinkedRefinement() throws {
+        let configuration = try FairRefinementTarget.Configuration(N: 1)
+        let concreteField = try #require(ConfiguredCounter.State.fieldIdentities[\ConfiguredCounter.State.value]?.formalName)
+        let compiler = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
+        let source = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
+            .render(configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true))
+        let targetField = \FairRefinementTarget.State.value
+        let targetName = try #require(FairRefinementTarget.State.fieldIdentities[targetField]?.formalName)
+        #expect(targetName == "value")
+        func linking(_ rendered: RenderedSpecification, as name: String) throws -> RenderedSpecification {
+            try rendered.addingGeneratedRefinement(name, instance: "finite", of: FairRefinementTarget.Machine.self,
+                compiler: compiler, configuration: configuration, behavior: .initialAndNext,
+                parameters: [(\FairRefinementTarget.Configuration.N, "1")],
+                state: [(targetField, concreteField)])
+        }
+        func claim(_ name: String) -> String { "\(name) == finite!Init /\\ [][finite!Next]_(\(concreteField))" }
+        /// The lines a link adds to `before`: everything between its body and the terminator.
+        func added(to before: TLAModuleBundle, in after: TLAModuleBundle) throws -> [Substring] {
+            let opening = before.tla.dropLast("====\n".count)
+            try #require(before.tla.hasSuffix("\n====\n") && after.tla.hasPrefix(opening) && after.tla.hasSuffix("\n====\n"))
+            return after.tla.dropFirst(opening.count).dropLast("====\n".count).split(separator: "\n", omittingEmptySubsequences: false).dropLast()
+        }
+        let linked = try linking(source, as: "FiniteSafety")
+        let repeated = try linking(linked, as: "FiniteSafetyAgain")
+        let target = try #require(linked.tlaBundle.imports.first { $0.name.hasPrefix("FairRefinementTarget") }?.name)
+        let first = try added(to: source.tlaBundle, in: linked.tlaBundle)
+        #expect(first.count >= 3)
+        #expect(first.first?.hasPrefix("CONSTANTS ") == true)
+        #expect(first.dropFirst().first?.hasPrefix("finite == INSTANCE \(target) WITH ") == true)
+        #expect(first.dropFirst().first?.contains("\(targetName) <- (\(concreteField))") == true)
+        #expect(first.dropFirst(2).first.map(String.init) == claim("FiniteSafety"))
+        #expect(first.dropFirst(3).allSatisfy { $0.hasPrefix("__SwiftTLAParameter") })
+        let second = try added(to: linked.tlaBundle, in: repeated.tlaBundle)
+        #expect(second.first.map(String.init) == claim("FiniteSafetyAgain"))
+        #expect(second.dropFirst().allSatisfy { $0.hasPrefix("__SwiftTLAParameter") })
+    }
+
+    @Test("The declared state order and typed substitutions survive independent module construction")
+    func declarationIdentity() throws {
+        func module(_ operand: String) throws -> TLAModuleSource {
+            let frame = TLAModuleSource.Declarations(wire: nil, constants: ["Limit"],
+                assumptions: [.init("Limit", .int(2))], symmetry: [], variables: ["z", "a"])
+            let instance = try TLAModuleSource.Section.instance("Copy", of: "Model",
+                bindings: [("Source", .reference(operand)), ("Maximum", .reference("Limit"))])
+            guard case .syntax(let nodes) = instance, case .instance(let copy)? = nodes.first else {
+                Issue.record("Expected a typed INSTANCE")
+                throw CancellationError()
+            }
+            #expect(copy.substitutions.map(\.name.text) == ["Source", "Maximum"])
+            return TLAModuleSource(name: "Host", headerComments: [], extends: ["Naturals"], declarations: frame,
+                body: [instance, instance.forwarding("Spec", as: "Preserved", through: "Copy")])
+        }
+        let source = try module("z")
+        #expect(source.variableNames == ["z", "a"])
+        #expect(try Set([source, module("z"), module("a")]).count == 2)
+        #expect(source.text == """
+            ---- MODULE Host ----
+            EXTENDS Naturals
+
+            CONSTANTS Limit
+            ASSUME Limit = 2
+
+            VARIABLES z, a
+
+            Copy == INSTANCE Model WITH Source <- z, Maximum <- Limit
+            Preserved == Copy!Spec
+            ====
+
+            """)
+    }
+
     @Test("the frame writes the header, both declarations, EXTENDS, the body and appended definitions before one terminator")
-    func frameWritesEveryPiece() {
+    func frameWritesEveryPiece() throws {
         let encoded = "\"\(FormalStringEncoding.prefix)41\""
-        let source = TLAModuleSource(name: "Framed", headerComments: [ConfiguredInt64.declaration],
+        let source = TLAModuleSource(name: "Framed", headerComments: [ConfiguredInt64.declaration, "\\* model header"],
             extends: ["Integers", "TLC"], body: ["", "X == \(encoded)"]).appending(["Y == X", ""])
+        let frame = try #require(source.frameSyntax)
+        #expect(frame.nameToken.text == "Framed")
+        #expect(frame.extendsDeclaration?.nameTokens.map(\.text) == ["Integers", "TLC"])
+        #expect(frame.terminator.text == "====")
+        #expect(frame.endOfFileToken?.leadingTrivia == [10])
         #expect(source.text == """
             ---- MODULE Framed ----
             \(ConfiguredInt64.declaration)
+            \\* model header
             \(FormalStringEncoding.declaration)
             EXTENDS Integers, TLC
 
@@ -24,6 +103,40 @@ struct ModuleFrameAssemblyTests {
 
             """)
         #expect(TLAModuleSource(name: "Empty", extends: [], body: []).text == "---- MODULE Empty ----\n====\n")
+        #expect(TLAModuleSource(name: "Empty", extends: ["TLC"], body: [""]).text
+            == "---- MODULE Empty ----\nEXTENDS TLC\n\n====\n")
+    }
+
+    @Test("the frame preserves mixed source sections and spellings outside the syntax identifier grammar")
+    func framePreservesLegacySectionsAndNames() throws {
+        let header = "\\* e\u{301}"
+        let comment = "(* legacy\r\n====\n*)"
+        let instance = try TLAModuleSource.Section.instance("Copy", of: "Target", bindings: [])
+        let mixed = TLAModuleSource(name: "Mixed", headerComments: [header], extends: ["TLC", "WF_Legacy"],
+            sections: [.rendered(comment), instance, .rendered("")]).appending(["After == TRUE"])
+        let frame = try #require(mixed.frameSyntax)
+        #expect(frame.extendsDeclaration == nil)
+        let expected = "---- MODULE Mixed ----\n\(header)\nEXTENDS TLC, WF_Legacy\n\(comment)\n"
+            + "Copy == INSTANCE Target\n\nAfter == TRUE\n====\n"
+        #expect(mixed.text.utf8.elementsEqual(expected.utf8))
+
+        let rawName = TLAModuleSource(name: "WF_Host", extends: ["TLC"], body: [])
+        #expect(rawName.frameSyntax == nil)
+        #expect(rawName.text == "---- MODULE WF_Host ----\nEXTENDS TLC\n====\n")
+    }
+
+    @Test("checking views retain ordered imports when the helper block is removed")
+    func checkingViewKeepsImports() throws {
+        let wire = ConfiguredInt64(prefix: "__Frame")
+        let source = TLAModuleSource(name: "WithImports", headerComments: [ConfiguredInt64.declaration],
+            extends: ["Integers", "TLCExtra"], body: [wire.definitions, "Ready == TRUE"])
+        let view = try source.checkingView()
+        #expect(view.extends("Integers"))
+        #expect(!view.extends("TLC"))
+        let extended = view.extending("TLC")
+        #expect(extended.extending("TLC") == extended)
+        #expect(extended.text == "---- MODULE WithImports ----\nEXTENDS Integers, TLCExtra, TLC\n\nReady == TRUE\n====\n")
+        #expect(!source.extends("TLC"))
     }
 
     @Test("configured constant values are definitions the frame writes after the body")

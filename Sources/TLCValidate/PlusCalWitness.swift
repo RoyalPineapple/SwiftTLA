@@ -114,7 +114,5 @@ private func translate(_ source: URL, java: URL, jar: URL, log: URL) throws -> B
     process.standardError = handle
     try process.run()
     process.waitUntilExit()
-    let translated = try String(contentsOf: source, encoding: .utf8)
     return process.terminationReason == .exit && process.terminationStatus == 0
-        && translated.contains("\\* BEGIN TRANSLATION") && translated.contains("\\* END TRANSLATION")
 }
