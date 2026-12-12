@@ -1,3 +1,5 @@
+import TLCSyntax
+
 struct TLCModuleReplacement: Equatable, Sendable {
     let moduleName: String
     let operatorName: String
@@ -244,8 +246,8 @@ package struct TLCConfiguration: Equatable, Sendable {
         if assumptionsOnly {
             return declarations.joined(separator: "\n") + (declarations.isEmpty ? "" : "\n")
         }
-        let header = start.directives
-            + [checkDeadlock ? "CHECK_DEADLOCK TRUE" : "CHECK_DEADLOCK FALSE"]
+        let deadlock = try DirectiveSyntax(.checkDeadlock, values: [.init(boolean: checkDeadlock)])
+        let header = start.directives + [deadlock.description]
         let checks = (intrinsicInvariants + invariants + reachabilityProperties).map { "INVARIANT \($0)" }
             + (properties + refinements).map { "PROPERTY \($0)" }
         // TLC cannot soundly check liveness on a symmetry-reduced graph.
