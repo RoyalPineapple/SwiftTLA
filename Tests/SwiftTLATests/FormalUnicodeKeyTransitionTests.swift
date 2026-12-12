@@ -27,7 +27,7 @@ struct FormalUnicodeKeyTransitionTests {
         #expect(invariant.contains(#""__SwiftTLA_UTF8_V1__65CC81""#))
         let action = try #require(rendered.actions.first { $0.sourceName == "update" })
         let update = try #require(lines.first { $0.hasPrefix("\(action.emittedBaseName) == ") })
-        #expect(update.contains(#"EXCEPT !["__SwiftTLA_UTF8_V1__65CC81"]"#))
+        #expect(update.contains(#"[values EXCEPT ![(LET _checkedValue == "__SwiftTLA_UTF8_V1__65CC81" IN CASE _checkedValue \in STRING -> _checkedValue)] = 21]"#))
     }
 
     @Test("configured TLC checks both Unicode dictionary entries before and after the write", .enabled(if: pinnedTLCIsInstalled))
