@@ -13,6 +13,7 @@ struct GeneratedStateMachineTests {
         let build = try runExternalConsumer("SpecExpressionMacro")
 
         #expect(build.status == 0, Comment(rawValue: build.output))
+        #expect(build.output.split(whereSeparator: \.isNewline).contains("Primitive shadowing passed"))
     }
 
     @Test("an algorithm label names the algorithm in the compiled description")

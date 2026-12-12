@@ -73,6 +73,8 @@ guard counter.state.value == 1,
     throw FixtureError.invalidTransition
 }
 
+try checkPrimitiveShadowing()
+
 private enum FixtureError: Error {
     case invalidTransition
 }
