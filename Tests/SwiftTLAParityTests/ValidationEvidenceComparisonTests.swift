@@ -26,10 +26,10 @@ struct ValidationEvidenceComparisonTests {
         try writeGzip(tlcGraph(edgeCount: 1, viewRepresentativeOffset: 0,
             omitViewRepresentative: true), to: missing)
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-            generated: first, reference: second, actions: [actions[0]], in: root) == nil)
+            generated: first, reference: second, actions: [actions[0]], in: root, maximumGeneratedStates: 2) == nil)
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("missing view representative")) {
             try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                generated: missing, reference: second, actions: [actions[0]], in: root)
+                generated: missing, reference: second, actions: [actions[0]], in: root, maximumGeneratedStates: 2)
         }
     }
 
@@ -57,7 +57,7 @@ struct ValidationEvidenceComparisonTests {
             let catalog = PortCatalog(referenceTuples: ["fixture": ["inboxes": .init(in: [.sequence, .set], fields: fields)]])
             let difference = try PortCatalog.$current.withValue(catalog) {
                 try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                    generated: generated, reference: reference, actions: [actions[0]], in: root)
+                    generated: generated, reference: reference, actions: [actions[0]], in: root, maximumGeneratedStates: 2)
             }
             #expect((difference == nil) == matches)
         }
@@ -240,7 +240,7 @@ struct ValidationEvidenceComparisonTests {
             let upstream = try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
                 generated: oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz"),
                 reference: reference.appendingPathComponent("oracle/tlc-graph/graph-events.bin.gz"),
-                actions: actions, in: root, prepared: prepared)
+                actions: actions, in: root, maximumGeneratedStates: 2, prepared: prepared)
             #expect(upstream == (action == "advance" ? nil : "complete labeled edge set"))
             #expect(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("shared").path).isEmpty)
         }
@@ -478,7 +478,7 @@ struct ValidationEvidenceComparisonTests {
         try tlcGraph(edgeCount: 1).write(to: generated)
         try tlcGraph(edgeCount: 1, source: 303, target: 404, reverseStates: true).write(to: reference)
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-            generated: generated, reference: reference, actions: actions, in: root) == nil)
+            generated: generated, reference: reference, actions: actions, in: root, maximumGeneratedStates: 2) == nil)
     }
 
     @Test("official PlusCal can inline a sole action into Next without changing its edges")
@@ -491,7 +491,7 @@ struct ValidationEvidenceComparisonTests {
         try tlcGraph(edgeCount: 1, actionName: "Next").write(to: reference)
         func compare(_ declarations: [RenderedAction], kind: String = "pluscal-next") throws -> String? {
             try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                generated: generated, reference: reference, actions: declarations, in: root, referenceKind: kind)
+                generated: generated, reference: reference, actions: declarations, in: root, maximumGeneratedStates: 2, referenceKind: kind)
         }
         let single = [actions[0]]
         #expect(try compare(single) == nil)
@@ -514,7 +514,7 @@ struct ValidationEvidenceComparisonTests {
             actionLocation: "<Move(0) line 2, col 1 to line 2, col 10 of module Example>")
             .write(to: reference)
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-            generated: generated, reference: reference, actions: [actions[0]], in: root) == nil)
+            generated: generated, reference: reference, actions: [actions[0]], in: root, maximumGeneratedStates: 2) == nil)
     }
 
     @Test("upstream action names resolve across generated name allocation")
@@ -528,10 +528,10 @@ struct ValidationEvidenceComparisonTests {
         try tlcGraph(edgeCount: 1, actionName: "Next__2", actionLocation: "").write(to: generated)
         try tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: "").write(to: reference)
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-            generated: generated, reference: reference, actions: [action], in: root) == nil)
+            generated: generated, reference: reference, actions: [action], in: root, maximumGeneratedStates: 2) == nil)
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("undeclared TLC action Next()")) {
             try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                generated: reference, reference: generated, actions: [action], in: root)
+                generated: reference, reference: generated, actions: [action], in: root, maximumGeneratedStates: 2)
         }
     }
 
@@ -546,11 +546,11 @@ struct ValidationEvidenceComparisonTests {
         try tlcGraph(edgeCount: 1, actionName: "advance", actionLocation: location).write(to: reference)
         let leaf = RenderedAction(sourceName: "Move", arguments: [.int(0)], renderedName: "Move(0)")
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-            generated: generated, reference: reference, actions: [leaf], in: root) == nil)
+            generated: generated, reference: reference, actions: [leaf], in: root, maximumGeneratedStates: 2) == nil)
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
             "ambiguous TLC action advance() or Move(0)")) {
             _ = try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                generated: generated, reference: reference, actions: [actions[0], leaf], in: root)
+                generated: generated, reference: reference, actions: [actions[0], leaf], in: root, maximumGeneratedStates: 2)
         }
     }
 
@@ -569,11 +569,11 @@ struct ValidationEvidenceComparisonTests {
         try graph(#"addr |-> a1, op |-> "Rd""#).write(to: generated)
         try graph(#"op |-> "Rd", addr |-> a1"#).write(to: reference)
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-            generated: generated, reference: reference, actions: [action], in: root) == nil)
+            generated: generated, reference: reference, actions: [action], in: root, maximumGeneratedStates: 2) == nil)
         try graph("op |-> Rd, addr |-> a1").write(to: reference)
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("undeclared TLC action Issue([addr|->a1,op|->Rd])")) {
             try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                generated: generated, reference: reference, actions: [action], in: root)
+                generated: generated, reference: reference, actions: [action], in: root, maximumGeneratedStates: 2)
         }
     }
 
@@ -590,7 +590,7 @@ struct ValidationEvidenceComparisonTests {
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
             "undeclared TLC action Wakeup(0,1)")) {
             _ = try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                generated: generated, reference: reference, actions: actions, in: root)
+                generated: generated, reference: reference, actions: actions, in: root, maximumGeneratedStates: 2)
         }
     }
 
