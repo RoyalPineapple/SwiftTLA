@@ -34,8 +34,8 @@ struct GeneratorHostNestingLimitTests {
 
         if deeperThanDefault {
             // A debug build of swift-syntax: the host stops before its reparse, and says the model is valid.
-            #expect(messages.count == 1)
-            #expect(messages.allSatisfy { $0.contains("The model is valid") }, "\(messages)")
+            #expect(messages == [NestingLimitExceeded(code: "declaration `Machine`").description])
+            #expect(messages.allSatisfy { $0.hasPrefix("The model is valid") })
         } else {
             // A release build: the host writes the members CompiledModel writes.
             #expect(messages.isEmpty, "\(messages)")
