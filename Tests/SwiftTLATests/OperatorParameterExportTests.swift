@@ -63,6 +63,26 @@ struct OperatorParameterExportTests {
             invariants: [], formalOperatorDefinitions: [reduce])
     }
 
+    @Test("a state-reading callback guards its assignment and reports its own multiplication operands")
+    func stateReadingCallbackRetainsOverflowOperands() throws {
+        let source = try Self.program(Self.applyTo).renderModule().renderedModuleSource
+        let lines = source.split(separator: "\n")
+        let advance = try #require(lines.first { $0.hasPrefix("advance == ") })
+        let call = "__SwiftTLACheckedCall2([site |-> 0, operands |-> <<>>, value |-> other], "
+            + "[site |-> 0, operands |-> <<>>, value |-> 2], other)"
+        #expect(advance.hasSuffix(" /\\ (LET __SwiftTLACheckedCall2Result == \(call) IN IF "
+            + "__SwiftTLACheckedCall2Result.site = 0 THEN (other' = __SwiftTLACheckedCall2Result.value) ELSE FALSE))"))
+        #expect(lines.contains {
+            $0.hasPrefix("LOCAL __SwiftTLACheckedCall2(") && $0.contains(", __SwiftTLACheckedCall2State1) == ")
+        })
+        let callback = try #require(lines.first { $0.hasPrefix("    __SwiftTLACheckedCall2Fn3(") })
+        #expect(callback.contains("[site |-> 0, operands |-> <<>>, value |-> __SwiftTLACheckedCall2State1]"))
+        #expect(callback.contains("value |-> (__SwiftTLACheckedCall2Cell4.value * __SwiftTLACheckedCall2Cell5.value)]"
+            + " ELSE [site |-> 1, operands |-> <<__SwiftTLACheckedCall2Cell4.value, __SwiftTLACheckedCall2Cell5.value>>]"))
+        #expect(lines.contains("__SwiftTLAOverflowOperands0_1 == \(call).operands"))
+        #expect(lines.contains(#"__SwiftTLAOverflowOperation0_1 == "multiplication""#))
+    }
+
     @Test("a definition with an operator parameter is written once, with a LAMBDA or a name at each call")
     func definitionWrittenOnce() throws {
         let source = try Self.program(Self.applyTo).renderModule().renderedModuleSource
