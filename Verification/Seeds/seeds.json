@@ -680,5 +680,45 @@
     "expect_layer": "tests",
     "expect_test": "RefinementBindingLiteralTests",
     "why": "A constant-encoded enum literal bound with to: is typed as a model value, so generated Swift passes _ModelValue.other where the abstract model expects the enum."
+  },
+  {
+    "id": "definition-order-places-dependency-on-instance-reader-early",
+    "construct": "compile-time algorithm run by the export: definition declaration order (DependencyOrder)",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "positions[$0] ?? (second ? nil : position + 1)",
+    "replace": "positions[$0] ?? nil",
+    "expect_layer": "tests",
+    "expect_test": "DefinitionDeclarationOrderTests",
+    "why": "A definition declared before the instances that depends on a definition that reads an instance is placed as if its dependency were declared. The module then declares it before the definition it uses, where the hand-written scan refused the model."
+  },
+  {
+    "id": "define-section-keeps-function-called-from-outside",
+    "construct": "compile-time algorithm run by the export: PlusCal define section (ShortestTraceSearch, PostOrderClosure)",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "let section = candidates.filter { !calledFromOutside[$0 - 1] }",
+    "replace": "let section = candidates",
+    "expect_layer": "tests",
+    "expect_test": "PlusCalDefineSectionTests",
+    "why": "A function that a definition outside the define section calls stays in the section. The translator writes define after every other definition, so the outside caller names a function declared after it and SANY rejects the PlusCal module."
+  },
+  {
+    "id": "import-closure-drops-direct-imports",
+    "construct": "compile-time algorithm run by the export: imported module closure (ShortestTraceSearch)",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "from: directImports.compactMap { numbers[$0] })",
+    "replace": "from: [])",
+    "expect_layer": "tests",
+    "expect_test": "ImportedModuleClosureTests",
+    "why": "The search starts from no module, so the export bundles no imported module and names none: the root's EXTENDS and INSTANCE lines name modules that are not in the bundle."
+  },
+  {
+    "id": "state-reading-closure-ignores-initializer-calls",
+    "construct": "compile-time algorithm run by the export: functions called against substituted initial state (ShortestTraceSearch)",
+    "file": "Sources/SwiftTLA/SpecCompilation.swift",
+    "find": "from: Self.calledFunctions(in: roots).map { $0.ordinal + 1 })",
+    "replace": "from: [])",
+    "expect_layer": "tests",
+    "expect_test": "StateReadingDefinitionExportTests",
+    "why": "A function that an initializer calls is taken to read the state by name, so the initial-state predicate calls it against the candidate value of an earlier variable while its definition reads the variable itself."
   }
 ]

@@ -116,7 +116,13 @@ it shares nothing with `DependencyOrder`, whose order it checks.
 The module linker finds the module closure and checks a bundle's closure with
 `PostOrderClosure` (depth-first post-order from roots, or the first cycle),
 takes each entry's sub-closure with `ShortestTraceSearch`, and folds the
-visible symbols with `VisibleSymbols`. One model answers one question:
+visible symbols with `VisibleSymbols`. The export orders a module's own
+definitions with `DependencyOrder` (once for the definitions declared before
+the instances, once for those after), closes the imported modules and the
+functions called against substituted initial state with `ShortestTraceSearch`
+run with no goal, and chooses and orders the PlusCal `define` section with
+`ShortestTraceSearch` and `PostOrderClosure` (`ExportGraph` in
+`SpecCompilation.swift`). One model answers one question:
 `PostOrderClosure` stops at the first cycle and records the edges it reads,
 while the liveness checker's strongly connected components cover every node.
 
