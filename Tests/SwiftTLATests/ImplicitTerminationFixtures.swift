@@ -7,7 +7,7 @@ enum ImplicitTerminationCounter {
     enum Action: String, CaseIterable, Sendable { case advance }
 
     static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-        Algorithm("counter") {
+        Algorithm("counter", fairness: .weak) {
             Do(Action.advance, when: state.value < 5) {
                 state.value += 1
                 Stop()
@@ -22,7 +22,7 @@ enum ExplicitTerminationCounter {
     enum Action: String, CaseIterable, Sendable { case advance, Terminating }
 
     static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-        Algorithm("counter") {
+        Algorithm("counter", fairness: .weak) {
             Do(Action.advance, when: state.value < 5) {
                 state.value += 1
                 Stop()
