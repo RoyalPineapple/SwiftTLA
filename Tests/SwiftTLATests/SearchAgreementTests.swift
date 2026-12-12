@@ -86,8 +86,6 @@ struct SearchAgreementTests {
         #expect(exhaustive.transitions.count == 2)
     }
 
-    // A failing step ends the check with the error the step throws. The streaming search, which
-    // does not keep a graph, records it and goes on.
     @Test("A reached alternative failure survives the state limit on a later successful sibling")
     func stateLimitPreservesEarlierAlternativeFailure() throws {
         try expectEarlierFailure(EitherBranchDivisionFailureModel.Machine.makeMachine(), action: .pick)
@@ -119,6 +117,17 @@ struct SearchAgreementTests {
             #expect(summary.firstEvaluationFailure == .divisionByZero)
             #expect(events == expectedEvents)
         }
+
+        var observed: [MachineActionEvaluationFailure<Machine.Action>] = []
+        #expect(throws: ExplorationError.stateLimitExceeded(1)) {
+            try MachineValidator.run(initialMachines: [initial], maximumStates: 1,
+                checking: checks, stopOnViolation: false) { event in
+                if case .evaluationFailure(_, let action, let reason) = event {
+                    observed.append(.init(action: action, reason: reason))
+                }
+            }
+        }
+        #expect(observed == [failure])
     }
 
     @Test("A state limit still stops before an unevaluated failing alternative")
@@ -131,6 +140,8 @@ struct SearchAgreementTests {
         }
     }
 
+    // A failing step ends the check with the error the step throws. The streaming search, which
+    // does not keep a graph, records it and goes on.
     @Test("A failing step ends the check with the step's error")
     func stepEvaluationFailure() throws {
         typealias Machine = SearchAgreementFailingStep.Machine
