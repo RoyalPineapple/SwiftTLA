@@ -260,11 +260,12 @@ package enum TLASpecVerifier {
     /// macro emits them even when the model does not compile.
     package static func helperOverloads(in declaration: some DeclGroupSyntax) -> [DeclSyntax] {
         let members = declaration.memberBlock.members
-        guard let source = try? findSpec(in: members) else { return [] }
+        let name = declaration.asProtocol(NamedDeclSyntax.self)?.name.text
+        guard let source = try? findSpec(in: members, defaultName: name) else { return [] }
         return ModelHelperFunctions.modelExpressionOverloads(in: members, closure: source.closure)
     }
 
-    package static func findSpec(in members: MemberBlockItemListSyntax, defaultName: String? = nil) throws -> ModelSpecificationSyntax.Specification? {
+    package static func findSpec(in members: MemberBlockItemListSyntax, defaultName: String?) throws -> ModelSpecificationSyntax.Specification? {
         do {
             return try ModelSpecificationSyntax.find(in: members, defaultName: defaultName)
         } catch {

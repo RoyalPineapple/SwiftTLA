@@ -1070,5 +1070,15 @@
     "expect_layer": "tests",
     "expect_test": "StandardFoldLibraryTests/checkedFoldOrder",
     "why": "Evaluating recursion before mapping changes the first overflow operand from the first chosen member to the last."
+  },
+  {
+    "id": "missing-implicit-model-helper",
+    "construct": "Model expression overloads with the enclosing declaration as the default specification name",
+    "file": "Sources/SwiftTLANativeCompiler/ModelSourceCompiler.swift",
+    "find": "let name = declaration.asProtocol(NamedDeclSyntax.self)?.name.text\n        guard let source = try? findSpec(in: members, defaultName: name) else { return [] }",
+    "replace": "guard let source = try? findSpec(in: members, defaultName: nil) else { return [] }",
+    "expect_layer": "tests",
+    "expect_test": "StandardFoldLibraryTests/preservesLocalFoldShadowing",
+    "why": "Without the enclosing name, helper discovery skips a valid unnamed spec and Swift sees only the concrete Int overload."
   }
 ]
