@@ -49,3 +49,15 @@ struct StandardFoldLibraryTests {
         #expect(bundle.tla.contains("FoldOperators!mapThenFoldSet("))
     }
 }
+
+extension StandardFoldLibraryTests {
+    @Test("Local recursion shadows the member helper and uses its own value argument")
+    func preservesLocalFoldShadowing() throws {
+        var machine = try LocalFoldShadowModel.Machine.makeMachine()
+        try machine.send(.fold)
+        #expect(machine.state.total == 6)
+
+        let model = try compiledFixture(LocalFoldShadowModel.self, in: "StandardFoldLibraryFixtures.swift")
+        #expect(try model.render().tlaBundle.root.tla.contains("LET RECURSIVE iter(_)"))
+    }
+}
