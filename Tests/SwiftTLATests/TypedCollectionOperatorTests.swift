@@ -720,7 +720,9 @@ private enum FoldGeneratedModel {
         #expect(formalAction.contains("value |-> (element - accumulated)"))
         #expect(!formalAction.contains("FoldRight("))
         let plusCal = try rendered.plusCalBundle().root.tla
-        #expect(plusCal.contains("FoldRight(LAMBDA element, accumulated : (element - accumulated), values, 4)"))
+        let use = try #require(plusCal.range(of: "FoldRight(LAMBDA element, accumulated : (element - accumulated), values, 4)"))
+        let declaration = try #require(plusCal.range(of: "LOCAL FoldRight("))
+        #expect(declaration.lowerBound < use.lowerBound)
         #expect(plusCal.components(separatedBy: "LOCAL FoldRight(").count == 2)
         #expect(rendered.tlaBundle.imports.map(\.name) == ["Folds", "Functions"])
 

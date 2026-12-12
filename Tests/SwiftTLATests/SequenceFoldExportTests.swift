@@ -211,6 +211,24 @@ extension SequenceFoldExportTests {
         }
     }
 
+    @Test("A fold evaluates its checked starting value even when the combination ignores it")
+    func foldChecksUnusedStartingValue() throws {
+        let combination = FormalLambda(parameters: ["item", "accumulated"], body: .variable("item"))
+        let initial = StateExpr.add(.variable("base"), .int(1))
+        let fold = StateExpr.foldFunction(combination, initial: initial, sequence: .variable("values"))
+        let rendered = try canonicalTestSpec(
+            variables: [("base", .value(.int(Int.max))), ("values", .value(.tuple([.int(7)]))),
+                        ("result", .value(.int(0)))],
+            actions: [("assignFold", .assign(.named("result"), fold), [])]
+        ).compile().productExport()
+        let lines = rendered.tlaBundle.tla.split(whereSeparator: \.isNewline)
+        let assignment = try #require(lines.first { $0.hasPrefix("assignFold == ") })
+        #expect(assignment.contains("IF "))
+        #expect(assignment.contains("FoldRight(LAMBDA"))
+        #expect(lines.contains { $0.hasPrefix("__SwiftTLAOverflowFailure0 == ") })
+        #expect(lines.contains("__SwiftTLAOverflowOperands0 == <<base, 1>>"))
+    }
+
     @Test("The intrinsic fold commits its right-to-left result or reports its reached modulo error",
           .enabled(if: pinnedTLCIsInstalled))
     func checkedFoldSuccessAndFailure() throws {
@@ -236,19 +254,25 @@ extension SequenceFoldExportTests {
             let name = try #require(definition.split(separator: " ").first)
             return index < predicates.count ? String(name) : "\(name) = 0"
         }
+        // Check the emitted action and diagnostic definitions in their own module.
+        let terminator = try #require(failure.tla.range(of: "\n====\n", options: .backwards))
         let probe = """
-        ---- MODULE CheckedSequenceFoldProbe ----
-        EXTENDS \(failure.root.name)
+        \(failure.tla[..<terminator.lowerBound])
         FoldFailure == IF \(diagnostics.joined(separator: " /\\ "))
                       THEN ~ENABLED (direct) /\\ ~ENABLED (captured) ELSE FALSE
         ====
         """
         let config = failure.cfg.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("CONSTANT ") }
             .map(String.init).joined(separator: "\n")
+        let dependencies: [TLAModuleBundle.ModuleDependency]
+        switch failure.provenance {
+        case .compiled(_, _, let edges), .external(let edges): dependencies = edges
+        }
         let (outcome, diagnostic) = try pinnedTLCRun(
-            modules: failure.files.map { ($0.name, $0.tla) } + [("CheckedSequenceFoldProbe", probe)],
-            root: "CheckedSequenceFoldProbe", cfg: config + "\nINIT Init\nNEXT Next\nINVARIANT FoldFailure\nCHECK_DEADLOCK FALSE\n",
-            id: "checked-fold-failure")
+            modules: failure.imports.map { ($0.name, $0.tla) } + [(failure.root.name, probe)],
+            root: failure.root.name, cfg: config + "\nINIT Init\nNEXT Next\nINVARIANT FoldFailure\nCHECK_DEADLOCK FALSE\n",
+            id: "checked-fold-failure", dependencies: dependencies)
         #expect(outcome == .completed, "\(diagnostic)")
+        #expect(diagnostic.contains("1 distinct states found"), "\(diagnostic)")
     }
 }
