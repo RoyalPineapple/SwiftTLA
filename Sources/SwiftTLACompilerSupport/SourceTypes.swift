@@ -104,7 +104,7 @@ package final class SourceTypeResolver {
         var variants: [String: CompiledVariantType] = [:]
         for (name, declaration) in metadata.variants {
             if let problem = declaration.problem {
-                variantDiagnostics[name] = CompiledValueType.diagnostic("types.\(name)", problem)
+                variantDiagnostics[name] = CompiledValueType.diagnostic("types.\(name)", "\(name): \(problem)")
                 continue
             }
             do {

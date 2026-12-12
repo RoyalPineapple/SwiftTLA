@@ -102,7 +102,22 @@ struct RecursiveDataContractTests {
         ])))
         let tla = try compiledFixture(NamedEventProbe.self, in: Self.fixture).render().tlaBundle.root.tla
         #expect(tla.contains("[tag |-> \"named\", label |-> \"go\", count |-> 1]"), "\(tla)")
-        #expect(tla.contains("(LET text == (event).label IN text)"), "\(tla)")
+        // The helper's parameter shares the state variable's name, so the export renames it (TLA+ does not let a
+        // definition's parameter hide a variable); the switch reads the renamed parameter.
+        let event = try Self.parameter(of: "label", in: tla)
+        #expect(event != "event", "\(tla)")
+        #expect(tla.contains("(CASE (\(event)).tag = \"none\" -> \"\" [] (\(event)).tag = \"named\" -> "
+            + "(LET text == (\(event)).label IN text))"), "\(tla)")
+    }
+
+    /// The name a helper's exported definition gives its first parameter: `name(parameter, ...) == ...`.
+    static func parameter(of helper: String, in tla: String) throws -> String {
+        let line = try #require(tla.split(separator: "\n").first {
+            $0.trimmingCharacters(in: .whitespaces).hasPrefix(helper + "(") && $0.contains(") == ")
+        }, "\(tla)")
+        let open = try #require(line.firstIndex(of: "("))
+        let rest = line[line.index(after: open)...]
+        return String(rest.prefix { $0 != "," && $0 != ")" })
     }
 
     @Test("a tree's formal value is the tagged record, and it reads back")
@@ -129,11 +144,15 @@ struct RecursiveDataContractTests {
         for signature in ["insert(_, _)", "size(_)", "contains(_, _)"] {
             #expect(recursive.contains(signature), "\(signature) is missing from \(recursive)")
         }
-        // A switch is a CASE on the tag; each payload binding is a LET over the values.
-        #expect(tla.contains("CASE (tree).tag = \"leaf\" -> "), "\(tla)")
-        #expect(tla.contains("[] (tree).tag = \"node\" -> "), "\(tla)")
-        #expect(tla.contains("LET left == (tree).values[1]"), "\(tla)")
-        #expect(tla.contains("right == (tree).values[3]"), "\(tla)")
+        // A switch is a CASE on the tag; each payload binding is a LET over the values. The helper's parameter
+        // shares the state variable's name, so the export renames it.
+        let tree = try Self.parameter(of: "size", in: tla)
+        #expect(tree != "tree", "\(tla)")
+        #expect(tla.contains("size(\(tree)) == (CASE (\(tree)).tag = \"leaf\" -> 0 [] (\(tree)).tag = \"node\" -> "
+            + "(LET left == (\(tree)).values[1] right == (\(tree)).values[3] IN ((size(left) + 1) + size(right))))"),
+            "\(tla)")
+        #expect(tla.contains("(LET left == (\(tree)).values[1] key == (\(tree)).values[2] right == (\(tree)).values[3] IN"),
+            "\(tla)")
         // A wildcard binds nothing.
         #expect(!tla.contains("_ == "), "\(tla)")
     }
