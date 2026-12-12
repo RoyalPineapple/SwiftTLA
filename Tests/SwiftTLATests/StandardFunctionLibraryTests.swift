@@ -12,6 +12,22 @@ struct StandardFunctionLibraryTests {
         #expect(machine.snapshot == before)
     }
 
+    @Test("range retains only values and restrict returns exactly the requested keys")
+    func restrictAndRange() throws {
+        var machine = try PointwiseFunctionModel.Machine.makeMachine()
+        try machine.send(.range)
+        #expect(machine.state.image.isEmpty)
+        try machine.send(.combine)
+        try machine.send(.range)
+        #expect(machine.state.image == [8, 26])
+        try machine.send(.restrict)
+        #expect(machine.state.result == [3: 30])
+        try machine.send(.range)
+        #expect(machine.state.image == [30])
+
+        #expect(FunctionOperators.range([1: 9, 2: 9, 3: 4]) == [9, 4])
+    }
+
     @Test("the linked pointwise definition has the first function domain and a two-argument operator")
     func exportsPointwiseDomainAndOperator() throws {
         let model = try compiledFixture(PointwiseFunctionModel.self, in: "StandardFunctionLibraryFixtures.swift")
@@ -21,6 +37,8 @@ struct StandardFunctionLibraryTests {
         #expect(definition.contains("DOMAIN left"))
         #expect(definition.contains("combine(left["))
         #expect(definition.contains("right["))
+        #expect(definition.contains("restrict(function, domain)"))
+        #expect(definition.contains("range(function)"))
         #expect(bundle.tla.contains("FunctionOperators"))
     }
 }
