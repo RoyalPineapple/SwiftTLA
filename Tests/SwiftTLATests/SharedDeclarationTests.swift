@@ -70,10 +70,16 @@ struct SharedDeclarationTests {
             linked: Self.linked).render().tlaBundle.tla
         // Hand-written expectation: the enum is its raw strings, the record a TLA+ record of its two fields.
         #expect(tla.contains(#"phase = "idle""#))
-        // An assignment is written through a temporary: LET __atomic_N == "Busy" IN ... phase' = __atomic_N.
-        #expect(tla.contains(#"== "Busy" IN"#))
-        #expect(tla.contains("phase' = __atomic_"))
-        #expect(tla.contains(#"[owner |-> "Busy", count |-> 1]"#))
+        let start = try #require(tla.split(whereSeparator: \.isNewline).first { $0.hasPrefix("start == ") })
+        let busyBindings = start.matches(of: #/\bLET ([A-Za-z_][A-Za-z_0-9]*) == "Busy" IN\b/#)
+        let phaseWrites = start.matches(of: #/\bphase' = ([A-Za-z_][A-Za-z_0-9]*)(?=\s*(?:\)|/\\|$))/#)
+        try #require(busyBindings.count == 1)
+        try #require(phaseWrites.count == 1)
+        let binding = busyBindings[0]
+        let write = phaseWrites[0]
+        #expect(write.1 == binding.1)
+        #expect(binding.range.upperBound <= write.range.lowerBound)
+        #expect(start.contains(#"[owner |-> "Busy", count |-> 1]"#))
     }
 
     @Test("a shared type exports the formal values of the same declaration nested in the model")

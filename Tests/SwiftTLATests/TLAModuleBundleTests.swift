@@ -154,6 +154,7 @@ struct TLAModuleBundleTests {
     let source = "{ Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2)) }"
     let closure = try parseClosure(source)
     let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+    #expect(parsed.diagnostics.isEmpty)
     let built = TLASpec("Imported") {
       Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2))
     }
@@ -167,6 +168,11 @@ struct TLAModuleBundleTests {
     )
 
     #expect(try parserTree.compile().identity == builtTree.compile().identity)
+
+    let unlinked = SpecParser.parseSpecClosure(named: "Parsed", closure, linked: [])
+    #expect(unlinked.imports.isEmpty)
+    #expect(unlinked.importConfigurations.isEmpty)
+    #expect(unlinked.diagnostics.map(\.message) == ["Import requires a named formal module."])
   }
 
   @Test("the parser retains formal module parameters for builder fidelity")
