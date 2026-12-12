@@ -25,11 +25,11 @@ struct AlgorithmDefinitionNameExportTests {
 
     // PlusCal calls the named definition. The direct action must commit the same checked
     // increment that supplies its overflow report, without evaluating the raw call a second time.
-    private func expectCheckedIncrement(_ source: String) {
+    private func expectCheckedIncrement(_ source: String, action: String) {
         let call = "__SwiftTLACheckedCall0([site |-> 0, operands |-> <<>>, value |-> count])"
         #expect(source.contains("__SwiftTLACheckedCall0Cell2 == [site |-> 0, operands |-> <<>>, value |-> 1]"))
         #expect(source.contains("value |-> (__SwiftTLACheckedCall0Cell1.value + __SwiftTLACheckedCall0Cell2.value)"))
-        #expect(source.contains("\nadvance == (((pc = \"advance\")) = TRUE /\\ "
+        #expect(source.contains("\n\(action) == (((pc = \"advance\")) = TRUE /\\ "
             + "(LET __SwiftTLACheckedCall0Result == \(call) IN IF __SwiftTLACheckedCall0Result.site = 0 THEN "
             + "(LET __atomic_0 == __SwiftTLACheckedCall0Result.value IN "
             + "((TRUE /\\ count' = __atomic_0) /\\ pc' = \"Done\")) ELSE FALSE))\n"))
@@ -44,7 +44,7 @@ struct AlgorithmDefinitionNameExportTests {
             #expect(text.contains("\nIncrement(value0) == (value0 + 1)\n"))
             #expect(!text.contains("resolvedFunction"))
         }
-        expectCheckedIncrement(exports.direct)
+        expectCheckedIncrement(exports.direct, action: "advance")
         #expect(exports.plusCal.contains("with (__atomic_0 = Increment(count)) {"))
     }
 
@@ -57,7 +57,8 @@ struct AlgorithmDefinitionNameExportTests {
             #expect(text.contains("\n__NamedSteps_resolvedFunction0(value0) == (value0 + 1)\n"))
             #expect(!text.contains("\(definition)("))
         }
-        expectCheckedIncrement(exports.direct)
+        // The label stays "advance" even when the definition occupies the action's preferred name.
+        expectCheckedIncrement(exports.direct, action: definition == "advance" ? "advance__2" : "advance")
         #expect(exports.plusCal.contains("with (__atomic_0 = __NamedSteps_resolvedFunction0(count)) {"))
     }
 }
