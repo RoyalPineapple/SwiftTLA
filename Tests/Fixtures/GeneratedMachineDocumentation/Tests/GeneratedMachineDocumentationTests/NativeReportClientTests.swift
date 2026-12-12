@@ -10,6 +10,7 @@ struct NativeReportClientTests {
 
         #expect(report.searchIdentity == .view)
         #expect(report.selectedViewOperator == operatorName)
+        #expect(report.selectedViewName == nil)
         #expect(report.context.scenario?.configuredCheckingMode == .exhaustive)
         #expect(report.context.behavior == .specification)
         #expect(report.context.hasActionConstraint)
@@ -56,6 +57,58 @@ struct NativeReportClientTests {
             Issue.record("Expected a state-limit result")
             return
         }
+        #expect(truncation.context.traversal?.distinctStates == 1)
+        #expect(truncation.context.traversal?.retainedTransitions == 0)
+    }
+
+    @Test("The authored name of a selected VIEW survives a state limit")
+    func namedViewScope() throws {
+        let scenario = ViewedHistoryReport.Machine.ValidationScenario.run("named", checking: [.historyBelowTwo],
+            deadlock: nil, view: .phaseKey)
+        let report = try scenario.checkReport(maximumStates: 1)
+        #expect(report.selectedViewName == "phaseKey")
+        #expect(report.selectedViewOperator == scenario.selectedViewOperator)
+        #expect(report.searchIdentity == .view)
+        #expect(report.context.traversal?.identity == .view)
+        #expect(report.context.startingSelection == .configuredCandidates)
+        guard case .incomplete = report.outcome else {
+            Issue.record("Expected a state-limit result")
+            return
+        }
+    }
+
+    @Test("A public report counts candidates excluded by each constraint at the actual traversal boundary")
+    func constraintScope() throws {
+        let scenario = ConstraintReport.Machine.ValidationScenario.run("constraintScope", checking: [], deadlock: nil)
+        let report = try scenario.checkReport(maximumStates: 1)
+        #expect(report.startingSnapshots.map(\.state.value) == [0, 1])
+        #expect(report.context.hasStateConstraint == true)
+        #expect(report.context.hasActionConstraint)
+        let traversal = try #require(report.context.traversal)
+        #expect(traversal.initialIdentities == 1)
+        #expect(traversal.distinctStates == 1)
+        #expect(traversal.retainedTransitions == 0)
+        #expect(traversal.exclusions.initialStateCandidates == 1)
+        #expect(traversal.exclusions.successorStateCandidates == 1)
+        #expect(traversal.exclusions.actionCandidates == 1)
+        guard case .exhausted = report.outcome else {
+            Issue.record("The two excluded successors consume no state budget")
+            return
+        }
+
+        let simulation = ConstraintReport.Machine.ValidationScenario.run("sampleConstraints", checking: [], deadlock: nil,
+            checkingMode: .simulation(traces: 1, maximumDepth: 1))
+        var generator = SystemRandomNumberGenerator()
+        let sample = try simulation.simulationReport(using: &generator)
+        #expect(sample.hasStateConstraint == true)
+        #expect(sample.hasActionConstraint)
+        #expect(sample.exclusions.initialStateCandidates == 1)
+        #expect(sample.exclusions.successorStateCandidates == 1)
+        #expect(sample.exclusions.actionCandidates == 1)
+        guard case .inconclusive(_, .deadEnd) = sample.outcome else {
+            Issue.record("Expected the sample to stop at the two excluded successors")
+            return
+        }
     }
 
     @Test("The full search finds the history violation and compares it with the expectation", arguments: [false, true])
@@ -69,6 +122,7 @@ struct NativeReportClientTests {
 
         #expect(report.searchIdentity == .fullSnapshot)
         #expect(report.selectedViewOperator == nil)
+        #expect(report.selectedViewName == nil)
         #expect(report.checking.properties == [.historyBelowTwo])
         #expect(report.propertyResults[.historyBelowTwo]?.expected == (expectsViolation ? .violated : .satisfied))
         #expect(report.propertyResults[.historyBelowTwo]?.observed == .violated)
@@ -141,7 +195,9 @@ struct NativeReportClientTests {
         let report = try scenario.checkReport(maximumStates: 3)
 
         #expect(report.context.scenario?.configuredCheckingMode == .simulation(traces: 3, maximumDepth: 1))
+        #expect(report.context.startingSelection == .configuredCandidates)
         #expect(report.context.behavior == .initialAndNext)
+        #expect(report.context.fairnessResolution == .notRequested)
         #expect(report.maximumStates == 3)
         #expect(report.effectiveFairness == nil)
         guard case .counterexample(let witness) = report.outcome else {
@@ -163,6 +219,8 @@ struct NativeReportClientTests {
 
         #expect(sample.maximumTraces == 3)
         #expect(sample.maximumDepth == 1)
+        #expect(sample.completedTraces == 3)
+        #expect(sample.startingSelection == .configuredCandidates)
         #expect(sample.behavior == .initialAndNext)
         #expect(sample.checking.properties == [.historyBelowTwo])
         #expect(sample.startingSnapshots.map(\.state.history) == [0])
@@ -173,5 +231,18 @@ struct NativeReportClientTests {
         }
         #expect(reason == .maximumDepth)
         #expect(trace.map(\.state.state.history) == [0, 1])
+
+        let deeper = Machine.ValidationScenario.run("deeper", checking: [.historyBelowTwo], deadlock: nil,
+            checkingMode: .simulation(traces: 3, maximumDepth: 2), behavior: .initialAndNext, view: .phaseKey)
+        let decisive = try deeper.simulationReport(using: &generator)
+        #expect(decisive.maximumTraces == 3)
+        #expect(decisive.completedTraces == 1)
+        #expect(decisive.configuredViewName == "phaseKey")
+        #expect(decisive.configuredViewOperator == deeper.selectedViewOperator)
+        guard case .counterexample(let sampleWitness) = decisive.outcome else {
+            Issue.record("Expected the first two-step sample to find history 2")
+            return
+        }
+        #expect(sampleWitness.trace.map(\.state.state.history) == [0, 1, 2])
     }
 }

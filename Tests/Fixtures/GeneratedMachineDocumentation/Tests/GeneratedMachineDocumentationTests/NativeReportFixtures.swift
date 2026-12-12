@@ -21,8 +21,25 @@ enum ViewedHistoryReport {
             ActionConstraint(on: state.history) { _, after in after <= 2 }
             let historyBelowTwo = Invariant { state.history < 2 }
             let historyAtZero = Invariant { state.history == 0 }
+            StateView("phaseKey", state.phase)
             Validation("byPhase") { }.viewing(state.phase).checking(only: [historyBelowTwo]).checkingDeadlock(false)
             Validation("viewedViolation") { }.viewing(state.phase).checking(only: [historyAtZero]).checkingDeadlock(false)
+        }
+    }
+}
+
+@TLAModel
+enum ConstraintReport {
+    struct State { var value: Int }
+    enum Action: String, CaseIterable, Sendable { case stateExcluded, actionExcluded }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+            let state = State.initially(in: scope, value: .oneOf(IntRange(0, through: 1)))
+            Do(Action.stateExcluded, when: state.value == 0) { Assign(state.value, to: 2) }
+            Do(Action.actionExcluded, when: state.value == 0) { Assign(state.value, to: 3) }
+            StateConstraint(state.value == 0)
+            ActionConstraint(on: state.value) { _, after in after != 3 }
         }
     }
 }

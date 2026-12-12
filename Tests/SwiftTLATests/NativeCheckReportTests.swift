@@ -13,6 +13,7 @@ struct NativeCheckReportTests {
         }
         #expect(report.selectionSummary == .noRequirements)
         #expect(report.context.scenario == nil)
+        #expect(report.context.startingSelection == .currentSnapshot)
         #expect(report.context.behavior == .specification)
         #expect(report.description.contains("Selected requirements · NONE"))
     }
@@ -43,8 +44,83 @@ struct NativeCheckReportTests {
             return
         }
         #expect(report.context.suppliedFairness == nil)
+        #expect(report.context.fairnessResolution == .resolved)
         #expect(report.context.traversalFairness.map(\.name) == (try initial.fairnessConditions().map(\.name)))
         #expect(report.context.traversalFairness.map(\.isStrong) == [false])
+    }
+
+    @Test("A named VIEW retains its authored name before traversal passes initial admission")
+    func namedViewDuringInitialAdmission() throws {
+        let scenario = TupleViewAdmissionModel.Machine.ValidationScenario.run("namedView", checking: [],
+            deadlock: nil, view: .evaluated)
+        let report = try scenario.checkReport(maximumStates: 1)
+        #expect(report.selectedViewName == "evaluated")
+        #expect(report.searchIdentity == .view)
+        #expect(report.context.traversal?.initialIdentities == 1)
+        #expect(report.context.traversal?.distinctStates == 1)
+        guard case .incomplete = report.outcome else {
+            Issue.record("Expected initial admission to reach the state limit")
+            return
+        }
+    }
+
+    @Test("A reached boundary match counts the evaluated state-constraint rejection")
+    func reportsStateConstraintRejections() throws {
+        let scenario = ReachabilityCounter.Machine.ValidationScenario.run("boundary",
+            configuration: try .init(target: 2, exploredThrough: 1), checking: [.Target], deadlock: nil)
+        let report = try scenario.checkReport(maximumStates: 2)
+        #expect(report.context.hasStateConstraint == true)
+        #expect(report.context.traversal?.exclusions.successorStateCandidates == 1)
+        #expect(report.context.traversal?.distinctStates == 2)
+        #expect(report.context.traversal?.retainedTransitions == 1)
+        guard case .exhausted = report.outcome, case .reached(_, true)? = report.goals[.Target] else {
+            Issue.record("Expected a checked match at an excluded boundary")
+            return
+        }
+    }
+
+    @Test("An interrupted report discloses unavailable fairness and the traversal's actual identity")
+    func unavailableFairnessPreservesSafety() throws {
+        let scenario = NativeReportScopeScenario()
+        let report = try scenario.checkReport(maximumStates: 2)
+        #expect(report.context.fairnessResolution == .unavailable)
+        #expect(report.context.suppliedFairness == nil)
+        #expect(report.context.traversalFairness.isEmpty)
+        #expect(report.searchIdentity == .fullSnapshot)
+        #expect(report.selectedViewOperator == nil)
+        guard case .counterexample(let violation) = report.outcome else {
+            Issue.record("Expected the safety finding even though fairness resolution threw")
+            return
+        }
+        #expect(violation.violations == [.invariant(.BelowTwo)])
+
+        let limited = try scenario.checkReport(maximumStates: 1)
+        guard case .incomplete = limited.outcome else {
+            Issue.record("Expected the state limit before the safety violation")
+            return
+        }
+        #expect(limited.searchIdentity == .fullSnapshot)
+        #expect(limited.context.fairnessResolution == .unavailable)
+        #expect(limited.context.traversal?.distinctStates == 1)
+    }
+
+    @Test("A simulation selection reports actual sampled starts even when invoking graph traversal")
+    func selectedInitialSampling() throws {
+        typealias Machine = FiniteRandomSubsetInitialModel.Machine
+        let sample = Machine.ValidationScenario.run("sample", checking: [], deadlock: nil,
+            checkingMode: .simulation(traces: 1, maximumDepth: 1))
+        let full = Machine.ValidationScenario.run("full", checking: [], deadlock: nil)
+        let sampledReport = try sample.checkReport(maximumStates: 8)
+        let fullReport = try full.checkReport(maximumStates: 8)
+        #expect(sampledReport.context.startingSelection == .sampledCandidates)
+        #expect(Set(sampledReport.startingSnapshots.map(\.state.chosen)).count == 2)
+        #expect(fullReport.context.startingSelection == .configuredCandidates)
+        #expect(Set(fullReport.startingSnapshots.map(\.state.chosen)) == [1, 2, 3])
+        var generator = SystemRandomNumberGenerator()
+        let simulation = try sample.simulationReport(using: &generator)
+        #expect(simulation.startingSelection == .sampledCandidates)
+        #expect(Set(simulation.startingSnapshots.map(\.state.chosen)).count == 2)
+        #expect(simulation.completedTraces == 1)
     }
 
     @Test("An unreachable observation and an unmet reachability requirement have distinct summaries")
