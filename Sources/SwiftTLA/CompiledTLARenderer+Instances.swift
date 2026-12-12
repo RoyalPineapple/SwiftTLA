@@ -30,7 +30,7 @@ extension CompiledTLARenderer {
         case .value(.integer(let value)) where configuredInt64 != nil:
             return .text(ConfiguredInt64.literal(value))
         case .value(let value):
-            return try .literal(RenderedSpecification.renamingModelValues(value.text(using: layout),
+            return try .literal(RenderedSpecification.renamingModelValues(value.rendered(using: layout),
                 names: modelValueSymbols))
         case .setLiteral where expressionOutlines.uses[operand] == nil:
             let constants = operand.children.compactMap { child -> String? in
