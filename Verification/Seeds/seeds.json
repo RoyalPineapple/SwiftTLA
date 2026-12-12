@@ -1480,5 +1480,15 @@
     "expect_layer": "tests",
     "expect_test": "SequenceIndexConversionTests/preferredSequenceAliasPreservesAllLegalStarts",
     "why": "A nonempty literal becomes an ordinary dictionary before the generated offset check and the preferred start fails to compile. An empty literal already names its type."
+  },
+  {
+    "id": "control-label-preserves-reserved-spelling",
+    "construct": "PlusCal control label and translated operator identity",
+    "file": "Sources/SwiftTLA/CompiledLayout.swift",
+    "find": "counts[source, default: 0] > 1 || tlaDeclarationStem(source) != source",
+    "replace": "counts[source, default: 0] > 1",
+    "expect_layer": "tests",
+    "expect_test": "AlgorithmPlusCalRendererTests",
+    "why": "A unique control label can still be illegal as a translated operator. The exported label and jump must use the same fresh name while retaining the authored identity."
   }
 ]
