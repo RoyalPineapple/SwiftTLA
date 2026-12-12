@@ -34,10 +34,11 @@ struct ClientCentricModuleTests {
 
   @Test("typed ClientCentric helpers preserve the parameterized module and explicit instance")
   func typedConstructorsUseTheNamedInstance() throws {
-    guard case .librarySource = ClientCentric.tlaLinkage else {
+    guard case .librarySource(let helpers) = ClientCentric.tlaLinkage else {
       Issue.record("Expected the constructor helpers to come from the linked authored library")
       return
     }
+    #expect(!helpers.contains("FormalDefinition("))
     let model = try CompiledModel(source: Self.source(), declarationNamed: "ClientCentricProbe", linked: Self.linked)
     let bundle = try model.render().tlaBundle
     let library = try #require(bundle.imports.first { $0.name == "ClientCentric" })

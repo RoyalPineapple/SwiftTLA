@@ -16,7 +16,11 @@ extension LibraryExpansion {
             throw LibraryDeclarationError()
         }
         let name = library.name.sourceIdentifierName
-        let source = StringLiteralExprSyntax(content: sharedSource(of: library, dropping: "TLALibrary"))
+        // A linked library contributes helper functions and their nested types. LinkedDeclarations
+        // gets the formal module as a TLASpec value. Reparsing its Swift builder can exhaust the stack.
+        var helpers = library
+        helpers.memberBlock.members = library.memberBlock.members.filter { !$0.decl.is(VariableDeclSyntax.self) }
+        let source = StringLiteralExprSyntax(content: sharedSource(of: helpers, dropping: "TLALibrary"))
         let overloads = HelperFunctionSyntax.staticFunctions(in: library.memberBlock.members)
             .filter { function in
                 !function.modifiers.contains { ["private", "fileprivate"].contains($0.name.text) }
