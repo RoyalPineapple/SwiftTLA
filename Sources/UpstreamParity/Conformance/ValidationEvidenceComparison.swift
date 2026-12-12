@@ -64,7 +64,10 @@ package enum ValidationEvidenceComparison {
         let actions: [RenderedAction]
         let directory: URL
 
-        package init(oracle: URL, caseID: String, actions: [RenderedAction], directory: URL, executable: URL? = nil) throws {
+        package init(
+            native _: URL, oracle: URL, caseID: String, maximumStates _: Int,
+            actions: [RenderedAction], directory: URL, executable: URL? = nil
+        ) throws {
             self.input = oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz")
             self.caseID = caseID
             self.actions = actions

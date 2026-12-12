@@ -231,8 +231,8 @@ struct ValidationEvidenceComparisonTests {
             let root = try fixture(nativeEdgeTarget: target, nativeAction: action)
             defer { try? FileManager.default.removeItem(at: root) }
             let oracle = root.appendingPathComponent("oracle")
-            let prepared = try ValidationEvidenceComparison.GeneratedSpool(oracle: oracle, caseID: "fixture",
-                actions: actions, directory: root.appendingPathComponent("shared"))
+            let prepared = try ValidationEvidenceComparison.GeneratedSpool(native: root.appendingPathComponent("native"),
+                oracle: oracle, caseID: "fixture", maximumStates: 100, actions: actions, directory: root.appendingPathComponent("shared"))
             let difference = try compare(root, actions: actions, prepared: prepared).difference
             #expect(difference == (target == 1 && action == "advance" ? nil : "complete labeled edge set"))
             let reference = try fixture(tlcAction: action)
