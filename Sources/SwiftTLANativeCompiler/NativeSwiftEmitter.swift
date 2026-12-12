@@ -396,6 +396,21 @@ struct NativeSwiftEmitter {
         }
     }
 
+    func materializedSnapshotValue(_ id: VariableID, type: CompiledValueType) throws -> String {
+        guard case .stringKeyedDictionary = stateProjection(id), let field = stateMemberNames[id],
+              case .dictionary(_, let element) = type else {
+            return try formalValue(stateValue(id, prefix: "snapshot."), type: type, receiver: "Self")
+        }
+        // The typed state read is useful for computation. A materialized projection can apply the
+        // same NFC conversion as it builds the formal function, skipping the intermediate dictionary.
+        let key = "SwiftTLA._nativeFormalString(SwiftTLA._NativeString(sourceString: entry.key).formalString)"
+        let body = try formalDictionaryValueExpression("value", key: key, element: element)
+        let valueType = try swiftType(element)
+        let project = sharedFunctionName("_nativeFormalValue", signature:
+            "(_ value: [\(nativeStringType): \(valueType)]) throws -> SwiftTLA.TLAValue { return \(body) }")
+        return "try Self.\(project)(snapshot.state.\(field))"
+    }
+
     func stateValue(_ id: VariableID, prefix: String = "state.") throws -> String {
         guard !prefix.isEmpty, let field = stateMemberNames[id] else { return prefix + variable(id) }
         if let scope = stateProjectionScopes.last(where: { $0.snapshot == prefix }), needsStateProjection(id) {
