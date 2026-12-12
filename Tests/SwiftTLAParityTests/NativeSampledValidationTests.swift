@@ -57,14 +57,15 @@ struct NativeSampledValidationTests {
         #expect(report.edges == 6)
     }
 
-    @Test("sampled comparison rejects an invalid earlier behavior")
-    func rejectsInvalidEarlierSample() throws {
+    @Test("sampled comparison rejects an illegal or already failing earlier behavior", arguments: [999, 3])
+    func rejectsInvalidEarlierSample(initialValue: Int) throws {
         let scenario = try sampledScenario()
         let rendered = try compiledFixture(TraceReplayInitialFailure.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario)
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let report = try NativeValidationRunner.run(
             scenario: scenario, caseID: "sampled-earlier", rendered: rendered, maximumStates: 10, to: output)
+        try NativeValidationRunner.verifySampledWitness(scenario: scenario, caseID: "sampled-earlier", report: report, in: output)
         let url = output.appendingPathComponent("sampled-traces.jsonl")
         let original = try Data(contentsOf: url)
         var earlier = try #require(JSONSerialization.jsonObject(with: Data(original.dropLast()))
@@ -72,7 +73,8 @@ struct NativeSampledValidationTests {
         earlier["kind"] = "inconclusive"
         earlier["property"] = ""
         var steps = try #require(earlier["steps"] as? [[String: Any]])
-        steps[0]["state"] = ["x": ["version": 1, "tag": "int", "value": 999]]
+        // The legal start at 3 already violates BelowThree. It cannot end an inconclusive sample.
+        steps[0]["state"] = ["x": ["version": 1, "tag": "int", "value": initialValue]]
         earlier["steps"] = steps
         var forged = try JSONSerialization.data(withJSONObject: earlier, options: [.sortedKeys])
         forged.append(0x0A)
