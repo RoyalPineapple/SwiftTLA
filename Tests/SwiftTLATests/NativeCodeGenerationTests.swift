@@ -736,6 +736,36 @@ struct NativeCodeGenerationTests {
 }
 
 extension NativeCodeGenerationTests {
+    @Test("nested value conditionals emit on a 512 KiB secondary thread")
+    func nestedValueEmissionFitsASecondaryThreadStack() async throws {
+        let compilation = try TLASpec("NestedValueEmission") { Var("count", 0) }.compile()
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "NestedValueEmission"))
+        let condition = CompiledExpression(operation: .value(.boolean(true)), resultType: .bool, children: [])
+        let leaf = CompiledExpression(operation: .value(.integer(0)), resultType: .int, children: [])
+        let depth = 1...40
+        let expression = depth.reduce(leaf) { inner, value in
+            let alternative = CompiledExpression(operation: .value(.integer(value)), resultType: .int, children: [])
+            return CompiledExpression(operation: .ifThenElse, resultType: .int, children: [condition, inner, alternative])
+        }
+
+        // Only emission runs on the small stack. A value conditional visits each nested operand through
+        // the general dispatcher. Building the typed tree here keeps source parsing and outlining out of the test.
+        let emitted: String = try await withCheckedThrowingContinuation { continuation in
+            let thread = Thread {
+                continuation.resume(with: Result {
+                    var emitter = NativeSwiftEmitter(model: model)
+                    return try emitter.expression(expression)
+                })
+            }
+            thread.stackSize = 512 * 1024
+            thread.start()
+        }
+
+        let expected = depth.reduce("0") { inner, alternative in "(true ? \(inner) : \(alternative))" }
+        #expect(emitted == expected)
+    }
+
     @Test("Nested predicates emit Swift that remains valid after macro formatting")
     func nestedPredicateEmission() throws {
         let leaf = StateExpr.forAll(.set(["ready"]), "member", .equal(.variable("count"), .int(0)))
