@@ -21,6 +21,7 @@ struct KVsnapCorpusRenderingTests {
         #expect(bundle.cfg.contains("CONSTANT k1 = k1"))
         let plusCalBundle = try rendered.plusCalBundle()
         for configuration in [bundle.cfg, plusCalBundle.cfg] {
+            #expect(configuration.contains("SPECIFICATION Spec\n"))
             #expect(configuration.contains("PROPERTY Termination"))
             #expect(configuration.contains("CHECK_DEADLOCK TRUE"))
             #expect(!configuration.contains("SYMMETRY"))
@@ -33,7 +34,28 @@ struct KVsnapCorpusRenderingTests {
         #expect(plusCal.contains("InitialState =="))
         #expect(plusCal.contains("SnapshotIsolation == (\\A "))
         #expect(plusCal.contains("SnapshotIsolation_1(InitialState, Range_1(ops))"))
-        #expect(plusCal.contains("Termination ==") == false)
+        // The pinned upstream translation defines Termination within these markers. Re-translating
+        // the fair process replaces our definition, so no copy may occur outside the translation.
+        let lines = plusCal.split(separator: "\n")
+        let begin = try #require(lines.firstIndex(of: "\\* BEGIN TRANSLATION"))
+        let end = try #require(lines.firstIndex(of: "\\* END TRANSLATION"))
+        #expect(lines[..<begin].contains { $0.hasPrefix("fair process (") && $0.hasSuffix(#"\in {t1, t2, t3})"#) })
+        let terminationDefinitions = lines.indices.filter { lines[$0].drop(while: \.isWhitespace).hasPrefix("Termination ==") }
+        try #require(terminationDefinitions.count == 1)
+        let definitionIndex = try #require(terminationDefinitions.first)
+        #expect(begin < definitionIndex && definitionIndex < end)
+        let termination = lines[definitionIndex]
+        #expect(bundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("Termination ==") } == [termination])
+
+        // Upstream Termination is eventual Done for every ProcSet member. The authored model
+        // instantiates that process set with t1, t2 and t3.
+        let quantified = #"Termination == <>(\A "#
+        let processDomain = #" \in {t1, t2, t3} : "#
+        try #require(termination.hasPrefix(quantified))
+        let membership = try #require(termination.range(of: processDomain))
+        let binder = termination[..<membership.lowerBound].dropFirst(quantified.count)
+        try #require(!binder.isEmpty && binder.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" })
+        #expect(termination == #"\#(quantified)\#(binder)\#(processDomain)(pc[\#(binder)] = "Done"))"#)
         let initialState = try #require(plusCal.range(of: "InitialState =="))
         let copy = try #require(plusCal.range(of: "\nSnapshotIsolation_1("))
         let instanceLine = try #require(plusCal.range(of: "\n\(instance)\n"))

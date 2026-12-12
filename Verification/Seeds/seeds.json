@@ -660,5 +660,25 @@
     "expect_layer": "tests",
     "expect_test": "TypedCollectionOperatorTests/rejectsInvalidAndCollidingSetMembers",
     "why": "Swift Set can merge a source-invalid tuple into a valid tuple with the same formal value before the compiler sees the invalid declaration. The test checks both insertion orders and the compilation diagnostic. It does not measure identity cost."
+  },
+  {
+    "id": "authored-model-allows-custom-swift-identity",
+    "construct": "source validation of Swift identity for enum state",
+    "file": "Sources/SwiftTLANativeCompiler/MacroCompilation.swift",
+    "find": "        try Self.rejectCustomEquality(program: program, surface: surface)",
+    "replace": "",
+    "expect_layer": "tests",
+    "expect_test": "EnumDomainTests/rejectsCustomIntegerEnumIdentity",
+    "why": "A stored enum can now supply custom Swift equality or hashing. The source control adds exactly one override to the accepted enum fixture per run and requires the resolved type diagnostic."
+  },
+  {
+    "id": "pluscal-drops-translator-termination-definition",
+    "construct": "selected Termination operator in an exported PlusCal translation",
+    "file": "Sources/SwiftTLA/PlusCalTranslationSection.swift",
+    "find": "            !outsideText.contains(declaration) && !(definedName(declaration).map(outsideNames.contains) ?? false)",
+    "replace": "            definedName(declaration) != \"Termination\"\n                && !outsideText.contains(declaration) && !(definedName(declaration).map(outsideNames.contains) ?? false)",
+    "expect_layer": "tests",
+    "expect_test": "KVsnapCorpusRenderingTests/compiledBundlesPreserveModuleClosureAndProperties",
+    "why": "The PlusCal configuration still selects Termination, but its translation has no definition. The source remains available to a translator rerun, so the test inspects the actual bundled translation as shipped."
   }
 ]

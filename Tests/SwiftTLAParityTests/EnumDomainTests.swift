@@ -1,4 +1,6 @@
+import Foundation
 @testable import SwiftTLA
+import SwiftTLANativeCompiler
 import Testing
 
 struct EnumDomainTests {
@@ -67,7 +69,8 @@ struct EnumDomainTests {
     let initialMachines = try IntEnumToggleModel.Machine.initialMachines()
     #expect(initialMachines.count == 1)
     let initial = try #require(initialMachines.first)
-    #expect(IntEnumToggleModel.Mode.idle == .active)
+    #expect(IntEnumToggleModel.Mode.idle != .active)
+    #expect(Set([IntEnumToggleModel.Mode.idle, .active]).count == 2)
     #expect(initial.state.mode.rawValue == 0)
     #expect(throws: GeneratedMachineError.invalidInitialState) {
       _ = try IntEnumToggleModel.Machine.makeMachine(.init(mode: .active))
@@ -78,10 +81,31 @@ struct EnumDomainTests {
     #expect(graph.transitions.keys.map { $0.state.mode.rawValue }.sorted() == [0, 1])
     #expect(graph.transitions[initial.snapshot]?.first?.target.state.mode.rawValue == 1)
     let active = try #require(graph.transitions.keys.first { $0.state.mode.rawValue == 1 })
+    #expect(active != initial.snapshot)
+    #expect(try initial.formalProjection(of: active).value(for: mode) == .int(1))
     #expect(graph.transitions[active]?.first?.target.state.mode.rawValue == 0)
     #expect(graph.transitions.values.flatMap { $0 }.map(\.action) == [.toggle, .toggle])
     #expect(graph.safetyViolations.isEmpty)
     #expect(try compiledFixture(IntEnumToggleModel.self, in: "EnumDomainFixtures.swift").render().tlaBundle.tla.contains("mode = 0"))
+  }
+
+  @Test("authored identity overrides on enum state are rejected",
+    arguments: ["static func == (lhs: Self, rhs: Self) -> Bool { true }",
+                "func hash(into hasher: inout Hasher) { hasher.combine(0) }"])
+  func rejectsCustomIntegerEnumIdentity(_ declaration: String) throws {
+    let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("EnumDomainFixtures.swift")
+    let source = try String(contentsOf: fixture, encoding: .utf8)
+    let anchor = "case active = 1"
+    try #require(source.components(separatedBy: anchor).count == 2)
+    let changed = source.replacingOccurrences(of: anchor, with: "\(anchor)\n        \(declaration)")
+    do {
+      _ = try CompiledModel(source: changed, declarationNamed: "IntEnumToggleModel")
+      Issue.record("Expected the authored identity override to be rejected")
+    } catch let diagnostic as CompilationDiagnostic {
+      #expect(diagnostic.code == .customEqualityInModelState)
+      #expect(diagnostic.stage == .validation)
+      #expect(diagnostic.path.hasSuffix(".Mode"))
+    }
   }
 
   @Test("string-backed enum defaults retain typed toggles and canonical formal values")
