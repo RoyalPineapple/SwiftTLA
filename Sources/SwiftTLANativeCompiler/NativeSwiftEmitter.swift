@@ -312,12 +312,31 @@ struct NativeSwiftEmitter {
     }
 
     func variable(_ id: VariableID) -> String { variableNames[id]! }
+
+    private enum AuthoredStateProjection {
+        case string
+        case stringKeyedDictionary
+        case checked
+    }
+
     /// The authored state variable `id` is stored as a Swift type other than the one generated code computes with.
     func needsStateProjection(_ id: VariableID) -> Bool {
+        stateProjection(id) != nil
+    }
+
+    private func stateProjection(_ id: VariableID) -> AuthoredStateProjection? {
         guard model.authoredHeader?.state != nil, let type = program.variableTypes[id],
-              let authored = program.layout.variables[id.ordinal].authoredSwiftType else { return false }
-        if case .builder = authored { return false }
-        return authored != computedSwiftType(type)
+              let authored = program.layout.variables[id.ordinal].authoredSwiftType else { return nil }
+        if case .builder = authored { return nil }
+        let computed = computedSwiftType(type)
+        if authored == computed { return nil }
+        switch (authored, computed) {
+        case (.swiftString, .formalString?): return .string
+        case (.swiftDictionary(.swiftString, let value), .swiftDictionary(.formalString, let computedValue)?)
+            where value == computedValue && value.usesNativeScalarStorage:
+            return .stringKeyedDictionary
+        default: return .checked
+        }
     }
 
     /// The Swift type `swiftType(type)` names, in the terms of an authored spelling. A type the
@@ -358,25 +377,23 @@ struct NativeSwiftEmitter {
     }
 
     func authoredStateValue(_ id: VariableID, from value: String) -> String {
-        if storesAuthoredString(id) {
-            return "try SwiftTLA._NativeMachineOperations.authoredString(\(value))"
+        switch stateProjection(id) {
+        case .string: return "try SwiftTLA._NativeMachineOperations.authoredString(\(value))"
+        case .stringKeyedDictionary: return "try SwiftTLA._NativeMachineOperations.authoredStringKeyedDictionary(\(value))"
+        case .checked: return "try SwiftTLA._NativeMachineOperations.checkedProjection(\(value))"
+        case nil: return zeroBasedStateFields.contains(id) ? "try (\(value))._checkingOffsets()" : value
         }
-        if needsStateProjection(id) {
-            return "try SwiftTLA._NativeMachineOperations.checkedProjection(\(value))"
-        }
-        if zeroBasedStateFields.contains(id) {
-            return "try (\(value))._checkingOffsets()"
-        }
-        return value
     }
 
     func nativeStateValue(_ id: VariableID, from value: String) throws -> String {
-        guard needsStateProjection(id) else { return value }
-        if storesAuthoredString(id) {
-            return "SwiftTLA._NativeString(sourceString: \(value))"
+        switch stateProjection(id) {
+        case .string: return "SwiftTLA._NativeString(sourceString: \(value))"
+        case .stringKeyedDictionary: return "(try SwiftTLA._NativeMachineOperations.formalStringKeyedDictionary(\(value)))"
+        case .checked:
+            let type = try swiftType(program.variableTypes[id]!)
+            return "(try SwiftTLA._NativeMachineOperations.checkedProjection(\(value)) as \(type))"
+        case nil: return value
         }
-        let type = try swiftType(program.variableTypes[id]!)
-        return "(try SwiftTLA._NativeMachineOperations.checkedProjection(\(value)) as \(type))"
     }
 
     func stateValue(_ id: VariableID, prefix: String = "state.") throws -> String {

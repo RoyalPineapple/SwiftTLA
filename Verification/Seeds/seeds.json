@@ -1342,6 +1342,26 @@
     "why": "A caller overload of Swift String equality can compare bytes instead of canonical identity. The fixture supplies that overload and requires the configuration guard to use the qualified library comparison."
   },
   {
+    "id": "authored-dictionary-string-keys-skip-canonicalization",
+    "construct": "Read an authored Swift dictionary with String keys",
+    "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
+    "find": "try projectingDictionaryKeys(source) { FormalString(sourceString: $0) }",
+    "replace": "try projectingDictionaryKeys(source) { FormalString(formalString: $0) }",
+    "expect_layer": "tests",
+    "expect_test": "DictionaryKeyIdentityTests/authoredStringDictionaryPreservesKeysAcrossStorage",
+    "why": "The canonically equivalent spelling in the selected initial dictionary no longer reads back as the declared model value."
+  },
+  {
+    "id": "authored-dictionary-string-keys-allow-lossy-storage",
+    "construct": "Store a computed dictionary in an authored Swift dictionary with String keys",
+    "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
+    "find": "try projectingDictionaryKeys(source) { try? authoredString($0) }",
+    "replace": "try projectingDictionaryKeys(source) { $0.formalString }",
+    "expect_layer": "tests",
+    "expect_test": "DictionaryKeyIdentityTests/authoredStringDictionaryPreservesKeysAcrossStorage",
+    "why": "A lone decomposed formal key no longer preserves its spelling on conversion to Swift String, even when there is no second key to collide with it."
+  },
+  {
     "id": "native-report-labels-view-as-full-snapshot",
     "construct": "reported search identity for native validation with a VIEW",
     "file": "Sources/SwiftTLA/ValidationScenario.swift",

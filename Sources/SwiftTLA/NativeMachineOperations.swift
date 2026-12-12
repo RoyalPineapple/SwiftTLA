@@ -564,6 +564,30 @@ public enum _NativeMachineOperations: Sendable {
         return text
     }
 
+    /// Convert just the keys of a dictionary whose values already have the computed storage type.
+    @_documentation(visibility: internal)
+    public static func formalStringKeyedDictionary<Value>(_ source: [String: Value]) throws -> [FormalString: Value] {
+        try projectingDictionaryKeys(source) { FormalString(sourceString: $0) }
+    }
+
+    /// Keep a formal dictionary's keys only when the authored String keys preserve them.
+    @_documentation(visibility: internal)
+    public static func authoredStringKeyedDictionary<Value>(_ source: [FormalString: Value]) throws -> [String: Value] {
+        try projectingDictionaryKeys(source) { try? authoredString($0) }
+    }
+
+    private static func projectingDictionaryKeys<SourceKey: Hashable, TargetKey: Hashable, Value>(
+        _ source: [SourceKey: Value], key: (SourceKey) -> TargetKey?
+    ) throws -> [TargetKey: Value] {
+        var target = [TargetKey: Value](minimumCapacity: source.count)
+        for (original, value) in source {
+            guard let converted = key(original), target.updateValue(value, forKey: converted) == nil else {
+                throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: [TargetKey: Value].self))
+            }
+        }
+        return target
+    }
+
     /// The author's Swift `Set` for a set computed with formal identity, which a record field stores as `Set`.
     ///
     /// Two members the formal identity keeps apart and Swift equality merges are rejected.
