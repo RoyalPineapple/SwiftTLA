@@ -9,7 +9,12 @@ contract. The tests also check the unregistered-type diagnostic with the
 shared entry omitted and the ambiguity diagnostic when two modules link
 different declarations with the same Swift name.
 
-Run the four tests from an assembled checkout. On macOS, use the guarded
+The plugin also links `AdmissionPolicy`, an authored `@TLALibrary` in
+`SharedPhaseLibrary`. `PolicyGate` invokes that helper from a public action.
+The test checks the four Boolean inputs with native `send` and follows the
+exported assignment through its named TLA+ instance to the library definition.
+
+Run the five tests from an assembled checkout. On macOS, use the guarded
 package test route from the fixture directory.
 
 ```sh
@@ -28,11 +33,10 @@ swift test --package-path Tests/Fixtures/SharedLibraryClient \
 
 ## Library and name-resolution controls
 
-- **Missing link in the plugin.** In a scratch checkout, change
-  `@TLAModelPlugin(SharedPhase.self)` to `@TLAModelPlugin()` while keeping the
-  Swift import and the models. The attached model expansion should diagnose the
-  missing link. The existing missing-link test exercises the formal export entry
-  point independently.
+- **Missing link in the plugin.** In a scratch checkout, remove `SharedPhase.self`
+  or `AdmissionPolicy.self` from `@TLAModelPlugin` while keeping the Swift import
+  and the models. The expansion should diagnose the affected type or call. The
+  unregistered-type test exercises the formal export entry point independently.
 - **Conflicting short names.** `OtherPhaseLibrary` exports its own `SharedPhase`
   with raw strings `OtherReady` and `OtherEngaged`. The external source compiler
   test links both modules in each order and requires the same diagnostic naming
@@ -40,6 +44,3 @@ swift test --package-path Tests/Fixtures/SharedLibraryClient \
   diagnostic in a scratch checkout, add `OtherPhaseLibrary` as a dependency of
   `SharedPhasePlugin`, import it there and link both module-qualified metatypes
   in `@TLAModelPlugin`. Keep the models unchanged.
-
-When adopting `@TLALibrary`, update the library declaration and both link sites
-while keeping the model bodies and expected outcomes as the comparison.

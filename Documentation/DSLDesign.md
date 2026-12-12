@@ -2018,6 +2018,69 @@ enum Warehouse {
   with an operator parameter called with a `LAMBDA`, and the folds over arrays
   that the SwiftTLA engine models and libraries write out at each use.
 
+### A library in its own module
+
+Put a helper shared by models in an ordinary SwiftPM library target. Declare a
+case-less enum with `@TLALibrary` and make each function clients call a public
+`static func` with a typed signature and a [helper body](#helper-functions).
+
+```swift
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLALibrary
+public enum AdmissionPolicy {
+    public static func permits(_ ready: Bool, _ locked: Bool) -> Bool {
+        ready ? !locked : false
+    }
+}
+```
+
+Add a `.macro` target that depends on the library, `SwiftTLA`,
+`SwiftTLAModelExpansion`, and the `SwiftCompilerPlugin` and `SwiftSyntaxMacros`
+products from `swift-syntax`. List the library's type in the plugin.
+
+```swift
+import PolicyLibrary
+import SwiftCompilerPlugin
+import SwiftSyntaxMacros
+import SwiftTLA
+import SwiftTLAModelExpansion
+
+@main @TLAModelPlugin(AdmissionPolicy.self)
+struct PolicyModelPlugin {}
+```
+
+The model's target depends on the library and plugin as well as `SwiftTLA` and
+`SwiftTLAMacros`. Import the library and declare the plugin's model macro once
+in that target.
+
+```swift
+import PolicyLibrary
+import SwiftTLA
+import SwiftTLAMacros
+
+@attached(member, names: arbitrary)
+@attached(memberAttribute)
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
+macro PolicyModel() = #externalMacro(module: "PolicyModelPlugin", type: "PolicyModelPlugin.ModelMacro")
+```
+
+Attach `@PolicyModel` to the model. Inside `#spec`, call the helper by its Swift
+name with typed expressions, for example
+`state.admitted.set(AdmissionPolicy.permits(state.ready, state.locked))`.
+The same function is callable with ordinary Swift `Bool` arguments outside the
+model. During compilation, the linked declaration supplies the signature and
+body. The generated machine evaluates the reached helper, and a compatible
+TLA+ call such as this one uses the library operator through a named `INSTANCE`.
+The library target must build before the plugin. A missing link or two linked
+libraries with the same short name at the call produce a source diagnostic.
+
+When exporting from source with `CompiledModel`, pass the same linked metatypes
+to its `linked:` argument alongside `TLAStandardLibrary.linked`. The
+[SharedLibraryClient fixture](../Tests/Fixtures/SharedLibraryClient/README.md)
+runs a public action against this policy and checks the exported operator and call.
+
 ## 9. Replacement and deletion map
 
 Replacement work is incomplete until its obsolete callers and execution paths

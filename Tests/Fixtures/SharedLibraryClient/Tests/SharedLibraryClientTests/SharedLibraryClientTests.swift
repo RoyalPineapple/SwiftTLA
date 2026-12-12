@@ -58,6 +58,38 @@ struct SharedLibraryClientTests {
         }
     }
 
+    @Test func linkedPolicyDeterminesNativeAndExportedAdmission() throws {
+        let cases = [
+            (ready: false, locked: false, admitted: false),
+            (ready: false, locked: true, admitted: false),
+            (ready: true, locked: false, admitted: true),
+            (ready: true, locked: true, admitted: false)
+        ]
+        for input in cases {
+            var machine = try PolicyGate.Machine.makeMachine(.init(ready: input.ready, locked: input.locked, admitted: false))
+            try machine.send(.evaluateAdmission)
+            #expect(machine.state == .init(ready: input.ready, locked: input.locked, admitted: input.admitted))
+        }
+
+        let policySource = source.deletingLastPathComponent().appendingPathComponent("PolicyGate.swift")
+        let rendered = try CompiledModel(contentsOf: policySource, declarationNamed: "PolicyGate",
+            linked: TLAStandardLibrary.linked + [Phase.self, AdmissionPolicy.self]).render()
+        let library = try #require(rendered.tlaBundle.imports.first { $0.name == "AdmissionPolicy" })
+        let predicate = try #require(library.tla.split(separator: "\n").first { $0.hasPrefix("permits(") })
+        // The first input selects the branch, and the second is negated only in the true branch.
+        let definition = try #require(predicate.wholeMatch(of:
+            #/permits\((\w+),\s*(\w+)\) == \(IF (\w+) THEN \(~(\w+)\) ELSE FALSE\)/#))
+        #expect(definition.1 == definition.3)
+        #expect(definition.2 == definition.4)
+
+        let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
+        let instance = try #require(lines.lazy.compactMap { $0.wholeMatch(of: #/(\w+) == INSTANCE AdmissionPolicy/#) }.first)
+        let action = try #require(rendered.actions.first { $0.sourceName == "evaluateAdmission" && $0.arguments.isEmpty })
+        let clause = try #require(lines.first { $0.hasPrefix("\(action.renderedName) == ") })
+        let write = try #require(clause.firstMatch(of: #/\badmitted' = (\w+)(?=\s*(?:\)|/\\|$))/#))
+        #expect(clause[..<write.range.lowerBound].contains("LET \(write.1) == \(instance.1)!permits(ready, locked) IN "))
+    }
+
     private func expectExport(_ model: String, action: String, before: String, after: String) throws {
         let compiled = try CompiledModel(contentsOf: source, declarationNamed: model,
             linked: TLAStandardLibrary.linked + [Phase.self])

@@ -4,5 +4,5 @@ import SwiftSyntaxMacros
 import SwiftTLA
 import SwiftTLAModelExpansion
 
-@main @TLAModelPlugin(SharedPhase.self)
+@main @TLAModelPlugin(SharedPhase.self, AdmissionPolicy.self)
 struct SharedPhasePlugin {}
