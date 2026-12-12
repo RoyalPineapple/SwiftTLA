@@ -49,11 +49,14 @@ struct ClientCentricModuleTests {
     #expect(library.tla.split(separator: "\n").filter { $0.hasPrefix("w(") }.count == 1)
     #expect(library.tla.split(separator: "\n").filter { $0.hasPrefix("r(") }.count == 1)
 
-    let resolved = try FormalModuleClosure.resolve(root: model.parsedSpecification).linkedOperators.formalOperatorDefinitions
     for (constructor, kind) in [("r", "read"), ("w", "write")] {
-      let output = try compiledValue(.operatorApplication(.reference("CC!\(constructor)", arity: 2), [
+      var specification = model.parsedSpecification
+      let construction = StateExpr.operatorApplication(.reference("CC!\(constructor)", arity: 2), [
         .value(.int(4)), .value(.int(7))
-      ]), formalOperators: resolved)
+      ])
+      specification.variables.append(NamedVar(name: "constructedOperation", initialization: .expression(construction),
+        origin: .compiler))
+      let output = try renderedInitialValue(named: "constructedOperation", in: specification.compile())
       #expect(output == .record(["op": .string(kind), "key": .int(4), "value": .int(7)]))
     }
   }

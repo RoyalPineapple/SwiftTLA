@@ -33,7 +33,11 @@ struct LibraryDeclarationTests {
         #expect(machine.state.flag)
 
         let bundle = try Self.nestedLibraryModel().render().tlaBundle
+        try bundle.validateDeclaredClosure()
         let library = try #require(bundle.imports.first { $0.name == "NestedOuterLibrary" })
+        #expect(bundle.imports.map(\.name) == ["NestedInnerLibrary", "NestedOuterLibrary"])
+        #expect(bundle.tla.contains("\nNestedOuterLibrary == INSTANCE NestedOuterLibrary\n"))
+        #expect(bundle.tla.contains("NestedOuterLibrary!outer(flag)"))
         let lines = Array(library.tla.split(separator: "\n"))
         let instance = try #require(lines.firstIndex { $0 == "NestedInnerLibrary == INSTANCE NestedInnerLibrary" })
         let direct = try #require(lines.firstIndex { $0.hasPrefix("invert(") })

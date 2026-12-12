@@ -14,12 +14,13 @@ struct KVsnapCorpusRenderingTests {
         try result.validateDeclaredClosure()
         #expect(result.tla == translation)
         #expect(result.cfg == original.cfg)
-        #expect(result.imports.map(\.name) == ["Folds", "Functions", "Util", "ClientCentric"])
+        #expect(result.imports.map(\.name) == ["Folds", "Functions", "Util", "ClientCentric", "FunctionOperators"])
         guard case .external(let dependencies) = result.provenance else {
             Issue.record("The official translation must retain external provenance")
             return
         }
         #expect(dependencies.contains { $0.importingModule == "KVsnap" && $0.importedModule == "ClientCentric" })
+        #expect(dependencies.contains { $0.importingModule == "KVsnap" && $0.importedModule == "FunctionOperators" })
 
         let changed = translation.replacingOccurrences(of: "INSTANCE ClientCentric", with: "INSTANCE Other")
         try #require(changed != translation)
@@ -40,8 +41,9 @@ struct KVsnapCorpusRenderingTests {
         let instance = "CC == INSTANCE ClientCentric WITH Keys <- {k1, k2}, Values <- {NoVal, t1, t2, t3}"
         #expect(bundle.root.tla.contains("\n\(instance)\n"))
         #expect(bundle.root.tla.contains("CC!SeqToSet(CC!executionStates(execution))"))
-        #expect(bundle.imports.map(\.name) == ["Folds", "Functions", "Util", "ClientCentric"])
-        #expect(bundle.root.tla.contains("\nSnapshotIsolation == (\\A _process \\in {t1, t2, t3} : SnapshotIsolation_1(InitialState, Range_1(ops)))\n"))
+        #expect(bundle.imports.map(\.name) == ["Folds", "Functions", "Util", "ClientCentric", "FunctionOperators"])
+        #expect(bundle.root.tla.contains("\nFunctionOperators == INSTANCE FunctionOperators\n"))
+        #expect(bundle.root.tla.contains("\nSnapshotIsolation == (\\A _process \\in {t1, t2, t3} : SnapshotIsolation_1(InitialState, FunctionOperators!range(ops)))\n"))
         #expect(bundle.root.tla.contains("CONSTANTS NoVal, k1, k2, t1, t2, t3"))
         #expect(bundle.cfg.contains("CONSTANT k1 = k1"))
         let plusCalBundle = try rendered.plusCalBundle()
@@ -53,12 +55,12 @@ struct KVsnapCorpusRenderingTests {
         }
         let plusCal = plusCalBundle.root.tla
         #expect(plusCal.contains("EXTENDS"))
-        #expect(plusCalBundle.imports.map(\.name).contains("Util"))
+        #expect(plusCalBundle.imports.map(\.name) == ["Folds", "Functions", "Util", "ClientCentric", "FunctionOperators"])
         #expect(plusCal.contains("\n\(instance)\n"))
-        #expect(plusCalBundle.imports.map(\.name).contains("ClientCentric"))
+        #expect(plusCal.contains("\nFunctionOperators == INSTANCE FunctionOperators\n"))
         #expect(plusCal.contains("InitialState =="))
         #expect(plusCal.contains("SnapshotIsolation == (\\A "))
-        #expect(plusCal.contains("SnapshotIsolation_1(InitialState, Range_1(ops))"))
+        #expect(plusCal.contains("SnapshotIsolation_1(InitialState, FunctionOperators!range(ops))"))
         // The pinned upstream translation defines Termination within these markers. Re-translating
         // the fair process replaces our definition, so no copy may occur outside the translation.
         let lines = plusCal.split(separator: "\n")
@@ -95,7 +97,7 @@ struct KVsnapCorpusRenderingTests {
         let rendered = try compiledFixture(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift").render()
         for bundle in [rendered.tlaBundle, try rendered.plusCalBundle()] {
             try bundle.validateDeclaredClosure()
-            #expect(Set(bundle.imports.map(\.name)) == ["Folds", "Functions", "Util", "ClientCentric"])
+            #expect(Set(bundle.imports.map(\.name)) == ["Folds", "Functions", "Util", "ClientCentric", "FunctionOperators"])
             #expect(bundle.root.tla.contains("SnapshotIsolation == (\\A "))
             // ClientCentric's own text is called through the instance in both modules.
             #expect(bundle.root.tla.contains("CC!SeqToSet("))
