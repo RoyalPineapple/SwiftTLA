@@ -69,8 +69,7 @@ func runPlusCalWitness(_ arguments: [String]) throws -> Bool {
         throw PlusCalWitnessError.translatorRejected(log.path)
     }
     let translated = try String(contentsOf: source, encoding: .utf8)
-    let theirs = TLAModuleBundle.external(root: .init(name: exported.root.name, tla: translated, cfg: configuration),
-        imports: exported.imports)
+    let theirs = try GeneratedTLCOracle.translatorBundle(translated, replacingTranslationIn: ours)
 
     let work = output.appendingPathComponent("work")
     try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)

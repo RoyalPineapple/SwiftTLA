@@ -3,6 +3,31 @@ import Testing
 @testable import UpstreamParity
 
 struct KVsnapCorpusRenderingTests {
+    @Test("replacing the PlusCal translation keeps the declared module dependencies")
+    func retranslatedModuleRetainsImportedClosure() throws {
+        let rendered = try compiledFixture(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift").render()
+        let original = try rendered.plusCalBundle()
+        let marker = "\\* BEGIN TRANSLATION\n"
+        let translation = original.tla.replacingOccurrences(of: marker, with: marker + "\\* external translation\n")
+        try #require(translation != original.tla)
+        let result = try GeneratedTLCOracle.translatorBundle(translation, replacingTranslationIn: original)
+        try result.validateDeclaredClosure()
+        #expect(result.tla == translation)
+        #expect(result.cfg == original.cfg)
+        #expect(result.imports.map(\.name) == ["Folds", "Functions", "Util", "ClientCentric"])
+        guard case .external(let dependencies) = result.provenance else {
+            Issue.record("The official translation must retain external provenance")
+            return
+        }
+        #expect(dependencies.contains { $0.importingModule == "KVsnap" && $0.importedModule == "ClientCentric" })
+
+        let changed = translation.replacingOccurrences(of: "INSTANCE ClientCentric", with: "INSTANCE Other")
+        try #require(changed != translation)
+        #expect(throws: GeneratedTLCOracle.Error.self) {
+            _ = try GeneratedTLCOracle.translatorBundle(changed, replacingTranslationIn: original)
+        }
+    }
+
     @Test("KVsnap compiled bundles preserve module closure and properties")
     func compiledBundlesPreserveModuleClosureAndProperties() throws {
         let rendered = try compiledFixture(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift").render()

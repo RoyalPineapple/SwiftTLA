@@ -40,6 +40,13 @@ package enum GeneratedTLCOracle {
         case unsafeModuleName(String)
     }
 
+    package static func translatorBundle(
+        _ translated: String, replacingTranslationIn original: TLAModuleBundle
+    ) throws -> TLAModuleBundle {
+        .external(root: .init(name: original.root.name, tla: translated, cfg: original.cfg),
+            imports: original.imports)
+    }
+
     /// Identifies every TLC input used by a scenario, independent of the Swift source SHA.
     /// An unchanged generated machine can reuse its previously captured TLC evidence.
     package static func cacheKey<Scenario: ModelValidationScenario>(
