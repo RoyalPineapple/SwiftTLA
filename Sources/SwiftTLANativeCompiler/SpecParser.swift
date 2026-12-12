@@ -339,6 +339,35 @@ package final class ParserSession {
         return .recordLiteral(.init(orderedFields: fields, nativeType: type))
     }
 
+    /// The memberwise constructor of a generic helper record can reach the formal IR before its fields are specialized.
+    private func decodeGenericHelperRecord(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
+        guard decodesHelperBody, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+              let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
+              !scope.containsBinding(named: reference.baseName.sourceIdentifierName),
+              let record = sourceTypes.structs[reference.baseName.sourceIdentifierName], record.genericParameterClause != nil,
+              record.attributes.contains(where: {
+                  $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "_TLARecordValue"
+              }),
+              !record.memberBlock.members.contains(where: { $0.decl.is(InitializerDeclSyntax.self) }) else { return nil }
+        let stored = record.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
+            .filter { !$0.modifiers.contains { ["static", "class"].contains($0.name.text) } }
+        guard stored.allSatisfy({ $0.attributes.isEmpty }) else { return nil }
+        let fields = stored.flatMap(\.bindings)
+        let names = fields.compactMap { field -> String? in
+            guard field.initializer == nil, field.accessorBlock == nil,
+                  let binding = field.pattern.as(IdentifierPatternSyntax.self) else { return nil }
+            return binding.identifier.sourceIdentifierName
+        }
+        guard names.count == fields.count, names.count == call.arguments.count else { return nil }
+        var values: [StateRecordExpression.Field] = []
+        for (name, argument) in zip(names, call.arguments) {
+            guard argument.label?.sourceIdentifierName == name,
+                  let value = decodeTypedFacadeValue(argument.expression, scope: scope) else { return nil }
+            values.append(.init(name: name, value: value))
+        }
+        return .recordLiteral(.init(values))
+    }
+
     private func projectImportedRecord(_ value: StateExpr, call: FunctionCallExprSyntax) -> StateExpr? {
         guard let witness = call.arguments.first(where: { $0.label?.text == "as" })?.expression
             .as(MemberAccessExprSyntax.self), witness.declName.baseName.sourceIdentifierName == "self",
@@ -435,7 +464,7 @@ package final class ParserSession {
     }
     let importedModules: [String: TLASpec]
     package enum LinkedLibrary {
-        case declaration(EnumDeclSyntax)
+        case declaration(EnumDeclSyntax, formalModule: TLASpec?)
         case ambiguous([String])
     }
 
@@ -1945,6 +1974,9 @@ package final class ParserSession {
         if let call = expression.as(FunctionCallExprSyntax.self), nominalStructType(call.calledExpression) != nil {
             return decodeNominalRecord(call, scope: scope)
         }
+        if let call = expression.as(FunctionCallExprSyntax.self), let record = decodeGenericHelperRecord(call, scope: scope) {
+            return record
+        }
         if let call = expression.as(FunctionCallExprSyntax.self), isCollectionConstructor(call, named: "Array") {
             guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return .some(nil) }
             if call.arguments.isEmpty { return .tupleLiteral([]) }
@@ -3423,9 +3455,9 @@ package enum SpecParser {
     package static func parse(_ input: ParseInput) throws -> ParsedSource {
         let libraries: [String: ParserSession.LinkedLibrary] = input.linkedLibrarySources.compactMapValues {
             switch $0 {
-            case .declaration(let source):
+            case .declaration(let source, let formalModule):
                 return Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self)
-                    .map(ParserSession.LinkedLibrary.declaration)
+                    .map { .declaration($0, formalModule: formalModule) }
             case .ambiguous(let names): return .ambiguous(names)
             }
         }

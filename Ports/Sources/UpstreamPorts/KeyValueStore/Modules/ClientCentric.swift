@@ -1,11 +1,25 @@
 import SwiftTLA
+import SwiftTLADeclarations
 
-/// Executable formal port of the upstream KeyValueStore `ClientCentric` module.
-///
-/// `ClientCentric` is a real parameterized TLA+ module.  It deliberately keeps
-/// its isolation definitions in the formal AST so a consumer can both emit an
-/// `INSTANCE` for TLC and evaluate the same bounded invariant in SwiftTLA.
-package enum ClientCentric {
+/// The upstream parameterized ClientCentric module, with typed operation constructors.
+/// The isolation operators use the higher-order formal definitions in the imported modules.
+@TLALibrary
+package enum ClientCentric: TLAFormalLibrary {
+  @_TLARecordValue
+  package struct Operation<Key: TLAValueType, Value: TLAValueType>: Sendable {
+    package let op: String
+    package let key: Key
+    package let value: Value
+  }
+
+  package static func r<Key: TLAValueType, Value: TLAValueType>(_ k: Key, _ v: Value) -> Operation<Key, Value> {
+    Operation(op: "read", key: k, value: v)
+  }
+
+  package static func w<Key: TLAValueType, Value: TLAValueType>(_ k: Key, _ v: Value) -> Operation<Key, Value> {
+    Operation(op: "write", key: k, value: v)
+  }
+
   private static func call(_ name: String, _ values: StateExpr...) -> StateExpr {
     .operatorApplication(.reference(name, arity: values.count), values.map(FormalCallArgument.value))
   }
@@ -20,12 +34,6 @@ package enum ClientCentric {
     Parameter("Values", kind: .variable)
     Import(KeyValueStoreUtil.module)
 
-    FormalDefinition("r", parameters: [.value("k"), .value("v")], body: StateExpr.record([
-      "op": .value(.string("read")), "key": .variable("k"), "value": .variable("v")
-    ]))
-    FormalDefinition("w", parameters: [.value("k"), .value("v")], body: StateExpr.record([
-      "op": .value(.string("write")), "key": .variable("k"), "value": .variable("v")
-    ]))
     FormalDefinition("executionStates", parameters: [.value("execution")], body: .functionLiteral(
       .integerRange(.int(1), .tupleLength(.variable("execution"))), "i",
       .recordAccess(.tupleDynamicAccess(.variable("execution"), .variable("i")), "parentState")

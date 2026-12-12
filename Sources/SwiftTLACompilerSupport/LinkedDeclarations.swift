@@ -12,7 +12,7 @@ package struct LinkedDeclarations: Sendable {
 
     package let modules: [String: TLASpec]
     package enum LibrarySource: Sendable {
-        case declaration(String)
+        case declaration(String, formalModule: TLASpec?)
         case ambiguous([String])
     }
 
@@ -39,7 +39,7 @@ package struct LinkedDeclarations: Sendable {
         self.modules = modules
         self.librarySources = libraries.mapValues { candidates in
             if candidates.count == 1, let declaration = candidates.values.first {
-                return .declaration(declaration.text)
+                return .declaration(declaration.text, formalModule: (declaration.type as? any TLAFormalLibrary.Type)?.module)
             }
             return .ambiguous(candidates.values.map { Self.displayName(of: $0.type) }.sorted())
         }

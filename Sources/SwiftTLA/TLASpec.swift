@@ -301,6 +301,8 @@ public struct TLASpec: Sendable {
   package var fairnessProfiles: [FairnessProfileDecl] = []
   /// Parameters supplied by a named TLA+ `INSTANCE … WITH` declaration.
   package var formalParameters: [FormalModuleParameter]
+  /// A linked authored library requires its consumers to supply every declared parameter.
+  package var requiresCompleteInstanceBindings = false
   package var actions: [NamedAction]
   package var invariants: [NamedStatePredicate]
   package var initialInvariantSelections: [PropertyReference] = []
