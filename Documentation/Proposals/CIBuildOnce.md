@@ -180,11 +180,12 @@ look; it is outside this lane.
 
 ### (c) One Xcode build per Apple job
 
-`apple-platform-examples` passes one `-derivedDataPath "$RUNNER_TEMP/DerivedData"` to all
-three steps (camera executable, the four Tuist apps, the adoption tests); the app check
-reads `Build/Products/Debug/<app>.app` from there. Steps (1) and (3) already share the
-package's DerivedData; whether Xcode reuses the package targets for the Tuist workspace is
-not verified (no macOS here). Worst case it builds as today. `apple-client` is already one
+Tried and reverted. In `apple-platform-examples`, steps (1) camera executable and (3) adoption
+tests already share the example package's default DerivedData, so (3) reuses (1). Passing one
+`-derivedDataPath` to all three steps (run 48960937971) made the job slower, not faster: the
+Tuist workspace (4) rebuilt the package targets with its own settings into the shared folder,
+and the test step then rebuilt them again — Tuist 246 s → 278 s, tests 121 s → 331 s, job
+12 → 16 min. The Tuist apps keep their own `Derived/Build`, as before. `apple-client` is one
 `xcodebuild test`. `-jobs 1` stays (it looks deliberate for the 7 GB macOS runners).
 
 ### (d) Caching our own build products between commits

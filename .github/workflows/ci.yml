@@ -488,9 +488,6 @@ jobs:
   apple-platform-examples:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      # One DerivedData for every Xcode build in this job, so a later step reuses what an earlier
-      # step compiled (SwiftTLA, the macro plugin, the example package).
-      DERIVED_DATA: ${{ github.workspace }}/Examples/ApplePlatformExamples/.build/DerivedData
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
     runs-on: xcode-27
@@ -513,7 +510,7 @@ jobs:
         working-directory: Examples/ApplePlatformExamples
         run: |
           set -o pipefail
-          xcodebuild SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme av-pipeline-example -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA" -jobs 1 build | tee .build/adoption-evidence/camera-executable-build.log
+          xcodebuild SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme av-pipeline-example -destination 'platform=macOS' -jobs 1 build | tee .build/adoption-evidence/camera-executable-build.log
 
       # The windowed examples are Tuist projects (Examples/ApplePlatformExamples/Apps). The Tuist version is
       # pinned in Apps/mise.toml. The generated Xcode projects are not committed.
@@ -529,16 +526,16 @@ jobs:
           tuist generate --no-open
           for scheme in SortVisualizer SortedMerge BluetoothBrowser Camera; do
             tuist xcodebuild build -workspace SwiftTLAExamples.xcworkspace -scheme "$scheme" \
-              -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA" -skipMacroValidation \
+              -destination 'platform=macOS' -derivedDataPath Derived/Build -skipMacroValidation \
               SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO CODE_SIGNING_ALLOWED=NO
-            test -d "$DERIVED_DATA/Build/Products/Debug/$scheme.app"
+            test -d "Derived/Build/Build/Products/Debug/$scheme.app"
           done
 
       - name: Run camera adoption contracts
         working-directory: Examples/ApplePlatformExamples
         run: |
           set -o pipefail
-          xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme ApplePlatformExamples-Package -destination 'platform=macOS,arch=arm64' -derivedDataPath "$DERIVED_DATA" -only-testing:ApplePlatformExamplesTests/GeneratedAppleModelTests -only-testing:ApplePlatformExamplesTests/CameraAdoptionProofTests -only-testing:ApplePlatformExamplesTests/SortedMergeCorrectnessTests -only-testing:ApplePlatformExamplesTests/LiveConfigurationSessionTests -parallel-testing-enabled NO -parallel-testing-worker-count 1 -jobs 1 -resultBundlePath .build/adoption-evidence/camera-adoption-contracts.xcresult | tee .build/adoption-evidence/camera-adoption-contracts.log
+          xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme ApplePlatformExamples-Package -destination 'platform=macOS,arch=arm64' -only-testing:ApplePlatformExamplesTests/GeneratedAppleModelTests -only-testing:ApplePlatformExamplesTests/CameraAdoptionProofTests -only-testing:ApplePlatformExamplesTests/SortedMergeCorrectnessTests -only-testing:ApplePlatformExamplesTests/LiveConfigurationSessionTests -parallel-testing-enabled NO -parallel-testing-worker-count 1 -jobs 1 -resultBundlePath .build/adoption-evidence/camera-adoption-contracts.xcresult | tee .build/adoption-evidence/camera-adoption-contracts.log
 
       - name: Verify complete Apple-platform adoption evidence
         working-directory: Examples/ApplePlatformExamples
