@@ -11,10 +11,10 @@ private enum PrimitiveShadowingModel {
     struct State {
         var count = 0
         var ready = false
-        var note = "idle"
+        var note: Swift.String = "idle"
     }
 
-    enum Action: Hashable, Sendable { case advance }
+    enum Action: Swift.String, CaseIterable, Sendable { case advance }
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in

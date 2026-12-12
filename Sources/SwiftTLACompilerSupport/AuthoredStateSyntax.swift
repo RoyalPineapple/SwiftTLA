@@ -22,6 +22,15 @@ package struct AuthoredStateField {
         }
     }
 
+    /// Generated Swift names inferred primitives explicitly so user declarations cannot shadow them.
+    package var emittedType: String {
+        switch fieldType {
+        case .inferred(.int): "Swift.Int"
+        case .inferred(.bool): "Swift.Bool"
+        default: type
+        }
+    }
+
     package func resolvedType(using resolver: SourceTypeResolver) throws -> CompiledValueType {
         switch fieldType {
         case .annotated(let type): try resolver.resolve(type)
