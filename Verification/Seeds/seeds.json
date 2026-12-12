@@ -670,5 +670,55 @@
     "expect_layer": "tests",
     "expect_test": "SharedDeclarationTests",
     "why": "A shared record is not registered, so a model that names it exports a different formal value than the same record nested in it (or does not compile)."
+  },
+  {
+    "id": "variant-case-exported-without-tag",
+    "construct": "enum with payloads: a case's tagged record",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser+RecursiveData.swift",
+    "find": "var fields: [StateRecordExpression.Field] = [.init(name: CompiledVariantCase.tagField, value: .value(.string(caseName)))]",
+    "replace": "var fields: [StateRecordExpression.Field] = []",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveDataContractTests",
+    "why": "A payload case is exported without its tag, so two cases with payloads of one shape are the same TLA+ value (the type checker rejects the untagged record, so the fixture does not build)."
+  },
+  {
+    "id": "variant-switch-reads-wrong-payload-position",
+    "construct": "switch with payload bindings: TLA+ CASE and LET",
+    "file": "Sources/SwiftTLA/CompiledVariantType.swift",
+    "find": "return (CompiledVariantCase.valuesField, index + 1)",
+    "replace": "return (CompiledVariantCase.valuesField, index)",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveDataContractTests",
+    "why": "The exported LET binds a payload value to the element before it (values[0] for the first), so TLC reads a different tree than the machine."
+  },
+  {
+    "id": "variant-switch-binds-payload-in-reverse",
+    "construct": "switch with payload bindings: generated Swift",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift",
+    "find": "for (binder, type) in zip(arm.binders, declared.payload) {",
+    "replace": "for (binder, type) in zip(arm.binders.reversed(), declared.payload) {",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveDataContractTests",
+    "why": "The generated switch binds the left subtree to the right and the right to the left, so the machine builds mirrored trees and disagrees with the Swift helpers."
+  },
+  {
+    "id": "variant-typeok-skips-payload",
+    "construct": "TypeOK of an enum with payloads",
+    "file": "Sources/SwiftTLA/TypeOKRendering.swift",
+    "find": "            conjuncts += zip(reads, item.payload).compactMap { read, type in",
+    "replace": "            conjuncts += zip(reads, item.payload).dropFirst(item.payload.count).compactMap { read, type in",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveDataContractTests",
+    "why": "The RECURSIVE TypeOK predicate checks a case's tag and shape but not its payload values, so a subtree of the wrong type passes."
+  },
+  {
+    "id": "variant-start-from-every-value",
+    "construct": "start chosen from every value of an enum with payloads",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser+RecursiveData.swift",
+    "find": "guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == \"all\",",
+    "replace": "guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == \"all_\",",
+    "expect_layer": "tests",
+    "expect_test": "RecursiveDataContractTests",
+    "why": "A start chosen from every tree is no longer rejected with the rule that asks for an explicit finite domain."
   }
 ]

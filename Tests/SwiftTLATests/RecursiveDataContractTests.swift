@@ -134,6 +134,36 @@ struct RecursiveDataContractTests {
                    /\\ __SwiftTLATypeOKValue["tag"] = "node"
                    /\\ DOMAIN __SwiftTLATypeOKValue["values"] = {1, 2, 3}
             """), "\(tla)")
+        // Each payload value is checked by its own type's predicate; the integer one only when integers are TLA+'s.
+        #expect(tla.contains("/\\ (__SwiftTLATypeOKIsTree(__SwiftTLATypeOKValue[\"values\"][1]))"), "\(tla)")
+        #expect(tla.contains("/\\ (__SwiftTLATypeOKIsTree(__SwiftTLATypeOKValue[\"values\"][3]))"), "\(tla)")
+    }
+
+    /// Decision 3. Fails without the rule: `Tree.all` is not a domain the parser reads, and the model is rejected
+    /// with the generic initialization message instead.
+    @Test("a start chosen from every tree is rejected and asks for an explicit finite domain")
+    func startFromEveryTreeIsRejected() throws {
+        let source = """
+            enum TreeStart {
+                indirect enum Tree: Hashable, Sendable { case leaf; case node(Tree, Tree) }
+                struct State { var tree: Tree }
+                enum Action: String, CaseIterable, Sendable { case keep }
+                static var spec: TLASpec {
+                    #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
+                        let state = State.initially(in: initialScope, tree: .oneOf(Tree.all))
+                        Do(Action.keep) { state.tree.set(state.tree) }
+                    }
+                }
+            }
+            """
+        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
+        do {
+            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            Issue.record("a start from every tree compiled")
+        } catch let diagnostic as SourceParseDiagnostic {
+            #expect(diagnostic.message.contains("Tree has no finite domain of all its values"), "\(diagnostic.message)")
+            #expect(diagnostic.message.contains("explicit finite domain"), "\(diagnostic.message)")
+        }
     }
 
     // MARK: - Recursive structs (not supported yet)

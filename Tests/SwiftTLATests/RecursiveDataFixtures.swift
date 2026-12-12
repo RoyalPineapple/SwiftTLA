@@ -102,3 +102,43 @@ enum RecursiveDataProbeSource {
         }
         """
 }
+
+/// `SearchTreeProbe` over the keys 1 through `keys`, for the state-space benchmark: one parameterized step inserts any
+/// key. Its states are the binary search trees over the subsets of the keys, `sum over k of C(keys, k) * Catalan(k)`.
+@TLAModel
+enum SearchTreeGrowth {
+    struct Configuration {
+        @TLADomain(IntRange(1, through: 7)) package let keys: Int
+    }
+
+    indirect enum Tree: Hashable, Sendable {
+        case leaf
+        case node(Tree, Int, Tree)
+    }
+
+    struct State {
+        var tree: Tree = .leaf
+    }
+
+    enum Action: Hashable, Sendable {
+        case insert(key: Int)
+    }
+
+    static func insert(_ tree: Tree, _ value: Int) -> Tree {
+        switch tree {
+        case .leaf:
+            .node(.leaf, value, .leaf)
+        case .node(let left, let key, let right):
+            value < key ? .node(insert(left, value), key, right)
+                : key < value ? .node(left, key, insert(right, value)) : tree
+        }
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SearchTreeGrowth") { state, config in
+            Do(Action.Label.insert, over: IntRange(1, through: config.keys)) { key in
+                state.tree.set(insert(state.tree, key))
+            }
+        }
+    }
+}

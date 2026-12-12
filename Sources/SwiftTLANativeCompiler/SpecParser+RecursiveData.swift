@@ -9,6 +9,10 @@ extension ParserSession {
     /// The variant an expression constructs or reads, or nil when it is not one.
     func decodeVariantExpression(_ expression: ExprSyntax, scope: TypedFacadeScope,
                                  expectedType: CompiledValueType?) -> StateExpr?? {
+        if let name = variantOfAllValues(expression) {
+            algorithmParseFailure = Self.variantDomainRule(name)
+            return .some(nil)
+        }
         if let choice = expression.as(SwitchExprSyntax.self) {
             return .some(decodeVariantSwitch(choice, scope: scope))
         }
@@ -22,6 +26,22 @@ extension ParserSession {
             return .some(decodeVariantCase(variant, member.declName.baseName.sourceIdentifierName, call: nil, scope: scope))
         }
         return .none
+    }
+
+    /// Decision 3: a value of an enum with payloads has no finite domain of its own, since a recursive one has
+    /// infinitely many values (every tree). A start chosen from "any tree" names its values.
+    static func variantDomainRule(_ name: String) -> String {
+        "\(name) has no finite domain of all its values: an enum with payloads can hold itself, so it can have "
+            + "infinitely many values. Choose a starting value from an explicit finite domain, a literal set or array "
+            + "of values, or build the value in the steps."
+    }
+
+    /// `Tree.all`, the domain of every value of a variant: the variant's name.
+    func variantOfAllValues(_ expression: ExprSyntax) -> String? {
+        guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "all",
+              let base = member.base, let name = Self.sourceTypePath(base)?.last,
+              sourceTypeResolver.enums.variants[name] != nil || sourceTypes.variants[name] != nil else { return nil }
+        return name
     }
 
     /// The type of a variant expression, for the parser's own inference.
