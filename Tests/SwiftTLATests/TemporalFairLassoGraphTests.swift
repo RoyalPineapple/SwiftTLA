@@ -4,6 +4,8 @@ import Testing
 struct TemporalFairLassoGraphTests {
     @Test("two labeled actions on all two-vertex directed edge sets", arguments: 0..<4)
     func twoVertexFairness(predicateMask: Int) throws {
+        // All eight labeled edge slots can be present or absent. Vertex zero is the sole root.
+        // Four truth sets, two fairness strengths and three claim forms give 6,144 analyses.
         let hits = Set((0..<2).filter { predicateMask & (1 << $0) != 0 })
         for edgeMask in 0..<256 {
             let graph = FairnessTestGraph.twoVertices(edgeMask: edgeMask)
@@ -19,15 +21,7 @@ struct TemporalFairLassoGraphTests {
 
     @Test("an intermittent progress obligation distinguishes weak and strong fairness", arguments: [false, true])
     func intermittentEnabledness(explicitStutters: Bool) throws {
-        var rows: [[FairnessTestGraph.Edge]] = [
-            [.init(action: .progress, target: 2), .init(action: .motion, target: 1)],
-            [.init(action: .motion, target: 0)], []
-        ]
-        if explicitStutters {
-            rows[0].append(.init(action: .progress, target: 0))
-            rows[1].append(.init(action: .progress, target: 1))
-        }
-        let graph = FairnessTestGraph(rows: rows)
+        let graph = FairnessTestGraph.intermittentProgress(explicitStutters: explicitStutters)
         let start = try graph.initialMachine(at: 0)
         let weak = try compare(graph, claim: .eventually, hits: [2], start: start,
             fairness: [(.motion, false), (.progress, false)], "weak with explicit stutters=\(explicitStutters)")
@@ -41,6 +35,22 @@ struct TemporalFairLassoGraphTests {
             fairness: [(.progress, true)], "the disabled vertex survives strong pruning")
         #expect(withoutMotion.witness?.cycle == [1, 1])
         #expect(withoutMotion.witness?.cycleActions == [explicitStutters ? .progress : nil])
+    }
+
+    @Test("one fair closed walk can use two cycles that meet at a shared vertex")
+    func fairWalkCanRevisitItsRoot() throws {
+        // Each two-edge cycle takes only one of the actions enabled at vertex zero. Strong
+        // fairness for both actions requires a repeated walk through both cycles.
+        let graph = FairnessTestGraph(rows: [
+            [.init(action: .progress, target: 1), .init(action: .motion, target: 2)],
+            [.init(action: .progress, target: 0)],
+            [.init(action: .motion, target: 0)]
+        ])
+        let result = try compare(graph, claim: .eventually, hits: [], start: graph.initialMachine(at: 0),
+            fairness: [(.progress, true), (.motion, true)], "both scopes are enabled at each return to zero")
+        let witness = try #require(result.witness)
+        #expect(Set(witness.cycle) == [0, 1, 2])
+        #expect(witness.cycle.dropLast().filter { $0 == 0 }.count >= 2)
     }
 
     @Test("explicit and implicit stutter can close a fair lasso without taking the fair action", arguments: [false, true])

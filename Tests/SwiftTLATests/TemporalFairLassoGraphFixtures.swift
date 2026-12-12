@@ -40,6 +40,18 @@ struct FairnessTestGraph {
         })
     }
 
+    static func intermittentProgress(explicitStutters: Bool) -> Self {
+        var rows: [[Edge]] = [
+            [.init(action: .progress, target: 2), .init(action: .motion, target: 1)],
+            [.init(action: .motion, target: 0)], []
+        ]
+        if explicitStutters {
+            rows[0].append(.init(action: .progress, target: 0))
+            rows[1].append(.init(action: .progress, target: 1))
+        }
+        return Self(rows: rows)
+    }
+
     func isEnabled(_ action: FairnessGraphAction, at source: Int) -> Bool {
         rows[source].contains { $0.action == action && $0.target != source }
     }
@@ -75,8 +87,9 @@ struct FairnessTestGraph {
     }
 
     /// At most seven possible nonempty recurrent supports (three vertices), regardless of walk length.
-    /// Inside a mutually reachable support a closed walk can visit every vertex and take every retained
-    /// edge. A singleton with no explicit self-loop can repeat its implicit stutter.
+    /// Within a mutually reachable support, paths can join every fairness-required edge and
+    /// predicate-required vertex into one closed walk. A singleton can always repeat its implicit
+    /// stutter, provided it has no outstanding fairness obligation.
     func admitsViolation(
         of claim: FairnessGraphClaim, hits: Set<Int>, start: Int, fairness: [FairnessGraphRule],
         admittedEnabledness: [FairnessGraphAction: Set<Int>]?
