@@ -990,5 +990,15 @@
     "expect_layer": "tests",
     "expect_test": "SwiftRecordTypeTests/resolvesConcreteGenericRecords",
     "why": "Swapping the bindings silently gives fields types from a different generic argument while preserving the original nominal name."
+  },
+  {
+    "id": "unspecialized-record-missing-location",
+    "construct": "Missing type arguments on an authored Swift record",
+    "file": "Sources/SwiftTLACompilerSupport/SourceTypes.swift",
+    "find": "throw arguments == nil ? located(diagnostic, at: declaration.name) : diagnostic",
+    "replace": "throw diagnostic",
+    "expect_layer": "tests",
+    "expect_test": "SwiftRecordTypeTests/rejectsUnsupportedRecords",
+    "why": "A record name supplied as a bare spelling still has a source declaration to identify in the diagnostic."
   }
 ]

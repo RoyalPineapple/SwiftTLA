@@ -460,8 +460,10 @@ package final class SourceTypeResolver {
         let parameters = declaration.genericParameterClause?.parameters.map { $0.name.sourceIdentifierName } ?? []
         let supplied = arguments?.arguments.map(\.argument) ?? []
         guard supplied.count == parameters.count else {
-            throw CompiledValueType.diagnostic("types.\(name)",
+            let diagnostic = CompiledValueType.diagnostic("types.\(name)",
                 "expected \(parameters.count) generic arguments, received \(supplied.count)")
+            // A bare record spelling may have no use-site syntax. Its declaration is still source-backed.
+            throw arguments == nil ? located(diagnostic, at: declaration.name) : diagnostic
         }
         guard !parameters.isEmpty else { return ("", nil) }
         let spellings = try supplied.map { argument in
