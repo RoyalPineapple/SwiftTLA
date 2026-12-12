@@ -304,11 +304,18 @@ struct PublicActionExpectationTests {
                 send: { try $0.send($1) }, state: { $0.state }).verdict
         }
         #expect(native == [.passed, .failed, .passed, .passed])
+        let elements = try #require(TLAStateProjection.Token(validating: "elements"))
+        let total = try #require(TLAStateProjection.Token(validating: "total"))
+        // The successful targets are reached states. Their totals differ from the initial total of zero.
+        func projection(of state: Model.State) throws -> TLAStateProjection {
+            try TLAStateProjection(validating: [
+                .init(token: elements, value: state.elements.tlaValue),
+                .init(token: total, value: .int(state.total))
+            ])
+        }
+        #expect(try projection(of: machine.state) == machine.formalProjection(of: machine.snapshot))
         let contracts = try expectations.map { expectation in
-            try expectation._formalContract(state: { state in
-                let start = try Model.Machine.makeMachine(state)
-                return try start.formalProjection(of: start.snapshot)
-            }, call: machine.formalCall(for:))
+            try expectation._formalContract(state: projection(of:), call: machine.formalCall(for:))
         }
         let model = try compiledFixture(Model.self, in: "StandardFoldLibraryFixtures.swift")
         let rendered = try model.render().selectingChecks(ModelChecks<String>(properties: []),
