@@ -591,6 +591,8 @@ public struct RenderedSpecification: Sendable {
     private let parameterNames: Set<String>
     private let configurationNamespaceSources: [String]
     private let configurationDefinitionNames: Set<String>
+    /// Model-value aliases used by configured operators, absent from the refinement template.
+    private let configurationModelValueSymbols: [String: String]
     private let refinementModule: FramedModuleBundle
     private let initialEvaluationFailure: String?
     private let initialEvaluationFailureRecord: String?
@@ -604,6 +606,7 @@ public struct RenderedSpecification: Sendable {
     private init(root tlaModule: FramedModuleBundle, configuration: TLCConfiguration, constantValues: [ConstantDecl],
                  parameterNames: Set<String>, configurationNamespaceSources: [String]? = nil,
                  configurationDefinitionNames: Set<String> = [],
+                 configurationModelValueSymbols: [String: String] = [:],
                  refinementModule: FramedModuleBundle? = nil,
                  initialEvaluationFailure: String? = nil, initialEvaluationFailureRecord: String? = nil,
                  actionFailureOperators: [String: String] = [:], orderedActionFailures: [String: [RenderedActionFailureSite]] = [:],
@@ -615,7 +618,7 @@ public struct RenderedSpecification: Sendable {
                  temporalObligations: [String: [_RenderedTemporalObligation]] = [:]) throws {
         let tlaBundle = tlaModule.bundle
         var constantValues = constantValues
-        let knownNames = Set(constantValues.map(\.name))
+        let knownNames = Set(constantValues.map(\.name)).union(configurationModelValueSymbols.values)
         for declaration in configuration.declarations where declaration.hasPrefix("CONSTANT ") {
             let parts = declaration.dropFirst("CONSTANT ".count).components(separatedBy: " = ")
             if parts.count == 2, !knownNames.contains(parts[0]),
@@ -641,12 +644,14 @@ public struct RenderedSpecification: Sendable {
         }
         let sources = namespaceSources + (refinementModule?.bundle.files.map(\.tla) ?? []) + constantValues.map(\.name)
         while sources.contains(where: { $0.contains(prefix) }) { prefix += "_" }
-        var modelValueNames: [String: String] = [:]
+        var configuredSymbols = configurationModelValueSymbols
+        var modelValueNames = configuredSymbols
         for binding in constantValues.sorted(by: { $0.name < $1.name }) {
             if case .constant(let value) = binding.value, modelValueNames[value] == nil {
                 modelValueNames[value] = binding.name
             }
         }
+        var newSymbols: [String] = []
         for (index, constant) in constantValues.enumerated() {
             let configuredValue: String?
             if tlaBundle.usesConfiguredInt64, parameterNames.contains(constant.name),
@@ -659,6 +664,15 @@ public struct RenderedSpecification: Sendable {
             let assignment = "CONSTANT \(constant.name) = \(constant.value)"
             guard let position = declarations.firstIndex(of: assignment) else { continue }
             let definition = "\(prefix)\(index)"
+            // CFG literals may contain bare model values. An operator in the module needs a name for each one.
+            let values = CompiledValue.modelValueNames(in: [CompiledValue(formal: constant.value)])
+            for value in values.sorted() where modelValueNames[value] == nil {
+                let symbol = "\(prefix)ModelValue\(configuredSymbols.count)"
+                configuredSymbols[value] = symbol
+                modelValueNames[value] = symbol
+                newSymbols.append(symbol)
+                declarations.append("CONSTANT \(symbol) = \(value)")
+            }
             let mathematicalValue = Self.renamingModelValues(constant.value, names: modelValueNames).description
             configuredDefinitions.append("\(definition) == \(configuredValue ?? mathematicalValue)")
             mathematicalDefinitions.append("\(definition) == \(mathematicalValue)")
@@ -676,7 +690,8 @@ public struct RenderedSpecification: Sendable {
         func configured(_ module: FramedModuleBundle, using moduleConfiguration: TLCConfiguration) throws -> FramedModuleBundle {
             let definitions = module.bundle.usesConfiguredInt64 ? configuredDefinitions : mathematicalDefinitions
             guard !definitions.isEmpty else { return module }
-            return module.appending(definitions, cfg: try moduleConfiguration.render(usesSymmetryReduction: false))
+            let constants = newSymbols.isEmpty ? [] : [TLAModuleSource.names(.constants, newSymbols)]
+            return module.appending(constants + definitions, cfg: try moduleConfiguration.render(usesSymmetryReduction: false))
         }
         let plusCalConfiguration = try Self.selectingPlusCalChecks(
             Set(configuration.invariants + configuration.reachabilityProperties + configuration.properties + configuration.refinements),
@@ -695,7 +710,8 @@ public struct RenderedSpecification: Sendable {
         self.parameterNames = parameterNames
         self.configurationNamespaceSources = namespaceSources
         self.configurationDefinitionNames = configurationDefinitionNames.union(
-            constantValues.indices.map { "\(prefix)\($0)" })
+            constantValues.indices.map { "\(prefix)\($0)" }).union(newSymbols)
+        self.configurationModelValueSymbols = configuredSymbols
         self.refinementModule = refinementModule ?? tlaModule
         self.actionFailureOperators = actionFailureOperators
         self.orderedActionFailures = orderedActionFailures
@@ -949,6 +965,7 @@ public struct RenderedSpecification: Sendable {
             parameterNames: parameterNames,
             configurationNamespaceSources: configurationNamespaceSources,
             configurationDefinitionNames: configurationDefinitionNames,
+            configurationModelValueSymbols: configurationModelValueSymbols,
             refinementModule: template,
             initialEvaluationFailure: initialEvaluationFailure,
             initialEvaluationFailureRecord: initialEvaluationFailureRecord, actionFailureOperators: actionFailureOperators,
@@ -994,7 +1011,7 @@ public struct RenderedSpecification: Sendable {
               case .compiled(let identity, let ownership, let dependencies) = tlaBundle.provenance else {
             throw FormalPublicActionContract.unsupported(contract.name, "no configured formal action for \(call)")
         }
-        var values: [String: String] = [:]
+        var values = configurationModelValueSymbols
         for constant in constantValues.sorted(by: { $0.name < $1.name }) {
             if case .constant(let symbol) = constant.value, values[symbol] == nil { values[symbol] = constant.name }
         }
@@ -1196,7 +1213,9 @@ public struct RenderedSpecification: Sendable {
         var result = try Self(root: bundle(root, using: selected), configuration: selected,
             constantValues: constantValues, parameterNames: parameterNames,
             configurationNamespaceSources: configurationNamespaceSources,
-            configurationDefinitionNames: configurationDefinitionNames, refinementModule: refinementModule,
+            configurationDefinitionNames: configurationDefinitionNames,
+            configurationModelValueSymbols: configurationModelValueSymbols,
+            refinementModule: refinementModule,
             initialEvaluationFailure: initialEvaluationFailure,
             initialEvaluationFailureRecord: initialEvaluationFailureRecord, actionFailureOperators: actionFailureOperators,
             orderedActionFailures: orderedActionFailures, actions: actions,
