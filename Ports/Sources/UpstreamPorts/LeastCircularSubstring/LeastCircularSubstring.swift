@@ -99,8 +99,10 @@ package enum LeastCircularSubstringModel {
                 }
                 Invariant("Correctness") {
                     !Finished() || state.input.keys.allSatisfy { shift in
-                        let candidate = FormalCall(as: ZeroBasedSequence<Int>.self, "Rotation", state.input, state.bestStart)
-                        let other = FormalCall(as: ZeroBasedSequence<Int>.self, "Rotation", state.input, shift)
+                        // ZSeq supplies the zero-based domain, and the algorithm never assigns to input.
+                        let input = Expr<ZeroBasedSequence<Int>>(state.input.stateExpr)
+                        let candidate = ZeroBasedSequenceOperators.rotation(of: input, leftBy: state.bestStart)
+                        let other = ZeroBasedSequenceOperators.rotation(of: input, leftBy: shift)
                         return ZeroBasedSequenceOperators.lexicographicallyPrecedesOrEquals(candidate, other)
                             && (candidate != other || state.bestStart <= shift)
                     }
