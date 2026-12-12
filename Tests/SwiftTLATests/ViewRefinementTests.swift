@@ -63,7 +63,7 @@ struct ViewRefinementTests {
         }
         #expect(Set(projected.startingSnapshots.map(\.state.history)) == [0, 2])
         #expect(graph.initialStates.map(\.state.history) == [0])
-        #expect(graph.transitions.values.allSatisfy(\.isEmpty))
+        #expect(graph.transitions.values.allSatisfy { $0.isEmpty })
         #expect(projected.propertyResults[.History]?.expected == .satisfied)
         #expect(projected.propertyResults[.History]?.observed == nil)
         #expect(projected.selectionSummary == .undetermined)
