@@ -1630,5 +1630,55 @@
     "expect_layer": "tests",
     "expect_test": "ViewWitnessReplayTests/redirectedEdgeDoesNotProduceAFairLasso",
     "why": "The last advance delivers a terminal snapshot, while VIEW redirects it to the retained start. Losing this edge occurrence allows an invented fair lasso. The test covers a merged successor with a discarded target, while the initial-state omission has its own check."
+  },
+  {
+    "id": "equal-atomic-write-read-uses-first-binding",
+    "construct": "ordered assignments that write equal values to one target",
+    "file": "Sources/SwiftTLA/AlgorithmModel.swift",
+    "find": "result.bindings[target] = .variable(binding)",
+    "replace": "result.bindings[target] = bindings[target] ?? .variable(binding)",
+    "expect_layer": "tests",
+    "expect_test": "OrderedStepTests/equalWritesRetainTheirOwnReadDeclarations",
+    "why": "The shared scheduler feeds both emitters the first write's binder after the second write. Both writes produce 7, so the resulting state and agreement between the two backends still give the expected values. The test requires the fourth RHS to read the third declaration in each output."
+  },
+  {
+    "id": "selected-action-visitor-ignores-empty-domain",
+    "construct": "membership of an explicitly supplied action argument",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Machine.swift",
+    "find": "visitorValidations.append(\"guard \\(membership!) else { return [] }\")",
+    "replace": "visitorValidations.append(\"\")",
+    "expect_layer": "tests",
+    "expect_test": "ParameterizedAtomicStepTests/explicitArgumentIsRejectedForEmptyDomain",
+    "why": "Explicit successor dispatch skips the membership guard, so it admits a supplied argument even when the configured domain is empty. Enumeration still yields no candidates. The test also checks that a populated domain admits the same argument."
+  },
+  {
+    "id": "formal-output-normalizes-unicode-function-keys",
+    "construct": "distinct formal function keys with canonically equivalent Unicode spellings",
+    "file": "Sources/SwiftTLA/TLAValue.swift",
+    "find": "let bytes = value.utf8",
+    "replace": "let bytes = value.precomposedStringWithCanonicalMapping.utf8",
+    "expect_layer": "tests",
+    "expect_test": "FormalUnicodeKeyTransitionTests/keepsExactUnicodeKeys",
+    "why": "Normalizing the rendered key collapses two exact UTF-8 spellings to the same TLA string. The test requires both physical invariant operands and the decomposed EXCEPT target, even when native storage retains the two entries."
+  },
+  {
+    "id": "native-overflow-event-drops-unread-prefix-write",
+    "construct": "ordered preceding writes on a failing native branch",
+    "file": "Sources/SwiftTLACompilerSupport/NativeActionFailureRecording.swift",
+    "find": "before: [\\(before.joined(separator: \", \"))], reason: failure)",
+    "replace": "before: [\\(before.dropLast().joined(separator: \", \"))], reason: failure)",
+    "expect_layer": "tests",
+    "expect_test": "GeneratedAtomicUpdateProofTests/conditionalOverflowKeepsBooleanPrefix",
+    "why": "The first overflow and its operands still agree, but the diagnostic silently drops the preceding Boolean write that the overflowing RHS does not read. The test checks the exact targets and ordered values of the prefix."
+  },
+  {
+    "id": "equal-native-yields-retain-only-committed-occurrence",
+    "construct": "authored arm provenance before successor deduplication",
+    "file": "Sources/SwiftTLA/CheckingContext.swift",
+    "find": "branchYields?.append(contentsOf: yields)",
+    "replace": "branchYields?.append(contentsOf: yields.filter(\\.retained))",
+    "expect_layer": "tests",
+    "expect_test": "AuthoredBranchWitnessTests/equalYields",
+    "why": "Dispatch still commits the one semantic successor, but the run loses the second equal yield and its authored arm. The public client requires both yield records and their independently traced source ranges."
   }
 ]
