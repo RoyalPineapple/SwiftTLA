@@ -25,29 +25,39 @@ struct TupleIdentityCostTests {
     func tupleViewsUseFormalProbeKeys() throws {
         let members = try generatedMemberSources(of: "TupleViewIdentityModel", in: "TupleIdentityCostFixtures.swift")
         let scenario = try #require(members["ValidationScenario"])
-        #expect(scenario.matches(of: #/SwiftTLA\._NativeViewKey\(/#).count == 4)
-        #expect(scenario.contains("value: identity.value"))
+        // The validator needs concrete Hashable witnesses for both the field and the computed view.
+        for index in 0..<2 {
+            let key = "__SwiftTLAViewKey\(index)"
+            #expect(scenario.contains("struct \(key): Hashable, Sendable"))
+            #expect(scenario.ranges(of: "\(key)(formal: SwiftTLA._NativeViewKey(").count == 2)
+        }
+        #expect(scenario.contains("value: identity.formal.value"))
     }
 
-    @Test("Constructing and probing a tuple view key checks no source issues and converts no values")
+    @Test("A nested tuple VIEW uses formal identity without checking source issues or converting values")
     func tupleViewKeyUsesFormalOperations() {
+        typealias Ledger = FormalDictionary<Int, FormalSet<CountedInteger>>
         let conversions = ConversionCounter()
         let sourceReads = ConversionCounter()
         func number(_ value: Int) -> CountedInteger {
             CountedInteger(value, counter: conversions, sourceReads: sourceReads)
         }
 
-        var ledger = FormalDictionary<CountedInteger, CountedInteger>()
-        var sameLedger = FormalDictionary<CountedInteger, CountedInteger>()
-        for index in 0..<100 { ledger[number(index)] = number(index * 2) }
-        for index in (0..<100).reversed() { sameLedger[number(index)] = number(index * 2) }
+        let members = (1...100).map(number)
+        var changedMembers = members
+        changedMembers[0] = number(-1)
+        #expect(Set(members) == Set(changedMembers))
+
+        let ledger: Ledger = [1: FormalSet(members), 2: [number(0)]]
+        let sameLedger: Ledger = [2: [number(0)], 1: FormalSet((1...100).reversed().map(number))]
         var differentLedger = sameLedger
-        differentLedger[number(99)] = number(-1)
+        differentLedger[1] = FormalSet(changedMembers)
 
         let key = _NativeViewKey(Pair(first: ledger, second: ledger))
         let same = _NativeViewKey(Pair(first: sameLedger, second: sameLedger))
         let different = _NativeViewKey(Pair(first: sameLedger, second: differentLedger))
         let seen = [key: 1]
+        #expect(key.hashValue == same.hashValue)
         for _ in 0..<10 {
             #expect(seen[same] == 1)
             #expect(seen[different] == nil)
