@@ -177,6 +177,24 @@ struct RecursiveDataContractTests {
         #expect(tla.contains("/\\ (__SwiftTLATypeOKIsTree(__SwiftTLATypeOKValue[\"values\"][3]))"), "\(tla)")
     }
 
+    @Test("TypeOK declares nested payload predicates before their first use")
+    func nestedVariantTypeOKDeclaresPayloadFirst() throws {
+        typealias Model = NestedVariantTypeOKProbe
+        var machine = try Model.Machine.makeMachine()
+        #expect(machine.state.envelope == .empty)
+        try machine.send(.store)
+        #expect(machine.state.envelope == .nested(.number(1)))
+
+        let tla = try compiledFixture(Model.self, in: Self.fixture).render().tlaBundle.root.tla
+        let lines = tla.split(separator: "\n")
+        let payloadDeclaration = try #require(lines.firstIndex {
+            $0.hasPrefix("RECURSIVE ") && $0.contains("__SwiftTLATypeOKIsPayload(_)")
+        })
+        let envelope = try #require(lines.firstIndex { $0.hasPrefix("__SwiftTLATypeOKIsEnvelope(") })
+        #expect(payloadDeclaration < envelope)
+        #expect(tla.contains("__SwiftTLATypeOKIsPayload(__SwiftTLATypeOKValue[\"values\"][1])"))
+    }
+
     /// Decision 3. Fails without the rule: `Tree.all` is not a domain the parser reads, and the model is rejected
     /// with the generic initialization message instead.
     @Test("a start chosen from every tree is rejected and asks for an explicit finite domain")

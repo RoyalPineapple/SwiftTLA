@@ -21,4 +21,11 @@ struct RecursiveDataTLCTests {
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
         #expect(distinct == 15, "\(stdout)")
     }
+
+    @Test("TLC checks both states of a nested payload enum", .enabled(if: pinnedTLCIsInstalled))
+    func tlcChecksNestedPayloadVariant() throws {
+        let rendered = try compiledFixture(NestedVariantTypeOKProbe.self, in: "RecursiveDataFixtures.swift").render()
+        let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "recursive-data-nested-payload")
+        #expect(distinct == 2, "\(stdout)")
+    }
 }
