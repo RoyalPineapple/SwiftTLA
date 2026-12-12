@@ -652,6 +652,11 @@ struct CompiledTLARenderer {
     }
 
     /// The functions, each after every function in the list that it reaches through calls or the callbacks it passes.
+    ///
+    /// The listed functions take operator parameters, so none is recursive (`operatorParameterExport`), but the walk
+    /// goes through functions outside the list, and those may be: a higher-order definition can call a recursive
+    /// one. So the walk skips a call back into a function it has entered, where `PostOrderClosure` would stop at
+    /// the first cycle, and it stays hand-written.
     private func orderedByCalls(_ ids: [ResolvedFunctionID]) -> [ResolvedFunctionID] {
         let members = Set(ids)
         var ordered: [ResolvedFunctionID] = []
@@ -676,16 +681,8 @@ struct CompiledTLARenderer {
 
     /// The functions whose text a function's definition calls or holds: its callees, and the callbacks it passes.
     private func exportedCallees(_ id: ResolvedFunctionID) -> Set<ResolvedFunctionID> {
-        var callees: Set<ResolvedFunctionID> = []
-        var pending = [functions[id.ordinal].body] + (functions[id.ordinal].domainGuard.map { [$0] } ?? [])
-        while let expression = pending.popLast() {
-            if case .call(let callee) = expression.operation {
-                callees.insert(callee)
-                callees.formUnion(operatorParameters?.arguments[callee]?.values.map { $0 } ?? [])
-            }
-            pending += expression.children
-        }
-        return callees
+        let callees = functions[id.ordinal].callees
+        return callees.union(callees.flatMap { operatorParameters?.arguments[$0]?.values.map { $0 } ?? [] })
     }
 
     func resolvedFunctionDefinition(_ id: ResolvedFunctionID) throws -> String {

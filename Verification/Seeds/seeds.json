@@ -720,5 +720,15 @@
     "expect_layer": "tests",
     "expect_test": "StateReadingDefinitionExportTests",
     "why": "A function that an initializer calls is taken to read the state by name, so the initial-state predicate calls it against the candidate value of an earlier variable while its definition reads the variable itself."
+  },
+  {
+    "id": "call-cycles-forget-self-calls",
+    "construct": "compile-time algorithm run by the compiler: recursive functions (CallCycles)",
+    "file": "Sources/SwiftTLA/CallCycles.swift",
+    "find": "members[state.component[node] - 1].count > 1 || successors[node].contains(node)",
+    "replace": "members[state.component[node] - 1].count > 1",
+    "expect_layer": "tests",
+    "expect_test": "CallCycleTests",
+    "why": "A node that calls only itself is a component of one node, so the adapter reports it as not recursive: a self-recursive LET operator loses its RECURSIVE, and a self-recursive definition with an operator parameter is exported as written. CallCycleTests compares the recursive nodes with the deleted hand-written searches on every graph of up to four nodes, self-calls included."
   }
 ]

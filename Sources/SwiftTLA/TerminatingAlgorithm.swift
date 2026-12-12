@@ -41,6 +41,8 @@ extension PostOrderClosure.Machine: TerminatingAlgorithm {}
 extension PostOrderClosure.Configuration: StepBoundedConfiguration {}
 extension ShortestTraceSearch.Machine: TerminatingAlgorithm {}
 extension ShortestTraceSearch.Configuration: StepBoundedConfiguration {}
+extension StronglyConnectedComponents.Machine: TerminatingAlgorithm {}
+extension StronglyConnectedComponents.Configuration: StepBoundedConfiguration {}
 extension ValueNumbering.Machine: TerminatingAlgorithm {}
 extension ValueNumbering.Configuration: StepBoundedConfiguration {}
 extension VisibleSymbols.Machine: TerminatingAlgorithm {}

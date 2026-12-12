@@ -1904,12 +1904,10 @@ struct CompiledLowerer {
                         }
                         let localIDs = Set(declarations.map(\.id))
                         // A local operator is recursive when it is reachable from the operators it references.
-                        let numbers = Dictionary(uniqueKeysWithValues: declarations.enumerated().map { ($1.id, $0 + 1) })
-                        let successors = declarations.map { $0.references.compactMap { numbers[$0] }.sorted() }
-                        let recursive = try Set(declarations.indices.filter { index in
-                            try ShortestTraceSearch.run(.init(successors: successors, initial: successors[index]))
-                                .level[index] > 0
-                        }.map { declarations[$0].id })
+                        let numbers = Dictionary(uniqueKeysWithValues: declarations.enumerated().map { ($1.id, $0) })
+                        let recursive = Set(try CallCycles(
+                            successors: declarations.map { $0.references.compactMap { numbers[$0] }.sorted() }
+                        ).recursive.map { declarations[$0].id })
                         var references = body.operatorReferences.subtracting(localIDs)
                         for declaration in declarations {
                             references.formUnion(declaration.references.subtracting(localIDs))

@@ -132,7 +132,7 @@ private final class ProgramResolver {
         expressionRoots += (behavior.invariants + behavior.reachabilityProperties).map { $0.predicate.expression }
         let outlines = try ExpressionOutlining(roots: expressionRoots,
             parameters: Set(checked.layout.parameters.map(\.binder)))
-        let export = operatorParameterExport(resolvedFunctions)
+        let export = try operatorParameterExport(resolvedFunctions)
         var program = CompiledProgram(identity: checked.identity, moduleMetadata: checked.moduleMetadata,
             moduleImports: checked.moduleImports, formalModuleReplacements: replacements,
             requiredStandardModules: checked.requiredStandardModules, layout: checked.layout,
@@ -463,7 +463,7 @@ extension ProgramResolver {
 
     /// The plan for writing higher-order definitions as the author did, or nil when the program has none or one of
     /// them does not fit (`OperatorParameterExport`).
-    func operatorParameterExport(_ functions: [ResolvedFunction]) -> OperatorParameterExport? {
+    func operatorParameterExport(_ functions: [ResolvedFunction]) throws -> OperatorParameterExport? {
         guard !inconsistentForwarding else { return nil }
         let higherOrder = functionIDs.filter { !$0.key.callbacks.isEmpty }
         let higherOrderIDs = Set(higherOrder.values)
@@ -564,20 +564,8 @@ extension ProgramResolver {
             export.capturedBinders[id] = binders
         }
         // TLA+ has no RECURSIVE operator with an operator parameter.
-        var callees: [ResolvedFunctionID: Set<ResolvedFunctionID>] = [:]
-        for (site, resolved) in resolvedExpressions {
-            if let caller = site.function, case .call(let callee) = resolved.operation {
-                callees[caller, default: []].insert(callee)
-            }
-        }
-        for id in export.signatures.keys {
-            var pending = Array(callees[id] ?? [])
-            var visited: Set<ResolvedFunctionID> = []
-            while let current = pending.popLast() {
-                if current == id { return nil }
-                if visited.insert(current).inserted { pending += callees[current] ?? [] }
-            }
-        }
+        let recursive = try CallCycles(functions: functions).recursive
+        guard !export.signatures.keys.contains(where: { recursive.contains($0.ordinal) }) else { return nil }
         return export
     }
 }
