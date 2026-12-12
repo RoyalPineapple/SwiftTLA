@@ -28,6 +28,30 @@ private func rejection(_ source: String) throws -> String? {
     }
 }
 
+private func chainConfiguration<Key: TLAKey>(_ a: Key, _ b: Key, _ c: Key, emptyNamespace: Bool)
+    -> KeyedChains<Key>.Configuration {
+    let chains = [[c, a], [], [a, c], [a], [c, a]]
+    let expected = emptyNamespace ? chains : [[a, b, c, a], [a, b], [a, b, a, c], [a, b, a], [a, b, c, a]]
+    return .init(namespace: emptyNamespace ? [] : [a, b], chains: chains, expected: expected,
+        expectedDistinct: Set(expected))
+}
+
+private func checkChainExecution<Key: TLAKey>(_ configuration: KeyedChains<Key>.Configuration) throws {
+    var machine = try KeyedChains<Key>.Machine.makeMachine(configuration: configuration)
+    #expect(machine.state.chains == configuration.chains)
+    #expect(machine.state.last.isEmpty && machine.state.seen.isEmpty && machine.state.visited == 0)
+    for (index, expected) in configuration.expected.enumerated() {
+        try machine.send(.qualify)
+        #expect(machine.state.visited == index + 1)
+        #expect(machine.state.last == expected)
+        #expect(machine.state.seen == Set(configuration.expected.prefix(index + 1)))
+        #expect(machine.state.chains == configuration.chains)
+    }
+    #expect(machine.state.seen == configuration.expectedDistinct)
+    #expect(machine.state.seen.count == 4)
+    #expect(try machine.successors(for: .qualify).isEmpty)
+}
+
 /// A model may take a key type parameter. Inside the model a key supports equality, set membership, use
 /// as a dictionary key and use as a sequence element, and nothing that depends on what the keys are or
 /// on the order of a set or dictionary of keys.
@@ -109,6 +133,29 @@ struct KeyTypeParameterTests {
         let rendered = try model.render(configuration: KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: Set(SwiftTLA.ModelValue.first(3))))
         let (distinct, output) = try pinnedTLCDistinctStates(rendered, id: "keyed-visit")
         #expect(distinct == keyedVisitStateCount(keys: 3), "\(output)")
+    }
+
+    @Test("generated key chains preserve concatenation order, empty chains, and set equality",
+          arguments: [false, true])
+    func runsNestedKeyChains(emptyNamespace: Bool) throws {
+        // An empty string is one atom, distinct from an empty chain.
+        try checkChainExecution(chainConfiguration("", "middle", "leaf", emptyNamespace: emptyNamespace))
+        try checkChainExecution(chainConfiguration(SwiftTLA.ModelValue("k1"), SwiftTLA.ModelValue("k2"),
+            SwiftTLA.ModelValue("k3"), emptyNamespace: emptyNamespace))
+    }
+
+    @Test("TLC checks each ordered key chain and the final distinct set over model values",
+          .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
+    func tlcChecksNestedKeyChains(emptyNamespace: Bool) throws {
+        let configuration = chainConfiguration(SwiftTLA.ModelValue("k1"), SwiftTLA.ModelValue("k2"),
+            SwiftTLA.ModelValue("k3"), emptyNamespace: emptyNamespace)
+        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains")
+        let rendered = try model.render(configuration: configuration)
+        let checks: Set<String> = ["InputChains", "QualificationOrder", "DistinctQualifications"]
+        try #require(checks.isSubset(of: rendered.checkNames), "\(rendered.checkNames)")
+        let (distinct, output) = try pinnedTLCDistinctStates(rendered,
+            id: emptyNamespace ? "keyed-chains-empty-namespace" : "keyed-chains")
+        #expect(distinct == 6, "\(output)")
     }
 
     @Test("a key used as a dictionary key and compared for equality type-checks")

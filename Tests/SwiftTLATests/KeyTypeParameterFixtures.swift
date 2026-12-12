@@ -35,6 +35,47 @@ enum KeyedVisit<Key: TLAKey> {
     }
 }
 
+/// Qualifies configured symbol chains in order and collects the distinct qualified chains.
+@TLAModel
+enum KeyedChains<Key: TLAKey> {
+    struct Configuration: Sendable {
+        let namespace: [Key]
+        let chains: [[Key]]
+        let expected: [[Key]]
+        let expectedDistinct: Set<[Key]>
+    }
+
+    struct State {
+        var chains: [[Key]]
+        var visited: Int = 0
+        var last: [Key] = []
+        var seen: Set<[Key]> = []
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case qualify
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, configuration: Configuration.self) {
+            (initialScope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: initialScope, chains: .value(config.chains))
+
+            Do(Action.qualify) {
+                Guard(state.visited < state.chains.count)
+                state.visited += 1
+                Assign(state.last, to: config.namespace.concatenating(state.chains[state.visited]))
+                Assign(state.seen, to: state.seen.inserting(state.last))
+            }
+            Invariant("InputChains") { state.chains == config.chains }
+            Invariant("QualificationOrder") { state.visited == 0 || state.last == config.expected[state.visited] }
+            Invariant("DistinctQualifications") {
+                state.visited < state.chains.count || state.seen == config.expectedDistinct
+            }
+        }
+    }
+}
+
 /// An app's own key type. It conforms to `TLAKey` with one empty extension: its formal value is its raw value.
 struct ModuleName: RawRepresentable, Hashable, Sendable {
     let rawValue: String
