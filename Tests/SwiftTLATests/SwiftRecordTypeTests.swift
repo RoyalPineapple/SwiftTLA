@@ -171,20 +171,26 @@ struct SwiftRecordTypeTests {
 
     @Test("concrete generic records retain the resolved specialization and stored field shapes")
     func resolvesConcreteGenericRecords() throws {
-        let resolver = SourceTypeResolver(metadata: try swiftRecordMetadata("""
+        let metadata = try swiftRecordMetadata("""
             typealias Count = Int
             struct Packet<Key, Value> { let key: Key; let values: [Value] }
-            """))
-        let integer = try resolver.resolve("Packet<Int, Bool>")
-        #expect(integer == .nominalRecord("Model.Packet<Swift.Int, Swift.Bool>", [
+            """)
+        let integer = CompiledValueType.nominalRecord("Model.Packet<Swift.Int, Swift.Bool>", [
             .init(name: "key", type: .int), .init(name: "values", type: .array(.bool))
-        ]))
-        #expect(try resolver.resolve("Packet<Count, Swift.Bool>") == integer)
-        #expect(try resolver.resolve("Model.Packet<Bool, Int>") == .nominalRecord("Model.Packet<Swift.Bool, Swift.Int>", [
+        ])
+        let boolean = CompiledValueType.nominalRecord("Model.Packet<Swift.Bool, Swift.Int>", [
             .init(name: "key", type: .bool), .init(name: "values", type: .array(.int))
-        ]))
-        #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("Packet<Bool>") }
-        #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("Packet") }
+        ])
+        let cases = [("Packet<Int, Bool>", integer), ("Model.Packet<Bool, Int>", boolean)]
+        for order in [cases, Array(cases.reversed())] {
+            let resolver = SourceTypeResolver(metadata: metadata)
+            for (source, expected) in order { #expect(try resolver.resolve(source) == expected) }
+            #expect(try resolver.resolve("Packet<Count, Swift.Bool>") == integer)
+            #expect(resolver.authoredRecords[integer]?.fields == ["key": .int, "values": .array(.bool)])
+            #expect(resolver.authoredRecords[boolean]?.fields == ["key": .bool, "values": .array(.int)])
+            #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("Packet<Bool>") }
+            #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("Packet") }
+        }
     }
 
     @Test("equally named record declarations in different models retain distinct identities")
