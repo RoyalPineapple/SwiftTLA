@@ -1,3 +1,4 @@
+import SwiftTLA
 import SwiftTLADeclarations
 
 /// Finite collection operations also available in the upstream `Util` module.

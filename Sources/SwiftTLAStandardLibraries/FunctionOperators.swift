@@ -1,3 +1,4 @@
+import SwiftTLA
 import SwiftTLADeclarations
 
 /// Higher-order operations on finite functions represented by Swift dictionaries.
