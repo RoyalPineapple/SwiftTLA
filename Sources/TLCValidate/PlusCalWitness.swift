@@ -54,16 +54,15 @@ func runPlusCalWitness(_ arguments: [String]) throws -> Bool {
     guard timeout.isFinite, timeout > 0 else { throw PlusCalWitnessError.usage }
 
     let rendered = try declaration.renderModel(root: root)
-    let exported = try rendered.plusCalBundle()
-    // No checks: the witness compares the reachable graphs, which every selected check reads.
-    let configuration = try rendered.tlaBundle(checking: [], checkDeadlock: false).cfg
-    let ours = exported.replacingConfiguration(configuration)
+    // Both translations name the selected behavior Spec. A direct TLA profile name
+    // would disappear when the official translator replaces the translation section.
+    let ours = try rendered.plusCalBundle(checking: [], checkDeadlock: false)
 
     try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
     let translation = output.appendingPathComponent("translator")
     try FileManager.default.createDirectory(at: translation, withIntermediateDirectories: false)
-    let source = translation.appendingPathComponent("\(exported.root.name).tla")
-    try Data(exported.root.tla.utf8).write(to: source, options: .atomic)
+    let source = translation.appendingPathComponent("\(ours.root.name).tla")
+    try Data(ours.root.tla.utf8).write(to: source, options: .atomic)
     let log = translation.appendingPathComponent("pcal.trans.log")
     guard try translate(source, java: tools.java, jar: tools.jar, log: log) else {
         throw PlusCalWitnessError.translatorRejected(log.path)
