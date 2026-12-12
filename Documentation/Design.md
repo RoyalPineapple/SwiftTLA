@@ -228,27 +228,30 @@ exported TLA+ all come from that reading; see the
 result-builder calls, but no product output is derived from the value they
 build, and nothing keeps that value in agreement with the parser.
 
-The in-repository validation pipeline is the release gate, by owner decision;
-it replaces the external `SwiftTLA-ValidationEvidence` admission repository.
-The cadence is: tests and five fast cases on each pull request, the full
-matrix and the whole of `ci.yml` nightly on `main`, and the full matrix on
-demand for a release. See [Production readiness](ProductionReadiness.md).
+The in-repository validation pipeline provides release admission for a chosen
+commit. Product CI runs automatically on pull requests into `main` and pushes
+to `main`. Prose-only pull requests skip the build and test jobs. The upstream
+test suites and selected PlusCal corpus export require an explicit CI
+dispatch. The independent case matrix, including temporal and symmetry
+conformance in full runs, is also dispatch-only. See the [commands and
+evidence requirements](ProductionReadiness.md#run-on-demand-checks).
 
 Five layers, each catching what the others miss:
 
 1. **Construct ledger tied to CI tests.** Partly exists.
    `Verification/Ledger/constructs.json` lists the language constructs and the
-   tests that guard them. `construct-ledger.yml` checks its schema, that every
-   named test exists, and that the generated `STATUS.md` is current. Many rows
-   name no test yet, and CI does not yet check that the named tests passed.
+   tests that guard them. The documentation job in `ci.yml` checks the schema,
+   named test declarations and the generated `STATUS.md`. This static page
+   tracks the mapping. The optional results importer checks the named tests
+   against supplied test output.
 2. **Executable reference semantics with random differential tests**
    (reference interpreter against generated Swift machine against TLC on the
    export). Not in the repository. The package-only compiled expression
    evaluator is a compile-time helper, not this reference semantics.
 3. **Corpus comparison.** Exists: the
    [independent validation pipeline](FiniteGraphComparison.md) over the
-   registered cases, as a five-case smoke check on pull requests and the full
-   matrix nightly.
+   registered cases. Dispatch a focused candidate comparison for one case or
+   a family, or dispatch the full matrix for the selected revision.
 4. **In-compiler validation, behind a build flag and reporting coverage.**
    Not in the repository. The compiler used to re-derive the text it had just
    emitted and compare the two spellings, always on, and rejected a valid model
@@ -261,8 +264,9 @@ Four rules apply to every layer:
 
 - No silent skips. A check that does not run reports that it did not run.
 - Names match mechanisms. Use "proof" or "certificate" only where a prover ran.
-- Status is generated from CI results, not written by hand. The coverage
-  ledger (`Verification/UpstreamExamples/coverage.json`) is still hand-written.
+- Use the exact run's job and artifact results to credit an executed check.
+  The static construct ledger status and the hand-written upstream coverage
+  ledger each describe coverage separately from those results.
 - A pull request cannot weaken the checks that gate it (workflows, the case
   registry, tool pins) without separate review. `.github/CODEOWNERS` names the
   owner for those paths; it binds only once branch protection requires

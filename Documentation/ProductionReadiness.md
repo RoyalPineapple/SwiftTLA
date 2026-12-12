@@ -25,43 +25,107 @@ fallback.
 
 ## Validation tiers
 
-All gates run in this repository's GitHub Actions. No external repository takes part.
+The hosted gates run in this repository's GitHub Actions. The comparison jobs
+use pinned external tools and reference inputs.
 
-| Tier | When | What runs | What it proves |
-| --- | --- | --- | --- |
-| Per pull request | Every push to a pull request into `main` | `ci.yml` (Swift test legs, Apple client, corpus export; skipped for a prose-only pull request) and the `Validation smoke (not admission)` job of `validation-pipeline.yml` | The change builds and passes tests, and five fast cases still match TLC. It is not admission. |
-| Nightly | 02:17 UTC on the head of `main` | `validation-pipeline.yml`, full matrix, admission mode | `Independent validation admission` for that `main` SHA. |
-| Nightly | 03:43 UTC on the head of `main` | `ci.yml`, every job including the slow scenarios suite | The tests pass on `main`. |
-| Per release | On demand, for the release SHA | `validation-pipeline.yml`, full matrix, admission mode, results saved | Admission for the exact released commit. |
+| Workflow | Trigger | Evidence |
+| --- | --- | --- |
+| Product CI (`ci.yml`) | Automatically for pull requests into `main` and pushes to `main`. Also available on demand. | Documentation, construct ledger and lint. Ordinary product tests, portable client and Apple checks also run except on prose-only pull requests. |
+| Upstream CI (`ci.yml`) | On demand with `upstream_examples=true`. | Port compilation and parity tests, upstream tests, the slow scenario suite and a revision-bound PlusCal export. The three upstream test legs take the place of the ordinary Swift test leg in this run. |
+| Independent validation (`validation-pipeline.yml`) | On demand for an explicit full SHA. | All registered cases and temporal/symmetry conformance in an unfiltered run. A single case or family selection runs a candidate diagnostic. Release admission requires the full matrix with `admission_mode=admission`. |
 
-The smoke cases are `channel`, `cigarette-smokers`, `missionaries-and-cannibals`,
-`chang-roberts-mc`, and `string-literals` (`SMOKE_CASE_IDS` in the workflow). Each
-has a state limit of at most 1,000 and an upstream TLC timeout of at most 120 seconds
-in `Ports/Verification/FiniteGraph/cases.json`, and four have earlier hosted matches
-in the coverage ledger. Together they cover two small upstream TLA+ specifications
-(`Channel`, `CigaretteSmokers`), a case with an explicit exhaustive graph comparison
-(`MissionariesAndCannibals`), a PlusCal algorithm (`ChangRoberts`), and a repository
-validation model with string values. They use the same
-`case_ids` route as a dispatched family diagnostic.
+There is no scheduled run or automatic pull request comparison matrix. Ordinary
+CI still runs its focused camera parity test with pinned TLC. The
+`canonical-corpus-export` job reports success on ordinary CI after printing that
+the export was not requested. An upstream dispatch actually exports Bakery,
+Boulanger and KVsnap, uploads `canonical-corpus-<SHA>`, and checks the manifest's
+revision, expected modules and file hashes in that job. The artifact contains
+PlusCal inputs for those three ports.
 
-Only an unfiltered run can pass admission. A filtered run, a focused run, or the
-smoke run reports under a different job name and skips the temporal/symmetry job.
+## Run on-demand checks
+
+For upstream CI, use a branch or tag already at the intended commit. This
+workflow takes its source SHA from the selected ref at dispatch. Confirm the
+run's head SHA against the recorded commit, then check the upstream test legs
+and corpus artifact.
+
+```sh
+gh workflow run ci.yml \
+  --repo RoyalPineapple/SwiftTLA \
+  --ref "$validation_ref" \
+  -f upstream_examples=true
+```
+
+Independent validation takes its source revision from `swift_tla_sha`.
+The `--ref` selects the workflow definition. Pass a full 40-character commit
+SHA and use one of the case selectors for a focused diagnostic.
+
+```sh
+gh workflow run validation-pipeline.yml \
+  --repo RoyalPineapple/SwiftTLA \
+  --ref main \
+  -f swift_tla_sha="$swift_tla_sha" \
+  -f admission_mode=candidate \
+  -f case_id="$case_id"
+```
+
+For a family, replace `case_id` with `-f case_ids="$case_ids"`, a comma-separated
+list of distinct IDs present in both comparison matrices. Omit both selectors
+for the full matrix. An unfiltered candidate run also uses the summary name
+`Independent validation admission`. Check the dispatch mode before counting a
+result as release admission. Filtered runs skip temporal/symmetry conformance.
+
+The [comparison replay diagnostic](FiniteGraphComparison.md#hosted-admission)
+checks retained evidence with the selected comparator and runs neither checker.
+Supply the source SHA, run ID and exact name of the retained native or upstream
+artifact. The result records both the comparator and evidence revisions.
+
+```sh
+gh workflow run validation-pipeline.yml \
+  --repo RoyalPineapple/SwiftTLA \
+  --ref main \
+  -f swift_tla_sha="$comparator_sha" \
+  -f admission_mode=candidate \
+  -f case_id="$case_id" \
+  -f replay_sha="$evidence_sha" \
+  -f replay_run_id="$evidence_run_id" \
+  -f replay_artifact_name="$evidence_artifact_name"
+```
+
+### State budgets and timeouts
+
+A state budget limits native exploration or the size of a graph accepted by
+the comparison, depending on the command. A timeout limits elapsed time for a
+TLC process or Actions step or job. The hosted native and generated-oracle
+legs use case settings with floors of 10,000,000 states and 1,800 seconds.
+
+The `tlc-validate oracle pluscal-witness` command applies `--maximum-states`
+to the generated graph at comparison time. TLC can exceed that count during
+capture. Its TLC process timeout is set separately by
+`SWIFTTLA_ORACLE_TIMEOUT_SECONDS` and defaults to 1,800 seconds. The PlusCal
+export job packages inputs for an independent translator check. It does not
+execute this witness.
+
+Read each result in its configured scope. An exact completed graph, a matched
+expected violation and a sampled result establish different things. A timeout,
+reached state limit or interrupted job leaves full-graph evidence incomplete.
 
 ## Qualify a release commit
 
 1. Merge the candidate commit to `main`.
 2. Record the full 40-character SwiftTLA commit SHA.
 3. Wait for the required `ci.yml` jobs to pass for that SHA.
-4. Make sure that `canonical-corpus-<SwiftTLA SHA>` exists for that SHA.
+4. Dispatch upstream CI for the same SHA. Confirm the upstream suites passed
+   and that the run produced and verified `canonical-corpus-<SwiftTLA SHA>`.
 5. Run the full validation pipeline in admission mode against that SHA. It runs
-   generated-machine and upstream TLC parity for every case, and temporal and symmetry
-   comparison. A green nightly run for the same SHA
-   also qualifies.
+   generated-machine parity for all registered native scenarios, upstream
+   parity for all registered upstream cases, and temporal and symmetry
+   conformance. The workflow checks that the requested SHA is on `main`'s
+   history.
 6. Wait for `Independent validation admission` to pass.
-7. Save the results: download the run's artifacts and attach them to the GitHub
-   release for that SHA. Actions artifacts expire, so a run URL alone is not a
-   lasting record.
-8. Record the run URLs, the SHA, and the corpus artifact digest.
+7. Download the evidence artifacts before they expire and attach them to the
+   GitHub release for that SHA.
+8. Record the run URLs and attempts, the SHA and the corpus artifact digest.
 
 ```sh
 gh workflow run validation-pipeline.yml \
@@ -76,13 +140,13 @@ gh workflow run validation-pipeline.yml \
 - The public products build on each advertised Swift and Apple platform.
 - The Swift test jobs pass, including the README and generated-machine fixtures.
 - Canonical corpus export publishes the artifact for the exact SwiftTLA SHA.
-- Every declared generated-machine scenario matches its independent generated-TLA TLC check; complete runs match full graphs.
-- Every declared upstream configuration matches generated TLA through independent TLC checks; complete runs match full graphs.
+- Every declared generated-machine scenario matches its independent generated-TLA TLC check in its configured mode. Exhaustive comparisons match full graphs.
+- Every declared upstream configuration matches generated TLA through independent TLC checks in its configured mode. Exhaustive comparisons match full graphs.
 - Every declared temporal and symmetry case completes and matches TLC.
 - Public documentation describes the generated API in that commit.
 
-An incomplete, bounded, unavailable, or warning-only conformance result cannot
-satisfy a release requirement.
+Requirements for an exhaustive comparison need completed graph evidence.
+Unavailable or warning-only results leave the corresponding requirement open.
 
 ## Release record
 
@@ -90,14 +154,27 @@ Record these values:
 
 ```text
 SwiftTLA SHA:
-SwiftTLA CI run:
+product CI run and attempt:
+upstream CI run and attempt:
 canonical corpus artifact digest:
-validation pipeline run (admission):
+validation pipeline run and attempt (admission mode):
 GitHub release holding the saved artifacts:
 ```
 
-The validation run identifies its requested SwiftTLA SHA. Its artifact names
-contain the resolved SHA, run ID, and run attempt.
+The corpus export and Swift test diagnostic artifacts have 14-day retention.
+Case and temporal/symmetry artifacts use the repository's Actions retention
+setting. Download them by run ID, for example
+`gh run download "$validation_run_id" --repo RoyalPineapple/SwiftTLA --dir "$evidence_dir"`.
+
+The independent validator checks out the requested SHA, verifies its prepared
+binary against the compiler provenance and uses pinned TLC inputs. Match
+`generated-oracle-<SHA>-<run ID>-<case>` to the corresponding
+`dsl-native-<SHA>-<run ID>-<attempt>-<case>` and
+`upstream-parity-<SHA>-<run ID>-<attempt>-<case>` as applicable.
+The temporal/symmetry artifact also includes the SHA, run ID and attempt.
+Check the result and origin records inside the artifacts. A capture reused
+under a matching input and toolchain key can retain an earlier producer SHA
+and run ID, even when the artifact name contains the current run's SHA.
 
 ## Scope
 
