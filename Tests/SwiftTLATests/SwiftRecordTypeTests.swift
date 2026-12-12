@@ -169,6 +169,24 @@ struct SwiftRecordTypeTests {
         ]))
     }
 
+    @Test("concrete generic records retain the resolved specialization and stored field shapes")
+    func resolvesConcreteGenericRecords() throws {
+        let resolver = SourceTypeResolver(metadata: try swiftRecordMetadata("""
+            typealias Count = Int
+            struct Packet<Key, Value> { let key: Key; let values: [Value] }
+            """))
+        let integer = try resolver.resolve("Packet<Int, Bool>")
+        #expect(integer == .nominalRecord("Model.Packet<Swift.Int, Swift.Bool>", [
+            .init(name: "key", type: .int), .init(name: "values", type: .array(.bool))
+        ]))
+        #expect(try resolver.resolve("Packet<Count, Swift.Bool>") == integer)
+        #expect(try resolver.resolve("Model.Packet<Bool, Int>") == .nominalRecord("Model.Packet<Swift.Bool, Swift.Int>", [
+            .init(name: "key", type: .bool), .init(name: "values", type: .array(.int))
+        ]))
+        #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("Packet<Bool>") }
+        #expect(throws: CompilationDiagnostic.self) { try resolver.resolve("Packet") }
+    }
+
     @Test("equally named record declarations in different models retain distinct identities")
     func retainsEnclosingDeclaration() throws {
         let declaration = "struct Packet { let value: Int }"

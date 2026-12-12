@@ -323,6 +323,13 @@ struct TLAModuleBundleTests {
       #expect(rotation.seq.element(at: 1) == 1 - rotation.shift)
     }
 
+    let repeated = ZeroBasedSequence<Bool>.literal(true, true)
+    let typedRotations: Expr<Set<ZeroBasedSequenceOperators.Rotation<Bool>>> = ZSequences.rotations(of: repeated)
+    let repeatedValues = try compiledValue(typedRotations.stateExpr, recursiveFunctions: functions)
+    let repeatedRotations = try #require(Set<ZSequences.Rotation<Bool>>(formalValue: repeatedValues))
+    #expect(Set(repeatedRotations.map(\.shift)) == [0, 1])
+    #expect(Set(repeatedRotations.map(\.seq)).count == 1)
+
     let corpus = Var<ZeroBasedSequence<Int>>("corpus", .init())
     let initialized = TLASpec("InitializedZSequences") {
       Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2))
