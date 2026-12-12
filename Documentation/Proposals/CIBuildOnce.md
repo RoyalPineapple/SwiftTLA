@@ -328,7 +328,8 @@ pre-existing; earlier runs never reached these cases.
 | 8 | 1 failure, 30 cases | `dijkstra-mutex-0`: `stateLimitExceeded(10000000)`. `cases.json` gives it 1,000,000,000; the test hard-codes 10,000,000, the pipeline uses `max(10,000,000, case limit)` — a test bug |
 | 9 | 1 failure, then killed | `tlc-test-mc-reachability`: `stateLimitExceeded(10000000)`; then `multipaxos-smr-multipaxos-mc-small` (limit 2,100,000, timeout 8 h) out of memory |
 | 11 | 1 failure, 29 cases | `diagnostic-test-graphs-workers-graphdh`: `stateLimitExceeded(10000000)` |
-| 1, 3, 10 | still running at the time of writing | |
+| 3 | 3 failures, 30 cases, 2.5 h | `nano-large` (case limit 120,130,844) and `elevator-safety-medium` (100,000,000): the hard-coded 10,000,000 again; `ewd840-anim-0` is a `simulation` case that the test runs as an exhaustive search |
+| 1, 10 | still running at the time of writing | |
 
 Corrections to §3: the scenario running when the old leg died was
 `diagnostic-test-graphs-workers-graphdh` (the last one started; it exceeds 10,000,000
@@ -341,7 +342,8 @@ What it takes to make the scenario shards green (not done here: each is a produc
 decision, and AGENTS.md stops other work for a checker bug):
 
 1. `ScenarioValidationTests` should use the case's `maximumStateLimit` as the pipeline does
-   (`dijkstra-mutex-0`).
+   (`dijkstra-mutex-0`, `nano-large`, `elevator-safety-medium`), and run a `simulation` case as
+   a simulation (`ewd840-anim-0`), as `NativeValidationRunner.run` does.
 2. The `diagnostic-…` scenarios and `tlc-test-mc-reachability` that exceed 10,000,000 states
    need a decision: a smaller configuration, or a declared limit.
 3. The test route's memory: `NativeScenarioRun` should not retain the full graph for checks
