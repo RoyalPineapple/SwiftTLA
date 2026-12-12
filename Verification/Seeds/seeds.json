@@ -1595,7 +1595,7 @@
     "id": "preferred-initializer-loses-field-type",
     "construct": "Preferred initial values retain the authored field type",
     "file": "Sources/SwiftTLAModelExpansion/AuthoredStateMacro.swift",
-    "find": "\".value((\\(expression)) as \\(field.type))\"",
+    "find": "\".value((\\(expression)) as \\(field.emittedType))\"",
     "replace": "\".value(\\(expression))\"",
     "expect_layer": "tests",
     "expect_test": "NestedComposableMacroConformanceTests/generatedTypedSurfaceCompilesExternally",
