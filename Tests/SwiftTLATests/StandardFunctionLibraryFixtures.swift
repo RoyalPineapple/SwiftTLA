@@ -58,3 +58,42 @@ enum StandardUtilityModel {
         }
     }
 }
+
+@TLAModel
+enum LinkedLexicographicOrderModel {
+    struct State {
+        var left: ZeroBasedSequence<Int>
+        var right: ZeroBasedSequence<Int>
+        var ordered: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compare, exchange, properPrefix, empty, equal
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+            let state = State.initially(in: scope,
+                left: .value(ZeroBasedSequence<Int>.literal(1, 2)),
+                right: .value(ZeroBasedSequence<Int>.literal(1, 3, 0)))
+            Do(Action.compare) {
+                state.ordered.set(ZeroBasedSequenceOperators.lexicographicallyPrecedesOrEquals(state.left, state.right))
+            }
+            Do(Action.exchange) {
+                state.left.set(ZeroBasedSequence<Int>.literal(1, 3, 0))
+                state.right.set(ZeroBasedSequence<Int>.literal(1, 2))
+            }
+            Do(Action.properPrefix) {
+                state.left.set(ZeroBasedSequence<Int>.literal(1))
+                state.right.set(ZeroBasedSequence<Int>.literal(1, 2))
+            }
+            Do(Action.empty) {
+                state.left.set(ZeroBasedSequence<Int>.literal())
+            }
+            Do(Action.equal) {
+                state.left.set(ZeroBasedSequence<Int>.literal(1, 2))
+                state.right.set(ZeroBasedSequence<Int>.literal(1, 2))
+            }
+        }
+    }
+}
