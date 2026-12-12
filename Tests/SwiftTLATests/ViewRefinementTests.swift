@@ -106,6 +106,42 @@ struct ViewRefinementTests {
         }
     }
 
+    @Test("native parity evidence preserves unavailable, violated, and satisfied VIEW refinements")
+    func parityEvidencePreservesRefinementVerdicts() throws {
+        let source = try compiledFixture(RefinementViewWalk.self, in: "ViewRefinementTests.swift")
+        let abstract = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
+        func export(_ run: Run) throws -> NativeScenarioRun {
+            try NativeScenarioRun(run, rendered: source.render(validation: run, linking: [abstract]), maximumStates: 4)
+        }
+
+        let omitted = [try scenario(view: .phaseOnly),
+                       try scenario(view: .phaseOnly, limit: 0, includeTerminalStart: true)]
+        for scenario in omitted {
+            let run = try export(scenario)
+            let graph = try #require(run.native.graph)
+            #expect(graph.isComplete && graph.usesView)
+            #expect(run.native.checks.properties["History"] == .unavailable)
+            #expect(throws: ScenarioExpectationError.unexpectedOutcome(
+                check: .property("History"), expected: .satisfied, actual: .unavailable)) {
+                try run.validateExpectations()
+            }
+        }
+
+        let retained = try export(scenario(view: .phaseOnly, property: .ScaledHistory))
+        let retainedGraph = try #require(retained.native.graph)
+        guard case .violated(let trace)? = retained.native.checks.properties["ScaledHistory"] else {
+            Issue.record("Expected native parity evidence to retain the concrete refinement violation")
+            return
+        }
+        try trace.validate(in: retainedGraph.graph)
+        #expect(trace.steps.map(\.action) == [nil, "advance"])
+
+        let injective = try export(scenario(view: .byHistory, limit: 1))
+        #expect(injective.native.graph?.usesView == true)
+        #expect(injective.native.checks.properties["History"] == .satisfied)
+        try injective.validateExpectations()
+    }
+
     private func scenario(view: Run.View?, limit: Int = 2, includeTerminalStart: Bool = false,
         property: Machine.Property = .History) throws -> Run {
         .run("refinement", configuration: try .init(limit: limit, includeTerminalStart: includeTerminalStart),
