@@ -17,7 +17,7 @@ final class ConversionCounter: Sendable {
     func increment() { storage.withLock { $0 += 1 } }
 }
 
-/// An integer whose formal value conversion (`tlaValue`) counts its calls. Its formal identity is its value.
+/// An integer that counts formal conversions and compares by magnitude under Swift equality.
 struct CountedInteger: FormalCollectionElement, Hashable, Sendable {
     let value: Int
     let counter: ConversionCounter
@@ -29,8 +29,8 @@ struct CountedInteger: FormalCollectionElement, Hashable, Sendable {
         self.sourceReads = sourceReads
     }
 
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.value == rhs.value }
-    func hash(into hasher: inout Hasher) { hasher.combine(value) }
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.value.magnitude == rhs.value.magnitude }
+    func hash(into hasher: inout Hasher) { hasher.combine(value.magnitude) }
 
     static var defaultValue: Self { Self(0, counter: ConversionCounter()) }
     init?(formalValue: TLAValue) {
@@ -46,7 +46,7 @@ struct CountedInteger: FormalCollectionElement, Hashable, Sendable {
         return nil
     }
     static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Bool { lhs.value == rhs.value }
-    static func _formalHash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value.value) }
+    static func _formalHash(_ value: Self, into hasher: inout Hasher) { _FormalHash.integer(value.value, into: &hasher) }
     static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs.value == rhs.value }
     static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value.value) }
 }
