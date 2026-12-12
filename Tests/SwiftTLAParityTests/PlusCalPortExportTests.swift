@@ -6,6 +6,47 @@ import Testing
 
 @Suite(PublishedPortsScope())
 struct PlusCalPortExportTests {
+    @Test("Bakery's inductive start and its selected invariant survive PlusCal retranslation")
+    func bakeryKeepsItsSelectedInitialization() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../..")
+        let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
+            from: Data(contentsOf: root.appendingPathComponent("Verification/FiniteGraph/cases.json")))
+        let port = try #require(manifest.cases.first { $0.id == "bakery" })
+        let rendered = try port.renderModel(root: root)
+        let direct = rendered.tlaBundle
+        let plusCal = try rendered.plusCalBundle()
+        let graph = try rendered.plusCalBundle(checking: [], checkDeadlock: false)
+        #expect(direct.cfg.hasPrefix("INIT Init\nNEXT Next\n"))
+        #expect(plusCal.cfg.contains("\nINVARIANT Inv\n"))
+        #expect(graph.tla == plusCal.tla)
+
+        let selected = try #require(plusCal.cfg.split(separator: "\n").first).dropFirst("INIT ".count)
+        #expect(selected != "Init")
+        #expect(plusCal.cfg.hasPrefix("INIT \(selected)\nNEXT Next\n"))
+        #expect(graph.cfg.hasPrefix("INIT \(selected)\nNEXT Next\n"))
+        let begin = try #require(plusCal.tla.range(of: "\\* BEGIN TRANSLATION\n"))
+        let end = try #require(plusCal.tla.range(of: "\\* END TRANSLATION\n"))
+        try #require(begin.upperBound < end.lowerBound)
+        let translation = plusCal.tla[begin.upperBound..<end.lowerBound]
+        let surviving = plusCal.tla[end.upperBound...]
+        #expect(!translation.contains("\nInv =="))
+        #expect(surviving.contains("\nInv =="))
+
+        func definition(_ name: String, in module: some StringProtocol) throws -> String {
+            let header = try #require(module.range(of: "\n\(name) ==\n"))
+            return module[header.upperBound...].split(separator: "\n", omittingEmptySubsequences: false)
+                .prefix(while: { $0.first?.isWhitespace == true }).joined(separator: "\n")
+        }
+        let ordinary = try definition("Init", in: translation)
+        let baseControl = try #require(ordinary.split(separator: "\n").first { $0.contains("pc =") })
+        #expect(baseControl.contains("|-> \"ncs\""))
+        #expect(!ordinary.contains("/\\ Inv"))
+        let selectedInit = try definition(String(selected), in: surviving)
+        #expect(selectedInit == (try definition("Init", in: direct.tla)))
+        #expect(selectedInit.contains("pc \\in [1..N -> {\"cs\", \"e1\""))
+        #expect(selectedInit.contains("/\\ Inv"))
+    }
+
     @Test("PlusCal includes the record predicates used by its validation declarations",
           arguments: ["multipaxos-smr-multipaxos-mc-small", "slush-small", "slush-medium"])
     func checkedRecordsAreInScope(_ id: String) throws {
