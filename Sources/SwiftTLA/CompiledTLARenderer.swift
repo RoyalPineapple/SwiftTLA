@@ -1,3 +1,5 @@
+import TLAPlusSyntax
+
 private enum StateRenderingTask {
     case expression(CompiledExpression)
     case setMember(CompiledExpression)
@@ -3294,35 +3296,45 @@ struct CompiledTLARenderer {
 
 /// Operand-delimited TLA+ syntax, independent of the expression representation.
 extension CompiledOperation {
-    private var tlaOperandSyntax: (prefix: String, separator: String, suffix: String)? {
+    /// Direct infix rendering after checked arithmetic and control have selected their lowering.
+    var tlaInfixOperator: ExprSyntax.Operator? {
         switch self {
+        case .add: .add
+        case .subtract: .subtract
+        case .multiply: .multiply
+        case .modulo: .percent
+        case .equal: .equal
+        case .notEqual: .notEqual
+        case .lessThan: .lessThan
+        case .lessOrEqual: .lessThanOrEqual
+        case .greaterThan: .greaterThan
+        case .greaterOrEqual: .greaterThanOrEqual
+        case .in: .member
+        case .subset: .subsetOrEqual
+        case .union: .union
+        case .intersection: .intersection
+        case .setDifference: .setDifference
+        case .tupleConcatenate: .o
+        case .integerRange: .range
+        default: nil
+        }
+    }
+
+    private var tlaOperandSyntax: (prefix: String, separator: String, suffix: String)? {
+        if let op = tlaInfixOperator {
+            return op == .range ? ("", op.rawValue, "") : ("(", " \(op.rawValue) ", ")")
+        }
+        return switch self {
         case .convert: ("(", "", ")")
-        case .add: ("(", " + ", ")")
-        case .subtract: ("(", " - ", ")")
-        case .multiply: ("(", " * ", ")")
-        case .modulo: ("(", " % ", ")")
-        case .equal: ("(", " = ", ")")
-        case .notEqual: ("(", " /= ", ")")
-        case .lessThan: ("(", " < ", ")")
-        case .lessOrEqual: ("(", " <= ", ")")
-        case .greaterThan: ("(", " > ", ")")
-        case .greaterOrEqual: ("(", " >= ", ")")
         case .and: ("(IF ", " THEN ", " ELSE FALSE)")
         case .or: ("(IF ", " THEN TRUE ELSE ", ")")
-        case .in: ("(", " \\in ", ")")
-        case .subset: ("(", " \\subseteq ", ")")
-        case .union: ("(", " \\cup ", ")")
-        case .intersection: ("(", " \\cap ", ")")
-        case .setDifference: ("(", " \\ ", ")")
         case .tupleDynamicAccess: ("", "[", "]")
         case .tupleAppend: ("Append(", ", ", ")")
-        case .tupleConcatenate: ("(", " \\o ", ")")
         case .functionApply: ("", "[", "]")
         case .functionSet: ("[", " -> ", "]")
         case .randomSubset: ("RandomSubset(", ", ", ")")
         case .randomElement: ("RandomElement(", "", ")")
         case .setSum: ("SumFunctionOnSet(", ", ", ")")
-        case .integerRange: ("", "..", "")
         case .negate: ("(-", "", ")")
         case .nextState: ("(", "", ")'")
         case .not: ("(~", "", ")")
