@@ -190,7 +190,7 @@ struct TLCConfigurationSelectionTests {
     func rendersCompleteSelection() throws {
         let configuration = TLCConfiguration(specificationName: "Behavior", declarations: [], checkDeadlock: false,
             intrinsicInvariants: ["TypeOK"], invariants: ["Second", "First"], reachabilityProperties: ["Witness"],
-            refinements: ["Steps"], initialAndNextRefinements: ["Steps"], symmetry: ["Nodes"],
+            properties: [], refinements: ["Steps"], initialAndNextRefinements: ["Steps"], symmetry: ["Nodes"],
             view: "Visible", postcondition: "Complete")
         #expect(try configuration.render(usesSymmetryReduction: true) == """
         SPECIFICATION Behavior
@@ -230,7 +230,7 @@ struct TLCConfigurationSelectionTests {
         """#)
 
         let empty = TLCConfiguration(assumptionsOnly: true, declarations: [], checkDeadlock: false,
-            invariants: [], symmetry: [])
+            invariants: [], properties: [], symmetry: [])
         #expect(try empty.render(usesSymmetryReduction: false).isEmpty)
     }
 }

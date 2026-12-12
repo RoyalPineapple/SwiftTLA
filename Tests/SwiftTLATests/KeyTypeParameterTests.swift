@@ -127,12 +127,29 @@ struct KeyTypeParameterTests {
         #expect(module.cfg.contains("CONSTANT keys = {k1, k2, k3}"), "\(module.cfg)")
     }
 
-    @Test("TLC finds the states counted by hand", .enabled(if: pinnedTLCIsInstalled))
-    func tlcCountsTheStates() throws {
+    @Test("a directive spelling keeps its identity as an authored model key")
+    func exportsDirectiveNamedKey() throws {
+        let key = SwiftTLA.ModelValue("NEXT")
+        let configuration = KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: [key])
+        var machine = try KeyedVisit<SwiftTLA.ModelValue>.Machine.makeMachine(configuration: configuration)
+        try machine.send(.insert(key: key))
+        #expect(machine.state.last == [key] && machine.state.seen == [key])
+
         let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
-        let rendered = try model.render(configuration: KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: Set(SwiftTLA.ModelValue.first(3))))
-        let (distinct, output) = try pinnedTLCDistinctStates(rendered, id: "keyed-visit")
-        #expect(distinct == keyedVisitStateCount(keys: 3), "\(output)")
+        let bundle = try model.render(configuration: configuration).tlaBundle
+        #expect(bundle.cfg.contains("CONSTANT Key = {NEXT}\n"))
+        #expect(bundle.cfg.contains("CONSTANT keys = {NEXT}\n"))
+    }
+
+    @Test("TLC finds the states counted by hand, including keys with directive spellings",
+          .enabled(if: pinnedTLCIsInstalled), arguments: [["k1", "k2", "k3"], ["NEXT"]])
+    func tlcCountsTheStates(names: [String]) throws {
+        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
+        let configuration = KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: Set(names.map(SwiftTLA.ModelValue.init)))
+        let rendered = try model.render(configuration: configuration)
+        let id = names == ["NEXT"] ? "keyed-visit-directive-key" : "keyed-visit"
+        let (distinct, output) = try pinnedTLCDistinctStates(rendered, id: id)
+        #expect(distinct == keyedVisitStateCount(keys: names.count), "\(output)")
     }
 
     @Test("generated key chains preserve concatenation order, empty chains, and set equality",
@@ -163,9 +180,10 @@ struct KeyTypeParameterTests {
         #expect(domain.children.first?.children.map(\.operation) == [.typeParameterValues("Key")])
     }
 
-    @Test("composite key inputs reference declared model-value aliases in the configured module")
-    func exportsModelValuesInCompositeKeys() throws {
-        let keys = [SwiftTLA.ModelValue("qualify"), SwiftTLA.ModelValue("k2"), SwiftTLA.ModelValue("k3")]
+    @Test("composite key inputs reference declared model-value aliases in the configured module",
+          arguments: ["k3", "NEXT"])
+    func exportsModelValuesInCompositeKeys(last: String) throws {
+        let keys = [SwiftTLA.ModelValue("qualify"), SwiftTLA.ModelValue("k2"), SwiftTLA.ModelValue(last)]
         let configuration = chainConfiguration(keys[0], keys[1], keys[2], emptyNamespace: false)
         let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains")
         let rendered = try model.render(configuration: configuration)
