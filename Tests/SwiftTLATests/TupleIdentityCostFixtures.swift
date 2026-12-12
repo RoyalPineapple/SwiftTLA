@@ -62,7 +62,7 @@ enum TupleViewIdentityModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope, ledger: .value(FormalDictionary<Int, Int>()))
+            let state = State.initially(in: scope, ledger: .value(FormalDictionary<Int, Int>.mapping(over: IntRange(1, through: 2)) { key in key }))
             Do(Action.advance, when: state.step == 0) { state.step.set(1) }
             StateView("fields", Pair.literal(state.ledger, state.step))
             StateView("evaluated", Pair.literal(state.step + 1, state.ledger))
