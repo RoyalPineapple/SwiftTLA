@@ -433,7 +433,7 @@ package final class ParserSession {
         var modules: [String: TLASpec] = [:]
     }
     let importedModules: [String: TLASpec]
-    enum LinkedLibrary {
+    package enum LinkedLibrary {
         case declaration(EnumDeclSyntax)
         case ambiguous([String])
     }
