@@ -236,6 +236,41 @@ struct AlgorithmPlusCalRendererTests {
         #expect(definitionRange.lowerBound < actionRange.lowerBound)
     }
 
+    @Test("PlusCal writes state readers after their in-section callees and moves an outside call chain")
+    func placesTransitiveStateReadingDefinitions() throws {
+        let count = Var<Int>("count")
+        let inside: Expr<Int> = FormalCall(as: Int.self, "Inside")
+        let leaf: Expr<Int> = FormalCall(as: Int.self, "Leaf")
+        let bridge: Expr<Int> = FormalCall(as: Int.self, "Bridge")
+        let moved: Expr<Int> = FormalCall(as: Int.self, "Moved")
+        let outside: Expr<Int> = FormalCall(as: Int.self, "Outside")
+        let spec = TLASpec("TransitiveDefinitions") {
+            FormalDefinition("Outside", parameters: [], body: bridge)
+            Algorithm("TransitiveDefinitions") {
+                FormalDefinition("Inside", parameters: [], body: leaf, plusCalPhase: .define)
+                FormalDefinition("Leaf", parameters: [], body: count + 1, plusCalPhase: .define)
+                FormalDefinition("Bridge", parameters: [], body: moved, plusCalPhase: .define)
+                FormalDefinition("Moved", parameters: [], body: count + 2, plusCalPhase: .define)
+                Do(TestControlLabel.done) { Stop() }
+            }.withFormalDeclarations([Variable(count, 0)])
+            Invariant("Witness") { inside == 1 && outside == 2 }
+        }
+
+        let source = try spec.compile().productExport().plusCalBundle().root.tla
+        let algorithm = try #require(source.range(of: "(*--algorithm TransitiveDefinitions"))
+        let define = try #require(source.range(of: "define {"))
+        let action = try #require(source.range(of: "done:", range: define.upperBound..<source.endIndex))
+        let prelude = source[..<algorithm.lowerBound]
+        let section = source[define.upperBound..<action.lowerBound]
+        for name in ["Moved", "Bridge", "Outside"] {
+            #expect(prelude.contains("\n\(name)("))
+            #expect(!section.contains("\(name)("))
+        }
+        let leafDefinition = try #require(section.range(of: "Leaf == (count + 1)"))
+        let insideDefinition = try #require(section.range(of: "Inside == Leaf"))
+        #expect(leafDefinition.lowerBound < insideDefinition.lowerBound)
+    }
+
     @Test("renders typed properties outside the authored Algorithm", arguments: ["CountIsZero", "Len", "Spec", "Terminating"])
     func rendersTopLevelTypedProperty(name: String) throws {
         let spec = TLASpec("CompilerProperty") {

@@ -38,6 +38,22 @@ struct CallCycleTests {
         }
     }
 
+    @Test("A call in a domain guard can complete a cycle through another function body")
+    func includesCallsFromDomainGuards() throws {
+        let first = ResolvedFunctionID(ordinal: 0)
+        let second = ResolvedFunctionID(ordinal: 1)
+        let functions: [ResolvedFunction] = [
+            .init(parameters: [], resultType: .bool,
+                  body: .init(operation: .value(.boolean(true)), resultType: .bool, children: []),
+                  domainGuard: .init(operation: .call(second), resultType: .bool, children: [])),
+            .init(parameters: [], resultType: .bool,
+                  body: .init(operation: .call(first), resultType: .bool, children: []), domainGuard: nil),
+        ]
+        #expect(functions[0].callees == [second])
+        #expect(functions[1].callees == [first])
+        #expect(try CallCycles(functions: functions).recursive == [0, 1])
+    }
+
     @Test("a self-call makes a node recursive with a cycle of its own; a call to a recursive node does not")
     func handWrittenExpectations() throws {
         // 0 calls itself; 1 and 2 call each other; 3 calls 1 and is on no cycle; 4 calls nothing.

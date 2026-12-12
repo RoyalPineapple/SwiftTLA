@@ -81,6 +81,18 @@ struct PlusCalDefineSectionTests {
         }
     }
 
+    @Test("Mutual recursion keeps its reachable helpers outside define and leaves independent definitions ordered")
+    func excludesCalleesOfMutualRecursion() throws {
+        // 1 and 2 form a cycle. 2 calls 3, which calls 4. 5 calls the
+        // recursive 1, but has no incoming edge from the cycle.
+        // 6 and 7 are independent. 8 calls 7 and 6 in number order.
+        let graph = [[2], [1, 3], [4], [], [1], [], [], [6, 7]]
+        let defined: Set<Int> = Set(1...8)
+        let expected = [5, 6, 7, 8]
+        #expect(handWrittenDefineSection(graph, defined: defined) == expected)
+        #expect(try ExportGraph.defineSection(callees: graph, defined: defined) == expected)
+    }
+
     @Test("hand-written sections: callees first, no recursion, nothing called from outside")
     func handWrittenSections() throws {
         // 1 calls 3, 3 calls 2: all defined, written 2, 3, 1.
