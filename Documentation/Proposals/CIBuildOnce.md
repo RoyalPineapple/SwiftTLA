@@ -303,3 +303,49 @@ TLC (and of our export with the upstream module) covers that difference.
 **Why not implemented here.** Producing the table needs TLC runs, which this lane may not
 do, and the tool and check are Swift changes across `UpstreamParity` and the test shards. It
 fits a separate lane once a pipeline run supplies the evidence.
+
+## 7. First hosted run of the design (run 48960937971, PR #476)
+
+| Job | Result | Time |
+| --- | --- | --- |
+| `swift-build` | success: 697 s build (cold cache), `.build` 2.9 GB, artifact 556 MB, pack + upload 10 s | 12.5 min |
+| `swift-test-suites (ordinary)` | success: 1,757 tests from the artifact (same count as before), camera TLC parity | 8 min |
+| `swift-release-build` | success: 3,740 s build (cold cache, `-enable-testing`), engine-machine check reused it (`Build complete` in 3.2 s and 2.2 s), export; `.build` 4.6 GB, artifact 883 MB. Lowest MemAvailable during the build: 1.1 GB | 65 min |
+| `canonical-corpus-export` | success | – |
+| `corpus-tests (parity)` | success: 10 + 545 tests (533 + the 12 `UpstreamParityTests`) | 3 min |
+| `corpus-tests` scenario shards | see below | 0.5–2 h |
+| `apple-platform-examples`, `apple-client`, `portable-spec` | success | – |
+
+Scenario shards — the first time the whole scenario suite has run. Every failure below is
+pre-existing; earlier runs never reached these cases.
+
+| Shard | Result | Cause |
+| --- | --- | --- |
+| 0, 6, 7 | success | |
+| 2 | 1 failure, 30 cases | `diagnostic-multicar-elevator-elevatorsafetylarge`: `stateLimitExceeded(10000000)` |
+| 4 | killed (out of memory) | `transaction-commit-paxoscommit` (limit 2,000,000) alone: 15 GB → 0.2 GB in 3 min |
+| 5 | killed (out of memory) | `slush-medium` |
+| 8 | 1 failure, 30 cases | `dijkstra-mutex-0`: `stateLimitExceeded(10000000)`. `cases.json` gives it 1,000,000,000; the test hard-codes 10,000,000, the pipeline uses `max(10,000,000, case limit)` — a test bug |
+| 9 | 1 failure, then killed | `tlc-test-mc-reachability`: `stateLimitExceeded(10000000)`; then `multipaxos-smr-multipaxos-mc-small` (limit 2,100,000, timeout 8 h) out of memory |
+| 11 | 1 failure, 29 cases | `diagnostic-test-graphs-workers-graphdh`: `stateLimitExceeded(10000000)` |
+| 1, 3, 10 | still running at the time of writing | |
+
+Corrections to §3: the scenario running when the old leg died was
+`diagnostic-test-graphs-workers-graphdh` (the last one started; it exceeds 10,000,000
+states), not `sailfish-1`. And sharding does not stop the kills: single cases
+(`transaction-commit-paxoscommit`, `slush-medium`, `multipaxos-smr-multipaxos-mc-small`)
+exhaust 16 GB on their own through `NativeScenarioRun`, which keeps the whole graph as Swift
+values. The pipeline's streaming route ran `sailfish-1` in 206 MiB.
+
+What it takes to make the scenario shards green (not done here: each is a product or test
+decision, and AGENTS.md stops other work for a checker bug):
+
+1. `ScenarioValidationTests` should use the case's `maximumStateLimit` as the pipeline does
+   (`dijkstra-mutex-0`).
+2. The `diagnostic-…` scenarios and `tlc-test-mc-reachability` that exceed 10,000,000 states
+   need a decision: a smaller configuration, or a declared limit.
+3. The test route's memory: `NativeScenarioRun` should not retain the full graph for checks
+   that do not need it (the streaming route exists), or the largest cases need bigger
+   runners.
+4. The release build's 65 min (and 1.1 GB free at its lowest) is the long pole of every pull
+   request; that is the cost of running the corpus per pull request.
