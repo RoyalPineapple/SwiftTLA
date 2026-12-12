@@ -32,6 +32,7 @@ struct TLCConfigurationSelectionTests {
             static var spec: TLASpec {
                 #spec(State.self, actions: Action.self) { state in
                     SwiftTLA.Action("Advance") { state.x.becomes(state.x + 1) }
+                    Invariant("WF_legacy") { state.x >= 0 }
                     Invariant("Nonnegative") { state.x >= 0 }
                     Eventually("Progress", state.x > 0)
                 }
@@ -42,7 +43,8 @@ struct TLCConfigurationSelectionTests {
         let invariant = try rendered.tlaBundle(checking: ["Nonnegative"], checkDeadlock: true)
         let temporal = try rendered.tlaBundle(checking: ["Progress"], checkDeadlock: false)
         let initialAndNext = try rendered.tlaBundle(checking: ["Nonnegative"], checkDeadlock: true, behavior: .initialAndNext)
-        for bundle in [complete, invariant, temporal, initialAndNext] {
+        let escaped = try rendered.tlaBundle(checking: ["_WF_legacy"], checkDeadlock: false)
+        for bundle in [complete, invariant, temporal, initialAndNext, escaped] {
             #expect(bundle.tla == rendered.tlaBundle.tla)
             #expect(bundle.imports == rendered.tlaBundle.imports)
             #expect(bundle.provenance == rendered.tlaBundle.provenance)
@@ -51,6 +53,7 @@ struct TLCConfigurationSelectionTests {
         #expect(invariant.cfg == "SPECIFICATION Spec\nCHECK_DEADLOCK TRUE\nINVARIANT TypeOK\nINVARIANT __SwiftTLAEvaluationOK\nINVARIANT Nonnegative\n")
         #expect(temporal.cfg == "SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\nINVARIANT TypeOK\nINVARIANT __SwiftTLAEvaluationOK\nPROPERTY Progress\n")
         #expect(initialAndNext.cfg == "INIT Init\nNEXT Next\nCHECK_DEADLOCK TRUE\nINVARIANT TypeOK\nINVARIANT __SwiftTLAEvaluationOK\nINVARIANT Nonnegative\n")
+        #expect(escaped.cfg.hasSuffix("INVARIANT _WF_legacy\n"))
         #expect(rendered.tlaBundle.cfg.contains("INVARIANT Nonnegative\nPROPERTY Progress\n"))
         #expect(throws: CompilationDiagnostic.self) {
             try rendered.tlaBundle(checking: ["Advance"], checkDeadlock: false)
@@ -207,12 +210,13 @@ struct TLCConfigurationSelectionTests {
         """)
     }
 
-    @Test("configuring a reference retains raw declaration bytes and legacy directive operands")
+    @Test("configuring a reference retains its verbatim directive bytes")
     func preservesReferenceConfigurationBytes() throws {
         let configuration = TLCConfiguration(start: .declared,
             declarations: [.external("INIT Start\nNEXT Move"), .external(""),
-                .external("\\* keep  spacing"), .external("CONSTRAINT Bound")],
-            checkDeadlock: true, invariants: ["First", "WF_legacy", "Last"],
+                .external("\\* keep  spacing"), .external("CONSTRAINT Bound"),
+                .external("INVARIANT First\nINVARIANT WF_legacy")],
+            checkDeadlock: true, invariants: ["Last"],
             properties: ["Progress"], symmetry: [], postcondition: "Complete")
         #expect(try configuration.render(usesSymmetryReduction: false) == #"""
         CHECK_DEADLOCK TRUE

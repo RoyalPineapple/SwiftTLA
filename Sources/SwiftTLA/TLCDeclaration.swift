@@ -43,7 +43,7 @@ private extension TLAValue {
         case .int(let n): return .init(integer: n)
         case .bool(let value): return .init(boolean: value)
         case .string(let value): return .init(string: FormalStringEncoding.encode(value))
-        case .constant(let name): return try .init(identifier: name)
+        case .constant(let name): return try .init(modelValue: name)
         case .set(let values):
             let elements = try values.map { try $0.configurationLiteral() }
             return .init(elements: orderedLiteralElements(elements))

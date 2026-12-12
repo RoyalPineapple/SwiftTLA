@@ -245,18 +245,8 @@ package struct TLCConfiguration: Equatable, Sendable {
     package func render(usesSymmetryReduction: Bool) throws -> String {
         var source = ""
         var directives: [DirectiveSyntax] = []
-        func appendRaw(_ line: String) {
-            source += ConfigurationSyntax(directives: directives).description
-            directives.removeAll(keepingCapacity: true)
-            source += line + "\n"
-        }
         func append(_ kind: DirectiveKind, name: String) throws {
-            guard let value = try? ConfigValueSyntax(identifier: name) else {
-                // Keep names the existing writer supplied when the syntax builder cannot represent them.
-                appendRaw("\(kind.rawValue) \(name)")
-                return
-            }
-            directives.append(try DirectiveSyntax(kind, values: [value]))
+            directives.append(try DirectiveSyntax(kind, values: [.init(identifier: name)]))
         }
 
         if !assumptionsOnly {
@@ -265,7 +255,8 @@ package struct TLCConfiguration: Equatable, Sendable {
         }
         for declaration in declarations {
             if case .external(let line) = declaration {
-                appendRaw(line)
+                source += ConfigurationSyntax(directives: directives).description + line + "\n"
+                directives.removeAll(keepingCapacity: true)
             } else {
                 directives.append(try declaration.directive())
             }
