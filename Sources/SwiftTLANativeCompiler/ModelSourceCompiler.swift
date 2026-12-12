@@ -43,8 +43,13 @@ package enum TLASpecVerifier {
         }
     }
 
-    package static func parseAndVerify(_ declaration: some DeclGroupSyntax, linked: [any TLALinked.Type] = TLAStandardLibrary.linked, armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> MacroCompilation {
-        try verifiedModel(declaration, linked: LinkedDeclarations(linked), armLocation: armLocation) { parsed in
+    package static func parseAndVerify(
+        _ declaration: some DeclGroupSyntax, linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
+        armLocation: ((FunctionCallExprSyntax) -> String?)? = nil,
+        invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil
+    ) throws -> MacroCompilation {
+        try verifiedModel(declaration, linked: LinkedDeclarations(linked), armLocation: armLocation,
+            invariantLocation: invariantLocation) { parsed in
             (try parsed.compile(), ())
         }.model
     }
@@ -52,9 +57,11 @@ package enum TLASpecVerifier {
     /// Also returns the specification the syntax parser read and the compilation the model was resolved from.
     package static func parseAndVerifyRetainingSpecification(
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations = LinkedDeclarations(TLAStandardLibrary.linked),
-        armLocation: ((FunctionCallExprSyntax) -> String?)? = nil
+        armLocation: ((FunctionCallExprSyntax) -> String?)? = nil,
+        invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil
     ) throws -> (model: MacroCompilation, parsed: TLASpec, specification: CompiledSpecification) {
-        let verified = try verifiedModel(declaration, linked: linked, armLocation: armLocation) { parsed in
+        let verified = try verifiedModel(declaration, linked: linked, armLocation: armLocation,
+            invariantLocation: invariantLocation) { parsed in
             let specification = try parsed.compile()
             return (specification, (parsed: parsed, specification: specification))
         }
@@ -74,7 +81,11 @@ package enum TLASpecVerifier {
         var sourceTypeResolver: SourceTypeResolver { SourceTypeResolver(metadata: sourceMetadata) }
     }
 
-    static func parsedModel(_ declaration: some DeclGroupSyntax, linked: LinkedDeclarations, armLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> ParsedModel {
+    static func parsedModel(
+        _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
+        armLocation: ((FunctionCallExprSyntax) -> String?)? = nil,
+        invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil
+    ) throws -> ParsedModel {
         let typeName: String
         if let model = declaration.as(StructDeclSyntax.self) { typeName = model.name.text }
         else if let model = declaration.as(EnumDeclSyntax.self),
@@ -121,6 +132,7 @@ package enum TLASpecVerifier {
             }
         }
         input.armLocation = armLocation
+        input.invariantLocation = invariantLocation
         input.helperFunctions = try ModelHelperFunctions.read(in: memberList, closure: source.closure)
         input.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last
         input.observesTransitionEffects = source.effects != nil
@@ -152,12 +164,14 @@ package enum TLASpecVerifier {
     private static func verifiedModel<Evidence>(
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((FunctionCallExprSyntax) -> String?)?,
+        invariantLocation: ((FunctionCallExprSyntax) -> String?)?,
         compile: (TLASpec) throws -> (CompiledSpecification, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
         if let pair = try PairedModelSource.read(in: declaration, linked: linked) {
             return try pairedModel(pair, compile: compile)
         }
-        let read = try parsedModel(declaration, linked: linked, armLocation: armLocation)
+        let read = try parsedModel(declaration, linked: linked, armLocation: armLocation,
+            invariantLocation: invariantLocation)
         let source = read.source, parsed = read.specification
         do {
             let (compilation, evidence) = try compile(parsed)
@@ -236,6 +250,7 @@ package enum TLASpecVerifier {
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
         surface.branchLocations = facts.branchLocations
+        surface.invariantLocations = facts.invariantLocations
         surface.effectsType = source.effects
         surface.authoredHeader = source.header
         surface.preferredStart = facts.preferredStart.flatMap { types in
@@ -279,7 +294,7 @@ package enum TLASpecVerifier {
 
 }
 
-/// How generated Swift writes an authored arm's source location: one spelling for every driver.
+/// How generated Swift writes an authored source location: one spelling for every driver.
 ///
 /// The file is the path the driver's host gives: the macro plugin's is the absolute path, so a failure links to the
 /// arm; swifttla-generate passes the file's base name, so the committed engine machines do not depend on the
@@ -310,14 +325,20 @@ public struct CompiledModel: Sendable {
         }
         let converter = SourceLocationConverter(fileName: fileName, tree: declaration.root)
         let base = declaration.position.utf8Offset
-        // Attached macros receive the declaration as a detached syntax root. Synthetic binders use offsets in that root.
-        let verified = try TLASpecVerifier.parseAndVerifyRetainingSpecification(declaration.detached, linked: LinkedDeclarations(linked)) { arm in
-            guard let end = arm.rightParen else { return nil }
-            let start = converter.location(for: .init(utf8Offset: base + arm.calledExpression.positionAfterSkippingLeadingTrivia.utf8Offset))
-            let finish = converter.location(for: .init(utf8Offset: base + end.endPositionBeforeTrailingTrivia.utf8Offset))
+        func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol) -> String {
+            let start = converter.location(for: .init(utf8Offset: base + first.positionAfterSkippingLeadingTrivia.utf8Offset))
+            let finish = converter.location(for: .init(utf8Offset: base + last.endPositionBeforeTrailingTrivia.utf8Offset))
             return AuthoredBranchLocationSpelling.literal(file: fileName, line: start.line, column: start.column,
                 endLine: finish.line, endColumn: finish.column)
         }
+        // Attached macros receive the declaration as a detached syntax root. Synthetic binders use offsets in that root.
+        let verified = try TLASpecVerifier.parseAndVerifyRetainingSpecification(declaration.detached,
+            linked: LinkedDeclarations(linked),
+            armLocation: { arm in
+                guard let end = arm.rightParen else { return nil }
+                return location(from: arm.calledExpression, through: end)
+            },
+            invariantLocation: { call in location(from: call.calledExpression, through: call) })
         compilation = verified.model
         parsedSpecification = verified.parsed
         specification = verified.specification

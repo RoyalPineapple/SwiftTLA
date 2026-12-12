@@ -222,10 +222,9 @@ extension ModelExpansion {
         }
         let helpers = TLASpecVerifier.helperOverloads(in: declaration)
         do {
-            let model = try TLASpecVerifier.parseAndVerify(declaration, linked: linked) { arm in
-                guard let endToken = arm.rightParen,
-                      let start = context.location(of: arm.calledExpression, at: .afterLeadingTrivia, filePathMode: .filePath),
-                      let end = context.location(of: endToken, at: .beforeTrailingTrivia, filePathMode: .filePath),
+            func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol) -> String? {
+                guard let start = context.location(of: first, at: .afterLeadingTrivia, filePathMode: .filePath),
+                      let end = context.location(of: last, at: .beforeTrailingTrivia, filePathMode: .filePath),
                       let path = start.file.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
                       let line = start.line.as(IntegerLiteralExprSyntax.self)?.literal.text,
                       let column = start.column.as(IntegerLiteralExprSyntax.self)?.literal.text,
@@ -235,6 +234,12 @@ extension ModelExpansion {
                 else { return nil }
                 return AuthoredBranchLocationSpelling.literal(file: path, line: line, column: column, endLine: endLine, endColumn: endColumn)
             }
+            let model = try TLASpecVerifier.parseAndVerify(declaration, linked: linked,
+                armLocation: { arm in
+                    guard let end = arm.rightParen else { return nil }
+                    return location(from: arm.calledExpression, through: end)
+                },
+                invariantLocation: { call in location(from: call.calledExpression, through: call) })
             return try helpers + SwiftNativeCompiler.members(for: model)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))

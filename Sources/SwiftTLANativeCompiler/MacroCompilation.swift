@@ -3,7 +3,7 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 /// What the generated Swift takes from the model's Swift source beyond its compiled program: Swift spellings and
-/// storage choices, the registered header, the preferred start and the arm location table.
+/// storage choices, the registered header, the preferred start and the diagnostic locations.
 ///
 /// It is computed from the parse in one place (`TLASpecVerifier.surface`); nothing is read from syntax after that.
 package struct GeneratedSurface: Sendable {
@@ -27,6 +27,8 @@ package struct GeneratedSurface: Sendable {
     package var isParameterlessRefinementTarget = false
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]
+    /// The authored location of each invariant, keyed by the source property name.
+    package var invariantLocations: [String: String] = [:]
     package var effectsType: String?
     package var authoredHeader: SpecTypeHeader?
     package var preferredStart: [(String, CompiledValue, CompiledValueType)]?

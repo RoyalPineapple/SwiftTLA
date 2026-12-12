@@ -21,6 +21,8 @@ public protocol StateMachine: Sendable {
     /// Reconstructs an independently sampled initial state at the formal JSON boundary.
     func selectedInitialMachine(from formalJSON: TLAJSONStateProjection) throws -> Self?
     static var authoredBranchLocations: [Int: AuthoredBranchLocation] { get }
+    /// Build-time declaration ranges for authored invariants that have source metadata.
+    static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { get }
     var configurationForReport: String? { get }
     func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String]
     func describeForReport(_ snapshot: Snapshot) throws -> String
@@ -72,6 +74,7 @@ public protocol StateMachine: Sendable {
 extension StateMachine {
     public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String] { [] }
     public static var authoredBranchLocations: [Int: AuthoredBranchLocation] { [:] }
+    public static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { [:] }
 
     @_documentation(visibility: internal)
     public func _visitFormalProjection<Sink: _NativeProjectionSink>(of snapshot: Snapshot, into sink: inout Sink) throws -> Bool { false }
@@ -296,6 +299,12 @@ public struct SafetyCounterexample<Machine: StateMachine>: Sendable {
     /// Zero is the starting snapshot. A transition can lack an unambiguous authored arm.
     public func branch(at step: Int) -> AuthoredBranchLocation? {
         branchIDs[step].flatMap { locations[$0] }
+    }
+
+    /// The authored declaration of an invariant violated in this counterexample.
+    public func invariantLocation(for property: Machine.Property) -> AuthoredBranchLocation? {
+        guard violations.contains(.invariant(property)) else { return nil }
+        return Machine.authoredInvariantLocations[property]
     }
 
     public var unevaluatedProperties: Set<Machine.Property> {
