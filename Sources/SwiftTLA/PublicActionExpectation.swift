@@ -43,7 +43,7 @@ package struct ParsedPublicAction: PublicActionDeclaration {
 }
 
 /// The generated model supplies its own State and Action as the generic arguments.
-public struct PublicActionExpectation<State: Hashable & Sendable, Action: Sendable>: PublicActionDeclaration {
+public struct PublicActionExpectation<State: Sendable, Action: Sendable>: PublicActionDeclaration {
     private enum Outcome: Sendable {
         case state(State)
         case rejection(GeneratedMachineError)
@@ -95,7 +95,7 @@ public struct PublicActionExpectation<State: Hashable & Sendable, Action: Sendab
 
     @_documentation(visibility: internal)
     public func _check<M: StateMachine>(make: (State) throws -> M, send: (inout M, Action) throws -> Void,
-                                         state: (M) -> State) -> PublicActionResult {
+                                        state: (M) -> State) -> PublicActionResult where State: Equatable {
         var machine: M
         do { machine = try make(start) } catch {
             return .init(name: reference.name, verdict: .invalidStart, detail: "Could not initialize \(start): \(error)")
