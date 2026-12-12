@@ -14,11 +14,14 @@ struct ModuleFrameAssemblyTests {
         let compiler = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
         let source = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
             .render(configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true))
+        let targetField = \FairRefinementTarget.State.value
+        let targetName = try #require(FairRefinementTarget.State.fieldIdentities[targetField]?.formalName)
+        #expect(targetName == "value")
         func linking(_ rendered: RenderedSpecification, as name: String) throws -> RenderedSpecification {
             try rendered.addingGeneratedRefinement(name, instance: "finite", of: FairRefinementTarget.Machine.self,
                 compiler: compiler, configuration: configuration, behavior: .initialAndNext,
                 parameters: [(\FairRefinementTarget.Configuration.N, "1")],
-                state: [(\FairRefinementTarget.State.value, concreteField)])
+                state: [(targetField, concreteField)])
         }
         func claim(_ name: String) -> String { "\(name) == finite!Init /\\ [][finite!Next]_(\(concreteField))" }
         /// The lines a link adds to `before`: everything between its body and the terminator.
@@ -34,6 +37,7 @@ struct ModuleFrameAssemblyTests {
         #expect(first.count >= 3)
         #expect(first.first?.hasPrefix("CONSTANTS ") == true)
         #expect(first.dropFirst().first?.hasPrefix("finite == INSTANCE \(target) WITH ") == true)
+        #expect(first.dropFirst().first?.contains("\(targetName) <- (\(concreteField))") == true)
         #expect(first.dropFirst(2).first.map(String.init) == claim("FiniteSafety"))
         #expect(first.dropFirst(3).allSatisfy { $0.hasPrefix("__SwiftTLAParameter") })
         let second = try added(to: linked.tlaBundle, in: repeated.tlaBundle)
