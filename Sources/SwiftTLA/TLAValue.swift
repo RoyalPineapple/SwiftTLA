@@ -183,6 +183,15 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
             case .text(let spelling): spelling
             }
         }
+
+        func containsBinderSpelling(_ name: String) -> Bool {
+            switch self {
+            case .expression(let syntax):
+                // Constructed tokens are separated by punctuation or whitespace wherever a binder name could occur.
+                return syntax.tokens().contains { $0.text.contains(name) }
+            case .text(let spelling): return spelling.contains(name)
+            }
+        }
     }
 
     package var isTLCConfigurationLiteral: Bool {
@@ -216,16 +225,7 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
             }
             return .text(literal + "\"")
         case .set(let values):
-            // Set spelling is ordered by the rendered members. Function domains use their own key order.
-            let members = values.map {
-                let form = $0._tlaForm(depth)
-                return (syntax: form.syntax, spelling: form.spelling)
-            }.sorted { $0.spelling < $1.spelling }
-            let elements = members.compactMap(\.syntax)
-            if elements.count == members.count {
-                return .expression(SetEnumerationExprSyntax(elements: elements).expression)
-            }
-            return .text("{\(members.map(\.spelling).joined(separator: ", "))}")
+            return Self._setForm(values, depth: depth)
         case .tuple(let values):
             let members = values.map { $0._tlaForm(depth) }
             let elements = members.compactMap(\.syntax)
@@ -239,6 +239,20 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
             }
             return .text(name)
         }
+    }
+
+    private static func _setForm(_ values: Set<Self>, depth: Int) -> RenderedForm {
+        let members = values.map { $0._tlaForm(depth) }
+        let elements = members.compactMap(\.syntax)
+        guard elements.count == members.count else {
+            return .text("{\(members.map(\.spelling).sorted().joined(separator: ", "))}")
+        }
+        // Compare the ASCII spelling, including separators and trivia, without flattening the syntax into text.
+        let keyed = elements.map { syntax in
+            (syntax: syntax, chunks: syntax.tokens().flatMap { [$0.leadingTrivia, $0.spelling] })
+        }
+        let sorted = keyed.sorted { $0.chunks.joined().lexicographicallyPrecedes($1.chunks.joined()) }
+        return .expression(SetEnumerationExprSyntax(elements: sorted.map(\.syntax)).expression)
     }
 
     private static func _recordForm(_ record: TLARecord, depth: Int) -> RenderedForm {
@@ -269,13 +283,13 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         let entries = mapping.sorted { $0.key < $1.key }.map {
             (key: $0.key._tlaForm(depth + 1), value: $0.value._tlaForm(depth + 1))
         }
-        let rendered = entries.map { (key: $0.key.spelling, value: $0.value.spelling) }
         var name = "__tla_fn_\(depth)"
-        while rendered.contains(where: { $0.key.contains(name) || $0.value.contains(name) }) { name += "_" }
+        while entries.contains(where: { $0.key.containsBinderSpelling(name) || $0.value.containsBinderSpelling(name) }) { name += "_" }
         let constantValue = Set(mapping.values).count == 1
         if let syntax = _functionSyntax(entries, binder: name, constantValue: constantValue) {
             return .expression(syntax)
         }
+        let rendered = entries.map { (key: $0.key.spelling, value: $0.value.spelling) }
         let domain = "{\(rendered.map(\.key).joined(separator: ", "))}"
         if rendered.isEmpty { return .text("[\(name) \\in \(domain) |-> TRUE]") }
         if constantValue { return .text("[\(name) \\in \(domain) |-> \(rendered[0].value)]") }
