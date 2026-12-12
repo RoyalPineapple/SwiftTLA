@@ -59,16 +59,22 @@ struct CompilerBoundaryDiagnosticTests {
     }
 
     /// An enum with payloads is model state when it declares Hashable, so Swift derives its structural equality.
-    @Test("An enum with payloads that does not declare Hashable points to its type and names the rule")
-    func payloadEnumWithoutHashablePointsToType() throws {
+    @Test("Payload enum state requires Hashable and diagnoses its absence at the state type", arguments: [false, true])
+    func payloadEnumStateRequiresHashable(declaresHashable: Bool) throws {
         let source = Parser.parse(source: """
-        struct InvalidModel {
-            enum Message { case payload(Int) }
+        struct PayloadModel {
+            enum Message\(declaresHashable ? ": Hashable" : "") { case payload(Int) }
             struct State { var message: Message = Message.payload(1) }
             static var spec: TLASpec { #spec(State.self) { _ in } }
         }
         """)
         let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        if declaresHashable {
+            let program = try TLASpecVerifier.parseAndVerify(model).program
+            let field = try #require(program.layout.variables.first { $0.declaration.name == "message" })
+            #expect(program.variableTypes[field.id] == .named("Message"))
+            return
+        }
         let fieldType = try #require(Array(source.tokens(viewMode: .sourceAccurate))
             .filter { $0.text == "Message" }.dropFirst().first)
 

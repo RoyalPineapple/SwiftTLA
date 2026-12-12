@@ -152,11 +152,15 @@ struct GuardedStepExecutionTests {
 
         let failing = try CheckedGuardOverflow.Machine.makeMachine(.init(count: Int.max))
         let before = failing.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(
-            .addition, operands: [Int.max, 1])) {
+        let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
+        #expect(throws: overflow) {
             try failing.successors(for: .advance)
         }
         #expect(failing.snapshot == before)
+        let outcome = try MachineValidator.run(initialMachines: [failing], maximumStates: 2,
+            checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
+        #expect(outcome.completion == .evaluationFailure(overflow))
+        #expect(outcome.states == 1 && outcome.edges == 0)
 
         let rendered = try compiledFixture(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift").render()
         // TypeOK is always selected beside the evaluation check.
