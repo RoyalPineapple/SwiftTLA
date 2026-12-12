@@ -1550,7 +1550,7 @@ package struct CompiledTypeChecker: Sendable {
                         ancestors.append(expression)
                         operandFrames.append([:])
                         let hint: CompiledValueType
-                        if case .set(let item) = expression.resultType {
+                        if elements.isEmpty, case .set(let item) = expression.resultType, item.resolved {
                             hint = item
                         } else if case .set(let item) = expected {
                             hint = item
