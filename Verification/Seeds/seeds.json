@@ -700,5 +700,15 @@
     "expect_layer": "tests",
     "expect_test": "ProcessFairnessExemptionTests/scenarioFairnessSelection",
     "why": "The authored PlusCal label still carries its exclusion and the configuration still selects Spec, but the bundled Spec applies default fairness before retranslation. The test checks the default and profiled obligations independently from the label spelling."
+  },
+  {
+    "id": "tuple-view-start-skips-admission",
+    "construct": "Validation of externally supplied typed tuple VIEW starts",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "if admitted { try validateInitial?(machine) }",
+    "replace": "_ = validateInitial",
+    "expect_layer": "tests",
+    "expect_test": "TupleIdentityCostTests/rejectsMalformedViewStart",
+    "why": "An unchecked refinement snapshot with gapped offsets enters the tuple identity instead of failing before its overflowing VIEW expression."
   }
 ]

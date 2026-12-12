@@ -29,6 +29,24 @@ extension NativeSwiftEmitter {
         """)
     }
 
+    private func viewAdmissionSource() -> String {
+        let checks = model.api.variables.flatMap { field -> [String] in
+            let value = "machine.state." + field.swiftIdentifier
+            let path = String(reflecting: "state." + field.argumentLabel)
+            let sourceCheck = "try SwiftTLA._NativeMachineOperations._validateViewInitialValue(\(value), path: \(path))"
+            let id = field.id
+            if case .zeroBasedSequence = program.layout.variables[id.ordinal].authoredSwiftType {
+                return ["_ = try \(value)._checkingOffsets()", sourceCheck]
+            }
+            return [sourceCheck]
+        }
+        return """
+        private static func __swifttlaValidateViewStart(_ machine: Machine) throws {
+            \(checks.joined(separator: "\n"))
+        }
+        """
+    }
+
     mutating func validationDeclarations() throws -> [DeclSyntax] {
         guard model.namespace || !program.behavior.validationScenarios.isEmpty else { return [] }
         let fragments = NativeExpressionFragments()
@@ -45,6 +63,7 @@ extension NativeSwiftEmitter {
         var captures: [String] = []
         var viewProjections: [String] = []
         var viewDeclarations: [String] = []
+        var needsViewAdmission = false
         var postconditionCases: [String] = []
         for (index, view) in program.behavior.validationViews {
             let previousCheckingLevelName = checkingLevelName
@@ -52,6 +71,12 @@ extension NativeSwiftEmitter {
             defer { checkingLevelName = previousCheckingLevelName }
             // The identity closure reads one machine's snapshot; the view projection reads `snapshot`.
             let usesFormalTupleKey = NativeTypeDeclarations.usesPublicTuple(view.resultType, authoredRecords: model.authoredStorageRecords)
+            let checksAdmission = usesFormalTupleKey && model.authoredHeader?.state != nil
+            needsViewAdmission = needsViewAdmission || checksAdmission
+            let admission = checksAdmission ? "validateInitial: Self.__swifttlaValidateViewStart, " : ""
+            let captureStart = checksAdmission
+                ? "initial: (machines: initialMachines, validate: Self.__swifttlaValidateViewStart)"
+                : "initialMachines: initialMachines"
             let identity = try projectingStateOnce(of: "machine.snapshot.", expression: { emitter in
                 let value = try emitter.expression(view, state: "machine.snapshot.")
                 return usesFormalTupleKey ? "SwiftTLA._NativeViewKey(\(value))" : value
@@ -87,7 +112,7 @@ extension NativeSwiftEmitter {
             }
             captures.append("""
             case \(index):
-                return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
+                return try MachineValidator.capture(\(captureStart), maximumStates: maximumStates,
                     checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
                     fairness: fairness, identity: { machine, level in \(identity) },
                     project: \(project), observe: observe)
@@ -97,7 +122,7 @@ extension NativeSwiftEmitter {
                 return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
                     checking: checking, stopOnViolation: stopOnViolation,
                     stopOnReachability: stopOnReachability, fairness: fairness,
-                    identity: { machine, level in \(identity) }, emit: emit)
+                    \(admission)identity: { machine, level in \(identity) }, emit: emit)
             """)
             viewProjections.append("""
             case \(index):
@@ -107,6 +132,7 @@ extension NativeSwiftEmitter {
                           value: \(try formalValue(projected, type: view.resultType)))])
             """)
         }
+        if needsViewAdmission { viewDeclarations.append(viewAdmissionSource()) }
         for (index, scenario) in program.behavior.validationScenarios.enumerated() {
             if let postcondition = scenario.postcondition {
                 var pending = [postcondition]
