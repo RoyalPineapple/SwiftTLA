@@ -880,5 +880,25 @@
     "expect_layer": "tests",
     "expect_test": "MacroTableAgreementTests",
     "why": "The public declaration and generator still name TLALibrary, but the specified plugin executable no longer supplies it. The inventory test compares each executable independently; macro resolution can also reject this during the build."
+  },
+  {
+    "id": "standard-function-range-drops-values",
+    "construct": "Typed finite function image",
+    "file": "Sources/SwiftTLAStandardLibraries/FunctionOperators.swift",
+    "find": "Swift.Set(function.keys.map { key in function[key]! })",
+    "replace": "Swift.Set<Value>()",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests/restrictAndRange",
+    "why": "The generated range must retain every distinct value of the finite function."
+  },
+  {
+    "id": "standard-function-restrict-ignores-domain",
+    "construct": "Typed finite function restriction",
+    "file": "Sources/SwiftTLAStandardLibraries/FunctionOperators.swift",
+    "find": "Swift.Dictionary(uniqueKeysWithValues: domain.map { key in (key, function[key]!) })",
+    "replace": "Swift.Dictionary(uniqueKeysWithValues: function.keys.map { key in (key, function[key]!) })",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests/restrictAndRange",
+    "why": "Returning every original key loses the requested restriction."
   }
 ]

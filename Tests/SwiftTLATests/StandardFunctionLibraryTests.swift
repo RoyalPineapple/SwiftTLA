@@ -1,4 +1,5 @@
 import SwiftTLA
+import SwiftTLAMacros
 import Testing
 
 struct StandardFunctionLibraryTests {

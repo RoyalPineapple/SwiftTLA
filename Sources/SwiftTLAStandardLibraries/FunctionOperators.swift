@@ -11,4 +11,14 @@ public enum FunctionOperators {
             (key, combine(left[key]!, right[key]!))
         })
     }
+
+    /// The distinct values in the function's image.
+    public static func range<Key: Hashable, Value: Hashable>(_ function: [Key: Value]) -> Set<Value> {
+        Swift.Set(function.keys.map { key in function[key]! })
+    }
+
+    /// Keep exactly the requested domain. The function must define each requested key.
+    public static func restrict<Key: Hashable, Value>(_ function: [Key: Value], _ domain: Set<Key>) -> [Key: Value] {
+        Swift.Dictionary(uniqueKeysWithValues: domain.map { key in (key, function[key]!) })
+    }
 }

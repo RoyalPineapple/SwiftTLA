@@ -108,8 +108,11 @@ extension ParserSession {
         guard type.tokens(viewMode: .sourceAccurate).contains(where: { generics.contains($0.text) }) else {
             return try? sourceTypeResolver.resolve(type)
         }
-        switch type.as(IdentifierTypeSyntax.self)?.name.text {
-        case "Set": return .set(.unknown)
+        guard let identifier = type.as(IdentifierTypeSyntax.self) else { return nil }
+        switch identifier.name.text {
+        case "Set":
+            let element = identifier.genericArgumentClause?.arguments.first?.argument.as(TypeSyntax.self)
+            return .set(element.flatMap { helperShape($0, generics: generics, bindings: bindings) } ?? .unknown)
         case "Dictionary": return .dictionary(.unknown, .unknown)
         default: return nil
         }

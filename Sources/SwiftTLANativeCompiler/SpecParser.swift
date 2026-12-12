@@ -1930,7 +1930,7 @@ package final class ParserSession {
             return decodeDictionaryLiteral(dictionary, scope: scope, expectedType: expectedType)
         }
         if decodesHelperBody, let call = expression.as(FunctionCallExprSyntax.self),
-           let mapping = decodeUniqueDictionaryMapping(call, scope: scope) {
+           let mapping = decodeHelperCollectionMapping(call, scope: scope) {
             return mapping
         }
         if let call = expression.as(FunctionCallExprSyntax.self),
@@ -2735,32 +2735,37 @@ package final class ParserSession {
 
     /// `Array(values.dropFirst())` and `Array(values.dropLast())`: Swift drops nothing from an empty array, where
     /// TLA+ `Tail` is undefined, so an empty array is its own result.
-    /// A mapping that returns each existing dictionary key unchanged cannot create duplicate keys.
-    private func decodeUniqueDictionaryMapping(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
-        guard Self.sourceTypePath(call.calledExpression) == ["Swift", "Dictionary"],
-              call.arguments.count == 1, let argument = call.arguments.first,
-              argument.label?.text == "uniqueKeysWithValues",
+    private func decodeHelperCollectionMapping(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
+        guard call.arguments.count == 1, let argument = call.arguments.first,
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
               let map = argument.expression.as(FunctionCallExprSyntax.self),
               let access = map.calledExpression.as(MemberAccessExprSyntax.self),
               access.declName.baseName.text == "map", map.arguments.isEmpty, map.additionalTrailingClosures.isEmpty,
-              let keys = access.base?.as(MemberAccessExprSyntax.self),
-              keys.declName.baseName.text == "keys", let dictionary = keys.base,
-              case .dictionary(let keyType, _) = typedFacadeValueType(dictionary, scope: scope),
-              let source = decodeTypedFacadeValue(dictionary, scope: scope),
+              let keys = access.base,
+              case .set(let keyType) = typedFacadeValueType(keys, scope: scope),
+              let domain = decodeTypedFacadeValue(keys, scope: scope),
               let closure = map.trailingClosure,
               closureParameterNames(in: closure).count == 1,
               let parameter = closureParameterNames(in: closure).first,
               closure.statements.count == 1,
-              case .expr(let expression) = closure.statements.first?.item,
-              let pair = expression.as(TupleExprSyntax.self), pair.elements.count == 2,
-              pair.elements.allSatisfy({ $0.label == nil }),
-              pair.elements.first?.expression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == parameter,
-              let value = pair.elements.last?.expression else { return nil }
+              case .expr(let expression) = closure.statements.first?.item else { return nil }
         let keyBinder = structuralBinderName(.expression, of: closure)
         let bodyScope = scope.extending(binding: parameter, to: .variable(keyBinder), shape: keyType)
-        guard let body = decodeTypedFacadeValue(value, scope: bodyScope) else { return nil }
-        return .functionLiteral(.domain(source), keyBinder, body)
+        switch Self.sourceTypePath(call.calledExpression) {
+        case ["Swift", "Set"] where argument.label == nil:
+            guard let body = decodeTypedFacadeValue(expression, scope: bodyScope) else { return nil }
+            return .setMap(body, keyBinder, domain)
+        case ["Swift", "Dictionary"] where argument.label?.text == "uniqueKeysWithValues":
+            // Mapping a set to pairs with its elements unchanged as keys preserves key uniqueness.
+            guard let pair = expression.as(TupleExprSyntax.self), pair.elements.count == 2,
+                  pair.elements.allSatisfy({ $0.label == nil }),
+                  pair.elements.first?.expression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == parameter,
+                  let value = pair.elements.last?.expression,
+                  let body = decodeTypedFacadeValue(value, scope: bodyScope) else { return nil }
+            return .functionLiteral(domain, keyBinder, body)
+        default:
+            return nil
+        }
     }
 
     func decodeShortenedArray(_ expression: ExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
