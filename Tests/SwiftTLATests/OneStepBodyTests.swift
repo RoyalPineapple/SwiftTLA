@@ -12,7 +12,7 @@ private var stepGrowthBenchmarkRequested: Bool {
     ProcessInfo.processInfo.environment["SWIFTTLA_STEP_GROWTH_BENCHMARK"] == "1"
 }
 
-private func counterSource(actions: [String], operation: String) -> String {
+private func stagedCounterSource(actions: [String], operation: String) -> String {
     let steps = actions.map { name in
         """
         Do(Action.\(name)) {
@@ -50,8 +50,11 @@ private func stepGrowthClient(actions: [String], delta: Int) -> String {
 
         @main struct StepGrowthClient {
             static func main() throws {
+                try exercise(delta: \#(delta))
+            }
+
+            private static func exercise(delta: Int) throws {
                 let actions: [Counter.Action] = [\#(actionCases)]
-                let delta = \#(delta)
                 let initial = try Counter.Machine.makeMachine(.init(value: 0, written: false))
                 let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: actions.count + 2)
                 let edges = graph.transitions
@@ -223,7 +226,20 @@ struct OneStepBodyTests {
         for count in [1, 4, 16] {
             let names = (0..<count).map { "advance\($0)" }
             let operation = recordsOverflow ? "+" : "-"
-            let source = counterSource(actions: names, operation: operation)
+            // Keep the single-write control separate from the benchmark with a preceding Boolean write.
+            let steps = names.map { "Do(Action.\($0)) { Assign(state.value, to: state.value \(operation) 1) }" }
+            let source = """
+                @TLAModel
+                enum Counter {
+                    struct State { var value: Int = 0 }
+                    enum Action: String, CaseIterable, Sendable { case \(names.joined(separator: ", ")) }
+                    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
+                        Algorithm("counter") {
+                            \(steps.joined(separator: "\n"))
+                        }
+                    }
+                }
+                """
             let model = try CompiledModel(source: source, declarationNamed: "Counter")
             let members = try model.nativeMembers()
             let declaration = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
@@ -286,7 +302,7 @@ struct OneStepBodyTests {
         for (operation, delta) in [("-", -1), ("+", 1)] {
             for count in [1, 4, 16] {
                 let actions = (0..<count).map { "advance\($0)" }
-                let source = counterSource(actions: actions, operation: operation)
+                let source = stagedCounterSource(actions: actions, operation: operation)
                 let (expansion, diagnostics, expansionTime) = await onGeneratorStack {
                     let start = ContinuousClock.now
                     let file = Parser.parse(source: source)
