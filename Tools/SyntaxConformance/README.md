@@ -31,10 +31,14 @@ case needs its root CFG, matching TLA+ module and any staged dependencies.
 Record the exporter revision with the test log.
 
 Each `[syntax]` line identifies the file and reports strict completion,
-typed document recovery, retained bytes, and any diagnostic codes with UTF-8
-offsets. The PlusCal roots also report typed algorithm availability and
-translation status. Byte fidelity is checked even when parsing reports a gap.
-Configurations remain independent controls. The parser sees only module bytes.
+typed document parsing, byte fidelity and diagnostic codes with UTF-8 offsets.
+The corpus requires a complete strict module and a typed document module per
+TLA+ file. The six retained PlusCal roots also require their named algorithm
+and translation region. A separate prose control exercises document recovery.
+
+The CFGs remain independent controls. All seven retained CFGs have content.
+The fresh inventory expects zero-byte CFG files for `dag-consensus-blockdagtest/BlockDagTest.cfg`
+and `print-values-0/PrintValues.cfg`. Every other fresh CFG must have content.
 
 The focused clock checks inspect the ordered `EXTENDS` list, named
 `INSTANCE`, substitution target and value, qualified reference and ordered

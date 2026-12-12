@@ -11,7 +11,14 @@ struct CorpusSyntaxTests {
         let files = try inputs(in: root)
         #expect(files.filter { $0.pathExtension == "tla" }.count == 20)
         #expect(files.filter { $0.pathExtension == "cfg" }.count == 7)
-        try inspect(files, under: root)
+        try inspect(files, under: root, plusCalAlgorithms: [
+            "pluscal/echo-mc/compiler/Echo.tla": "Echo",
+            "pluscal/echo-mc/translator/Echo.tla": "Echo",
+            "pluscal/hour-clock/compiler/HourClock.tla": "Clock",
+            "pluscal/hour-clock/translator/HourClock.tla": "Clock",
+            "pluscal/kvsnap/compiler/KVsnap.tla": "KVsnap",
+            "pluscal/kvsnap/translator/KVsnap.tla": "KVsnap"
+        ])
     }
 
     @Test(
@@ -36,7 +43,10 @@ struct CorpusSyntaxTests {
                 #expect(paths.contains(module.path), "Missing root module for \(config.path)")
             }
         }
-        try inspect(files, under: root)
+        try inspect(files, under: root, emptyConfigurations: [
+            "dag-consensus-blockdagtest/BlockDagTest.cfg",
+            "print-values-0/PrintValues.cfg"
+        ])
     }
 
     @Test func generatedInstanceDetectsWrongSubstitution() throws {
@@ -101,53 +111,77 @@ struct CorpusSyntaxTests {
         #expect(document.syntaxTextBytes == bytes)
     }
 
-    private func inspect(_ files: [URL], under root: URL) throws {
+    private func inspect(
+        _ files: [URL],
+        under root: URL,
+        emptyConfigurations: Set<String> = [],
+        plusCalAlgorithms: [String: String] = [:]
+    ) throws {
+        var emptyPaths = Set<String>()
+        var completeAlgorithms = Set<String>()
         for url in files {
             let path = String(url.path.dropFirst(root.path.count + 1))
             let bytes = try Array(Data(contentsOf: url))
             if url.pathExtension == "cfg" {
-                #expect(!bytes.isEmpty, "\(path)")
+                if bytes.isEmpty { emptyPaths.insert(path) }
                 print("[syntax] \(path) cfg-control bytes=\(bytes.count)")
                 continue
             }
 
+            let expectedModule = url.deletingPathExtension().lastPathComponent
             let strict = TLAPlusParser.Parser.parse(source: bytes)
-            let strictResult = Result { try strict.requireSingleCompleteModule() }
             let strictStatus: String
-            switch strictResult {
-            case .success(let module):
+            do {
+                let module = try strict.requireSingleCompleteModule()
                 strictStatus = "complete(\(module.name.text))"
-                #expect(module.name.text == url.deletingPathExtension().lastPathComponent, "\(path)")
-            case .failure(let error):
-                strictStatus = "unsupported(\(error))"
+                #expect(module.name.text == expectedModule, "\(path)")
+            } catch {
+                strictStatus = "unsupported"
+                Issue.record("\(path) strict parsing failed: \(error)")
             }
             let document = TLAPlusParser.Parser.parseDocument(source: bytes)
-            let documentModules = document.modules.map(\.name.text).joined(separator: ",")
-            let documentStatus = document.diagnostics.isEmpty && !documentModules.isEmpty ? "typed" : "recovered"
+            let documentModules = document.modules.map(\.name.text)
+            let typedDocument = document.diagnostics.isEmpty && documentModules == [expectedModule]
+                && document.topLevelItems.map(\.kind) == [.module]
+            let documentStatus = typedDocument ? "typed" : "recovered"
             let strictLossless = strict.syntaxTextBytes == bytes
             let documentLossless = document.syntaxTextBytes == bytes
+            #expect(typedDocument, "\(path) document parse must contain only the expected typed module")
             #expect(strictLossless, "\(path) strict parser lost source bytes")
             #expect(documentLossless, "\(path) document parser lost source bytes")
             print("[syntax] \(path) strict=\(strictStatus) lossless=\(strictLossless) "
                 + "strict-diagnostics=\(diagnostics(strict.diagnostics)) "
-                + "document=\(documentStatus) modules=[\(documentModules)] lossless=\(documentLossless) "
+                + "document=\(documentStatus) modules=[\(documentModules.joined(separator: ","))] lossless=\(documentLossless) "
                 + "opaque=\(document.extramodularText.count) document-diagnostics=\(diagnostics(document.diagnostics))")
 
-            if path.hasPrefix("pluscal/"), path.contains("/compiler/") || path.contains("/translator/") {
+            if let expectedAlgorithm = plusCalAlgorithms[path] {
                 let document = PlusCalParser.Parser.parse(source: bytes)
-                let algorithm = try? document.requireSingleCompleteAlgorithm()
-                let dialect = document.dialect.map { String(describing: $0) } ?? "-"
+                let name: String
+                do {
+                    let algorithm = try document.requireSingleCompleteAlgorithm()
+                    name = algorithm.name.text
+                    #expect(name == expectedAlgorithm, "\(path)")
+                    completeAlgorithms.insert(path)
+                } catch {
+                    name = "-"
+                    Issue.record("\(path) PlusCal parsing failed: \(error)")
+                }
                 let lossless = document.syntaxTextBytes == bytes
                 #expect(lossless, "\(path) PlusCal parser lost source bytes")
-                print("[syntax] \(path) pluscal-algorithm=\(algorithm?.name.text ?? "-") dialect=\(dialect) "
+                #expect(document.translationStatus == .unverified, "\(path) must retain its translation region")
+                let dialect = document.dialect.map { String(describing: $0) } ?? "-"
+                print("[syntax] \(path) pluscal-algorithm=\(name) dialect=\(dialect) "
                     + "translation=\(document.translationStatus) lossless=\(lossless) "
                     + "diagnostics=\(diagnostics(document.diagnostics))")
             }
         }
+        #expect(emptyPaths.sorted() == emptyConfigurations.sorted(), "Empty CFG control paths")
+        #expect(completeAlgorithms.sorted() == plusCalAlgorithms.keys.sorted(), "Complete PlusCal overlay paths")
     }
 
     private func diagnostics(_ issues: [ParseDiagnostic]) -> String {
-        issues.map { "\($0.code)@\($0.range.lowerBound)..<\($0.range.upperBound)" }.joined(separator: ",")
+        guard !issues.isEmpty else { return "none" }
+        return issues.map { "\($0.code)@\($0.range.lowerBound)..<\($0.range.upperBound)" }.joined(separator: ",")
     }
 
     private func onlyNamedInstance(in module: ModuleSyntax) throws -> InstanceDeclSyntax {
