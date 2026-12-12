@@ -71,6 +71,18 @@ struct GeneratorDriverAgreementTests {
         #expect(inserted == written, "\(Self.firstDifference(inserted, written))")
     }
 
+    @Test("The generator retains an authored name that resembles a generated-member marker")
+    func preservesAuthoredAlias() throws {
+        let source = try String(contentsOf: Self.fixture, encoding: .utf8)
+        let anchor = "enum SourceLayoutModel {"
+        try #require(source.components(separatedBy: anchor).count == 2)
+        let alias = "typealias `__swiftTLAGeneratorMember0` = Swift.Void"
+        let (generator, compiler) = try Self.expansions(source.replacingOccurrences(of: anchor, with: "\(anchor)\n    \(alias)"))
+        #expect(generator.components(separatedBy: alias).count == 2)
+        #expect(generator.contains("public struct Machine:"))
+        #expect(compiler == generator)
+    }
+
     @Test("a public State's default helpers have the same names whichever host expands them")
     func stateDefaultHelpers() throws {
         let fixture = Self.fixture.deletingLastPathComponent().appendingPathComponent("GeneratorDriverAgreementFixtures.swift")
