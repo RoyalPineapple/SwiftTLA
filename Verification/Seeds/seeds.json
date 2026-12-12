@@ -1402,6 +1402,16 @@
     "why": "The traversal still uses weak fairness selected by the machine. The interrupted report must carry those scopes without implying that temporal analysis ran."
   },
   {
+    "id": "native-report-discards-reached-goals-on-interruption",
+    "construct": "reached goal evidence in the native graph capture before state-limit and safety stops",
+    "file": "Sources/SwiftTLA/ReachabilityGraph.swift",
+    "find": "let retainingPartialGoals = onPartialGoals != nil && Machine.reachabilityProperties.contains(where: checking.properties.contains)",
+    "replace": "let retainingPartialGoals = false",
+    "expect_layer": "tests",
+    "expect_test": "NativeCheckReportTests/reachedGoalSurvivesEarlyStop",
+    "why": "The traversal emits a match before the interruption. When reachability was required to fail, this observed match must fail the selection even with other results undetermined."
+  },
+  {
     "id": "implicit-terminal-case-not-emitted",
     "construct": "Real authored enum case for the compiler-owned terminal edge",
     "file": "Sources/SwiftTLAModelExpansion/ModelExpansion.swift",

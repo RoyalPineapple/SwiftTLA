@@ -70,6 +70,8 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
     }
 
     public enum Goal: Sendable {
+        /// A matched arrival. The boundary flag is true when the exhausted graph shows constraint
+        /// exclusion. An interrupted report retains the arrival without classifying the boundary.
         case reached(path: [(action: Machine.Action?, state: Machine.Snapshot)], atConstraintBoundary: Bool)
         case unreachable
         case undetermined
@@ -170,6 +172,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         startingSnapshots = initial.map(\.snapshot)
         var traversalSummary: MachineValidationSummary<Machine.Property>?
         var traversalFairness: [FairnessScope] = []
+        var partialGoalPaths: ReachabilityGraph<Machine>.PartialGoalPaths = [:]
         do {
             switch try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,
                 checking: checking, behavior: behavior, fairness: fairness, search: { checks, stopOnViolation, stopOnReachability, scopes, emit in
@@ -177,7 +180,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                     let result = try search.run(checks, stopOnViolation, stopOnReachability, scopes, emit)
                     traversalSummary = result
                     return result
-                }) {
+                }, onPartialGoals: { partialGoalPaths = $0 }) {
             case .counterexample(let witness): outcome = .counterexample(witness)
             case .exhausted(let graph): outcome = .exhausted(graph)
             }
@@ -221,15 +224,28 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             }
             lines.append("\(name(property))  \(verdict)\(intent)")
         }
+        func appendReachedGoal(
+            _ property: Machine.Property, path: [(action: Machine.Action?, state: Machine.Snapshot)], boundary: Bool
+        ) throws {
+            goals[property] = .reached(path: path, atConstraintBoundary: boundary)
+            appendResult(property, observed: .satisfied, verdict: "REACHED"
+                + (path.count == 1 ? " at start" : "") + (boundary ? " · matched at constraint boundary" : ""))
+            if let first = path.first { lines.append(try "From \(machine.describeForReport(first.state))") }
+            for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }
+        }
         for property in selectedGoals { goals[property] = .undetermined }
         switch outcome {
         case .counterexample(let witness):
             lines.append("COUNTEREXAMPLE")
             effectiveFairness = nil
             for property in selected {
-                let violated = witness.violations.contains(.invariant(property))
-                appendResult(property, observed: violated ? .violated : nil,
-                    verdict: violated ? "VIOLATED" : "UNDETERMINED · safety check stopped")
+                if let path = partialGoalPaths[property] {
+                    try appendReachedGoal(property, path: path, boundary: false)
+                } else {
+                    let violated = witness.violations.contains(.invariant(property))
+                    appendResult(property, observed: violated ? .violated : nil,
+                        verdict: violated ? "VIOLATED" : "UNDETERMINED · safety check stopped")
+                }
             }
             let foundDeadlock = witness.violations.contains(.deadlock)
             deadlockVerdict = foundDeadlock ? .violated : nil
@@ -244,7 +260,13 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             effectiveFairness = nil
             deadlockVerdict = nil
             lines.append("INCOMPLETE · another distinct state exceeded the \(maximumStates)-state limit")
-            for property in selected { appendResult(property, observed: nil, verdict: "UNDETERMINED · state limit") }
+            for property in selected {
+                if let path = partialGoalPaths[property] {
+                    try appendReachedGoal(property, path: path, boundary: false)
+                } else {
+                    appendResult(property, observed: nil, verdict: "UNDETERMINED · state limit")
+                }
+            }
         case .exhausted(let graph):
             lines.append("Search exhausted")
             deadlockVerdict = graph.deadlockedStates.isEmpty ? .satisfied : .violated
@@ -263,13 +285,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                 if selectedGoals.contains(property) {
                     switch graph.reachabilityResults[property] {
                     case .reached(let state):
-                        let path = try graph.trace(to: state)
-                        let boundary = !graph.contains(state)
-                        goals[property] = .reached(path: path, atConstraintBoundary: boundary)
-                        appendResult(property, observed: .satisfied, verdict: "REACHED"
-                            + (path.count == 1 ? " at start" : "") + (boundary ? " · matched at constraint boundary" : ""))
-                        if let first = path.first { lines.append(try "From \(machine.describeForReport(first.state))") }
-                        for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }
+                        try appendReachedGoal(property, path: graph.trace(to: state), boundary: !graph.contains(state))
                     case .unreachable:
                         goals[property] = .unreachable
                         appendResult(property, observed: .violated, verdict: "UNREACHABLE")
