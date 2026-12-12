@@ -619,13 +619,9 @@ public struct RenderedSpecification: Sendable {
         let tlaBundle = tlaModule.bundle
         var constantValues = constantValues
         let knownNames = Set(constantValues.map(\.name)).union(configurationModelValueSymbols.values)
-        for declaration in configuration.declarations where declaration.hasPrefix("CONSTANT ") {
-            let parts = declaration.dropFirst("CONSTANT ".count).components(separatedBy: " = ")
-            if parts.count == 2, !knownNames.contains(parts[0]),
-               isTLADeclarationName(parts[0]), isTLADeclarationName(parts[1]),
-               parts[1] != "TRUE", parts[1] != "FALSE" {
-                constantValues.append(.init(parts[0], .constant(parts[1])))
-            }
+        for case .constant(let name, .constant(let value)) in configuration.declarations
+            where !knownNames.contains(name) {
+            constantValues.append(.init(name, .constant(value)))
         }
         var declarations = configuration.declarations
         var configuredDefinitions: [String] = []
@@ -661,7 +657,7 @@ public struct RenderedSpecification: Sendable {
                 configuredValue = nil
             }
             guard configuredValue != nil || !constant.value.isTLCConfigurationLiteral else { continue }
-            let assignment = "CONSTANT \(constant.name) = \(constant.value)"
+            let assignment = TLCDeclaration.constant(constant.name, constant.value)
             guard let position = declarations.firstIndex(of: assignment) else { continue }
             let definition = "\(prefix)\(index)"
             // CFG literals may contain bare model values. An operator in the module needs a name for each one.
@@ -671,12 +667,12 @@ public struct RenderedSpecification: Sendable {
                 configuredSymbols[value] = symbol
                 modelValueNames[value] = symbol
                 newSymbols.append(symbol)
-                declarations.append("CONSTANT \(symbol) = \(value)")
+                declarations.append(.constant(symbol, .constant(value)))
             }
             let mathematicalValue = Self.renamingModelValues(constant.value, names: modelValueNames).description
             configuredDefinitions.append("\(definition) == \(configuredValue ?? mathematicalValue)")
             mathematicalDefinitions.append("\(definition) == \(mathematicalValue)")
-            declarations[position] = "CONSTANT \(constant.name) <- \(definition)"
+            declarations[position] = .replacement(constant.name, module: nil, target: definition)
         }
         let configuration = TLCConfiguration(behavior: configuration.behavior,
             specificationName: configuration.specificationName, assumptionsOnly: configuration.assumptionsOnly,
@@ -689,7 +685,10 @@ public struct RenderedSpecification: Sendable {
             postconditionOperators: configuration.postconditionOperators, postcondition: configuration.postcondition)
         func configured(_ module: FramedModuleBundle, using moduleConfiguration: TLCConfiguration) throws -> FramedModuleBundle {
             let definitions = module.bundle.usesConfiguredInt64 ? configuredDefinitions : mathematicalDefinitions
-            guard !definitions.isEmpty else { return module }
+            guard !definitions.isEmpty else {
+                if module.bundle.root.cfg != nil { return module }
+                return module.configured(try moduleConfiguration.render(usesSymmetryReduction: false))
+            }
             let constants = newSymbols.isEmpty ? [] : [TLAModuleSource.names(.constants, newSymbols)]
             return module.appending(constants + definitions, cfg: try moduleConfiguration.render(usesSymmetryReduction: false))
         }
@@ -731,7 +730,7 @@ public struct RenderedSpecification: Sendable {
 
     /// The rendered program's artifacts; this does not compile or interpret a model.
     package init(_generatedModule source: TLAModuleSource, compilationIdentity: String,
-                 declarations: [String], _generatedConstants: [ConstantDecl], checkDeadlock: Bool, _generatedIntegerBitWidth: Int,
+                 declarations: [TLCDeclaration], _generatedConstants: [ConstantDecl], checkDeadlock: Bool, _generatedIntegerBitWidth: Int,
                  _generatedIntrinsicInvariants: [String],
                  invariants: [String], reachabilityProperties: [String], properties: [String], refinements: [String],
                  symmetry: [String], _derivedSymmetry: String? = nil, viewOperators: [String] = [],
@@ -754,7 +753,7 @@ public struct RenderedSpecification: Sendable {
                 actual: "generated Int width \(_generatedIntegerBitWidth)",
                 nextSafeAction: "Regenerate the model for the target architecture.")
         }
-        let declarations = declarations + _generatedParameters.map { "CONSTANT \($0.name) = \($0.value)" }
+        let declarations = declarations + _generatedParameters.map { .constant($0.name, $0.value) }
         if _assumptionsOnly && (checkDeadlock || !invariants.isEmpty || !reachabilityProperties.isEmpty
             || !properties.isEmpty || !refinements.isEmpty || !symmetry.isEmpty || !actions.isEmpty) {
             throw CompilationDiagnostic(code: .unknownReference, stage: .rendering,
@@ -768,7 +767,8 @@ public struct RenderedSpecification: Sendable {
             symmetry: symmetry, derivedSymmetry: _derivedSymmetry, viewOperators: viewOperators,
             postconditionOperators: postconditionOperators)
         let name = source.name
-        let module = FramedModuleBundle(source: source, cfg: try configuration.render(usesSymmetryReduction: false),
+        // Render the CFG only after nonliteral constants have become module operators.
+        let module = FramedModuleBundle(source: source, cfg: nil,
             imports: _generatedImports.map { .init(name: $0.name, tla: $0.source) }, provenance: .compiled(
                 identity: .init(value: compilationIdentity),
                 ownership: [.init(moduleName: name, owningRoot: name, structuralPath: [])]
@@ -777,16 +777,12 @@ public struct RenderedSpecification: Sendable {
                     .init(importingModule: $0.importingModule, importedModule: $0.importedModule, structuralPath: $0.structuralPath)
                 }))
         try module.bundle.validateDeclaredClosure()
-        let plusCalConfiguration = try Self.selectingPlusCalChecks(
-            Set(configuration.invariants + configuration.reachabilityProperties + configuration.properties + configuration.refinements),
-            checkDeadlock: configuration.checkDeadlock, configuration: configuration,
-            profileOperators: _generatedFairnessProfileOperators, initialSelection: _generatedPlusCalInitialSelection)
         func configuredPlusCal(_ result: Result<TLAModuleSource, CompilationDiagnostic>) throws
             -> Result<FramedModuleBundle, CompilationDiagnostic> {
             switch result {
             case .failure(let diagnostic): return .failure(diagnostic)
             case .success(let source):
-                let authored = FramedModuleBundle(source: source, cfg: try plusCalConfiguration.render(usesSymmetryReduction: false),
+                let authored = FramedModuleBundle(source: source, cfg: nil,
                     imports: module.bundle.imports, provenance: module.bundle.provenance)
                 try authored.bundle.validateDeclaredClosure()
                 return .success(authored)
@@ -861,9 +857,8 @@ public struct RenderedSpecification: Sendable {
                 var fresh = constant.name
                 while fresh == name || occupiedSources.contains(where: { $0.contains(fresh) }) { fresh += "_" }
                 symbol = fresh
-                let declaration = "CONSTANT \(symbol) = \(constant.value)"
-                declarations.append(declaration)
-                occupiedSources.append(declaration)
+                declarations.append(.constant(symbol, constant.value))
+                occupiedSources.append(contentsOf: [symbol, constant.value.description])
                 rootConstants.append(.init(symbol, constant.value))
                 constantNames.append(symbol)
             }
@@ -943,20 +938,16 @@ public struct RenderedSpecification: Sendable {
                 }
             let dependencies = rootDependencies + linkedDependencies.filter { !rootDependencies.contains($0) }
             let module = FramedModuleBundle(source: viewed.source.appending(definitionLines),
-                cfg: try selected.render(usesSymmetryReduction: false), imports: imports,
+                cfg: nil, imports: imports,
                 provenance: .compiled(identity: identity, ownership: ownership, dependencies: dependencies))
             try module.bundle.validateDeclaredClosure()
             return module
         }
-        let plusCalConfiguration = try Self.selectingPlusCalChecks(
-            Set(selected.invariants + selected.reachabilityProperties + selected.properties + selected.refinements),
-            checkDeadlock: selected.checkDeadlock, configuration: selected,
-            profileOperators: fairnessProfileOperators, initialSelection: plusCalInitialSelection)
         func linkedResult(_ result: Result<FramedModuleBundle, CompilationDiagnostic>) throws
             -> Result<FramedModuleBundle, CompilationDiagnostic> {
             switch result {
             case .success(let bundle):
-                return .success(try linked(bundle).configured(plusCalConfiguration.render(usesSymmetryReduction: false)))
+                return .success(try linked(bundle))
             case .failure(let diagnostic): return .failure(diagnostic)
             }
         }
@@ -1080,7 +1071,7 @@ public struct RenderedSpecification: Sendable {
                 "\(invariant) == IF \(phase) THEN (\(expected)) ELSE (\(observation))",
                 "\(cardinality) == TLCGet(\"stats\").distinct = \(contract.target == nil ? 1 : 2)"])
         let cfg = try TLCConfiguration(start: .initialAndNext(initial: prefix + "Init", next: prefix + "Next"),
-            declarations: configuration.declarations.filter { $0.hasPrefix("CONSTANT ") }, checkDeadlock: false,
+            declarations: configuration.declarations.filter(\.bindsConstant), checkDeadlock: false,
             invariants: [invariant], properties: [], symmetry: [], postcondition: cardinality)
             .render(usesSymmetryReduction: false)
         let bundle = TLAModuleBundle(root: .init(name: prefix, tla: source.text, cfg: cfg),
@@ -1114,7 +1105,7 @@ public struct RenderedSpecification: Sendable {
             "\(probeInit) == FALSE /\\ Init /\\ \(probeState) = 0",
             "\(probeNext) == FALSE /\\ \(probeState)' = \(probeState)"])
         let check = try TLCConfiguration(start: .initialAndNext(initial: probeInit, next: probeNext),
-            declarations: configuration.declarations.filter { $0.hasPrefix("CONSTANT ") }, checkDeadlock: false,
+            declarations: configuration.declarations.filter(\.bindsConstant), checkDeadlock: false,
             invariants: [], properties: [], symmetry: []).render(usesSymmetryReduction: false)
         guard case .compiled(let identity, let ownership, let dependencies) = tlaBundle.provenance else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
@@ -4083,20 +4074,18 @@ private extension CompiledModuleMetadata {
 
     func tlcConfiguration(specificationName: String, behavior: CompiledBehavior, replacements: [TLCModuleReplacement],
         refinementNames: [String], hasState: Bool) -> TLCConfiguration {
-        var lines: [String] = []
-        for constant in constants.sorted(by: { $0.name < $1.name }) {
-            lines.append("CONSTANT \(constant.name) = \(constant.value)")
+        var lines: [TLCDeclaration] = constants.sorted(by: { $0.name < $1.name }).map {
+            .constant($0.name, $0.value)
         }
         for replacement in replacements {
-            lines.append(
-                "CONSTANT \(replacement.operatorName) <- [\(replacement.moduleName)]\(replacement.definitionName)"
-            )
+            lines.append(.replacement(replacement.operatorName, module: replacement.moduleName,
+                target: replacement.definitionName))
         }
         for name in modelValueNames.subtracting(constants.map(\.name)).sorted() {
-            lines.append("CONSTANT \(modelValueSymbols[name] ?? name) = \(name)")
+            lines.append(.constant(modelValueSymbols[name] ?? name, .constant(name)))
         }
-        if behavior.constraint != nil { lines.append("CONSTRAINT StateConstraint") }
-        if behavior.actionConstraint != nil { lines.append("ACTION_CONSTRAINT ActionConstraint") }
+        if behavior.constraint != nil { lines.append(.constraint("StateConstraint")) }
+        if behavior.actionConstraint != nil { lines.append(.actionConstraint("ActionConstraint")) }
         let assumptionsOnly = !hasState && behavior.actions.isEmpty
             && behavior.invariants.isEmpty && behavior.reachabilityProperties.isEmpty
             && behavior.temporalProperties.isEmpty && refinementNames.isEmpty && behavior.assume != nil

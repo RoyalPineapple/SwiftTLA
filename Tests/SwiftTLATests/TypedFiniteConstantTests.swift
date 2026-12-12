@@ -82,7 +82,8 @@ struct TypedFiniteConstantTests {
         #expect(bundle.cfg.contains("CONSTANT \(sibling) = {3}"))
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let module = try program.renderModule()
-        #expect(module.configuration.declarations.contains("CONSTANT \(formalName) = {1, 2}"))
+        let cfgLines = try module.configuration.render(usesSymmetryReduction: false).split(separator: "\n").map(String.init)
+        #expect(cfgLines.contains("CONSTANT \(formalName) = {1, 2}"))
         #expect(module.renderedModuleSource.contains("ASSUME \(formalName) = {1, 2}"))
     }
 

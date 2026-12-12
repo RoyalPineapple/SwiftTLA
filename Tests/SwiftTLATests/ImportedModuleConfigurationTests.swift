@@ -187,10 +187,11 @@ struct ImportedModuleConfigurationTests {
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
         #expect(program.layout.moduleInstances.map(\.namespace) == [firstName, secondName])
         let rendered = try program.renderModule()
-        #expect(rendered.configuration.declarations.contains("CONSTANT Nat <- [ZSequences]ZSequencesNat"))
+        let cfgLines = try rendered.configuration.render(usesSymmetryReduction: false).split(separator: "\n").map(String.init)
+        #expect(cfgLines.contains("CONSTANT Nat <- [ZSequences]ZSequencesNat"))
         for (index, bound) in [2, 3].enumerated() {
             let owner = "Root__Refinement\(index)"
-            #expect(rendered.configuration.declarations.contains(
+            #expect(cfgLines.contains(
                 "CONSTANT Nat <- [\(owner)__Import0]\(owner)__Configuration0"))
             let module = try #require(rendered.imports.first { $0.name == owner })
             #expect(module.tla.contains("ZSequencesNat == 0..\(bound)"))

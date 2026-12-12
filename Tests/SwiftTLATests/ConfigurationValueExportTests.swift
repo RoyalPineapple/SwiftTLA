@@ -2,6 +2,24 @@ import Testing
 @testable import SwiftTLA
 
 struct ConfigurationValueExportTests {
+    @Test("An override target or module with a directive spelling does not consume the next invariant")
+    func contextualOverrides() throws {
+        let config = TLCConfiguration(declarations: [
+            .replacement("Nat", module: "ZSequences", target: "INVARIANT"),
+            .replacement("Bounded", module: "NEXT", target: "Bound"),
+            .actionConstraint("Allowed")
+        ], checkDeadlock: true, invariants: ["Safe"], properties: [], symmetry: [])
+        #expect(try config.render(usesSymmetryReduction: false) == """
+        SPECIFICATION Spec
+        CHECK_DEADLOCK TRUE
+        CONSTANT Nat <- [ZSequences]INVARIANT
+        CONSTANT Bounded <- [NEXT]Bound
+        ACTION_CONSTRAINT Allowed
+        INVARIANT Safe
+
+        """)
+    }
+
     @Test("TLC configuration literals retain their direct representation", arguments: [
         (TLAValue.int(0), "0"), (.int(1_000_000_000), "1000000000"), (.bool(true), "TRUE"),
         (.string("jug"), #""jug""#), (.constant("Jug"), "Jug"), (.set([.constant("Jug")]), "{Jug}"),
@@ -70,7 +88,7 @@ struct ConfigurationValueExportTests {
         }
         return try RenderedSpecification(_generatedModule: source(parameter: "__SwiftTLAParameter0"),
             compilationIdentity: "configuration-value",
-            declarations: ["CONSTANT JugAlias = Jug"] + (closedConstant ? ["CONSTANT Input = \(value)"] : []),
+            declarations: [.constant("JugAlias", .constant("Jug"))] + (closedConstant ? [.constant("Input", value)] : []),
             _generatedConstants: closedConstant ? [ConstantDecl("Input", value)] : [], checkDeadlock: true,
             _generatedIntegerBitWidth: Int.bitWidth,
             _generatedIntrinsicInvariants: [],

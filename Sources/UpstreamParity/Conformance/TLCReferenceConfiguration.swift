@@ -84,7 +84,7 @@ extension RenderedSpecification {
     in reference: TLAModuleBundle) throws -> TLAModuleBundle {
     let selected = try checkSelection(checking: names, checkDeadlock: checkDeadlock)
     let configuration = TLCConfiguration(start: .declared,
-      declarations: declarations.split(separator: "\n").map(String.init), checkDeadlock: selected.checkDeadlock,
+      declarations: declarations.split(separator: "\n").map { .external(String($0)) }, checkDeadlock: selected.checkDeadlock,
       invariants: selected.tlcInvariantNames, properties: selected.tlcPropertyNames, symmetry: [],
       postcondition: postcondition)
     return reference.replacingConfiguration(try configuration.render(usesSymmetryReduction: false))

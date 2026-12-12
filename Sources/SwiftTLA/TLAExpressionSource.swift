@@ -32,12 +32,7 @@ enum TLAExpressionSource: CustomStringConvertible {
             // Raw symbols can contain non-ASCII text. Preserve Swift String ordering for those sets.
             return .text("{\(elements.map(\.description).sorted().joined(separator: ", "))}")
         }
-        // Constructed names and encoded literals are ASCII. Compare across token boundaries.
-        let keyed = typed.map { value in
-            (value, value.tokens().flatMap { [$0.leadingTrivia, $0.spelling] })
-        }
-        let sorted = keyed.sorted { $0.1.joined().lexicographicallyPrecedes($1.1.joined()) }
-        return .syntax(SetEnumerationExprSyntax(elements: sorted.map(\.0)).expression)
+        return .syntax(SetEnumerationExprSyntax(elements: orderedLiteralElements(typed)).expression)
     }
 
     static func set(_ elements: [Self]) -> Self {
@@ -203,4 +198,12 @@ extension CompiledOperation {
         default: return nil
         }
     }
+}
+
+/// Match the lexical order of complete ASCII spellings across token boundaries in TLA+ and CFG sets.
+func orderedLiteralElements<Node: SyntaxProtocol>(_ elements: [Node]) -> [Node] {
+    let keyed = elements.map { value in
+        (value, value.tokens().flatMap { [$0.leadingTrivia, $0.spelling] })
+    }
+    return keyed.sorted { $0.1.joined().lexicographicallyPrecedes($1.1.joined()) }.map(\.0)
 }

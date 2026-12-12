@@ -138,7 +138,7 @@ struct TLCConfigurationSelectionTests {
     @Test("independent property passes retain their selected behavior and configuration declarations")
     func retainsBehaviorAcrossPasses() throws {
         let configuration = TLCConfiguration(behavior: .initialAndNext,
-            declarations: ["CONSTANT N = 3", "CONSTRAINT Bound"], checkDeadlock: true,
+            declarations: [.constant("N", .int(3)), .constraint("Bound")], checkDeadlock: true,
             invariants: ["TypeOK"], properties: ["Progress"], symmetry: ["Nodes"])
         let temporal = try configuration.selecting(["Progress"], checkDeadlock: true)
         #expect(temporal.behavior == .initialAndNext)
@@ -164,7 +164,7 @@ struct TLCConfigurationSelectionTests {
     @Test("check selection preserves constants, constraints, and declaration order while disabling symmetry")
     func preservesConfigurationDeclarations() throws {
         let configuration = TLCConfiguration(
-            declarations: ["CONSTANT N = 3", "CONSTANT Text = \"a  b\"", "CONSTRAINT Bound"], checkDeadlock: true,
+            declarations: [.constant("N", .int(3)), .constant("Text", .string("a  b")), .constraint("Bound")], checkDeadlock: true,
             invariants: ["Second", "First"], properties: ["Progress"], symmetry: ["Nodes"],
             viewOperators: ["Visible"], postconditionOperators: ["Complete"])
         let selected = try configuration.selecting(["First", "Second"], checkDeadlock: false)
@@ -184,5 +184,53 @@ struct TLCConfigurationSelectionTests {
         let modifiers = try selected.selectingView("Visible").selectingPostcondition("Complete")
         let output = try modifiers.render(usesSymmetryReduction: false)
         #expect(output.hasSuffix("INVARIANT First\nVIEW Visible\nPOSTCONDITION Complete\n"))
+    }
+
+    @Test("the complete selection has one line per directive and ends in one newline")
+    func rendersCompleteSelection() throws {
+        let configuration = TLCConfiguration(specificationName: "Behavior", declarations: [], checkDeadlock: false,
+            intrinsicInvariants: ["TypeOK"], invariants: ["Second", "First"], reachabilityProperties: ["Witness"],
+            refinements: ["Steps"], initialAndNextRefinements: ["Steps"], symmetry: ["Nodes"],
+            view: "Visible", postcondition: "Complete")
+        #expect(try configuration.render(usesSymmetryReduction: true) == """
+        SPECIFICATION Behavior
+        CHECK_DEADLOCK FALSE
+        INVARIANT TypeOK
+        INVARIANT Second
+        INVARIANT First
+        INVARIANT Witness
+        PROPERTY Steps
+        SYMMETRY Nodes
+        VIEW Visible
+        POSTCONDITION Complete
+
+        """)
+    }
+
+    @Test("configuring a reference retains raw declaration bytes and legacy directive operands")
+    func preservesReferenceConfigurationBytes() throws {
+        let configuration = TLCConfiguration(start: .declared,
+            declarations: [.external("INIT Start\nNEXT Move"), .external(""),
+                .external("\\* keep  spacing"), .external("CONSTRAINT Bound")],
+            checkDeadlock: true, invariants: ["First", "WF_legacy", "Last"],
+            properties: ["Progress"], symmetry: [], postcondition: "Complete")
+        #expect(try configuration.render(usesSymmetryReduction: false) == #"""
+        CHECK_DEADLOCK TRUE
+        INIT Start
+        NEXT Move
+
+        \* keep  spacing
+        CONSTRAINT Bound
+        INVARIANT First
+        INVARIANT WF_legacy
+        INVARIANT Last
+        PROPERTY Progress
+        POSTCONDITION Complete
+
+        """#)
+
+        let empty = TLCConfiguration(assumptionsOnly: true, declarations: [], checkDeadlock: false,
+            invariants: [], symmetry: [])
+        #expect(try empty.render(usesSymmetryReduction: false).isEmpty)
     }
 }

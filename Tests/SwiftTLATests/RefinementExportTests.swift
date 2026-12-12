@@ -48,10 +48,11 @@ struct RefinementExportTests {
         let compilation = try source.compile()
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let module = try program.renderModule()
+        let cfgLines = try module.configuration.render(usesSymmetryReduction: false).split(separator: "\n").map(String.init)
         var rootConstantNames = [marker]
         if constantName == "WF_Limit" {
             #expect(source.constants == [ConstantDecl(constantName, .int(3))])
-            let binding = try #require(module.configuration.declarations.first {
+            let binding = try #require(cfgLines.first {
                 $0.hasPrefix("CONSTANT ") && $0.hasSuffix(" = 3")
             })
             let rootName = String(binding.dropFirst("CONSTANT ".count).prefix { !$0.isWhitespace })
@@ -67,7 +68,7 @@ struct RefinementExportTests {
         #expect(module.renderedModuleSource.contains("\(limitName) <- -2"))
         #expect(module.renderedModuleSource.contains("Marker <- \(marker)"))
         #expect(module.renderedModuleSource.contains("\(marker) <- \(marker)"))
-        #expect(module.configuration.declarations.contains("CONSTANT \(marker) = \(marker)"))
+        #expect(cfgLines.contains("CONSTANT \(marker) = \(marker)"))
         #expect(try #require(module.imports.first).tla.contains("CONSTANTS \([limitName, "Marker", marker].sorted().joined(separator: ", "))\n"))
         let plusCalSource = try #require(try program.renderAuthoredPlusCal(declarations: module))
         let plusCal = plusCalSource.text
