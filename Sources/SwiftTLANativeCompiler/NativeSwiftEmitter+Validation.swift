@@ -71,13 +71,22 @@ extension NativeSwiftEmitter {
             defer { checkingLevelName = previousCheckingLevelName }
             // The identity closure reads one machine's snapshot; the view projection reads `snapshot`.
             let usesFormalTupleKey = NativeTypeDeclarations.usesPublicTuple(view.resultType, authoredRecords: model.authoredStorageRecords)
+            let viewKey = "__SwiftTLAViewKey\(index)"
+            if usesFormalTupleKey {
+                // A concrete Hashable witness lets Swift specialize nested collection probes in the model's module.
+                viewDeclarations.append("""
+                private struct \(viewKey): Hashable, Sendable {
+                    let formal: SwiftTLA._NativeViewKey<\(try swiftType(view.resultType))>
+                }
+                """)
+            }
             let checksAdmission = usesFormalTupleKey && model.authoredHeader?.state != nil
             needsViewAdmission = needsViewAdmission || checksAdmission
             // The validator supplies level one to admitted starts. Successor probes start at level two.
             let admission = checksAdmission ? ["if level == 1 { try Self.__swifttlaValidateViewStart(machine) }"] : []
             let (identityProjections, identityValue) = try projectingStateOnce(of: "machine.snapshot.") { emitter in
                 let value = try emitter.expression(view, state: "machine.snapshot.")
-                return usesFormalTupleKey ? "SwiftTLA._NativeViewKey(\(value))" : value
+                return usesFormalTupleKey ? "\(viewKey)(formal: SwiftTLA._NativeViewKey(\(value)))" : value
             }
             let identityStatements = admission + identityProjections
             let identity = identityStatements.isEmpty
@@ -108,7 +117,7 @@ extension NativeSwiftEmitter {
                     }
                 }
                 """)
-                let value = usesFormalTupleKey ? "identity.value" : "identity"
+                let value = usesFormalTupleKey ? "identity.formal.value" : "identity"
                 project = "{ identity in .evaluated(__SwiftTLAViewValue\(index)(value: \(value))) }"
             }
             captures.append("""
