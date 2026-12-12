@@ -1,3 +1,8 @@
+package struct PlusCalInitialSelectionNames: Sendable {
+    let initial: String
+    let specification: String
+}
+
 /// The text between `\* BEGIN TRANSLATION` and `\* END TRANSLATION` in an exported PlusCal file.
 ///
 /// It is our translation of the algorithm: the formal module that the compiler rendered for the same
@@ -10,6 +15,12 @@ enum PlusCalTranslationSection {
         let profile: String
     }
 
+    struct InitialSelection {
+        let names: PlusCalInitialSelectionNames
+        let specification: String
+        let ordinaryPredicates: [String]
+    }
+
     /// Splits the module between the translation and the declarations after it.
     ///
     /// A declaration after the translation that the translation itself uses (an initial-state predicate,
@@ -20,7 +31,8 @@ enum PlusCalTranslationSection {
     ///   - after: the declarations that the PlusCal file states after the translation.
     static func split(
         module: String, before: [String], after: [String],
-        selecting specification: SpecificationSelection? = nil) throws -> (translation: [String], after: [String]) {
+        selecting specification: SpecificationSelection? = nil,
+        initialSelection: InitialSelection? = nil) throws -> (translation: [String], after: [String]) {
         var body = declarations(in: moduleBody(module))
         if let specification {
             guard let baseline = body.firstIndex(where: { definedName($0) == specification.original }),
@@ -36,6 +48,27 @@ enum PlusCalTranslationSection {
             body.remove(at: profile)
         }
         var after = after
+        if let selection = initialSelection {
+            let specificationName = specification == nil ? selection.specification : "Spec"
+            guard let initial = body.firstIndex(where: { definedName($0) == "Init" }),
+                  let spec = body.first(where: { definedName($0) == specificationName }) else {
+                throw invalidInitialSelection()
+            }
+            var selectedSpec = spec.split(separator: "\n").map(String.init)
+            guard selectedSpec.count > 1, selectedSpec[1] == "  /\\ Init" else { throw invalidInitialSelection() }
+            selectedSpec[0] = "\(selection.names.specification) =="
+            selectedSpec[1] = "  /\\ \(selection.names.initial)"
+            // These declarations must survive replacement of the compiler's translation. The
+            // selected predicate follows its authored invariant, which remains outside as well.
+            after.append(selection.names.initial + String(body[initial].dropFirst("Init".count)))
+            after.append(selectedSpec.joined(separator: "\n"))
+            let predicates = selection.ordinaryPredicates
+            switch predicates.count {
+            case 0: body[initial] = "Init == TRUE"
+            case 1: body[initial] = "Init == \(predicates[0])"
+            default: body[initial] = (["Init =="] + predicates.map { "  /\\ \($0)" }).joined(separator: "\n")
+            }
+        }
         while true {
             let translation = lines(body: body, outside: before + after)
             let used = identifiers(in: translation)
@@ -43,6 +76,12 @@ enum PlusCalTranslationSection {
             guard !referenced.isEmpty else { return (translation, after) }
             after.removeAll(where: referenced.contains)
         }
+    }
+
+    private static func invalidInitialSelection() -> CompilationDiagnostic {
+        .init(code: .compilationIdentityMismatch, stage: .rendering, path: "plusCal.initialStates",
+            expected: "the compiled Init and its specification", actual: "missing selected initialization",
+            nextSafeAction: "Compile the PlusCal export from the model with the selected initial predicate.")
     }
 
     private static func identifiers(in lines: [String]) -> Set<String> {

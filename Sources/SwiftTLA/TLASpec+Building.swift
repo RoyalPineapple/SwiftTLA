@@ -312,7 +312,7 @@ extension CompiledModuleMetadata {
     layout: CompiledLayout, declarations: RenderedModule,
     prelude: [String], define: [String], postTranslation: [String],
     parameterNames: [String] = [], requiredModules: Set<StandardModule> = [],
-    fairnessProfile: CompiledFairnessProfile? = nil
+    fairnessProfile: CompiledFairnessProfile? = nil, initialSelection: PlusCalTranslationSection.InitialSelection? = nil
   ) throws -> AuthoredPlusCalModule {
     let sourcePropertyIDs = plusCalAlgorithm.properties.map(\.id)
     let sourceProperties = Set(sourcePropertyIDs)
@@ -341,7 +341,8 @@ extension CompiledModuleMetadata {
     // The refinements stay after the translation too, but the translation never uses them.
     let sections = try PlusCalTranslationSection.split(module: declarations.renderedModuleSource,
       before: constants + preludeDeclarations + declarations.refinements, after: postTranslationDeclarations,
-      selecting: fairnessProfile.map { .init(original: layout.specificationName, profile: $0.operatorName) })
+      selecting: fairnessProfile.map { .init(original: layout.specificationName, profile: $0.operatorName) },
+      initialSelection: initialSelection)
     let module = AuthoredPlusCalModule(
       name: metadata.name,
       extendsModules: metadata.authoredPlusCalExtends + requiredModules.map(\.rawValue).sorted().filter { !metadata.authoredPlusCalExtends.contains($0) },

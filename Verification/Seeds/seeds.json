@@ -700,5 +700,15 @@
     "expect_layer": "tests",
     "expect_test": "ProcessFairnessExemptionTests/scenarioFairnessSelection",
     "why": "The authored PlusCal label still carries its exclusion and the configuration still selects Spec, but the bundled Spec applies default fairness before retranslation. The test checks the default and profiled obligations independently from the label spelling."
+  },
+  {
+    "id": "pluscal-omits-selected-initial-predicate",
+    "construct": "authored initial-state selection surviving PlusCal retranslation",
+    "file": "Sources/SwiftTLA/PlusCalTranslationSection.swift",
+    "find": "            after.append(selection.names.initial + String(body[initial].dropFirst(\"Init\".count)))",
+    "replace": "            // Leave only the stock initial predicate in the module.",
+    "expect_layer": "tests",
+    "expect_test": "PlusCalPortExportTests/bakeryKeepsItsSelectedInitialization",
+    "why": "Bakery's CFG still selects the alternate Init but its definition is missing. The normal Init starts all processes at ncs and cannot stand in for the selected invariant over every allowed control location."
   }
 ]

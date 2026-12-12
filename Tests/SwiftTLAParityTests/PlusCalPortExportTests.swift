@@ -45,6 +45,20 @@ struct PlusCalPortExportTests {
         #expect(selectedInit == (try definition("Init", in: direct.tla)))
         #expect(selectedInit.contains("pc \\in [1..N -> {\"cs\", \"e1\""))
         #expect(selectedInit.contains("/\\ Inv"))
+
+        typealias Property = BakeryModel.Machine.Property
+        let full = try rendered.selectingChecks(.init(properties: [Property.Inv], checkDeadlock: false),
+            formalPropertyNames: BakeryModel.Machine.formalPropertyNames, behavior: .specification)
+        let fullPlusCal = try full.plusCalBundle()
+        #expect(fullPlusCal.tla == plusCal.tla)
+        let specDirective = try #require(fullPlusCal.cfg.split(separator: "\n").first)
+        #expect(specDirective.hasPrefix("SPECIFICATION "))
+        let specName = specDirective.dropFirst("SPECIFICATION ".count)
+        #expect(specName != "Spec")
+        let selectedBehavior = try definition(String(specName), in: surviving).split(separator: "\n")
+        let directBehavior = try definition("Spec", in: direct.tla).split(separator: "\n")
+        #expect(selectedBehavior.first.map(String.init) == "  /\\ \(selected)")
+        #expect(selectedBehavior.dropFirst() == directBehavior.dropFirst())
     }
 
     @Test("PlusCal includes the record predicates used by its validation declarations",
@@ -92,7 +106,12 @@ struct PlusCalPortExportTests {
             if !compiled.description.temporalProperties.isEmpty || !compiled.description.refinements.isEmpty {
                 #expect(!directives.contains { $0.hasPrefix("SYMMETRY ") })
             }
-            #expect(try rendered.plusCalBundle().cfg == configuration)
+            let plusCalConfiguration = try rendered.plusCalBundle().cfg
+            if id == "bakery" {
+                #expect(plusCalConfiguration.split(separator: "\n").dropFirst() == configuration.split(separator: "\n").dropFirst())
+            } else {
+                #expect(plusCalConfiguration == configuration)
+            }
         }
     }
 }
