@@ -109,7 +109,7 @@ struct StandardFoldLibraryTests {
         let nonempty = "(LET \(binding(7)) == \(empty) IN IF \(binding(7)).site = 0 THEN "
             + "\(cell("(~\(binding(7)).value)")) ELSE \(binding(7)))"
         #expect(code[1] == "\(iterate)(\(remaining), \(base)) == (LET \(binding(12)) == \(nonempty) IN IF \(binding(12)).site = 0 THEN "
-            + "(IF \(binding(12)).value THEN \(recursion)\(difference), \(base))) ELSE \(base)) ELSE \(binding(12)))")
+            + "(IF \(binding(12)).value THEN \(recursion)\(difference), \(base)))) ELSE \(base)) ELSE \(binding(12)))")
 
         let (factor, rest, mapped, product) = (binding(15), binding(16), binding(17), binding(18))
         #expect(code[2].hasPrefix("\(combine)(\(binding(13)), \(binding(14))) == (LET \(mapped) == \(binding(13)) IN IF \(mapped).site = 0 THEN "

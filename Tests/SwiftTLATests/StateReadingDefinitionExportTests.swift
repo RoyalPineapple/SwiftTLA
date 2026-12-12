@@ -73,8 +73,17 @@ struct StateReadingDefinitionExportTests {
         for text in [module.renderedModuleSource, plusCal] {
             #expect(text.contains("\nRECURSIVE Successor(_)\n"))
             #expect(text.contains("\nSuccessor(__Totals_state0) == (__Totals_state0 + 1)\n"))
-            #expect(text.contains("Successor(count)"))
         }
+        #expect(plusCal.contains("Successor(count)"))
+        let source = module.renderedModuleSource
+        #expect(source.contains("\nLOCAL __SwiftTLACheckedCall0(__SwiftTLACheckedCall0State0) == "))
+        #expect(source.contains("[site |-> 0, operands |-> <<>>, value |-> __SwiftTLACheckedCall0State0]"))
+        #expect(source.contains("\nadvance == (((pc = \"advance\")) = TRUE /\\ "
+            + "(LET __SwiftTLACheckedCall0Result == __SwiftTLACheckedCall0(count) "
+            + "IN IF __SwiftTLACheckedCall0Result.site = 0 THEN "
+            + "(LET __atomic_0 == __SwiftTLACheckedCall0Result.value IN ((TRUE /\\ count' = __atomic_0) "
+            + "/\\ (pc' = \"Done\" /\\ UNCHANGED limit))) ELSE FALSE))\n"))
+        #expect(source.contains("\n__SwiftTLAOverflowOperands0 == __SwiftTLACheckedCall0(count).operands\n"))
     }
 
     @Test("a call against substituted state names to a function that reads state by name is refused")
