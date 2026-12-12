@@ -5,7 +5,6 @@ struct NativeReportClientTests {
     @Test("The phase VIEW checks two representatives within its declared scope")
     func viewedHistory() throws {
         let scenario = try #require(try ViewedHistoryReport.Machine.validationScenarios().first { $0.name == "byPhase" })
-        let expected = try #require(scenario.expectations[.historyBelowTwo])
         let operatorName = try #require(scenario.selectedViewOperator)
         let report = try scenario.checkReport(maximumStates: 3)
 
@@ -17,7 +16,8 @@ struct NativeReportClientTests {
         #expect(report.startingSnapshots.map(\.state.history) == [0])
         #expect(report.maximumStates == 3)
         #expect(report.checking.properties == [.historyBelowTwo])
-        #expect(expected == .satisfied)
+        #expect(report.propertyResults[.historyBelowTwo]?.expected == .satisfied)
+        #expect(report.propertyResults[.historyBelowTwo]?.observed == .satisfied)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Expected the two VIEW identities to be exhausted")
             return
@@ -25,6 +25,37 @@ struct NativeReportClientTests {
         #expect(graph.safetyViolations.isEmpty)
         #expect(Set(graph.transitions.keys.map(\.state.history)) == [0, 1])
         #expect(report.selectionSummary == .metWithinScope)
+    }
+
+    @Test("The selected VIEW stays visible on both decisive violation and the state limit")
+    func viewedEarlyStops() throws {
+        typealias Machine = ViewedHistoryReport.Machine
+        let scenarios = try Machine.validationScenarios()
+        let failing = try #require(scenarios.first { $0.name == "viewedViolation" })
+        let limited = try #require(scenarios.first { $0.name == "byPhase" })
+        let violation = try failing.checkReport(maximumStates: 3)
+        let truncation = try limited.checkReport(maximumStates: 1)
+
+        #expect(violation.searchIdentity == .view)
+        #expect(violation.selectedViewOperator == failing.selectedViewOperator)
+        #expect(violation.propertyResults[.historyAtZero]?.observed == .violated)
+        #expect(violation.selectionSummary == .failed)
+        guard case .counterexample(let witness) = violation.outcome else {
+            Issue.record("Expected a violation at the second representative")
+            return
+        }
+        #expect(witness.trace.map(\.state.state.history) == [0, 1])
+
+        #expect(truncation.searchIdentity == .view)
+        #expect(truncation.selectedViewOperator == limited.selectedViewOperator)
+        let result = try #require(truncation.propertyResults[.historyBelowTwo])
+        #expect(result.expected == .satisfied)
+        #expect(result.observed == nil)
+        #expect(truncation.selectionSummary == .undetermined)
+        guard case .incomplete = truncation.outcome else {
+            Issue.record("Expected a state-limit result")
+            return
+        }
     }
 
     @Test("The full search finds the history violation and compares it with the expectation", arguments: [false, true])
@@ -39,7 +70,8 @@ struct NativeReportClientTests {
         #expect(report.searchIdentity == .fullSnapshot)
         #expect(report.selectedViewOperator == nil)
         #expect(report.checking.properties == [.historyBelowTwo])
-        #expect(scenario.expectations[.historyBelowTwo] == (expectsViolation ? .violated : .satisfied))
+        #expect(report.propertyResults[.historyBelowTwo]?.expected == (expectsViolation ? .violated : .satisfied))
+        #expect(report.propertyResults[.historyBelowTwo]?.observed == .violated)
         guard case .counterexample(let witness) = report.outcome else {
             Issue.record("Expected the full search to find history 2")
             return
@@ -57,7 +89,8 @@ struct NativeReportClientTests {
         #expect(report.searchIdentity == .fullSnapshot)
         #expect(!report.context.hasActionConstraint)
         #expect(report.checking.properties == [.validTime])
-        #expect(scenario.expectations[.validTime] == .satisfied)
+        #expect(report.propertyResults[.validTime]?.expected == .satisfied)
+        #expect(report.propertyResults[.validTime]?.observed == .satisfied)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Expected the two clock states to be exhausted")
             return
@@ -73,6 +106,31 @@ struct NativeReportClientTests {
         #expect(report.publicActions.map(\.name) == ["midnightRollover"])
         #expect(report.publicActions.map(\.verdict) == [.failed])
         #expect(report.selectionSummary == .failed)
+
+        let truncated = try scenario.checkReport(maximumStates: 1)
+        guard case .incomplete = truncated.outcome else {
+            Issue.record("Expected the state limit to leave the range check undetermined")
+            return
+        }
+        #expect(truncated.propertyResults[.validTime]?.observed == nil)
+        #expect(truncated.publicActions.map(\.verdict) == [.failed])
+        #expect(truncated.selectionSummary == .failed)
+    }
+
+    @Test("A public graph report with no selected requirements makes no claim")
+    func emptySelection() throws {
+        let report = try ViewedHistoryReport.Machine.makeMachine()
+            .checkReport(properties: [], checkDeadlock: false, maximumStates: 3)
+        guard case .exhausted = report.outcome else {
+            Issue.record("Expected the full search to exhaust three states")
+            return
+        }
+        #expect(report.searchIdentity == .fullSnapshot)
+        #expect(report.propertyResults.isEmpty)
+        #expect(report.deadlockResult == nil)
+        #expect(report.postconditionResult == nil)
+        #expect(report.publicActions.isEmpty)
+        #expect(report.selectionSummary == .noRequirements)
     }
 
     @Test("One public client distinguishes a decisive graph result, a truncated search and a sample")

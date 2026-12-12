@@ -28,9 +28,23 @@ struct NativeCheckReportTests {
         }
         #expect(report.context.behavior == .initialAndNext)
         #expect(report.context.suppliedFairness?.isEmpty == true)
+        #expect(report.context.traversalFairness.isEmpty)
         #expect(report.context.scenario?.displayName == "bounded")
         #expect(report.startingSnapshots.map(\.state.count) == [0])
         #expect(report.maximumStates == 1)
+    }
+
+    @Test("An interrupted direct check retains the machine's actual default fairness")
+    func incompleteDefaultFairness() throws {
+        let initial = try #require(try WaitingLockModel.Machine.initialMachines().first)
+        let report = try initial.checkReport(properties: [.eventuallyOwns], checkDeadlock: false, maximumStates: 1)
+        guard case .incomplete = report.outcome else {
+            Issue.record("\(report)")
+            return
+        }
+        #expect(report.context.suppliedFairness == nil)
+        #expect(report.context.traversalFairness.map(\.name) == (try initial.fairnessConditions().map(\.name)))
+        #expect(report.context.traversalFairness.map(\.isStrong) == [false])
     }
 
     @Test("An unreachable observation and an unmet reachability requirement have distinct summaries")
@@ -57,6 +71,11 @@ struct NativeCheckReportTests {
         #expect(standard.selectionSummary == .noRequirements)
         #expect(failed.selectionSummary == .failed)
         #expect(met.selectionSummary == .metWithinScope)
+        let observation = try #require(standard.propertyResults[.Target])
+        #expect(observation.expected == nil)
+        #expect(observation.observed == .violated)
+        #expect(failed.propertyResults[.Target]?.expected == .satisfied)
+        #expect(met.propertyResults[.Target]?.expected == .violated)
         #expect(failed.description.contains("Target  UNREACHABLE · expected reachable"))
         #expect(met.description.contains("Target  UNREACHABLE · expected unreachable"))
 
@@ -87,6 +106,8 @@ struct NativeCheckReportTests {
         #expect(unexpectedViolation.description.contains("Selected requirements · FAILED"))
         #expect(expectedViolation.selectionSummary == .metWithinScope)
         #expect(unexpectedViolation.selectionSummary == .failed)
+        #expect(expectedViolation.propertyResults[.missesOtherInitial]?.observed == .violated)
+        #expect(expectedViolation.propertyResults[.missesOtherInitial]?.expected == .violated)
         #expect(expectedViolation.description.contains("· expected violation"))
     }
 
@@ -100,6 +121,7 @@ struct NativeCheckReportTests {
             return
         }
         #expect(graph.refinementFailures[.UnitSteps] != nil)
+        #expect(report.propertyResults[.UnitSteps]?.observed == .violated)
         #expect(report.selectionSummary == .failed)
         #expect(report.description.contains("Selected requirements · FAILED"))
     }
@@ -124,19 +146,33 @@ struct NativeCheckReportTests {
         #expect(expected.description.contains("DEADLOCK · expected deadlock"))
         #expect(expected.selectionSummary == .metWithinScope)
         #expect(unexpected.selectionSummary == .failed)
+        #expect(expected.deadlockResult?.observed == .violated)
+        #expect(expected.deadlockResult?.expected == .violated)
+        #expect(unexpected.deadlockResult?.expected == .satisfied)
     }
 
-    @Test("A selected postcondition without a report result remains undetermined")
-    func missingPostcondition() throws {
-        let scenario = try #require(try CheckingPostconditionModel.Machine.validationScenarios().first)
-        #expect(scenario.postconditionName == "ExpectedDiameter")
-        let report = try scenario.checkReport(maximumStates: 10)
-        guard case .exhausted = report.outcome else {
-            Issue.record("\(report)")
-            return
+    @Test("A selected postcondition uses the summary of the actual exhausted search")
+    func postconditionOutcome() throws {
+        let scenarios = try CheckingPostconditionModel.Machine.validationScenarios()
+        let complete = try #require(scenarios.first { $0.postconditionName == "ExpectedDiameter" })
+        let rejected = try #require(scenarios.first { $0.postconditionName == "RejectedDiameter" })
+        for (scenario, verdict) in [(complete, ValidationExpectation.satisfied), (rejected, .violated)] {
+            let report = try scenario.checkReport(maximumStates: 10)
+            guard case .exhausted = report.outcome else {
+                Issue.record("\(report)")
+                return
+            }
+            #expect(report.postconditionResult?.name == scenario.postconditionName)
+            #expect(report.postconditionResult?.result.observed == verdict)
+            #expect(report.postconditionResult?.result.expected == verdict)
+            #expect(report.selectionSummary == .metWithinScope)
         }
-        #expect(report.description.contains("ExpectedDiameter  UNDETERMINED"))
-        #expect(report.description.contains("Selected requirements · UNDETERMINED"))
+
+        let report = try complete.checkReport(maximumStates: 1)
+        let result = try #require(report.postconditionResult)
+        #expect(result.name == "ExpectedDiameter")
+        #expect(result.result.expected == .satisfied)
+        #expect(result.result.observed == nil)
         #expect(report.selectionSummary == .undetermined)
     }
 }
