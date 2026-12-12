@@ -21,6 +21,7 @@ func expectCompleteConfiguredTLCMatch<Scenario: ModelValidationScenario>(scenari
     let pin = try referencePin(from: toolchain, javaArchive: #require(toolchain.java.archives[architecture]), toolRoot: toolRoot)
     let tools = try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: project, pin: pin)
 
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
     let native = directory.appendingPathComponent("swift")
     let oracle = directory.appendingPathComponent("tlc")
     let swiftReport = try NativeValidationRunner.run(scenario: scenario, caseID: caseID, rendered: rendered,
