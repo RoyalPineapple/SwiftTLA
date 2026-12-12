@@ -26,6 +26,7 @@ let package = Package(
         .target(name: "UpstreamPorts", dependencies: [.product(name: "SwiftTLA", package: "SwiftTLA"), .product(name: "SwiftTLAMacros", package: "SwiftTLA"), "UpstreamFormalModules", "GermanProtocolTypes", "UpstreamModelPlugin"],
             path: "Sources/UpstreamPorts", exclude: ["KeyValueStore/Modules", "AGENTS.md"], swiftSettings: settings),
         .target(name: "PortRegistry", dependencies: [.product(name: "SwiftTLA", package: "SwiftTLA"), "UpstreamPorts", "UpstreamFormalModules", "GermanProtocolTypes",
+            .product(name: "SwiftTLAStandardLibraries", package: "SwiftTLA"),
             .product(name: "SwiftTLAPortChecker", package: "SwiftTLA")]),
         .executableTarget(name: "tlc-validate", dependencies: ["PortRegistry",
             .product(name: "SwiftTLAPortChecker", package: "SwiftTLA")], path: "Sources/TLCValidate")

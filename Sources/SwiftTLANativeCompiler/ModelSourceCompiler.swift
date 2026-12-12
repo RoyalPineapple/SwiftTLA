@@ -2,6 +2,7 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
+@_exported import SwiftTLAStandardLibraries
 import SwiftTLACompilerSupport
 
 // MARK: - Shared parsing and verification

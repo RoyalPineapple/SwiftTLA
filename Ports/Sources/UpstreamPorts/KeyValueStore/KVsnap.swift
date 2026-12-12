@@ -172,7 +172,7 @@ package enum KVsnapModel {
                             as: Bool.self,
                             "CC", "SnapshotIsolation",
                             FormalCall(as: FormalDictionary<Key, Value>.self, "InitialState"),
-                            Range(ops.family(for: Transaction.self))
+                            FunctionOperators.range(ops.family(for: Transaction.self))
                         )
                     }
                 }

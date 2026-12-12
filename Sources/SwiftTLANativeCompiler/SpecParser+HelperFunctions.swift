@@ -99,11 +99,20 @@ extension ParserSession {
         if let array = type.as(ArrayTypeSyntax.self) {
             return .array(helperShape(array.element, generics: generics, bindings: bindings) ?? .unknown)
         }
+        if let dictionary = type.as(DictionaryTypeSyntax.self) {
+            return .dictionary(
+                helperShape(dictionary.key, generics: generics, bindings: bindings) ?? .unknown,
+                helperShape(dictionary.value, generics: generics, bindings: bindings) ?? .unknown
+            )
+        }
         guard type.tokens(viewMode: .sourceAccurate).contains(where: { generics.contains($0.text) }) else {
             return try? sourceTypeResolver.resolve(type)
         }
-        switch type.as(IdentifierTypeSyntax.self)?.name.text {
-        case "Set": return .set(.unknown)
+        guard let identifier = type.as(IdentifierTypeSyntax.self) else { return nil }
+        switch identifier.name.text {
+        case "Set":
+            let element = identifier.genericArgumentClause?.arguments.first?.argument.as(TypeSyntax.self)
+            return .set(element.flatMap { helperShape($0, generics: generics, bindings: bindings) } ?? .unknown)
         case "Dictionary": return .dictionary(.unknown, .unknown)
         default: return nil
         }
@@ -117,6 +126,9 @@ extension ParserSession {
             bindings[identifier.name.text] = bindings[identifier.name.text] ?? shape
         } else if let array = type.as(ArrayTypeSyntax.self), case .array(let element) = shape {
             bindGenerics(array.element, to: element, generics: generics, into: &bindings)
+        } else if let dictionary = type.as(DictionaryTypeSyntax.self), case .dictionary(let key, let value) = shape {
+            bindGenerics(dictionary.key, to: key, generics: generics, into: &bindings)
+            bindGenerics(dictionary.value, to: value, generics: generics, into: &bindings)
         }
     }
 

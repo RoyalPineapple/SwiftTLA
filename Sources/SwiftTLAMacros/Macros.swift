@@ -1,4 +1,5 @@
 @_exported import SwiftTLADeclarations
+@_exported import SwiftTLAStandardLibraries
 import SwiftTLA
 
 /// Generates a typed Swift state machine from a struct's source model.

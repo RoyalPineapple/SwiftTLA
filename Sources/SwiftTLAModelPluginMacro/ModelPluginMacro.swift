@@ -31,7 +31,7 @@ public struct ModelPluginMacro: MemberMacro, ExtensionMacro {
         return [
             """
             struct ModelMacro: SwiftTLAModelExpansion.ModelExpansion {
-                static var linked: [any SwiftTLA.TLALinked.Type] { SwiftTLA.TLAStandardLibrary.linked\(raw: listed) }
+                static var linked: [any SwiftTLA.TLALinked.Type] { SwiftTLAModelExpansion.standardLinkedDeclarations\(raw: listed) }
             }
             """,
             "let providingMacros: [any SwiftSyntaxMacros.Macro.Type] = [ModelMacro.self]"

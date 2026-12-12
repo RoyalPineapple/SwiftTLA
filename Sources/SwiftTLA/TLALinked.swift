@@ -18,11 +18,6 @@ public enum TLALinkage: Sendable {
     case librarySource(String)
 }
 
-/// The formal modules SwiftTLA ships. Every model plugin links them.
-public enum TLAStandardLibrary {
-    public static var linked: [any TLALinked.Type] { [Folds.self, FunctionsModule.self, ZSequences.self] }
-}
-
 extension Folds: TLALinked {
     public static var tlaSwiftName: String { "Folds" }
     public static var tlaLinkage: TLALinkage { .formalModule(module) }
