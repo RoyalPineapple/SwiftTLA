@@ -63,7 +63,7 @@ extension StandardFunctionLibraryTests {
         try machine.send(.inspect)
         #expect(!machine.state.overlaps)
         let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.self) { try machine.send(.last) }
+        #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 0, count: 0)) { try machine.send(.last) }
         #expect(machine.snapshot == before)
 
         let model = try compiledFixture(StandardUtilityModel.self, in: "StandardFunctionLibraryFixtures.swift")

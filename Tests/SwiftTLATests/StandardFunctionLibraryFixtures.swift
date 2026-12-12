@@ -33,7 +33,7 @@ enum PointwiseFunctionModel {
 @TLAModel
 enum StandardUtilityModel {
     struct State {
-        var items: [Int] = [2, 1, 2]
+        var items: [Int] = [1, 2, 2]
         var image: Set<Int> = []
         var last: Int = 0
         var empty: Bool = false

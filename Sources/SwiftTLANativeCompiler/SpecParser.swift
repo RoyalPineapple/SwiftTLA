@@ -1961,8 +1961,16 @@ package final class ParserSession {
         if let call = expression.as(FunctionCallExprSyntax.self), isCollectionConstructor(call, named: "Set") {
             guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return .some(nil) }
             if call.arguments.isEmpty { return .setLiteral([]) }
-            guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
-                  let array = argument.expression.as(ArrayExprSyntax.self) else { return .some(nil) }
+            guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil else {
+                return .some(nil)
+            }
+            guard let array = argument.expression.as(ArrayExprSyntax.self) else {
+                guard decodesHelperBody, Self.sourceTypePath(call.calledExpression) == ["Swift", "Set"],
+                      case .array = typedFacadeValueType(argument.expression, scope: scope),
+                      let sequence = decodeTypedFacadeValue(argument.expression, scope: scope) else { return .some(nil) }
+                let index = structuralBinderName(.expression, of: call)
+                return .setMap(.tupleDynamicAccess(sequence, .variable(index)), index, .domain(sequence))
+            }
             let elementType = typedFacadeValueType(expression, scope: scope)?.selectedElement
             let elements = array.elements.compactMap {
                 decodeTypedFacadeValue($0.expression, scope: scope, expectedType: elementType)
