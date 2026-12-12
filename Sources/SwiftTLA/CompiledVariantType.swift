@@ -62,3 +62,48 @@ extension CompiledEnums {
         return false
     }
 }
+
+/// One arm of a compiled `switch` over a variant: the case, its payload labels (nil for an unlabelled tuple) and the
+/// binder of each payload value the pattern binds.
+package struct CompiledVariantArm: Hashable, Sendable {
+    package let caseName: String
+    package let labels: [String]?
+    package let binders: [BinderID?]
+
+    package init(caseName: String, labels: [String]?, binders: [BinderID?]) {
+        self.caseName = caseName
+        self.labels = labels
+        self.binders = binders
+    }
+
+    /// The record field that holds payload value `index` of this arm's case, and its position in that field's tuple
+    /// (nil for a labelled field).
+    package func payloadField(_ index: Int) -> (field: String, position: Int?) {
+        if let labels { return (labels[index], nil) }
+        return (CompiledVariantCase.valuesField, index + 1)
+    }
+}
+
+extension CompiledExpression {
+    /// The `switch` as a `CASE` on the subject's tag whose values bind each named payload value with a `LET`: the
+    /// meaning TLA+ gives it, written with the evaluator's own operations.
+    package func variantSwitchAsCase() -> CompiledExpression? {
+        guard case .variantSwitch(let arms) = operation, children.count == arms.count + 1 else { return nil }
+        let subject = children[0]
+        var branches: [CompiledExpression] = []
+        for (arm, body) in zip(arms, children.dropFirst()) {
+            let tag = CompiledExpression(operation: .recordAccess(CompiledVariantCase.tagField), children: [subject])
+            branches.append(.init(operation: .equal, children: [tag, .value(.string(arm.caseName))]))
+            var value = body
+            for (index, binder) in arm.binders.enumerated().reversed() {
+                guard let binder else { continue }
+                let payload = arm.payloadField(index)
+                var read = CompiledExpression(operation: .recordAccess(payload.field), children: [subject])
+                if let position = payload.position { read = .init(operation: .tupleAccess(position), children: [read]) }
+                value = .init(operation: .letValue(binder), children: [read, value])
+            }
+            branches.append(value)
+        }
+        return .init(operation: .caseExpr(hasOtherwise: false), children: branches)
+    }
+}

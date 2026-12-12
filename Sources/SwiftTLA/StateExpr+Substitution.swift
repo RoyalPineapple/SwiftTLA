@@ -205,6 +205,13 @@ extension StateExpr {
         case .letValue(let binder, let value, let body):
             let scoped = underBinder(binder, body: body)
             return .letValue(scoped.name, sub(value), scoped.body)
+        case .variantSwitch(let subject, let arms):
+            return .variantSwitch(sub(subject), arms.map { arm in
+                let scoped = underParameters(arm.bindings.compactMap { $0 }, body: arm.body)
+                var names = scoped.parameters.makeIterator()
+                return StateVariantArm(caseName: arm.caseName, labels: arm.labels,
+                    bindings: arm.bindings.map { $0 == nil ? nil : names.next() }, body: scoped.body)
+            })
         case .letIn(let operators, let body):
             return .letIn(
                 operators.map { operation in
@@ -377,6 +384,11 @@ extension StateExpr {
             case .recursiveCall(let name, let arguments): return .recursiveCall(rename(name), arguments.map(visit))
             case .letValue(let name, let value, let body):
                 return .letValue(name, visit(value), visitUnderBindings([name], body))
+            case .variantSwitch(let subject, let arms):
+                return .variantSwitch(visit(subject), arms.map { arm in
+                    StateVariantArm(caseName: arm.caseName, labels: arm.labels, bindings: arm.bindings,
+                        body: visitUnderBindings(Set(arm.bindings.compactMap { $0 }), arm.body))
+                })
             case .letIn(let operators, let body):
                 let shadowed = Set(operators.map(\.name))
                 let nestedApplications = activeLocalFunctionApplications.filter { !shadowed.contains($0.key) }

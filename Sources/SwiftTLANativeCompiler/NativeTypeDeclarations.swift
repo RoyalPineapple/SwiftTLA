@@ -165,12 +165,14 @@ package struct NativeTypeDeclarations: Sendable {
             }
             pendingPrograms.append(contentsOf: program.refinements.map(\.abstract))
         }
-        self.init(types: types, literals: values, namedDomains: program.enums.domains, authoredRecords: model.authoredStorageRecords,
+        self.init(types: types, literals: values, namedDomains: program.enums.domains, variants: program.enums.variants,
+                  authoredRecords: model.authoredStorageRecords,
                   swiftCollections: model.swiftCollections, formalCollections: model.formalCollections,
                   zeroBasedCollections: model.zeroBasedCollections)
     }
 
-    init(types: [CompiledValueType], literals: [CompiledValue], namedDomains: [String: Set<CompiledValue>], authoredRecords: Set<CompiledValueType> = [],
+    init(types: [CompiledValueType], literals: [CompiledValue], namedDomains: [String: Set<CompiledValue>],
+         variants: [String: CompiledVariantType] = [:], authoredRecords: Set<CompiledValueType> = [],
          swiftCollections: Set<CompiledValueType> = [], formalCollections: Set<CompiledValueType> = [],
          zeroBasedCollections: Set<CompiledValueType> = []) {
         self.swiftCollections = swiftCollections
@@ -215,6 +217,9 @@ package struct NativeTypeDeclarations: Sendable {
             case .finite(let members):
                 names[type] = "NativeValue\(finiteValues.count)"
                 finiteValues.append(members)
+            case .named(let name):
+                // An enum with payloads holds its payload types, and through them, perhaps, itself.
+                pending.append(contentsOf: (variants[name]?.cases.flatMap(\.payload) ?? []).reversed())
             default: break
             }
             pending.append(contentsOf: type.components.reversed())

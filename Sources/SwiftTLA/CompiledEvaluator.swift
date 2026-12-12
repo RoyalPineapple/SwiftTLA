@@ -977,6 +977,11 @@ struct CompiledEvaluator: Sendable {
                     tasks.append(.expression(space.children[1], scope))
                     tasks.append(.expression(space.children[0], scope))
                     tasks.append(.expression(expression.children[0], scope))
+                case .variantSwitch:
+                    guard let equivalent = expression.variantSwitchAsCase() else {
+                        throw EvalError.noMatchingCase
+                    }
+                    tasks.append(.expression(equivalent, scope))
                 case .letIn(_):
                     let body = expression.children[0]
 

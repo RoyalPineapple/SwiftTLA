@@ -1820,6 +1820,25 @@ struct CompiledLowerer {
                     let binder = try bound(name, in: nested, at: path)
                     schedule([(value, "\(path).value"), (body, "\(path).body")], at: path, scope: scope, childScopes: [scope, nested], build: { .letValue(binder, $0[0].expression, $0[1].expression) }, on: &tasks)
                     }()
+                case .variantSwitch(let subject, let arms):
+                    try { () throws in
+                    var children: [(expression: StateExpr, path: String)] = [(subject, "\(path).subject")]
+                    var childScopes = [scope]
+                    var compiledArms: [CompiledVariantArm] = []
+                    for (index, arm) in arms.enumerated() {
+                        let armPath = "\(path).arms[\(index)]"
+                        let names = arm.bindings.compactMap { $0 }
+                        let nested = try bind(names, at: "\(armPath).bindings", scope: scope)
+                        compiledArms.append(.init(caseName: arm.caseName, labels: arm.labels, binders: try arm.bindings.map { name in
+                            try name.map { try bound($0, in: nested, at: armPath) }
+                        }))
+                        children.append((arm.body, "\(armPath).body"))
+                        childScopes.append(nested)
+                    }
+                    schedule(children, at: path, scope: scope, childScopes: childScopes, build: {
+                        .init(operation: .variantSwitch(compiledArms), children: $0.map(\.expression))
+                    }, on: &tasks)
+                    }()
                 case .letIn(let operators, let body):
                     try { () throws in
                     try requireDistinct(operators.map(\.name), at: "\(path).operators")

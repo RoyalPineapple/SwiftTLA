@@ -15,16 +15,21 @@ import Testing
 /// predicate, since the set of all trees is infinite. The expected text below is written by hand.
 @Suite("Recursive data keeps its Swift meaning in the machine and its TLA+ meaning in the export")
 struct RecursiveDataContractTests {
-    static func compiled(_ source: String, _ name: String) throws -> CompiledModel {
-        try CompiledModel(source: source, declarationNamed: name)
+    typealias Tree = SearchTreeProbe.Tree
+    static let fixture = "RecursiveDataFixtures.swift"
+    static var fixtureURL: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(fixture)
     }
 
-    /// The type table: `Tree` is `.named("Tree")` wherever it occurs, and the table gives its cases, so the type of a
-    /// recursive value is a finite tree with a back-reference by name.
+    static func searchTreeExport() throws -> String {
+        try compiledFixture(SearchTreeProbe.self, in: fixture).render().tlaBundle.root.tla
+    }
+
     @Test("an enum with payloads resolves to a named type whose cases the type table holds")
     func variantTypeTable() throws {
-        let file = Parser.parse(source: RecursiveDataProbeSource.searchTree)
-        let model = try #require(file.statements.first?.item.as(EnumDeclSyntax.self))
+        let file = Parser.parse(source: try String(contentsOf: Self.fixtureURL, encoding: .utf8))
+        let model = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+            .first { $0.name.text == "SearchTreeProbe" })
         let metadata = try SourceDeclarationTypes.metadata(in: model.memberBlock.members, actionNamespace: "Action")
         let resolver = SourceTypeResolver(metadata: metadata)
         #expect(try resolver.resolve("Tree") == .named("Tree"))
@@ -57,20 +62,47 @@ struct RecursiveDataContractTests {
         }
     }
 
-    @Test("a model with an indirect enum in its state, built and read by recursive helpers, compiles")
-    func searchTreeCompiles() throws {
-        _ = try Self.compiled(RecursiveDataProbeSource.searchTree, RecursiveDataProbeSource.searchTreeName)
+    /// Fails without the type table (the fixture does not build: `Tree` is an unregistered type), without `switch`
+    /// in a helper (the helper body is rejected), and when a payload binding reads the wrong position (the tree is
+    /// not a search tree, so `contains` misses an inserted key).
+    @Test("the generated machine stores the authored Tree and computes what the Swift helpers compute")
+    func machineAgreesWithTheSwiftHelpers() throws {
+        var machine = try SearchTreeProbe.Machine.makeMachine()
+        #expect(machine.state.tree == .leaf)
+        try machine.send(.insertTwo)
+        try machine.send(.insertOne)
+        try machine.send(.insertThree)
+        #expect(machine.state.tree == .node(.node(.leaf, 1, .leaf), 2, .node(.leaf, 3, .leaf)))
+        #expect(machine.state.tree == SearchTreeProbe.insert(SearchTreeProbe.insert(
+            SearchTreeProbe.insert(.leaf, 2), 1), 3))
+        #expect(SearchTreeProbe.size(machine.state.tree) == 3)
+        try machine.send(.insertTwo)
+        #expect(machine.state.tree == .node(.node(.leaf, 1, .leaf), 2, .node(.leaf, 3, .leaf)))
     }
 
-    @Test("a model with a struct that holds an array of itself compiles")
-    func nestedNodeCompiles() throws {
-        _ = try Self.compiled(RecursiveDataProbeSource.nestedNode, RecursiveDataProbeSource.nestedNodeName)
+    /// The hand count in `SearchTreeProbe`'s documentation: 15 trees.
+    @Test("the checked graph has the hand-counted 15 trees and keeps both invariants")
+    func checkedGraphHasTheHandCountedTrees() throws {
+        let graph = try SearchTreeProbe.Machine.ValidationScenario.run(
+            "trees", checking: Set(SearchTreeProbe.Machine.Property.allCases)).explore(maximumStates: 1_000)
+        #expect(graph.safetyViolations.isEmpty)
+        #expect(graph.transitions.count == 15)
+    }
+
+    @Test("a tree's formal value is the tagged record, and it reads back")
+    func formalValueRoundTrip() throws {
+        let tree = Tree.node(.leaf, 7, .leaf)
+        let leaf = TLAValue.record(TLARecord([.init("tag", .string("leaf"))]))
+        #expect(tree.tlaValue == .record(TLARecord([
+            .init("tag", .string("node")), .init("values", .tuple([leaf, .int(7), leaf])),
+        ])))
+        #expect(Tree(formalValue: tree.tlaValue) == tree)
+        #expect(Tree(formalValue: .record(TLARecord([.init("tag", .string("node"))]))) == nil)
     }
 
     @Test("an enum case is a tagged record in the export, and a switch is a CASE on the tag")
     func searchTreeExport() throws {
-        let tla = try Self.compiled(RecursiveDataProbeSource.searchTree, RecursiveDataProbeSource.searchTreeName)
-            .render().tlaBundle.root.tla
+        let tla = try Self.searchTreeExport()
         // A case without a payload is the tag alone; the start state holds it.
         #expect(tla.contains("tree = [tag |-> \"leaf\"]"), "\(tla)")
         // A case with a payload carries its values in order.
@@ -83,16 +115,15 @@ struct RecursiveDataContractTests {
         // A switch is a CASE on the tag; each payload binding is a LET over the values.
         #expect(tla.contains("CASE (tree).tag = \"leaf\" -> "), "\(tla)")
         #expect(tla.contains("[] (tree).tag = \"node\" -> "), "\(tla)")
-        #expect(tla.contains("LET left == ((tree).values)[1]"), "\(tla)")
-        #expect(tla.contains("right == ((tree).values)[3]"), "\(tla)")
+        #expect(tla.contains("LET left == (tree).values[1]"), "\(tla)")
+        #expect(tla.contains("right == (tree).values[3]"), "\(tla)")
         // A wildcard binds nothing.
         #expect(!tla.contains("_ == "), "\(tla)")
     }
 
     @Test("TypeOK checks a recursive value with a RECURSIVE predicate, not set membership")
     func searchTreeTypeOK() throws {
-        let tla = try Self.compiled(RecursiveDataProbeSource.searchTree, RecursiveDataProbeSource.searchTreeName)
-            .render().tlaBundle.root.tla
+        let tla = try Self.searchTreeExport()
         #expect(tla.contains("RECURSIVE __SwiftTLATypeOKIsTree(_)"), "\(tla)")
         #expect(tla.contains("/\\ __SwiftTLATypeOKIsTree(tree)"), "\(tla)")
         #expect(tla.contains("""
@@ -104,10 +135,17 @@ struct RecursiveDataContractTests {
             """), "\(tla)")
     }
 
+    // MARK: - Recursive structs (not supported yet)
+
+    @Test("a model with a struct that holds an array of itself compiles")
+    func nestedNodeCompiles() throws {
+        _ = try CompiledModel(source: RecursiveDataProbeSource.nestedNode, declarationNamed: RecursiveDataProbeSource.nestedNodeName)
+    }
+
     @Test("a recursive struct exports as a nested record")
     func nestedNodeExport() throws {
-        let tla = try Self.compiled(RecursiveDataProbeSource.nestedNode, RecursiveDataProbeSource.nestedNodeName)
-            .render().tlaBundle.root.tla
+        let tla = try CompiledModel(source: RecursiveDataProbeSource.nestedNode,
+            declarationNamed: RecursiveDataProbeSource.nestedNodeName).render().tlaBundle.root.tla
         #expect(tla.contains("root = [value |-> 0, children |-> <<>>]"), "\(tla)")
         #expect(tla.contains("RECURSIVE __SwiftTLATypeOKIsNode(_)"), "\(tla)")
     }

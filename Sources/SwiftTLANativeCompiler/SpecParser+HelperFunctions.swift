@@ -152,6 +152,10 @@ extension ParserSession {
             resultSyntax = expression
         } else if body.statements.count == 1, case .expr(let expression) = last.item {
             resultSyntax = expression
+        } else if body.statements.count == 1, let choice = last.item.as(ExpressionStmtSyntax.self)?.expression,
+                  choice.is(SwitchExprSyntax.self) {
+            // A `switch` statement whose cases are single expressions is the helper's returned value.
+            resultSyntax = choice
         } else {
             throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: last)
         }

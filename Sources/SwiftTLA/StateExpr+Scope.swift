@@ -104,6 +104,9 @@ extension StateExpr {
             case .letValue(let name, let value, let body):
                 pending.append((value, bound))
                 pending.append((body, bound.union([name])))
+            case .variantSwitch(let subject, let arms):
+                pending.append((subject, bound))
+                for arm in arms { pending.append((arm.body, bound.union(arm.bindings.compactMap { $0 }))) }
             case .letIn(let operators, let body):
                 for operation in operators {
                     if let domain = operation.domain { pending.append((domain, bound)) }
