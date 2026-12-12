@@ -4,6 +4,7 @@ import os
 #endif
 import Synchronization
 import SwiftTLA
+import SwiftTLAMacros
 
 /// Counts the formal-value conversions of the `CountedInteger`s that share it.
 final class ConversionCounter: Sendable {
@@ -14,7 +15,6 @@ final class ConversionCounter: Sendable {
     #endif
     var count: Int { storage.withLock { $0 } }
     func increment() { storage.withLock { $0 += 1 } }
-    func reset() { storage.withLock { $0 = 0 } }
 }
 
 /// An integer whose formal value conversion (`tlaValue`) counts its calls. Its formal identity is its value.
@@ -43,4 +43,23 @@ struct CountedInteger: FormalCollectionElement, Hashable, Sendable {
     static func _formalHash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value.value) }
     static func equal(_ lhs: Self, _ rhs: Self) -> Bool { lhs.value == rhs.value }
     static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value.value) }
+}
+
+@TLAModel
+enum TupleViewIdentityModel {
+    struct State {
+        var ledger: FormalDictionary<Int, Int>
+        var step: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable { case advance }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+            let state = State.initially(in: scope, ledger: .value(FormalDictionary<Int, Int>()))
+            Do(Action.advance, when: state.step == 0) { state.step.set(1) }
+            StateView("fields", Pair.literal(state.ledger, state.step))
+            StateView("evaluated", Pair.literal(state.step + 1, state.ledger))
+        }
+    }
 }

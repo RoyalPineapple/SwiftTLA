@@ -14,11 +14,18 @@ struct TupleIdentityCostTests {
         }
         let key = Pair(first: ledger, second: ledger)
         let same = Pair(first: ledger, second: ledger)
-        counter.reset()
         for _ in 0..<10 {
             _ = key.hashValue
             #expect(key == same)
         }
-        #expect(counter.count == 0, "hashing and comparing converted \(counter.count) members")
+        #expect(counter.count == 0, "construction, hashing and comparing converted \(counter.count) members")
+    }
+
+    @Test("The generated checker and capture use formal keys for both tuple views")
+    func tupleViewsUseFormalProbeKeys() throws {
+        let members = try generatedMemberSources(of: "TupleViewIdentityModel", in: "TupleIdentityCostFixtures.swift")
+        let scenario = try #require(members["ValidationScenario"])
+        #expect(scenario.matches(of: #/SwiftTLA\._NativeViewKey\(/#).count == 4)
+        #expect(scenario.contains("value: identity.value"))
     }
 }
