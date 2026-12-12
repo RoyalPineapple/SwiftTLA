@@ -145,4 +145,24 @@ struct OneStepBodyTests {
         try check(InPlacePayloadSteps.self, in: inPlace)
         try check(ConditionalScalarScan.self, in: "ConditionalScalarStepFixtures.swift")
     }
+
+    @Test("an operand evaluated before an arm leaves the step evaluation only in that arm's pending write")
+    func stagesCapturedOperandOnce() throws {
+        let program = try compiledFixture(ConditionalCapturedCollection.self, in: "SequentialRunToCompletionFixtures.swift").program
+        let surface = GeneratedSurface(typeName: "ConditionalCapturedCollection")
+        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: surface))
+        let machine = MachineFunctions(try emitter.machineMembers())
+        let action = try #require(program.layout.actions.first { $0.renderedName == "advance" })
+        let step = "_step\(action.id.ordinal)"
+        let body = try #require(machine.functions[step])
+        let evaluate = try #require(body.body?.statements.compactMap { $0.item.as(FunctionDeclSyntax.self) }
+            .first { $0.name.text == "evaluate" })
+        let returned = try #require(evaluate.body?.statements.last?.item.as(ReturnStmtSyntax.self))
+        let staged = returned.tokens(viewMode: .sourceAccurate).map(\.text)
+        #expect(staged.filter { $0 == "_pending0" }.count == 1)
+        #expect(!staged.contains("_element0"))
+        #expect(machine.secondCopies() == [])
+        let run = try #require(machine.functions["runToCompletion"])
+        #expect(MachineFunctions.calls(run, step))
+    }
 }

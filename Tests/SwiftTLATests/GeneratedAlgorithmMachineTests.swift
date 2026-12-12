@@ -46,18 +46,42 @@ struct GeneratedAlgorithmMachineTests {
         #expect(ExplicitTerminationCounter.Action.allCases.map(\.rawValue) == ["advance", "Terminating"])
 
         var machine = try Counter.Machine.makeMachine()
+        var explicit = try ExplicitTerminationCounter.Machine.makeMachine()
+        var implicitRun = machine
+        var explicitRun = explicit
+        let implicitStart = machine.snapshot
+        let explicitStart = explicit.snapshot
         #expect(try machine.enabledActions() == [.advance])
+        #expect(try explicit.enabledActions() == [.advance])
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.Terminating) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try explicit.send(.Terminating) }
+        #expect(machine.snapshot == implicitStart && explicit.snapshot == explicitStart)
+
         try machine.send(.advance)
+        try explicit.send(.advance)
         let done = machine.snapshot
+        let explicitDone = explicit.snapshot
         #expect(machine.state.value == 1)
+        #expect(try machine.formalProjection(of: done) == explicit.formalProjection(of: explicitDone))
         #expect(try machine.enabledActions() == [.Terminating])
+        #expect(try explicit.enabledActions() == [.Terminating])
         let edges = try machine.successors()
+        let explicitEdges = try explicit.successors()
         #expect(edges.map(\.action).map(label) == ["Terminating"])
+        #expect(explicitEdges.map(\.action.rawValue) == ["Terminating"])
         #expect(edges.map(\.machine.snapshot) == [done])
+        #expect(explicitEdges.map(\.machine.snapshot) == [explicitDone])
         #expect(try machine.formalCall(for: .Terminating) == FormalActionCall(name: "Terminating", arguments: []))
+        #expect(try explicit.formalCall(for: .Terminating) == machine.formalCall(for: .Terminating))
         #expect(try machine.successor(for: .Terminating, matching: done)?.snapshot == done)
+        #expect(try explicit.successor(for: .Terminating, matching: explicitDone)?.snapshot == explicitDone)
         try machine.send(.Terminating)
+        try explicit.send(.Terminating)
         #expect(machine.snapshot == done)
+        #expect(explicit.snapshot == explicitDone)
+        #expect(try implicitRun.runToCompletion(maximumSteps: 1) == 1)
+        #expect(try explicitRun.runToCompletion(maximumSteps: 1) == 1)
+        #expect(implicitRun.snapshot == done && explicitRun.snapshot == explicitDone)
     }
 
     @Test("omitting the terminal case preserves the exported control graph and configuration")
