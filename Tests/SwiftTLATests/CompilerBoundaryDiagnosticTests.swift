@@ -58,8 +58,9 @@ struct CompilerBoundaryDiagnosticTests {
         }
     }
 
-    @Test("Unsupported associated-value enum state points to its type")
-    func associatedValueEnumStatePointsToType() throws {
+    /// An enum with payloads is model state when it declares Hashable, so Swift derives its structural equality.
+    @Test("An enum with payloads that does not declare Hashable points to its type and names the rule")
+    func payloadEnumWithoutHashablePointsToType() throws {
         let source = Parser.parse(source: """
         struct InvalidModel {
             enum Message { case payload(Int) }
@@ -73,10 +74,32 @@ struct CompilerBoundaryDiagnosticTests {
 
         do {
             _ = try TLASpecVerifier.parseAndVerify(model)
-            Issue.record("An associated-value enum without a model-value contract must not become generated state")
+            Issue.record("An enum with payloads and no Hashable must not become generated state")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.sourceOffset == fieldType.positionAfterSkippingLeadingTrivia.utf8Offset)
             #expect(diagnostic.actual.contains("Message"))
+            #expect(diagnostic.actual.contains("declares Hashable"))
+        }
+    }
+
+    /// A struct that holds itself is not supported yet: its fields are expanded in place.
+    @Test("Recursive struct state points to its type")
+    func recursiveStructStatePointsToType() throws {
+        let source = Parser.parse(source: """
+        struct InvalidModel {
+            struct Node: Hashable { var value: Int; var children: [Node] }
+            struct State { var root: Node = Node(value: 0, children: []) }
+            static var spec: TLASpec { #spec(State.self) { _ in } }
+        }
+        """)
+        let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+
+        do {
+            _ = try TLASpecVerifier.parseAndVerify(model)
+            Issue.record("A recursive struct must not become generated state")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.actual.contains("recursive Swift record"))
+            #expect(diagnostic.path.contains("Node"))
         }
     }
 

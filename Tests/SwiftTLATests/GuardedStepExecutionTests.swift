@@ -159,6 +159,7 @@ struct GuardedStepExecutionTests {
         #expect(failing.snapshot == before)
 
         let rendered = try compiledFixture(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        // TypeOK is always selected beside the evaluation check.
+        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK", "TypeOK"]))
     }
 }
