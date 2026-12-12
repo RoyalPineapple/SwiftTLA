@@ -80,6 +80,38 @@ struct DictionaryKeyIdentityTests {
         })
     }
 
+    @Test func authoredStringDictionaryPreservesKeysAcrossStorage() throws {
+        typealias Model = AuthoredStringDictionaryModel
+        let members = try generatedMemberSources(of: "AuthoredStringDictionaryModel", in: "DictionaryKeyIdentityFixtures.swift")
+        let generated = members.values.joined(separator: "\n")
+        #expect(generated.contains("SwiftTLA._NativeMachineOperations.formalStringKeyedDictionary("))
+        #expect(generated.contains("SwiftTLA._NativeMachineOperations.authoredStringKeyedDictionary("))
+        #expect(!generated.contains("checkedProjection("))
+
+        let original = try Model.Machine.makeMachine()
+        var selected = original.state
+        let authored: Model.Values = ["e\u{301}": 1, "spare": 9]
+        selected.values = authored
+        var machine = try Model.Machine.makeMachine(selected)
+        #expect(machine.snapshot == original.snapshot)
+        #expect(try machine.formalProjection(of: machine.snapshot) == original.formalProjection(of: original.snapshot))
+        try machine.send(.mark)
+        #expect(machine.state.marked)
+        #expect(machine.state.values == authored)
+        try machine.send(.update)
+        #expect(machine.state.values == ["é": 2, "spare": 9])
+
+        let before = machine.snapshot
+        #expect(throws: TLAStateProjectionDiagnostic.self) { try machine.send(.importRaw) }
+        #expect(machine.snapshot == before)
+
+        try machine.send(.discardComposed)
+        #expect(machine.state.values == ["spare": 9])
+        let withoutComposed = machine.snapshot
+        #expect(throws: TLAStateProjectionDiagnostic.self) { try machine.send(.importRaw) }
+        #expect(machine.snapshot == withoutComposed)
+    }
+
     @Test func generatedEnumProjectionRejectsOtherRepresentations() {
         typealias Key = DictionaryKeyIdentityModel.Key
         typealias Label = DictionaryKeyIdentityModel.Label
