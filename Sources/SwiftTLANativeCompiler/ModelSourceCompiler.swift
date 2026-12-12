@@ -164,12 +164,13 @@ package enum TLASpecVerifier {
             if parsed.variables.isEmpty && parsed.sourceAlgorithms.isEmpty && parsed.assumptions.isEmpty {
                 throw ModelMacroError.emptyState
             }
-            let program = try CompiledProgram(inputs: read.sourceTypeResolver.resolve(in: compilation))
+            let resolver = read.sourceTypeResolver
+            let program = try CompiledProgram(inputs: resolver.resolve(in: compilation))
             if let header = source.header, header.state == nil,
                !program.layout.variables.isEmpty || !program.behavior.actions.isEmpty {
                 throw SourceParseDiagnostic(message: "Register State for a specification with machine behavior.", source: source.closure)
             }
-            return (try MacroCompilation(program: program, surface: surface(of: read, declaration: declaration,
+            return (try MacroCompilation(program: program, surface: surface(of: read, declaration: declaration, resolver: resolver,
                 preferredStart: compilation.preferredStart)), evidence)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
@@ -180,7 +181,7 @@ package enum TLASpecVerifier {
 
     /// The facts the generated Swift takes from the model's source, all read from the parse.
     private static func surface(
-        of read: ParsedModel, declaration: some DeclGroupSyntax,
+        of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver,
         preferredStart: [(field: String, value: CompiledValue)]?
     ) -> GeneratedSurface {
         let facts = read.parsed, source = read.source, metadata = read.sourceMetadata, parsed = read.specification
@@ -212,7 +213,7 @@ package enum TLASpecVerifier {
         }
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
         for field in facts.configurationFields {
-            if let syntax = field.annotatedType, let authored = try? read.sourceTypeResolver.authoredSwiftType(for: syntax) {
+            if let syntax = field.annotatedType, let authored = try? resolver.authoredSwiftType(for: syntax) {
                 surface.authoredConfigurationTypes[field.name] = authored
             }
         }
@@ -222,11 +223,16 @@ package enum TLASpecVerifier {
         surface.sourceSetIdentities = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities)
         surface.customEqualityTypes = customEqualityTypes(in: declaration)
         surface.sharedTypeNames = read.sharedTypeNames
-        let resolver = read.sourceTypeResolver
-        for name in metadata.structs.keys {
-            guard let type = try? resolver.resolve(name), case .nominalRecord(let qualified, _) = type,
-                  let fields = resolver.authoredRecordFields[qualified] else { continue }
-            surface.authoredRecordFields[type] = fields
+        for name in metadata.structs.keys { _ = try? resolver.resolve(name) }
+        let sourceIdentities = surface.sourceSetIdentities
+        let customEqualityTypes = surface.customEqualityTypes
+        for (type, record) in resolver.authoredRecords {
+            surface.authoredRecordFields[type] = record.fields
+            guard case .nominalRecord(let name, _) = type else { continue }
+            if sourceIdentities.contains(record.declarationName) { surface.sourceSetIdentities.insert(name) }
+            if customEqualityTypes.contains(record.declarationName) || customEqualityTypes.contains(record.shortName) {
+                surface.customEqualityTypes.insert(name)
+            }
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
         surface.branchLocations = facts.branchLocations

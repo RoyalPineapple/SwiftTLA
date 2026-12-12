@@ -323,6 +323,26 @@ struct TLAModuleBundleTests {
       #expect(rotation.seq.element(at: 1) == 1 - rotation.shift)
     }
 
+    guard case .librarySource(let linkedSource) = ZeroBasedSequenceOperators.tlaLinkage else {
+      Issue.record("Expected an authored library declaration")
+      return
+    }
+    let linked = try #require(Parser.parse(source: linkedSource).statements.first?.item.as(EnumDeclSyntax.self))
+    let sourceTypes = try SourceDeclarationTypes.metadata(in: linked.memberBlock.members)
+    let resolver = SourceTypeResolver(metadata: sourceTypes)
+    let booleanRotation = try resolver.resolve("ZeroBasedSequenceOperators.Rotation<Bool>")
+    #expect(booleanRotation == .nominalRecord("ZeroBasedSequenceOperators.Rotation<Swift.Bool>", [
+      .init(name: "shift", type: .int), .init(name: "seq", type: .dictionary(.int, .bool))
+    ]))
+    #expect(resolver.authoredRecords[booleanRotation]?.fields["seq"] == .zeroBasedSequence(.bool))
+
+    let repeated = ZeroBasedSequence<Bool>.literal(true, true)
+    let typedRotations: Expr<Set<ZeroBasedSequenceOperators.Rotation<Bool>>> = ZSequences.rotations(of: repeated)
+    let repeatedValues = try compiledValue(typedRotations.stateExpr, recursiveFunctions: functions)
+    let repeatedRotations = try #require(Set<ZSequences.Rotation<Bool>>(formalValue: repeatedValues))
+    #expect(Set(repeatedRotations.map(\.shift)) == [0, 1])
+    #expect(Set(repeatedRotations.map(\.seq)).count == 1)
+
     let corpus = Var<ZeroBasedSequence<Int>>("corpus", .init())
     let initialized = TLASpec("InitializedZSequences") {
       Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2))

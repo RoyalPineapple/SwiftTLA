@@ -980,5 +980,15 @@
     "expect_layer": "tests",
     "expect_test": "SequenceIndexConversionTests/typedRotationInSwift",
     "why": "A negative Swift remainder must wrap from the end of the sequence, not reflect across zero."
+  },
+  {
+    "id": "concrete-record-swaps-type-arguments",
+    "construct": "Concrete generic Swift record fields",
+    "file": "Sources/SwiftTLACompilerSupport/SourceTypes.swift",
+    "find": "zip(parameters, spellings.map { TypeSyntax(stringLiteral: $0) })",
+    "replace": "zip(parameters, spellings.reversed().map { TypeSyntax(stringLiteral: $0) })",
+    "expect_layer": "tests",
+    "expect_test": "SwiftRecordTypeTests/resolvesConcreteGenericRecords",
+    "why": "Swapping the bindings silently gives fields types from a different generic argument while preserving the original nominal name."
   }
 ]

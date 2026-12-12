@@ -4,6 +4,12 @@ import SwiftTLADeclarations
 /// Operations on the zero-based sequence values stored by a typed model.
 @TLALibrary
 public enum ZeroBasedSequenceOperators {
+    @_TLARecordValue
+    public struct Rotation<Element: TLAValueType>: Hashable, Sendable {
+        public let shift: Int
+        public let seq: ZeroBasedSequence<Element>
+    }
+
     public static func length<Element>(of sequence: ZeroBasedSequence<Element>) -> Int {
         sequence.count
     }
