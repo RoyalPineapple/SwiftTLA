@@ -704,9 +704,9 @@
   {
     "id": "tuple-view-start-skips-admission",
     "construct": "Validation of externally supplied typed tuple VIEW starts",
-    "file": "Sources/SwiftTLA/MachineValidation.swift",
-    "find": "if admitted { try validateInitial?(machine) }",
-    "replace": "_ = validateInitial",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Validation.swift",
+    "find": "if level == 1 { try Self.__swifttlaValidateViewStart(machine) }",
+    "replace": "if level == 0 { try Self.__swifttlaValidateViewStart(machine) }",
     "expect_layer": "tests",
     "expect_test": "TupleIdentityCostTests/rejectsMalformedViewStart",
     "why": "An unchecked refinement snapshot with gapped offsets enters the tuple identity instead of failing before its overflowing VIEW expression."

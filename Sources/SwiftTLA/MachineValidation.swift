@@ -238,27 +238,10 @@ public enum MachineValidator {
         identity: (Machine, Int) throws -> Identity,
         emit: (MachineValidationEvent<Machine>) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
-        try run(initialOutcomes: initialOutcomes, maximumStates: maximumStates, checking: checking,
-            stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness,
-            validateInitial: nil, identity: identity, emit: emit)
-    }
-
-    @_documentation(visibility: internal)
-    public static func run<Machine: StateMachine, Identity: Hashable & Sendable>(
-        initialOutcomes: InitialEvaluationOutcomes<Machine>,
-        maximumStates: Int,
-        checking: ModelChecks<Machine.Property>,
-        stopOnViolation: Bool,
-        stopOnReachability: Bool = false,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
-        validateInitial: ((Machine) throws -> Void)?,
-        identity: (Machine, Int) throws -> Identity,
-        emit: (MachineValidationEvent<Machine>) throws -> Void
-    ) throws -> MachineValidationSummary<Machine.Property> {
         try runWithIdentity(initialMachines: initialOutcomes.states,
             initialFailure: initialOutcomes.firstFailure, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation,
-            stopOnReachability: stopOnReachability, fairness: fairness, validateInitial: validateInitial, identity: identity,
+            stopOnReachability: stopOnReachability, fairness: fairness, identity: identity,
             usesView: true, emit: { event, _, _ in try emit(event) })
     }
 
@@ -299,24 +282,9 @@ public enum MachineValidator {
         project: (Identity) throws -> ValidationCaptureIdentity,
         observe: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
-        try capture(initial: (machines: initialMachines, validate: nil), maximumStates: maximumStates, checking: checking,
-            stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness,
-            identity: identity, project: project, observe: observe)
-    }
-
-    @_documentation(visibility: internal)
-    public static func capture<Machine: StateMachine, Identity: Hashable & Sendable>(
-        initial: (machines: [Machine], validate: ((Machine) throws -> Void)?),
-        maximumStates: Int, checking: ModelChecks<Machine.Property>,
-        stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-        identity: (Machine, Int) throws -> Identity,
-        project: (Identity) throws -> ValidationCaptureIdentity,
-        observe: (MachineValidationObservation<Machine>) throws -> Void
-    ) throws -> MachineValidationSummary<Machine.Property> {
-        try runWithIdentity(initialMachines: initial.machines, maximumStates: maximumStates,
+        try runWithIdentity(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-            fairness: fairness, validateInitial: initial.validate, identity: identity, usesView: true) { event, level, value in
+            fairness: fairness, identity: identity, usesView: true) { event, level, value in
             try observe(.init(event: event, checkingLevel: level, identity: try value.map(project)))
         }
     }
@@ -329,7 +297,6 @@ public enum MachineValidator {
         stopOnViolation: Bool,
         stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-        validateInitial: ((Machine) throws -> Void)? = nil,
         identity: (Machine, Int) throws -> Identity,
         usesView: Bool,
         emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
@@ -499,7 +466,6 @@ public enum MachineValidator {
             guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
             if usesView {
                 let admitted = try constraintHolds(machine)
-                if admitted { try validateInitial?(machine) }
                 let snapshot = machine.snapshot
                 let value = admitted ? try identity(machine, 1) : nil
                 let lookup = value.map(stateID)

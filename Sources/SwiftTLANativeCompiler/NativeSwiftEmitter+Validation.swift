@@ -73,14 +73,15 @@ extension NativeSwiftEmitter {
             let usesFormalTupleKey = NativeTypeDeclarations.usesPublicTuple(view.resultType, authoredRecords: model.authoredStorageRecords)
             let checksAdmission = usesFormalTupleKey && model.authoredHeader?.state != nil
             needsViewAdmission = needsViewAdmission || checksAdmission
-            let admission = checksAdmission ? "validateInitial: Self.__swifttlaValidateViewStart, " : ""
-            let captureStart = checksAdmission
-                ? "initial: (machines: initialMachines, validate: Self.__swifttlaValidateViewStart)"
-                : "initialMachines: initialMachines"
-            let identity = try projectingStateOnce(of: "machine.snapshot.", expression: { emitter in
+            // The validator supplies level one to admitted starts. Successor probes start at level two.
+            let admission = checksAdmission ? ["if level == 1 { try Self.__swifttlaValidateViewStart(machine) }"] : []
+            let (identityProjections, identityValue) = try projectingStateOnce(of: "machine.snapshot.") { emitter in
                 let value = try emitter.expression(view, state: "machine.snapshot.")
                 return usesFormalTupleKey ? "SwiftTLA._NativeViewKey(\(value))" : value
-            })
+            }
+            let identityStatements = admission + identityProjections
+            let identity = identityStatements.isEmpty
+                ? identityValue : (identityStatements + ["return \(identityValue)"]).joined(separator: "\n")
             let (projections, projected) = try projectingStateOnce(of: "snapshot.") { emitter in
                 try emitter.expression(view, state: "snapshot.")
             }
@@ -112,7 +113,7 @@ extension NativeSwiftEmitter {
             }
             captures.append("""
             case \(index):
-                return try MachineValidator.capture(\(captureStart), maximumStates: maximumStates,
+                return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
                     checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
                     fairness: fairness, identity: { machine, level in \(identity) },
                     project: \(project), observe: observe)
@@ -122,7 +123,7 @@ extension NativeSwiftEmitter {
                 return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
                     checking: checking, stopOnViolation: stopOnViolation,
                     stopOnReachability: stopOnReachability, fairness: fairness,
-                    \(admission)identity: { machine, level in \(identity) }, emit: emit)
+                    identity: { machine, level in \(identity) }, emit: emit)
             """)
             viewProjections.append("""
             case \(index):
