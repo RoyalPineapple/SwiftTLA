@@ -93,6 +93,7 @@ package enum TLASpecVerifier {
         input.modelTypeName = typeName
         input.sourceTypes = sourceMetadata
         input.importedModules = linked.modules
+        input.linkedLibrarySources = linked.librarySources
         if let header = source.header {
             if let action = header.actions, !memberList.contains(where: { $0.decl.as(EnumDeclSyntax.self)?.name.text == action }) {
                 throw SourceParseDiagnostic(message: "#spec actions must name a nested Swift enum.", source: source.closure)

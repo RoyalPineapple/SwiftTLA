@@ -14,7 +14,7 @@ enum LibraryCounterModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope, count: .oneOf(Set([0, Int.max])))
+            let state = State.initially(in: scope, count: .oneOf(SetExpr<Int>.literal(0, 9_223_372_036_854_775_807)))
             Do(Action.advance) { state.count.set(CounterLibrary.advance(state.count)) }
         }
     }

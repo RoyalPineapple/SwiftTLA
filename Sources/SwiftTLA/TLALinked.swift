@@ -14,6 +14,8 @@ public enum TLALinkage: Sendable {
     case formalModule(TLASpec)
     /// The declaration's own syntax, without trivia: a `@TLAShared` struct or enum.
     case source(String)
+    /// A namespace of authored helper functions for the model compiler.
+    case librarySource(String)
 }
 
 /// The formal modules SwiftTLA ships. Every model plugin links them.

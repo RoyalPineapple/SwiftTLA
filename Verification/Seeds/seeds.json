@@ -830,5 +830,15 @@
     "expect_layer": "tests",
     "expect_test": "MacroTableAgreementTests",
     "why": "The generator's host no longer passes the conformance the compiler passes to the State macro, so swifttla-generate writes a State without `_AuthoredModelState` while the plugin writes it with."
+  },
+  {
+    "id": "typed-library-call-omits-import",
+    "construct": "Typed call routes to its linked authored library",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser.swift",
+    "find": "        specification.moduleInstances += try parser.linkedLibraryInstances()",
+    "replace": "        _ = try parser.linkedLibraryInstances()",
+    "expect_layer": "tests",
+    "expect_test": "LibraryDeclarationTests",
+    "why": "The call still carries its library-qualified name but no model instance binds it. The library suite uses the real plugin and named imported module, and a seeded compile-time rejection also catches this broken binding."
   }
 ]

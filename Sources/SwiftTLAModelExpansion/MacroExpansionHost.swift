@@ -62,6 +62,7 @@ package enum MacroExpansionHost {
     package struct VariantValueMacro: VariantValueExpansion {}
     package struct SpecExpressionMacro: SpecExpressionExpansion {}
     package struct SharedTypeMacro: SharedTypeExpansion {}
+    package struct LibraryMacro: LibraryExpansion {}
 
     package static let macros: [String: MacroSpec] = [
         "TLAModel": MacroSpec(type: ModelMacro.self,
@@ -77,7 +78,8 @@ package enum MacroExpansionHost {
         "TLADomain": MacroSpec(type: ConfigurationDomainMacro.self),
         "TLAEffects": MacroSpec(type: EffectsMacro.self),
         "spec": MacroSpec(type: SpecExpressionMacro.self),
-        "TLAShared": MacroSpec(type: SharedTypeMacro.self, conformances: ["TLALinked", "FiniteTLAValueDomain", "_GeneratedRecordValue"])
+        "TLAShared": MacroSpec(type: SharedTypeMacro.self, conformances: ["TLALinked", "FiniteTLAValueDomain", "_GeneratedRecordValue"]),
+        "TLALibrary": MacroSpec(type: LibraryMacro.self, conformances: ["TLALinked"])
     ]
 }
 

@@ -6,21 +6,26 @@ import SwiftTLA
 /// imports by Swift name, and the shared declarations (`@TLAShared`) its types may name.
 package struct LinkedDeclarations: Sendable {
     package let modules: [String: TLASpec]
+    package let librarySources: [String: String]
     /// Each shared declaration, parsed from the source its macro carried, by Swift name.
     private let sharedSources: [String: String]
 
     package init(_ linked: [any TLALinked.Type]) {
         var modules: [String: TLASpec] = [:]
+        var librarySources: [String: String] = [:]
         var sharedSources: [String: String] = [:]
         for entry in linked {
             switch entry.tlaLinkage {
             case .formalModule(let module):
                 if modules[entry.tlaSwiftName] == nil { modules[entry.tlaSwiftName] = module }
+            case .librarySource(let source):
+                if librarySources[entry.tlaSwiftName] == nil { librarySources[entry.tlaSwiftName] = source }
             case .source(let source):
                 if sharedSources[entry.tlaSwiftName] == nil { sharedSources[entry.tlaSwiftName] = source }
             }
         }
         self.modules = modules
+        self.librarySources = librarySources
         self.sharedSources = sharedSources
     }
 

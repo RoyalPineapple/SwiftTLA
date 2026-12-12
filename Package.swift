@@ -143,7 +143,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
     package.targets.append(.target(name: "SharedTypeFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
         path: "Tests/SharedTypeFixtures", swiftSettings: settings))
     package.targets.append(.macro(name: "LibraryFixturePlugin", dependencies: [
-        "SharedTypeFixtures", "SwiftTLAModelExpansion",
+        "SharedTypeFixtures", "SwiftTLA", "SwiftTLAModelExpansion",
         .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
         .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
     ], path: "Tests/LibraryFixturePlugin", swiftSettings: settings))

@@ -186,6 +186,20 @@ extension ParserSession {
 
     /// `name(arguments)`, where `name` is a helper the model calls, or a closure parameter of the helper being read.
     func decodeHelperFunctionCall(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
+        if let (library, function) = linkedLibraryFunction(call, scope: scope) {
+            do {
+                let signature = try helperSignature(function)
+                guard let expression = decodeHelperApplication(call, signature: signature,
+                    referenceName: "\(library)!\(signature.name)", scope: scope) else { return nil }
+                if reachedLibraryFunctions[library]?[signature.name] == nil {
+                    reachedLibraryFunctions[library, default: [:]][signature.name] = call
+                }
+                return expression
+            } catch {
+                algorithmParseFailure = "\(library).\(function.name.sourceIdentifierName): \(error.message)"
+                return nil
+            }
+        }
         guard let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) else { return nil }
         if let parameter = scope.operatorParameter(for: reference) {
             guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
@@ -199,6 +213,14 @@ extension ParserSession {
         }
         let name = reference.baseName.sourceIdentifierName
         guard !scope.containsBinding(named: name), let helper = helperSignatures[name] else { return nil }
+        return decodeHelperApplication(call, signature: helper, referenceName: name, scope: scope)
+    }
+
+    private func decodeHelperApplication(
+        _ call: FunctionCallExprSyntax, signature helper: HelperSignature,
+        referenceName: String, scope: TypedFacadeScope
+    ) -> StateExpr? {
+        let name = referenceName
         var supplied: [(label: String?, expression: ExprSyntax, trailing: Bool)] = call.arguments.map {
             ($0.label?.text, $0.expression, false)
         }

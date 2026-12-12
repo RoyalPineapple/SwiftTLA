@@ -23,7 +23,7 @@ package struct ModelHelperFunctions {
     package static let empty = Self(helpers: [])
 
     /// The static functions declared directly in the model, in declaration order.
-    static func staticFunctions(in members: MemberBlockItemListSyntax) -> [FunctionDeclSyntax] {
+    package static func staticFunctions(in members: MemberBlockItemListSyntax) -> [FunctionDeclSyntax] {
         members.compactMap { member in
             guard let function = member.decl.as(FunctionDeclSyntax.self),
                   function.modifiers.contains(where: { $0.name.text == "static" }) else { return nil }
@@ -41,14 +41,14 @@ package struct ModelHelperFunctions {
 
     /// The helpers `closure` calls, directly or through another helper, in the order they are first met. Nothing
     /// is checked: an overloaded name is left out, and a cycle is followed once.
-    static func calledFunctions(in members: MemberBlockItemListSyntax, closure: ClosureExprSyntax) -> [FunctionDeclSyntax] {
+    static func calledFunctions(in members: MemberBlockItemListSyntax, startingAt names: [String]) -> [FunctionDeclSyntax] {
         let functions = staticFunctions(in: members)
         var byName: [String: FunctionDeclSyntax] = [:]
         for function in functions {
             byName[function.name.sourceIdentifierName] = byName[function.name.sourceIdentifierName] ?? function
         }
         var called: [FunctionDeclSyntax] = []
-        var pending = referencedNames(in: closure)
+        var pending = names
         var seen = Set<String>()
         while !pending.isEmpty {
             let name = pending.removeFirst()
@@ -66,7 +66,11 @@ package struct ModelHelperFunctions {
     /// machine stops a runaway recursion at the evaluation depth limit. Throws when a called name names more than
     /// one static function, or when a helper recurses through a closure.
     package static func read(in members: MemberBlockItemListSyntax, closure: ClosureExprSyntax) throws(SourceParseDiagnostic) -> Self {
-        let called = calledFunctions(in: members, closure: closure)
+        try read(in: members, startingAt: referencedNames(in: closure))
+    }
+
+    static func read(in members: MemberBlockItemListSyntax, startingAt names: [String]) throws(SourceParseDiagnostic) -> Self {
+        let called = calledFunctions(in: members, startingAt: names)
         guard !called.isEmpty else { return .empty }
         let all = staticFunctions(in: members)
         for function in called where all.filter({ $0.name.sourceIdentifierName == function.name.sourceIdentifierName }).count > 1 {
@@ -199,7 +203,7 @@ extension ModelHelperFunctions {
     /// time it builds the same call, `Name(args)` with a `LAMBDA` for each closure. A helper whose signature has
     /// no such overload gets none; the parse reports it.
     package static func modelExpressionOverloads(in members: MemberBlockItemListSyntax, closure: ClosureExprSyntax) -> [DeclSyntax] {
-        calledFunctions(in: members, closure: closure).compactMap(modelExpressionOverload)
+        calledFunctions(in: members, startingAt: referencedNames(in: closure)).compactMap { modelExpressionOverload($0) }
     }
 
     /// The function type of a closure parameter, without attributes such as `@escaping`.
@@ -211,7 +215,7 @@ extension ModelHelperFunctions {
         return type.as(FunctionTypeSyntax.self)
     }
 
-    private static func modelExpressionOverload(_ function: FunctionDeclSyntax) -> DeclSyntax? {
+    package static func modelExpressionOverload(_ function: FunctionDeclSyntax, library: String? = nil) -> DeclSyntax? {
         let name = function.name.sourceIdentifierName
         guard let result = function.signature.returnClause?.type.trimmedDescription,
               function.signature.effectSpecifiers == nil else { return nil }
@@ -244,8 +248,11 @@ extension ModelHelperFunctions {
         }
         let genericClause = generics.isEmpty ? "" : "<\(generics.joined(separator: ", "))>"
         let whereClause = function.genericWhereClause.map { " " + $0.trimmedDescription } ?? ""
-        let header = "static func \(name)\(genericClause)(\(parameters.joined(separator: ", "))) -> SwiftTLA.Expr<\(result)>\(whereClause)"
-        let call = "SwiftTLA.StateExpr.operatorApplication(.reference(\(String(reflecting: name)), "
+        let access = library == nil ? "" : function.modifiers.first(where: { ["public", "package"].contains($0.name.text) })
+            .map { $0.name.text + " " } ?? ""
+        let header = "\(access)static func \(name)\(genericClause)(\(parameters.joined(separator: ", "))) -> SwiftTLA.Expr<\(result)>\(whereClause)"
+        let formalName = library.map { "\($0)!\(name)" } ?? name
+        let call = "SwiftTLA.StateExpr.operatorApplication(.reference(\(String(reflecting: formalName)), "
             + "arity: \(function.signature.parameterClause.parameters.count)), [\(arguments.joined(separator: ", "))])"
         let overload: DeclSyntax = """
             @_disfavoredOverload
