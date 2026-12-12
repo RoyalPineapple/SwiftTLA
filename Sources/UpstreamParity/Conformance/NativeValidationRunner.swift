@@ -449,55 +449,130 @@ package enum NativeValidationRunner {
               report.edges == witnesses.reduce(0, { $0 + $1.steps.count - 1 }) else {
             throw NativeValidationRunnerError.invalidCoverage("sampled native trace stream")
         }
-        guard witness.kind == "violation" else {
+        // This stream verifies a selected invariant failure, not a deadlock or temporal lasso.
+        let names = scenario.formalPropertyNames
+        let checks = scenario.checking.properties
+        guard witness.kind == "violation", report.properties[witness.property] == .violated,
+              checks.contains(where: { names[$0] == witness.property }) else {
             throw NativeValidationRunnerError.invalidCoverage("sampled native trace")
         }
+        typealias Machine = Scenario.Machine
         let initial = try scenario.initialMachines()
         guard let first = initial.first else { throw ExplorationError.noInitialStates }
-        func projected(_ machine: Scenario.Machine) throws -> [String: TLAValue] {
+        func projected(_ machine: Machine) throws -> [String: TLAValue] {
             let projection = try first.formalProjection(of: machine.snapshot)
             return Dictionary(uniqueKeysWithValues: projection.entries.map {
                 ($0.token.description, $0.value)
             })
         }
-        func replay(_ sampled: SampledWitness) throws -> Scenario.Machine {
+        func matchesReportedFailure(_ failures: [Scenario.Property]) -> Bool {
+            failures.compactMap { names[$0] }.min() == witness.property
+        }
+
+        var initialContext = CheckingContext(registers: try first.initialCheckingRegisters())
+        try initialContext.advanceLevel()
+        var admitted: [Machine] = []
+        for machine in initial {
+            guard machine.hasSameConfiguration(as: first) else { throw ExplorationError.configurationMismatch }
+            guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
+            let failures = try machine.violatedInvariants(checking: checks, atLevel: initialContext.level)
+            if !failures.isEmpty {
+                guard witnesses.count == 1, witness.steps.count == 1,
+                      matchesReportedFailure(failures), try projected(machine) == witness.steps[0].state else {
+                    throw NativeValidationRunnerError.invalidCoverage("sampled initial invariant witness")
+                }
+                return
+            }
+            if try machine.satisfiesStateConstraint() { admitted.append(machine) }
+        }
+
+        func inspectAction(
+            _ action: Machine.Action, from machine: Machine,
+            checking context: inout CheckingContext<Machine.CheckingRegisters>
+        ) throws -> (hasRawSuccessor: Bool, eligible: [Machine], failure: (Machine, [Scenario.Property])?) {
+            let (nextLevel, overflow) = context.level.addingReportingOverflow(1)
+            guard !overflow else { throw ExplorationError.levelOverflow }
+            var eligible: [Machine] = []
+            var failure: (Machine, [Scenario.Property])?
+            func inspect(_ successor: Machine, permitted: Bool) throws -> Bool {
+                guard successor.hasSameConfiguration(as: first) else { throw ExplorationError.configurationMismatch }
+                let failures = try successor.violatedInvariants(checking: checks, atLevel: nextLevel)
+                if !failures.isEmpty {
+                    failure = (successor, failures)
+                    return false
+                }
+                if permitted, try successor.satisfiesStateConstraint() { eligible.append(successor) }
+                return true
+            }
+            let hasRawSuccessor: Bool
+            if Machine.hasActionConstraint {
+                let candidates = try machine.successors(for: action, checking: &context)
+                hasRawSuccessor = !candidates.isEmpty
+                for successor in candidates {
+                    let permitted = try machine.satisfiesActionConstraint(to: successor, checking: &context)
+                    if try !inspect(successor, permitted: permitted) { break }
+                }
+            } else {
+                hasRawSuccessor = try machine.visitSuccessors(for: action, checking: &context) { successor in
+                    try inspect(successor, permitted: true)
+                }
+            }
+            return (hasRawSuccessor, eligible, failure)
+        }
+
+        func replay(_ sampled: SampledWitness) throws {
             var context = CheckingContext(registers: try first.initialCheckingRegisters())
             try context.advanceLevel()
-            let starting = try initial.filter { try projected($0) == sampled.steps[0].state }
-            guard starting.count == 1, let start = starting.first,
-                  try start.assumptionsHold(), try start.satisfiesStateConstraint() else {
+            let starting = try admitted.filter { try projected($0) == sampled.steps[0].state }
+            guard starting.count == 1, let start = starting.first else {
                 throw NativeValidationRunnerError.invalidCoverage("sampled initial state")
             }
             var machine = start
-            for step in sampled.steps.dropFirst() {
+            for index in sampled.steps.indices.dropFirst() {
+                let step = sampled.steps[index]
                 guard let action = step.action else {
                     throw NativeValidationRunnerError.invalidCoverage("sampled action")
                 }
-                let matches = try machine.successors(checking: &context).filter { candidate in
-                    let call = try first.formalCall(for: candidate.action)
-                    guard call.name == action.name, call.arguments == action.arguments,
-                          try projected(candidate.machine) == step.state else { return false }
-                    return try candidate.machine.satisfiesStateConstraint()
+                let actions = try machine.actionCandidates().filter { candidate in
+                    let call = try first.formalCall(for: candidate)
+                    return call.name == action.name && call.arguments == action.arguments
                 }
-                let distinct = Dictionary(grouping: matches, by: { $0.machine.snapshot })
-                guard distinct.count == 1, let next = distinct.values.first?.first?.machine,
-                      next.hasSameConfiguration(as: first) else {
+                guard actions.count == 1, let selected = actions.first else {
+                    throw NativeValidationRunnerError.invalidCoverage("sampled action")
+                }
+                let observed = try inspectAction(selected, from: machine, checking: &context)
+                if sampled.kind == "violation", index == sampled.steps.count - 1 {
+                    guard let (boundary, failures) = observed.failure,
+                          matchesReportedFailure(failures), try projected(boundary) == step.state else {
+                        throw NativeValidationRunnerError.invalidCoverage("sampled invariant witness")
+                    }
+                    return
+                }
+                let matches = try observed.eligible.filter { try projected($0) == step.state }
+                let distinct = Dictionary(grouping: matches, by: \.snapshot)
+                guard observed.failure == nil, distinct.count == 1, let next = distinct.values.first?.first else {
                     throw NativeValidationRunnerError.invalidCoverage("sampled transition")
                 }
                 machine = next
                 try context.advanceLevel()
             }
-            return machine
+            guard sampled.kind == "inconclusive" else {
+                throw NativeValidationRunnerError.invalidCoverage("sampled invariant witness")
+            }
+            guard sampled.steps.count - 1 < maximumDepth else { return }
+            var hasRawSuccessor = false
+            for action in try machine.actionCandidates() {
+                let observed = try inspectAction(action, from: machine, checking: &context)
+                guard observed.failure == nil, observed.eligible.isEmpty else {
+                    throw NativeValidationRunnerError.invalidCoverage("premature sampled trace")
+                }
+                hasRawSuccessor = hasRawSuccessor || observed.hasRawSuccessor
+            }
+            if !hasRawSuccessor, scenario.checking.checkDeadlock {
+                throw NativeValidationRunnerError.invalidCoverage("sampled deadlock labeled inconclusive")
+            }
         }
-        for earlier in witnesses.dropLast() { _ = try replay(earlier) }
-        let machine = try replay(witness)
-        let names = scenario.formalPropertyNames
-        guard let property = scenario.checking.properties.first(where: { names[$0] == witness.property }),
-              report.properties[witness.property] == .violated,
-              try machine.violatedInvariants(checking: [property], atLevel: witness.steps.count)
-                  .contains(property) else {
-            throw NativeValidationRunnerError.invalidCoverage("sampled invariant witness")
-        }
+        for sampled in witnesses { try replay(sampled) }
     }
 
 }
