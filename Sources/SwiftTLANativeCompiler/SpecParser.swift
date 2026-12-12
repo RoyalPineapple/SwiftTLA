@@ -3389,9 +3389,11 @@ package enum SpecParser {
     package static func parseSpecClosure(
         named name: String,
         _ closure: ClosureExprSyntax,
-        sourceTypes: SourceTypeMetadata = .init()
+        sourceTypes: SourceTypeMetadata = .init(),
+        linked: [any TLALinked.Type] = TLAStandardLibrary.linked
     ) -> TLASpec {
-        ParserSession(sourceTypes: sourceTypes).parseSpecClosure(named: name, closure)
+        ParserSession(sourceTypes: sourceTypes, importedModules: LinkedDeclarations(linked).modules)
+            .parseSpecClosure(named: name, closure)
     }
 
     static func decodeStateExpr(_ expression: ExprSyntax) -> StateExpr? {

@@ -70,7 +70,9 @@ struct SharedDeclarationTests {
             linked: Self.linked).render().tlaBundle.tla
         // Hand-written expectation: the enum is its raw strings, the record a TLA+ record of its two fields.
         #expect(tla.contains(#"phase = "idle""#))
-        #expect(tla.contains(#"phase' = "Busy""#))
+        // An assignment is written through a temporary: LET __atomic_N == "Busy" IN ... phase' = __atomic_N.
+        #expect(tla.contains(#"== "Busy" IN"#))
+        #expect(tla.contains("phase' = __atomic_"))
         #expect(tla.contains(#"[owner |-> "Busy", count |-> 1]"#))
     }
 
