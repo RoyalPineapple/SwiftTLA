@@ -46,10 +46,16 @@ extension ParserSession {
             signatures[helper.name] = try helperSignature(helper.declaration)
         }
         helperSignatures = signatures
+        let previousLibraryDependencies = helperLibraryDependencies
+        defer { helperLibraryDependencies = previousLibraryDependencies }
+        var libraryDependenciesByHelper: [String: Set<String>] = [:]
         var definitions: [FormalOperatorDefinition] = []
         for helper in helpers.helpers {
             guard let signature = signatures[helper.name] else { continue }
+            // A helper that uses a post-instance definition also needs to follow the instance.
+            helperLibraryDependencies = Set(helper.callees.flatMap { libraryDependenciesByHelper[$0] ?? [] })
             definitions.append(try helperDefinition(helper, signature: signature))
+            libraryDependenciesByHelper[helper.name] = helperLibraryDependencies
         }
         return definitions
     }
@@ -142,9 +148,6 @@ extension ParserSession {
         guard let body = helper.declaration.body else {
             throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: helper.declaration)
         }
-        let wasDecodingHelperBody = decodesHelperBody
-        decodesHelperBody = true
-        defer { decodesHelperBody = wasDecodingHelperBody }
         var scope = TypedFacadeScope.empty
         for parameter in signature.parameters {
             if let arity = parameter.arity {
@@ -162,12 +165,13 @@ extension ParserSession {
         } else {
             result = try decodeHelperBody(body.statements, scope: scope, helper: name)
         }
-        // In an authored PlusCal file the definition belongs in the `define` block, after the helpers it calls.
+        // The helper must follow its local callees and the instances it invokes.
+        let dependencies = helper.callees + (helperLibraryDependencies ?? []).sorted()
         return FormalOperatorDefinition(name: name,
             parameters: signature.parameters.map { parameter in
                 parameter.arity.map { .operator(parameter.name, arity: $0) } ?? .value(parameter.name, typeName: parameter.typeName)
             },
-            body: result, plusCalPhase: .define, plusCalDependencies: helper.callees)
+            body: result, plusCalPhase: .define, plusCalDependencies: dependencies)
     }
 
     /// The local operator takes one value. Higher-order operands remain in the outer helper's lexical scope.
@@ -273,6 +277,7 @@ extension ParserSession {
                 let signature = try helperSignature(function)
                 guard let expression = decodeHelperApplication(call, signature: signature,
                     referenceName: "\(library)!\(signature.name)", scope: scope) else { return nil }
+                helperLibraryDependencies?.insert(library)
                 if reachedLibraryFunctions[library]?[signature.name] == nil {
                     reachedLibraryFunctions[library, default: [:]][signature.name] = call
                 }

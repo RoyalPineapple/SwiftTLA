@@ -1070,5 +1070,15 @@
     "expect_layer": "tests",
     "expect_test": "StandardFoldLibraryTests/checkedFoldOrder",
     "why": "Evaluating recursion before mapping changes the first overflow operand from the first chosen member to the last."
+  },
+  {
+    "id": "linked-library-helper-loses-instance-dependency",
+    "construct": "authored library calls across module instances",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser+HelperFunctions.swift",
+    "find": "let dependencies = helper.callees + (helperLibraryDependencies ?? []).sorted()",
+    "replace": "let dependencies = helper.callees",
+    "expect_layer": "tests",
+    "expect_test": "LibraryDeclarationTests/nestedLibraryInstancePrecedesConsumers",
+    "why": "The call still names the correct linked operator, but the emitted private helper appears before its INSTANCE. The test checks the qualified call and both local and instance ordering in the imported module. It needs no TLC and does not check other library dependency shapes."
   }
 ]
