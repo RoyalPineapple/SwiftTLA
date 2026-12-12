@@ -103,9 +103,14 @@ struct AlgorithmPlusCalRendererTests {
         #expect(rendered.contains("\\in 3..4)"))
         #expect(rendered.contains("[flags EXCEPT ![self] = TRUE]"))
         #expect(rendered.contains("flags :="))
-        #expect(rendered.contains("either {"))
-        #expect(rendered.contains("goto repeat;"))
-        #expect(rendered.contains("goto Done;"))
+        #expect(rendered.contains("""
+              either {
+                goto repeat;
+              } or {
+                skip;
+              };
+        """))
+        #expect(rendered.contains("\n  done:\n    goto Done;\n"))
         #expect(rendered.contains("} *)"))
     }
 
@@ -568,7 +573,7 @@ struct AlgorithmPlusCalRendererTests {
         let capturedArgument = try #require(rendered.range(of: "with (__atomic_2 = __atomic_1)"))
         let assignment = try #require(rendered.range(of: "output := __atomic_2;"))
         let call = try #require(rendered.range(of: "call inner(__atomic_2);"))
-        let tailReturn = try #require(rendered.range(of: "return;", range: call.upperBound..<rendered.endIndex))
+        let tailReturn = try #require(rendered.range(of: "\n        return;\n", range: call.upperBound..<rendered.endIndex))
         #expect(authoredBinding.lowerBound < capturedArgument.lowerBound)
         #expect(capturedArgument.lowerBound < assignment.lowerBound)
         #expect(assignment.lowerBound < call.lowerBound)
