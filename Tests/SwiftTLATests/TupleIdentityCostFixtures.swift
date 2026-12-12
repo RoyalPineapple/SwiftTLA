@@ -69,3 +69,25 @@ enum TupleViewIdentityModel {
         }
     }
 }
+
+@TLAModel
+enum TupleViewAdmissionModel {
+    struct State {
+        var offsets: ZeroBasedSequence<Int>
+        var key: Int
+        var omitted: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable { case stay }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+            let state = State.initially(in: scope,
+                offsets: .value(ZeroBasedSequence<Int>.literal(7)),
+                key: .oneOf(IntRange(0, through: 1)),
+                omitted: .oneOf(IntRange(0, through: 1)))
+            Do(Action.stay) { Assign(state.omitted, to: state.omitted) }
+            StateView("evaluated", Pair.literal(state.offsets, state.key + 1))
+        }
+    }
+}

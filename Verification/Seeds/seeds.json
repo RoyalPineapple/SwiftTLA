@@ -710,5 +710,15 @@
     "expect_layer": "tests",
     "expect_test": "PlusCalPortExportTests/bakeryKeepsItsSelectedInitialization",
     "why": "Bakery's CFG still selects the alternate Init but its definition is missing. The normal Init starts all processes at ncs and cannot stand in for the selected invariant over every allowed control location."
+  },
+  {
+    "id": "tuple-view-start-skips-admission",
+    "construct": "Validation of externally supplied typed tuple VIEW starts",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Validation.swift",
+    "find": "if level == 1 { try Self.__swifttlaValidateViewStart(machine) }",
+    "replace": "if level == 0 { try Self.__swifttlaValidateViewStart(machine) }",
+    "expect_layer": "tests",
+    "expect_test": "TupleIdentityCostTests/rejectsMalformedViewStart",
+    "why": "An unchecked refinement snapshot with gapped offsets enters the tuple identity instead of failing before its overflowing VIEW expression."
   }
 ]
