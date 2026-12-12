@@ -37,6 +37,22 @@ struct ParameterizedAtomicStepTests {
         #expect(machine.state.value == 0 && machine.state.copied == 0)
     }
 
+    @Test("supplying an argument does not enable a configured empty domain")
+    func explicitArgumentIsRejectedForEmptyDomain() throws {
+        typealias Model = ParameterizedAtomicSteps
+        var empty = try Model.Machine.makeMachine(configuration: .init(members: []))
+        let before = empty.snapshot
+        let action = Model.Action.select(member: 1)
+        #expect(try empty.actionCandidates().isEmpty)
+        #expect(try !empty.isEnabled(action))
+        #expect(try empty.successors(for: action).isEmpty)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try empty.send(action) }
+        #expect(empty.snapshot == before)
+
+        let admitsOne = try Model.Machine.makeMachine(configuration: .init(members: [0, 1]))
+        #expect(try admitsOne.successors(for: action).map(\.state.value) == [1])
+    }
+
     @Test("configured domains retain all argument-labeled edges and default deadlock checks")
     func exploresConfiguredDomains() throws {
         let scenarios = try ParameterizedAtomicSteps.Machine.validationScenarios()
