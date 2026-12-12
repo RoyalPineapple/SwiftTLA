@@ -1,5 +1,5 @@
 import SwiftTLA
-import SwiftTLAMacros
+import SwiftTLADeclarations
 
 @TLALibrary
 public enum AdmissionPolicy {

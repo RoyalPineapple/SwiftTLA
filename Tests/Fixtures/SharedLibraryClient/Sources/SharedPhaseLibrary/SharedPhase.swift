@@ -1,5 +1,5 @@
 import SwiftTLA
-import SwiftTLAMacros
+import SwiftTLADeclarations
 
 @TLAShared
 public enum SharedPhase: String, CaseIterable, Sendable, FormalCollectionElement {

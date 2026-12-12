@@ -2020,13 +2020,14 @@ enum Warehouse {
 
 ### A library in its own module
 
-Put a helper shared by models in an ordinary SwiftPM library target. Declare a
-case-less enum with `@TLALibrary` and make each function clients call a public
-`static func` with a typed signature and a [helper body](#helper-functions).
+Put a helper shared by models in an ordinary SwiftPM library target that depends
+on `SwiftTLA` and `SwiftTLADeclarations`. Declare a case-less enum with
+`@TLALibrary` and make each function clients call a public `static func` with a
+typed signature and a [helper body](#helper-functions).
 
 ```swift
 import SwiftTLA
-import SwiftTLAMacros
+import SwiftTLADeclarations
 
 @TLALibrary
 public enum AdmissionPolicy {

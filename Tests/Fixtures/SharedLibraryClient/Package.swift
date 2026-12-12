@@ -13,11 +13,11 @@ let package = Package(
     targets: [
         .target(name: "SharedPhaseLibrary", dependencies: [
             .product(name: "SwiftTLA", package: "SwiftTLA"),
-            .product(name: "SwiftTLAMacros", package: "SwiftTLA")
+            .product(name: "SwiftTLADeclarations", package: "SwiftTLA")
         ]),
         .target(name: "OtherPhaseLibrary", dependencies: [
             .product(name: "SwiftTLA", package: "SwiftTLA"),
-            .product(name: "SwiftTLAMacros", package: "SwiftTLA")
+            .product(name: "SwiftTLADeclarations", package: "SwiftTLA")
         ]),
         .macro(name: "SharedPhasePlugin", dependencies: [
             "SharedPhaseLibrary",
