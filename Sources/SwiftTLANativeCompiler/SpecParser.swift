@@ -1994,7 +1994,12 @@ package final class ParserSession {
         }
         if let call = expression.as(FunctionCallExprSyntax.self), isCollectionConstructor(call, named: "Set") {
             guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return .some(nil) }
-            if call.arguments.isEmpty { return .setLiteral([]) }
+            if call.arguments.isEmpty {
+                if case .set(let element) = typedFacadeValueType(expression, scope: scope), element.resolved {
+                    return .typedEmptySet(.init(element))
+                }
+                return .setLiteral([])
+            }
             guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil else {
                 return .some(nil)
             }

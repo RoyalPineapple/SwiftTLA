@@ -1012,6 +1012,16 @@
     "why": "The original direct checked helper stays inside the disposable translation region while the authored guard requests its prelude definition, leaving two declarations of the same operator."
   },
   {
+    "id": "typed-empty-boolean-set-loses-its-element",
+    "construct": "An explicitly typed empty Swift set passed to a polymorphic helper",
+    "file": "Sources/SwiftTLANativeCompiler/SpecParser.swift",
+    "find": "return .typedEmptySet(.init(element))",
+    "replace": "return element == .bool ? .setLiteral([]) : .typedEmptySet(.init(element))",
+    "expect_layer": "tests",
+    "expect_test": "TypedEmptySetTests/preservesExplicitElementType",
+    "why": "The empty Boolean specialization has no members from which to infer Bool. Dropping its source element type leaves the helper parameter unresolved while its empty integer specialization still compiles."
+  },
+  {
     "id": "standard-zero-based-rotation-negative-remainder",
     "construct": "Typed zero-based rotation at a negative shift",
     "file": "Sources/SwiftTLAStandardLibraries/ZeroBasedSequenceOperators.swift",

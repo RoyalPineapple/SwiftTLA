@@ -462,6 +462,8 @@ func stateKey(_ expression: StateExpr, environment: [String: String], next: inou
                 parts.append("control(\(reference.owner?.canonicalEncoding ?? "source"),\(reference.sourceName))")
             case .setLiteral(let values):
                 schedule(values, environment: environment) { "set[\($0.sorted().joined(separator: ","))]" }
+            case .typedEmptySet(let element):
+                parts.append(typeKeyNode("typedEmptySet", [nativeTypeKey(element.type)]))
             case .setFilter(let set, let variable, let predicate):
                 tasks.append(.bind(.filter, variable: variable, body: predicate, environment: environment))
                 tasks.append(.expression(set, environment: environment))
