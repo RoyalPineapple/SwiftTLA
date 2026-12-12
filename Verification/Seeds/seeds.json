@@ -730,5 +730,15 @@
     "expect_layer": "tests",
     "expect_test": "AlgorithmPlusCalRendererTests/rendersProcessAlgorithm",
     "why": "The official translation of Echo calls Assert twice. Without TLC the translated module fails semantic analysis."
+  },
+  {
+    "id": "inlined-pluscal-next-drops-label",
+    "construct": "Official translator single action correspondence",
+    "file": "Sources/UpstreamParity/Conformance/ValidationEvidenceComparison.swift",
+    "find": "emittedBaseName: \"Next\",\n                arguments: [], renderedName: action.renderedName",
+    "replace": "emittedBaseName: action.emittedBaseName,\n                arguments: [], renderedName: action.renderedName",
+    "expect_layer": "tests",
+    "expect_test": "ValidationEvidenceComparisonTests/inlinedPlusCalNext",
+    "why": "The official translator writes Next for a single loop. Requiring the local action spelling rejects its matching edge before comparison."
   }
 ]

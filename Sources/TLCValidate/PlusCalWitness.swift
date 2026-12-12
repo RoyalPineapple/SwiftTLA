@@ -83,11 +83,14 @@ func runPlusCalWitness(_ arguments: [String]) throws -> Bool {
     }
     let comparison = output.appendingPathComponent("comparison")
     try FileManager.default.createDirectory(at: comparison, withIntermediateDirectories: false)
-    // Both modules name the program's variables and actions as our translation does, so neither side
-    // takes an upstream port's source names.
+    // pcal.trans inlines a single loop without a pc into Next. Only rename that side,
+    // and only if our entire Next is the same single, parameterless action.
+    let inlined = rendered.actions.count == 1 && rendered.actions[0].arguments.isEmpty
+        && ours.root.tla.contains("\nNext == \(rendered.actions[0].emittedBaseName)\n")
+        && !translated.contains("\n\(rendered.actions[0].emittedBaseName) ==")
     let difference = try ValidationEvidenceComparison.compareTLCGraphs(caseID: declaration.id,
         generated: graphs[0], reference: graphs[1], actions: rendered.actions, in: comparison,
-        spoolExecutable: validationExecutableURL(), referenceKind: "upstream")
+        spoolExecutable: validationExecutableURL(), referenceKind: inlined ? "pluscal-next" : "upstream")
     let report: [String: Any] = [
         "schema": "swifttla.pluscal-translator-witness", "caseID": declaration.id,
         "result": difference == nil ? "exact" : "different", "difference": (difference as Any?) ?? NSNull()
