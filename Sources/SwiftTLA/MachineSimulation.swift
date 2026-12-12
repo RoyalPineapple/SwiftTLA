@@ -13,6 +13,20 @@ public enum NativeSimulationResult<Machine: StateMachine>: Sendable {
     case inconclusive(trace: [(action: Machine.Action?, state: Machine.Snapshot)], reason: SimulationStopReason)
 }
 
+/// A sampled invocation and its outcome. An inconclusive sample leaves unvisited behaviors unchecked.
+public struct NativeSimulationReport<Machine: StateMachine>: Sendable {
+    public let outcome: NativeSimulationResult<Machine>
+    /// Candidates supplied to the sampler before state constraints are applied.
+    public let startingSnapshots: [Machine.Snapshot]
+    public let checking: ModelChecks<Machine.Property>
+    public let behavior: ModelBehavior
+    /// The trace budget. A decisive finding can return sooner.
+    public let maximumTraces: Int
+    public let maximumDepth: Int
+    /// Scopes supplied to the sampler, independently of whether it reached temporal analysis.
+    public let suppliedFairness: [NativeCheckReport<Machine>.FairnessScope]
+}
+
 /// Samples generated-machine transitions without deduplicating revisited states.
 public enum MachineSimulator {
     public static func run<Machine: StateMachine, Generator: RandomNumberGenerator>(

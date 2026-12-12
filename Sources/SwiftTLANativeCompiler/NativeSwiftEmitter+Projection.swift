@@ -180,7 +180,7 @@ extension NativeSwiftEmitter {
                 switch \(value) {
                 case .object(let fields):
                     for (name, item) in fields {
-                        guard let key = \(nativeIntType)(name), \(nativeStringType)(key) == name else { \(invalid) }
+                        guard let key = \(nativeIntType)(name), \(nativeStringType)(key).utf8.elementsEqual(name.utf8) else { \(invalid) }
                         guard result.updateValue(\(member), forKey: key) == nil else { \(invalid) }
                     }
                 case .array(let items):

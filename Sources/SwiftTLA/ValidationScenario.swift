@@ -288,9 +288,15 @@ extension ModelValidationScenario {
     public func checkReport(maximumStates: Int) throws -> NativeCheckReport<Machine> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let (initial, fairness) = try nativeCheckInputs()
+        let postcondition = postconditionName.map { (name: $0, expected: postconditionExpectation ?? .satisfied) }
+        let scenario = NativeCheckReport<Machine>.Context.Scenario(displayName: displayName, configuredCheckingMode: checkingMode,
+            formalSymmetry: selectedSymmetry, selectedFairnessProfile: selectedFairnessProfileName)
         return try NativeCheckReport(initial: initial, checking: checking, maximumStates: maximumStates,
-                                     behavior: behavior, fairness: fairness, scenario: displayName, profile: selectedFairnessProfileName,
-                                     publicActions: checkPublicActions(), search: search(initial, maximumStates: maximumStates))
+                                     behavior: behavior, fairness: fairness, scenario: scenario,
+                                     requirements: .init(properties: expectations, deadlock: deadlockExpectation,
+                                                         postcondition: postcondition, publicActions: checkPublicActions()),
+                                     search: (identity: usesView ? .view : .fullSnapshot, viewOperator: selectedViewOperator,
+                                              run: search(initial, maximumStates: maximumStates)))
     }
 
     public func explore(maximumStates: Int) throws -> ReachabilityGraph<Machine> {
@@ -315,18 +321,39 @@ extension ModelValidationScenario {
         try simulate(initialMachines: initialMachines(), using: &generator)
     }
 
+    /// Samples this scenario with its configured limits and returns the actual invocation settings.
+    public func simulationReport<Generator: RandomNumberGenerator>(
+        using generator: inout Generator
+    ) throws -> NativeSimulationReport<Machine> {
+        let limits = try configuredSimulationLimits()
+        let initial = try initialMachines()
+        let behavior = self.behavior
+        let checking = self.checking
+        let fairness = behavior == .specification ? try initial.first.map { try fairnessConditions(on: $0) } ?? [] : []
+        let outcome = try MachineSimulator.runConfigured(initialMachines: initial, maximumDepth: limits.maximumDepth,
+            traceCount: limits.traces, checking: checking, behavior: behavior, fairness: fairness, using: &generator)
+        return NativeSimulationReport(outcome: outcome, startingSnapshots: initial.map(\.snapshot), checking: checking,
+            behavior: behavior, maximumTraces: limits.traces, maximumDepth: limits.maximumDepth,
+            suppliedFairness: fairness.map(NativeCheckReport<Machine>.FairnessScope.init))
+    }
+
     package func simulate<Generator: RandomNumberGenerator>(
         initialMachines: [Machine], using generator: inout Generator,
         onTrace: ((NativeSimulationResult<Machine>) throws -> Void)? = nil
     ) throws -> NativeSimulationResult<Machine> {
-        guard case .simulation(let traces, let maximumDepth) = checkingMode else {
-            throw ExplorationError.simulationNotConfigured
-        }
+        let limits = try configuredSimulationLimits()
         let fairness = behavior == .specification
             ? try initialMachines.first.map { try fairnessConditions(on: $0) } : nil
         return try MachineSimulator.runConfigured(initialMachines: initialMachines,
-            maximumDepth: maximumDepth, traceCount: traces, checking: checking,
+            maximumDepth: limits.maximumDepth, traceCount: limits.traces, checking: checking,
             behavior: behavior, fairness: fairness, onTrace: onTrace, using: &generator)
+    }
+
+    private func configuredSimulationLimits() throws -> (traces: Int, maximumDepth: Int) {
+        guard case .simulation(let traces, let maximumDepth) = checkingMode else {
+            throw ExplorationError.simulationNotConfigured
+        }
+        return (traces, maximumDepth)
     }
 }
 

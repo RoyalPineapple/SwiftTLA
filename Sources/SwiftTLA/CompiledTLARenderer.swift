@@ -118,6 +118,40 @@ private enum OrderedEvaluationSite {
     }
 }
 
+private struct DirectFoldOutcome {
+    let name: String
+    let cell: String
+    let inputs: [OrderedEvaluationSite]
+    let combinations: [OrderedEvaluationSite]
+
+    var value: String { "\(name).value" }
+
+    func bind(_ body: String) -> String {
+        "(LET \(name) == \(cell) IN \(body))"
+    }
+
+    private func reachedScope(otherwise: String) -> (prefix: String, suffix: String) {
+        let guards = inputs.map { "(IF \($0.guard_) THEN " }.joined()
+        let suffix = ")" + String(repeating: " ELSE \(otherwise))", count: inputs.count)
+        return (guards + "(LET \(name) == \(cell) IN ", suffix)
+    }
+
+    func reached(_ body: String, otherwise: String = "FALSE") -> String {
+        let scope = reachedScope(otherwise: otherwise)
+        return scope.prefix + body + scope.suffix
+    }
+
+    func successScope(otherwise: String = "FALSE") -> (prefix: String, suffix: String) {
+        let scope = reachedScope(otherwise: otherwise)
+        return (scope.prefix + "(IF \(name).site = 0 THEN ", " ELSE \(otherwise))" + scope.suffix)
+    }
+
+    func onSuccess(_ body: String, otherwise: String = "FALSE") -> String {
+        let scope = successScope(otherwise: otherwise)
+        return scope.prefix + body + scope.suffix
+    }
+}
+
 enum RenderedEvaluationFailureKind {
     case noMatchingCase
     case overflow(NativeMachineEvaluationError.IntegerOperation)
@@ -421,6 +455,14 @@ package extension CompiledExpression {
     var isObservedAlternativeIntegerOperation: Bool {
         resultType == .int && [.add, .divide, .integerDivide, .modulo].contains(operation)
     }
+}
+
+private struct FailureDefinition {
+    let binder: BinderID
+    let value: CompiledExpression
+    let defined: String?
+    let fold: DirectFoldOutcome?
+    let failures: [RenderedEvaluationFailure]
 }
 
 struct RenderedEvaluationFailure {
@@ -896,6 +938,8 @@ struct CompiledTLARenderer {
                     let target = try variableName(variable)
                     if let outcome = try checkedCallOutcome(value) {
                         parts.append("\(outcome.successPrefix)\(target)' = \(outcome.local).value\(outcome.successSuffix)")
+                    } else if let fold = try directFoldOutcome(value, consumer: "assign\(variable.ordinal)") {
+                        parts.append(fold.onSuccess("\(target)' = \(fold.value)"))
                     } else {
                         let assignment = "\(target)' = \(try state(value))"
                         let defined = try evaluationDefined(value)
@@ -934,6 +978,13 @@ struct CompiledTLARenderer {
                         schedule([.expression(body), .text(outcome.successSuffix)])
                         continue
                     }
+                    if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
+                        let name = try binderName(binder)
+                        let reached = fold.successScope()
+                        parts.append(reached.prefix + "(LET \(name) == \(fold.value) IN ")
+                        schedule([.expression(body), .text(")" + reached.suffix)])
+                        continue
+                    }
                     let defined = try evaluationDefined(value)
                     if let defined { parts.append("(IF \(defined) THEN ") }
                     parts.append("(LET \(try binderName(binder)) == \(try state(value)) IN ")
@@ -964,14 +1015,22 @@ struct CompiledTLARenderer {
             return domainFailure.map { "(\($0) \\/ \(guarded))" } ?? guarded
         case .define(let binder, let value, let body):
             // shortcut: consecutive bindings use an explicit stack; mixed action trees still recurse.
-            var definitions = [(binder, value, try expressionChoiceFailure(value))]
+            var definitions = [(binder, value)]
             var remaining = body
             while case .define(let nestedBinder, let nestedValue, let nestedBody) = remaining {
-                definitions.append((nestedBinder, nestedValue, try expressionChoiceFailure(nestedValue)))
+                definitions.append((nestedBinder, nestedValue))
                 remaining = nestedBody
             }
             var failure = try choiceFailure(remaining)
-            for (binder, value, valueFailure) in definitions.reversed() {
+            for (binder, value) in definitions.reversed() {
+                if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
+                    if let bodyFailure = failure {
+                        let name = try binderName(binder)
+                        failure = fold.onSuccess("(LET \(name) == \(fold.value) IN \(bodyFailure))")
+                    }
+                    continue
+                }
+                let valueFailure = try expressionChoiceFailure(value)
                 guard let bodyFailure = failure else {
                     failure = valueFailure
                     continue
@@ -1174,7 +1233,10 @@ struct CompiledTLARenderer {
     func evaluationFailures(_ action: CompiledActionExpr, retainingRHSBindings: Bool = false,
                             retainingAllRHSBindings: Bool = false, sharing scope: CandidateFailureScope? = nil) throws -> [RenderedEvaluationFailure] {
         switch action {
-        case .assign(_, let value):
+        case .assign(let variable, let value):
+            if let fold = try directFoldOutcome(value, consumer: "assign\(variable.ordinal)") {
+                return foldEvaluationFailures(fold)
+            }
             return try expressionEvaluationFailures(value)
         case .existsAction(let binder, let domain, let body):
             let domainFailures = try expressionEvaluationFailures(domain)
@@ -1200,22 +1262,28 @@ struct CompiledTLARenderer {
             }
         case .define(let binder, let value, let body):
             // shortcut: consecutive bindings use an explicit stack; mixed action trees still recurse.
-            var definitions = [(binder, value, try evaluationDefined(value),
-                try expressionEvaluationFailures(value))]
+            func definition(_ binder: BinderID, _ value: CompiledExpression) throws -> FailureDefinition {
+                if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
+                    return .init(binder: binder, value: value, defined: nil, fold: fold, failures: foldEvaluationFailures(fold))
+                }
+                return try .init(binder: binder, value: value, defined: evaluationDefined(value), fold: nil,
+                                 failures: expressionEvaluationFailures(value))
+            }
+            var definitions = [try definition(binder, value)]
             var remaining = body
             while case .define(let nestedBinder, let nestedValue, let nestedBody) = remaining {
-                definitions.append((nestedBinder, nestedValue, try evaluationDefined(nestedValue),
-                    try expressionEvaluationFailures(nestedValue)))
+                definitions.append(try definition(nestedBinder, nestedValue))
                 remaining = nestedBody
             }
             // A non-repeatable binding without a definedness rule suppresses all later failure sites.
             // Still validate the suffix, but do not outline definitions whose callers will be discarded.
-            let reachesSuffix = definitions.allSatisfy { $0.2 != nil || repeatable($0.1) }
+            let reachesSuffix = definitions.allSatisfy { $0.fold != nil || $0.defined != nil || repeatable($0.value) }
             var failures = try evaluationFailures(remaining, retainingRHSBindings: retainingRHSBindings,
                                                   retainingAllRHSBindings: retainingAllRHSBindings,
                                                   sharing: reachesSuffix ? scope : nil)
-            for (binder, value, defined, originalFailures) in definitions.reversed() {
-                var valueFailures = originalFailures.map { failure in
+            for definition in definitions.reversed() {
+                let binder = definition.binder
+                var valueFailures = definition.failures.map { failure in
                     if !retainingAllRHSBindings {
                         guard retainingRHSBindings, case .overflow(.addition) = failure.kind else { return failure }
                     }
@@ -1224,18 +1292,22 @@ struct CompiledTLARenderer {
                         rhsBindingsBefore: [], observedBinding: retainingAllRHSBindings ? binder : nil)
                 }
                 // shortcut: values without a complete definedness rule still stop later-failure enumeration.
-                guard repeatable(value) || defined != nil else {
+                let fold = definition.fold
+                let defined = definition.defined
+                guard fold != nil || repeatable(definition.value) || defined != nil else {
                     failures = valueFailures
                     continue
                 }
                 let name = try binderName(binder)
-                let renderedValue = try state(value)
+                let renderedValue = try fold?.value ?? state(definition.value)
+                let prefixValue = fold?.bind(renderedValue) ?? renderedValue
+                func bind(_ body: String) -> String { "(LET \(name) == \(renderedValue) IN \(body))" }
                 for failure in failures {
-                    let predicate = "(LET \(name) == \(renderedValue) IN \(failure.predicate))"
-                    let operands = failure.operands.map { "(LET \(name) == \(renderedValue) IN \($0))" }
-                    valueFailures.append(.init(predicate: defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate,
-                        operands: operands, kind: failure.kind,
-                        rhsBindingsBefore: failure.rhsBindingsBefore.map { [(name, renderedValue)] + $0 },
+                    let bound = bind(failure.predicate)
+                    let predicate = fold?.onSuccess(bound) ?? defined.map { "(IF \($0) THEN \(bound) ELSE FALSE)" } ?? bound
+                    let operands = failure.operands.map { fold?.onSuccess(bind($0), otherwise: "<<>>") ?? bind($0) }
+                    valueFailures.append(.init(predicate: predicate, operands: operands, kind: failure.kind,
+                        rhsBindingsBefore: failure.rhsBindingsBefore.map { [(name, prefixValue)] + $0 },
                         observedBinding: failure.observedBinding))
                 }
                 failures = valueFailures
@@ -1302,7 +1374,10 @@ struct CompiledTLARenderer {
 
     func anyFailurePredicate(_ action: CompiledActionExpr, sharing scope: CandidateFailureScope? = nil) throws -> String? {
         switch action {
-        case .assign(_, let value):
+        case .assign(let variable, let value):
+            if let fold = try directFoldOutcome(value, consumer: "assign\(variable.ordinal)") {
+                return fold.onSuccess("FALSE", otherwise: "TRUE")
+            }
             return try expressionAnyFailure(value)
         case .existsAction(let binder, let domain, let body):
             let domainFailure = try expressionAnyFailure(domain)
@@ -1313,14 +1388,20 @@ struct CompiledTLARenderer {
                 ?? quantified
             return disjunction(domainFailure, guarded)
         case .define:
-            var definitions: [(binder: BinderID, value: CompiledExpression, failure: String?)] = []
+            var definitions: [(binder: BinderID, value: CompiledExpression)] = []
             var remaining = action
             while case .define(let binder, let value, let body) = remaining {
-                definitions.append((binder, value, try expressionAnyFailure(value)))
+                definitions.append((binder, value))
                 remaining = body
             }
             var failure = try anyFailurePredicate(remaining, sharing: scope)
-            for (binder, value, valueFailure) in definitions.reversed() {
+            for (binder, value) in definitions.reversed() {
+                if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
+                    let reached = try failure.map { "(LET \(try binderName(binder)) == \(fold.value) IN \($0))" }
+                    failure = fold.onSuccess(reached ?? "FALSE", otherwise: "TRUE")
+                    continue
+                }
+                let valueFailure = try expressionAnyFailure(value)
                 guard let bodyFailure = failure else {
                     failure = valueFailure
                     continue
@@ -1643,6 +1724,21 @@ struct CompiledTLARenderer {
     ) throws -> [RenderedEvaluationFailure] {
         let sites = try orderedFallibleSites(value, stateNames: stateNames)
             ?? arithmeticSites(value, stateNames: stateNames).map { .arithmetic(operation: $0.operation, guard_: $0.guard_, operands: $0.operands) }
+        return renderEvaluationFailures(sites, sharePrefix: sharePrefix)
+    }
+
+    private func foldEvaluationFailures(_ fold: DirectFoldOutcome) -> [RenderedEvaluationFailure] {
+        let combinations = fold.combinations.enumerated().map { index, site in
+            site.observingFoldCell(fold.name, site: index + 1)
+        }
+        return renderEvaluationFailures(fold.inputs) + renderEvaluationFailures(combinations).map { failure in
+            .init(predicate: fold.reached(failure.predicate),
+                  operands: failure.operands.map { fold.reached($0, otherwise: "<<>>") }, kind: failure.kind)
+        }
+    }
+
+    private func renderEvaluationFailures(_ sites: [OrderedEvaluationSite], sharePrefix: ((String) -> String)? = nil)
+        -> [RenderedEvaluationFailure] {
         guard let lastFailure = sites.lastIndex(where: { site in
             if case .choice = site { return false }
             return true
@@ -1905,8 +2001,33 @@ struct CompiledTLARenderer {
     private func orderedFallibleSites(
         _ expression: CompiledExpression, stateNames: [VariableID: String] = [:]
     ) throws -> [OrderedEvaluationSite]? {
+        try orderedFallibleEvaluation(expression, stateNames: stateNames)?.sites
+    }
+
+    private func directFoldOutcome(_ expression: CompiledExpression, consumer: String) throws -> DirectFoldOutcome? {
+        // These are the same representational conversions that state rendering erases.
+        var value = expression
+        while case .convert = value.operation, value.children.count == 1 {
+            value = value.children[0]
+        }
+        guard case .foldFunction = value.operation else { return nil }
+        return try orderedFallibleEvaluation(value, stateNames: [:], directFoldConsumer: consumer)?.fold
+    }
+
+    private func orderedFallibleEvaluation(
+        _ expression: CompiledExpression, stateNames: [VariableID: String], directFoldConsumer: String? = nil
+    ) throws -> (sites: [OrderedEvaluationSite], fold: DirectFoldOutcome?)? {
         var checkedFoldCount = 0
         var hasCheckedCall = false
+        func foldOperands(_ value: CompiledExpression, parameters: [BinderID]) throws
+            -> (inputs: [OrderedEvaluationSite], combinations: [OrderedEvaluationSite])? {
+            guard parameters.count == 2, value.children.count == 3,
+                  let sequence = try collect(value.children[2]), let base = try collect(value.children[1]),
+                  let body = try collect(value.children[0]),
+                  !(sequence + base + body).contains(where: { if case .choice = $0 { return true }; return false })
+            else { return nil }
+            return (sequence + base, body)
+        }
         // shortcut: effectful expressions still need path-sensitive outcome rules.
         func collect(_ value: CompiledExpression) throws -> [OrderedEvaluationSite]? {
             switch value.operation {
@@ -2011,18 +2132,15 @@ struct CompiledTLARenderer {
                       let preceding = try collect(value.children[0]) else { return nil }
                 let sequence = try state(value.children[0], stateNames: stateNames)
                 return preceding + [.emptySequence(guard_: "Len(\(sequence)) > 0")]
-            case .foldFunction(let parameters):
-                guard parameters.count == 2, value.children.count == 3,
-                      let sequence = try collect(value.children[2]),
-                      let base = try collect(value.children[1]),
-                      let body = try collect(value.children[0]),
-                      !(sequence + base + body).contains(where: { if case .choice = $0 { return true }; return false })
-                else { return nil }
-                guard !body.isEmpty else { return sequence + base }
-                let cell = try foldFailureCell(value, parameters: parameters, sites: body,
-                    ordinal: checkedFoldCount, stateNames: stateNames)
+            case .foldFunction(let parameters, let direction):
+                guard let operands = try foldOperands(value, parameters: parameters) else { return nil }
+                guard !operands.combinations.isEmpty else { return operands.inputs }
+                let cell = try foldFailureCell(value, parameters: parameters, direction: direction, sites: operands.combinations,
+                    ordinal: checkedFoldCount, stateNames: stateNames).value
                 checkedFoldCount += 1
-                return sequence + base + body.enumerated().map { $0.element.observingFoldCell(cell, site: $0.offset + 1) }
+                return operands.inputs + operands.combinations.enumerated().map {
+                    $0.element.observingFoldCell(cell, site: $0.offset + 1)
+                }
             case .setSum:
                 guard value.resultType == .int, value.children.count == 2,
                       case .dictionary = value.children[0].resultType else { return nil }
@@ -2087,6 +2205,13 @@ struct CompiledTLARenderer {
                 return repeatable(value) ? [] : nil
             }
         }
+        if let consumer = directFoldConsumer {
+            guard case .foldFunction(let parameters, let direction) = expression.operation,
+                  let operands = try foldOperands(expression, parameters: parameters), !operands.combinations.isEmpty else { return nil }
+            let cell = try foldFailureCell(expression, parameters: parameters, direction: direction, sites: operands.combinations,
+                ordinal: checkedFoldCount, stateNames: stateNames, bindingRole: consumer)
+            return ([], .init(name: cell.binding, cell: cell.value, inputs: operands.inputs, combinations: operands.combinations))
+        }
         guard let sites = try collect(expression) else { return nil }
         let hasSpecialFailure = sites.contains {
             switch $0 {
@@ -2112,13 +2237,19 @@ struct CompiledTLARenderer {
         guard !sites.isEmpty,
               hasCheckedCall || checkedFoldCount > 0 || hasSpecialFailure || hasNestedChoice || hasLazyBranch(expression)
         else { return nil }
-        return sites
+        return (sites, nil)
+    }
+
+    // FoldRight and its first-failure observation must visit the same physical positions.
+    private func foldPosition(_ direction: SequenceFoldDirection, index: String, sequence: String) -> String {
+        direction == .left ? "(Len(\(sequence)) - \(index) + 1)" : index
     }
 
     private func foldFailureCell(
-        _ expression: CompiledExpression, parameters: [BinderID], sites: [OrderedEvaluationSite], ordinal: Int,
-        stateNames: [VariableID: String]
-    ) throws -> String {
+        _ expression: CompiledExpression, parameters: [BinderID], direction: SequenceFoldDirection,
+        sites: [OrderedEvaluationSite], ordinal: Int,
+        stateNames: [VariableID: String], bindingRole: String = "cell"
+    ) throws -> (value: String, binding: String) {
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
             .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
             .union(layout.properties.map(\.formalName)).union(layout.actions.map(\.renderedName))
@@ -2142,15 +2273,17 @@ struct CompiledTLARenderer {
                 + "operands |-> \(site.operands ?? "<<>>"), value |-> <<>>])"
         }
         let result = name("result")
-        return """
+        let position = foldPosition(direction, index: index, sequence: "\(setup)[1]")
+        let cell = """
         (CHOOSE \(result) \\in {(LET \(suffix)[\(index) \\in 1..(Len(\(setup)[1]) + 1)] ==
             IF \(index) > Len(\(setup)[1]) THEN [site |-> 0, operands |-> <<>>, value |-> \(setup)[2]]
             ELSE (CHOOSE \(returned) \\in {(LET \(previous) == \(arguments)[2]
                   IN IF \(previous).site # 0 THEN \(previous)
                      ELSE (LET \(member) == \(arguments)[1] \(accumulator) == \(previous).value
-                           IN \(selected))) : \(arguments) \\in {<<\(setup)[1][\(index)], \(suffix)[\(index) + 1]>>}} : TRUE)
+                           IN \(selected))) : \(arguments) \\in {<<\(setup)[1][\(position)], \(suffix)[\(index) + 1]>>}} : TRUE)
             IN \(suffix)[1]) : \(setup) \\in {<<\(sequence), \(base)>>}} : TRUE)
         """.split(separator: "\n").joined(separator: " ")
+        return (cell, name(bindingRole + "_"))
     }
 
     private func sortedSummationOperands(
@@ -2873,15 +3006,22 @@ struct CompiledTLARenderer {
                     schedule([.expression(expression.children[0]), .text(" IN (LET \(divisor) == "),
                         .expression(expression.children[1]),
                         .text(" IN (IF \(divisor) < 0 THEN (-\(dividend)) \\div (-\(divisor)) ELSE \(dividend) \\div \(divisor))))")])
-                case .foldFunction(let binders):
+                case .foldFunction(let binders, let direction):
                     guard binders.count == 2, expression.children.count == 3 else {
                         throw CompiledValueType.diagnostic("rendering.fold", "sequence fold requires two parameters, a body, a base, and a sequence")
                     }
-                    // The Swift fold combines the last element first: FoldRight(op, seq, base) = op(s1, op(s2, ... op(sn, base))).
                     finiteCandidateCache.usesFoldRight = true
                     parts.append("\(foldRightNames["FoldRight"]!)(LAMBDA \(try binders.map(binderName).joined(separator: ", ")) : ")
                     let (body, base, sequence) = (expression.children[0], expression.children[1], expression.children[2])
-                    schedule([.expression(body), .text(", "), .expression(sequence), .text(", "), .expression(base), .text(")")])
+                    if direction == .left {
+                        let input = localName("reduceInput"), index = localName("reduceIndex")
+                        let position = foldPosition(direction, index: index, sequence: input)
+                        let reverse = " IN [\(index) \\in 1..Len(\(input)) |-> \(input)[\(position)]])"
+                        schedule([.expression(body), .text(", (LET \(input) == "), .expression(sequence),
+                                  .text(reverse + ", "), .expression(base), .text(")")])
+                    } else {
+                        schedule([.expression(body), .text(", "), .expression(sequence), .text(", "), .expression(base), .text(")")])
+                    }
                 case .choose(let binder) where expression.resultType == .int || expression.resultType == .bool
                     || expression.resultType == .array(.int) || expression.resultType == .array(.bool)
                     || expression.resultType == .string || choiceMembers(expression) != nil:

@@ -94,6 +94,26 @@ struct SequenceIndexConversionTests {
         #expect(machine.snapshot == before)
     }
 
+    @Test("a preferred zero-based sequence alias preserves all legal starts")
+    func preferredSequenceAliasPreservesAllLegalStarts() throws {
+        typealias Model = AuthoredSequenceStorageModel
+        let starts = try Model.Machine.initialMachines()
+        #expect(starts.count == 2)
+        #expect(Set(starts.map(\.state.marked)) == [false, true])
+        for start in starts {
+            let sequence: Model.Offsets = start.state.zero
+            #expect((0..<3).map { sequence.element(at: $0) } == [3, 1, 3])
+            #expect(sequence.element(at: 3) == nil)
+        }
+
+        let preferred = try Model.Machine.makeMachine()
+        #expect(preferred.state == Model.State.initial)
+        var other = Model.State.initial
+        other.marked = true
+        let selected = try Model.Machine.makeMachine(other)
+        #expect(selected.state == other)
+    }
+
     @Test("a zero-based sequence field keeps its authored storage form")
     func zeroBasedSequenceFieldKeepsStorageForm() throws {
         let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

@@ -29,11 +29,17 @@ extension NativeSwiftEmitter {
 
     func nativeConfigurationValue(_ value: String, field: String, type: CompiledValueType) throws -> String {
         guard needsConfigurationProjection(field) else { return value }
+        if type == .string, model.authoredConfigurationTypes[field] == .swiftString {
+            return "SwiftTLA._NativeString(sourceString: \(value))"
+        }
         return "(try SwiftTLA._NativeMachineOperations.checkedProjection(\(value)) as \(try swiftType(type)))"
     }
 
     func authoredConfigurationValue(_ value: String, field: String, type: CompiledValueType) throws -> String {
         guard needsConfigurationProjection(field) else { return value }
+        if type == .string, model.authoredConfigurationTypes[field] == .swiftString {
+            return "try SwiftTLA._NativeMachineOperations.authoredString(\(value))"
+        }
         return "try SwiftTLA._NativeMachineOperations.checkedProjection((\(value)) as \(try swiftType(type)))"
     }
 

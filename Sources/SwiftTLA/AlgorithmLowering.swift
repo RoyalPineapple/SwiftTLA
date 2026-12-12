@@ -1210,7 +1210,7 @@ enum AlgorithmLowerer {
             case .functionSet(let domain, let range): return .functionSet(rewritten(domain, localRoots: localRoots), rewritten(range, localRoots: localRoots))
             case .randomSubset(let count, let domain): return .randomSubset(rewritten(count, localRoots: localRoots), rewritten(domain, localRoots: localRoots))
             case .randomElement(let domain): return .randomElement(rewritten(domain, localRoots: localRoots))
-            case .foldFunction(let operation, let initial, let sequence):
+            case .foldFunction(let operation, let initial, let sequence, let direction):
                 return .foldFunction(
                     FormalLambda(
                         parameters: operation.parameters,
@@ -1220,7 +1220,7 @@ enum AlgorithmLowerer {
                         )
                     ),
                     initial: rewritten(initial, localRoots: localRoots),
-                    sequence: rewritten(sequence, localRoots: localRoots)
+                    sequence: rewritten(sequence, localRoots: localRoots), direction: direction
                 )
             case .operatorApplication(let operation, let arguments):
                 let rewrittenOperator: FormalOperator

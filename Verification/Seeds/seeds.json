@@ -140,6 +140,26 @@
     "why": "A state liveness property with a violating fair lasso is reported as satisfied."
   },
   {
+    "id": "liveness-prefix-keeps-unsorted-edges",
+    "construct": "ordered witness prefix through the generated trace search",
+    "file": "Sources/SwiftTLA/LivenessChecker.swift",
+    "find": "for edge in row.sorted(by: orderedBy) {",
+    "replace": "for edge in row {",
+    "expect_layer": "tests",
+    "expect_test": "LivenessTraversalTests/prefixUsesFirstOrderedEdge",
+    "why": "An equal-length path through the first edge in storage order wins over the first edge in action order. The expected state and action sequences catch the change even though reachability is identical."
+  },
+  {
+    "id": "liveness-leads-to-reach-crosses-response",
+    "construct": "leads-to candidates reachable without satisfying the response",
+    "file": "Sources/SwiftTLA/LivenessChecker.swift",
+    "find": "let cycleStates = try traversal.reachable(from: Array(triggers), in: negative)",
+    "replace": "let cycleStates = try traversal.reachable(from: Array(triggers))",
+    "expect_layer": "tests",
+    "expect_test": "LivenessTraversalTests/leadsToDoesNotCrossResponse",
+    "why": "The fair components include states accessible only by crossing the response. The expected component set detects the extra states even if the restricted prefix still produces the right witness."
+  },
+  {
     "id": "pair-wired-effect-skips-its-queue",
     "construct": "pair of machines: wired effect",
     "file": "Sources/SwiftTLA/PairedMachines.swift",
@@ -623,13 +643,13 @@
   },
   {
     "id": "helper-reduce-folds-last-element-first",
-    "construct": "Parser: Swift reduce inside a helper function",
-    "file": "Sources/SwiftTLANativeCompiler/SpecParser+HelperFunctions.swift",
-    "find": "            .tupleDynamicAccess(.variable(sequence), .subtract(.add(length, .int(1)), .variable(index)))))",
-    "replace": "            .tupleDynamicAccess(.variable(sequence), .variable(index))))",
+    "construct": "Sequence fold direction from helper and model syntax",
+    "file": "Sources/SwiftTLA/TypedValues.swift",
+    "find": "initial: initial, sequence: base, direction: direction)",
+    "replace": "initial: initial, sequence: base, direction: .right)",
     "expect_layer": "tests",
     "expect_test": "HelperFunctionContractTests",
-    "why": "`reduce` is no longer the fold of the reversed sequence, so it combines the last element first. `digits([1, 2])` is 21 in the machine and the export instead of 12: the machine test reads 21, and the checked graph violates AuditReadsTheShelvesInOrder."
+    "why": "A left reduce evaluates the last digit first. The warehouse helper reads 21 for [1, 2] instead of 12."
   },
   {
     "id": "pluscal-repeated-assignment-accepted",
@@ -860,6 +880,16 @@
     "expect_layer": "tests",
     "expect_test": "GeneratorHostNestingLimitTests/deepMachine",
     "why": "The other macro roles still expand, but the generated machine body is missing. The checked-in machine provides a separate whole-file witness for a deep nonempty member expansion."
+  },
+  {
+    "id": "native-report-misstates-invocation-behavior",
+    "construct": "Native graph report carries the actual behavior even when stopped by its state limit",
+    "file": "Sources/SwiftTLA/NativeCheckReport.swift",
+    "find": "context = Context(behavior: behavior, scenario: scenario, hasActionConstraint: Machine.hasActionConstraint,",
+    "replace": "context = Context(behavior: .specification, scenario: scenario, hasActionConstraint: Machine.hasActionConstraint,",
+    "expect_layer": "tests",
+    "expect_test": "NativeCheckReportTests/incompleteScope",
+    "why": "An initial-and-next invocation is labeled as checking the full specification, even though its actual search and state limit are unchanged."
   },
   {
     "id": "host-table-drops-conformance",
@@ -1280,5 +1310,145 @@
     "expect_layer": "tests",
     "expect_test": "PublicActionExpectationTests/orderedFoldOutcome",
     "why": "The terminal write copies the scheduled value. Rejecting that copy loses the ordered overflow report for the first mapping call."
+  },
+  {
+    "id": "authored-string-equality-compares-unnormalized-bytes",
+    "construct": "Native equality of two authored Swift strings",
+    "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
+    "find": "@inlinable public func _nativeAuthoredStringsEqual(_ lhs: String, _ rhs: String) -> Bool { lhs == rhs }",
+    "replace": "@inlinable public func _nativeAuthoredStringsEqual(_ lhs: String, _ rhs: String) -> Bool { lhs.utf8.elementsEqual(rhs.utf8) }",
+    "expect_layer": "tests",
+    "expect_test": "AuthoredStorageTests/authoredStringEquality",
+    "why": "Comparing the raw Swift spellings disables the generated advance action for a decomposed configuration value that is canonically equivalent to the composed state. The test keeps the exact FormalString control separate and checks the authored state after sending the action."
+  },
+  {
+    "id": "authored-string-projection-accepts-noncanonical-formal-value",
+    "construct": "Exact formal string conversion to authored Swift String",
+    "file": "Sources/SwiftTLA/NativeMachineOperations.swift",
+    "find": "        let text = value.formalString\n        guard text.precomposedStringWithCanonicalMapping.utf8.elementsEqual(text.utf8) else {\n            throw TLAStateProjectionDiagnostic.invalidValue(path: \"Swift.String\")\n        }\n        return text",
+    "replace": "        return value.formalString",
+    "expect_layer": "tests",
+    "expect_test": "AuthoredStorageTests/authoredStringEquality",
+    "why": "A decomposed exact formal string can be stored in public String but cannot project back to the same formal bytes. The generated import action must reject it and leave the prior state unchanged."
+  },
+  {
+    "id": "authored-string-equality-binds-caller-operator",
+    "construct": "Library binding of native authored string equality",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift",
+    "find": "let comparison = \"SwiftTLA._nativeAuthoredStringsEqual(\\(lhs), \\(rhs))\"",
+    "replace": "let comparison = \"(\\(lhs) == \\(rhs))\"",
+    "expect_layer": "tests",
+    "expect_test": "AuthoredStorageTests/authoredStringEquality",
+    "why": "A caller overload of Swift String equality can compare bytes instead of canonical identity. The fixture supplies that overload and requires the configuration guard to use the qualified library comparison."
+  },
+  {
+    "id": "native-report-labels-view-as-full-snapshot",
+    "construct": "reported search identity for native validation with a VIEW",
+    "file": "Sources/SwiftTLA/ValidationScenario.swift",
+    "find": "search: (identity: usesView ? .view : .fullSnapshot, viewOperator: selectedViewOperator,",
+    "replace": "search: (identity: .fullSnapshot, viewOperator: selectedViewOperator,",
+    "expect_layer": "tests",
+    "expect_test": "SearchAgreementTests/viewedInvariants",
+    "why": "The search and its findings stay the same, but the report labels reduced outcomes as full-snapshot checks and omits the scope disclosure. The test checks the typed identity and opening lines on exhaustion, counterexample and state-limit outcomes."
+  },
+  {
+    "id": "native-report-drops-selected-view-operator",
+    "construct": "formal operator named by a native report's VIEW",
+    "file": "Sources/SwiftTLA/ValidationScenario.swift",
+    "find": "viewOperator: selectedViewOperator,",
+    "replace": "viewOperator: nil,",
+    "expect_layer": "tests",
+    "expect_test": "SearchAgreementTests/viewedInvariants",
+    "why": "The graph is checked with the selected VIEW and correctly labelled as reduced, but the report loses the selected operator's name."
+  },
+  {
+    "id": "native-report-unknown-masks-failed-requirement",
+    "construct": "native check aggregate with a state-limit result and a failed public expectation",
+    "file": "Sources/SwiftTLA/NativeCheckReport.swift",
+    "find": "if observed != expected {\n                self = .failed",
+    "replace": "if observed != expected && self != .undetermined {\n                self = .failed",
+    "expect_layer": "tests",
+    "expect_test": "PublicActionExpectationTests/clockMutations",
+    "why": "The state limit leaves the range invariant undetermined. This must not mask the separate evidence that the actual public send failed the midnight rollover expectation."
+  },
+  {
+    "id": "native-report-loses-reachability-intent",
+    "construct": "native report requirements retain a scenario's typed reachability intent",
+    "file": "Sources/SwiftTLA/ValidationScenario.swift",
+    "find": "requirements: .init(properties: expectations, deadlock: deadlockExpectation,",
+    "replace": "requirements: .init(properties: [:], deadlock: deadlockExpectation,",
+    "expect_layer": "tests",
+    "expect_test": "NativeCheckReportTests/goalIntent",
+    "why": "The same unreachable goal is informational for a direct query, fails a scenario requiring a witness, and meets a scenario expecting it unreachable. Omitting expectations conflates these results."
+  },
+  {
+    "id": "implicit-terminal-case-not-emitted",
+    "construct": "Real authored enum case for the compiler-owned terminal edge",
+    "file": "Sources/SwiftTLAModelExpansion/ModelExpansion.swift",
+    "find": "                members.append(DeclSyntax(terminal))",
+    "replace": "                // The terminal remains in the expansion's internal case inventory only.",
+    "expect_layer": "tests",
+    "expect_test": "GeneratedAlgorithmMachineTests",
+    "why": "Generated dispatch and the exhaustive raw-value enum control cannot refer to a terminal case that was never added to the authored enum. The failure should surface while building the fixture or checking the terminal edge."
+  },
+  {
+    "id": "left-fold-checks-wrong-end",
+    "construct": "TLA+ checked left reduction",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "let position = foldPosition(direction, index: index, sequence: \"\\(setup)[1]\")",
+    "replace": "let position = foldPosition(.right, index: index, sequence: \"\\(setup)[1]\")",
+    "expect_layer": "tests",
+    "expect_test": "SequenceFoldExportTests",
+    "why": "The action combines the first element first but the overflow observer starts at the last. With [Int.max, 1, -1] it misses the first overflowing prefix."
+  },
+  {
+    "id": "checked-sequence-fold-stores-base",
+    "construct": "TLA+ checked intrinsic fold: successful assignment uses the returned cell",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer.swift",
+    "find": "let success = \"[site |-> 0, operands |-> <<>>, value |-> \\(body)]\"",
+    "replace": "let success = \"[site |-> 0, operands |-> <<>>, value |-> \\(base)]\"",
+    "expect_layer": "tests",
+    "expect_test": "SequenceFoldExportTests|TypedCollectionOperatorTests",
+    "why": "A successful combination stores the starting value in the outcome cell instead of its actual result. The emitted action then picks up the wrong value despite running the same guard. The right-to-left success oracle expects 11 % (8 % 3) = 1, and the zero-divisor case depends on the inner combination producing zero."
+  },
+  {
+    "id": "authored-string-selected-read-throws",
+    "construct": "Generated selected initial value for an authored String",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Machine.swift",
+    "find": "let effect = storesAuthoredString(id) ? \"\" : \"try \"",
+    "replace": "let effect = \"try \"",
+    "expect_layer": "tests",
+    "expect_test": "AuthoredStorageTests/authoredStringEquality",
+    "why": "The generated optional map throws only for checked projections and cannot carry try for the nonthrowing String representation."
+  },
+  {
+    "id": "generated-record-keys-use-client-equality",
+    "construct": "Exact field names in the generated record decoder",
+    "file": "Sources/SwiftTLACompilerSupport/NativeRecordValueMembers.swift",
+    "find": "\"record.fields[\\($0.offset)].name.utf8.elementsEqual(\\(String(reflecting: $0.element)).utf8)\"",
+    "replace": "\"record.fields[\\($0.offset)].name == \\(String(reflecting: $0.element))\"",
+    "expect_layer": "tests",
+    "expect_test": "GeneratedFormalIdentitySourceTests/recordInitializerNames",
+    "why": "Unqualified String equality in the client can be ambiguous and uses canonical equivalence instead of exact formal field spelling."
+  },
+  {
+    "id": "preferred-initializer-loses-field-type",
+    "construct": "Preferred initial values retain the authored field type",
+    "file": "Sources/SwiftTLAModelExpansion/AuthoredStateMacro.swift",
+    "find": "\".value((\\(expression)) as \\(field.type))\"",
+    "replace": "\".value(\\(expression))\"",
+    "expect_layer": "tests",
+    "expect_test": "NestedComposableMacroConformanceTests/generatedTypedSurfaceCompilesExternally",
+    "why": "Without the field's contextual type, Swift infers the formal dictionary alias's literal as an ordinary dictionary. The external client fails to compile."
+  },
+  {
+    "id": "preferred-zero-based-sequence-loses-native-type",
+    "construct": "Preferred initial values for zero-based sequence fields",
+    "file": "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter+Machine.swift",
+    "find": "let needsType = needsStateProjection(field.id) || zeroBasedStateFields.contains(field.id)",
+    "replace": "let needsType = needsStateProjection(field.id)",
+    "expect_layer": "tests",
+    "expect_test": "SequenceIndexConversionTests/preferredSequenceAliasPreservesAllLegalStarts",
+    "why": "A nonempty literal becomes an ordinary dictionary before the generated offset check and the preferred start fails to compile. An empty literal already names its type."
   }
 ]

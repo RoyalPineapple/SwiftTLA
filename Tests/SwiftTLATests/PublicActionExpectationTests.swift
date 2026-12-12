@@ -200,8 +200,10 @@ struct PublicActionExpectationTests {
             static func verify<S: ModelValidationScenario>(_ scenario: S, observed: String) throws {
                 let report = try scenario.checkReport(maximumStates: 4000)
                 guard case .exhausted = report.outcome,
+                      report.selectionSummary == .failed,
                       report.publicActions.map(\.verdict) == [.failed],
                       report.description.contains("validTime  HELD"),
+                      report.description.contains("Selected requirements · FAILED"),
                       report.publicActions[0].detail.contains(observed)
                 else { fatalError(report.description) }
             }
@@ -210,6 +212,12 @@ struct PublicActionExpectationTests {
                 let disabled = DisabledClockChecks.clockCorrectness
                 try verify(wrong, observed: "hour: 23, minute: 0, second: 0")
                 try verify(disabled, observed: "noMatchingSuccessor")
+                let limited = try wrong.checkReport(maximumStates: 1)
+                guard case .incomplete = limited.outcome,
+                      limited.selectionSummary == .failed,
+                      limited.description.contains("validTime  UNDETERMINED"),
+                      limited.description.contains("Selected requirements · FAILED")
+                else { fatalError(limited.description) }
             }
         }
         """#].joined(separator: "\n"))

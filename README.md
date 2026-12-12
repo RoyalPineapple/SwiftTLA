@@ -23,7 +23,7 @@ import SwiftTLAMacros
 @TLAModel
 enum SequentialCounter {
     struct State { var value: Int = 0 }
-    enum Action: String, CaseIterable, Sendable { case advance, Terminating }
+    enum Action: String, CaseIterable, Sendable { case advance }
 
     static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
         Algorithm("counter") {
@@ -46,8 +46,12 @@ print(counter.state.value)  // 1
 
 After that call, `value < 5` still holds. A second `send(.advance)` throws
 `GeneratedMachineError.noMatchingSuccessor` because `Stop()` finished the
-algorithm. The value stays at one. The authored enum includes `.Terminating`
-for the compiler’s final step, which leaves the complete state unchanged.
+algorithm. The value stays at one.
+
+Declare only `advance` in the source enum. SwiftTLA adds the real
+`.Terminating` case for the completed algorithm. The terminal transition
+leaves the entire snapshot unchanged. A switch over `SequentialCounter.Action`
+that lists each case needs a `.Terminating` branch too.
 
 ## Write the system rules
 

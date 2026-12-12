@@ -299,13 +299,19 @@ private struct CollectionEvaluation {
 private struct FoldEvaluation {
     let memberParameter: BinderID
     let accumulatorParameter: BinderID
+    let direction: SequenceFoldDirection
     var members: ArraySlice<CompiledValue>
     var accumulator: CompiledValue
 
-    init(parameters: [BinderID], members: [CompiledValue], initial: CompiledValue) throws {
+    mutating func nextMember() -> CompiledValue? {
+        direction == .left ? members.popFirst() : members.popLast()
+    }
+
+    init(parameters: [BinderID], direction: SequenceFoldDirection, members: [CompiledValue], initial: CompiledValue) throws {
         guard parameters.count == 2 else {
             throw EvalError.invalidArity(.foldFunction, expected: 2, actual: parameters.count)
         }
+        self.direction = direction
         memberParameter = parameters[0]
         accumulatorParameter = parameters[1]
         self.members = members[...]
@@ -346,8 +352,10 @@ private enum EvaluatorTask {
     case caseBranch([CompiledCaseBranch], index: Int, otherwise: CompiledExpression?, scope: EvaluatorScope)
     case caseCondition([CompiledCaseBranch], index: Int, otherwise: CompiledExpression?, scope: EvaluatorScope)
     case exceptFunction(key: CompiledExpression, scope: EvaluatorScope)
-    case foldSequence(parameters: [BinderID], body: CompiledExpression, initial: CompiledExpression, scope: EvaluatorScope)
-    case foldInitial(parameters: [BinderID], body: CompiledExpression, members: [CompiledValue], scope: EvaluatorScope)
+    case foldSequence(parameters: [BinderID], direction: SequenceFoldDirection, body: CompiledExpression,
+                      initial: CompiledExpression, scope: EvaluatorScope)
+    case foldInitial(parameters: [BinderID], direction: SequenceFoldDirection, body: CompiledExpression,
+                      members: [CompiledValue], scope: EvaluatorScope)
     case foldStep(FoldEvaluation, body: CompiledExpression, scope: EvaluatorScope)
     case foldResult(FoldEvaluation, body: CompiledExpression, scope: EvaluatorScope)
     case formalCall(
@@ -623,17 +631,17 @@ struct CompiledEvaluator: Sendable {
                     throw EvalError.expected(.function, actual: [function])
                 }
 
-            case .foldSequence(let parameters, let body, let initial, let scope):
+            case .foldSequence(let parameters, let direction, let body, let initial, let scope):
                 let members = try sequenceElements(from: popValue(from: &values))
-                tasks.append(.foldInitial(parameters: parameters, body: body, members: members, scope: scope))
+                tasks.append(.foldInitial(parameters: parameters, direction: direction, body: body, members: members, scope: scope))
                 tasks.append(.expression(initial, scope))
 
-            case .foldInitial(let parameters, let body, let members, let scope):
-                let fold = try FoldEvaluation(parameters: parameters, members: members, initial: popValue(from: &values))
+            case .foldInitial(let parameters, let direction, let body, let members, let scope):
+                let fold = try FoldEvaluation(parameters: parameters, direction: direction, members: members, initial: popValue(from: &values))
                 tasks.append(.foldStep(fold, body: body, scope: scope))
 
             case .foldStep(var fold, let body, let scope):
-                guard let member = fold.members.popLast() else {
+                guard let member = fold.nextMember() else {
                     values.append(fold.accumulator)
                     continue
                 }
@@ -917,12 +925,12 @@ struct CompiledEvaluator: Sendable {
                     } else {
                         values.append(.boolean(try isEnabled(action, nil)))
                     }
-                case .foldFunction(let parameters):
+                case .foldFunction(let parameters, let direction):
                     let body = expression.children[0]
                     let initial = expression.children[1]
                     let sequence = expression.children[2]
 
-                    tasks.append(.foldSequence(parameters: parameters, body: body, initial: initial, scope: scope))
+                    tasks.append(.foldSequence(parameters: parameters, direction: direction, body: body, initial: initial, scope: scope))
                     tasks.append(.expression(sequence, scope))
                 case .sequenceSelect(let binder):
                     let sequence = expression.children[0]

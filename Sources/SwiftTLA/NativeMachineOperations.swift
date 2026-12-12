@@ -308,6 +308,10 @@ public func _nativeFormalInt(_ value: Int) -> TLAValue { .int(value) }
 @_documentation(visibility: internal)
 public func _nativeFormalString(_ value: String) -> TLAValue { .string(value) }
 
+/// Bind Swift's canonical String equality in library scope, away from caller overloads.
+@_documentation(visibility: internal)
+@inlinable public func _nativeAuthoredStringsEqual(_ lhs: String, _ rhs: String) -> Bool { lhs == rhs }
+
 /// Validate generated projections in library scope, away from caller initializers.
 @_documentation(visibility: internal)
 public func _nativeFormalProjection(_ entries: [TLAStateProjection.Entry]) throws -> TLAStateProjection {

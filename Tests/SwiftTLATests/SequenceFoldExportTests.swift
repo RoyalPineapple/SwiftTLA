@@ -4,12 +4,11 @@ import Testing
 @testable import SwiftTLANativeCompiler
 
 /// A Swift `Fold` runs from the last element to the first: `combine(s1, combine(s2, ... combine(sn, base)))`.
-/// That is the meaning of CommunityModules' `FoldRight(op, seq, base)` (SequencesExt.tla). The export writes
-/// the fold as one call to it, with the author's closure as the `LAMBDA`, and carries the operator's text in
-/// the root module so that the meaning does not depend on TLC's class path.
+/// Total bodies use CommunityModules' `FoldRight(op, seq, base)` (SequencesExt.tla). Reached body failures in
+/// direct assignments and lexical bindings instead use a cell with the same traversal order.
 ///
 /// The expected text in this suite is written by hand from the models it names.
-@Suite("Sequence folds export as one FoldRight call")
+@Suite("Sequence folds preserve traversal and outcomes in TLA+")
 struct SequenceFoldExportTests {
     /// CommunityModules' FoldRight, with its MapThenFoldSet and Min calls written out.
     static let foldRight = """
@@ -28,14 +27,14 @@ struct SequenceFoldExportTests {
         @TLAModel
         enum SequenceFoldModel {
             struct State {
-                var values: [Int] = [1, 2, 3]
-                var total: Int = 0
+                var values: [Bool] = [true, false, true]
+                var total: Bool = false
             }
             enum Action: String, CaseIterable, Sendable { case fold }
             static var spec: TLASpec {
                 #spec(State.self, actions: Action.self) { state in
                     Do(Action.fold) {
-                        Assign(state.total, to: Fold(state.values.expr, startingWith: 10) { item, total in item - total })
+                        Assign(state.total, to: Fold(state.values.expr, startingWith: false) { item, total in item == total })
                     }
                 }
             }
@@ -57,10 +56,10 @@ struct SequenceFoldExportTests {
         })
     }
 
-    @Test("a sequence fold is one FoldRight call with the closure, the sequence, then the base")
+    @Test("a total sequence fold is one FoldRight call with the closure, the sequence, then the base")
     func sequenceFold() throws {
         let tla = try CompiledModel(source: Self.model, declarationNamed: "SequenceFoldModel").render().tlaBundle.tla
-        #expect(tla.contains("FoldRight(LAMBDA item, total_1 : (item - total_1), values, 10)"))
+        #expect(tla.contains("FoldRight(LAMBDA item, total_1 : (item = total_1), values, FALSE)"))
         #expect(Self.occurrences(of: Self.foldRight, in: tla) == 1)
         for expansion in ["foldSuffix", "foldCombine", "foldSequence", "foldBase"] {
             #expect(!tla.contains(expansion))
@@ -70,14 +69,14 @@ struct SequenceFoldExportTests {
     @Test("the FoldRight definition takes names that the module does not declare")
     func definitionAvoidsDeclaredNames() throws {
         let source = Self.model
-            .replacingOccurrences(of: "var values: [Int] = [1, 2, 3]", with: "var seq: [Int] = [1, 2, 3]\n        var op: Int = 0")
+            .replacingOccurrences(of: "var values: [Bool] = [true, false, true]", with: "var seq: [Bool] = [true, false, true]\n        var op: Int = 0")
             .replacingOccurrences(of: "state.values.expr", with: "state.seq.expr")
         let tla = try CompiledModel(source: source, declarationNamed: "SequenceFoldModel").render().tlaBundle.tla
         #expect(tla.contains("VARIABLES seq, op, total\n"))
         #expect(tla.contains("LOCAL FoldRight(op_(_, _), seq_, base) ==\n"))
         #expect(tla.contains("IN op_(seq_[x], iter(s \\ {x}))\n"))
         #expect(tla.contains("IN iter(DOMAIN seq_)\n"))
-        #expect(tla.contains("FoldRight(LAMBDA item, total_1 : (item - total_1), seq, 10)"))
+        #expect(tla.contains("FoldRight(LAMBDA item, total_1 : (item = total_1), seq, FALSE)"))
     }
 
     @Test("Tower of Hanoi writes each of its three folds as FoldRight")
@@ -147,5 +146,109 @@ struct SequenceFoldExportTests {
         let tla = try source.render(linking: [target]).tlaBundle.tla
         #expect(tla.contains("abstract == INSTANCE TotalTarget WITH value <- (FoldRight(LAMBDA item, total : (item + total), values, 0))\n"))
         #expect(Self.occurrences(of: "LOCAL FoldRight(op(_, _), seq, base) ==\n", in: tla) == 1)
+    }
+}
+
+extension SequenceFoldExportTests {
+    @Test("Both sum actions guard the first overflowing combination in their own traversal order")
+    func checkedSumDirections() throws {
+        let model = try compiledFixture(SequenceDirectionMachine.self, in: "ArrayValueFixtures.swift")
+        let module = try model.render().tlaBundle.tla
+        let lines = module.split(separator: "\n")
+        for action in ["sumLeft", "sumRight"] {
+            let definition = try #require(lines.first { $0.hasPrefix("\(action) == ") })
+            #expect(definition.contains("_foldObservation_suffix"))
+            #expect(definition.contains("site |-> 1"))
+            let reversed = action == "sumLeft"
+            #expect(!definition.contains("FoldRight("))
+            #expect(definition.contains(" - __SequenceDirectionMachine_foldObservation_index") == reversed)
+        }
+        let failures = lines.filter { $0.hasPrefix("__SwiftTLAOverflowFailure") && $0.contains("_foldObservation_suffix") }
+        #expect(failures.count == 4)
+    }
+}
+
+extension SequenceFoldExportTests {
+    @Test("The two traversals of [true, false] differ in both the generated machine and TLC",
+          .enabled(if: pinnedTLCIsInstalled))
+    func flagFoldDirections() throws {
+        var machine = try FlagFoldMachine.Machine.makeMachine()
+        try machine.send(.scan)
+        #expect(machine.state.finished)
+        #expect(!machine.state.forward)
+        #expect(machine.state.backward)
+
+        let rendered = try compiledFixture(FlagFoldMachine.self, in: "ArrayValueFixtures.swift").render()
+        try #require(rendered.checkNames.contains("Directions"))
+        let (count, output) = try pinnedTLCDistinctStates(rendered, id: "sequence-fold-directions")
+        #expect(count == 2, "\(output)")
+    }
+}
+
+extension SequenceFoldExportTests {
+    private func checkedFold(input: [Int]) throws -> RenderedSpecification {
+        let configuration = try Self.configuration([("input", .tuple(input.map(TLAValue.int)))])
+        return try compiledFixture(CheckedSequenceFoldMachine.self, in: "ArrayValueFixtures.swift")
+            .render(configuration: configuration)
+    }
+
+    @Test("Fallible fold assignments and lexical bindings use one returned cell")
+    func checkedFoldUsesOneCell() throws {
+        let lambda = FormalLambda(parameters: ["item", "accumulated"],
+            body: .modulo(.variable("item"), .variable("accumulated")))
+        let fold = StateExpr.foldFunction(lambda, initial: .int(3), sequence: .variable("values"))
+        let rawAssignment = try canonicalTestSpec(
+            variables: [("values", .value(.tuple([.int(11), .int(8)]))), ("result", .value(.int(0)))],
+            actions: [("assignFold", .assign(.named("result"), fold), [])]
+        ).compile().productExport().tlaBundle.tla
+        let scheduled = try checkedFold(input: [11, 8]).tlaBundle.tla
+        for (action, module) in [("assignFold", rawAssignment), ("direct", scheduled), ("captured", scheduled)] {
+            let definition = try #require(module.split(whereSeparator: \.isNewline).first { $0.hasPrefix("\(action) == ") })
+            #expect(Self.occurrences(of: "[site |-> 0, operands", in: String(definition)) == 2)
+            #expect(!definition.contains("FoldRight("))
+            #expect(definition.contains(".site = 0"))
+            #expect(definition.contains(".value"))
+        }
+    }
+
+    @Test("The intrinsic fold commits its right-to-left result or reports its reached modulo error",
+          .enabled(if: pinnedTLCIsInstalled))
+    func checkedFoldSuccessAndFailure() throws {
+        for action in [CheckedSequenceFoldMachine.Action.direct, .captured] {
+            var success = try CheckedSequenceFoldMachine.Machine.makeMachine(configuration: .init(input: [11, 8]))
+            try success.send(action)
+            #expect(success.state.result == 1) // 11 % (8 % 3)
+
+            var failure = try CheckedSequenceFoldMachine.Machine.makeMachine(configuration: .init(input: [11, 9]))
+            let before = failure.snapshot
+            #expect(throws: NativeMachineEvaluationError.divisionByZero) { try failure.send(action) }
+            #expect(failure.snapshot == before)
+        }
+        let (count, output) = try pinnedTLCDistinctStates(checkedFold(input: [11, 8]), id: "checked-fold-success")
+        #expect(count == 2, "\(output)")
+
+        let failure = try checkedFold(input: [11, 9]).tlaBundle
+        let lines = failure.tla.split(whereSeparator: \.isNewline)
+        let predicates = lines.filter { $0.hasPrefix("__SwiftTLADivisionByZeroFailure") }
+        let divisors = lines.filter { $0.hasPrefix("__SwiftTLADivisionByZeroDivisor") }
+        try #require(predicates.count == 2 && divisors.count == 2)
+        let diagnostics = try (predicates + divisors).enumerated().map { index, definition in
+            let name = try #require(definition.split(separator: " ").first)
+            return index < predicates.count ? String(name) : "\(name) = 0"
+        }
+        let probe = """
+        ---- MODULE CheckedSequenceFoldProbe ----
+        EXTENDS \(failure.root.name)
+        FoldFailure == IF \(diagnostics.joined(separator: " /\\ "))
+                      THEN ~ENABLED (direct) /\\ ~ENABLED (captured) ELSE FALSE
+        ====
+        """
+        let config = failure.cfg.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("CONSTANT ") }
+            .map(String.init).joined(separator: "\n")
+        let (outcome, diagnostic) = try pinnedTLCRun(
+            modules: failure.files.map { ($0.name, $0.tla) } + [("CheckedSequenceFoldProbe", probe)],
+            root: "CheckedSequenceFoldProbe", cfg: config + "\nINIT Init\nNEXT Next\nINVARIANT FoldFailure\nCHECK_DEADLOCK FALSE\n",
+            id: "checked-fold-failure")
+        #expect(outcome == .completed, "\(diagnostic)")
     }
 }

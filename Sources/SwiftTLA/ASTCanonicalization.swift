@@ -509,10 +509,11 @@ func stateKey(_ expression: StateExpr, environment: [String: String], next: inou
                 schedule([value, result], environment: environment) { "print(\($0[0]),\($0[1]))" }
             case .printT(let value):
                 schedule([value], environment: environment) { "printT(\($0[0]))" }
-            case .foldFunction(let operation, let initial, let sequence):
+            case .foldFunction(let operation, let initial, let sequence, let direction):
                 let (parameters, extended) = allocate(operation.parameters, environment: environment)
                 tasks.append(.finish(3) {
-                    "fold([\(parameters.joined(separator: ","))],\($0.joined(separator: ",")))"
+                    let name = direction == .left ? "reduce" : "fold"
+                    return "\(name)([\(parameters.joined(separator: ","))],\($0.joined(separator: ",")))"
                 })
                 tasks.append(.expression(sequence, environment: environment))
                 tasks.append(.expression(initial, environment: environment))

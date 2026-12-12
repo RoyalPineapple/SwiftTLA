@@ -1745,7 +1745,9 @@ package final class ParserSession {
             return decodeDictionaryKeyChange(access.declName.baseName.sourceIdentifierName, base: base,
                 arguments: call.arguments, type: baseType, scope: scope)
         case "reduce":
-            return decodeSequenceReduce(call, base: base, baseType: baseType, scope: scope)
+            return decodeSequenceFold(call, base: base, baseType: baseType, direction: .left, scope: scope)
+        case "foldRight":
+            return decodeSequenceFold(call, base: base, baseType: baseType, direction: .right, scope: scope)
         case "overriding":
             guard let selectorSyntax = call.arguments.first?.expression,
                   let selection = typedSelection(of: base, type: baseType, at: selectorSyntax, scope: scope),
@@ -2530,6 +2532,12 @@ package final class ParserSession {
         if let (_, function) = linkedLibraryFunction(call, scope: scope),
            let result = function.signature.returnClause?.type {
             return try? sourceTypeResolver.resolve(result)
+        }
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+           ["reduce", "foldRight"].contains(member.declName.baseName.sourceIdentifierName),
+           let base = member.base, case .array = typedFacadeValueType(base, scope: scope),
+           let initial = call.arguments.first {
+            return typedFacadeValueType(initial.expression, scope: scope)
         }
         if compilerGrammarName(in: call.calledExpression) == "Expr",
            call.arguments.count == 1, let value = call.arguments.first?.expression {

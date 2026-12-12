@@ -171,3 +171,76 @@ enum ArrayPredicateSearchMachine {
         }
     }
 }
+
+@TLAModel
+enum SequenceDirectionMachine {
+    struct State {
+        var values: [Int] = [1, 2, 3]
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case subtractLeft, subtractRight, prepareOverflow, sumLeft, sumRight
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.subtractLeft) { state.result.set(state.values.reduce(10) { $0 - $1 }) }
+            Do(Action.subtractRight) { state.result.set(state.values.foldRight(10) { $0 - $1 }) }
+            Do(Action.prepareOverflow) { state.values.set([Int.max, 1, -1]) }
+            Do(Action.sumLeft) { state.result.set(state.values.reduce(0) { sum, item in sum + item }) }
+            Do(Action.sumRight) { state.result.set(state.values.foldRight(0) { item, sum in item + sum }) }
+        }
+    }
+}
+
+@TLAModel
+enum FlagFoldMachine {
+    struct State {
+        var flags: [Bool] = [true, false]
+        var forward: Bool = false
+        var backward: Bool = false
+        var finished: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable { case scan }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.scan, when: !state.finished) {
+                state.forward.set(state.flags.reduce(false) { seen, flag in !seen && flag })
+                state.backward.set(state.flags.foldRight(false) { flag, seen in !seen && flag })
+                state.finished.set(true)
+            }
+            Invariant("Directions") { !state.finished || (!state.forward && state.backward) }
+        }
+    }
+}
+
+@TLAModel
+enum CheckedSequenceFoldMachine {
+    struct Configuration {
+        @TLADomain(Sequences(of: IntRange(8, through: 11))) let input: [Int]
+    }
+
+    struct State {
+        var values: [Int]
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable { case direct, captured }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (scope: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: scope, values: .value(config.input))
+            Do(Action.direct, when: state.result == 0) {
+                state.result.set(state.values.foldRight(3) { item, accumulated in item % accumulated })
+            }
+            Do(Action.captured, when: state.result == 0) {
+                let folded: Expr<Int> = state.values.foldRight(3) { item, accumulated in item % accumulated }
+                state.result.set(folded)
+            }
+            Invariant("CorrectFold") { state.result == 0 || state.result == 1 }
+        }
+    }
+}

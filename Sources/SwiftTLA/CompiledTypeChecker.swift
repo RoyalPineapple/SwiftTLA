@@ -1784,7 +1784,7 @@ package struct CompiledTypeChecker: Sendable {
                             .sequenceBodyContext(binder: binder, source: 0, expected: expected),
                             .sequenceContext(element: .unknown, source: source), .check(source, expected: .unknown),
                         ])
-                    case .foldFunction(let parameters):
+                    case .foldFunction(let parameters, _):
                         guard parameters.count == 2 else { throw CompiledValueType.diagnostic("fold", "expected two lambda parameters") }
                         let source = expression.children[2]
                         ancestors.append(expression)

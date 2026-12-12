@@ -25,6 +25,10 @@ struct ProcessFairnessExemptionTests {
         }
         #expect(fairGraph.behavior == emptyGraph.behavior)
         #expect(fair.checking.properties == empty.checking.properties)
+        #expect(fair.context.scenario?.selectedFairnessProfile == nil)
+        #expect(empty.context.scenario?.selectedFairnessProfile == "noGrantAssumption")
+        #expect(fair.context.suppliedFairness?.map(\.isStrong) == [false])
+        #expect(empty.context.suppliedFairness?.isEmpty == true)
         #expect(fair.effectiveFairness?.map(\.isStrong) == [false])
         #expect(empty.effectiveFairness?.isEmpty == true)
         #expect(fairGraph.temporalResults[.eventuallyOwns]?.status == .satisfied)

@@ -23,6 +23,12 @@ is permitted in the current state. Both methods can throw. `state` exposes the
 current values of declared variables; the machine also preserves compiler
 control state internally.
 
+Algorithms with a terminal step can omit `Terminating` from the authored
+`Action` enum. SwiftTLA adds the case if needed. Include it when listing every
+case in a Swift switch. It also appears in `allCases` on a `CaseIterable` action
+enum. When the machine finishes, sending the terminal action leaves its
+snapshot unchanged.
+
 SwiftUI stores the generated machine directly in `@State`. A successful
 `send(_:)` replaces the complete value with its next state.
 
@@ -54,6 +60,14 @@ Logical out-of-domain function calls remain reached model failures.
 An assumption-only model without parameters has one empty initial state.
 An empty set of initial states represents a different outcome.
 When domain membership does not require enumeration, you can supply a typed initial state to `makeMachine(_:)`.
+
+## Ordered sequence expressions
+
+In `#spec`, `state.values.reduce(seed) { result, item in … }` visits elements
+from first to last. Use `state.values.foldRight(seed) { item, result in … }`
+to visit from last to first. Both return the seed for an empty sequence.
+Replace older sequence calls to `Fold(state.values, startingWith: seed)` with
+`state.values.foldRight(seed)`, keeping the closure and its argument order.
 
 ## Property checks
 

@@ -17,6 +17,44 @@ struct AuthoredStorageTests {
         }
     }
 
+    @Test("Authored string equality uses Swift canonical equivalence and keeps the formal boundary checked")
+    func authoredStringEquality() throws {
+        let members = try generatedMemberSources(of: "AuthoredStringModel", in: "AuthoredStringFixtures.swift")
+        #expect(!members.isEmpty)
+        let generated = members.values.joined(separator: "\n")
+        #expect(generated.contains("SwiftTLA._nativeAuthoredStringsEqual("))
+        #expect(generated.split(separator: "\n").contains {
+            $0.contains("_nativeAuthoredStringsEqual(") && $0.contains("configuration.")
+        })
+        #expect(!generated.contains("checkedProjection("))
+        let compact = generated.filter { !$0.isWhitespace && $0 != "`" }
+        let selectedRead = "_selectedInitial.map{SwiftTLA._NativeString(sourceString:$0.label)}"
+        #expect(compact.contains(selectedRead))
+        #expect(!compact.contains("try" + selectedRead))
+
+        let composed = "é"
+        let decomposed = "e\u{301}"
+        let configuration = try AuthoredStringModel.Configuration(needle: decomposed)
+        let composedConfiguration = try AuthoredStringModel.Configuration(needle: composed)
+        #expect(configuration == composedConfiguration)
+        #expect(Set([configuration, composedConfiguration]).count == 1)
+        var machine = try AuthoredStringModel.Machine.makeMachine(configuration: configuration)
+        var equivalentState = machine.state
+        equivalentState.label = decomposed
+        #expect(machine.state == equivalentState)
+        #expect(Set([machine.state, equivalentState]).count == 1)
+        #expect(machine.configuration.needle.utf8.elementsEqual(decomposed.utf8))
+        #expect(machine.state.label.utf8.elementsEqual(composed.utf8))
+        let selected = try AuthoredStringModel.Machine.makeMachine(machine.state, configuration: configuration)
+        #expect(selected.snapshot == machine.snapshot)
+        try machine.send(.advance)
+        #expect(machine.state.advanced)
+        #expect(machine.state.label.utf8.elementsEqual(composed.utf8))
+        #expect(machine.state.raw.formalString.utf8.elementsEqual(decomposed.utf8))
+        #expect(throws: TLAStateProjectionDiagnostic.self) { try machine.send(.importRaw) }
+        #expect(machine.state.label.utf8.elementsEqual(composed.utf8))
+    }
+
     private func state(_ label: String, _ count: Int, a: Set<Model.Node>, b: Set<Model.Node>) -> Model.State {
         Model.State(note: Model.Note(label: label, count: count),
                     counts: [1: count == 1 ? 1 : 0, 2: count == 2 ? 1 : 0],

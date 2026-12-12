@@ -3,6 +3,7 @@ import Foundation
 import Testing
 @testable import SwiftTLA
 import SwiftTLAMacros
+import SwiftTLANativeCompiler
 import SwiftParser
 import SwiftSyntax
 
@@ -29,6 +30,47 @@ struct GeneratedAlgorithmMachineTests {
         #expect(call.name == "Terminating")
         try machine.send(.Terminating)
         #expect(machine.state.value == 4)
+    }
+
+    @Test("an omitted terminal label is a real case and the same control edge")
+    func suppliesImplicitTerminalAction() throws {
+        typealias Counter = ImplicitTerminationCounter
+        func label(_ action: Counter.Action) -> String {
+            switch action {
+            case .advance: return "advance"
+            case .Terminating: return "Terminating"
+            }
+        }
+        #expect(Counter.Action.allCases.map(label) == ["advance", "Terminating"])
+        #expect(Counter.Action(rawValue: "Terminating") == .Terminating)
+        #expect(ExplicitTerminationCounter.Action.allCases.map(\.rawValue) == ["advance", "Terminating"])
+
+        var machine = try Counter.Machine.makeMachine()
+        #expect(try machine.enabledActions() == [.advance])
+        try machine.send(.advance)
+        let done = machine.snapshot
+        #expect(machine.state.value == 1)
+        #expect(try machine.enabledActions() == [.Terminating])
+        let edges = try machine.successors()
+        #expect(edges.map(\.action).map(label) == ["Terminating"])
+        #expect(edges.map(\.machine.snapshot) == [done])
+        #expect(try machine.formalCall(for: .Terminating) == FormalActionCall(name: "Terminating", arguments: []))
+        #expect(try machine.successor(for: .Terminating, matching: done)?.snapshot == done)
+        try machine.send(.Terminating)
+        #expect(machine.snapshot == done)
+    }
+
+    @Test("omitting the terminal case preserves the exported control graph and configuration")
+    func implicitTerminalHasSameFormalExport() throws {
+        let source = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("ImplicitTerminationFixtures.swift"), encoding: .utf8)
+        let sameName = source.replacingOccurrences(of: "ExplicitTerminationCounter", with: "ImplicitTerminationCounter")
+            .components(separatedBy: "@TLAModel").last ?? ""
+        let explicit = try CompiledModel(source: "@TLAModel" + sameName, declarationNamed: "ImplicitTerminationCounter")
+            .render().tlaBundle
+        let implicit = try compiledFixture(ImplicitTerminationCounter.self, in: "ImplicitTerminationFixtures.swift")
+            .render().tlaBundle
+        #expect(implicit == explicit)
     }
 
     @Test("generated actions accept a case named toInvocation")

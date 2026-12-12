@@ -573,6 +573,16 @@ Each rule is enforced on the authored model, before the compiler reschedules a s
 
 ### Getting stuck and finishing
 
+An authored `Action` enum can omit the compiler-owned `Terminating` case.
+When the compiled algorithm has a terminal step, SwiftTLA adds the case if it
+is missing. After control reaches `Done`, that step leaves the entire snapshot
+unchanged. An explicit terminal case still works, and an authored step named
+`Terminating` keeps its own behavior.
+
+The implicit case is part of the Swift enum. A switch that lists every case
+must include it. For a string-backed `CaseIterable` action enum, it appears in
+`allCases` and has the raw value `"Terminating"` just as an explicit case does.
+
 Checking must report a reachable stuck state as a failure by default. A state is
 stuck when the machine has not finished and no executable transition is enabled.
 Authors must not need to add a declaration to enable this check.
@@ -2004,10 +2014,6 @@ enum Warehouse {
   declared on the module's `RECURSIVE` line, as in `RECURSIVE total(_)`, so it
   may call itself. In an authored PlusCal file the definition belongs in the
   `define` block.
-- **`reduce`** is Swift's fold: it combines the first element first. The
-  language's fold combines the last element first (`FoldRight`), so the export
-  folds the reversed sequence, `[i \in 1..Len(s) |-> s[Len(s) + 1 - i]]`, and
-  the order is the same.
 - **Type checking in Swift.** A call in `#spec` type-checks against an overload
   that the macro adds beside each called helper. The overload takes and returns
   typed model expressions. The model is compiled from the call's syntax, not by
@@ -2017,6 +2023,32 @@ enum Warehouse {
 - **Named cases.** kvsnap's `Util` module, whose `ReduceSet` is a definition
   with an operator parameter called with a `LAMBDA`, and the folds over arrays
   that the SwiftTLA engine models and libraries write out at each use.
+
+### Folding sequences
+
+Use `reduce` to combine elements from first to last. The closure takes the
+accumulator first, as Swift's `Sequence.reduce` does. Use `foldRight` to
+combine from last to first. Its closure takes the element first. For a
+sequence field `state.values` containing `[1, 2, 3]`, these expressions in
+`#spec` produce different results:
+
+```swift
+state.values.reduce(10) { result, item in result - item }    // 4
+state.values.foldRight(10) { item, result in item - result } // -8
+```
+
+The left reduction computes `((10 - 1) - 2) - 3`. The right fold computes
+`1 - (2 - (3 - 10))`. Either returns the starting value on empty input.
+Plain Swift arrays in helpers use Swift's own left-to-right `reduce`.
+
+For an existing sequence call `Fold(values, startingWith: seed) { item, result in … }`,
+use `values.foldRight(seed) { item, result in … }` to keep the direction and
+closure argument order. For example, checked addition starting at zero on
+`[Int.max, 1, -1]` overflows at the second element with `reduce` and returns
+`Int.max` with `foldRight`.
+
+Both export through the same TLA+ `FoldRight` operator. The compiler reverses
+the sequence positions for `reduce` and binds its closure's accumulator first.
 
 ### A library in its own module
 

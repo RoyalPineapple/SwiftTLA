@@ -4,8 +4,9 @@ extension StateMachine {
 
     public func checkReport(properties: Set<Property>, checkDeadlock: Bool, maximumStates: Int) throws -> NativeCheckReport<Self> {
         try NativeCheckReport(initial: [self], checking: .init(properties: properties, checkDeadlock: checkDeadlock),
-                              maximumStates: maximumStates, behavior: .specification, fairness: nil, scenario: nil,
-                              search: ReachabilityGraph.search([self], maximumStates: maximumStates))
+                              maximumStates: maximumStates, behavior: .specification, fairness: nil,
+                              search: (identity: .fullSnapshot, viewOperator: nil,
+                                       run: ReachabilityGraph.search([self], maximumStates: maximumStates)))
     }
 }
 
@@ -18,12 +19,54 @@ extension GeneratedModelFields {
     }
 }
 
+/// How a native check identifies states during search.
+public enum NativeSearchIdentity: Equatable, Sendable {
+    /// States compare by their complete execution snapshots.
+    case fullSnapshot
+    /// Different complete snapshots can share the identity selected by a VIEW.
+    case view
+}
+
 /// Findings from one concrete native check. Witnesses retain complete execution snapshots.
 public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringConvertible {
     public enum Outcome: Sendable {
         case counterexample(SafetyCounterexample<Machine>)
         case exhausted(ReachabilityGraph<Machine>)
         case incomplete
+    }
+
+    /// Whether the selected requirements matched their expected outcomes in this report's search scope.
+    public enum SelectionSummary: Equatable, Sendable {
+        /// No requirement was selected. Reachability observations without an expectation are informational.
+        case noRequirements
+        /// Every selected requirement matched, including any expected violation.
+        case metWithinScope
+        /// At least one selected requirement failed.
+        case failed
+        /// A selected requirement has no established verdict and none is known to have failed.
+        case undetermined
+
+        fileprivate mutating func record(_ observed: ValidationExpectation?, expecting expected: ValidationExpectation) {
+            guard self != .failed else { return }
+            guard let observed else {
+                self = .undetermined
+                return
+            }
+            if observed != expected {
+                self = .failed
+            } else if self == .noRequirements {
+                self = .metWithinScope
+            }
+        }
+
+        fileprivate var label: String {
+            switch self {
+            case .noRequirements: "NONE"
+            case .metWithinScope: "MET WITHIN SCOPE"
+            case .failed: "FAILED"
+            case .undetermined: "UNDETERMINED"
+            }
+        }
     }
 
     public enum Goal: Sendable {
@@ -36,29 +79,74 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         public let name: String
         public let isStrong: Bool
         public let usesProjection: Bool
+
+        init(_ condition: MachineFairnessCondition<Machine.Snapshot, Machine.Action>) {
+            name = condition.name
+            isStrong = condition.isStrong
+            usesProjection = condition.changes != nil
+        }
+    }
+
+    /// Settings for this graph traversal, available even when search stops early.
+    public struct Context: Sendable {
+        public struct Scenario: Sendable {
+            public let displayName: String
+            /// The scenario's configured mode. A check report always runs a graph traversal.
+            public let configuredCheckingMode: ValidationCheckingMode
+            /// The selection for formal export. Native graph traversal does not apply this symmetry.
+            public let formalSymmetry: String?
+            /// The requested profile. Actual fairness scopes are reported separately.
+            public let selectedFairnessProfile: String?
+        }
+
+        public let behavior: ModelBehavior
+        /// Nil for a check started from the current machine. Scenario inputs are listed in `startingSnapshots`.
+        public let scenario: Scenario?
+        /// Whether the machine exposes a native action constraint. State-constraint presence and
+        /// excluded state or transition counts are unavailable through the report's traversal interface.
+        public let hasActionConstraint: Bool
+        /// The machine's configuration description, if provided by the machine.
+        public let configurationDescription: String?
+        /// Scopes supplied when starting the search. Nil if resolved by the graph from the machine.
+        public let suppliedFairness: [FairnessScope]?
+    }
+
+    struct Requirements {
+        var properties: [Machine.Property: ValidationExpectation] = [:]
+        var deadlock: ValidationExpectation?
+        var postcondition: (name: String, expected: ValidationExpectation)?
+        var publicActions: [PublicActionResult] = []
     }
 
     public let outcome: Outcome
+    public let selectionSummary: SelectionSummary
     public let startingSnapshots: [Machine.Snapshot]
+    public let context: Context
     public let maximumStates: Int
     public let checking: ModelChecks<Machine.Property>
+    public let searchIdentity: NativeSearchIdentity
+    /// The selected formal VIEW operator, when the scenario provides its name.
+    public let selectedViewOperator: String?
     public let goals: [Machine.Property: Goal]
-    /// Nil when the check stopped before temporal analysis or could not resolve fairness.
+    /// The graph's fairness scopes. Nil for an early stop or when the fairness query failed.
     public let effectiveFairness: [FairnessScope]?
     public let publicActions: [PublicActionResult]
     public let description: String
 
     init(initial: [Machine], checking: ModelChecks<Machine.Property>, maximumStates: Int,
-         behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?, scenario: String?, profile: String? = nil,
-         publicActions: [PublicActionResult] = [], search: ReachabilityGraph<Machine>.Search) throws {
-        self.publicActions = publicActions
+         behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?, scenario: Context.Scenario? = nil,
+         requirements: Requirements = .init(),
+         search: (identity: NativeSearchIdentity, viewOperator: String?, run: ReachabilityGraph<Machine>.Search)) throws {
+        publicActions = requirements.publicActions
         guard let machine = initial.first else { throw ExplorationError.noInitialStates }
         self.checking = checking
         self.maximumStates = maximumStates
+        searchIdentity = search.identity
+        selectedViewOperator = search.identity == .view ? search.viewOperator : nil
         startingSnapshots = initial.map(\.snapshot)
         do {
             switch try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,
-                checking: checking, behavior: behavior, fairness: fairness, search: search) {
+                checking: checking, behavior: behavior, fairness: fairness, search: search.run) {
             case .counterexample(let witness): outcome = .counterexample(witness)
             case .exhausted(let graph): outcome = .exhausted(graph)
             }
@@ -75,20 +163,45 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             let effects = requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")
             return try "\(label) → \(machine.describeForReport(state))\(effects)"
         }
-        var lines: [String] = []
+        var lines = ["Search identity · \(search.identity == .view ? "VIEW" : "full snapshot")"]
+        if search.identity == .view {
+            lines.append("Different complete snapshots may share this identity. Checks are scoped to retained representatives.")
+            lines.append("Invariants and reachability also check applicable constraint boundaries.")
+            if let selectedViewOperator { lines.append("VIEW operator · \(selectedViewOperator)") }
+        }
         var goals: [Machine.Property: Goal] = [:]
         let selected = checking.properties.sorted { name($0) < name($1) }
         let selectedGoals = Set(Machine.reachabilityProperties).intersection(checking.properties)
+        var summary = SelectionSummary.noRequirements
+        let deadlockIntent = requirements.deadlock == .violated ? " · expected deadlock" : ""
+        let deadlockVerdict: ValidationExpectation?
+        func appendResult(_ property: Machine.Property, observed: ValidationExpectation?, verdict: String) {
+            let explicitExpectation = requirements.properties[property]
+            let isGoal = selectedGoals.contains(property)
+            if let expected = explicitExpectation ?? (isGoal ? nil : .satisfied) {
+                summary.record(observed, expecting: expected)
+            }
+            let intent = switch (isGoal, explicitExpectation) {
+            case (true, .some(.satisfied)): " · expected reachable"
+            case (true, .some(.violated)): " · expected unreachable"
+            case (false, .some(.violated)): " · expected violation"
+            default: ""
+            }
+            lines.append("\(name(property))  \(verdict)\(intent)")
+        }
         for property in selectedGoals { goals[property] = .undetermined }
         switch outcome {
         case .counterexample(let witness):
             lines.append("COUNTEREXAMPLE")
             effectiveFairness = nil
             for property in selected {
-                let verdict = witness.violations.contains(.invariant(property)) ? "VIOLATED" : "UNDETERMINED · safety check stopped"
-                lines.append("\(name(property))  \(verdict)")
+                let violated = witness.violations.contains(.invariant(property))
+                appendResult(property, observed: violated ? .violated : nil,
+                    verdict: violated ? "VIOLATED" : "UNDETERMINED · safety check stopped")
             }
-            if witness.violations.contains(.deadlock) { lines.append("DEADLOCK") }
+            let foundDeadlock = witness.violations.contains(.deadlock)
+            deadlockVerdict = foundDeadlock ? .violated : nil
+            if foundDeadlock { lines.append("DEADLOCK" + deadlockIntent) }
             if let first = witness.trace.first { lines.append(try "From \(machine.describeForReport(first.state))") }
             for index in witness.trace.indices.dropFirst() {
                 let edge = witness.trace[index]
@@ -97,15 +210,17 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             }
         case .incomplete:
             effectiveFairness = nil
+            deadlockVerdict = nil
             lines.append("INCOMPLETE · another distinct state exceeded the \(maximumStates)-state limit")
-            lines += selected.map { "\(name($0))  UNDETERMINED · state limit" }
+            for property in selected { appendResult(property, observed: nil, verdict: "UNDETERMINED · state limit") }
         case .exhausted(let graph):
             lines.append("Search exhausted")
-            effectiveFairness = graph.fairnessFailure == nil ? graph.selectedFairness.map {
-                FairnessScope(name: $0.name, isStrong: $0.isStrong, usesProjection: $0.changes != nil)
-            } : nil
+            deadlockVerdict = graph.deadlockedStates.isEmpty ? .satisfied : .violated
+            if checking.checkDeadlock, deadlockVerdict == .violated { lines.append("DEADLOCK" + deadlockIntent) }
+            effectiveFairness = graph.fairnessFailure == nil ? graph.selectedFairness.map(FairnessScope.init) : nil
             if !graph.temporalResults.isEmpty {
-                let source = behavior == .initialAndNext ? "initial and next" : fairness == nil ? "machine default" : (profile ?? "scenario selection")
+                let source = behavior == .initialAndNext ? "initial and next" : fairness == nil ? "machine default"
+                    : (scenario?.selectedFairnessProfile ?? "scenario selection")
                 if let effectiveFairness {
                     lines.append("Fairness (\(source)): " + (effectiveFairness.isEmpty ? "none" : effectiveFairness.map {
                         "\($0.isStrong ? "strong" : "weak") \($0.name)" + ($0.usesProjection ? " (projected progress)" : "")
@@ -113,23 +228,29 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                 } else { lines.append("Fairness unavailable") }
             }
             for property in selected {
-                let label = name(property)
                 if selectedGoals.contains(property) {
                     switch graph.reachabilityResults[property] {
                     case .reached(let state):
                         let path = try graph.trace(to: state)
                         let boundary = !graph.contains(state)
                         goals[property] = .reached(path: path, atConstraintBoundary: boundary)
-                        lines.append(label + "  REACHED" + (path.count == 1 ? " at start" : "") + (boundary ? " · matched at constraint boundary" : ""))
+                        appendResult(property, observed: .satisfied, verdict: "REACHED"
+                            + (path.count == 1 ? " at start" : "") + (boundary ? " · matched at constraint boundary" : ""))
                         if let first = path.first { lines.append(try "From \(machine.describeForReport(first.state))") }
                         for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }
                     case .unreachable:
                         goals[property] = .unreachable
-                        lines.append(label + "  UNREACHABLE")
-                    case nil: lines.append(label + "  UNDETERMINED · missing result")
+                        appendResult(property, observed: .violated, verdict: "UNREACHABLE")
+                    case nil: appendResult(property, observed: nil, verdict: "UNDETERMINED · missing result")
                     }
                 } else if let result = graph.temporalResults[property] {
-                    lines.append("\(label)  \(String(describing: result.status).uppercased()) · \(result.reason.rawValue)")
+                    let observed: ValidationExpectation? = switch result.status {
+                    case .satisfied: .satisfied
+                    case .violated: .violated
+                    case .unavailable: nil
+                    }
+                    appendResult(property, observed: observed,
+                        verdict: "\(String(describing: result.status).uppercased()) · \(result.reason.rawValue)")
                     if let witness = result.witness {
                         if let first = witness.prefix.first { lines.append(try "Prefix from \(machine.describeForReport(first))") }
                         for (action, state) in zip(witness.prefixActions, witness.prefix.dropFirst()) { lines.append(try step(action, state)) }
@@ -137,21 +258,45 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                         for (action, state) in zip(witness.cycleActions, witness.cycle.dropFirst()) { lines.append(try step(action, state)) }
                     }
                 } else if Machine.invariantProperties.contains(property) {
-                    lines.append(label + "  HELD in every checked state")
+                    appendResult(property, observed: .satisfied, verdict: "HELD in every checked state")
                 } else if Machine.refinementProperties.contains(property) {
-                    lines.append(label + (graph.refinementFailures[property] == nil ? "  HELD" : "  VIOLATED"))
+                    let held = graph.refinementFailures[property] == nil
+                    appendResult(property, observed: held ? .satisfied : .violated, verdict: held ? "HELD" : "VIOLATED")
                 } else {
-                    lines.append(label + "  UNDETERMINED · missing result")
+                    appendResult(property, observed: nil, verdict: "UNDETERMINED · missing result")
                 }
             }
         }
-        if let scenario { lines.insert("Scenario \(scenario)", at: 0) }
+        if checking.checkDeadlock {
+            summary.record(deadlockVerdict, expecting: requirements.deadlock ?? .satisfied)
+            if deadlockVerdict == .satisfied { lines.append("Deadlock  ABSENT" + deadlockIntent) }
+            if deadlockVerdict == nil { lines.append("Deadlock  UNDETERMINED" + deadlockIntent) }
+        }
+        if let postcondition = requirements.postcondition {
+            summary.record(nil, expecting: postcondition.expected)
+            lines.append("\(postcondition.name)  UNDETERMINED · postcondition result unavailable")
+        }
+        if let scenario { lines.insert("Scenario \(scenario.displayName)", at: 0) }
         lines.append(try "Start: " + startingSnapshots.map { try machine.describeForReport($0) }.joined(separator: " | "))
-        if let configuration = machine.configurationForReport { lines.append("Configuration: " + configuration) }
+        context = Context(behavior: behavior, scenario: scenario, hasActionConstraint: Machine.hasActionConstraint,
+            configurationDescription: machine.configurationForReport,
+            suppliedFairness: behavior == .initialAndNext ? [] : fairness?.map(FairnessScope.init))
+        if let configuration = context.configurationDescription { lines.append("Configuration: " + configuration) }
         lines.append("Scope: \(maximumStates)-state limit · deadlock checking \(checking.checkDeadlock ? "on" : "off")")
+        lines.append("Traversal · native graph · \(behavior == .specification ? "specification" : "initial and next")")
+        let actionConstraint = context.hasActionConstraint ? "enabled" : "absent"
+        lines.append("Constraints · action constraint \(actionConstraint) · state-constraint declaration and excluded counts unavailable")
+        if let scenario {
+            lines.append("Configured mode · \(scenario.configuredCheckingMode.rawValue) · coverage of legal starts unavailable")
+            if let symmetry = scenario.formalSymmetry { lines.append("Formal symmetry · \(symmetry) · applies to formal export only") }
+            if let profile = scenario.selectedFairnessProfile { lines.append("Selected fairness profile · \(profile)") }
+        }
         for action in publicActions {
+            summary.record(action.verdict == .passed ? .satisfied : .violated, expecting: .satisfied)
             lines.append("\(action.name)  \(action.verdict) · \(action.detail)")
         }
+        selectionSummary = summary
+        lines.append("Selected requirements · \(summary.label)")
         self.goals = goals
         description = lines.joined(separator: "\n")
     }

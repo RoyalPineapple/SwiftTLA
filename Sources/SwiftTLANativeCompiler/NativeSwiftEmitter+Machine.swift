@@ -790,7 +790,8 @@ extension NativeSwiftEmitter {
     private func selectedInitialRead(_ id: VariableID, field: String) throws -> String {
         if needsStateProjection(id) {
             let value = try nativeStateValue(id, from: "$0.\(field)")
-            return "try _selectedInitial.map { \(value) }"
+            let effect = storesAuthoredString(id) ? "" : "try "
+            return "\(effect)_selectedInitial.map { \(value) }"
         }
         return "_selectedInitial.map(\\.\(field))"
     }
@@ -1003,7 +1004,8 @@ extension NativeSwiftEmitter {
                 throw unsupported("preferred initial state field " + name)
             }
             let value = try literal(value, as: type)
-            let native = needsStateProjection(field.id) ? "(\(value) as \(try swiftType(type)))" : value
+            let needsType = needsStateProjection(field.id) || zeroBasedStateFields.contains(field.id)
+            let native = needsType ? "(\(value) as \(try swiftType(type)))" : value
             return field.argumentLabel + ": " + authoredStateValue(field.id, from: native)
         }
         if let values = preferredFields {

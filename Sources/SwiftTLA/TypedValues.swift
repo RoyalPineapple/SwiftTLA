@@ -1550,6 +1550,51 @@ extension TypedExpression where ExpressionValue: FormalSequenceValue {
   }
 }
 
+public enum SequenceFoldDirection: Hashable, Sendable {
+  case left, right
+}
+
+extension StateExpr {
+  // The IR always binds (element, accumulator), irrespective of the Swift argument order.
+  package static func sequenceFold(
+    _ direction: SequenceFoldDirection, _ base: StateExpr, initial: StateExpr,
+    first: String, second: String, body: StateExpr
+  ) -> StateExpr {
+    let parameters = direction == .left ? [second, first] : [first, second]
+    return .foldFunction(FormalLambda(parameters: parameters, body: body),
+                         initial: initial, sequence: base, direction: direction)
+  }
+}
+
+extension TypedExpression where ExpressionValue: FormalSequenceValue {
+  /// Combines the accumulator with each element from first to last, like Swift's Sequence.reduce.
+  @_disfavoredOverload
+  public func reduce<Result: TLAValueType, Combined: TypedExpression<Result>>(
+    _ initial: some TypedExpression<Result>,
+    file: StaticString = #fileID, line: UInt = #line, column: UInt = #column,
+    _ combine: (Expr<Result>, Expr<ExpressionValue.Element>) -> Combined
+  ) -> Expr<Result> {
+    let first = generatedBinderName(file: file, line: line, column: column &* 2)
+    let second = generatedBinderName(file: file, line: line, column: (column &* 2) &+ 1)
+    let body = combine(Expr(.variable(first)), Expr(.variable(second)))
+    return Expr(.sequenceFold(.left, stateExpr, initial: initial.stateExpr,
+                              first: first, second: second, body: body.stateExpr))
+  }
+
+  /// Combines each element with the accumulator, starting at the last element.
+  public func foldRight<Result: TLAValueType, Combined: TypedExpression<Result>>(
+    _ initial: some TypedExpression<Result>,
+    file: StaticString = #fileID, line: UInt = #line, column: UInt = #column,
+    _ combine: (Expr<ExpressionValue.Element>, Expr<Result>) -> Combined
+  ) -> Expr<Result> {
+    let first = generatedBinderName(file: file, line: line, column: column &* 2)
+    let second = generatedBinderName(file: file, line: line, column: (column &* 2) &+ 1)
+    let body = combine(Expr(.variable(first)), Expr(.variable(second)))
+    return Expr(.sequenceFold(.right, stateExpr, initial: initial.stateExpr,
+                              first: first, second: second, body: body.stateExpr))
+  }
+}
+
 /// Folds a sequence from its last position to its first.
 ///
 /// Each step calls `combine` with the element and the result so far. An empty
@@ -1560,20 +1605,7 @@ public func Fold<Sequence: FormalSequenceValue, Result: TLAValueType, Combined: 
   file: StaticString = #fileID, line: UInt = #line, column: UInt = #column,
   _ combine: (Expr<Sequence.Element>, Expr<Result>) -> Combined
 ) -> Expr<Result> {
-  let elementName = generatedBinderName(file: file, line: line, column: column &* 2)
-  let resultName = generatedBinderName(file: file, line: line, column: (column &* 2) &+ 1)
-  let element = Expr<Sequence.Element>(.variable(elementName))
-  let accumulated = Expr<Result>(.variable(resultName))
-  return Expr<Result>(
-    .foldFunction(
-      FormalLambda(
-        parameters: [elementName, resultName],
-        body: combine(element, accumulated).stateExpr
-      ),
-      initial: initial.stateExpr,
-      sequence: sequence.stateExpr
-    )
-  )
+  sequence.foldRight(initial, file: file, line: line, column: column, combine)
 }
 
 /// Starts a formal fold from a concrete formal value.

@@ -352,7 +352,15 @@ struct NativeSwiftEmitter {
         }
     }
 
+    func storesAuthoredString(_ id: VariableID) -> Bool {
+        needsStateProjection(id) && program.variableTypes[id] == .string
+            && program.layout.variables[id.ordinal].authoredSwiftType == .swiftString
+    }
+
     func authoredStateValue(_ id: VariableID, from value: String) -> String {
+        if storesAuthoredString(id) {
+            return "try SwiftTLA._NativeMachineOperations.authoredString(\(value))"
+        }
         if needsStateProjection(id) {
             return "try SwiftTLA._NativeMachineOperations.checkedProjection(\(value))"
         }
@@ -364,6 +372,9 @@ struct NativeSwiftEmitter {
 
     func nativeStateValue(_ id: VariableID, from value: String) throws -> String {
         guard needsStateProjection(id) else { return value }
+        if storesAuthoredString(id) {
+            return "SwiftTLA._NativeString(sourceString: \(value))"
+        }
         let type = try swiftType(program.variableTypes[id]!)
         return "(try SwiftTLA._NativeMachineOperations.checkedProjection(\(value)) as \(type))"
     }
@@ -854,7 +865,7 @@ struct NativeSwiftEmitter {
                 case .setFilter(let binding), .setMap(let binding), .forAll(let binding),
                      .exists(let binding), .choose(let binding), .sequenceSelect(let binding),
                      .functionLiteral(let binding), .letValue(let binding): bound.insert(binding)
-                case .foldFunction(let bindings): bound.formUnion(bindings)
+                case .foldFunction(let bindings, _): bound.formUnion(bindings)
                 case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
                 case .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                      .enabledAction, .nextState, .stutteringStep, .printT, .printReturning:
@@ -1188,7 +1199,7 @@ struct NativeSwiftEmitter {
                  .exists(let binder), .choose(let binder), .sequenceSelect(let binder),
                  .functionLiteral(let binder), .letValue(let binder):
                 bound.insert(binder)
-            case .foldFunction(let binders): bound.formUnion(binders)
+            case .foldFunction(let binders, _): bound.formUnion(binders)
             case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
             case .stateVariable, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                  .enabledAction, .nextState, .stutteringStep, .printT, .printReturning, .call,
@@ -1450,6 +1461,31 @@ struct NativeSwiftEmitter {
         }
     }
 
+    /// An operand whose formal string is the NFC of this Swift expression. An exact
+    /// formal string can use Swift equality here only if its spelling is already NFC.
+    private func canonicalSwiftStringOperand(
+        _ operand: CompiledExpression, state: String, substitutions: [BinderID: String]
+    ) -> String? {
+        guard operand.resultType == .string, expressionValues[operand] == nil,
+              outlineParameters == nil, program.expressionOutlining.uses[operand] == nil else { return nil }
+        switch operand.operation {
+        case .stateVariable(let id):
+            guard !state.isEmpty, storesAuthoredString(id), let member = stateMemberNames[id] else { return nil }
+            // The snapshot is immutable. A String read has no failing projection to defer.
+            return state + "state." + member
+        case .boundValue(let id):
+            guard substitutions[id] == nil, state != "nextState." || successorBindings[id] == nil,
+                  (nativeBinderTypes[id] ?? program.bindingTypes[id]) == .string,
+                  let parameter = program.layout.parameters.first(where: { $0.binder == id }),
+                  model.authoredConfigurationTypes[parameter.reference.name] == .swiftString else { return nil }
+            return "configuration.`\(parameter.reference.name)`"
+        case .value(.string(let text)) where text.precomposedStringWithCanonicalMapping.utf8.elementsEqual(text.utf8):
+            return String(reflecting: text)
+        default:
+            return nil
+        }
+    }
+
     private mutating func scalarExpression(
         _ id: CompiledExpression, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
@@ -1557,6 +1593,12 @@ struct NativeSwiftEmitter {
                     && _domainFunction.keys.allSatisfy { _domainBounds.0 <= $0 && $0 <= _domainBounds.1 }
             }())
             """
+        }
+        if expression == .equal || expression == .notEqual,
+           let lhs = canonicalSwiftStringOperand(node.children[0], state: state, substitutions: substitutions),
+           let rhs = canonicalSwiftStringOperand(node.children[1], state: state, substitutions: substitutions) {
+            let comparison = "SwiftTLA._nativeAuthoredStringsEqual(\(lhs), \(rhs))"
+            return expression == .equal ? comparison : "(!\(comparison))"
         }
         switch expression {
         case .enabledAction(let id):
@@ -2137,7 +2179,7 @@ struct NativeSwiftEmitter {
             try self.expression(node.children[index], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         }
         switch expression {
-        case .foldFunction(let parameters):
+        case .foldFunction(let parameters, let direction):
             guard parameters.count == 2 else { throw unsupported("fold arity") }
             var nested = substitutions
             nested[parameters[0]] = binder(parameters[0])
@@ -2145,7 +2187,8 @@ struct NativeSwiftEmitter {
             let body = try self.expression(node.children[0], state: state, substitutions: nested, activeFunctions: activeFunctions)
             let source = childType(2)
             let elements = try nativeSequenceElements(emit(2), source: source)
-            return "(try \(elements).reversed().reduce(\(try emit(1))) { \(binder(parameters[1])), \(binder(parameters[0])) in \(body) })"
+            let ordered = direction == .left ? elements : "\(elements).reversed()"
+            return "(try \(ordered).reduce(\(try emit(1))) { \(binder(parameters[1])), \(binder(parameters[0])) in \(body) })"
         case .sequenceSelect(let binding):
             let source = childType(0)
             let elements = try nativeSequenceElements(emit(0), source: source)
