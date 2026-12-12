@@ -94,6 +94,7 @@ public struct ActionBinding: Sendable, Hashable {
 
 extension StateExpr {
   package var literalSetMembers: [TLAValue]? {
+    if case .typedEmptySet = self { return [] }
     guard case .setLiteral(let expressions) = self else { return nil }
     let members = expressions.compactMap { expression -> TLAValue? in
       guard case .value(let value) = expression else { return nil }

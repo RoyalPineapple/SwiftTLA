@@ -199,7 +199,7 @@ extension TLASpec {
     switch domain {
     case .setLiteral(let values): alternatives = values
     case .value(.set(let values)): alternatives = values.map(StateExpr.value)
-    case .powerSet: return []
+    case .powerSet, .typedEmptySet: return []
     case .setDifference(.powerSet(let members), .setLiteral(let excluded))
       where excluded.count == 1 && literalSymmetrySet(excluded[0])?.isEmpty == true:
       if let values = literalSymmetrySet(members) { return values }
@@ -219,6 +219,7 @@ extension TLASpec {
   private func literalSymmetrySet(_ expression: StateExpr) -> Set<TLAValue>? {
     switch expression {
     case .value(.set(let values)): return values
+    case .typedEmptySet: return []
     case .assertView(let source, let shape):
       guard let members = literalSymmetrySet(source), shape.accepts(CompiledValue(formal: .set(members))) else {
         return nil

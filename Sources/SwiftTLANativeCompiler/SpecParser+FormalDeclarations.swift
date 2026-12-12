@@ -158,6 +158,8 @@ extension ParserSession {
             return nil
         case .value(let value):
             return value
+        case .typedEmptySet:
+            return .set([])
         case .setLiteral(let elements):
             let values = elements.compactMap(staticConstantValue)
             guard values.count == elements.count else { return nil }

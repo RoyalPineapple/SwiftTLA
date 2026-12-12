@@ -1549,7 +1549,14 @@ package struct CompiledTypeChecker: Sendable {
 
                         ancestors.append(expression)
                         operandFrames.append([:])
-                        let hint: CompiledValueType = if case .set(let item) = expected { item } else { .unknown }
+                        let hint: CompiledValueType
+                        if case .set(let item) = expression.resultType {
+                            hint = item
+                        } else if case .set(let item) = expected {
+                            hint = item
+                        } else {
+                            hint = .unknown
+                        }
                         pending.append(contentsOf: [
                             .finish(expected: expected),
                             .setElements(elements[...], element: hint),

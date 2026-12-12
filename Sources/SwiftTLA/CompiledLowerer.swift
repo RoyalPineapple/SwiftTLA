@@ -1591,6 +1591,9 @@ struct CompiledLowerer {
                     schedule([(lower, "\(path).lower"), (upper, "\(path).upper")], at: path, scope: scope, build: { .integerRange($0[0].expression, $0[1].expression) }, on: &tasks)
                 case .setLiteral(let values):
                     schedule(indexed(values, at: path), at: path, scope: scope, build: { .setLiteral($0.map(\.expression)) }, on: &tasks)
+                case .typedEmptySet(let element):
+                    lowered.append(.init(expression: .init(operation: .setLiteral, resultType: .set(element.type), children: []),
+                        operatorReferences: []))
                 case .tupleLiteral(let values):
                     schedule(indexed(values, at: path), at: path, scope: scope, build: { .tupleLiteral($0.map(\.expression)) }, on: &tasks)
                 case .tupleAccess(let value, let index):

@@ -262,6 +262,12 @@ public struct _SelectionResultTypeHint: Hashable, Sendable {
     package init(_ shape: FormalValueShape) { self.shape = shape }
 }
 
+/// The exact source element type of an explicitly specialized empty set constructor.
+public struct _EmptySetElementType: Hashable, Sendable {
+    package let type: CompiledValueType
+    package init(_ type: CompiledValueType) { self.type = type }
+}
+
 public indirect enum StateExpr: Hashable, Sendable {
     case sourceIssue(SourceModelIssue)
     case value(TLAValue)
@@ -308,6 +314,7 @@ public indirect enum StateExpr: Hashable, Sendable {
     case printReturning(StateExpr, StateExpr)
 
     case setLiteral([StateExpr])
+    case typedEmptySet(_EmptySetElementType)
     case `in`(StateExpr, StateExpr)
     case subset(StateExpr, StateExpr)
     case union(StateExpr, StateExpr)
