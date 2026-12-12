@@ -2,6 +2,7 @@ import Foundation
 @testable import SwiftTLA
 import SwiftTLANativeCompiler
 import Testing
+import UpstreamParity
 
 /// The pinned TLC, run on the exported models of the compile-time algorithms, finds the states the
 /// committed generated machines find.
@@ -33,18 +34,22 @@ struct CompileTimeAlgorithmTLCTests {
         packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/\(name).swift")
     }
 
-    @Test("TLC checks the exported ordering model and finds the same number of states",
+    @Test("TLC and generated dependency ordering agree on the complete labeled graph and selected outcomes",
           .enabled(if: pinnedTLCIsInstalled), arguments: orderings.indices)
     func tlcFindsTheOrderingStates(index: Int) throws {
         let scenario = DependencyOrder.Machine.ValidationScenario.run(
             "Order\(index)", configuration: .init(dependencies: Self.orderings[index]),
             checking: Set(DependencyOrder.Machine.Property.allCases))
-        let graph = try scenario.explore(maximumStates: 100_000)
+        let maximumStates = 100_000
+        let graph = try scenario.explore(maximumStates: maximumStates)
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try CompiledModel(contentsOf: Self.source("DependencyOrder"), declarationNamed: "DependencyOrder")
             .render(validation: scenario)
-        let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "dependency-order-\(index)")
-        #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (nativeReport, _) = try expectCompleteConfiguredTLCMatch(scenario: scenario,
+            caseID: "dependency-order-\(index)", rendered: rendered, maximumStates: maximumStates, in: directory)
+        #expect(nativeReport.states == graph.transitions.count)
     }
 
     @Test("TLC checks the exported breadth-first search with no goal, as the closures run it, and finds the same number of states",
