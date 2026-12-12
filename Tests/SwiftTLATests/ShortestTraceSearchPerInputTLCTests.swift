@@ -44,7 +44,11 @@ struct ShortestTraceSearchPerInputTLCTests {
         let compiler = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch")
         let rendered = try compiler.render(validation: scenario)
 
-        let final = try ShortestTraceSearch.run(configuration)
+        var machine = try Machine.makeMachine(configuration: configuration)
+        let steps = try machine.runToCompletion(maximumSteps: configuration.stepBound)
+        try #require(steps < configuration.stepBound)
+        try #require(try machine.enabledActions() == [.Terminating])
+        let final = machine.state
         #expect(final.found == !input.trace.isEmpty)
         #expect(final.trace == input.trace)
         #expect(final.traceEdges == input.traceEdges)
