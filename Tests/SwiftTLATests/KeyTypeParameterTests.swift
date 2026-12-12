@@ -163,6 +163,37 @@ struct KeyTypeParameterTests {
         #expect(domain.children.first?.children.map(\.operation) == [.typeParameterValues("Key")])
     }
 
+    @Test("composite key inputs reference declared model-value aliases in the configured module")
+    func exportsModelValuesInCompositeKeys() throws {
+        let keys = [SwiftTLA.ModelValue("qualify"), SwiftTLA.ModelValue("k2"), SwiftTLA.ModelValue("k3")]
+        let configuration = chainConfiguration(keys[0], keys[1], keys[2], emptyNamespace: false)
+        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains")
+        let rendered = try model.render(configuration: configuration)
+        let bundle = rendered.tlaBundle
+        let cfg = bundle.cfg.split(separator: "\n")
+        let declarations = Set(bundle.tla.split(separator: "\n").filter { $0.hasPrefix("CONSTANTS ") }
+            .flatMap { $0.dropFirst("CONSTANTS ".count).split(whereSeparator: { $0 == "," || $0.isWhitespace }) })
+        let aliases = try keys.map { key in
+            let suffix = " = \(key.name)"
+            let binding = try #require(cfg.first { $0.hasPrefix("CONSTANT ") && $0.hasSuffix(suffix) })
+            let alias = binding.dropFirst("CONSTANT ".count).dropLast(suffix.count)
+            #expect(declarations.contains(alias))
+            return alias
+        }
+        #expect(Set(aliases).count == 3)
+        #expect(aliases[0] != "qualify")
+        let assignment = "CONSTANT namespace <- "
+        let namespace = try #require(cfg.first { $0.hasPrefix(assignment) }).dropFirst(assignment.count)
+        #expect(bundle.tla.split(separator: "\n").contains(Substring("\(namespace) == <<\(aliases[0]), \(aliases[1])>>")))
+
+        let selected = try rendered.selectingChecks(ModelChecks<String>(properties: ["QualificationOrder"]),
+            formalPropertyNames: ["QualificationOrder": "QualificationOrder"]).tlaBundle
+        #expect(selected.tla == bundle.tla)
+        for (alias, key) in zip(aliases, keys) {
+            #expect(selected.cfg.split(separator: "\n").filter { $0 == "CONSTANT \(alias) = \(key.name)" }.count == 1)
+        }
+    }
+
     @Test("TLC checks each ordered key chain and the final distinct set over model values",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
     func tlcChecksNestedKeyChains(emptyNamespace: Bool) throws {
