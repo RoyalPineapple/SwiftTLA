@@ -1102,9 +1102,18 @@
       "id": "M3.1",
       "title": "Connect assignment evaluation and captured reads to the established expression contracts.",
       "state": "open",
-      "tests": [],
-      "layers": [],
-      "open": "Whole row is open: Connect assignment evaluation and captured reads to the established expression contracts."
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/OrderedStepTests.swift",
+          "suite": "OrderedStepTests",
+          "test": "equalWritesRetainTheirOwnReadDeclarations"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Whole row is open: Connect assignment evaluation and captured reads to the established expression contracts.",
+      "note": "The test checks declaration selection in generated Swift and TLA across two writes of 7. At 318c713cbd03f3c9ac9c38e1441a8cb4c64a69e4 the equal-atomic-write-read-uses-first-binding seed failed both capture assertions."
     },
     {
       "id": "M3.2",
@@ -1126,9 +1135,23 @@
       "id": "M3.4",
       "title": "Prove actual Swift successor routing and actual TLA action bodies implement the same complete labeled outcomes.",
       "state": "open",
-      "tests": [],
-      "layers": [],
-      "open": "Whole row is open: Prove actual Swift successor routing and actual TLA action bodies implement the same complete labeled outcomes."
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/SupersededAssignmentTests.swift",
+          "suite": "SupersededAssignmentTests",
+          "test": "supersededOverflowRollsBack"
+        },
+        {
+          "file": "Tests/SwiftTLATests/SupersededAssignmentTests.swift",
+          "suite": "SupersededAssignmentTests",
+          "test": "emittedSupersededAssignmentOutcome"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Whole row is open: Prove actual Swift successor routing and actual TLA action bodies implement the same complete labeled outcomes.",
+      "note": "Public Swift send and the pinned TLC probe check the successful write and the failure after a superseded evaluation. The failure cases check operands, ordered prior bindings and absence of a successor. Swift also checks rollback."
     },
     {
       "id": "M3.5",
@@ -1174,9 +1197,23 @@
       "id": "M5.1",
       "title": "Derive actual reachable states and labeled edges from M2 through M4.",
       "state": "open",
-      "tests": [],
-      "layers": [],
-      "open": "Whole row is open: Derive actual reachable states and labeled edges from M2 through M4."
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/ShortestTraceSearchPerInputTLCTests.swift",
+          "suite": "ShortestTraceSearchPerInputTLCTests",
+          "test": "comparesOneSearchInput"
+        },
+        {
+          "file": "Tests/SwiftTLATests/StronglyConnectedComponentsPerInputTLCTests.swift",
+          "suite": "StronglyConnectedComponentsPerInputTLCTests",
+          "test": "comparesCycleWithOneWayExit"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Whole row is open: Derive actual reachable states and labeled edges from M2 through M4.",
+      "note": "The pinned TLC tests compare initial states, complete reachable states, labeled edges and selected outcomes per input for four shortest-trace searches and one SCC search. The shortest-trace control swaps graphs with the same counts and verdicts and requires rejection."
     },
     {
       "id": "M5.2",
@@ -1294,9 +1331,73 @@
       "id": "M7.7",
       "title": "Complete every accepted checking mode and modifier.",
       "state": "open",
-      "tests": [],
-      "layers": [],
-      "open": "Whole row is open: Complete every accepted checking mode and modifier."
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/ViewWitnessReplayTests.swift",
+          "suite": "ViewWitnessReplayTests",
+          "test": "redirectedEdgeDoesNotProduceAFairLasso"
+        },
+        {
+          "file": "Tests/SwiftTLATests/ViewWitnessReplayTests.swift",
+          "suite": "ViewWitnessReplayTests",
+          "test": "concreteProgressIsPreserved"
+        },
+        {
+          "file": "Tests/SwiftTLATests/ViewWitnessReplayTests.swift",
+          "suite": "ViewWitnessReplayTests",
+          "test": "concreteCounterexampleIsPreserved"
+        },
+        {
+          "file": "Tests/SwiftTLATests/ViewWitnessReplayTests.swift",
+          "suite": "ViewWitnessReplayTests",
+          "test": "fairCycleReplaysAcrossClosingEdge"
+        },
+        {
+          "file": "Tests/SwiftTLATests/ViewWitnessReplayTests.swift",
+          "suite": "ViewWitnessReplayTests",
+          "test": "initialSnapshotOmissionIsDetectedWithoutAnyRedirectedEdge"
+        },
+        {
+          "file": "Tests/SwiftTLATests/ViewRefinementTests.swift",
+          "suite": "ViewRefinementTests",
+          "test": "redirectedEdgeLeavesRefinementUndetermined"
+        },
+        {
+          "file": "Tests/SwiftTLATests/ViewRefinementTests.swift",
+          "suite": "ViewRefinementTests",
+          "test": "mergedStartsLeaveRefinementUndetermined"
+        },
+        {
+          "file": "Tests/SwiftTLATests/ViewRefinementTests.swift",
+          "suite": "ViewRefinementTests",
+          "test": "supportedRefinementVerdictsSurviveView"
+        },
+        {
+          "file": "Tests/SwiftTLATests/ViewRefinementTests.swift",
+          "suite": "ViewRefinementTests",
+          "test": "parityRunnerRejectsUnavailableRefinement"
+        },
+        {
+          "file": "Tests/SwiftTLATests/ViewRefinementTests.swift",
+          "suite": "ViewRefinementTests",
+          "test": "parityEvidencePreservesRefinementVerdicts"
+        },
+        {
+          "file": "Tests/SwiftTLAParityTests/NativeSampledValidationTests.swift",
+          "suite": "NativeSampledValidationTests",
+          "test": "rejectsInvalidEarlierSample"
+        },
+        {
+          "file": "Tests/SwiftTLAParityTests/NativeSampledValidationTests.swift",
+          "suite": "NativeSampledValidationTests",
+          "test": "respectsSampledConstraints"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
+      "open": "Whole row is open: Complete every accepted checking mode and modifier.",
+      "note": "Finite native VIEW controls cover omitted starts and transitions, replay of concrete closing edges, and satisfied, violated and unavailable results. Sampled replay controls cover illegal and already failing starts, a failing excluded endpoint, an excluded intermediate state and a disallowed action."
     },
     {
       "id": "M7.8",

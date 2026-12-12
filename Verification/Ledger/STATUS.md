@@ -12,7 +12,7 @@ Static mode: test existence only. No test results were supplied, so the
 ## Summary
 
 - Rows: 121 (54 closed, 55 open, 12 retired)
-- Rows naming at least one test: 54
+- Rows naming at least one test: 58
 - Closed rows naming no guarding test: 0
 - Problems found by this run: 0
 
@@ -116,16 +116,16 @@ These IDs are retained for historical reference.
 | `M2.4` | Prove actual TLA initialization and failure observations correspond to the same source prefixes. | open | 0/0 |  |  | Whole row is open: Prove actual TLA initialization and failure observations correspond to the same source prefixes. |
 | `M2.5` | Prove complete initial function, selected filtering and hidden-state assembly correspond to the logical history. | open | 0/0 |  |  | Whole row is open: Prove complete initial function, selected filtering and hidden-state assembly correspond to the logical history. |
 | `M2.6` | Discharge the evaluator and history premises at `OrderedIntInitializerChildrenComposeAllReachableStatesAndFailures`. | open | 0/0 |  |  | Whole row is open: Discharge the evaluator and history premises at `OrderedIntInitializerChildrenComposeAllReachableStatesAndFailures`. |
-| `M3.1` | Connect assignment evaluation and captured reads to the established expression contracts. | open | 0/0 |  |  | Whole row is open: Connect assignment evaluation and captured reads to the established expression contracts. |
+| `M3.1` | Connect assignment evaluation and captured reads to the established expression contracts. | open | 1/1 |  | ledger-tests | Whole row is open: Connect assignment evaluation and captured reads to the established expression contracts. |
 | `M3.2` | Prove ordered pending writes, complete-state materialization and unchanged frames. | open | 0/0 |  |  | Whole row is open: Prove ordered pending writes, complete-state materialization and unchanged frames. |
 | `M3.3` | Connect each pilot normalization and binding step to the actual lowerer. | open | 0/0 |  |  | Whole row is open: Connect each pilot normalization and binding step to the actual lowerer. |
-| `M3.4` | Prove actual Swift successor routing and actual TLA action bodies implement the same complete labeled outcomes. | open | 0/0 |  |  | Whole row is open: Prove actual Swift successor routing and actual TLA action bodies implement the same complete labeled outcomes. |
+| `M3.4` | Prove actual Swift successor routing and actual TLA action bodies implement the same complete labeled outcomes. | open | 2/2 |  | ledger-tests | Whole row is open: Prove actual Swift successor routing and actual TLA action bodies implement the same complete labeled outcomes. |
 | `M3.5` | Instantiate action-tree and frame composition from these derived child facts. | open | 0/0 |  |  | Whole row is open: Instantiate action-tree and frame composition from these derived child facts. |
 | `M4.1` | Prove source scheduling reaches atomic lowering exactly once. | open | 0/0 |  |  | Whole row is open: Prove source scheduling reaches atomic lowering exactly once. |
 | `M4.2` | Derive label identity, program-counter updates, fallthrough and terminal control from the actual sequential lowerer. | open | 0/0 |  |  | Whole row is open: Derive label identity, program-counter updates, fallthrough and terminal control from the actual sequential lowerer. |
 | `M4.3` | Prove actual action enumeration and `Next` include every required pilot action without extra actions. | open | 0/0 |  |  | Whole row is open: Prove actual action enumeration and `Next` include every required pilot action without extra actions. |
 | `M4.4` | Compose initialization, atomic steps and hidden control for arbitrary pilot program length. | open | 0/0 |  |  | Whole row is open: Compose initialization, atomic steps and hidden control for arbitrary pilot program length. |
-| `M5.1` | Derive actual reachable states and labeled edges from M2 through M4. | open | 0/0 |  |  | Whole row is open: Derive actual reachable states and labeled edges from M2 through M4. |
+| `M5.1` | Derive actual reachable states and labeled edges from M2 through M4. | open | 2/2 |  | ledger-tests | Whole row is open: Derive actual reachable states and labeled edges from M2 through M4. |
 | `M5.2` | Derive actual failure availability, default deadlock selection and failure precedence. | open | 0/0 |  |  | Whole row is open: Derive actual failure availability, default deadlock selection and failure precedence. |
 | `M5.3` | Prove the actual Swift selection, TLA failure probe, CFG behavior selector and `Spec` body preserve this checking contract. | open | 0/0 |  |  | Whole row is open: Prove the actual Swift selection, TLA failure probe, CFG behavior selector and `Spec` body preserve this checking contract. |
 | `M5.4` | Instantiate `ExhaustiveSelectedCheckingObservationsCompose` from derived machine facts. | open | 0/0 |  |  | Whole row is open: Instantiate `ExhaustiveSelectedCheckingObservationsCompose` from derived machine facts. |
@@ -140,7 +140,7 @@ These IDs are retained for historical reference.
 | `M7.4` | Complete parameterized, expression and membership initialization, constraints and selected initial invariants. | open | 0/0 |  |  | Whole row is open: Complete parameterized, expression and membership initialization, constraints and selected initial invariants. |
 | `M7.5` | Complete all eight accepted action constructors through arbitrary action-tree composition. | open | 0/0 |  |  | Whole row is open: Complete all eight accepted action constructors through arbitrary action-tree composition. |
 | `M7.6` | Complete all accepted algorithm statements and envelopes. | open | 0/0 |  |  | Whole row is open: Complete all accepted algorithm statements and envelopes. |
-| `M7.7` | Complete every accepted checking mode and modifier. | open | 0/0 |  |  | Whole row is open: Complete every accepted checking mode and modifier. |
+| `M7.7` | Complete every accepted checking mode and modifier. | open | 12/12 |  | ledger-tests | Whole row is open: Complete every accepted checking mode and modifier. |
 | `M7.8` | Reconcile the accepted-route inventory with every actual parser, builder, type and placement decision. | open | 0/0 |  |  | Whole row is open: Reconcile the accepted-route inventory with every actual parser, builder, type and placement decision. |
 | `M8.1` | Prove expression, initializer, action and algorithm induction cover every accepted constructor and nesting route. | open | 0/0 |  |  | Whole row is open: Prove expression, initializer, action and algorithm induction cover every accepted constructor and nesting route. |
 | `M8.2` | Prove their composition preserves complete machine observations and every selected checking outcome. | open | 0/0 |  |  | Whole row is open: Prove their composition preserves complete machine observations and every selected checking outcome. |
