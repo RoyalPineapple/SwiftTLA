@@ -1,5 +1,7 @@
+import Foundation
 import SwiftTLACompilerSupport
 import Testing
+import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLANativeCompiler
@@ -25,11 +27,10 @@ struct ImportedModuleByNameExportTests {
         }
     }
 
-    @Test("two instances of one module with different substitutions are written as INSTANCE lines")
-    func writesInstancesWithSubstitutions() throws {
+    private func twoInstances() -> TLASpec {
         let arithmetic = arithmetic("ParameterizedArithmetic")
         let value = value
-        let module = try export(TLASpec("TwoInstances") {
+        return TLASpec("TwoInstances") {
             let math = Instance("Math", of: arithmetic, with: [ModuleArgument("Base", value: 2)])
             let other = Instance("Other", of: arithmetic, with: [ModuleArgument("Base", value: 5)])
             math
@@ -38,7 +39,12 @@ struct ImportedModuleByNameExportTests {
             Action("Stay") { value.stateExpr == 3 }
             Invariant("AddsBase") { math.call("AddBase", value.stateExpr) == 5 }
             Invariant("AddsOther") { other.call("AddBase", value.stateExpr) == 8 }
-        })
+        }
+    }
+
+    @Test("two instances of one module with different substitutions are written as INSTANCE lines")
+    func writesInstancesWithSubstitutions() throws {
+        let module = try export(twoInstances())
         let source = module.renderedModuleSource
         #expect(source.contains("\nVARIABLES value\n\nMath == INSTANCE ParameterizedArithmetic WITH Base <- 2\n\n"
             + "Other == INSTANCE ParameterizedArithmetic WITH Base <- 5\n\n"))
@@ -49,6 +55,40 @@ struct ImportedModuleByNameExportTests {
         #expect(module.imports.map(\.name) == ["ParameterizedArithmetic"])
         #expect(module.imports.first?.tla.contains("\nCONSTANTS Base\n") == true)
         #expect(module.imports.first?.tla.contains("\nAddBase(number) == (number + Base)\n") == true)
+    }
+
+    @Test("TLC rejects swapped instance arguments at AddsBase", .enabled(if: pinnedTLCIsInstalled))
+    func swappedInstanceArgumentsViolateInvariant() throws {
+        let bundle = try twoInstances().compile().productExport().tlaBundle
+        let invariantLines = bundle.cfg.split(whereSeparator: \.isNewline).filter {
+            $0 == "INVARIANT AddsBase" || $0 == "INVARIANT AddsOther"
+        }
+        try #require(invariantLines == ["INVARIANT AddsBase", "INVARIANT AddsOther"], "\(bundle.cfg)")
+        guard case .compiled(_, _, let dependencies) = bundle.provenance else {
+            Issue.record("Expected compiler-owned import dependencies")
+            return
+        }
+        let imports = bundle.imports.map { (name: $0.name, tla: $0.tla) }
+        let root = bundle.root.name
+        let original = try pinnedTLCRun(modules: imports + [(name: root, tla: bundle.tla)],
+            root: root, cfg: bundle.cfg, id: "instance-arguments-original", dependencies: dependencies)
+        try #require(original.outcome == .completed, "\(original.output)")
+
+        var lines = bundle.tla.components(separatedBy: "\n")
+        let mathPrefix = "Math == INSTANCE ParameterizedArithmetic WITH Base <- "
+        let otherPrefix = "Other == INSTANCE ParameterizedArithmetic WITH Base <- "
+        let math = try #require(lines.firstIndex(of: mathPrefix + "2"), "\(bundle.tla)")
+        let other = try #require(lines.firstIndex(of: otherPrefix + "5"), "\(bundle.tla)")
+        let mathOperand = String(lines[math].dropFirst(mathPrefix.count))
+        let otherOperand = String(lines[other].dropFirst(otherPrefix.count))
+        lines[math] = mathPrefix + otherOperand
+        lines[other] = otherPrefix + mathOperand
+
+        let mutated = try pinnedTLCRun(modules: imports + [(name: root, tla: lines.joined(separator: "\n"))],
+            root: root, cfg: bundle.cfg, id: "instance-arguments-swapped", dependencies: dependencies)
+        #expect(mutated.outcome == .safetyViolation, "\(mutated.output)")
+        let violations = mutated.output.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("Error: Invariant ") }
+        #expect(violations == ["Error: Invariant AddsBase is violated by the initial state:"], "\(mutated.output)")
     }
 
     @Test("an instance that substitutes a state variable is written as an INSTANCE line")
