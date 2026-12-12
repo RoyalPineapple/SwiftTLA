@@ -161,7 +161,7 @@ import Testing
         #expect(machine.snapshot == before)
 
         let rendered = try compiledFixture(GeneratedArithmeticFailureOrderModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains("__SwiftTLADivisionByZeroFailure0 == ~(divisor # 0)"))
         #expect(lines.contains { $0.contains("(IF divisor # -1 THEN TRUE ELSE") })
@@ -189,7 +189,7 @@ import Testing
         #expect(machine.snapshot == before)
 
         let rendered = try compiledFixture(GeneratedNegativeModuloFailureModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains("__SwiftTLADivisionByZeroFailure0 == ~(divisor # 0)"))
         #expect(lines.contains("__SwiftTLANegativeModuloDivisorFailure0 == (IF divisor # 0 THEN ~(divisor > 0) ELSE FALSE)"))
@@ -217,7 +217,7 @@ import Testing
         }
 
         let rendered = try compiledFixture(GeneratedConditionalArithmeticFailureModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains { $0.hasPrefix("compute ==") && $0.contains("divisor # 0") })
         #expect(lines.contains { $0.hasPrefix("__SwiftTLADivisionByZeroFailure0 ==") && $0.contains("IF attempt THEN") })
@@ -242,7 +242,7 @@ import Testing
         }
 
         let rendered = try compiledFixture(GeneratedMembershipConditionalFailureModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains { $0.hasPrefix("compute ==") && $0.contains("member \\in {1}") })
         #expect(lines.contains {
@@ -281,7 +281,7 @@ import Testing
         }
 
         let rendered = try compiledFixture(GeneratedFallibleConditionModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         let compute = try #require(lines.first { $0.hasPrefix("compute ==") })
         #expect(compute.contains("THEN (IF ((divisor + 1) > 0)"))
@@ -301,7 +301,7 @@ import Testing
         #expect(machine.snapshot == before)
 
         let rendered = try compiledFixture(GeneratedMembershipFailureOrderModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains("__SwiftTLADivisionByZeroFailure0 == ~(divisor # 0)"))
         #expect(lines.contains { $0.hasPrefix("__SwiftTLAOverflowFailure0 == (IF divisor # 0 THEN") })
@@ -318,7 +318,7 @@ import Testing
         #expect(machine.snapshot == before)
 
         let rendered = try compiledFixture(GeneratedTupleFailureOrderModel.self, in: "GeneratedArithmeticFailureOrderFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+        #expect(rendered.intrinsicInvariantNames == Set(["TypeOK", "__SwiftTLAEvaluationOK"]))
         let lines = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(lines.contains("__SwiftTLADivisionByZeroFailure0 == ~(divisor # 0)"))
         #expect(lines.contains { $0.hasPrefix("__SwiftTLAOverflowFailure0 == (IF divisor # 0 THEN") })

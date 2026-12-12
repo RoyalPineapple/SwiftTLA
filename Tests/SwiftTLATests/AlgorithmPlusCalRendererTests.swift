@@ -520,7 +520,9 @@ struct AlgorithmPlusCalRendererTests {
         let module = try compilation.productExport().plusCalBundle().root.tla
 
         #expect(module.contains("(*--algorithm Retained {"))
-        #expect(module.contains("\\* END TRANSLATION\nStateConstraint == (count < 2)\n===="))
+        // The constraint follows the translation and ends the module; the type invariant may come before it.
+        let afterTranslation = try #require(module.components(separatedBy: "\\* END TRANSLATION\n").last)
+        #expect(afterTranslation.hasSuffix("StateConstraint == (count < 2)\n====\n"))
         #expect(!module.contains("\\* StateConstraint"))
         #expect(compilation.description.actions.contains(where: { $0.name == "stop" }))
     }

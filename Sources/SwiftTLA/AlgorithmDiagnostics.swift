@@ -13,6 +13,13 @@ extension AtomicStep {
                 pending += body
             case .ifElse(_, let first, let second), .either(let first, let second):
                 pending += first + second
+            case .rejected(.plusCalMacroControlTransfer):
+                // The macro's Goto, Call, Return or Stop needs an algorithm, and an algorithm rejects it too.
+                throw CompilationDiagnostic(code: .invalidAlgorithm, stage: .validation,
+                    path: "steps.\(model.label.name)",
+                    expected: "an atomic step without algorithm control transfers",
+                    actual: "a macro that contains Goto, Call, Return or Stop",
+                    nextSafeAction: "Move the control transfer out of the macro.")
             case .set, .parallel, .when, .assert, .skip, .rejected:
                 break
             }

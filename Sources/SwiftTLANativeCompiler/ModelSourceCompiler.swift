@@ -344,7 +344,18 @@ public struct CompiledModel: Sendable {
     fileprivate var machineName: String { compilation.machineTypeName }
 
     fileprivate func emitsMachine<M>(_ machine: M.Type) -> Bool {
-        String(reflecting: machine).hasSuffix("." + compilation.machineTypeName)
+        // A generic model's machine reflects with its type arguments, `M<SwiftTLA.ModelValue>.Machine`; the
+        // compiled name has none.
+        var name = ""
+        var depth = 0
+        for character in String(reflecting: machine) {
+            switch character {
+            case "<": depth += 1
+            case ">": depth -= 1
+            default: if depth == 0 { name.append(character) }
+            }
+        }
+        return name.hasSuffix("." + compilation.machineTypeName)
     }
 
     public var refinementTargetNames: [String] {

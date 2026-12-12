@@ -53,14 +53,15 @@ struct DictionaryKeyIdentityTests {
         #expect(formal == [.first: 2, .second: 2])
     }
 
-    @Test func snapshotsAndGraphDistinguishFormallyDifferentSwiftEqualDictionaryKeys() throws {
+    @Test func snapshotsAndGraphDistinguishFormallyDifferentDictionaryKeys() throws {
         typealias Model = DictionarySnapshotIdentityModel
         let first = Model.Key(id: 1, group: false)
         let second = Model.Key(id: 2, group: false)
         let otherGroup = Model.Key(id: 3, group: true)
         let left = try Model.Machine.makeMachine(.init(values: [first: 7]))
         let right = try Model.Machine.makeMachine(.init(values: [second: 7]))
-        try #require(left.state.values == right.state.values)
+        // Model state compares formally, so Swift equality distinguishes the keys as the snapshot does.
+        #expect(left.state.values != right.state.values)
         #expect(left.state.values.tlaValue != right.state.values.tlaValue)
         #expect(left.snapshot != right.snapshot)
 

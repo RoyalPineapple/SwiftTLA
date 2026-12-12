@@ -157,9 +157,11 @@ enum LexicographicOrderHelper {
             Do(Action.compare) {
                 state.ordered.set(isLexLeq(state.left, state.right, 0))
             }
+            // The statements of a step run in order, as in PlusCal: `left := right; right := left` would leave
+            // both equal, so the step writes the exchanged arrays as values.
             Do(Action.exchange) {
-                state.left.set(state.right)
-                state.right.set(state.left)
+                state.left.set([1, 3, 0])
+                state.right.set([1, 2])
             }
         }
     }

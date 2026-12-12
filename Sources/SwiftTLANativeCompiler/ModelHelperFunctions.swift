@@ -123,8 +123,8 @@ package struct ModelHelperFunctions {
     }
 
     static func recursionThroughClosureRule(_ name: String, cycle: [String], reason: String) -> String {
-        "Helper function '\(name)' recurses through a closure (\((cycle + [name]).joined(separator: " -> "))): \(reason). "
-            + "Native specialization exceeds the compiler limit when a helper calls itself through a callback, and a "
+        "Helper function '\(name)' recurses through a closure (\((cycle + [name]).joined(separator: " -> "))): \(reason); "
+            + "native specialization exceeds the compiler limit when a helper calls itself through a callback, and a "
             + "TLA+ RECURSIVE operator takes no operator parameter. Give the recursive helpers value parameters only, "
             + "and call them directly."
     }
