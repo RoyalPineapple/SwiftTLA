@@ -960,5 +960,15 @@
     "expect_layer": "tests",
     "expect_test": "ExplorationDriverTests/retainsCallbackEdges",
     "why": "The second root-to-middle callback is identical and the target is already numbered. Dropping it changes the event and graph multiplicity despite identical states and findings. The test injects callbacks at the driver boundary after any model-side deduplication."
+  },
+  {
+    "id": "standard-zero-based-order-skips-first-index",
+    "construct": "Typed recursive zero-based sequence comparison",
+    "file": "Sources/SwiftTLAStandardLibraries/ZeroBasedSequenceOperators.swift",
+    "find": "isLexLeq(left, right, index + 1)",
+    "replace": "isLexLeq(left, right, index + 2)",
+    "expect_layer": "tests",
+    "expect_test": "StandardFunctionLibraryTests/recursiveZeroBasedOrder",
+    "why": "After an equal head, the first unequal elements may be at index 1. Skipping that index changes the comparison or reads beyond the prefix."
   }
 ]

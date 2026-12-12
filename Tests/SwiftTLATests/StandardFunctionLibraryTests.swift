@@ -75,3 +75,34 @@ extension StandardFunctionLibraryTests {
         #expect(bundle.tla.contains("CollectionOperators!sequenceToSet("))
     }
 }
+
+extension StandardFunctionLibraryTests {
+    @Test("linked recursive lexicographic order decides first differences, equal values and prefixes")
+    func recursiveZeroBasedOrder() throws {
+        var machine = try LinkedLexicographicOrderModel.Machine.makeMachine()
+        try machine.send(.compare)
+        #expect(machine.state.ordered)
+        try machine.send(.exchange)
+        try machine.send(.compare)
+        #expect(!machine.state.ordered)
+        try machine.send(.properPrefix)
+        try machine.send(.compare)
+        #expect(machine.state.ordered)
+        try machine.send(.empty)
+        try machine.send(.compare)
+        #expect(machine.state.ordered)
+        try machine.send(.equal)
+        try machine.send(.compare)
+        #expect(machine.state.ordered)
+
+        let model = try compiledFixture(LinkedLexicographicOrderModel.self, in: "StandardFunctionLibraryFixtures.swift")
+        let bundle = try model.render().tlaBundle
+        let definition = try #require(bundle.imports.first { $0.name == "ZeroBasedSequenceOperators" })
+        #expect(definition.tla.split(separator: "\n").contains {
+            $0.hasPrefix("RECURSIVE ") && $0.contains("isLexLeq(_, _, _)")
+        })
+        #expect(definition.tla.contains("left[index]"))
+        #expect(definition.tla.contains("right[index]"))
+        #expect(bundle.tla.contains("ZeroBasedSequenceOperators!lexicographicallyPrecedesOrEquals("))
+    }
+}
