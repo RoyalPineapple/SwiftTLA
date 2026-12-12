@@ -1796,8 +1796,8 @@ struct CompiledTLARenderer {
                       let predicate = try totalSelectionPredicate(value.children[1], member: binder,
                         domain: domain, value: domainName + ".value") else { return nil }
                 let failure = failed(.choice)
-                let choice = success("(CHOOSE \(member) \in \(candidates) : \A \(other) \in \(candidates) : \(least))")
-                let selected = "(LET \(candidates) == {\(member) \in \(domainName).value : \(predicate)} "
+                let choice = success("(CHOOSE \(member) \\in \(candidates) : \\A \(other) \\in \(candidates) : \(least))")
+                let selected = "(LET \(candidates) == {\(member) \\in \(domainName).value : \(predicate)} "
                     + "IN IF \(candidates) = {} THEN \(failure) ELSE \(choice))"
                 return bind(domainName, cell, then: selected)
             case .add, .subtract, .multiply, .negate, .equal, .notEqual, .lessThan, .lessOrEqual,
