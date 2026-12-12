@@ -1,4 +1,5 @@
 import Foundation
+import SwiftTLA
 
 package enum GraphDifference: Equatable, Sendable {
     case observableNames(
@@ -77,29 +78,22 @@ package func graphMismatchTraces(tlc: GraphRun, swift: GraphRun) throws -> [Grap
     }
 }
 
-private func graphPath(to target: CanonicalStateKey, in graph: CanonicalGraph) throws -> [GraphTraceStep] {
+/// The shortest path from an initial state to `target`: initial states in key order, the edges of each
+/// state in edge order, and the first way found to each state. The search is the `ShortestTraceSearch`
+/// machine (`shortestTrace`), over states numbered in key order.
+func graphPath(to target: CanonicalStateKey, in graph: CanonicalGraph) throws -> [GraphTraceStep] {
+    let keys = graph.sortedStateKeys
+    let number = Dictionary(uniqueKeysWithValues: keys.enumerated().map { ($1, $0) })
     let outgoing = Dictionary(grouping: graph.edges.sorted(), by: \.source)
-    var frontier = graph.initialStateKeys.sorted()
-    var visited = graph.initialStateKeys
-    var previous: [CanonicalStateKey: CanonicalEdge] = [:]
-    var index = 0
-    while index < frontier.count && !visited.contains(target) {
-        let source = frontier[index]
-        index += 1
-        for edge in outgoing[source] ?? [] where visited.insert(edge.target).inserted {
-            previous[edge.target] = edge
-            frontier.append(edge.target)
-        }
-    }
-    guard visited.contains(target) else {
+    let edges = keys.flatMap { outgoing[$0] ?? [] }
+    let offsets = keys.reduce(into: [0]) { $0.append($0[$0.count - 1] + (outgoing[$1]?.count ?? 0)) }
+    // A graph names only its own states in its initial states and edges.
+    let targets = edges.compactMap { number[$0.target] }
+    let initial = graph.initialStateKeys.sorted().compactMap { number[$0] }
+    guard let goal = number[target], targets.count == edges.count, initial.count == graph.initialStateKeys.count,
+          let found = try shortestTrace(offsets: offsets, targets: targets, initial: initial, goal: goal) else {
         throw EvidenceFormatError.invalidField(record: target.canonicalEncoding, field: "reachable mismatch state")
     }
-    var state = target
-    var reversed: [GraphTraceStep] = []
-    while let edge = previous[state] {
-        reversed.append(.init(state: state, action: edge.action))
-        state = edge.source
-    }
-    reversed.append(.init(state: state, action: nil))
-    return Array(reversed.reversed())
+    return [GraphTraceStep(state: keys[found.start], action: nil)]
+        + found.edges.map { GraphTraceStep(state: edges[$0].target, action: edges[$0].action) }
 }

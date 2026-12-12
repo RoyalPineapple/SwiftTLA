@@ -343,24 +343,13 @@ package struct TLCTraceParser: Sendable {
         return Int(number.stringValue)
     }
 
-    /// Find a bijection: erased JSON values can match more than one typed member.
-    /// An augmenting path avoids greedy mismatches without enumerating permutations.
+    /// Find a bijection: erased JSON values can match more than one typed member. The search is the
+    /// `BipartiteMatching` machine, by augmenting paths. A run that throws counts as no bijection, so a
+    /// defect shows as a mismatch, never as a match.
     private func matchesUnordered<Raw, Value>(
         _ raw: [Raw], values: [Value], matching: (Raw, Value) -> Bool
     ) -> Bool {
         let candidates = raw.map { item in values.indices.filter { matching(item, values[$0]) } }
-        var owners: [Int: Int] = [:]
-        func assign(_ index: Int, visited: inout Set<Int>) -> Bool {
-            for candidate in candidates[index] where visited.insert(candidate).inserted {
-                if let previous = owners[candidate], !assign(previous, visited: &visited) { continue }
-                owners[candidate] = index
-                return true
-            }
-            return false
-        }
-        return raw.indices.allSatisfy { index in
-            var visited = Set<Int>()
-            return assign(index, visited: &visited)
-        }
+        return (try? bipartiteMatching(candidates: candidates, rightCount: values.count)) != nil
     }
 }

@@ -750,5 +750,15 @@
     "expect_layer": "tests",
     "expect_test": "ElementWriteBeforeBranchTests",
     "why": "A step that writes an array element in place before its branches and then is disabled or fails keeps the new element instead of putting the old one back."
+  },
+  {
+    "id": "bipartite-matching-owned-candidate-not-seen-in-committed-machine",
+    "construct": "conformance algorithm run by the trace parser: bipartite matching",
+    "file": "Sources/SwiftTLA/Generated/BipartiteMatching.swift",
+    "find": "            _value_seen_2[_key2 - 1] = _element2\n            _value_via_4[_key3 - 1] = _element3",
+    "replace": "            _ = (_key2, _element2)\n            _value_via_4[_key3 - 1] = _element3",
+    "expect_layer": "tests",
+    "expect_test": "BipartiteMatchingModelTests",
+    "why": "The step `descend` of the committed machine the TLC trace parser runs no longer marks an owned candidate as seen before it enters the candidate's owner. A round can then enter the same left vertex again through the same right vertex, so the search loops until its step limit or finds a different matching from the hand-written augmenting-path search, and a failed round is no longer a Hall violation. The edit is in the step's one body, which the run, send and the checker all take: the witness tests (step limit, owners against the hand-written search) and the model check (failureIsAHallViolation, searchFollowsAlternatingPaths) both see it. generate-engine-machines.sh --check does too."
   }
 ]
