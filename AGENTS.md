@@ -31,6 +31,16 @@
 - A generated machine holds one body for each step. The run loop, `send` and the checker all call that body. The checker does not have a copy of its own.
 - Speed comes from making the one path faster, never from a second path.
 
+## Kept On Purpose
+
+These stay as they are, each for the reason given. A change that turns one of them into a model, or removes it, updates this list in the same pull request.
+
+- **Compiler passes stay hand-written Swift** (parser, resolver, type checker, lowerer, emitter, renderer). This includes the algorithms inside them: type inference and joins, expression rewriting, argument membership and function inlining. They work on the compiler's own types, the type tree (`CompiledValueType`) and the expression tree (`CompiledExpression`, about 85 cases, with value and identity payloads). A model cannot name those types. It would need its own copy of each type and a conversion at every call, which is the mirror pattern that "One Way" forbids. Type joins also run inside the type checker's inner loops, where a machine per call would cost speed. Recursive data in models (enums with payloads) does not change this. Revisit only if the compiler's own types become model types. A pass still follows "Compiler Passes and Validation" below.
+- **`MachineSimulator`**: a random walk is a different job from exhaustive checking, not a second checker.
+- **`swifttla-generate`**: the bootstrap driver that runs the same macro expansion outside the compiler, so the engine machines can be generated and committed.
+- **The macro roles**: one generator, split across roles because a member macro cannot write into nested types.
+- **The PlusCal renderer**: a different output language, built on the same expression renderer as the TLA+ export.
+
 ## PlusCal Fidelity
 
 - Every algorithm construct is a PlusCal or TLA+ construct and obeys its restrictions. Our exported PlusCal is then valid by construction, and Lamport's translator is an independent witness of what the compiler means.
