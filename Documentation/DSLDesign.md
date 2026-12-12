@@ -2078,7 +2078,14 @@ The library target must build before the plugin. A missing link or two linked
 libraries with the same short name at the call produce a source diagnostic.
 
 When exporting from source with `CompiledModel`, pass the same linked metatypes
-to its `linked:` argument alongside `TLAStandardLibrary.linked`. The
+to its `linked:` argument alongside `TLAStandardLibrary.linked`. Importing
+`SwiftTLANativeCompiler` makes this registry available. Tools that qualify the
+registry can depend on and import `SwiftTLAStandardLibraries`, then use
+`SwiftTLAStandardLibraries.TLAStandardLibrary.linked`. Update any old
+`SwiftTLA.TLAStandardLibrary` qualification to that module. The built-in
+plugin and plugins declared with `@TLAModelPlugin` already use this registry.
+
+The
 [SharedLibraryClient fixture](../Tests/Fixtures/SharedLibraryClient/README.md)
 runs a public action against this policy and checks the exported operator and call.
 
