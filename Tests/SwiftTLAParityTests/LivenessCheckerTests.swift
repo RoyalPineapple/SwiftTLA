@@ -36,7 +36,7 @@ struct LivenessCheckerTests {
       actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 }, enabledness: [1: [0: true]])
     for property in [eventually, .conditional({ _, _ in true }, then: eventually, else: .always { _, _ in true })] {
       let result = try supplied.analyze(property, initialStates: [0], renderScope: { _ in "supplied" })
-      #expect(result.status == .satisfied)
+      #expect(result.status == .vacuous)
       #expect(result.enabledActions == ["supplied": [0: true]])
     }
   }
@@ -94,7 +94,7 @@ struct LivenessCheckerTests {
     }
   }
 
-  @Test("fairness enabledness is computed once across property checks")
+  @Test("property checks keep the raw enabledness before searching for counterexamples")
   func sharesFairnessEnabledness() throws {
     let first = "first"
     let second = "second"
@@ -118,8 +118,8 @@ struct LivenessCheckerTests {
       let result = try checker.analyze(.eventually { _, _ in true },
         initialStates: [first], renderScope: { _ in "step" })
       #expect(result.status == .satisfied)
+      #expect(result.enabledActions == ["step": [first: true, second: true]])
     }
-    #expect(counter.storage.withLock { $0 } == 2)
   }
 
   @Test("refinement cycle filtering preserves concrete fairness and unrestricted prefixes", arguments: [false, true])

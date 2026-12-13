@@ -40,7 +40,8 @@ struct TransitionTemporalTests {
             let result = try checker.analyze(condition, initialStates: [0], renderScope: String.init)
             #expect(result.enabledActions["1"] == [0: false, 1: progressEnabledAtDestination])
             if progressEnabledAtDestination {
-                #expect(result.status == .satisfied)
+                #expect(result.status == .vacuous)
+                #expect(result.reason == .noFairBehavior)
                 #expect(result.witness == nil)
             } else {
                 #expect(result.status == .violated)
