@@ -414,14 +414,14 @@ enum EffectDelivery {
                 .nothingEndedMeansNothingRecorded: "nothingEndedMeansNothingRecorded"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.bounded: .init(file: "EffectDelivery.swift", line: 149, column: 9, endLine: 153, endColumn: 10),
-                .deliveredInIssueOrder: .init(file: "EffectDelivery.swift", line: 154, column: 9, endLine: 156, endColumn: 10),
-                .nothingIsDeliveredBeforeTheCommit: .init(file: "EffectDelivery.swift", line: 157, column: 9, endLine: 159, endColumn: 10),
-                .noSendInFlightOwesNothing: .init(file: "EffectDelivery.swift", line: 160, column: 9, endLine: 163, endColumn: 10),
-                .rejectedStepDeliveredNothing: .init(file: "EffectDelivery.swift", line: 164, column: 9, endLine: 166, endColumn: 10),
-                .returnedSendDeliveredEveryRequest: .init(file: "EffectDelivery.swift", line: 167, column: 9, endLine: 169, endColumn: 10),
-                .refusedSendIssuedNothing: .init(file: "EffectDelivery.swift", line: 170, column: 9, endLine: 172, endColumn: 10),
-                .nothingEndedMeansNothingRecorded: .init(file: "EffectDelivery.swift", line: 173, column: 9, endLine: 175, endColumn: 10)]
+            [.bounded: .init(file: "EffectDelivery.swift", line: 149, column: 9, endLine: 153, endColumn: 10, fileID: "SwiftTLA/EffectDelivery.swift"),
+                .deliveredInIssueOrder: .init(file: "EffectDelivery.swift", line: 154, column: 9, endLine: 156, endColumn: 10, fileID: "SwiftTLA/EffectDelivery.swift"),
+                .nothingIsDeliveredBeforeTheCommit: .init(file: "EffectDelivery.swift", line: 157, column: 9, endLine: 159, endColumn: 10, fileID: "SwiftTLA/EffectDelivery.swift"),
+                .noSendInFlightOwesNothing: .init(file: "EffectDelivery.swift", line: 160, column: 9, endLine: 163, endColumn: 10, fileID: "SwiftTLA/EffectDelivery.swift"),
+                .rejectedStepDeliveredNothing: .init(file: "EffectDelivery.swift", line: 164, column: 9, endLine: 166, endColumn: 10, fileID: "SwiftTLA/EffectDelivery.swift"),
+                .returnedSendDeliveredEveryRequest: .init(file: "EffectDelivery.swift", line: 167, column: 9, endLine: 169, endColumn: 10, fileID: "SwiftTLA/EffectDelivery.swift"),
+                .refusedSendIssuedNothing: .init(file: "EffectDelivery.swift", line: 170, column: 9, endLine: 172, endColumn: 10, fileID: "SwiftTLA/EffectDelivery.swift"),
+                .nothingEndedMeansNothingRecorded: .init(file: "EffectDelivery.swift", line: 173, column: 9, endLine: 175, endColumn: 10, fileID: "SwiftTLA/EffectDelivery.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = EffectDelivery.Machine

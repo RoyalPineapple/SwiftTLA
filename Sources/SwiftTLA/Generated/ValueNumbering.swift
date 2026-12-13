@@ -446,12 +446,12 @@ enum ValueNumbering {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "ValueNumbering.swift", line: 187, column: 17, endLine: 197, endColumn: 18),
-                .walkIsAPathOfOpenNodes: .init(file: "ValueNumbering.swift", line: 200, column: 17, endLine: 209, endColumn: 18),
-                .classesAreTheKeysOfNumberedNodes: .init(file: "ValueNumbering.swift", line: 212, column: 17, endLine: 231, endColumn: 18),
-                .childrenAreNumberedFirst: .init(file: "ValueNumbering.swift", line: 234, column: 17, endLine: 243, endColumn: 18),
-                .costsAreCapped: .init(file: "ValueNumbering.swift", line: 245, column: 17, endLine: 249, endColumn: 18),
-                .finishedRunNumbersEveryEligibleNode: .init(file: "ValueNumbering.swift", line: 252, column: 17, endLine: 268, endColumn: 18)]
+            [.cursorsStayInRange: .init(file: "ValueNumbering.swift", line: 187, column: 17, endLine: 197, endColumn: 18, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .walkIsAPathOfOpenNodes: .init(file: "ValueNumbering.swift", line: 200, column: 17, endLine: 209, endColumn: 18, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .classesAreTheKeysOfNumberedNodes: .init(file: "ValueNumbering.swift", line: 212, column: 17, endLine: 231, endColumn: 18, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .childrenAreNumberedFirst: .init(file: "ValueNumbering.swift", line: 234, column: 17, endLine: 243, endColumn: 18, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .costsAreCapped: .init(file: "ValueNumbering.swift", line: 245, column: 17, endLine: 249, endColumn: 18, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .finishedRunNumbersEveryEligibleNode: .init(file: "ValueNumbering.swift", line: 252, column: 17, endLine: 268, endColumn: 18, fileID: "SwiftTLA/ValueNumbering.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = ValueNumbering.Machine

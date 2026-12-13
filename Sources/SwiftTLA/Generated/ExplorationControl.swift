@@ -374,12 +374,12 @@ enum ExplorationControl {
                 .visitingOnlyWhileExpanding: "visitingOnlyWhileExpanding"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.ordered: .init(file: "ExplorationControl.swift", line: 125, column: 9, endLine: 129, endColumn: 10),
-                .doneHasOutcome: .init(file: "ExplorationControl.swift", line: 130, column: 9, endLine: 132, endColumn: 10),
-                .everyLayerIsNonempty: .init(file: "ExplorationControl.swift", line: 133, column: 9, endLine: 135, endColumn: 10),
-                .exhaustedMeansNothingPending: .init(file: "ExplorationControl.swift", line: 136, column: 9, endLine: 138, endColumn: 10),
-                .exhaustedMeansNoRecordedFailure: .init(file: "ExplorationControl.swift", line: 139, column: 9, endLine: 141, endColumn: 10),
-                .visitingOnlyWhileExpanding: .init(file: "ExplorationControl.swift", line: 142, column: 9, endLine: 144, endColumn: 10)]
+            [.ordered: .init(file: "ExplorationControl.swift", line: 125, column: 9, endLine: 129, endColumn: 10, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .doneHasOutcome: .init(file: "ExplorationControl.swift", line: 130, column: 9, endLine: 132, endColumn: 10, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .everyLayerIsNonempty: .init(file: "ExplorationControl.swift", line: 133, column: 9, endLine: 135, endColumn: 10, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .exhaustedMeansNothingPending: .init(file: "ExplorationControl.swift", line: 136, column: 9, endLine: 138, endColumn: 10, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .exhaustedMeansNoRecordedFailure: .init(file: "ExplorationControl.swift", line: 139, column: 9, endLine: 141, endColumn: 10, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .visitingOnlyWhileExpanding: .init(file: "ExplorationControl.swift", line: 142, column: 9, endLine: 144, endColumn: 10, fileID: "SwiftTLA/ExplorationControl.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = ExplorationControl.Machine
