@@ -80,7 +80,7 @@ package enum ValidationEvidenceComparison {
                 from: Data(contentsOf: native.appendingPathComponent("report.json")))
             let tlc = try decoder.decode(GeneratedTLCOracleReport.self,
                 from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
-            try requireBudget(native: swift.maximumStates, generated: tlc.maximumStates)
+            try Self.requireBudget(native: swift.maximumStates, generated: tlc.maximumStates, maximumStates: maximumStates)
             graphSHA256 = try SHA256.hex(Data(contentsOf: input, options: .mappedIfSafe))
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             try measured("shared generated TLC spool") {
@@ -96,6 +96,10 @@ package enum ValidationEvidenceComparison {
         }
 
         fileprivate func requireBudget(native: Int, generated: Int) throws {
+            try Self.requireBudget(native: native, generated: generated, maximumStates: maximumStates)
+        }
+
+        private static func requireBudget(native: Int, generated: Int, maximumStates: Int) throws {
             guard native == maximumStates, generated == maximumStates else {
                 throw ValidationEvidenceComparisonError.invalidEvidence(
                     "state limit mismatch: requested \(maximumStates), native \(native), generated TLC \(generated)")
