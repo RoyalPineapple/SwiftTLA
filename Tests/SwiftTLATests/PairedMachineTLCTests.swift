@@ -4,6 +4,7 @@ import SwiftTLA
 import SwiftTLANativeCompiler
 import SwiftTLAStandardLibraries
 import Testing
+import UpstreamParity
 
 /// The pinned TLC, run on a pair's exported TLA+, finds the states the generated pair finds.
 ///
@@ -26,6 +27,115 @@ struct PairedMachineTLCTests {
             checking: ["HeldBookNeedsOpenDesk", "NoUnacceptedMessage", "NoQueueOverfill"])
         #expect(distinct == graph.transitions.count, "TLC and the generated pair disagree on the state count\n\(stdout)")
         print("LendingDesk pair: generated \(graph.transitions.count) states, TLC \(distinct)")
+    }
+
+    @Test("The typed receiver stores payloads in FIFO order in the generated pair and in pinned TLC",
+          .enabled(if: pinnedTLCIsInstalled))
+    func typedPayloadDelivery() throws {
+        typealias Pair = MisleadingMeterAndLog
+        let initial = try Pair.Machine.makeMachine()
+        var path = initial.interleaving
+        try #require(try !path.isEnabled(.deliver_meter_reading))
+        try path.send(.meter_tick)
+        for (pending, previous, last) in [(2, 0, 0), (1, 0, 11), (0, 11, 12)] {
+            let projection = try path.formalProjection(of: path.snapshot)
+            let fields = Dictionary(uniqueKeysWithValues: projection.entries.map { ($0.token.description, $0.value) })
+            guard case .tuple(let queue)? = fields["meterOutbox"] else {
+                Issue.record("The generated interleaving did not expose its meter queue")
+                return
+            }
+            #expect(queue.count == pending)
+            #expect(fields["logOutbox"] == .tuple([]))
+            #expect(fields["logPrevious"] == .int(previous))
+            #expect(fields["logLast"] == .int(last))
+            try #require(try path.isEnabled(.deliver_meter_reading) == (pending > 0))
+            if pending > 0 { try path.send(.deliver_meter_reading) }
+        }
+        var live = initial
+        try live.send(.meter(.tick))
+        #expect(live.interleaving.snapshot == path.snapshot)
+
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("PairedMachineCheckingFixtures.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        // MeterAndLog uses the same spelling. Change only the wire next to this fixture's goal.
+        let route = "as: Log.Action.Delivery.record)\n            Reachable(\"storedReadings\")"
+        try #require(source.components(separatedBy: route).count == 2)
+        let wrong = source.replacingOccurrences(of: route,
+            with: "as: Log.Action.Delivery.discard)\n            Reachable(\"storedReadings\")")
+        let result = try runExternalGeneratedConsumer(files: [(file.lastPathComponent, wrong), ("CheckWrongWire.swift", """
+            @main struct CheckWrongWire {
+                static func main() throws {
+                    var pair = try MisleadingMeterAndLog.Machine.makeMachine()
+                    try pair.send(.meter(.tick))
+                    precondition(pair.state.log.previous == -11 && pair.state.log.last == -12)
+                    let waiting = try pair.interleaving.isEnabled(.deliver_meter_reading)
+                    precondition(!waiting)
+                }
+            }
+            """)])
+        try #require(result.status == 0, "\(result.output)")
+
+        for (authored, hasWrongReceiver) in [(source, false), (wrong, true)] {
+            let rendered = try CompiledModel(source: authored, declarationNamed: String(describing: Pair.self),
+                fileName: file.path).render()
+            let bundle = try rendered.tlaBundle(checking: ["NoQueueOverfill", "NoUnacceptedMessage"], checkDeadlock: false)
+            try #require(!bundle.usesConfiguredInt64)
+            let outcome = try probeTypedPayloadDelivery(bundle, id: hasWrongReceiver ? "payload-wire-wrong" : "payload-wire")
+            if hasWrongReceiver {
+                try #require(outcome.outcome == .safetyViolation, "\(outcome.output)")
+                try #require(outcome.output.contains("Invariant ExpectedPayloadDelivery is violated"), "\(outcome.output)")
+                let failed = try terminalState(in: outcome.output)
+                #expect(failed.contains("deliver_meter_reading"))
+                #expect(failed.contains("logPrevious = 0"))
+                #expect(failed.contains("logLast = -11"))
+            } else {
+                try #require(outcome.outcome == .completed, "\(outcome.output)")
+            }
+        }
+    }
+
+    private func probeTypedPayloadDelivery(_ bundle: TLAModuleBundle, id: String) throws
+        -> (outcome: TLCExecutionOutcome, output: String) {
+        let dependencies: [TLAModuleBundle.ModuleDependency]? = if case let .compiled(_, _, edges) = bundle.provenance {
+            edges
+        } else {
+            nil
+        }
+        let declaredEdges = try #require(dependencies, "Expected the compiler's declared import edges")
+        let probe = "PayloadWireProbe"
+        // The probe keeps the generated actions and only excludes direct external calls to the log.
+        let source = #"""
+            ---- MODULE \#(probe) ----
+            EXTENDS \#(bundle.root.name), Sequences, TLC
+            ProbeNext == meter_tick \/ deliver_meter_reading
+            ExpectedPayloadDelivery ==
+                /\ logOutbox = <<>>
+                /\ IF ~meterTicked
+                   THEN (meterOutbox = <<>> /\ logPrevious = 0 /\ logLast = 0 /\ ~(ENABLED deliver_meter_reading))
+                   ELSE CASE Len(meterOutbox) = 2 ->
+                                  (meterOutbox[1][2][1][2] = 11 /\ meterOutbox[2][2][1][2] = 12
+                                   /\ logPrevious = 0 /\ logLast = 0 /\ (ENABLED deliver_meter_reading))
+                          [] Len(meterOutbox) = 1 ->
+                                  (meterOutbox[1][2][1][2] = 12 /\ logPrevious = 0 /\ logLast = 11
+                                   /\ (ENABLED deliver_meter_reading))
+                          [] meterOutbox = <<>> ->
+                                  (logPrevious = 11 /\ logLast = 12 /\ ~(ENABLED deliver_meter_reading))
+                          [] OTHER -> FALSE
+            ExpectedStates == TLCGet("stats").distinct = 4
+            ====
+            """#
+        let configuration = """
+            INIT Init
+            NEXT ProbeNext
+            CHECK_DEADLOCK FALSE
+            INVARIANT NoQueueOverfill NoUnacceptedMessage ExpectedPayloadDelivery
+            POSTCONDITION ExpectedStates
+            """
+        return try pinnedTLCRun(modules: bundle.files.map { ($0.name, $0.tla) } + [(probe, source)],
+            root: probe, cfg: configuration, id: id, dependencies: declaredEdges + [
+                .init(importingModule: probe, importedModule: bundle.root.name, structuralPath: []),
+            ])
     }
 
     @Test("A quiet accessory requires power exactly when it is connected")
