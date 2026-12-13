@@ -32,6 +32,6 @@ struct CheckedViewInvariantTests {
             children: [.value(.boolean(true)), predicate.children[0]])
         let required = CompiledExpression(operation: .and, resultType: .bool,
             children: [skipped, predicate.children[1]])
-        #expect(try renderer.invariantPredicate(required) == renderer.state(required))
+        #expect(try renderer.invariantPredicate(required) == renderer.stateSource(required))
     }
 }

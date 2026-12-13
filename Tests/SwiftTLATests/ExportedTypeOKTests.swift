@@ -5,9 +5,9 @@ import Testing
 
 /// The predicate for each value type, with the prefix `T`.
 private func predicate(_ type: CompiledValueType, configuredIntegers: Bool = false,
-                       enumerations: [String: Set<CompiledValue>] = [:]) -> String? {
+                       enumerations: [String: Set<CompiledValue>] = [:]) throws -> String? {
     var needs: TypeOKPredicate.Needs = []
-    return TypeOKPredicate(prefix: "T", configuredIntegers: configuredIntegers, enumerations: enumerations) { member in
+    return try TypeOKPredicate(prefix: "T", configuredIntegers: configuredIntegers, enumerations: enumerations) { member in
         switch member {
         case .string(let text): .string(text)
         case .integer(let number): .int(number)
@@ -40,31 +40,34 @@ struct ExportedTypeOKTests {
              "\\A T0 \\in DOMAIN x : (T0 \\in Key) /\\ (\\A T1 \\in x[T0] : T1 \\in STRING)"),
             (.record([.init(name: "count", type: .int), .init(name: "label", type: .string)]),
              "DOMAIN x = {\"count\", \"label\"} /\\ (x[\"count\"] \\in Int) /\\ (x[\"label\"] \\in STRING)"),
+            (.record([.init(name: "items", type: .array(.bool))]),
+             #"DOMAIN x = {"items"} /\ (DOMAIN x["items"] = 1..Len(x["items"]) /\ \A T0 \in DOMAIN x["items"] : (x["items"][T0] \in BOOLEAN))"#),
             (.tuple([.bool, .modelValue]), "DOMAIN x = {1, 2} /\\ (x[1] \\in BOOLEAN)"),
             (.tuple([.array(.bool)]),
              "DOMAIN x = {1} /\\ (DOMAIN x[1] = 1..Len(x[1]) /\\ \\A T0 \\in DOMAIN x[1] : (x[1][T0] \\in BOOLEAN))")
           ])
-    func predicateForEachType(type: CompiledValueType, expected: String) {
-        #expect(predicate(type) == expected)
+    func predicateForEachType(type: CompiledValueType, expected: String) throws {
+        let actual = try predicate(type)
+        #expect(actual == expected, "Rendered predicate \(actual ?? "<nil>")")
     }
 
     @Test("a type whose rendered form depends on more than the type gives no conjunct",
           arguments: [CompiledValueType.modelValue, .unknown, .union([.int, .string]), .oneOf(.int, .string),
                       .set(.modelValue), .dictionary(.modelValue, .modelValue), .named("Missing")])
-    func noConjunct(type: CompiledValueType) {
-        #expect(predicate(type) == nil)
+    func noConjunct(type: CompiledValueType) throws {
+        #expect(try predicate(type) == nil)
     }
 
     @Test("configured Int64 integers are not TLA+ integers: an integer gives no conjunct")
-    func configuredIntegers() {
-        #expect(predicate(.int, configuredIntegers: true) == nil)
-        #expect(predicate(.finite([.integer(1), .integer(2)]), configuredIntegers: true) == nil)
-        #expect(predicate(.array(.int), configuredIntegers: true) == "DOMAIN x = 1..Len(x)")
+    func configuredIntegers() throws {
+        #expect(try predicate(.int, configuredIntegers: true) == nil)
+        #expect(try predicate(.finite([.integer(1), .integer(2)]), configuredIntegers: true) == nil)
+        #expect(try predicate(.array(.int), configuredIntegers: true) == "DOMAIN x = 1..Len(x)")
     }
 
     @Test("a named enumeration gives membership in its cases")
-    func namedEnumeration() {
-        #expect(predicate(.named("Node"), enumerations: ["Node": [.string("a"), .string("b")]]) == "x \\in {\"a\", \"b\"}")
+    func namedEnumeration() throws {
+        #expect(try predicate(.named("Node"), enumerations: ["Node": [.string("a"), .string("b")]]) == "x \\in {\"a\", \"b\"}")
     }
 
     @Test("the export writes TypeOK for a model with records, dictionaries and enumerations, and selects it")

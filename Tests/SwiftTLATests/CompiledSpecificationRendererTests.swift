@@ -436,6 +436,22 @@ struct CompiledSpecificationRendererTests {
         #expect(selectedAction.hasSuffix("ELSE FALSE)"))
         #expect(try renderer.choiceFailure(selected) == #"~((\E candidate \in {} : TRUE))"#)
 
+        // DieHardest used to exhaust the Debug worker stack while visiting a
+        // fallible operand under nested actions. Keep both predicate queries deep.
+        var nested = selected
+        var choicePredicate = #"~((\E candidate \in {} : TRUE))"#
+        var anyPredicate = choicePredicate
+        for index in 0..<64 {
+            let enabled = index.isMultiple(of: 3)
+            let condition = CompiledExpression.value(.boolean(enabled))
+            nested = .and(.guard_(condition), nested)
+            let literal = enabled ? "TRUE" : "FALSE"
+            choicePredicate = "((\(literal)) = TRUE /\\ \(choicePredicate))"
+            anyPredicate = "(IF \(literal) THEN \(anyPredicate) ELSE FALSE)"
+        }
+        #expect(try renderer.choiceFailure(nested) == choicePredicate)
+        #expect(try renderer.anyFailurePredicate(nested) == anyPredicate)
+
         let specification = TLASpec(name: "DirectAssignmentOutput", variables: [
             .init(name: "result", initial: .int(0))
         ], actions: [
@@ -455,6 +471,14 @@ struct CompiledSpecificationRendererTests {
         #expect(try renderer.evaluationFailures(divided).contains {
             if case .divisionByZero = $0.kind { true } else { false }
         })
+        var guardedDivision = divided
+        for _ in 0..<64 { guardedDivision = .and(.guard_(yes), guardedDivision) }
+        let direct = try renderer.evaluationFailures(divided)
+        let guarded = try renderer.evaluationFailures(guardedDivision)
+        #expect(guarded.map(\.operands) == direct.map(\.operands))
+        let prefix = String(repeating: "((TRUE) = TRUE /\\ ", count: 64)
+        let suffix = String(repeating: ")", count: 64)
+        #expect(guarded.map(\.predicate) == direct.map { prefix + $0.predicate + suffix })
     }
 
     @Test("Infallible assignments do not emit an evaluation-failure invariant")

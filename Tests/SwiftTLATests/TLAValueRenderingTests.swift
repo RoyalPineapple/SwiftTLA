@@ -69,8 +69,14 @@ struct TLAValueRenderingTests {
         let maximum = try #require(TLAValue.int(Int.max).expressionSyntax)
         #expect(maximum.expressionKind == .parentheses)
         #expect(maximum.description == "((9 * 1000000000 + 223372036) * 1000000000 + 854775807)")
-        #expect(TLAValue.int(Int.min).expressionSyntax == nil)
-        #expect(TLAValue.int(Int.min).description == "((-9 * 1000000000 - 223372036) * 1000000000 - 854775808)")
+        let minimum = try #require(TLAValue.int(Int.min).expressionSyntax)
+        #expect(minimum.expressionKind == .parentheses)
+        #expect(minimum.description == "((-9 * 1000000000 - 223372036) * 1000000000 - 854775808)")
+        let outer = try #require(minimum.operands.first)
+        let inner = try #require(outer.operands[0].operands[0].operands.first)
+        #expect(inner.expressionKind == .infix(.subtract))
+        #expect(inner.operands.first?.expressionKind == .prefix(.negative))
+        #expect(inner.operands.first?.operands.first?.expressionKind == .infix(.multiply))
     }
 
     @Test("Typed strings and fallback values retain exact field, string and operator spelling")
@@ -84,11 +90,16 @@ struct TLAValueRenderingTests {
         #expect(symbols.description.utf8.elementsEqual("{z, e\u{301}}".utf8))
 
         let keywordField = TLAValue.record(["CASE": .bool(false)])
-        #expect(keywordField.expressionSyntax == nil)
+        #expect(keywordField.expressionSyntax?.expressionKind == .recordLiteral)
         #expect(keywordField.description == "[CASE |-> FALSE]")
 
+        let contextual = TLAValue.record(["DOMAIN": .int(1), "WF_": .int(2), "_": .int(3)])
+        let keyed = TLAValue.function([.string("DOMAIN"): .int(1), .string("WF_"): .int(2), .string("_"): .int(3)])
+        #expect(contextual.expressionSyntax?.expressionKind == .functionConstructor)
+        #expect(contextual.description == keyed.description)
+
         let negativeKey = TLAValue.function([.int(-1): .int(2), .int(0): .int(3)])
-        #expect(negativeKey.expressionSyntax == nil)
+        #expect(negativeKey.expressionSyntax?.expressionKind == .functionConstructor)
         #expect(negativeKey.description == #"[__tla_fn_0 \in {-1, 0} |-> CASE (__tla_fn_0 = -1) -> 2 [] (__tla_fn_0 = 0) -> 3]"#)
     }
 }

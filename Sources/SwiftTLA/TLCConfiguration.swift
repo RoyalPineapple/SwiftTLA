@@ -1,4 +1,6 @@
+import TLCParser
 import TLCSyntax
+import TLAPlusSyntax
 
 struct TLCModuleReplacement: Equatable, Sendable {
     let moduleName: String
@@ -243,24 +245,59 @@ package struct TLCConfiguration: Equatable, Sendable {
     }
 
     package func render(usesSymmetryReduction: Bool) throws -> String {
-        var source = ""
+        var sections: [String] = []
         var directives: [DirectiveSyntax] = []
+        var pending: Trivia = []
+        var external: [String] = []
+
+        func append(_ directive: DirectiveSyntax) throws {
+            directives.append(try directive.withLeadingTrivia(pending))
+            pending = .newline
+        }
         func append(_ kind: DirectiveKind, name: String) throws {
-            directives.append(try DirectiveSyntax(kind, values: [.init(identifier: name)]))
+            try append(DirectiveSyntax(kind, values: [.init(identifier: name)]))
+        }
+        func writeTypedSection() throws {
+            sections.append(try ConfigurationSyntax(reusing: directives, endOfFileTrivia: pending).description)
+            directives.removeAll(keepingCapacity: true)
+            pending = []
+        }
+        func appendExternal() throws {
+            guard !external.isEmpty else { return }
+            let source = external.joined(separator: "\n") + "\n"
+            external.removeAll(keepingCapacity: true)
+            let parsed = TLCParser.Parser.parse(source: source)
+            let imported = parsed.directives
+            // These declarations come from the reference tool. Keep unsupported directive
+            // grammar at that boundary, with the original spacing and order.
+            guard parsed.diagnostics.isEmpty,
+                  imported.count + 1 == parsed.children(viewMode: .all).count else {
+                try writeTypedSection()
+                sections.append(source)
+                return
+            }
+            if let first = imported.first {
+                directives.append(try first.withLeadingTrivia(pending + first.keyword.leadingTriviaPieces))
+                directives.append(contentsOf: imported.dropFirst())
+                pending = parsed.endOfFileToken.leadingTriviaPieces
+            } else {
+                pending += parsed.endOfFileToken.leadingTriviaPieces
+            }
         }
 
         if !assumptionsOnly {
             for directive in start.directives { try append(directive.kind, name: directive.name) }
-            directives.append(try DirectiveSyntax(.checkDeadlock, values: [.init(boolean: checkDeadlock)]))
+            try append(DirectiveSyntax(.checkDeadlock, values: [.init(boolean: checkDeadlock)]))
         }
         for declaration in declarations {
             if case .external(let line) = declaration {
-                source += ConfigurationSyntax(directives: directives).description + line + "\n"
-                directives.removeAll(keepingCapacity: true)
+                external.append(line)
             } else {
-                directives.append(try declaration.directive())
+                try appendExternal()
+                try append(declaration.directive())
             }
         }
+        try appendExternal()
         if !assumptionsOnly {
             for name in intrinsicInvariants + invariants + reachabilityProperties { try append(.invariant, name: name) }
             for name in properties + refinements { try append(.property, name: name) }
@@ -271,6 +308,7 @@ package struct TLCConfiguration: Equatable, Sendable {
             if let view { try append(.view, name: view) }
             if let postcondition { try append(.postcondition, name: postcondition) }
         }
-        return source + ConfigurationSyntax(directives: directives).description
+        try writeTypedSection()
+        return sections.joined()
     }
 }

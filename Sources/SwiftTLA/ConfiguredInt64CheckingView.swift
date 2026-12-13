@@ -1,4 +1,5 @@
-import Foundation
+import TLAPlusParser
+import TLAPlusSyntax
 
 extension ConfiguredInt64 {
     /// Decode the configured view used by mathematical source checks. The actual
@@ -14,118 +15,124 @@ extension ConfiguredInt64 {
             .indices.filter { lines[$0] == Substring(declaration) }
         guard markers.count == 1, let marker = markers.first else { throw invalidCheckingView() }
         lines.remove(at: marker)
-        let mathSuffix = "Math == INSTANCE Integers"
-        let prefixes = lines.compactMap { line -> String? in
-            guard line.hasPrefix("LOCAL "), line.hasSuffix(mathSuffix) else { return nil }
-            let prefix = String(line.dropFirst("LOCAL ".count).dropLast(mathSuffix.count))
-            return prefix.isEmpty ? nil : prefix
-        }
         let body = lines.joined(separator: "\n")
-        let helpers = prefixes.map(ConfiguredInt64.init(prefix:)).filter {
-            body.components(separatedBy: $0.definitions).count == 2
-        }
-        guard helpers.count == 1, let wire = helpers.first,
-              let definitions = body.range(of: wire.definitions) else { throw invalidCheckingView() }
-        let start = body[..<definitions.lowerBound].utf8.count
-        guard try ViewToken.scan(Array(body.utf8)).contains(where: { $0.start == start && $0.text == "LOCAL" }) else {
+        let bytes = Array(body.utf8)
+        guard let module = try? Parser.parse(source: bytes).requireSingleCompleteModule() else {
             throw invalidCheckingView()
         }
-        var fragment = body
-        fragment.removeSubrange(definitions)
-        return (wire, try wire.checkingView(fragment))
+        // A copy in a comment, or a longer definition sharing the expected prefix,
+        // is not the local arithmetic instance selected by this module.
+        let locals = module.localDeclarations
+        let helpers = try locals.compactMap { local -> (Self, Range<AbsolutePosition>)? in
+            guard let instance = InstanceDeclSyntax(local.declarationNode),
+                  instance.moduleToken.text == "Integers" else { return nil }
+            let name = instance.nameToken.text
+            guard name.hasSuffix("Math"), name.count > 4 else { return nil }
+            let wire = ConfiguredInt64(prefix: String(name.dropLast(4)))
+            let start = local.positionAfterSkippingLeadingTrivia
+            let definitions = try wire.definitions.utf8
+            let end = start.advanced(by: definitions.count)
+            guard end.utf8Offset <= bytes.count,
+                  bytes[start.utf8Offset..<end.utf8Offset].elementsEqual(definitions),
+                  locals.contains(where: { $0.endPosition == end }) else { return nil }
+            return (wire, start..<end)
+        }
+        guard helpers.count == 1, let (wire, range) = helpers.first else { throw invalidCheckingView() }
+        return (wire, try wire.decode(Syntax(module), bytes: bytes, removing: range))
     }
 
-    /// Decode only calls to this instance's names and explicitly tagged literal
-    /// operands. Text outside those spans, including quotations, stays intact.
+    /// The text overload is for an existing source boundary. Compiled operands
+    /// that already have a syntax tree keep their positioned children.
     package func checkingView(_ text: String) throws -> String {
         let bytes = Array(text.utf8)
-        let tokens = try ViewToken.scan(bytes)
-        let brackets: [String: String] = ["(": ")", "[": "]", "{": "}", "<<": ">>"]
-        let closes = Set(brackets.values)
-        var opens: [ViewGroup] = []
-        var groups: [Int: ViewGroup] = [:]
-        for (i, token) in tokens.enumerated() {
-            if let closing = brackets[token.text] {
-                opens.append(.init(start: i, closing: closing))
-            } else if closes.contains(token.text) {
-                guard var group = opens.popLast(), group.closing == token.text else {
-                    throw Self.invalidCheckingView()
-                }
-                group.end = i
-                groups[group.start] = group
-            } else if token.text == ",", !opens.isEmpty {
-                opens[opens.count - 1].commas.append(i)
-            }
-        }
-        guard opens.isEmpty else { throw Self.invalidCheckingView() }
+        let parsed = Parser.parseExpression(source: bytes)
+        guard (try? parsed.requireCompleteSyntax()) != nil else { throw Self.invalidCheckingView() }
+        return try decode(parsed.root, bytes: bytes)
+    }
 
-        let comparisons = [add: "+", less: "<", lessEqual: "<=", greater: ">", greaterEqual: ">="]
+    func checkingView(_ expression: ExprSyntax) throws -> String {
+        try decode(Syntax(expression), bytes: expression.syntaxTextBytes)
+    }
+
+    private enum DecodeStep {
+        case visit(Syntax)
+        case apply(OperatorApplicationExprSyntax, String, Int)
+    }
+
+    /// The parser supplies argument boundaries, including commas nested in binders.
+    /// Collapse each call after its operands and copy every untouched byte verbatim.
+    private func decode(_ root: Syntax, bytes: [UInt8], removing helpers: Range<AbsolutePosition>? = nil) throws -> String {
+        let operators = [add: "+", less: "<", lessEqual: "<=", greater: ">", greaterEqual: ">="]
+        let names = Set(operators.keys).union([canAdd, inRange])
         let marker = "\"\(Self.tag)\""
-        var replacements: [Int: (end: Int, text: String)] = [:]
-        var tags: Set<Int> = []
+        var edits: [SourceEdit] = []
+        var pending: [DecodeStep] = [.visit(root)]
+        let start = root.position.utf8Offset
 
-        func render(_ indices: Range<Int>, bytes sourceRange: Range<Int>) throws -> String {
-            var result = ""
-            var i = indices.lowerBound
-            var cursor = sourceRange.lowerBound
-            while i < indices.upperBound {
-                if let replacement = replacements[i] {
-                    guard replacement.end < indices.upperBound else { throw Self.invalidCheckingView() }
-                    result += String(decoding: bytes[cursor..<tokens[i].start], as: UTF8.self)
-                    result += replacement.text
-                    cursor = tokens[replacement.end].end
-                    i = replacement.end + 1
-                } else {
-                    i += 1
-                }
+        func render(_ range: Range<AbsolutePosition>, _ changes: ArraySlice<SourceEdit>) -> String {
+            var output: [UInt8] = []
+            var cursor = range.lowerBound.utf8Offset - start
+            for edit in changes {
+                output += bytes[cursor..<(edit.range.lowerBound.utf8Offset - start)]
+                output += edit.replacementBytes
+                cursor = edit.range.upperBound.utf8Offset - start
             }
-            return result + String(decoding: bytes[cursor..<sourceRange.upperBound], as: UTF8.self)
+            output += bytes[cursor..<(range.upperBound.utf8Offset - start)]
+            return String(decoding: output, as: UTF8.self)
         }
 
-        for i in tokens.indices.reversed() {
-            let token = tokens[i].text
-            if token == "<<" && i + 1 < tokens.count && tokens[i + 1].text == marker {
-                guard let group = groups[i] else { throw Self.invalidCheckingView() }
-                let fields = group.fields
-                guard fields.count == 5, fields[0].count == 1 else { throw Self.invalidCheckingView() }
-                let numbers = fields.dropFirst().compactMap { field -> Int? in
-                    let spelling = tokens[field].map(\.text)
-                    if spelling.count == 1, let n = Int(spelling[0]), String(n) == spelling[0] { return n }
-                    if spelling.count == 2, spelling[0] == "-", let n = Int("-" + spelling[1]),
-                       n < 0, String(n.magnitude) == spelling[1], tokens[field.lowerBound].end == tokens[field.lowerBound + 1].start {
-                        return n
+        while let step = pending.popLast() {
+            switch step {
+            case .visit(let node):
+                if let helpers, node.kind == .localDeclaration, helpers.contains(node.positionAfterSkippingLeadingTrivia) {
+                    if node.positionAfterSkippingLeadingTrivia == helpers.lowerBound {
+                        edits.append(SourceEdit(range: helpers, replacement: ""))
                     }
-                    return nil
-                }
-                guard let value = Self.checkedLiteralValue(numbers) else { throw Self.invalidCheckingView() }
-                replacements[i] = (group.end, InitialIntFailureObservation.checkedIntegerLiteral(value))
-                tags.insert(i + 1)
-            } else if comparisons[token] != nil || token == canAdd || token == inRange {
-                guard let group = groups[i + 1], tokens[i + 1].text == "(" else {
-                    throw Self.invalidCheckingView()
-                }
-                let fields = group.fields
-                guard fields.count == (token == inRange ? 1 : 2),
-                      fields.allSatisfy({ !$0.isEmpty }) else { throw Self.invalidCheckingView() }
-                let operands = try fields.map { field in
-                    try render(field, bytes: tokens[field.lowerBound].start..<tokens[field.upperBound - 1].end)
-                }
-                let lhs = operands[0]
-                let replacement: String
-                if token == inRange {
-                    replacement = InitialIntFailureObservation.initialIntStatePredicate(named: lhs)
-                } else if let op = comparisons[token] {
-                    replacement = "(\(lhs) \(op) \(operands[1]))"
+                } else if let call = OperatorApplicationExprSyntax(node),
+                          let name = DeclReferenceExprSyntax(call.base)?.baseName.text, names.contains(name) {
+                    guard call.arguments.count == (name == inRange ? 1 : 2) else { throw Self.invalidCheckingView() }
+                    pending.append(.apply(call, name, edits.count))
+                    for argument in call.arguments.reversed() { pending.append(.visit(Syntax(argument))) }
+                } else if let tuple = ExprSyntax(node), tuple.expressionKind == .tuple,
+                          let tag = tuple.operands.first, tag.expressionKind == .stringLiteral,
+                          tag.trimmedDescription == marker {
+                    let limbs = tuple.operands.dropFirst().compactMap { field -> Int? in
+                        let text = field.trimmedDescription
+                        guard let number = Int(text), String(number) == text else { return nil }
+                        return number
+                    }
+                    guard tuple.operands.count == 5, let value = Self.checkedLiteralValue(limbs) else {
+                        throw Self.invalidCheckingView()
+                    }
+                    edits.append(SourceEdit(range: tuple.trimmedRange,
+                        replacement: InitialIntFailureObservation.checkedIntegerLiteral(value)))
+                } else if let token = TokenSyntax(node) {
+                    guard token.text != marker, !names.contains(token.text) else { throw Self.invalidCheckingView() }
                 } else {
-                    replacement = Self.mathematicalAdditionGuard(lhs, operands[1])
+                    for child in node.children(viewMode: .sourceAccurate).reversed() { pending.append(.visit(child)) }
                 }
-                replacements[i] = (group.end, replacement)
+
+            case .apply(let call, let name, let index):
+                var children = edits[index...]
+                let operands = call.arguments.map { operand in
+                    let range = operand.trimmedRange
+                    let changes = children.prefix { $0.range.lowerBound < range.upperBound }
+                    children.removeFirst(changes.count)
+                    return render(range, changes)
+                }
+                let replacement: String
+                if name == inRange {
+                    replacement = InitialIntFailureObservation.initialIntStatePredicate(named: operands[0])
+                } else if let op = operators[name] {
+                    replacement = "(\(operands[0]) \(op) \(operands[1]))"
+                } else {
+                    replacement = Self.mathematicalAdditionGuard(operands[0], operands[1])
+                }
+                edits.removeSubrange(index...)
+                edits.append(SourceEdit(range: call.trimmedRange, replacement: replacement))
             }
         }
-        guard tokens.indices.allSatisfy({ tokens[$0].text != marker || tags.contains($0) }) else {
-            throw Self.invalidCheckingView()
-        }
-        return try render(tokens.indices, bytes: 0..<bytes.count)
+        return render(root.range, edits[...])
     }
 
     package static func checkedLiteralValue(_ limbs: [Int]) -> Int? {
@@ -148,74 +155,5 @@ extension ConfiguredInt64 {
     static func invalidCheckingView() -> CompilationDiagnostic {
         CompiledValueType.diagnostic("rendering.configuredInt64",
             "expected canonical configured integer literals and calls with a matching emitted helper definition")
-    }
-}
-
-private struct ViewGroup {
-    let start: Int
-    let closing: String
-    var end = 0
-    var commas: [Int] = []
-
-    var fields: [Range<Int>] {
-        zip([start] + commas, commas + [end]).map { lower, upper in (lower + 1)..<upper }
-    }
-}
-
-private struct ViewToken {
-    let start: Int
-    let end: Int
-    let text: String
-
-    static func scan(_ bytes: [UInt8]) throws -> [Self] {
-        func identifier(_ byte: UInt8) -> Bool {
-            (65...90).contains(byte) || (97...122).contains(byte)
-                || (48...57).contains(byte) || byte == 95
-        }
-        func pair(_ i: Int, _ a: UInt8, _ b: UInt8) -> Bool {
-            i + 1 < bytes.count && bytes[i] == a && bytes[i + 1] == b
-        }
-        var result: [Self] = []
-        var i = 0
-        while i < bytes.count {
-            let start = i
-            switch bytes[i] {
-            case 9...13, 32:
-                i += 1
-                continue
-            case 92 where pair(i, 92, 42): // Line comment.
-                while i < bytes.count, bytes[i] != 10 { i += 1 }
-                continue
-            case 40 where pair(i, 40, 42): // Block comments nest in TLA+.
-                i += 2
-                var depth = 1
-                while i < bytes.count, depth > 0 {
-                    if pair(i, 40, 42) { depth += 1; i += 2 }
-                    else if pair(i, 42, 41) { depth -= 1; i += 2 }
-                    else { i += 1 }
-                }
-                guard depth == 0 else { throw invalidToken() }
-                continue
-            case 34:
-                i += 1
-                while i < bytes.count, bytes[i] != 34 {
-                    i += bytes[i] == 92 ? 2 : 1
-                }
-                guard i < bytes.count else { throw invalidToken() }
-                i += 1
-            case 60 where pair(i, 60, 60), 62 where pair(i, 62, 62):
-                i += 2
-            case let byte where identifier(byte):
-                repeat { i += 1 } while i < bytes.count && identifier(bytes[i])
-            default:
-                i += 1
-            }
-            result.append(.init(start: start, end: i, text: String(decoding: bytes[start..<i], as: UTF8.self)))
-        }
-        return result
-    }
-
-    private static func invalidToken() -> CompilationDiagnostic {
-        CompiledValueType.diagnostic("rendering.configuredInt64", "invalid configured integer checking view token")
     }
 }

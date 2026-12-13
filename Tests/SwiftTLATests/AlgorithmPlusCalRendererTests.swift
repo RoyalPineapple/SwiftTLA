@@ -90,9 +90,7 @@ struct AlgorithmPlusCalRendererTests {
         #expect(rendered.contains("count = 0"))
         #expect(rendered.contains("sentinel = \"author text\""))
         #expect(rendered.contains("(*--algorithm RenderedProcess {"))
-        #expect(rendered.contains("fair+ process (pcalProcess1 \\in {\"left\", \"right\"})"))
-        #expect(rendered.contains("local = 0"))
-        #expect(rendered.contains("repeat: while ((count < 2)) {"))
+        #expect(rendered.contains("\n\nfair+ process (pcalProcess1 \\in {\"left\", \"right\"})\nvariables\n  local = 0;\n{\n  repeat: while ((count < 2)) {\n"))
         #expect(rendered.contains("when (count >= 0);"))
         #expect(rendered.contains("assert (count < 3);"))
         // The official translator turns the nested assertion into a call to TLC!Assert.
@@ -558,8 +556,7 @@ struct AlgorithmPlusCalRendererTests {
         let end = try #require(rendered.range(of: "} *)", range: start.upperBound..<rendered.endIndex))
         let authored = rendered[start.lowerBound..<end.upperBound]
 
-        #expect(authored.contains("procedure work(\(parameter))"))
-        #expect(authored.contains("enter:"))
+        #expect(authored.contains("\n\nprocedure work(\(parameter))\nvariables\n  offset = 1;\n{\n  enter:\n"))
         #expect(authored.contains("(\(parameter) + offset)"))
         #expect(authored.contains("output :="))
         #expect(authored.contains("call work(7);"))

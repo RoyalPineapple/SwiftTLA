@@ -1,3 +1,4 @@
+import TLAPlusParser
 import TLAPlusSyntax
 
 extension CompiledTLARenderer {
@@ -21,29 +22,60 @@ extension CompiledTLARenderer {
 
 extension TLAModuleSource.Section {
     func forwarding(_ member: String, as definition: String, through alias: String) -> Self {
-        if case .syntax(let nodes) = self, case .instance(let instance)? = nodes.first,
-           let name = try? IdentifierSyntax(validating: member),
-           let op = try? OperatorDeclSyntax(definition, body: instance.reference(to: name)) {
-            return .syntax(DeclListSyntax([.definition(op)]))
+        guard let name = TLAModuleSource.syntaxIdentifier(member),
+              let qualifier = TLAModuleSource.syntaxIdentifier(alias),
+              let declarationName = TLAModuleSource.syntaxIdentifier(definition) else {
+            return .rendered("\(definition) == \(alias)!\(member)")
         }
-        return .rendered("\(definition) == \(alias)!\(member)")
+        let body: ExprSyntax = if case .syntax(let nodes) = self, case .instance(let instance)? = nodes.first {
+            instance.reference(to: name)
+        } else {
+            QualifiedReferenceExprSyntax(qualifier: qualifier, member: name).expression
+        }
+        let declaration = try! OperatorDeclSyntax(declarationName.text, body: body)
+        return .syntax(DeclListSyntax([.definition(declaration)]))
     }
 
     static func instance(_ alias: String, of module: String,
                          bindings: [(String, TLAExpressionSource)]) throws -> Self {
-        let substitutions = bindings.compactMap { name, operand -> SubstitutionSyntax? in
-            guard case .syntax(let expression) = operand,
-                  let id = try? IdentifierSyntax(validating: name) else { return nil }
-            return SubstitutionSyntax(id, value: expression)
+        func legacyInstance() -> Self {
+            let replacements = bindings.map { "\($0.0) <- \($0.1)" }
+            return .rendered("\(alias) == INSTANCE \(module)"
+                + (replacements.isEmpty ? "" : " WITH " + replacements.joined(separator: ", ")))
         }
-        if substitutions.count == bindings.count, let id = try? IdentifierSyntax(validating: module),
-           (try? IdentifierSyntax(validating: alias)) != nil {
-            let instance = try InstanceDeclSyntax(alias, module: id, substitutions: substitutions)
-            return .syntax(DeclListSyntax([.instance(instance)]))
+        let names = bindings.compactMap { TLAModuleSource.syntaxIdentifier($0.0) }
+        guard let aliasName = TLAModuleSource.syntaxIdentifier(alias),
+              let moduleName = TLAModuleSource.syntaxIdentifier(module),
+              names.count == bindings.count else {
+            // An input spelling outside IdentifierSyntax remains verbatim.
+            return legacyInstance()
         }
-        // Only unmigrated operands and names outside the library's identifier grammar.
-        let replacements = bindings.map { "\($0.0) <- \($0.1)" }
-        return .rendered("\(alias) == INSTANCE \(module)" +
-            (replacements.isEmpty ? "" : " WITH " + replacements.joined(separator: ", ")))
+        var substitutions: [SubstitutionSyntax] = []
+        for (name, binding) in zip(names, bindings) {
+            guard let expression = try Self.substitutionExpression(binding.1) else { return legacyInstance() }
+            substitutions.append(SubstitutionSyntax(name, value: expression))
+        }
+        let instance = try InstanceDeclSyntax(aliasName.text, module: moduleName, substitutions: substitutions)
+        return .syntax(DeclListSyntax([.instance(instance)]))
+    }
+
+    static func substitutionExpression(_ operand: TLAExpressionSource) throws -> ExprSyntax? {
+        switch operand {
+        case .syntax(let expression):
+            return expression
+        case .text(let legacy):
+            // Some expression families still arrive as legacy spelling. Keep
+            // the whole instance at that boundary when the parser cannot
+            // represent the operand or its trailing trivia as an expression.
+            let parsed = TLAPlusParser.Parser.parseExpression(source: legacy)
+            guard parsed.endOfFileToken.leadingTrivia.isEmpty else { return nil }
+            do {
+                return try parsed.requireCompleteSyntax()
+            } catch is ParseDiagnostic {
+                return nil
+            } catch FragmentParseError.incompleteSyntax {
+                return nil
+            }
+        }
     }
 }

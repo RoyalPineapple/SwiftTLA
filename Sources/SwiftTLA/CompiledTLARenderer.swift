@@ -4,18 +4,57 @@ private enum StateRenderingTask {
     case expression(CompiledExpression)
     case operand(CompiledExpression)
     case construct(CompiledOperation, start: Int)
+    case application(TLAExpressionSource, start: Int, explicitEmptyList: Bool)
+    case finishSignedDivision(dividend: String, divisor: String, start: Int)
     case finishOperand(start: Int)
     case finishSet(start: Int)
     case checkedView(FormalValueShape, sourceType: CompiledValueType, start: Int)
     case formalArgument(CompiledFormalCallArgument)
     case formalOperator(CompiledFormalOperator)
     case localOperator(CompiledOperatorDefinition)
+    case source(TLAExpressionSource)
     case text(String)
 }
 
 private enum ActionRenderingTask {
     case expression(CompiledActionExpr)
+    case assemble(CompoundActionSyntax, start: Int)
     case text(String)
+}
+
+private enum CompoundActionSyntax {
+    case junction(ExprSyntax.Operator)
+    case conditional
+    case definition(String)
+    case existential(String)
+
+    func construct(_ parts: ArraySlice<TLAExpressionSource>) throws -> ExprSyntax? {
+        // A complete span alternates delimiter fragments and operand nodes. A
+        // child that needed multiple fragments leaves the span in its original layout.
+        let offsets: [Int]
+        if case .conditional = self {
+            guard parts.count == 7 else { return nil }
+            offsets = [1, 3, 5]
+        } else {
+            guard parts.count == 5 else { return nil }
+            offsets = [1, 3]
+        }
+        let nodes = offsets.compactMap { parts[parts.startIndex + $0].expression }
+        guard nodes.count == offsets.count else { return nil }
+        switch self {
+        case .junction(let operation):
+            return ExprSyntax.retainingInfix(nodes[0], operation, nodes[1]).map(ExprSyntax.parentheses)
+        case .conditional:
+            return .parentheses(IfThenElseExprSyntax(condition: nodes[0], thenExpression: .parentheses(nodes[1]),
+                elseExpression: .parentheses(nodes[2])).expression)
+        case .definition(let name):
+            let definition = try OperatorDeclSyntax(name, body: nodes[0])
+            return try .parentheses(LetInExprSyntax(definitions: [definition], body: nodes[1]).expression)
+        case .existential(let name):
+            let binding = try QuantifierBindingSyntax(names: [IdentifierSyntax(validating: name)], domain: nodes[0])
+            return try .parentheses(QuantifiedExprSyntax(.existential, bindings: [binding], body: nodes[1]).expression)
+        }
+    }
 }
 
 private struct CheckedCallDefinition {
@@ -658,7 +697,11 @@ struct CompiledTLARenderer {
     }
 
     func guardPredicate(_ expression: CompiledExpression) throws -> String {
-        try guardCalls[expression] ?? state(expression)
+        try guardSource(expression).description
+    }
+
+    private func guardSource(_ expression: CompiledExpression) throws -> TLAExpressionSource {
+        try guardCalls[expression].map(TLAExpressionSource.text) ?? stateSource(expression)
     }
 
     func checkingView(_ fragment: String) throws -> String {
@@ -673,7 +716,11 @@ struct CompiledTLARenderer {
     }
 
     func literal(_ value: CompiledValue) throws -> String {
-        RenderedSpecification.renamingModelValues(try value.rendered(using: layout), names: modelValueSymbols).description
+        try literalSource(value).description
+    }
+
+    private func literalSource(_ value: CompiledValue) throws -> TLAExpressionSource {
+        try .literal(RenderedSpecification.renamingModelValues(value.rendered(using: layout), names: modelValueSymbols))
     }
 
     func assumptions(_ behavior: CompiledBehavior) throws -> [String] {
@@ -923,53 +970,73 @@ struct CompiledTLARenderer {
         return name
     }
 
-    func action(
-        _ expression: CompiledActionExpr
-    ) throws -> String {
+    func action(_ expression: CompiledActionExpr) throws -> String {
+        try actionSource(expression).description
+    }
+
+    func actionSource(_ expression: CompiledActionExpr) throws -> TLAExpressionSource {
         var tasks = [ActionRenderingTask.expression(expression)]
-        var parts: [String] = []
+        var parts: [TLAExpressionSource] = []
         func schedule(_ values: [ActionRenderingTask]) {
             tasks.append(contentsOf: values.reversed())
         }
         while let task = tasks.popLast() {
             switch task {
             case .text(let value):
-                parts.append(value)
+                parts.append(.text(value))
+            case .assemble(let compound, let start):
+                if let node = try compound.construct(parts[start...]) {
+                    parts.replaceSubrange(start..., with: [.syntax(node)])
+                }
             case .expression(let action):
                 switch action {
                 case .assign(let variable, let value):
                     let target = try variableName(variable)
                     if let outcome = try checkedCallOutcome(value) {
-                        parts.append("\(outcome.successPrefix)\(target)' = \(outcome.local).value\(outcome.successSuffix)")
+                        parts.append(.text("\(outcome.successPrefix)\(target)' = \(outcome.local).value\(outcome.successSuffix)"))
                     } else if let fold = try directFoldOutcome(value, consumer: "assign\(variable.ordinal)") {
-                        parts.append(fold.onSuccess("\(target)' = \(fold.value)"))
+                        parts.append(.text(fold.onSuccess("\(target)' = \(fold.value)")))
                     } else {
-                        let assignment = "\(target)' = \(try state(value))"
-                        let defined = try evaluationDefined(value)
-                        parts.append(defined.map { "(IF \($0) THEN \(assignment) ELSE FALSE)" } ?? assignment)
+                        let reference = TLAExpressionSource.reference(target)
+                        let next = reference.expression.map { TLAExpressionSource.syntax(.prime($0)) } ?? .text("\(target)'")
+                        let assignment = try next.infix(.equal, stateSource(value))
+                        parts.append(try actionGuard(assignment, by: evaluationDefined(value)))
                     }
                 case .unchanged(let variable):
-                    parts.append("UNCHANGED \(try variableName(variable))")
+                    parts.append(try TLAExpressionSource.reference(variableName(variable)).prefixed(.unchanged, separator: " "))
                 case .guard_(let condition):
-                    let predicate = try guardPredicate(condition)
+                    let predicate = try guardSource(condition)
                     let defined = try evaluationDefined(condition)
                     // A state predicate produces one Boolean, not a successor per existential witness.
-                    let rendered: String
+                    let rendered: TLAExpressionSource
                     if case .value(.boolean) = condition.operation {
                         rendered = predicate
                     } else {
-                        rendered = "(\(predicate)) = TRUE"
+                        rendered = predicate.parenthesized().infix(.equal, .literal(.bool(true)))
                     }
-                    parts.append(defined.map { "(IF \($0) THEN \(rendered) ELSE FALSE)" } ?? rendered)
+                    parts.append(actionGuard(rendered, by: defined))
                 case .existsAction(let binder, let set, let body):
                     let defined = try evaluationDefined(set)
-                    if let defined { parts.append("(IF \(defined) THEN ") }
-                    parts.append("(\\E \(try binderName(binder)) \\in \(try state(set)): ")
+                    let name = try binderName(binder)
+                    if let defined {
+                        parts.append(.text("(IF \(defined) THEN "))
+                    } else {
+                        tasks.append(.assemble(.existential(name), start: parts.count))
+                    }
+                    parts.append(.text("(\\E \(name) \\in "))
+                    parts.append(try stateSource(set))
+                    parts.append(.text(": "))
                     schedule([.expression(body), .text(defined == nil ? ")" : ") ELSE FALSE)")])
                 case .ifElse(let condition, let then, let otherwise):
                     let defined = try evaluationDefined(condition)
-                    if let defined { parts.append("(IF \(defined) THEN ") }
-                    parts.append("(IF \(try state(condition)) THEN (")
+                    if let defined {
+                        parts.append(.text("(IF \(defined) THEN "))
+                    } else {
+                        tasks.append(.assemble(.conditional, start: parts.count))
+                    }
+                    parts.append(.text("(IF "))
+                    parts.append(try stateSource(condition))
+                    parts.append(.text(" THEN ("))
                     schedule([
                         .expression(then), .text(") ELSE ("), .expression(otherwise),
                         .text(defined == nil ? "))" : ")) ELSE FALSE)")
@@ -977,113 +1044,209 @@ struct CompiledTLARenderer {
                 case .define(let binder, let value, let body):
                     if let outcome = try checkedBinding(binder, value, body) {
                         // Bind the value of the call that supplied the failure site and operands.
-                        parts.append("\(outcome.successPrefix)LET \(try binderName(binder)) == \(outcome.local).value IN ")
+                        parts.append(.text("\(outcome.successPrefix)LET \(try binderName(binder)) == \(outcome.local).value IN "))
                         schedule([.expression(body), .text(outcome.successSuffix)])
                         continue
                     }
                     if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
                         let name = try binderName(binder)
                         let reached = fold.successScope()
-                        parts.append(reached.prefix + "(LET \(name) == \(fold.value) IN ")
+                        parts.append(.text(reached.prefix + "(LET \(name) == \(fold.value) IN "))
                         schedule([.expression(body), .text(")" + reached.suffix)])
                         continue
                     }
                     let defined = try evaluationDefined(value)
-                    if let defined { parts.append("(IF \(defined) THEN ") }
-                    parts.append("(LET \(try binderName(binder)) == \(try state(value)) IN ")
+                    let name = try binderName(binder)
+                    if let defined {
+                        parts.append(.text("(IF \(defined) THEN "))
+                    } else {
+                        tasks.append(.assemble(.definition(name), start: parts.count))
+                    }
+                    parts.append(.text("(LET \(name) == "))
+                    parts.append(try stateSource(value))
+                    parts.append(.text(" IN "))
                     schedule([.expression(body), .text(defined == nil ? ")" : ") ELSE FALSE)")])
                 case .and(let lhs, let rhs):
-                    parts.append("(")
+                    tasks.append(.assemble(.junction(.and), start: parts.count))
+                    parts.append(.text("("))
                     schedule([.expression(lhs), .text(" /\\ "), .expression(rhs), .text(")")])
                 case .or(let lhs, let rhs):
-                    parts.append("(")
+                    tasks.append(.assemble(.junction(.or), start: parts.count))
+                    parts.append(.text("("))
                     schedule([.expression(lhs), .text(" \\/ "), .expression(rhs), .text(")")])
                 }
             }
         }
-        return parts.joined()
+        if parts.count == 1 { return parts[0] }
+        // The compound action worklist leaves opaque checked scopes as fragments so that
+        // deep actions serialize once even when some children must stay in the legacy layout.
+        return .text(parts.map(\.description).joined())
+    }
+
+    private func actionGuard(_ body: TLAExpressionSource, by defined: String?) -> TLAExpressionSource {
+        guard let defined else { return body }
+        return TLAExpressionSource.text(defined).ifThen(body, otherwise: .literal(.bool(false)))
     }
 
     func choiceFailure(_ action: CompiledActionExpr) throws -> String? {
-        switch action {
-        case .assign(_, let value):
-            return try expressionChoiceFailure(value)
-        case .existsAction(let binder, let domain, let body):
-            let domainFailure = try expressionChoiceFailure(domain)
-            guard let bodyFailure = try choiceFailure(body) else { return domainFailure }
-            let allFailures = try anyFailurePredicate(body)
-            let predicate = try firstFailingCandidate(binder, domain: domain, anyFailure: allFailures,
-                selected: bodyFailure, otherwise: "FALSE")
-            let guarded = try evaluationDefined(domain).map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate
-            return domainFailure.map { "(\($0) \\/ \(guarded))" } ?? guarded
-        case .define(let binder, let value, let body):
-            // shortcut: consecutive bindings use an explicit stack; mixed action trees still recurse.
-            var definitions = [(binder, value)]
-            var remaining = body
-            while case .define(let nestedBinder, let nestedValue, let nestedBody) = remaining {
-                definitions.append((nestedBinder, nestedValue))
-                remaining = nestedBody
-            }
-            var failure = try choiceFailure(remaining)
-            for (binder, value) in definitions.reversed() {
+        try failurePredicate(action, choicesOnly: true, sharing: nil)
+    }
+
+    func anyFailurePredicate(_ action: CompiledActionExpr, sharing scope: CandidateFailureScope? = nil) throws -> String? {
+        try failurePredicate(action, choicesOnly: false, sharing: scope)
+    }
+
+    /// Keep pending action contexts off the call stack while an operand is rendered.
+    /// Both queries follow the same reachability rules, but an earlier non-choice
+    /// failure also suppresses a later choice failure in a disjunction.
+    private func failurePredicate(
+        _ root: CompiledActionExpr, choicesOnly: Bool, sharing scope: CandidateFailureScope?
+    ) throws -> String? {
+        typealias Selection = (predicate: String, defined: String?)
+        enum Task {
+            case visit(CompiledActionExpr)
+            case bind(BinderID, CompiledExpression)
+            case exists(BinderID, CompiledExpression, CompiledActionExpr, String?)
+            case guardBody(Selection, String?)
+            case branches(Selection, String?)
+            case conjunction(CompiledActionExpr)
+            case alternatives
+            case choices(String?)
+        }
+        func expression(_ value: CompiledExpression) throws -> String? {
+            try choicesOnly ? expressionChoiceFailure(value) : expressionAnyFailure(value)
+        }
+        func guarded(_ predicate: String, by defined: String?) -> String {
+            defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate
+        }
+        var pending: [Task] = [.visit(root)]
+        var results: [String?] = []
+        while let task = pending.popLast() {
+            switch task {
+            case .visit(let node):
+                switch node {
+                case .assign(let variable, let value):
+                    if !choicesOnly, let fold = try directFoldOutcome(value, consumer: "assign\(variable.ordinal)") {
+                        results.append(fold.onSuccess("FALSE", otherwise: "TRUE"))
+                    } else {
+                        results.append(try expression(value))
+                    }
+                case .unchanged:
+                    results.append(nil)
+                case .guard_(let condition):
+                    results.append(try expression(condition))
+                case .existsAction(let binder, let domain, let body):
+                    pending.append(.exists(binder, domain, body, try expression(domain)))
+                    pending.append(.visit(body))
+                case .define(let binder, let value, let body):
+                    pending.append(.bind(binder, value))
+                    pending.append(.visit(body))
+                case .and(.guard_(let condition), let body):
+                    let failure = try expression(condition)
+                    guard let selection = try selectedCondition(condition) else {
+                        results.append(failure)
+                        continue
+                    }
+                    pending.append(.guardBody(selection, failure))
+                    pending.append(.visit(body))
+                case .and(let lhs, let rhs):
+                    pending.append(.conjunction(lhs))
+                    pending.append(.visit(rhs))
+                    pending.append(.visit(lhs))
+                case .or(let lhs, let rhs):
+                    if choicesOnly {
+                        pending.append(.choices(try anyFailurePredicate(lhs)))
+                        pending.append(.visit(lhs))
+                        pending.append(.visit(rhs))
+                    } else {
+                        pending.append(.alternatives)
+                        pending.append(.visit(rhs))
+                        pending.append(.visit(lhs))
+                    }
+                case .ifElse(let condition, let yes, let no):
+                    let failure = try expression(condition)
+                    guard let selection = try selectedCondition(condition) else {
+                        results.append(failure)
+                        continue
+                    }
+                    pending.append(.branches(selection, failure))
+                    pending.append(.visit(no))
+                    pending.append(.visit(yes))
+                }
+            case .bind(let binder, let value):
+                let body = results.removeLast()
                 if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
-                    if let bodyFailure = failure {
-                        let name = try binderName(binder)
-                        failure = fold.onSuccess("(LET \(name) == \(fold.value) IN \(bodyFailure))")
+                    let bound = try body.map { "(LET \(try binderName(binder)) == \(fold.value) IN \($0))" }
+                    if choicesOnly {
+                        results.append(bound.map { fold.onSuccess($0) })
+                    } else {
+                        results.append(fold.onSuccess(bound ?? "FALSE", otherwise: "TRUE"))
                     }
                     continue
                 }
-                let valueFailure = try expressionChoiceFailure(value)
-                guard let bodyFailure = failure else {
-                    failure = valueFailure
+                let failure = try expression(value)
+                guard let body else {
+                    results.append(failure)
                     continue
                 }
                 let defined = try evaluationDefined(value)
                 guard repeatable(value) || defined != nil else {
-                    failure = valueFailure
+                    results.append(failure)
                     continue
                 }
-                let predicate = "(LET \(try binderName(binder)) == \(try state(value)) IN \(bodyFailure))"
-                let guarded = defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate
-                failure = valueFailure.map { "(\($0) \\/ \(guarded))" } ?? guarded
+                let bound = "(LET \(try binderName(binder)) == \(try state(value)) IN \(body))"
+                results.append(disjunction(failure, guarded(bound, by: defined)))
+            case .exists(let binder, let domain, let body, let failure):
+                guard let child = results.removeLast() else {
+                    results.append(failure)
+                    continue
+                }
+                let selected: String
+                if choicesOnly {
+                    selected = try firstFailingCandidate(binder, domain: domain, anyFailure: anyFailurePredicate(body),
+                        selected: child, otherwise: "FALSE")
+                } else {
+                    let predicate = try scope?.reference(child, choice: binder) ?? child
+                    selected = "(\\E \(try binderName(binder)) \\in \(try state(domain)): \(predicate))"
+                }
+                results.append(try disjunction(failure, guarded(selected, by: evaluationDefined(domain))))
+            case .guardBody(let selection, let failure):
+                guard let body = results.removeLast() else {
+                    results.append(failure)
+                    continue
+                }
+                let selected = choicesOnly
+                    ? "((\(selection.predicate)) = TRUE /\\ \(body))"
+                    : "(IF \(selection.predicate) THEN \(body) ELSE FALSE)"
+                results.append(disjunction(failure, guarded(selected, by: selection.defined)))
+            case .branches(let selection, let failure):
+                let no = results.removeLast()
+                let yes = results.removeLast()
+                guard yes != nil || no != nil else {
+                    results.append(failure)
+                    continue
+                }
+                let branch = "(IF \(selection.predicate) THEN \(yes ?? "FALSE") ELSE \(no ?? "FALSE"))"
+                results.append(disjunction(failure, guarded(branch, by: selection.defined)))
+            case .conjunction(let lhs):
+                guard let right = results.removeLast() else { continue }
+                let left = results.removeLast()
+                results.append(try disjunction(left, "((ENABLED (\(self.action(lhs)))) /\\ \(right))"))
+            case .alternatives:
+                guard let right = results.removeLast() else { continue }
+                let left = results.removeLast()
+                results.append(left.map { "(IF \($0) THEN TRUE ELSE \(right))" } ?? right)
+            case .choices(let earlier):
+                let left = results.removeLast()
+                let right = results.removeLast()
+                if let right {
+                    results.append(disjunction(left, earlier.map { "(IF \($0) THEN FALSE ELSE \(right))" } ?? right))
+                } else {
+                    results.append(left)
+                }
             }
-            return failure
-        case .guard_(let condition):
-            return try expressionChoiceFailure(condition)
-        case .and(.guard_(let condition), let body):
-            let conditionFailure = try expressionChoiceFailure(condition)
-            guard let selection = try selectedCondition(condition), let failure = try choiceFailure(body) else {
-                return conditionFailure
-            }
-            let predicate = "((\(selection.predicate)) = TRUE /\\ \(failure))"
-            let bodyFailure = selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate
-            return conditionFailure.map { "(\($0) \\/ \(bodyFailure))" } ?? bodyFailure
-        case .and(let lhs, let rhs):
-            let leftFailure = try choiceFailure(lhs)
-            guard let rightFailure = try choiceFailure(rhs) else { return leftFailure }
-            let reachedRight = "((ENABLED (\(try self.action(lhs)))) /\\ \(rightFailure))"
-            return disjunction(leftFailure, reachedRight)
-        case .or(let lhs, let rhs):
-            let earlier = try anyFailurePredicate(lhs)
-            let later = try choiceFailure(rhs).map { failure in
-                earlier.map { "(IF \($0) THEN FALSE ELSE \(failure))" } ?? failure
-            }
-            switch (try choiceFailure(lhs), later) {
-            case (nil, nil): return nil
-            case (let failure?, nil), (nil, let failure?): return failure
-            case (let lhs?, let rhs?): return "(\(lhs) \\/ \(rhs))"
-            }
-        case .ifElse(let condition, let yes, let no):
-            let conditionFailure = try expressionChoiceFailure(condition)
-            guard let selection = try selectedCondition(condition) else { return conditionFailure }
-            let yesFailure = try choiceFailure(yes)
-            let noFailure = try choiceFailure(no)
-            guard yesFailure != nil || noFailure != nil else { return conditionFailure }
-            let branch = "(IF \(selection.predicate) THEN \(yesFailure ?? "FALSE") ELSE \(noFailure ?? "FALSE"))"
-            let guarded = selection.defined.map { "(IF \($0) THEN \(branch) ELSE FALSE)" } ?? branch
-            return conditionFailure.map { "(\($0) \\/ \(guarded))" } ?? guarded
-        default: return nil
         }
+        return results.removeLast()
     }
 
     /// The terminal frame can copy this binding but cannot introduce another checked call.
@@ -1235,15 +1398,27 @@ struct CompiledTLARenderer {
 
     func evaluationFailures(_ action: CompiledActionExpr, retainingRHSBindings: Bool = false,
                             retainingAllRHSBindings: Bool = false, sharing scope: CandidateFailureScope? = nil) throws -> [RenderedEvaluationFailure] {
-        switch action {
-        case .assign(let variable, let value):
-            if let fold = try directFoldOutcome(value, consumer: "assign\(variable.ordinal)") {
-                return foldEvaluationFailures(fold)
-            }
-            return try expressionEvaluationFailures(value)
-        case .existsAction(let binder, let domain, let body):
-            let domainFailures = try expressionEvaluationFailures(domain)
-            let bodyFailures = try evaluationFailures(body, sharing: scope)
+        typealias Failures = [RenderedEvaluationFailure]
+        typealias Selection = (predicate: String, defined: String?)
+        struct Context {
+            var retainRHS = false
+            var retainAll = false
+            var scope: CandidateFailureScope?
+        }
+        enum Task {
+            case visit(CompiledActionExpr, Context)
+            case exists(BinderID, CompiledExpression, CompiledActionExpr, Failures, CandidateFailureScope?)
+            case bind(FailureDefinition, Context)
+            case branches(Selection, Failures, Bool)
+            case guardBody(Selection, Failures, Bool)
+            case conjunction(CompiledActionExpr)
+            case nextAlternative(CompiledActionExpr, CompiledActionExpr, Context)
+            case alternatives(String?)
+            case concatenate
+        }
+
+        func quantified(_ binder: BinderID, _ domain: CompiledExpression, _ body: CompiledActionExpr,
+                        _ domainFailures: Failures, _ bodyFailures: Failures, scope: CandidateFailureScope?) throws -> Failures {
             guard !bodyFailures.isEmpty else { return domainFailures }
             let defined = try evaluationDefined(domain)
             let uses = bodyFailures.reduce(0) { $0 + ($1.operands == nil ? 1 : 2) }
@@ -1263,200 +1438,170 @@ struct CompiledTLARenderer {
                     operands: operands,
                     kind: failure.kind)
             }
-        case .define(let binder, let value, let body):
-            // shortcut: consecutive bindings use an explicit stack; mixed action trees still recurse.
-            func definition(_ binder: BinderID, _ value: CompiledExpression) throws -> FailureDefinition {
-                if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
-                    return .init(binder: binder, value: value, defined: nil, fold: fold, failures: foldEvaluationFailures(fold))
-                }
-                return try .init(binder: binder, value: value, defined: evaluationDefined(value), fold: nil,
-                                 failures: expressionEvaluationFailures(value))
-            }
-            var definitions = [try definition(binder, value)]
-            var remaining = body
-            while case .define(let nestedBinder, let nestedValue, let nestedBody) = remaining {
-                definitions.append(try definition(nestedBinder, nestedValue))
-                remaining = nestedBody
-            }
-            // A non-repeatable binding without a definedness rule suppresses all later failure sites.
-            // Still validate the suffix, but do not outline definitions whose callers will be discarded.
-            let reachesSuffix = definitions.allSatisfy { $0.fold != nil || $0.defined != nil || repeatable($0.value) }
-            var failures = try evaluationFailures(remaining, retainingRHSBindings: retainingRHSBindings,
-                                                  retainingAllRHSBindings: retainingAllRHSBindings,
-                                                  sharing: reachesSuffix ? scope : nil)
-            for definition in definitions.reversed() {
-                let binder = definition.binder
-                var valueFailures = definition.failures.map { failure in
-                    if !retainingAllRHSBindings {
-                        guard retainingRHSBindings, case .overflow(.addition) = failure.kind else { return failure }
-                    }
-                    // Failure in this RHS cannot observe its own capture, even at a later addition node.
-                    return .init(predicate: failure.predicate, operands: failure.operands, kind: failure.kind,
-                        rhsBindingsBefore: [], observedBinding: retainingAllRHSBindings ? binder : nil)
-                }
-                // shortcut: values without a complete definedness rule still stop later-failure enumeration.
-                let fold = definition.fold
-                let defined = definition.defined
-                guard fold != nil || repeatable(definition.value) || defined != nil else {
-                    failures = valueFailures
-                    continue
-                }
-                let name = try binderName(binder)
-                let renderedValue = try fold?.value ?? state(definition.value)
-                let prefixValue = fold?.bind(renderedValue) ?? renderedValue
-                func bind(_ body: String) -> String { "(LET \(name) == \(renderedValue) IN \(body))" }
-                for failure in failures {
-                    let bound = bind(failure.predicate)
-                    let predicate = fold?.onSuccess(bound) ?? defined.map { "(IF \($0) THEN \(bound) ELSE FALSE)" } ?? bound
-                    let operands = failure.operands.map { fold?.onSuccess(bind($0), otherwise: "<<>>") ?? bind($0) }
-                    valueFailures.append(.init(predicate: predicate, operands: operands, kind: failure.kind,
-                        rhsBindingsBefore: failure.rhsBindingsBefore.map { [(name, prefixValue)] + $0 },
-                        observedBinding: failure.observedBinding))
-                }
-                failures = valueFailures
-            }
-            return failures
-        case .guard_(let condition):
-            return try expressionEvaluationFailures(condition)
-        case .ifElse(let condition, let yes, let no):
-            let conditionFailures = try expressionEvaluationFailures(condition)
-            guard let selection = try selectedCondition(condition) else { return conditionFailures }
-            let selected = try evaluationFailures(yes, retainingAllRHSBindings: retainingAllRHSBindings, sharing: scope).map {
-                let failure = "(IF \(selection.predicate) THEN \($0.predicate) ELSE FALSE)"
-                return RenderedEvaluationFailure(predicate: selection.defined.map { "(IF \($0) THEN \(failure) ELSE FALSE)" } ?? failure,
-                    operands: $0.operands, kind: $0.kind,
-                    rhsBindingsBefore: retainingAllRHSBindings ? $0.rhsBindingsBefore : nil,
-                    observedBinding: retainingAllRHSBindings ? $0.observedBinding : nil)
-            }
-            let unselected = try evaluationFailures(no, retainingAllRHSBindings: retainingAllRHSBindings, sharing: scope).map {
-                let failure = "(IF \(selection.predicate) THEN FALSE ELSE \($0.predicate))"
-                return RenderedEvaluationFailure(predicate: selection.defined.map { "(IF \($0) THEN \(failure) ELSE FALSE)" } ?? failure,
-                    operands: $0.operands, kind: $0.kind,
-                    rhsBindingsBefore: retainingAllRHSBindings ? $0.rhsBindingsBefore : nil,
-                    observedBinding: retainingAllRHSBindings ? $0.observedBinding : nil)
-            }
-            return conditionFailures + selected + unselected
-        case .and(.guard_(let condition), let body):
-            let conditionFailures = try expressionEvaluationFailures(condition)
-            guard let selection = try selectedCondition(condition) else {
-                return conditionFailures
-            }
-            return try conditionFailures + evaluationFailures(body, retainingRHSBindings: retainingRHSBindings,
-                retainingAllRHSBindings: retainingAllRHSBindings, sharing: scope).map {
-                let predicate = retainingAllRHSBindings
-                    ? "(IF \(selection.predicate) THEN \($0.predicate) ELSE FALSE)"
-                    : "((\(selection.predicate)) = TRUE /\\ \($0.predicate))"
-                return .init(predicate: selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate,
-                    operands: $0.operands, kind: $0.kind, rhsBindingsBefore: $0.rhsBindingsBefore,
-                    observedBinding: $0.observedBinding)
-            }
-        case .and(let lhs, let rhs):
-            let leftFailures = try evaluationFailures(lhs, retainingRHSBindings: retainingRHSBindings, sharing: scope)
-            let rightFailures = try evaluationFailures(rhs, retainingRHSBindings: retainingRHSBindings, sharing: scope)
-            guard !rightFailures.isEmpty else { return leftFailures }
-            let reachedRight = "(ENABLED (\(try self.action(lhs))))"
-            return leftFailures + rightFailures.map {
-                .init(predicate: "(\(reachedRight) /\\ \($0.predicate))", operands: $0.operands, kind: $0.kind,
-                    rhsBindingsBefore: $0.rhsBindingsBefore)
-            }
-        case .or(let lhs, let rhs):
-            if retainingAllRHSBindings {
-                return try evaluationFailures(lhs, retainingAllRHSBindings: true, sharing: scope)
-                    + evaluationFailures(rhs, retainingAllRHSBindings: true, sharing: scope)
-            }
-            let left = try evaluationFailures(lhs, sharing: scope)
-            let earlier = try anyFailurePredicate(lhs, sharing: scope)
-            let right = try evaluationFailures(rhs, sharing: scope).map { failure in
-                RenderedEvaluationFailure(predicate: earlier.map { "(IF \($0) THEN FALSE ELSE \(failure.predicate))" }
-                    ?? failure.predicate, operands: failure.operands, kind: failure.kind)
-            }
-            return left + right
-        default: return []
         }
-    }
 
-    func anyFailurePredicate(_ action: CompiledActionExpr, sharing scope: CandidateFailureScope? = nil) throws -> String? {
-        switch action {
-        case .assign(let variable, let value):
-            if let fold = try directFoldOutcome(value, consumer: "assign\(variable.ordinal)") {
-                return fold.onSuccess("FALSE", otherwise: "TRUE")
+        func definition(_ binder: BinderID, _ value: CompiledExpression) throws -> FailureDefinition {
+            if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
+                return .init(binder: binder, value: value, defined: nil, fold: fold, failures: foldEvaluationFailures(fold))
             }
-            return try expressionAnyFailure(value)
-        case .existsAction(let binder, let domain, let body):
-            let domainFailure = try expressionAnyFailure(domain)
-            guard let predicate = try anyFailurePredicate(body, sharing: scope) else { return domainFailure }
-            let bodyFailure = try scope?.reference(predicate, choice: binder) ?? predicate
-            let quantified = "(\\E \(try binderName(binder)) \\in \(try state(domain)): \(bodyFailure))"
-            let guarded = try evaluationDefined(domain).map { "(IF \($0) THEN \(quantified) ELSE FALSE)" }
-                ?? quantified
-            return disjunction(domainFailure, guarded)
-        case .define:
-            var definitions: [(binder: BinderID, value: CompiledExpression)] = []
-            var remaining = action
-            while case .define(let binder, let value, let body) = remaining {
-                definitions.append((binder, value))
-                remaining = body
-            }
-            var failure = try anyFailurePredicate(remaining, sharing: scope)
-            for (binder, value) in definitions.reversed() {
-                if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
-                    let reached = try failure.map { "(LET \(try binderName(binder)) == \(fold.value) IN \($0))" }
-                    failure = fold.onSuccess(reached ?? "FALSE", otherwise: "TRUE")
-                    continue
-                }
-                let valueFailure = try expressionAnyFailure(value)
-                guard let bodyFailure = failure else {
-                    failure = valueFailure
-                    continue
-                }
-                let defined = try evaluationDefined(value)
-                guard repeatable(value) || defined != nil else {
-                    failure = valueFailure
-                    continue
-                }
-                let bound = "(LET \(try binderName(binder)) == \(try state(value)) IN \(bodyFailure))"
-                let guarded = defined.map { "(IF \($0) THEN \(bound) ELSE FALSE)" } ?? bound
-                failure = disjunction(valueFailure, guarded)
-            }
-            return failure
-        case .guard_(let condition):
-            return try expressionAnyFailure(condition)
-        case .ifElse(let condition, let yes, let no):
-            let conditionFailure = try expressionAnyFailure(condition)
-            guard let selection = try selectedCondition(condition) else { return conditionFailure }
-            let yesFailure = try anyFailurePredicate(yes, sharing: scope)
-            let noFailure = try anyFailurePredicate(no, sharing: scope)
-            guard yesFailure != nil || noFailure != nil else { return conditionFailure }
-            let branch = "(IF \(selection.predicate) THEN \(yesFailure ?? "FALSE") ELSE \(noFailure ?? "FALSE"))"
-            let guarded = selection.defined.map { "(IF \($0) THEN \(branch) ELSE FALSE)" } ?? branch
-            return disjunction(conditionFailure, guarded)
-        case .and(.guard_(let condition), let body):
-            let conditionFailure = try expressionAnyFailure(condition)
-            guard let selection = try selectedCondition(condition),
-                  let bodyFailure = try anyFailurePredicate(body, sharing: scope) else { return conditionFailure }
-            let selected = "(IF \(selection.predicate) THEN \(bodyFailure) ELSE FALSE)"
-            let guarded = selection.defined.map { "(IF \($0) THEN \(selected) ELSE FALSE)" } ?? selected
-            return disjunction(conditionFailure, guarded)
-        case .and(let lhs, let rhs):
-            let leftFailure = try anyFailurePredicate(lhs, sharing: scope)
-            guard let rightFailure = try anyFailurePredicate(rhs, sharing: scope) else { return leftFailure }
-            let reachedRight = "(ENABLED (\(try self.action(lhs))))"
-            return disjunction(leftFailure, "(\(reachedRight) /\\ \(rightFailure))")
-        case .or(let lhs, let rhs):
-            let first = try anyFailurePredicate(lhs, sharing: scope)
-            let second = try anyFailurePredicate(rhs, sharing: scope)
-            switch (first, second) {
-            case (nil, nil): return nil
-            case (let first?, nil): return first
-            case (nil, let second?): return second
-            case (let first?, let second?): return "(IF \(first) THEN TRUE ELSE \(second))"
-            }
-        default:
-            let predicates = try evaluationFailures(action).map(\.predicate)
-                + (try choiceFailure(action).map { [$0] } ?? [])
-            guard !predicates.isEmpty else { return nil }
-            return predicates.count == 1 ? predicates[0] : "(\(predicates.joined(separator: " \\/ ")))"
+            return try .init(binder: binder, value: value, defined: evaluationDefined(value), fold: nil,
+                             failures: expressionEvaluationFailures(value))
         }
+
+        func binding(_ definition: FailureDefinition, before failures: Failures, in context: Context) throws -> Failures {
+            let retainingAllRHSBindings = context.retainAll
+            let retainingRHSBindings = context.retainRHS
+            let binder = definition.binder
+            var valueFailures = definition.failures.map { failure in
+                if !retainingAllRHSBindings {
+                    guard retainingRHSBindings, case .overflow(.addition) = failure.kind else { return failure }
+                }
+                // Failure in this RHS cannot observe its own capture, even at a later addition node.
+                return .init(predicate: failure.predicate, operands: failure.operands, kind: failure.kind,
+                    rhsBindingsBefore: [], observedBinding: retainingAllRHSBindings ? binder : nil)
+            }
+            // shortcut: values without a complete definedness rule still stop later-failure enumeration.
+            let fold = definition.fold
+            let defined = definition.defined
+            guard fold != nil || repeatable(definition.value) || defined != nil else {
+                return valueFailures
+            }
+            let name = try binderName(binder)
+            let renderedValue = try fold?.value ?? state(definition.value)
+            let prefixValue = fold?.bind(renderedValue) ?? renderedValue
+            func bind(_ body: String) -> String { "(LET \(name) == \(renderedValue) IN \(body))" }
+            for failure in failures {
+                let bound = bind(failure.predicate)
+                let predicate = fold?.onSuccess(bound) ?? defined.map { "(IF \($0) THEN \(bound) ELSE FALSE)" } ?? bound
+                let operands = failure.operands.map { fold?.onSuccess(bind($0), otherwise: "<<>>") ?? bind($0) }
+                valueFailures.append(.init(predicate: predicate, operands: operands, kind: failure.kind,
+                    rhsBindingsBefore: failure.rhsBindingsBefore.map { [(name, prefixValue)] + $0 },
+                    observedBinding: failure.observedBinding))
+            }
+            return valueFailures
+        }
+
+        func selected(_ failures: Failures, by selection: Selection, whenTrue: Bool, retainingAll: Bool) -> Failures {
+            failures.map {
+                let predicate = whenTrue
+                    ? "(IF \(selection.predicate) THEN \($0.predicate) ELSE FALSE)"
+                    : "(IF \(selection.predicate) THEN FALSE ELSE \($0.predicate))"
+                return .init(predicate: selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate,
+                    operands: $0.operands, kind: $0.kind,
+                    rhsBindingsBefore: retainingAll ? $0.rhsBindingsBefore : nil,
+                    observedBinding: retainingAll ? $0.observedBinding : nil)
+            }
+        }
+
+        // Capture the reporting context when crossing each branch. The continuation
+        // consumes the child results in authored order, including empty failure lists.
+        let entry = Context(retainRHS: retainingRHSBindings, retainAll: retainingAllRHSBindings, scope: scope)
+        var pending: [Task] = [.visit(action, entry)]
+        var results: [Failures] = []
+        while let task = pending.popLast() {
+            switch task {
+            case .visit(let node, let context):
+                switch node {
+                case .assign(let variable, let value):
+                    if let fold = try directFoldOutcome(value, consumer: "assign\(variable.ordinal)") {
+                        results.append(foldEvaluationFailures(fold))
+                    } else {
+                        results.append(try expressionEvaluationFailures(value))
+                    }
+                case .unchanged:
+                    results.append([])
+                case .guard_(let condition):
+                    results.append(try expressionEvaluationFailures(condition))
+                case .existsAction(let binder, let domain, let body):
+                    pending.append(.exists(binder, domain, body, try expressionEvaluationFailures(domain), context.scope))
+                    pending.append(.visit(body, Context(scope: context.scope)))
+                case .define(let binder, let value, let body):
+                    let row = try definition(binder, value)
+                    var suffix = context
+                    // Validate the entire suffix, but do not outline unreachable callers.
+                    if row.fold == nil && row.defined == nil && !repeatable(value) { suffix.scope = nil }
+                    pending.append(.bind(row, context))
+                    pending.append(.visit(body, suffix))
+                case .ifElse(let condition, let yes, let no):
+                    let failures = try expressionEvaluationFailures(condition)
+                    guard let selection = try selectedCondition(condition) else {
+                        results.append(failures)
+                        continue
+                    }
+                    let child = Context(retainAll: context.retainAll, scope: context.scope)
+                    pending.append(.branches(selection, failures, context.retainAll))
+                    pending.append(.visit(no, child))
+                    pending.append(.visit(yes, child))
+                case .and(.guard_(let condition), let body):
+                    let failures = try expressionEvaluationFailures(condition)
+                    guard let selection = try selectedCondition(condition) else {
+                        results.append(failures)
+                        continue
+                    }
+                    pending.append(.guardBody(selection, failures, context.retainAll))
+                    pending.append(.visit(body, context))
+                case .and(let lhs, let rhs):
+                    let child = Context(retainRHS: context.retainRHS, scope: context.scope)
+                    pending.append(.conjunction(lhs))
+                    pending.append(.visit(rhs, child))
+                    pending.append(.visit(lhs, child))
+                case .or(let lhs, let rhs):
+                    let child = Context(retainAll: context.retainAll, scope: context.scope)
+                    if context.retainAll {
+                        pending.append(.concatenate)
+                        pending.append(.visit(rhs, child))
+                    } else {
+                        pending.append(.nextAlternative(lhs, rhs, child))
+                    }
+                    pending.append(.visit(lhs, child))
+                }
+            case .exists(let binder, let domain, let body, let failures, let scope):
+                let child = results.removeLast()
+                results.append(try quantified(binder, domain, body, failures, child, scope: scope))
+            case .bind(let row, let context):
+                let body = results.removeLast()
+                results.append(try binding(row, before: body, in: context))
+            case .branches(let selection, let failures, let retainAll):
+                let no = results.removeLast()
+                let yes = results.removeLast()
+                results.append(failures + selected(yes, by: selection, whenTrue: true, retainingAll: retainAll)
+                    + selected(no, by: selection, whenTrue: false, retainingAll: retainAll))
+            case .guardBody(let selection, let failures, let retainAll):
+                let body = results.removeLast()
+                results.append(failures + body.map {
+                    let predicate = retainAll
+                        ? "(IF \(selection.predicate) THEN \($0.predicate) ELSE FALSE)"
+                        : "((\(selection.predicate)) = TRUE /\\ \($0.predicate))"
+                    return .init(predicate: selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate,
+                        operands: $0.operands, kind: $0.kind, rhsBindingsBefore: $0.rhsBindingsBefore,
+                        observedBinding: $0.observedBinding)
+                })
+            case .conjunction(let lhs):
+                let right = results.removeLast()
+                guard !right.isEmpty else { continue }
+                let left = results.removeLast()
+                let reachedRight = "(ENABLED (\(try self.action(lhs))))"
+                results.append(left + right.map {
+                    .init(predicate: "(\(reachedRight) /\\ \($0.predicate))", operands: $0.operands, kind: $0.kind,
+                        rhsBindingsBefore: $0.rhsBindingsBefore)
+                })
+            case .nextAlternative(let lhs, let rhs, let child):
+                pending.append(.alternatives(try anyFailurePredicate(lhs, sharing: child.scope)))
+                pending.append(.visit(rhs, child))
+            case .alternatives(let earlier):
+                let right = results.removeLast()
+                let left = results.removeLast()
+                results.append(left + right.map { failure in
+                    .init(predicate: earlier.map { "(IF \($0) THEN FALSE ELSE \(failure.predicate))" }
+                        ?? failure.predicate, operands: failure.operands, kind: failure.kind)
+                })
+            case .concatenate:
+                let right = results.removeLast()
+                let left = results.removeLast()
+                results.append(left + right)
+            }
+        }
+        return results.removeLast()
     }
 
     private func expressionAnyFailure(_ value: CompiledExpression) throws -> String? {
@@ -1929,14 +2074,23 @@ struct CompiledTLARenderer {
                     children.append(cell)
                 }
                 let names = children.map { _ in local() }
-                let operands = names.map { $0 + ".value" }
-                let syntax = try value.operation.tlaSyntax(operandCount: operands.count, binderName: binderName, recordName: local)
-                let expression = syntax.map { part in
-                    switch part {
-                    case .text(let text): return text
-                    case .operand(let index): return operands[index]
-                    }
-                }.joined()
+                let field = try RecordFieldNameSyntax(validating: "value")
+                let nodes = try names.map { name in
+                    try MemberAccessExprSyntax(base: .reference(IdentifierSyntax(validating: name)), fieldName: field).expression
+                }
+                let operands = nodes.map(TLAExpressionSource.syntax)
+                let expression: String
+                if let written = try value.operation.constructed(nodes, binderName: binderName) {
+                    expression = written.description
+                } else {
+                    let syntax = try value.operation.tlaSyntax(operandCount: operands.count, binderName: binderName, recordName: local)
+                    expression = syntax.map { part in
+                        switch part {
+                        case .text(let text): return text
+                        case .operand(let index): return operands[index].description
+                        }
+                    }.joined()
+                }
                 var result = success(expression)
                 if [.add, .subtract, .multiply, .negate].contains(value.operation) {
                     guard value.resultType == .int else { return nil }
@@ -2174,20 +2328,25 @@ struct CompiledTLARenderer {
                 }
                 switch value.operation {
                 case .divide, .integerDivide:
-                    let dividend = try state(value.children[0], stateNames: stateNames)
-                    let divisor = try state(value.children[1], stateNames: stateNames)
-                    let minimum = TLAValue.int(.min).description
+                    let dividend = try stateSource(value.children[0], stateNames: stateNames)
+                    let divisor = try stateSource(value.children[1], stateNames: stateNames)
+                    let nonzero = try signedArithmeticNotEqual(divisor, .literal(.int(0)))
+                    let ordinaryDivisor = try signedArithmeticNotEqual(divisor, .literal(.int(-1)))
+                    let notMinimum = try signedArithmeticNotEqual(dividend, .literal(.int(.min)))
+                    let noOverflow = ordinaryDivisor.ifThen(.literal(.bool(true)), otherwise: notMinimum)
                     return preceding + [
-                        .divisionByZero(guard_: "\(divisor) # 0", divisor: divisor),
-                        .arithmetic(operation: .division,
-                            guard_: "(IF \(divisor) # -1 THEN TRUE ELSE \(dividend) # \(minimum))",
-                            operands: "<<\(dividend), \(divisor)>>")
+                        .divisionByZero(guard_: nonzero.description, divisor: divisor.description),
+                        .arithmetic(operation: .division, guard_: noOverflow.description,
+                            operands: TLAExpressionSource.tuple([dividend, divisor]).description)
                     ]
                 case .modulo:
-                    let divisor = try state(value.children[1], stateNames: stateNames)
+                    let divisor = try stateSource(value.children[1], stateNames: stateNames)
+                    let zero = TLAExpressionSource.literal(.int(0))
+                    let nonzero = try signedArithmeticNotEqual(divisor, zero)
+                    let positive = divisor.infix(.greaterThan, zero)
                     return preceding + [
-                        .divisionByZero(guard_: "\(divisor) # 0", divisor: divisor),
-                        .negativeModuloDivisor(guard_: "\(divisor) > 0", divisor: divisor)
+                        .divisionByZero(guard_: nonzero.description, divisor: divisor.description),
+                        .negativeModuloDivisor(guard_: positive.description, divisor: divisor.description)
                     ]
                 default:
                     let site = try arithmeticSite(value, stateNames: stateNames)
@@ -2347,22 +2506,24 @@ struct CompiledTLARenderer {
     ) throws -> (
         guard_: String, operands: String, operation: NativeMachineEvaluationError.IntegerOperation
     ) {
-        try arithmeticSite(expression.operation, operands: expression.children.map { try state($0, stateNames: stateNames) })
+        try arithmeticSite(expression.operation, operands: expression.children.map { try stateSource($0, stateNames: stateNames) })
     }
 
     private func arithmeticSite(
-        _ computation: CompiledOperation, operands: [String]
+        _ computation: CompiledOperation, operands: [TLAExpressionSource]
     ) throws -> (guard_: String, operands: String, operation: NativeMachineEvaluationError.IntegerOperation) {
         let lhs = operands[0]
+        let payload = TLAExpressionSource.tuple(operands)
         let swiftIntMinimum = TLAValue.int(.min).description
         let swiftIntMaximum = TLAValue.int(.max).description
         if case .negate = computation {
             let small = "(\(lhs) >= -1000000000 /\\ \(lhs) <= 1000000000)"
-            return ("(IF \(small) THEN TRUE ELSE \(lhs) # \(swiftIntMinimum))", "<<\(lhs)>>", .negation)
+            return ("(IF \(small) THEN TRUE ELSE \(lhs) # \(swiftIntMinimum))", payload.description, .negation)
         }
         let rhs = operands[1]
         if computation == .add, let configuredInt64 {
-            return ("\(configuredInt64.canAdd)(\(lhs), \(rhs))", "<<\(lhs), \(rhs)>>", .addition)
+            let guard_ = try TLAExpressionSource.reference(configuredInt64.canAdd).applying(operands)
+            return (guard_.description, payload.description, .addition)
         }
         let smallLimit = computation == .multiply ? 40000 : 1000000000
         let small = "(\(lhs) >= -\(smallLimit) /\\ \(lhs) <= \(smallLimit) /\\ \(rhs) >= -\(smallLimit) /\\ \(rhs) <= \(smallLimit))"
@@ -2381,7 +2542,7 @@ struct CompiledTLARenderer {
         default:
             throw CompiledValueType.diagnostic("rendering.arithmetic", "expected checked arithmetic")
         }
-        return ("(IF \(small) THEN TRUE ELSE \(exact))", "<<\(lhs), \(rhs)>>", operation)
+        return ("(IF \(small) THEN TRUE ELSE \(exact))", payload.description, operation)
     }
 
     private func arithmeticTreeIsRepeatable(_ expression: CompiledExpression) -> Bool {
@@ -2398,6 +2559,29 @@ struct CompiledTLARenderer {
         }
     }
 
+    private func signedArithmeticNotEqual(_ lhs: TLAExpressionSource, _ rhs: TLAExpressionSource) throws -> TLAExpressionSource {
+        try TLAExpressionSource.assembling([lhs, rhs], spelling: { "\(lhs) # \(rhs)" }) { operands in
+            let operation = try OperatorReferenceExprSyntax(validatingSpelling: "#")
+            let node = try InfixOperatorExprSyntax(leftOperand: operands[0], operator: operation,
+                rightOperand: operands[1], grouping: .byPrecedence)
+            // Some legacy operands rely on the surrounding guard's precedence.
+            guard node.leftOperand.expressionKind == operands[0].expressionKind,
+                  node.rightOperand.expressionKind == operands[1].expressionKind else { return nil }
+            return node.expression
+        }
+    }
+
+    private func signedDivisionBody(dividend: String, divisor: String) throws -> ExprSyntax {
+        let lhs = try ExprSyntax.reference(IdentifierSyntax(validating: dividend))
+        let rhs = try ExprSyntax.reference(IdentifierSyntax(validating: divisor))
+        func negative(_ operand: ExprSyntax) -> ExprSyntax {
+            .parentheses(PrefixOperatorExprSyntax(operator: .negative, operand: operand).expression)
+        }
+        return .parentheses(IfThenElseExprSyntax(condition: .binary(rhs, .lessThan, .integer(0)),
+            thenExpression: .binary(negative(lhs), .div, negative(rhs)),
+            elseExpression: .binary(lhs, .div, rhs)).expression)
+    }
+
     func choiceDefined(_ value: CompiledExpression, stateNames: [VariableID: String] = [:]) throws -> String? {
         if case .not = value.operation, value.children.count == 1 {
             return try choiceDefined(value.children[0], stateNames: stateNames)
@@ -2408,7 +2592,10 @@ struct CompiledTLARenderer {
         }
         // shortcut: only repeatable total operands may be guarded; extend with per-operation proofs.
         guard value.children.allSatisfy(repeatable) else { return nil }
-        return "(\\E \(try binderName(binder)) \\in \(try state(value.children[0], stateNames: stateNames)) : \(try state(value.children[1], stateNames: stateNames)))"
+        let name = try binderName(binder)
+        let domain = try stateSource(value.children[0], stateNames: stateNames)
+        let predicate = try stateSource(value.children[1], stateNames: stateNames)
+        return try predicate.quantified(.existential, name: name, in: domain, spacedColon: true).description
     }
 
     private func repeatable(_ expression: CompiledExpression) -> Bool {
@@ -2425,31 +2612,48 @@ struct CompiledTLARenderer {
     }
 
     func temporal(_ property: CompiledTemporal<CompiledStateQuery>) throws -> String {
-        var result = try temporal(property.expression)
+        try temporalSource(property).description
+    }
+
+    func temporalSource(_ property: CompiledTemporal<CompiledStateQuery>) throws -> TLAExpressionSource {
+        var result = try temporalSource(property.expression)
         for binding in property.bindings.reversed() {
-            result = "(\\A \(try binderName(binding.binder)) \\in \(try state(binding.domain)): \(result))"
+            result = try result.quantified(.universal, name: binderName(binding.binder),
+                in: stateSource(binding.domain), spacedColon: false)
         }
         return result
     }
 
-    func temporal(
-        _ expression: TemporalCondition<CompiledStateQuery>
-    ) throws -> String {
+    func temporal(_ expression: TemporalCondition<CompiledStateQuery>) throws -> String {
+        try temporalSource(expression).description
+    }
+
+    func temporalSource(_ expression: TemporalCondition<CompiledStateQuery>) throws -> TLAExpressionSource {
         switch expression {
         case .always(let predicate):
             let claim = predicate.expression
             if case .stutteringStep = claim.operation {
-                return "[][\(try state(claim))]_(\(try state(claim.children[0])))"
+                let action = try stateSource(claim)
+                let frame = try stateSource(claim.children[0]).parenthesized()
+                return try TLAExpressionSource.assembling([action, frame], spelling: { "[][\(action)]_\(frame)" }) {
+                    try .alwaysStuttering(action: $0[0], frame: $0[1])
+                }
             }
-            return "[]\(try state(claim))"
-        case .eventually(let predicate): return "<>\(try state(predicate.expression))"
-        case .alwaysEventually(let predicate): return "[]<>\(try state(predicate.expression))"
-        case .eventuallyAlways(let predicate): return "<>[]\(try state(predicate.expression))"
-        case .leadsTo(let source, let target): return "(\(try state(source.expression)) ~> \(try state(target.expression)))"
+            return try stateSource(claim).prefixed(.always)
+        case .eventually(let predicate):
+            return try stateSource(predicate.expression).prefixed(.eventually)
+        case .alwaysEventually(let predicate):
+            return try stateSource(predicate.expression).prefixed(.eventually).prefixed(.always)
+        case .eventuallyAlways(let predicate):
+            return try stateSource(predicate.expression).prefixed(.always).prefixed(.eventually)
+        case .leadsTo(let source, let target):
+            return try stateSource(source.expression).infix(.leadsTo, stateSource(target.expression)).parenthesized()
         case .all(let conditions):
-            return conditions.isEmpty ? "TRUE" : "(" + (try conditions.map { try temporal($0) }).joined(separator: " /\\ ") + ")"
+            let items = try conditions.map(temporalSource)
+            guard !items.isEmpty else { return .literal(.bool(true)) }
+            return TLAExpressionSource.joined(items, by: .and).parenthesized()
         case .conditional(let predicate, let yes, let no):
-            return "(IF \(try state(predicate.expression)) THEN \(try temporal(yes)) ELSE \(try temporal(no)))"
+            return try stateSource(predicate.expression).ifThen(temporalSource(yes), otherwise: temporalSource(no))
         }
     }
 
@@ -2495,35 +2699,43 @@ struct CompiledTLARenderer {
 
     func fairness(
         _ condition: CompiledFairnessCondition,
-        vars: String,
+        variables: [String],
         actionCalls: [CompiledActionCall: String]
-    ) throws -> String {
-        let action: String
-        let vars = try condition.projection.map { "(\(try state($0)))" } ?? vars
+    ) throws -> TLAExpressionSource {
+        let fields = variables.map(TLAExpressionSource.reference)
+        let frame = try condition.projection.map { try stateSource($0).parenthesized() }
+            ?? (fields.count == 1 ? fields[0] : .tuple(fields))
+        let strength: FairnessExprSyntax.Strength = condition.isStrong ? .strong : .weak
+        func fair(_ action: TLAExpressionSource) throws -> TLAExpressionSource {
+            try TLAExpressionSource.assembling([frame, action], spelling: { "\(strength.rawValue)\(frame)(\(action))" }) {
+                try FairnessExprSyntax(strength, frame: $0[0], action: $0[1]).expression
+            }
+        }
+        let action: TLAExpressionSource
         switch condition.scope {
         case .next:
             if let value = condition.preserved {
-                action = "Next /\\ UNCHANGED (\(try state(value)))"
+                let unchanged = try stateSource(value).parenthesized().prefixed(.unchanged, separator: " ")
+                action = TLAExpressionSource.reference("Next").infix(.and, unchanged)
             } else {
-                action = "Next"
+                action = .reference("Next")
             }
         case .action(let id):
-            action = try actionReference(id)
+            action = try actionReferenceSource(id)
         case .actionGroup(let ids):
-            action = "(" + (try ids.map { try actionReference($0) }).joined(separator: " \\/ ") + ")"
+            action = try TLAExpressionSource.joined(ids.map { try actionReferenceSource($0) }, by: .or).parenthesized()
         case .actionCall(let call):
             guard let name = actionCalls[call] else { throw missing("action", call.action.ordinal) }
-            action = name
+            action = .reference(name)
         case .actionCallGroup:
             throw missing("unexpanded process fairness group", 0)
         case .eachAction(let id):
             let bindings = actions[id.ordinal].bindings
             let parameters = try bindings.map { try binderName($0.binder) }
-            let name = layout.actions[id.ordinal].renderedName
-            let invocation = name + (parameters.isEmpty ? "" : "(\(parameters.joined(separator: ", ")))")
-            var result = "\(condition.isStrong ? "SF" : "WF")_\(vars)(\(invocation))"
+            let callee = TLAExpressionSource.reference(layout.actions[id.ordinal].renderedName)
+            var result = try fair(callee.applying(parameters.map(TLAExpressionSource.reference)))
             for (parameter, binding) in zip(parameters, bindings).reversed() {
-                result = "(\\A \(parameter) \\in \(try state(binding.domain)): \(result))"
+                result = try result.quantified(.universal, name: parameter, in: stateSource(binding.domain), spacedColon: false)
             }
             return result
         case .eachActionGroup(let ids):
@@ -2540,19 +2752,20 @@ struct CompiledTLARenderer {
             let calls = try ids.map { id in
                 let arguments = actions[id.ordinal].bindings
                 let names = try arguments.map { try binderName($0.binder) }
-                var call = layout.actions[id.ordinal].renderedName + "(" + ([outer] + names.dropFirst()).joined(separator: ", ") + ")"
+                let callee = TLAExpressionSource.reference(layout.actions[id.ordinal].renderedName)
+                var call = try callee.applying(([outer] + names.dropFirst()).map(TLAExpressionSource.reference))
                 for (name, binding) in zip(names, arguments).dropFirst().reversed() {
-                    call = "(\\E \(name) \\in \(try state(binding.domain)): \(call))"
+                    call = try call.quantified(.existential, name: name, in: stateSource(binding.domain), spacedColon: false)
                 }
                 if arguments.count > 1, names[0] != outer {
-                    call = "(LET \(names[0]) == \(outer) IN \(call))"
+                    call = try call.binding(names[0], to: .reference(outer))
                 }
                 return call
             }
-            let group = calls.count == 1 ? calls[0] : "(" + calls.joined(separator: " \\/ ") + ")"
-            return "(\\A \(outer) \\in \(try state(actor.domain)): \(condition.isStrong ? "SF" : "WF")_\(vars)(\(group)))"
+            let group = calls.count == 1 ? calls[0] : TLAExpressionSource.joined(calls, by: .or).parenthesized()
+            return try fair(group).quantified(.universal, name: outer, in: stateSource(actor.domain), spacedColon: false)
         }
-        return "\(condition.isStrong ? "SF" : "WF")_\(vars)(\(action))"
+        return try fair(action)
     }
 
     func refinement(_ refinement: CompiledRefinement) throws -> String {
@@ -2587,7 +2800,7 @@ struct CompiledTLARenderer {
 
     /// Only successful, mandatory reads on the left of a short circuit establish a view.
     /// Rebuild rendering nodes per occurrence: the same IR child may also occur on an unchecked path.
-    func invariantPredicate(_ root: CompiledExpression) throws -> String {
+    func invariantPredicate(_ root: CompiledExpression) throws -> TLAExpressionSource {
         typealias View = [UInt8]
         typealias Scope = (binders: Set<BinderID>, views: Set<View>)
         struct Visit {
@@ -2667,7 +2880,7 @@ struct CompiledTLARenderer {
                 visits[index].node = .init(operation: node.operation, resultType: node.resultType, children: children)
             }
         }
-        return try state(visits[0].node)
+        return try stateSource(visits[0].node)
     }
 
     func state(_ expression: CompiledExpression, stateNames: [VariableID: String] = [:]) throws -> String {
@@ -2680,7 +2893,7 @@ struct CompiledTLARenderer {
         if let local = outlineValues[operand] { return .reference(local) }
         if let input = outlineParameters[operand.operation] { return .reference(input) }
         switch operand.operation {
-        case .value(.integer(let value)) where configuredInt64 != nil: return .text(ConfiguredInt64.literal(value))
+        case .value(.integer(let value)) where configuredInt64 != nil: return .syntax(ConfiguredInt64.literalSyntax(value))
         case .value(let value):
             return try .literal(RenderedSpecification.renamingModelValues(value.rendered(using: layout),
                 names: modelValueSymbols))
@@ -2715,6 +2928,15 @@ struct CompiledTLARenderer {
             return name
         }
 
+        func scheduleCall(
+            _ name: String, _ arguments: [CompiledExpression], captures: [TLAExpressionSource] = [],
+            explicitEmptyList: Bool = false
+        ) {
+            tasks.append(.application(.reference(name), start: parts.count, explicitEmptyList: explicitEmptyList))
+            tasks.append(contentsOf: captures.reversed().map(StateRenderingTask.source))
+            tasks.append(contentsOf: arguments.reversed().map(StateRenderingTask.operand))
+        }
+
         func schedule(_ operation: CompiledOperation, _ operands: [CompiledExpression]) throws {
             if let configuredInt64 {
                 let name: String? = switch operation {
@@ -2729,8 +2951,7 @@ struct CompiledTLARenderer {
                     guard operands.count == 2 else {
                         throw CompiledValueType.diagnostic("rendering.int64", "expected two operands")
                     }
-                    schedule([.text(name + "("), .expression(operands[0]), .text(", "),
-                        .expression(operands[1]), .text(")")])
+                    scheduleCall(name, operands)
                     return
                 }
             }
@@ -2757,6 +2978,8 @@ struct CompiledTLARenderer {
             switch task {
             case .text(let text):
                 parts.append(.text(text))
+            case .source(let source):
+                parts.append(source)
             case .operand(let member):
                 tasks.append(.finishOperand(start: parts.count))
                 tasks.append(.expression(member))
@@ -2783,10 +3006,23 @@ struct CompiledTLARenderer {
                         }
                     }
                 }
+            case .application(let callee, let start, let explicitEmptyList):
+                let application = try callee.applying(Array(parts[start...]), explicitEmptyList: explicitEmptyList)
+                parts.replaceSubrange(start..., with: [application])
+            case .finishSignedDivision(let dividend, let divisor, let start):
+                // The worklist retains legacy operands as fragments. Collapse this
+                // span only when each input took one typed slot between its delimiters.
+                guard parts.count == start + 7, parts[start + 1].expression != nil, parts[start + 3].expression != nil else { continue }
+                let inner = try parts[start + 5].binding(divisor, to: parts[start + 3])
+                let division = try inner.binding(dividend, to: parts[start + 1])
+                parts.replaceSubrange(start..., with: [division])
             case .finishSet(let start):
                 let set: TLAExpressionSource
                 if let configuredInt64 {
-                    let keyed = try parts[start...].map { (try configuredInt64.checkingView($0.description), $0) }
+                    let keyed = try parts[start...].map { operand in
+                        if let syntax = operand.expression { return (try configuredInt64.checkingView(syntax), operand) }
+                        return (try configuredInt64.checkingView(operand.description), operand)
+                    }
                     set = .set(keyed.sorted { $0.0 < $1.0 }.map { $0.1 })
                 } else {
                     set = .orderedSet(Array(parts[start...]))
@@ -2804,7 +3040,7 @@ struct CompiledTLARenderer {
                     parts.append(.text("LAMBDA \(try lambda.parameters.map(formalParameter).joined(separator: ", ")) : "))
                     tasks.append(.expression(lambda.body))
                 case .reference(let id, _):
-                    parts.append(.text(try operatorName(id)))
+                    parts.append(try .reference(operatorName(id)))
                 }
             case .localOperator(let operation):
                 let name = try operatorName(operation.id)
@@ -2829,9 +3065,10 @@ struct CompiledTLARenderer {
                 if let local = outlineValues[expression] { parts.append(.reference(local)); continue }
                 if let index = expressionOutlines.uses[expression] {
                     let arguments = try expressionOutlines.definitions[index].inputs.map {
-                        try state($0, stateNames: stateNames)
+                        try stateSource($0, stateNames: stateNames)
                     }
-                    parts.append(.text("\(outlinePrefix)\(index)(\(arguments.joined(separator: ", ")))"))
+                    let callee = TLAExpressionSource.reference("\(outlinePrefix)\(index)")
+                    parts.append(try callee.applying(arguments, explicitEmptyList: true))
                     continue
                 }
                 switch expression.operation {
@@ -2884,18 +3121,26 @@ struct CompiledTLARenderer {
                     try schedule(expression.operation, expression.children)
                 case .value, .stateVariable, .boundValue:
                     parts.append(try stateSource(expression, stateNames: stateNames))
-                case .integerSet: parts.append(.text("Int"))
-                case .stringSet: parts.append(.text("STRING"))
-                case .typeParameterValues(let name): parts.append(.text(name))
-                case .checkingRegister(let id): parts.append(.text("TLCGet(\(id.ordinal))"))
-                case .checkingLevel: parts.append(.text("TLCGet(\"level\")"))
-                case .checkingDiameter: parts.append(.text("TLCGet(\"stats\").diameter"))
+                case .integerSet: parts.append(.reference("Int"))
+                case .stringSet: parts.append(.syntax(BuiltinSetExprSyntax(.string).expression))
+                case .typeParameterValues(let name): parts.append(.reference(name))
+                case .checkingRegister(let id):
+                    parts.append(try TLAExpressionSource.reference("TLCGet").applying([.literal(.int(id.ordinal))]))
+                case .checkingLevel:
+                    parts.append(try TLAExpressionSource.reference("TLCGet").applying([.literal(.string("level"))]))
+                case .checkingDiameter:
+                    let getter = try ExprSyntax.reference(IdentifierSyntax(validating: "TLCGet"))
+                    let get = try OperatorApplicationExprSyntax(base: getter, arguments: [TLAValue.stringSyntax("stats")]).expression
+                    let field = try RecordFieldNameSyntax(validating: "diameter")
+                    parts.append(.syntax(MemberAccessExprSyntax(base: get, fieldName: field).expression))
                 case .setCheckingRegister(let id):
-                    parts.append(.text("TLCSet(\(id.ordinal), "))
-                    tasks.append(.text(")"))
-                    tasks.append(.expression(expression.children[0]))
-                case .controlLocation(let location): parts.append(.text(try controlLocationName(location)))
-                case .operatorReference(let operation): parts.append(.text(try operatorName(operation)))
+                    tasks.append(.application(.reference("TLCSet"), start: parts.count, explicitEmptyList: false))
+                    tasks.append(.operand(expression.children[0]))
+                    tasks.append(.source(.literal(.int(id.ordinal))))
+                case .controlLocation(let location):
+                    guard let resolved = layout.controlLocation(location) else { throw missing("control location", location.ordinal) }
+                    parts.append(.literal(.string(resolved.formalName)))
+                case .operatorReference(let operation): parts.append(try .reference(operatorName(operation)))
                 case .enabledAction(let id):
                     if let argument = expression.children.first {
                         guard actions[id.ordinal].bindings.count == 1, let binding = actions[id.ordinal].bindings.first else { throw missing("unary action", id.ordinal) }
@@ -2917,13 +3162,8 @@ struct CompiledTLARenderer {
                         // Values captured by a callback are read where its LAMBDA is written.
                         passed.removeLast(plan.callbackCaptureCounts[id] ?? 0)
                         if let context = renderingFunction, let parameter = plan.parameterCalls[context]?[id] {
-                            parts.append(.text(try plan.parameterName(parameter) + "("))
-                            var arguments: [StateRenderingTask] = []
-                            for (index, child) in passed.prefix(plan.ownParameterCounts[id] ?? passed.count).enumerated() {
-                                if index > 0 { arguments.append(.text(", ")) }
-                                arguments.append(.expression(child))
-                            }
-                            schedule(arguments + [.text(")")])
+                            let arguments = Array(passed.prefix(plan.ownParameterCounts[id] ?? passed.count))
+                            try scheduleCall(plan.parameterName(parameter), arguments, explicitEmptyList: true)
                             continue
                         }
                         if let slots = plan.signatures[id] {
@@ -2955,22 +3195,10 @@ struct CompiledTLARenderer {
                         }
                         passed.removeLast(captured.count)
                     }
-                    parts.append(.text(name))
-                    let captures = try functionStateParameters(id, stateNames: stateNames)
-                    if !passed.isEmpty || !captures.isEmpty {
-                        parts.append(.text("("))
-                        var arguments: [StateRenderingTask] = []
-                        for (index, child) in passed.enumerated() {
-                            if index > 0 { arguments.append(.text(", ")) }
-                            arguments.append(.expression(child))
-                        }
-                        for variable in captures {
-                            if !arguments.isEmpty { arguments.append(.text(", ")) }
-                            arguments.append(.text(try stateNames[variable] ?? variableName(variable)))
-                        }
-                        arguments.append(.text(")"))
-                        schedule(arguments)
+                    let captures: [TLAExpressionSource] = try functionStateParameters(id, stateNames: stateNames).map {
+                        try .reference(stateNames[$0] ?? variableName($0))
                     }
+                    scheduleCall(name, passed, captures: captures)
                 case .checkedCall:
                     throw missing("resolved function", 0)
                 case .operatorApplication(.lambda(let id, _), let arguments):
@@ -3033,10 +3261,14 @@ struct CompiledTLARenderer {
                     }
                     let dividend = divisionName("dividend")
                     let divisor = divisionName("divisor")
+                    let body = try signedDivisionBody(dividend: dividend, divisor: divisor)
+                    let start = parts.count
+                    // Keep the emitted LET order. Checked actions use the ordered
+                    // failure sites to report a divisor fault before a dividend fault.
                     parts.append(.text("(LET \(dividend) == "))
                     schedule([.expression(expression.children[0]), .text(" IN (LET \(divisor) == "),
-                        .expression(expression.children[1]),
-                        .text(" IN (IF \(divisor) < 0 THEN (-\(dividend)) \\div (-\(divisor)) ELSE \(dividend) \\div \(divisor))))")])
+                        .expression(expression.children[1]), .text(" IN "), .source(.syntax(body)), .text("))"),
+                        .finishSignedDivision(dividend: dividend, divisor: divisor, start: start)])
                 case .foldFunction(let binders, let direction):
                     guard binders.count == 2, expression.children.count == 3 else {
                         throw CompiledValueType.diagnostic("rendering.fold", "sequence fold requires two parameters, a body, a base, and a sequence")
@@ -3233,7 +3465,7 @@ struct CompiledTLARenderer {
         guard case .recordLiteral(let names) = body.operation,
               names.count == domains.count, names.count == body.children.count,
               Set(names).count == names.count,
-              names.allSatisfy(isTLARecordFieldName) else { return nil }
+              TLAExpressionSource.supportsRecord(.set, names: names) else { return nil }
         var fields: [(name: String, domain: CompiledExpression)] = []
         var used: Set<BinderID> = []
         for (name, value) in zip(names, body.children) {
@@ -3271,23 +3503,27 @@ struct CompiledTLARenderer {
     }
 
     func actionReference(_ id: ActionID, named operatorName: String? = nil) throws -> String {
+        try actionReferenceSource(id, named: operatorName).description
+    }
+
+    func actionReferenceSource(_ id: ActionID, named operatorName: String? = nil) throws -> TLAExpressionSource {
         guard layout.actions.indices.contains(id.ordinal),
               actions.indices.contains(id.ordinal) else { throw missing("action", id.ordinal) }
-        let name = operatorName ?? layout.actions[id.ordinal].renderedName
+        let callee = TLAExpressionSource.reference(operatorName ?? layout.actions[id.ordinal].renderedName)
         let action = actions[id.ordinal]
-        guard !action.bindings.isEmpty else { return name }
+        guard !action.bindings.isEmpty else { return callee }
         let parameters = try action.bindings.map { try binderName($0.binder) }
-        let domains = try zip(parameters, action.bindings).map { parameter, binding in
-            let domain = try binding.literalMembers.map { try literal(.set(Set($0))) }
-                ?? state(binding.domain)
-            return "\(parameter) \\in \(domain)"
+        let domains = try action.bindings.map { binding in
+            try binding.literalMembers.map { try literalSource(.set(Set($0))) } ?? stateSource(binding.domain)
         }
+        let bindings = Array(zip(parameters, domains))
+        let application = try callee.applying(parameters.map(TLAExpressionSource.reference))
         if action.bindings.contains(where: { $0.literalMembers == nil }) {
-            return domains.reversed().reduce("\(name)(\(parameters.joined(separator: ", ")))") {
-                "(\\E \($1): \($0))"
+            return try bindings.reversed().reduce(application) { result, binding in
+                try result.quantified(.existential, name: binding.0, in: binding.1, spacedColon: false)
             }
         }
-        return "(\\E \(domains.joined(separator: ", ")): \(name)(\(parameters.joined(separator: ", "))))"
+        return try application.quantified(.existential, bindings: bindings, spacedColon: false)
     }
 
     func binderName(_ id: BinderID) throws -> String {
@@ -3308,11 +3544,6 @@ struct CompiledTLARenderer {
     private func operatorName(_ id: OperatorID) throws -> String {
         guard let name = bindings.operatorName(id) else { throw missing("operator", id.ordinal) }
         return name
-    }
-
-    private func controlLocationName(_ id: ControlLocationID) throws -> String {
-        guard let location = layout.controlLocation(id) else { throw missing("control location", id.ordinal) }
-        return TLAValue.string(location.formalName).description
     }
 
     private func missing(_ kind: String, _ ordinal: Int) -> CompilationDiagnostic {
@@ -3435,7 +3666,7 @@ extension CompiledOperation {
             guard fields.count == operandCount else {
                 throw CompiledValueType.diagnostic("rendering.record", "each record field requires one operand")
             }
-            if fields.isEmpty || !fields.allSatisfy(isTLARecordFieldName) {
+            if !TLAExpressionSource.supportsRecord(.literal, names: fields) {
                 let key = recordName()
                 if fields.isEmpty { return [.text("[\(key) \\in {} |-> TRUE]")] }
                 let values = recordName()

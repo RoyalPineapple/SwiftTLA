@@ -129,7 +129,7 @@ struct ModuleFrameAssemblyTests {
     func checkingViewKeepsImports() throws {
         let wire = ConfiguredInt64(prefix: "__Frame")
         let source = TLAModuleSource(name: "WithImports", headerComments: [ConfiguredInt64.declaration],
-            extends: ["Integers", "TLCExtra"], body: [wire.definitions, "Ready == TRUE"])
+            extends: ["Integers", "TLCExtra"], body: [try wire.definitions, "Ready == TRUE"])
         let view = try source.checkingView()
         #expect(view.extends("Integers"))
         #expect(!view.extends("TLC"))

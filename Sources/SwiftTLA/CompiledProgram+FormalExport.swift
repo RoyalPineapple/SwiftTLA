@@ -99,9 +99,9 @@ extension CompiledProgram {
                 return name
             }
             try visit(property.bindings[...], bindings, []) { values in
-                let prefix = zip(names, values).map { "LET \($0) == \($1) IN " }.joined()
-                obligations[property.name, default: []] += rows.map {
-                    .init(initialCondition: prefix + $0.initialCondition, property: prefix + $0.property)
+                let bindings = Array(zip(names, values))
+                obligations[property.name, default: []] += try rows.map { row in
+                    try bindings.reversed().reduce(row) { try $0.binding($1.0, to: $1.1) }
                 }
             }
         }
@@ -180,14 +180,14 @@ extension CompiledProgram {
                 if target.includesControl, slot.declaration.origin == .programCounter { return (slot.formalName, slot.formalName) }
                 return nil
             }
-            func substitutions(_ rows: [CompiledGeneratedModelBinding], _ names: [(String, String)]) throws -> [(String, String)] {
+            func substitutions(_ rows: [CompiledGeneratedModelBinding], _ names: [(String, String)]) throws -> [(String, TLAExpressionSource)] {
                 let formal = Dictionary(uniqueKeysWithValues: names)
                 guard rows.count == formal.count, Set(rows.map(\.fieldName)) == Set(formal.keys) else {
                     throw CompilationDiagnostic(code: .incompleteRefinementMapping, stage: .rendering, path: "refinements." + refinement.name,
                         expected: "one mapping for each target field", actual: rows.map(\.fieldName).joined(separator: ", "),
                         nextSafeAction: "Map every abstract field exactly once.")
                 }
-                return try rows.map { (formal[$0.fieldName]!, try renderGeneratedModelValue($0.value)) }
+                return try rows.map { (formal[$0.fieldName]!, try generatedModelOperand($0.value)) }
             }
             let mappedParameters = try substitutions(refinement.parameters, targetParameters)
             let mappedState = try substitutions(refinement.state, fields)
@@ -199,7 +199,7 @@ extension CompiledProgram {
             }
             let abstract = try target.program.render(validation: nil, configuration: TLAStateProjection(validating: values),
                 refinementTargets: remaining, derivingKeySymmetry: false)
-            result = try result.linkingGeneratedRefinement(refinement.name, instance: refinement.instanceName,
+            result = try result.linkingRefinement(refinement.name, instance: refinement.instanceName,
                 target: abstract, behavior: refinement.behavior, parameters: mappedParameters, state: mappedState)
         }
         guard let (index, scenario) = selection else { return result }

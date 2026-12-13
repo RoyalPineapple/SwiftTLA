@@ -244,7 +244,15 @@ struct NativeCodeGenerationTests {
             }
             if bareField {
                 #expect(source.contains(".\(field)"))
-                #expect(source.contains("\(field): "))
+                let domain = try #require(source.split(whereSeparator: \.isNewline).first { $0.hasPrefix("Domain ==") })
+                if field == "z" {
+                    #expect(domain.contains("Cardinality([a: {0, 1}, z: {0, 1}]) = 4"))
+                } else {
+                    // A contextual first key works in a record literal, but not in a record set.
+                    #expect(!domain.contains("\(field): "))
+                    #expect(domain.contains(
+                        "Cardinality(UNION {{[\(field) |-> second, a |-> first] : second \\in {0, 1}} : first \\in {0, 1}}) = 4"))
+                }
             } else {
                 #expect(!source.contains("\(field) |-> "))
                 #expect(!source.contains(".\(field)"))

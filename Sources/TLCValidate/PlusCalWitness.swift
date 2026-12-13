@@ -86,8 +86,8 @@ func runPlusCalWitness(_ arguments: [String]) throws -> Bool {
     // pcal.trans inlines a single loop without a pc into Next. Only rename that side,
     // and only if our entire Next is the same single, parameterless action.
     let inlined = rendered.actions.count == 1 && rendered.actions[0].arguments.isEmpty
-        && ours.root.tla.contains("\nNext == \(rendered.actions[0].emittedBaseName)\n")
-        && !translated.contains("\n\(rendered.actions[0].emittedBaseName) ==")
+        && GeneratedTLCOracle.translatorInlinesNext(action: rendered.actions[0].emittedBaseName,
+            generated: ours.root.tla, translated: translated)
     let difference = try ValidationEvidenceComparison.compareTLCGraphs(caseID: declaration.id,
         generated: graphs[0], reference: graphs[1], actions: rendered.actions, in: comparison,
         maximumGeneratedStates: maximumStates, spoolExecutable: validationExecutableURL(),
