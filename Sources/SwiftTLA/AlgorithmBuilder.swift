@@ -1028,13 +1028,18 @@ private func parameterizedAtomicStep<each DomainExpression: TypedExpression>(
     _ body: (repeat Expr<(each DomainExpression).ExpressionValue.Element>) -> [StepStatement],
     _ domains: repeat (name: String, expression: each DomainExpression)
 ) -> AtomicStep where repeat (each DomainExpression).ExpressionValue: FormalSetValue {
-    let statements = body(repeat Expr<(each DomainExpression).ExpressionValue.Element>(.variable((each domains).name)))
-        .map(\.model)
+    let statements = body(repeat actionDomainOperand(each domains)).map(\.model)
     var bindings: [ActionBinding] = []
     for domain in repeat each domains {
         bindings.append(actionDomainBinding(domain.expression, named: domain.name))
     }
     return AtomicStep(model: .init(label: .init(name: label), statements: statements), bindings: bindings)
+}
+
+private func actionDomainOperand<DomainExpression: TypedExpression>(
+    _ domain: (name: String, expression: DomainExpression)
+) -> Expr<DomainExpression.ExpressionValue.Element> where DomainExpression.ExpressionValue: FormalSetValue {
+    Expr(.variable(domain.name))
 }
 
 private func actionDomainBinding<Domain: FormalSetValue>(
