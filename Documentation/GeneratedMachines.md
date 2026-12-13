@@ -180,6 +180,31 @@ evaluation error of a step. After an error the machine holds the state after
 its last completed step. A model with several processes, or without a control
 location, has no such method.
 
+### Work through a step
+
+Start the [ordered-update exercise](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/OrderedUpdateLesson.swift)
+at `(left: 1, right: 2)`. Copying right to left and then left to right yields
+`(2, 2)` because the second operation reads the first write. For a swap, bind
+the old left value before either write. Both `let originalLeft = state.left`
+and `Let(state.left) { originalLeft in … }` yield `(2, 1)` when the last write
+uses the captured value. The inline form limits the name to its closure.
+
+Two true `When` arms in `Either` offer two successors. Public `send` refuses
+that action when the destinations differ. Use `If` and `ElseIf` when the first
+matching arm has priority. The exercise's late `Guard` reads the value already
+written by the step. When that guard fails, the whole snapshot stays at its
+starting value. The [exercise tests](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/OrderedUpdateLessonTests.swift)
+send each action and compare the results.
+
+An independent action can write one field twice. Moving that body unchanged
+into a sequential `Algorithm` yields `plusCalRepeatedAssignment` at the
+algorithm's validation scope. The diagnostic asks for a label between the
+writes. Put the writes in separate `Do` steps when the two control points are
+intended. If the operation must stay atomic, compute the result before its
+single write and preserve the original checks and evaluation order. The
+[PlusCal control test](../Tests/SwiftTLATests/PlusCalTranslatorRuleTests.swift)
+checks the diagnostic and compiles the split form.
+
 ### Text in state
 
 A `String` field in authored state is stored in precomposed form (Unicode NFC).

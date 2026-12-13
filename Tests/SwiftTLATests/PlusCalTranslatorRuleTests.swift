@@ -31,6 +31,10 @@ struct PlusCalTranslatorRuleTests {
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.actual == code.rawValue)
             #expect(diagnostic.expected.contains("PlusCal rule"))
+            #expect(diagnostic.path.contains("algorithms[\(algorithm.model.name)]"))
+            if code == .plusCalRepeatedAssignment {
+                #expect(diagnostic.nextSafeAction.contains("Split the statements into separate Do steps"))
+            }
         } catch {
             Issue.record("unexpected error \(error)")
         }
@@ -42,7 +46,7 @@ struct PlusCalTranslatorRuleTests {
     }
 
     @Test("Two assignments to one variable in one step are rejected")
-    func repeatedAssignment() {
+    func repeatedAssignment() throws {
         let algorithm = Algorithm("RepeatedAssignment") {
             Do(TestControlLabel.increment) {
                 Assign(count, to: 1)
@@ -50,6 +54,14 @@ struct PlusCalTranslatorRuleTests {
             }
         }
         expectRejected(algorithm, .plusCalRepeatedAssignment)
+
+        try expectAccepted(Algorithm("SplitAssignment") {
+            Do(TestControlLabel.increment) { Assign(count, to: 1) }
+            Do(TestControlLabel.finish) {
+                Assign(count, to: count.expr + 1)
+                Stop()
+            }
+        })
     }
 
     @Test("A second assignment after a branch that assigned the variable is rejected")
