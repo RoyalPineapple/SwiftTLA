@@ -92,7 +92,8 @@ struct CounterexampleReplayTests {
         var snapshots = [afterEnter, afterFirstAdvance, afterSecondAdvance].makeIterator()
 
         let replay = try witness.replay(from: start) { machine, _ in
-            machine = try #require(snapshots.next())
+            let next = snapshots.next()
+            machine = try #require(next)
         }
         #expect(replay.dispatch == .callerSupplied)
         #expect(replay.machine.snapshot == witness.trace.last?.state)
@@ -138,7 +139,8 @@ struct CounterexampleReplayTests {
 
         var steps = witness.trace.dropFirst().makeIterator()
         let graphReplay = try witness.replay(from: start) { machine, action in
-            let step = try #require(steps.next())
+            let next = steps.next()
+            let step = try #require(next)
             machine = try #require(try machine.successor(for: action, matching: step.state))
         }
         #expect(graphReplay.dispatch == .callerSupplied)
