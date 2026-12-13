@@ -9,29 +9,49 @@ package struct PlusCalInitialSelectionNames: Sendable {
 struct RenderedSpecificationDefinition: Sendable, Equatable {
     let name: String
     let frame: [String]
-    let fairness: [String]
+    let fairness: [TLAExpressionSource]
 
-    func source(named name: String? = nil, startingWith initial: String = "Init") throws -> String {
-        let name = try IdentifierSyntax(validating: name ?? self.name)
+    func source(named name: String? = nil, startingWith initial: String = "Init") throws -> TLAModuleSource.Section {
         let variables = try frame.map { ExprSyntax.reference(try IdentifierSyntax(validating: $0)) }
         let next = ExprSyntax.reference(try IdentifierSyntax(validating: "Next"))
         let stuttering = try ExprSyntax.alwaysStuttering(action: next, frame: variables.count == 1 ? variables[0] : .tuple(variables))
         let initial = ExprSyntax.reference(try IdentifierSyntax(validating: initial))
-        return Self.conjunction(named: name, predicates: [initial.description, stuttering.description] + fairness)
+        return try Self.definition(named: name ?? self.name, predicates: [.syntax(initial), .syntax(stuttering)] + fairness)
     }
 
-    static func initialization(named name: String = "Init", predicates: [String]) throws -> String {
+    static func initialization(named name: String = "Init",
+                               predicates: [TLAExpressionSource]) throws -> TLAModuleSource.Section {
+        try definition(named: name, predicates: predicates)
+    }
+
+    static func definition(named name: String, predicates: [TLAExpressionSource],
+                           junction: JunctionListExprSyntax.Junction = .and) throws -> TLAModuleSource.Section {
         let name = try IdentifierSyntax(validating: name)
-        switch predicates.count {
-        case 0: return "\(name.text) == \(ExprSyntax.boolean(true))"
-        case 1: return "\(name.text) == \(predicates[0])"
-        default: return conjunction(named: name, predicates: predicates)
+        let (emptyValue, bullet) = switch junction {
+        case .and: (true, "/\\")
+        case .or: (false, "\\/")
         }
+        let expressions = predicates.compactMap(\.expression)
+        guard expressions.count == predicates.count, expressions.allSatisfy(isInlineOperand) else {
+            // Legacy clauses arrive in their final layout. The library junction builder
+            // also moves multiline operands to a new line and may reindent them.
+            if predicates.count == 1 { return .rendered("\(name.text) == \(predicates[0])") }
+            return .rendered((["\(name.text) =="] + predicates.map { "  \(bullet) \($0)" }).joined(separator: "\n"))
+        }
+        let body: ExprSyntax = switch expressions.count {
+        case 0: .boolean(emptyValue)
+        case 1: expressions[0]
+        default: try JunctionListExprSyntax(junction: junction, elements: expressions).expression
+        }
+        return try .syntax(DeclListSyntax([.definition(OperatorDeclSyntax(name.text, body: body))]))
     }
 
-    // The remaining rendered predicates are already scoped by the compiler's expression renderer.
-    private static func conjunction(named name: IdentifierSyntax, predicates: [String]) -> String {
-        (["\(name.text) =="] + predicates.map { "  /\\ \($0)" }).joined(separator: "\n")
+    private static func isInlineOperand(_ expression: ExprSyntax) -> Bool {
+        if case .junctionList = expression.expressionKind { return false }
+        let tokens = expression.tokens()
+        return tokens.first?.leadingTrivia.isEmpty == true && tokens.allSatisfy { token in
+            !token.leadingTrivia.contains(10) && !token.leadingTrivia.contains(13)
+        }
     }
 }
 
@@ -57,8 +77,8 @@ enum PlusCalTranslationSection {
     struct InitialSelection {
         let names: PlusCalInitialSelectionNames
         let specification: String
-        let ordinaryPredicates: [String]
-        let selectedPredicates: [String]
+        let ordinaryPredicates: [TLAExpressionSource]
+        let selectedPredicates: [TLAExpressionSource]
     }
 
     /// Splits the module between the translation and the declarations after it.
@@ -77,8 +97,8 @@ enum PlusCalTranslationSection {
         initialSelection: InitialSelection? = nil) throws -> (translation: [Section], after: [String]) {
         var body = body.filter { !$0.text.isEmpty }
         if let specification {
-            guard let baseline = body.firstIndex(where: { definedName($0.text) == specification.original }),
-                  let profile = body.firstIndex(where: { definedName($0.text) == specification.profile }), baseline != profile,
+            guard let baseline = body.firstIndex(where: { definedName(in: $0) == specification.original }),
+                  let profile = body.firstIndex(where: { definedName(in: $0) == specification.profile }), baseline != profile,
                   let definition = definitions.first(where: { $0.name == specification.profile }) else {
                 throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
                     path: "plusCal.fairnessProfile", expected: "distinct base and selected specification definitions",
@@ -87,22 +107,22 @@ enum PlusCalTranslationSection {
             }
             // The profile is already encoded in the PlusCal labels. The translator replaces the
             // embedded translation and writes its selected behavior under this same name.
-            body[baseline] = try .rendered(definition.source(named: "Spec"))
+            body[baseline] = try definition.source(named: "Spec")
             body.remove(at: profile)
         }
         var after = after
         if let selection = initialSelection {
             let specificationName = specification?.profile ?? selection.specification
-            guard let initial = body.firstIndex(where: { definedName($0.text) == "Init" }),
+            guard let initial = body.firstIndex(where: { definedName(in: $0) == "Init" }),
                   let definition = definitions.first(where: { $0.name == specificationName }) else {
                 throw invalidInitialSelection()
             }
             // These declarations must survive replacement of the compiler's translation. The
             // selected predicate follows its authored invariant, which remains outside as well.
             after.append(try RenderedSpecificationDefinition.initialization(named: selection.names.initial,
-                predicates: selection.selectedPredicates))
-            after.append(try definition.source(named: selection.names.specification, startingWith: selection.names.initial))
-            body[initial] = try .rendered(RenderedSpecificationDefinition.initialization(predicates: selection.ordinaryPredicates))
+                predicates: selection.selectedPredicates).text)
+            after.append(try definition.source(named: selection.names.specification, startingWith: selection.names.initial).text)
+            body[initial] = try RenderedSpecificationDefinition.initialization(predicates: selection.ordinaryPredicates)
         }
         while true {
             let translation = lines(body: body, outside: before + after)
@@ -136,8 +156,7 @@ enum PlusCalTranslationSection {
         let outsideText = Set(outside)
         let outsideNames = Set(outside.compactMap(definedName))
         let kept = body.filter { section in
-            let declaration = section.text
-            return !outsideText.contains(declaration) && !(definedName(declaration).map(outsideNames.contains) ?? false)
+            !(definedName(in: section).map(outsideNames.contains) ?? false) && !outsideText.contains(section.text)
         }
         var lines: [Section] = []
         for declaration in kept {
@@ -145,6 +164,21 @@ enum PlusCalTranslationSection {
             lines.append(declaration)
         }
         return lines
+    }
+
+    private static func definedName(in section: Section) -> String? {
+        switch section {
+        case .syntax(let declarations):
+            switch declarations.first {
+            case .definition(let definition)?: return definition.nameToken.text
+            case .instance(let instance)?: return instance.nameToken.text
+            default: return nil
+            }
+        case .rendered(let legacy):
+            return definedName(legacy)
+        case .syntaxFragment, .trivia:
+            return nil
+        }
     }
 
     /// The operator that a declaration defines: the identifier before its parameters and `==`.
