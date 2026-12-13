@@ -1,8 +1,9 @@
+import PortTestScope
 import SwiftTLA
 import SwiftTLAMacros
 import UpstreamParity
 
-let nativeReportCommandCatalog = PortCatalog(models: [
+private let diagnosticModels: [PortModel] = [
     .init(id: "report-history", file: #filePath, scenarios: {
         typealias Scenario = ReportCommandHistory.Machine.ValidationScenario
         return [
@@ -14,7 +15,15 @@ let nativeReportCommandCatalog = PortCatalog(models: [
     .init(id: "report-clock", file: #filePath, scenarios: {
         try ReportCommandClock.Machine.validationScenarios()
     }),
-])
+]
+
+// The command decodes the complete published manifest before selecting a diagnostic scenario.
+let nativeReportCommandCatalog = withPublishedPorts {
+    let ports = PortCatalog.current
+    return PortCatalog(modelDirectory: ports.modelDirectory, models: ports.models + diagnosticModels,
+        assumptions: ports.assumptions, refinements: ports.refinements, linked: ports.linked,
+        referenceRecords: ports.referenceRecords, referenceTuples: ports.referenceTuples)
+}
 
 @TLAModel
 enum ReportCommandHistory {
