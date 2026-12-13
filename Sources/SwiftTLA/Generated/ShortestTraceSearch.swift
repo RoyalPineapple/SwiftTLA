@@ -725,9 +725,13 @@ enum ShortestTraceSearch {
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
-        public func _checkArrivalEvaluation() throws {
-            var context: CheckingContext<CheckingRegisters>?
-            _ = try _visitSuccessors(checking: &context) { _, _ in
+
+        public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
+            var probe: CheckingContext<CheckingRegisters>? = context
+            defer {
+                context = probe!
+            }
+            _ = try _visitSuccessors(checking: &probe) { _, _ in
                 true
             }
         }
