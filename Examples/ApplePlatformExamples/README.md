@@ -33,6 +33,8 @@ executables, not as app bundles.
 Run the **TicketOffice** scheme or the **ticket-office-example** package executable.
 Alice and Bob want seat A1. No payment service or hardware is involved.
 
+[Try the same model in a standalone Swift package](../../Documentation/TicketOfficeWalkthrough.md) to check, replay and export it from the terminal.
+
 1. Select **No reservation**. Choose **Start purchase** for Alice and then for Bob before approving either payment.
 2. **Approve** both payments. A1 shows **Double booked** and both names.
 3. Switch to **Reserve before payment**. Start Alice’s purchase again. Bob’s **Start purchase** button is now disabled.
