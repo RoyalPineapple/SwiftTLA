@@ -2528,9 +2528,17 @@ struct CompiledTLARenderer {
             return ("(IF \(small) THEN TRUE ELSE \(lhs) # \(swiftIntMinimum))", payload.description, .negation)
         }
         let rhs = operands[1]
-        if computation == .add, let configuredInt64 {
-            let guard_ = try TLAExpressionSource.reference(configuredInt64.canAdd).applying(operands)
-            return (guard_.description, payload.description, .addition)
+        if let configuredInt64 {
+            let check: (String, NativeMachineEvaluationError.IntegerOperation)? = switch computation {
+            case .add: (configuredInt64.canAdd, .addition)
+            case .subtract: (configuredInt64.canSubtract, .subtraction)
+            case .multiply: (configuredInt64.canMultiply, .multiplication)
+            default: nil
+            }
+            if let (name, operation) = check {
+                let guard_ = try TLAExpressionSource.reference(name).applying(operands)
+                return (guard_.description, payload.description, operation)
+            }
         }
         let smallLimit = computation == .multiply ? 40000 : 1000000000
         let small = "(\(lhs) >= -\(smallLimit) /\\ \(lhs) <= \(smallLimit) /\\ \(rhs) >= -\(smallLimit) /\\ \(rhs) <= \(smallLimit))"
@@ -2987,6 +2995,8 @@ struct CompiledTLARenderer {
             if let configuredInt64 {
                 let name: String? = switch operation {
                 case .add: configuredInt64.add
+                case .subtract: configuredInt64.subtract
+                case .multiply: configuredInt64.multiply
                 case .lessThan: configuredInt64.less
                 case .lessOrEqual: configuredInt64.lessEqual
                 case .greaterThan: configuredInt64.greater

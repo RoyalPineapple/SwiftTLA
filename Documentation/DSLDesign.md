@@ -145,10 +145,24 @@ toward negative infinity. Formal modulo requires a positive divisor and
 returns a nonnegative remainder. The explicit formal operations retain
 their right-before-left evaluation order and existing failure identities.
 
-The formal export uses mathematical integer expressions and guards.
-Ordinary TLC integers have a smaller executable range than Swift `Int`.
-An arithmetic limit or interrupted TLC run is incomplete evidence about the
-model. Configured Int64 checking covers a subset of scalar programs.
+The formal export uses mathematical integer expressions and guards. TLC's
+ordinary integer representation is signed 32-bit. Both values and the
+intermediate arithmetic evaluated by TLC must fit that representation.
+
+| Operation | Ordinary TLC integers | Configured Int64 |
+| --- | --- | --- |
+| Addition, subtraction, multiplication | Within executable intermediate bounds | Full signed scalar word with a guarded overflow outcome |
+| Equality and integer order | Within executable bounds | Across signed scalar words |
+| Swift division and remainder, formal division and modulo | Within executable intermediate bounds | Unsupported |
+| Negation | Within executable intermediate bounds | Unsupported |
+| Integer expressions inside collections, procedures or external operators | Within executable intermediate bounds | Unsupported |
+
+The compiler selects the word representation only for eligible scalar
+modules. It supports literal initial values and eligible action bodies,
+using existing scalar binding conversions. It does not extend eligibility
+to collection-shaped values, formal imports, temporal properties or fairness.
+An arithmetic limit or interrupted TLC run is incomplete comparison
+evidence. The generated Swift machine retains Swift `Int` behavior.
 
 The expression-selection row records the generated Swift behavior. Exact-output
 fixtures cover integer, Boolean, finite-enum, closed String and sequence, and

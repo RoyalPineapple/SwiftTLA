@@ -5,13 +5,20 @@ package struct ConfiguredInt64 {
     package static let declaration = "\\* SwiftTLA configured integers: int64-v1"
 
     package let prefix: String
+    let extendedArithmetic: Set<CompiledOperation>
 
-    package init(prefix: String) {
+    package init(prefix: String, extendedArithmetic: Set<CompiledOperation> = []) {
         self.prefix = prefix
+        self.extendedArithmetic = extendedArithmetic
     }
 
     package var add: String { prefix + "Add" }
     package var canAdd: String { prefix + "CanAdd" }
+    var subtract: String { prefix + "Subtract" }
+    var canSubtract: String { prefix + "CanSubtract" }
+    var multiply: String { prefix + "Multiply" }
+    var canMultiply: String { prefix + "CanMultiply" }
+    var multiplyOutcome: String { prefix + "MultiplyOutcome" }
     package var less: String { prefix + "Less" }
     package var lessEqual: String { prefix + "LessEqual" }
     package var greater: String { prefix + "Greater" }
