@@ -1164,8 +1164,9 @@ bindings the renderer can represent without replaying checking effects. A
 failure behind a nonrepeatable register write has no general generated-TLC
 correspondence. Native action evaluation can still report that failure. A
 native boundary error identifies the action and evaluation reason. Some errors,
-such as checked integer overflow, include their operands. Site identities and
-preceding assignment bindings require the separate ordered failure evidence.
+such as checked integer overflow, include their operands. When the emitted
+invocation's failure sequence matches its recorded assignment history, the
+error also retains the failed site and ordered preceding writes internally.
 
 A constrained graph can omit the final state of a valid invariant counterexample.
 The result must retain that state and its incoming transition separately from

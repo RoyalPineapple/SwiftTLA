@@ -75,6 +75,25 @@ extension ConstraintBoundaryEvaluationTests {
         print("Semantic probe · evaluation-boundary-context · native=actual register and level with isolated writes")
     }
 
+    @Test("An excluded arrival carries the actual failed site and its unread preceding write")
+    func boundaryOverflowRetainsUnreadWrite() throws {
+        let machine = try BoundaryOverflowPrefix.Machine.makeMachine()
+        let expected = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
+        do {
+            _ = try machine.checkReport(properties: [], checkDeadlock: false, maximumStates: 5)
+            Issue.record("Expected checked overflow on the excluded arrival")
+        } catch let failure as MachineActionEvaluationFailure<BoundaryOverflowPrefix.Action> {
+            try #require(failure.action == .overflow && failure.reason == expected)
+            let ordered = try #require(failure.orderedFailure)
+            try #require(ordered.action == 1 && ordered.target == 2 && ordered.reason == expected)
+            try #require(ordered.before.map(\.target) == [1])
+            try #require(ordered.before.map(\.value) == [.int(7)])
+            try #require(ordered.site != ordered.before[0].binding)
+            print("Semantic probe · evaluation-boundary-overflow · native=unread prefix write 7")
+        }
+        #expect(machine.state.x == 0 && machine.state.note == 0 && machine.state.sum == 0)
+    }
+
     @Test("Pinned TLC reports the generated evaluation invariant at the excluded x=3 arrival",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredTLCBoundaryFailure() throws {

@@ -2,7 +2,7 @@ import SwiftTLA
 import Testing
 
 struct DivisionAdmissionTLCTests {
-    enum Probe: String, CaseIterable {
+    enum Probe: String, CaseIterable, Sendable {
         case admitted
         case rejectedAction
         case coincidentInvariant

@@ -82,3 +82,29 @@ import SwiftTLAMacros
         Constraint(state.x == 0)
     }
 }
+
+@TLAModel enum BoundaryOverflowPrefix {
+    struct State {
+        var x: Int = 0
+        var note: Int = 0
+        var sum: Int = 0
+        var limit: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable { case advance, overflow }
+
+    static let spec: TLASpec = #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+        let state = State.initially(in: scope, limit: .value(9_223_372_036_854_775_807))
+        Do(Action.advance, when: state.x == 0) { state.x.set(1) }
+        Do(Action.overflow) {
+            If(state.x == 1) {
+                state.note.set(7)
+                state.sum.set(state.limit + 1)
+                state.note.set(8)
+            } else: {
+                Skip()
+            }
+        }
+        Constraint(state.x == 0)
+    }
+}
