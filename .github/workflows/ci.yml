@@ -229,7 +229,9 @@ jobs:
             echo 'The misspelled field compiled'
             exit 1
           fi
-          grep -E 'TicketOffice\.swift:[0-9]+:[0-9]+: error:.*bookd' "$evidence/misspelled-field.log"
+          python3 -c 'import re, sys; print(re.sub(r"\x1b\[[0-9;]*m", "", sys.stdin.read()), end="")' \
+            < "$evidence/misspelled-field.log" |
+            grep -E 'TicketOffice\.swift:[0-9]+:[0-9]+: error:.*bookd'
           cp "$RUNNER_TEMP/TicketOffice.swift" "$model_source"
           trap - EXIT
           { time "${launch[@]}" run "${build_flags[@]}" TicketOfficeWalkthrough; } 2>&1 | tee "$evidence/walkthrough-restored.log"
