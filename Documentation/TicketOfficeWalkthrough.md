@@ -104,5 +104,5 @@ above runs the Swift checker and exports the formal inputs.
 
 Open the [macOS Ticket Office app](../Examples/ApplePlatformExamples/README.md#ticket-office)
 to drive the same actor through the UI. For different models, try
-[Camera](../README.md#camera), [Sorted Merge](../README.md#sorted-merge), or
-[Dijkstra](../README.md#dijkstra).
+[Camera](SwiftTLAInPractice.md#camera), [Sorted Merge](SwiftTLAInPractice.md#sorted-merge), or
+[Dijkstra](SwiftTLAInPractice.md#dijkstra).
