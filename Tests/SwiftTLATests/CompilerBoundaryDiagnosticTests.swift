@@ -10,6 +10,58 @@ import SwiftSyntax
 
 @Suite("Compiler boundary diagnostics")
 struct CompilerBoundaryDiagnosticTests {
+    @Test(arguments: [
+        (CompiledOperation.add, 1, 2),
+        (.convert, 0, 1),
+        (.negate, 2, 1),
+        (.recordLiteral(["value"]), 0, 1)
+    ])
+    func malformedOperandsAreRejectedBeforeCheckingChildren(_ operation: CompiledOperation, count: Int, expectedCount: Int) throws {
+        let specification = TLASpec(name: "MalformedOperands", variables: [], actions: [], invariants: [])
+        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let malformed = CompiledExpression(operation: operation,
+            children: Array(repeating: .value(.integer(1)), count: count))
+        do {
+            _ = try checker.resolutionScope(malformed, expected: .int)
+            Issue.record("An expression with the wrong operand count was checked")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .unsupportedGeneratedValueShape)
+            #expect(diagnostic.path.contains("expression.\(operation.diagnosticName)"))
+            #expect(diagnostic.actual == "expected \(expectedCount) operands, found \(count)")
+        }
+    }
+
+    @Test func aBinderRequiresADeclarationInItsCheckingScope() throws {
+        let specification = TLASpec(name: "BinderOwnership", variables: [], actions: [], invariants: [])
+        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let local = BinderID(ordinal: 0)
+        let foreign = BinderID(ordinal: 1)
+        let literal = CompiledExpression.value(.integer(1))
+        let checked = try checker.resolutionScope(.letValue(local, literal, .boundValue(local)), expected: .int)
+        #expect(checked.resultType == .int)
+        do {
+            _ = try checker.resolutionScope(.letValue(local, literal, .boundValue(foreign)), expected: .int)
+            Issue.record("An expected type manufactured an undeclared binding")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.path.contains("binding[1]"))
+            #expect(diagnostic.actual == "no declaration for the binder in this scope")
+        }
+    }
+
+    @Test func aRequiredCollectionElementTypeRemainsUnresolvedWithoutContext() throws {
+        let specification = TLASpec(name: "UnresolvedOperands", variables: [], actions: [], invariants: [])
+        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let empty = CompiledExpression.setLiteral([])
+        do {
+            _ = try checker.resolutionScope(empty, expected: nil)
+            Issue.record("An untyped set reached the resolved operand boundary")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .unresolvedGeneratedValueShape)
+            #expect(diagnostic.path == "nativeMachine.resolution")
+        }
+        #expect(try checker.resolutionScope(empty, expected: .set(.int)).resultType == .set(.int))
+    }
+
     @Test("a repeated default-start argument highlights the second argument")
     func duplicateDefaultFieldLocation() throws {
         let source = """
