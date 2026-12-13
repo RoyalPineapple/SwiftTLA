@@ -15,8 +15,8 @@ enum SampledEvidenceMutationModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Do(Action.Label.choose, over: Set<Int>([0, 1, 2])) { value in
-                state.value.set(value)
+            Do(Action.Label.choose, over: Set<Int>([0, 1, 2])) { choice in
+                state.value.set(choice)
             }
             Invariant("Allowed") { state.value != config.rejectedValue }
         }

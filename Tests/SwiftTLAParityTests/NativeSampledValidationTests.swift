@@ -162,7 +162,10 @@ struct NativeSampledValidationTests {
         try rejectsEarlier(wrongArgument)
 
         try original.write(to: stream, options: .atomic)
-        var totals = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(report)) as? [String: Any])
+        let reportData = try JSONEncoder().encode(report)
+        guard var totals = try JSONSerialization.jsonObject(with: reportData) as? [String: Any] else {
+            throw NativeValidationRunnerError.invalidCoverage("expected a sampled totals object")
+        }
         totals["states"] = report.states + 1
         let mismatched = try JSONDecoder().decode(NativeValidationReport.self, from: JSONSerialization.data(withJSONObject: totals))
         #expect(throws: NativeValidationRunnerError.invalidCoverage("sampled native report")) {
