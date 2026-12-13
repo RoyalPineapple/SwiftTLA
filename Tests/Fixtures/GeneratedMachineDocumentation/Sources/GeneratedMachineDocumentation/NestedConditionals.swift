@@ -4,7 +4,7 @@ import SwiftTLAMacros
 @TLAModel
 enum NestedConditionals {
     struct State {
-        var depth: Int = 18
+        var depth: Int
         var value: Int = 0
     }
 
@@ -12,7 +12,7 @@ enum NestedConditionals {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope, depth: .oneOf(IntRange(0, through: 18)), value: .value(0))
+            let state = State.initially(in: scope, depth: .oneOf(IntRange(0, through: 18)))
             Algorithm("nested") {
                 Do(Action.advance) {
                     If(state.depth >= 1) {
