@@ -66,6 +66,7 @@ private struct CheckedCallDefinition {
 
 private final class CheckedCallDefinitions {
     var definitions: [ResolvedFunctionID: CheckedCallDefinition] = [:]
+    var emitted: Set<ResolvedFunctionID> = []
     var unavailable: Set<ResolvedFunctionID> = []
 }
 
@@ -722,7 +723,7 @@ struct CompiledTLARenderer {
     private let checkedCalls = CheckedCallDefinitions()
 
     func checkedCallDeclarations() -> [String] {
-        checkedCalls.definitions.keys.sorted { $0.ordinal < $1.ordinal }
+        checkedCalls.emitted.sorted { $0.ordinal < $1.ordinal }
             .compactMap { checkedCalls.definitions[$0]?.declaration }
     }
 
@@ -1983,11 +1984,11 @@ struct CompiledTLARenderer {
                 return nil
             }
             definition = candidate
-            if !candidate.sites.isEmpty || !argumentSites.isEmpty {
-                checkedCalls.definitions[id] = definition
-            }
+            checkedCalls.definitions[id] = definition
         }
-        guard forArgument || !definition.sites.isEmpty || !argumentSites.isEmpty else { return nil }
+        let hasFailures = !definition.sites.isEmpty || !argumentSites.isEmpty
+        guard forArgument || hasFailures else { return nil }
+        if hasFailures { checkedCalls.emitted.insert(id) }
         let arguments = try value.children.map { child in
             "[site |-> 0, operands |-> <<>>, value |-> \(try state(child, stateNames: stateNames))]"
         } + definition.stateCaptures.map { id in
