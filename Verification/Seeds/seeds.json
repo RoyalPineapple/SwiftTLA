@@ -133,8 +133,8 @@
     "id": "liveness-violation-reported-satisfied",
     "construct": "liveness under fairness",
     "file": "Sources/SwiftTLA/LivenessChecker.swift",
-    "find": "status: witness == nil ? .satisfied : .violated,\n            reason: witness == nil ? .satisfied : .violatingFairLasso,\n            witness: witness,",
-    "replace": "status: .satisfied,\n            reason: .satisfied,\n            witness: witness,",
+    "find": "status: witness == nil ? nonviolating.status : .violated,\n            reason: witness == nil ? nonviolating.reason : .violatingFairLasso,\n            witness: witness,",
+    "replace": "status: witness == nil ? nonviolating.status : .satisfied,\n            reason: witness == nil ? nonviolating.reason : .satisfied,\n            witness: witness,",
     "expect_layer": "tests",
     "expect_test": "",
     "why": "A state liveness property with a violating fair lasso is reported as satisfied."
@@ -1755,8 +1755,8 @@
     "id": "traversal-register-read-drops-context-qualification",
     "construct": "Temporal analysis with shared checking registers",
     "file": "Sources/SwiftTLA/ReachabilityGraph.swift",
-    "find": "if checkingContextAccess?.mayDependOnTraversal == true {\n            temporalResults = properties.mapValues",
-    "replace": "if checkingContextAccess?.mayDependOnTraversal == false {\n            temporalResults = properties.mapValues",
+    "find": "if checkingContextAccess?.mayDependOnTraversal == true {\n            for property in properties.keys where temporalResults[property] == nil {",
+    "replace": "if checkingContextAccess?.mayDependOnTraversal == false {\n            for property in properties.keys where temporalResults[property] == nil {",
     "expect_layer": "tests",
     "expect_test": "CheckingContextTests/reportsSharedInspectionScope",
     "why": "The graph analyzes progress as if the observed successor relation were independent of the checking registers. Reversing the sibling order changes the actual available transitions."
