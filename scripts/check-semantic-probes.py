@@ -24,6 +24,9 @@ def cases():
            "Semantic probe · two-formal-keys · TLC=completed")
     yield ("FormalUnicodeKeyTransitionTests/keepsExactUnicodeKeysInTLC",
            "Semantic probe · unicode-keys · TLC=completed")
+    for link, outcome in (("original", "completed"), ("wrong-body", "safetyViolation"), ("rebound", "completed")):
+        yield ("LibraryDeclarationTests/configuredCheckedCallUsesLinkedBody",
+               f"Semantic probe · linked-{link} · TLC={outcome}")
     for budget in (1, 2, 3):
         yield ("ExplorationControlTLCTests/tlcFindsTheStatesOurCheckerFinds",
                f"Semantic probe · exploration-budget-{budget} · TLC=completed")

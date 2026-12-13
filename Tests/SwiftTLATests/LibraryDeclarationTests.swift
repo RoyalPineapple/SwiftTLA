@@ -86,12 +86,15 @@ struct LibraryDeclarationTests {
 
         let selectedResult = try check(selected, expected: 4, id: "configured-library-original")
         try #require(selectedResult.outcome == .completed, "\(selectedResult.output)")
+        print("Semantic probe · linked-original · TLC=\(selectedResult.outcome)")
         let rejected = try check(rebound, expected: 4, id: "configured-library-rebound-negative")
-        #expect(rejected.outcome == .safetyViolation, "\(rejected.output)")
-        #expect(rejected.output.contains("Invariant LibraryCount is violated"), "\(rejected.output)")
-        #expect(rejected.output.contains("count = 104"), "\(rejected.output)")
+        try #require(rejected.outcome == .safetyViolation, "\(rejected.output)")
+        try #require(rejected.output.contains("Invariant LibraryCount is violated"), "\(rejected.output)")
+        try #require(rejected.output.contains("count = 104"), "\(rejected.output)")
+        print("Semantic probe · linked-wrong-body · TLC=\(rejected.outcome)")
         let reboundResult = try check(rebound, expected: 104, id: "configured-library-rebound")
-        #expect(reboundResult.outcome == .completed, "\(reboundResult.output)")
+        try #require(reboundResult.outcome == .completed, "\(reboundResult.output)")
+        print("Semantic probe · linked-rebound · TLC=\(reboundResult.outcome)")
     }
 
     private enum TestProbeError: Error {
