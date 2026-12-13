@@ -237,8 +237,7 @@ Five layers, each catching what the others miss:
    `Verification/Ledger/constructs.json` lists the language constructs and the
    tests that guard them. The documentation job in `ci.yml` checks the schema,
    named test declarations and the generated `STATUS.md`. This static page
-   tracks the mapping. The optional results importer checks the named tests
-   against supplied test output.
+   tracks the mapping. Product CI reports execution results separately.
 2. **Executable reference semantics with random differential tests**
    (reference interpreter against generated Swift machine against TLC on the
    export). Not in the repository. The package-only compiled expression

@@ -1,7 +1,7 @@
 # Construct ledger
 
-The construct ledger ties active construct rows to the Swift tests that guard
-them. The result check uses CI test results to validate the named tests.
+The construct ledger records the Swift test declarations associated with
+active construct rows. Product CI reports test execution separately.
 
 ## Files
 
@@ -24,14 +24,12 @@ them. The result check uses CI test results to validate the named tests.
 
 ## The rule
 
-A row is closed only while its named tests exist and pass.
+Closed rows should name guarding tests.
 
 - On every pull request and push to `main`, the `Construct ledger` workflow
   runs `python3 scripts/check-construct-ledger.py --check-status`. It fails
   when a named test file, suite or test disappears, or when `STATUS.md` is
   stale.
-- With `--results <swift test log or xUnit XML>`, the checker also fails
-  when a named test did not run, was skipped or failed.
 - A closed row that names no test is listed under "Closed rows with no
   guarding test" in `STATUS.md`. That list is the work queue. `--strict`
   turns it into an error once the list is empty.
