@@ -249,7 +249,7 @@ struct PairedSpecificationTests {
         }
     }
 
-    @Test("Swift type checking refuses a delivery action with the wrong owner or payload order")
+    @Test("Swift type checking requires a generated delivery reference with the matching owner and payload order")
     func payloadDeliveryTypeChecksOwnerAndArgumentOrder() throws {
         let reference = "DeliveryAction<First.LogAction, Int, Bool>"
         let client = """
@@ -277,8 +277,13 @@ struct PairedSpecificationTests {
         let line = client[..<call.lowerBound].filter { $0 == "\n" }.count + 1
         let otherOwner = "DeliveryAction<Second.LogAction, Int, Bool>"
         let reversedPayload = "DeliveryAction<First.LogAction, Bool, Int>"
-        for invalid in [otherOwner, reversedPayload] {
-            let result = try runExternalGeneratedConsumer(client.replacingOccurrences(of: reference, with: invalid))
+        let bareConstructor = client.replacingCharacters(in: call, with: "Deliver(effect, to: receiver, as: First.LogAction.record)")
+        for (invalid, source) in [
+            ("wrong owner", client.replacingOccurrences(of: reference, with: otherOwner)),
+            ("reversed payload", client.replacingOccurrences(of: reference, with: reversedPayload)),
+            ("bare constructor", bareConstructor)
+        ] {
+            let result = try runExternalGeneratedConsumer(source)
             try #require(result.status != 0, "\(invalid)")
             #expect(result.output.split(separator: "\n").contains {
                 $0.contains("GeneratedConsumer.swift:\(line):") && $0.contains("error:")
