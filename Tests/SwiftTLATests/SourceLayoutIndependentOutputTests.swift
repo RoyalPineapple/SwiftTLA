@@ -15,13 +15,13 @@ struct SourceLayoutIndependentOutputTests {
 
     /// The generated Swift members and the exported TLA+ bundle (modules and `.cfg`).
     ///
-    /// An authored arm's source location is a diagnostic: it names the arm's line and column and
-    /// moves with the arm. It alone is replaced before comparing; the arm's key stays.
+    /// Normalize the moving coordinates of authored diagnostics. Keep their source files,
+    /// portable file IDs and arm keys in the output comparison.
     static func output(_ source: String) throws -> (swift: String, tla: TLAModuleBundle) {
         let model = try CompiledModel(source: source, declarationNamed: "SourceLayoutModel")
         let swift = try model.nativeMembers().map(\.description).joined(separator: "\n")
-            .replacingOccurrences(of: #"\.init\(file: "[^"]*", line: \d+, column: \d+, endLine: \d+, endColumn: \d+\)"#,
-                with: ".init(location)", options: .regularExpression)
+            .replacingOccurrences(of: #"(\.init\(file: "[^"]*"), line: \d+, column: \d+, endLine: \d+, endColumn: \d+(, fileID: "[^"]*"\))"#,
+                with: "$1, line: 0, column: 0, endLine: 0, endColumn: 0$2", options: .regularExpression)
         return (swift, try model.render().tlaBundle)
     }
 
@@ -29,7 +29,8 @@ struct SourceLayoutIndependentOutputTests {
     func commentsAndWhitespace() throws {
         let source = try Self.fixtureSource()
         let plain = try Self.output(source)
-        #expect(plain.swift.contains(".init(location)"))
+        #expect(plain.swift.contains(
+            #".init(file: "<source>", line: 0, column: 0, endLine: 0, endColumn: 0, fileID: "SourceLayoutModel/<source>")"#))
         let layouts = [
             source.replacingOccurrences(of: "\n", with: " // a trailing comment\n\n"),
             source.replacingOccurrences(of: "(", with: "( /* inside an expression */ "),
