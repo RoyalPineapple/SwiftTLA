@@ -436,6 +436,22 @@ struct CompiledSpecificationRendererTests {
         #expect(selectedAction.hasSuffix("ELSE FALSE)"))
         #expect(try renderer.choiceFailure(selected) == #"~((\E candidate \in {} : TRUE))"#)
 
+        // DieHardest used to exhaust the Debug worker stack while visiting a
+        // fallible operand under nested actions. Keep both predicate queries deep.
+        var nested = selected
+        var choicePredicate = #"~((\E candidate \in {} : TRUE))"#
+        var anyPredicate = choicePredicate
+        for index in 0..<64 {
+            let enabled = index.isMultiple(of: 3)
+            let condition = CompiledExpression.value(.boolean(enabled))
+            nested = .and(.guard_(condition), nested)
+            let literal = enabled ? "TRUE" : "FALSE"
+            choicePredicate = "((\(literal)) = TRUE /\\ \(choicePredicate))"
+            anyPredicate = "(IF \(literal) THEN \(anyPredicate) ELSE FALSE)"
+        }
+        #expect(try renderer.choiceFailure(nested) == choicePredicate)
+        #expect(try renderer.anyFailurePredicate(nested) == anyPredicate)
+
         let specification = TLASpec(name: "DirectAssignmentOutput", variables: [
             .init(name: "result", initial: .int(0))
         ], actions: [
