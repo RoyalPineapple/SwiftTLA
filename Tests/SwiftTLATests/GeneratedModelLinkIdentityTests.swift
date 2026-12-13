@@ -127,4 +127,27 @@ struct GeneratedModelLinkIdentityTests {
             #expect(diagnostic.path == scenario.name)
         }
     }
+
+    @Test("typed validation compares the complete enclosing path when owners share a suffix")
+    func typedValidationRejectsOverlappingEnclosingOwners() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("GeneratedModelLinkIdentityFixtures.swift")
+        let file = Parser.parse(source: try String(contentsOf: url, encoding: .utf8))
+        let owners = file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+        let short = try #require(owners.first { $0.name.text == "ValidationSliceFixture" })
+        let longer = try #require(owners.first { $0.name.text == "LongerValidationOwner" })
+        let nested = try #require(longer.memberBlock.members.first?.decl.as(EnumDeclSyntax.self))
+        let shortDeclaration = try #require(short.memberBlock.members.first?.decl.as(EnumDeclSyntax.self))
+        let longDeclaration = try #require(nested.memberBlock.members.first?.decl.as(EnumDeclSyntax.self))
+        let shortModel = try CompiledModel(declaration: shortDeclaration)
+        let longModel = try CompiledModel(declaration: longDeclaration)
+        let shortRun = try #require(try ValidationSliceFixture.Counter.Machine.validationScenarios().first)
+        let longRun = try #require(try LongerValidationOwner.ValidationSliceFixture.Counter.Machine.validationScenarios().first)
+        try #require(shortModel.program.identity.value == longModel.program.identity.value)
+        try #require(shortRun.compilationIdentity == longRun.compilationIdentity)
+        _ = try shortModel.render(validation: shortRun)
+        _ = try longModel.render(validation: longRun)
+        #expect(throws: CompilationDiagnostic.self) { try shortModel.render(validation: longRun) }
+        #expect(throws: CompilationDiagnostic.self) { try longModel.render(validation: shortRun) }
+    }
 }
