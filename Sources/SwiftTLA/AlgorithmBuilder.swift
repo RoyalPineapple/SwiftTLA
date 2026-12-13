@@ -175,9 +175,16 @@ public struct StatementMacro<Arguments: Sendable>: Sendable {
     private let parameterNames: [String]
     private let statements: [AlgorithmStatementModel]
 
-    fileprivate init(parameterNames: [String], statements: [AlgorithmStatementModel]) {
-        self.parameterNames = parameterNames
-        self.statements = AlgorithmStatementModel.plusCalMacroBody(statements)
+    fileprivate init<each Value: TLAValueType>(
+        _ body: (repeat MacroParameter<each Value>) -> [StepStatement],
+        _ parameters: repeat MacroParameter<each Value>
+    ) {
+        var names: [String] = []
+        for parameter in repeat each parameters {
+            names.append(parameter.name)
+        }
+        parameterNames = names
+        statements = AlgorithmStatementModel.plusCalMacroBody(body(repeat each parameters).map(\.model))
     }
 
     public func callAsFunction() -> [StepStatement] where Arguments == Void {
@@ -209,11 +216,7 @@ public struct StatementMacro<Arguments: Sendable>: Sendable {
 public func Macro<Value: TLAValueType>(
     @DoBuilder _ body: (MacroParameter<Value>) -> [StepStatement]
 ) -> StatementMacro<Value> {
-    let parameterName = "__pcal_macro_parameter"
-    return StatementMacro(
-        parameterNames: [parameterName],
-        statements: body(MacroParameter(name: parameterName)).map(\.model)
-    )
+    StatementMacro(body, MacroParameter(name: "__pcal_macro_parameter"))
 }
 
 /// Declares a two-argument PlusCal statement macro. Both parameters remain
@@ -221,17 +224,12 @@ public func Macro<Value: TLAValueType>(
 public func Macro<First: TLAValueType, Second: TLAValueType>(
     @DoBuilder _ body: (MacroParameter<First>, MacroParameter<Second>) -> [StepStatement]
 ) -> StatementMacro<(First, Second)> {
-    let firstName = "__pcal_macro_parameter_0"
-    let secondName = "__pcal_macro_parameter_1"
-    return StatementMacro(
-        parameterNames: [firstName, secondName],
-        statements: body(MacroParameter(name: firstName), MacroParameter(name: secondName)).map(\.model)
-    )
+    StatementMacro(body, MacroParameter(name: "__pcal_macro_parameter_0"), MacroParameter(name: "__pcal_macro_parameter_1"))
 }
 
 /// Declares a parameterless PlusCal statement macro.
 public func Macro(@DoBuilder _ body: () -> [StepStatement]) -> StatementMacro<Void> {
-    StatementMacro(parameterNames: [], statements: body().map(\.model))
+    StatementMacro(body)
 }
 
 /// A typed handle for an authored State field.
@@ -1140,12 +1138,7 @@ public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: T
     parameters: Value.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<Value>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    let parameterName = "parameter0"
-    return procedure(
-        name: name.rawValue,
-        parameters: [.init(root: parameterName, initial: .value(Value.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: Value.self))],
-        components: body(ProcedureParameter(name: parameterName))
-    )
+    procedure(name: name.rawValue, parameterTypes: parameters, body: body)
 }
 
 public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: TLAValueType>(
@@ -1158,9 +1151,29 @@ public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: T
     let body = body(ProcedureParameter(name: parameterName), scope)
     return procedure(
         name: name.rawValue,
-        parameters: [.init(root: parameterName, initial: .value(Value.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: Value.self))],
+        parameters: [procedureParameter(parameters, named: parameterName)],
         components: scope.declarations + body
     )
+}
+
+private func procedureParameter<Value: TLAValueType>(
+    _: Value.Type, named name: String
+) -> AlgorithmProcedureParameterModel {
+    .init(root: name, initial: .value(Value.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: Value.self))
+}
+
+private func procedure<each Value: TLAValueType>(
+    name: String, parameterTypes: repeat (each Value).Type,
+    body: (repeat ProcedureParameter<each Value>) -> [AlgorithmElement]
+) -> AlgorithmElement {
+    var parameters: [AlgorithmProcedureParameterModel] = []
+    func appendParameter<Element: TLAValueType>(_ type: Element.Type) -> ProcedureParameter<Element> {
+        let name = "parameter\(parameters.count)"
+        parameters.append(procedureParameter(type, named: name))
+        return ProcedureParameter(name: name)
+    }
+    let components = body(repeat appendParameter(each parameterTypes))
+    return procedure(name: name, parameters: parameters, components: components)
 }
 
 private func procedure(
@@ -1180,45 +1193,21 @@ public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, First: T
     _ name: Name, parameters: First.Type, _ second: Second.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<First>, ProcedureParameter<Second>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    procedure(
-        name: name.rawValue,
-        parameters: [
-            .init(root: "parameter0", initial: .value(First.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: First.self)),
-            .init(root: "parameter1", initial: .value(Second.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: Second.self))
-        ],
-        components: body(.init(name: "parameter0"), .init(name: "parameter1"))
-    )
+    procedure(name: name.rawValue, parameterTypes: parameters, second, body: body)
 }
 
 public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, A: TLAValueType, B: TLAValueType, C: TLAValueType>(
     _ name: Name, parameters: A.Type, _ b: B.Type, _ c: C.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<A>, ProcedureParameter<B>, ProcedureParameter<C>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    procedure(
-        name: name.rawValue,
-        parameters: [
-            .init(root: "parameter0", initial: .value(A.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: A.self)),
-            .init(root: "parameter1", initial: .value(B.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: B.self)),
-            .init(root: "parameter2", initial: .value(C.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: C.self))
-        ],
-        components: body(.init(name: "parameter0"), .init(name: "parameter1"), .init(name: "parameter2"))
-    )
+    procedure(name: name.rawValue, parameterTypes: parameters, b, c, body: body)
 }
 
 public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, A: TLAValueType, B: TLAValueType, C: TLAValueType, D: TLAValueType>(
     _ name: Name, parameters: A.Type, _ b: B.Type, _ c: C.Type, _ d: D.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<A>, ProcedureParameter<B>, ProcedureParameter<C>, ProcedureParameter<D>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    procedure(
-        name: name.rawValue,
-        parameters: [
-            .init(root: "parameter0", initial: .value(A.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: A.self)),
-            .init(root: "parameter1", initial: .value(B.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: B.self)),
-            .init(root: "parameter2", initial: .value(C.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: C.self)),
-            .init(root: "parameter3", initial: .value(D.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: D.self))
-        ],
-        components: body(.init(name: "parameter0"), .init(name: "parameter1"), .init(name: "parameter2"), .init(name: "parameter3"))
-    )
+    procedure(name: name.rawValue, parameterTypes: parameters, b, c, d, body: body)
 }
 
 /// Binds a nondeterministically chosen member of a bounded formal set for one
