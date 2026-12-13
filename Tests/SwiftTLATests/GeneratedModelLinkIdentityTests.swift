@@ -104,4 +104,27 @@ struct GeneratedModelLinkIdentityTests {
         }
         #expect(try slice.render(validation: scenario).tlaBundle == baseline)
     }
+
+    @Test("a typed validation rejects the same declaration under a different enclosing owner")
+    func typedValidationRejectsDifferentEnclosingOwner() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("GeneratedModelLinkIdentityFixtures.swift")
+        let source = try String(contentsOf: url, encoding: .utf8)
+        let relocated = source.replacingOccurrences(of: "enum ValidationSliceFixture {", with: "enum DifferentValidationOwner {")
+        let file = Parser.parse(source: relocated)
+        let owner = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+            .first { $0.name.text == "DifferentValidationOwner" })
+        let declaration = try #require(owner.memberBlock.members.first?.decl.as(EnumDeclSyntax.self))
+        let scenario = try #require(try ValidationSliceFixture.Counter.Machine.validationScenarios().first)
+        let candidate = try CompiledModel(declaration: declaration)
+
+        try #require(candidate.program.identity.value == scenario.compilationIdentity)
+        do {
+            _ = try candidate.render(validation: scenario)
+            Issue.record("The scenario accepted an intact declaration owned by a different enclosing type")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .compilationIdentityMismatch)
+            #expect(diagnostic.path == scenario.name)
+        }
+    }
 }
