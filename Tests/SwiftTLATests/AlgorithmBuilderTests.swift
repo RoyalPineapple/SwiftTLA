@@ -1012,14 +1012,13 @@ struct AlgorithmBuilderTests {
         }
     }
 
-    @Test("A later guard reads the updated value before committing the step", arguments: [true, false])
-    func laterGuardReadsUpdatedValue(_ mayComplete: Bool) throws {
+    @Test("A later guard reads the updated value before committing the step")
+    func laterGuardReadsUpdatedValue() throws {
         let value = Var<Int>("value")
         let algorithm = Algorithm("ReadAfterWrite") {
             Do(TestControlLabel.advance) {
                 Assign(value, to: value + 1)
                 Guard(value > 0)
-                if !mayComplete { Guard(false.expr) }
             }
         }
 
@@ -1027,13 +1026,33 @@ struct AlgorithmBuilderTests {
             Variable(value, 0)
             algorithm
         }.compile()
-        guard mayComplete else { return }
         let rendered = try compilation
             .productExport().plusCalBundle()
             .root.tla
         let guardRange = try #require(rendered.range(of: "when (__atomic_0 > 0);"))
         let assignmentRange = try #require(rendered.range(of: "value := __atomic_0;"))
         #expect(guardRange.lowerBound < assignmentRange.lowerBound)
+    }
+
+    @Test("A final false guard disables the step and leaves the complete snapshot unchanged")
+    func finalGuardPreventsCommit() throws {
+        let starts = try FinalGuardModel.Machine.initialMachines()
+        try #require(starts.count == 2)
+        var blocked = try #require(starts.first { !$0.state.mayComplete })
+        var allowed = try #require(starts.first { $0.state.mayComplete })
+        try #require(blocked.state.value == 0 && allowed.state.value == 0)
+
+        try #require(try allowed.isEnabled(.advance))
+        try allowed.send(.advance)
+        #expect(allowed.state.value == 1)
+
+        let before = blocked.snapshot
+        #expect(try !blocked.isEnabled(.advance))
+        #expect(try blocked.successors(for: .advance).isEmpty)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+            try blocked.send(.advance)
+        }
+        #expect(blocked.snapshot == before)
     }
 
     @Test("authored PlusCal emits one update group for separated assignments")
@@ -1602,6 +1621,32 @@ private enum StaticFilteredFunctionSelectionModel {
             Algorithm("StaticFilteredFunctionSelection") {
                 Do(Action.done) { Stop() }
                 Invariant("CurrentIsDefined") { state.current == state.current.expr }
+            }
+        }
+    }
+}
+
+@TLAModel
+private enum FinalGuardModel {
+    struct State {
+        var value: Int = 0
+        var mayComplete: Bool
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case advance
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+            let state = State.initially(in: scope,
+                mayComplete: .oneOf(SetExpr<Bool>.literal(false, true)))
+            Algorithm("ReadAfterWrite") {
+                Do(Action.advance) {
+                    Assign(state.value, to: state.value + 1)
+                    Guard(state.value > 0)
+                    Guard(state.mayComplete)
+                }
             }
         }
     }
