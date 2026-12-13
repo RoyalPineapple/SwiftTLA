@@ -90,7 +90,7 @@ private struct DraftSaveDemo: View {
             error = ""
             return true
         } catch {
-            self.error = String(describing: error)
+            self.error = editor.refusalSummary(for: event, error: error)
             return false
         }
     }

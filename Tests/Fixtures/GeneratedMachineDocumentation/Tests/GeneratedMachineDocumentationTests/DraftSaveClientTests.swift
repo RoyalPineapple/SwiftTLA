@@ -33,6 +33,31 @@ struct DraftSaveClientTests {
                                      .write(request: 3, revision: 1)])
     }
 
+    @Test("The app distinguishes a retired callback from a refusal with a matching pending write")
+    func explainsACompletionRefusalWithoutPrintingIDs() throws {
+        let editor = try DraftSaveTransport().open()
+        try editor.handle(.edit)
+        try editor.handle(.save)
+        try editor.handle(.cancelled(request: 1))
+        try editor.handle(.save)
+
+        let stale: DraftSaveClient.Event = .completed(request: 1)
+        let before = editor.snapshot
+        do {
+            try editor.handle(stale)
+            Issue.record("Expected the old completion to be refused")
+        } catch {
+            #expect(editor.refusalSummary(for: stale, error: error)
+                == "No pending write matched the completion. It may have finished, timed out, or been canceled.")
+        }
+        #expect(editor.snapshot == before)
+        // Simulate a caller reporting refusal despite a matching pending request.
+        #expect(editor.refusalSummary(for: .completed(request: 2), error: GeneratedMachineError.noMatchingSuccessor)
+            == "A pending write matched the completion. Check the callback wiring.")
+        try editor.handle(.completed(request: 2))
+        #expect(editor.state.looksSaved)
+    }
+
     @Test("Two replies can arrive out of order without clearing a newer edit or accepting a duplicate")
     func handlesOutOfOrderAndDuplicateReplies() throws {
         let transport = DraftSaveTransport()

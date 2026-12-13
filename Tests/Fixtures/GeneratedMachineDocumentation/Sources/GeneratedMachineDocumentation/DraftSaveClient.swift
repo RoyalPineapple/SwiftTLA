@@ -70,6 +70,19 @@ public final class DraftSaveClient {
         for request in requests { issue(request) }
     }
 
+    /// Describes a refused event using the public editor state and no request identifiers.
+    public func refusalSummary(for event: Event, error: any Error) -> String {
+        guard case .completed(let request) = event,
+              (error as? GeneratedMachineError) == .noMatchingSuccessor else {
+            return "The editor did not apply this event."
+        }
+        let matches = request != 0 && (state.firstRequest == request || state.secondRequest == request)
+        if matches {
+            return "A pending write matched the completion. Check the callback wiring."
+        }
+        return "No pending write matched the completion. It may have finished, timed out, or been canceled."
+    }
+
     /// Reissue pending writes unless the caller confirms that the service committed them.
     public func reconcile(knownCommitted: Set<Int>) throws {
         for case let .write(request, _) in pendingWrites where knownCommitted.contains(request) {

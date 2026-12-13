@@ -81,9 +81,10 @@ same ordering in the actual service before relying on its revision policy.
 
 Cancel and timeout both retire the original request in this model. A retry
 allocates a new request number even when it uses the same slot. A late reply for
-the retired number is disabled. Compare the reply number with the pending
-numbers before diagnosing a refusal as stale. An unknown callback for an
-active number can indicate a wiring error. Handle that error in the caller.
+the retired number is disabled. When a completion is refused, the app compares
+the reply number with the pending slots. If neither matches, report that no
+pending write matched. If one matches despite the refusal, investigate the
+callback wiring. The app displays whether a slot matched and omits the numbers.
 
 ## Restart and reconcile
 
