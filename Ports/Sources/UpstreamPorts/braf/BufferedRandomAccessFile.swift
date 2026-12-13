@@ -1,5 +1,5 @@
 // A buffered file refines the contents and cursor of a random-access file.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/braf/BufferedRandomAccessFile.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/braf/BufferedRandomAccessFile.tla
 import SwiftTLA
 import SwiftTLAMacros
 

@@ -1,5 +1,5 @@
 // Replicas elect a leader, recover earlier votes and agree on a log of client commands.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MultiPaxos-SMR/MultiPaxos.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MultiPaxos-SMR/MultiPaxos.tla
 import SwiftTLA
 import SwiftTLAMacros
 

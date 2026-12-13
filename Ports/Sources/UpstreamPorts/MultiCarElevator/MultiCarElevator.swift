@@ -1,5 +1,5 @@
 // People call elevators, board together, and leave at their destination. Dispatch picks a closest eligible car.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MultiCarElevator/Elevator.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MultiCarElevator/Elevator.tla
 
 import SwiftTLA
 import SwiftTLAMacros

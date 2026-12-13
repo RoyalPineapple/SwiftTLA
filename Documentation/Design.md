@@ -127,13 +127,13 @@ for the tested configurations, not a universal proof of compiler correctness.
 ## Corpus membership
 
 The target is every TLC-marked family in the **Validated Examples** table of
-[`tlaplus/Examples` at `ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10`](https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/README.md),
+[`tlaplus/Examples` at `e49bb98b42b19f73a9b9f449e6b6563a44156406`](https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/README.md),
 including applicable modules and TLC configurations within each family.
 Membership comes from that pinned upstream source, never the Swift implementation
 registry. “Other Examples” are excluded. At this pin, Einstein's Riddle, TLA+
 Level Checking, and Condition-Based Consensus have no TLC model and are excluded.
 
-There are 78 required families. Track three independent gaps: missing Swift
+The [inventory](../Ports/Verification/UpstreamExamples/inventory.json) covers 80 families, 427 modules and 241 configurations. The [coverage ledger](../Ports/Verification/UpstreamExamples/coverage.json) records implementation and evidence separately. Track three independent gaps: missing Swift
 implementations, incomplete variants/configurations, and missing native/TLC
 equivalence evidence. A source file, simplified port, or one passing configuration
 does not establish whole-family coverage. Features required by the corpus are

@@ -1,7 +1,7 @@
 # KVsnap reference fixture
 
 `MCKVsnap.tla`, `KVsnap.tla`, `ClientCentric.tla`, and `Util.tla` are unchanged
-copies from `tlaplus/Examples` revision `ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10`,
+copies from `tlaplus/Examples` revision `e49bb98b42b19f73a9b9f449e6b6563a44156406`,
 under `specifications/KeyValueStore`.
 
 `Functions` and `Folds` are unchanged copies from `tlaplus/CommunityModules`

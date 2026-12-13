@@ -1,9 +1,9 @@
 {
   "repository": "tlaplus/Examples",
-  "revision": "ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10",
+  "revision": "e49bb98b42b19f73a9b9f449e6b6563a44156406",
   "membership": {
     "path": "README.md",
-    "gitBlobSHA": "0e4a22cb95dee4366980168d7241967f4faa214c",
+    "gitBlobSHA": "684b3fefb6fd415fb57302364464c59cc452bc3f",
     "section": "Validated Examples Included Here",
     "column": "TLC Model"
   },
@@ -90,7 +90,7 @@
         },
         {
           "path": "specifications/allocator/AllocatorImplementation.tla",
-          "gitBlobSHA": "87283be402577451631256ab2015fcfac3ae4831"
+          "gitBlobSHA": "0fc6a1918b167973c467c892e1d0e47ab1c4cc84"
         },
         {
           "path": "specifications/allocator/AllocatorRefinement.cfg",
@@ -136,15 +136,15 @@
       "files": [
         {
           "path": "specifications/Bakery-Boulangerie/Bakery.tla",
-          "gitBlobSHA": "7f9329e1e3e9360b3939abb2713f638e7a2cbc72"
+          "gitBlobSHA": "3b15d8de86aca971fd8311971653410c2b00af4b"
         },
         {
           "path": "specifications/Bakery-Boulangerie/Boulanger.tla",
-          "gitBlobSHA": "52ef212ed49c0a0e162c541420e88acc75cf5548"
+          "gitBlobSHA": "de87e6dcbdfe0eae10347057a75a8c3b84c52ee3"
         },
         {
           "path": "specifications/Bakery-Boulangerie/manifest.json",
-          "gitBlobSHA": "6e007e2a7afeb9f8a45a706baf5b24a133167df8"
+          "gitBlobSHA": "6cda2357374e223cab76d219c760f5c97de57c9c"
         },
         {
           "path": "specifications/Bakery-Boulangerie/MCBakery.cfg",
@@ -282,7 +282,7 @@
         },
         {
           "path": "specifications/braf/BufferedRandomAccessFile.tla",
-          "gitBlobSHA": "9f5b94a8b13cc4cbcbfd39c02c14a4d26fb0cf53"
+          "gitBlobSHA": "5abfd45d9dac895f20332a91fb850bc2c20f756b"
         },
         {
           "path": "specifications/braf/manifest.json",
@@ -412,7 +412,7 @@
         },
         {
           "path": "specifications/byzpaxos/VoteProof.tla",
-          "gitBlobSHA": "31baf8b69d14c71687ebcfdd09a9867450cd0791"
+          "gitBlobSHA": "83129ade5e369d6282c1998eb43aa50d2e3dfe37"
         }
       ]
     },
@@ -686,7 +686,7 @@
         },
         {
           "path": "specifications/dag-consensus/Sailfish.tla",
-          "gitBlobSHA": "d80499b677e5f8664708c0220568c1b73aa2bb06"
+          "gitBlobSHA": "e6846525e88acd9fb1b4e2c216fab0d6e8e31a0b"
         },
         {
           "path": "specifications/dag-consensus/TLCSailfish1.cfg",
@@ -694,7 +694,7 @@
         },
         {
           "path": "specifications/dag-consensus/TLCSailfish1.tla",
-          "gitBlobSHA": "9f70d2787d5f77ea3b6eefb5c4176f7107fa6773"
+          "gitBlobSHA": "0378460326fc43b4ae82d8b0c9216625e38e0f6d"
         },
         {
           "path": "specifications/dag-consensus/TLCSailfish2.cfg",
@@ -702,7 +702,7 @@
         },
         {
           "path": "specifications/dag-consensus/TLCSailfish2.tla",
-          "gitBlobSHA": "2a3facdcfdd219d8483ea85dca08bf92a2f76729"
+          "gitBlobSHA": "28e02b1240a347fe31f61f3c3548adf9054fbbc3"
         },
         {
           "path": "specifications/dag-consensus/Utils.tla",
@@ -837,24 +837,52 @@
       "path": "specifications/DiningPhilosophers",
       "files": [
         {
-          "path": "specifications/DiningPhilosophers/APDiningPhilosophers.cfg",
+          "path": "specifications/DiningPhilosophers/APDiningPhilosophersPCal.cfg",
           "gitBlobSHA": "523ba28d2f05054ed35abecd1eeec11b97e0e85b"
         },
         {
-          "path": "specifications/DiningPhilosophers/APDiningPhilosophers.tla",
-          "gitBlobSHA": "0f8ac5a7951f07fc2c7711fb6d6962a6fde47433"
+          "path": "specifications/DiningPhilosophers/APDiningPhilosophersPCal.tla",
+          "gitBlobSHA": "44997f25a47676af5084482d9663336bfc958f45"
         },
         {
-          "path": "specifications/DiningPhilosophers/DiningPhilosophers.cfg",
+          "path": "specifications/DiningPhilosophers/DiningPhilosophersPCal.cfg",
           "gitBlobSHA": "836605abad6496ba2f50a44aef8fc11497e01888"
         },
         {
-          "path": "specifications/DiningPhilosophers/DiningPhilosophers.tla",
-          "gitBlobSHA": "2fbce81ff169773201486da2723fa9c2b0e0bc3c"
+          "path": "specifications/DiningPhilosophers/DiningPhilosophersPCal.tla",
+          "gitBlobSHA": "d0caf75b21d601fc11d0cc683b9d421e1fd8b3d7"
         },
         {
           "path": "specifications/DiningPhilosophers/manifest.json",
-          "gitBlobSHA": "f71b9010353992c00af2fa523cd88126ed4f0df4"
+          "gitBlobSHA": "c25c89667e2fe3f8e0559a185c0e5feaa4eaff9d"
+        },
+        {
+          "path": "specifications/DiningPhilosophers/DiningPhilosophers.cfg",
+          "gitBlobSHA": "c1a8d2d7e207f0c3967fd42edc912236c4a8544c"
+        },
+        {
+          "path": "specifications/DiningPhilosophers/DiningPhilosophers.tla",
+          "gitBlobSHA": "2078bc05edf3851a148911674ea227d5a766cb45"
+        },
+        {
+          "path": "specifications/DiningPhilosophers/DiningPhilosophers_anim.cfg",
+          "gitBlobSHA": "1a23796b76ecee9014701c84074a066c9dd31a8b"
+        },
+        {
+          "path": "specifications/DiningPhilosophers/DiningPhilosophers_anim.tla",
+          "gitBlobSHA": "cce0514766f0bd4d28679edfd1139ee14529217d"
+        },
+        {
+          "path": "specifications/DiningPhilosophers/DiningPhilosophers_proof.tla",
+          "gitBlobSHA": "a56e8d6b312458d67434be9e9883871e65284ecb"
+        },
+        {
+          "path": "specifications/DiningPhilosophers/DiningPhilosophers_stats.cfg",
+          "gitBlobSHA": "40b251a02349723cf252a92b99593072cdee01c9"
+        },
+        {
+          "path": "specifications/DiningPhilosophers/DiningPhilosophers_stats.tla",
+          "gitBlobSHA": "bb5fda25808152def34565ebc73d2b373dc1d6f5"
         }
       ]
     },
@@ -1024,7 +1052,7 @@
         },
         {
           "path": "specifications/ewd687a/EWD687a_proof.tla",
-          "gitBlobSHA": "17f56ecde39264070c4e965caf31f072ed540bcb"
+          "gitBlobSHA": "55741a0ece5e75538ac1db53fc132d4cb2c4c2ac"
         },
         {
           "path": "specifications/ewd687a/EWD687a.tla",
@@ -1062,7 +1090,7 @@
         },
         {
           "path": "specifications/ewd840/APSyncTerminationDetection.cfg",
-          "gitBlobSHA": "1cef4991f78f0e9929714df47504755f253fb8e8"
+          "gitBlobSHA": "1df90b72e66044ece9023ef79f0405bfb4e685eb"
         },
         {
           "path": "specifications/ewd840/APSyncTerminationDetection.tla",
@@ -1077,16 +1105,8 @@
           "gitBlobSHA": "80c22aa5eddb596b747feac8e152aa06b2bbee53"
         },
         {
-          "path": "specifications/ewd840/EWD840_json.cfg",
-          "gitBlobSHA": "a21b5511fa64518514ba1aebcb3c81529cfbcf52"
-        },
-        {
-          "path": "specifications/ewd840/EWD840_json.tla",
-          "gitBlobSHA": "341cfb1af49cb291e79502e8ed5fca7e0601d2d1"
-        },
-        {
           "path": "specifications/ewd840/EWD840_proof.tla",
-          "gitBlobSHA": "1cb8ef4f5eb9560dfb2546d2d8136564dea523eb"
+          "gitBlobSHA": "2b4eb4f3ca4a6aabb553761fa385d9e17fd584df"
         },
         {
           "path": "specifications/ewd840/EWD840.cfg",
@@ -1094,15 +1114,15 @@
         },
         {
           "path": "specifications/ewd840/EWD840.tla",
-          "gitBlobSHA": "36618d334530c5b99a6b7677433b7aeaa2210003"
+          "gitBlobSHA": "4b7d9fad31147d89a104fd0eb7307f99940edaed"
         },
         {
           "path": "specifications/ewd840/manifest.json",
-          "gitBlobSHA": "93c380277966f229e173a354e82d873a4171b5ac"
+          "gitBlobSHA": "6a9d2d1aea2893ce6cc390a32152bdce5cbe11f2"
         },
         {
           "path": "specifications/ewd840/SyncTerminationDetection_proof.tla",
-          "gitBlobSHA": "008616e05a3671707a4221d1278d59258e5d939a"
+          "gitBlobSHA": "32d1021549c679cdcef7f1377c5e1b2306b5114d"
         },
         {
           "path": "specifications/ewd840/SyncTerminationDetection.cfg",
@@ -1110,7 +1130,7 @@
         },
         {
           "path": "specifications/ewd840/SyncTerminationDetection.tla",
-          "gitBlobSHA": "86c3dd6a2f5e9aca70e93e70837a9eb3e2c46675"
+          "gitBlobSHA": "d663218f35fff59df179d730faecdb2ad429e168"
         }
       ]
     },
@@ -1120,7 +1140,7 @@
       "files": [
         {
           "path": "specifications/ewd998/AsyncTerminationDetection_proof.tla",
-          "gitBlobSHA": "167da3428383b8908cef71a4907b1c18b200842d"
+          "gitBlobSHA": "c8e9087e895e58d3810c01fee4c1a451acb45702"
         },
         {
           "path": "specifications/ewd998/AsyncTerminationDetection.cfg",
@@ -1128,7 +1148,7 @@
         },
         {
           "path": "specifications/ewd998/AsyncTerminationDetection.tla",
-          "gitBlobSHA": "a28c7e84c7606ac4df30b0f9f1bc9f89129f27dc"
+          "gitBlobSHA": "093fc36d19076b86c5760f47389db85e042e704c"
         },
         {
           "path": "specifications/ewd998/EWD998_anim.tla",
@@ -1144,7 +1164,7 @@
         },
         {
           "path": "specifications/ewd998/EWD998_proof.tla",
-          "gitBlobSHA": "9515d5548a456eac9bb9e457a970a863e84915a6"
+          "gitBlobSHA": "ce14d0363dc487950de854245b0fcb41a31f3698"
         },
         {
           "path": "specifications/ewd998/EWD998.cfg",
@@ -1152,7 +1172,7 @@
         },
         {
           "path": "specifications/ewd998/EWD998.tla",
-          "gitBlobSHA": "f0b172c8dd85ca4ad945cd62c63e8ecf23674753"
+          "gitBlobSHA": "cb5afe946290175b023582705df9f834181a3bdf"
         },
         {
           "path": "specifications/ewd998/EWD998Chan_opts.tla",
@@ -1165,22 +1185,6 @@
         {
           "path": "specifications/ewd998/EWD998Chan.tla",
           "gitBlobSHA": "c3f932bf0460bdadb730e6b6a0a18b3f70e2e87d"
-        },
-        {
-          "path": "specifications/ewd998/EWD998ChanID_export.cfg",
-          "gitBlobSHA": "c76d2e1c71d88111106e5efbd849156f5e3a0558"
-        },
-        {
-          "path": "specifications/ewd998/EWD998ChanID_export.tla",
-          "gitBlobSHA": "69ffa9567d88b0ea4b39d51ad5c1d23e93faa670"
-        },
-        {
-          "path": "specifications/ewd998/EWD998ChanID_shiviz.cfg",
-          "gitBlobSHA": "626a7482ad494c9d8505504cc786e7daa69483b8"
-        },
-        {
-          "path": "specifications/ewd998/EWD998ChanID_shiviz.tla",
-          "gitBlobSHA": "ec0f50c212804821e82f16be2ad4ed361149d287"
         },
         {
           "path": "specifications/ewd998/EWD998ChanID.cfg",
@@ -1220,7 +1224,7 @@
         },
         {
           "path": "specifications/ewd998/manifest.json",
-          "gitBlobSHA": "5e4ee6aa27581c1fcb46d4ca9bba00ca1e88cab2"
+          "gitBlobSHA": "f33f5dad4430e23182d2c9765394342df483d032"
         },
         {
           "path": "specifications/ewd998/SmokeEWD998_SC.cfg",
@@ -1270,7 +1274,7 @@
         },
         {
           "path": "specifications/FiniteMonotonic/CRDT_proof.tla",
-          "gitBlobSHA": "7e4d016a8341530f0bca3cdf3292ddf06e09c55c"
+          "gitBlobSHA": "6ae607ee24caaeee054472d560c396e5131e0607"
         },
         {
           "path": "specifications/FiniteMonotonic/CRDT.tla",
@@ -1542,7 +1546,7 @@
         },
         {
           "path": "specifications/KeyValueStore/KVsnap.tla",
-          "gitBlobSHA": "1ef48f57e23e603b31dec9c5906eb618c801596e"
+          "gitBlobSHA": "6b243351b37e36bfc224f0d3c4ff8d4fc95a49f8"
         },
         {
           "path": "specifications/KeyValueStore/manifest.json",
@@ -1618,7 +1622,7 @@
         },
         {
           "path": "specifications/lamport_mutex/LamportMutex_proofs.tla",
-          "gitBlobSHA": "bd6f8ce6560d619891f8fe7c3dd8af26d70bb274"
+          "gitBlobSHA": "a0ee5972220a171ae3efe29ad3a9361e8c3b912f"
         },
         {
           "path": "specifications/lamport_mutex/LamportMutex.tla",
@@ -1948,7 +1952,7 @@
         },
         {
           "path": "specifications/MultiCarElevator/Elevator.tla",
-          "gitBlobSHA": "62389aa56a0cd91427ae265b1e103c16a78ab49d"
+          "gitBlobSHA": "233264e86cc2c27e9b70e8b947e41b1ad82d8e40"
         },
         {
           "path": "specifications/MultiCarElevator/ElevatorLivenessLarge.cfg",
@@ -2535,6 +2539,44 @@
       ]
     },
     {
+      "name": "Specification Refinement",
+      "path": "specifications/SpecificationRefinement",
+      "files": [
+        {
+          "path": "specifications/SpecificationRefinement/abstract.cfg",
+          "gitBlobSHA": "8f0db86b6f4078f0c6e7fb09fd821a6b3935663c"
+        },
+        {
+          "path": "specifications/SpecificationRefinement/abstract.tla",
+          "gitBlobSHA": "45b18ac3548b2cf44f2f03b71f1fa93801576188"
+        },
+        {
+          "path": "specifications/SpecificationRefinement/bad.cfg",
+          "gitBlobSHA": "8e1c5e4ee2292347ff7389e8c8527716ef353aa8"
+        },
+        {
+          "path": "specifications/SpecificationRefinement/bad.tla",
+          "gitBlobSHA": "109952c3e37fb13563806b3c7b4d13c7ac5269cc"
+        },
+        {
+          "path": "specifications/SpecificationRefinement/good.cfg",
+          "gitBlobSHA": "8a56135533714f77b472f56d4e29ab3ac354d23f"
+        },
+        {
+          "path": "specifications/SpecificationRefinement/good.tla",
+          "gitBlobSHA": "aaf758ca19d2d1e62df6ba07aad192a2bd881d1e"
+        },
+        {
+          "path": "specifications/SpecificationRefinement/good_proof.tla",
+          "gitBlobSHA": "bbf82df481bbdedfff592ed67c9d7ab130ccc416"
+        },
+        {
+          "path": "specifications/SpecificationRefinement/manifest.json",
+          "gitBlobSHA": "b21e0f28dd9a1794523b1bed76da1f4b0ea098fb"
+        }
+      ]
+    },
+    {
       "name": "Specs from Specifying Systems",
       "path": "specifications/SpecifyingSystems",
       "files": [
@@ -3053,6 +3095,36 @@
       ]
     },
     {
+      "name": "Stale-View Shrink (Mutual Inclusion)",
+      "path": "specifications/StaleViewShrink",
+      "files": [
+        {
+          "path": "specifications/StaleViewShrink/StaleShrink.cfg",
+          "gitBlobSHA": "edffe8802aef33c33cb68ca5bafe5352339f6cb5"
+        },
+        {
+          "path": "specifications/StaleViewShrink/StaleShrink.tla",
+          "gitBlobSHA": "c17dfaa55361443eae716379c0ba41978c8bc0c4"
+        },
+        {
+          "path": "specifications/StaleViewShrink/StaleShrinkV3Cascade.cfg",
+          "gitBlobSHA": "b1a9f016ab145ac1f7d154065e14d565993e1feb"
+        },
+        {
+          "path": "specifications/StaleViewShrink/StaleShrinkV6TooShort.cfg",
+          "gitBlobSHA": "e2c2a87f65dd4c919ce0613e639b85b8e381b14c"
+        },
+        {
+          "path": "specifications/StaleViewShrink/StaleShrinkV6Wait2x.cfg",
+          "gitBlobSHA": "90a246ad5b2c5b27d58e4c8b10c03c0f58f38d19"
+        },
+        {
+          "path": "specifications/StaleViewShrink/manifest.json",
+          "gitBlobSHA": "ce0f938a5532249d6e4a396d0e1268f7d7d337b1"
+        }
+      ]
+    },
+    {
       "name": "Stone Scale Puzzle",
       "path": "specifications/Stones",
       "files": [
@@ -3148,7 +3220,7 @@
         },
         {
           "path": "specifications/TeachingConcurrency/Simple_proof.tla",
-          "gitBlobSHA": "1db861e4b3221946518a25b06b7be359bef96ae1"
+          "gitBlobSHA": "b10397cceb237806d442ad91a894bdedaad1681f"
         },
         {
           "path": "specifications/TeachingConcurrency/Simple.cfg",
@@ -3156,7 +3228,7 @@
         },
         {
           "path": "specifications/TeachingConcurrency/Simple.tla",
-          "gitBlobSHA": "cb894a98a2288865f6fb885cf44debed6e41cda1"
+          "gitBlobSHA": "228ecf4dc289b3f18c086e165bdde2715a41326a"
         },
         {
           "path": "specifications/TeachingConcurrency/SimpleRegular_proof.tla",

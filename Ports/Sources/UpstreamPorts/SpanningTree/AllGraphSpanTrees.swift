@@ -1,5 +1,5 @@
 // Choose any undirected graph on the configured nodes, then update parent pointers and distances toward the root.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpanningTree/SpanTreeTest.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpanningTree/SpanTreeTest.tla
 
 import SwiftTLA
 import SwiftTLAMacros

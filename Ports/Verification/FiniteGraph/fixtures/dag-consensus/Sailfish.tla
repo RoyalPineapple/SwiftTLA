@@ -43,6 +43,10 @@ ASSUME GSTIsARoundNumber == GST \in Nat
 \* have to form a quorum, or else no round could ever be entered:
 ASSUME CorrectNodesFormQuorum == IsQuorum(N \ F)
 
+\* An additional vote cannot turn a quorum into a non-quorum.
+ASSUME QuorumsAreMonotone ==
+    \A Q, S \in SUBSET N : IsQuorum(Q) /\ Q \subseteq S => IsQuorum(S)
+
 \* Removing the Byzantine nodes from a quorum leaves a blocking set:
 ASSUME QuorumMinusByzantineIsBlocking ==
     \A Q \in SUBSET N : IsQuorum(Q) => IsBlocking(Q \ F)
@@ -51,6 +55,9 @@ ASSUME BlockingSetsIntersectQuorums ==
     \A B,Q \in SUBSET N : IsBlocking(B) /\ IsQuorum(Q) => B \cap Q # {}
 
 INSTANCE BlockDag \* Import definitions related to DAGs of blocks
+
+\* INSTANCE imports the definition, but does not assert the assumption.
+ASSUME LeadersAreNodes
 
 (**************************************************************************************)
 (* Now we specify the algorithm in the PlusCal language.                              *)
@@ -127,7 +134,12 @@ l0:     while (TRUE) {
                 }
                 else
                 with (delivered \in SUBSET {v \in vs : Round(v) = r-1}) {
+                    \* Correct nodes check the following conditions and ignore the
+                    \* message if they do not hold.
                     await IsQuorum({Node(v) : v \in delivered}); \* ignored otherwise
+                    if (Leader(r) = self)
+                        await   \/ LeaderVertex(r-1) \in delivered
+                                \/ NoLeaderVoteQuorum(r, {v \in vs : Round(v) = r}, {self});
                     vs := vs \cup {newV};
                     es := es \cup {<<newV, pv>> : pv \in delivered}
                 }
@@ -135,8 +147,8 @@ l0:     while (TRUE) {
         }
     }
 }*)
-\* BEGIN TRANSLATION (chksum(pcal) = "c16dfa43" /\ chksum(tla) = "9cdbd4f5")
-\* Label l0 of process correctNode at line 42 col 9 changed to l0_
+\* BEGIN TRANSLATION (chksum(pcal) = "1dcb31ed" /\ chksum(tla) = "afe5b430")
+\* Label l0 of process correctNode at line 73 col 9 changed to l0_
 VARIABLES vs, es
 
 (* define statement *)
@@ -195,6 +207,10 @@ byzantineNode(self) == /\ \E r \in R:
                                          /\ es' = (es \cup {<<newV, Genesis>>})
                                     ELSE /\ \E delivered \in SUBSET {v \in vs : Round(v) = r-1}:
                                               /\ IsQuorum({Node(v) : v \in delivered})
+                                              /\ IF Leader(r) = self
+                                                    THEN /\ \/ LeaderVertex(r-1) \in delivered
+                                                            \/ NoLeaderVoteQuorum(r, {v \in vs : Round(v) = r}, {self})
+                                                    ELSE /\ TRUE
                                               /\ vs' = (vs \cup {newV})
                                               /\ es' = (es \cup {<<newV, pv>> : pv \in delivered})
                        /\ UNCHANGED << round, log >>

@@ -1,5 +1,5 @@
 // Processes wake and terminate while a synchronous detector checks for completion.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd840/SyncTerminationDetection.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ewd840/SyncTerminationDetection.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -71,7 +71,7 @@ package enum SyncTerminationDetectionChecks {
     }
 
     package static var apSyncTerminationDetection: Run {
-        .run("APSyncTerminationDetection", configuration: .init(nodeCount: 7), checking: [.TypeOK, .TDCorrect])
+        .run("APSyncTerminationDetection", configuration: .init(nodeCount: 7), checking: [.TypeOK, .TDCorrect], behavior: .initialAndNext)
     }
 
     package static var scenarios: [Run] { [syncTerminationDetection, apSyncTerminationDetection] }

@@ -1,5 +1,5 @@
 // A holder and a collector exchange messages to redeem a voucher.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/byihive/VoucherRedeem.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byihive/VoucherRedeem.tla
 
 import SwiftTLA
 import SwiftTLAMacros

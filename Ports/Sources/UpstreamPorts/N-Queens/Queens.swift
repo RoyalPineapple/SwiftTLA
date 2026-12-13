@@ -1,5 +1,5 @@
 // The direct TLA+ model searches for placements of queens that do not attack one another.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/N-Queens/Queens.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/N-Queens/Queens.tla
 
 import SwiftTLA
 import SwiftTLAMacros

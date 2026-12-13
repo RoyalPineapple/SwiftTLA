@@ -27,6 +27,12 @@ Start with the [Swift DSL guide](../Documentation/DSLDesign.md) and the [port co
 
 Read the scenario as part of the example. In [Dining Philosophers](Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift), `fiveSeats` checks that nobody starves under weak fairness. The safety run uses the same table with `.initialAndNext` and omits that temporal claim. Passing one tells you nothing about starvation in the other.
 
+## Matching a reference
+
+Use the [pinned inventory](Verification/UpstreamExamples/inventory.json) to find the original module and CFG. The [case manifest](Verification/FiniteGraph/cases.json) ties each comparison to its files, imports and Swift scenario. The [coverage ledger](Verification/UpstreamExamples/coverage.json) also includes configurations without a port. A registered scenario alone establishes no graph match.
+
+At [`e49bb98b`](https://github.com/tlaplus/Examples/tree/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications), the two Dining Philosophers cases use `DiningPhilosophersPCal` and `APDiningPhilosophersPCal`. The direct TLA+ version has its own actions and coverage. Upstream retired the EWD840 JSON export. Case `ewd840-json-0` keeps the [earlier module](https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd840/EWD840_json.tla), CFG and both imports at that revision as a historical regression.
+
 ## Inspecting a configuration
 
 From the repository root, build once and run the executable from this package. Exporting writes the generated module, selected CFG and imports without running TLC.

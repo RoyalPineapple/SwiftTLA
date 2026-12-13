@@ -1,5 +1,5 @@
 // Two caches exchange grants, invalidations and data. A writeback from the exclusive holder updates memory.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/GermanProtocol/GermanData.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/GermanProtocol/GermanData.tla
 
 import GermanProtocolTypes
 import SwiftTLA

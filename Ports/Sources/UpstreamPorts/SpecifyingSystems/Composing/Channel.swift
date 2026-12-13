@@ -1,5 +1,5 @@
 // Sending and receiving data use a handshake to keep successive transfers distinct.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/Composing/Channel.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/Composing/Channel.tla
 
 import SwiftTLA
 import SwiftTLAMacros

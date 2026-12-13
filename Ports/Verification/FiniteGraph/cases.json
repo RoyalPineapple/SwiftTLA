@@ -47,7 +47,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/PaxosHowToWinATuringAward/MCConsensus.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/PaxosHowToWinATuringAward/MCConsensus.tla",
         "sha256": "5d253478994e142ec1e8576f1d339a5bca18b563fef4a447ed2f0bff902bc8e4"
       },
       "exploration": {
@@ -74,7 +74,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/Composing/APHourClock.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/Composing/APHourClock.tla",
         "sha256": "b1ee6db9d303720f5302b73dee332afb1c9f11c29a86a7a4254c45cc895381c6"
       },
       "exploration": {
@@ -101,7 +101,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/Liveness/APHourClock.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/Liveness/APHourClock.tla",
         "sha256": "566751e84f3f8783b1e37b3ca978d75583af104713234000c2cc890d28f7cf54"
       },
       "exploration": {
@@ -128,7 +128,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/AsynchronousInterface/APChannel.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/AsynchronousInterface/APChannel.tla",
         "sha256": "d3c1297ecca74ed632a27e19561ff3ee035314594e6330e7b2cbace7066bbabc"
       },
       "exploration": {
@@ -155,7 +155,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/Composing/APChannel.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/Composing/APChannel.tla",
         "sha256": "f3cac6ad99aa1122d2966ff482c7c046e0ddd38442ba7364c49227c6dd2e09d3"
       },
       "exploration": {
@@ -182,7 +182,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/FIFO/APChannel.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/FIFO/APChannel.tla",
         "sha256": "6bb1f596600cb121576bff44f67a191da7c105fbdb8c80c155f8ccdd3429eb34"
       },
       "exploration": {
@@ -203,7 +203,7 @@
       "imports": ["missionaries-and-cannibals/MissionariesAndCannibals.tla"],
       "dependencies": [{"importingModule": "APMissionariesAndCannibals", "importedModule": "MissionariesAndCannibals"}],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MissionariesAndCannibals/APMissionariesAndCannibals.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MissionariesAndCannibals/APMissionariesAndCannibals.tla",
         "sha256": "faa5f76aa2766c48c3e546bc3a78143accf287133d1f1137859a213623370725"
       },
       "exploration": {"maximumStateLimit": 1000, "symmetryReduction": "disabled"},
@@ -220,7 +220,7 @@
       "imports": ["die-harder/DieHarder.tla"],
       "dependencies": [{"importingModule": "MCDieHarder", "importedModule": "DieHarder"}],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/DieHard/MCDieHarder.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/DieHard/MCDieHarder.tla",
         "sha256": "0c45536b4116e80a3736af5a968d5df43653eb54809567bcdcf4e2ca3d54a324"
       },
       "exploration": {"maximumStateLimit": 100000, "symmetryReduction": "disabled"},
@@ -238,7 +238,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MissionariesAndCannibals/MissionariesAndCannibals.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MissionariesAndCannibals/MissionariesAndCannibals.tla",
         "sha256": "afb87e6ebc4af897ab9b27f90729c0170f061f8d95444a54035df1afaf21c65a"
       },
       "exploration": {"maximumStateLimit": 1000, "symmetryReduction": "disabled"},
@@ -264,7 +264,7 @@
         {"importingModule": "Functions", "importedModule": "Folds"}
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/DieHard/MCDieHardest.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/DieHard/MCDieHardest.tla",
         "sha256": "443d6959d0ec4cfbef6fd815c2a6fbc9df47aa10a0a26cc446072417245f2bc4"
       },
       "exploration": {"maximumStateLimit": 100000, "symmetryReduction": "disabled"},
@@ -290,7 +290,7 @@
         {"importingModule": "Functions", "importedModule": "Folds"}
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/DieHard/DieHardest.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/DieHard/DieHardest.tla",
         "sha256": "e0afd451c0e26c5e1b1b7a5c9d4a5a61b7947a4d65dc484583344397c64d1de3"
       },
       "exploration": {"maximumStateLimit": 100000, "symmetryReduction": "disabled"},
@@ -315,7 +315,7 @@
         {"importingModule": "Functions", "importedModule": "Folds"}
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/DieHard/DieHardest.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/DieHard/DieHardest.tla",
         "sha256": "e0afd451c0e26c5e1b1b7a5c9d4a5a61b7947a4d65dc484583344397c64d1de3"
       },
       "exploration": {"maximumStateLimit": 100000, "symmetryReduction": "disabled"},
@@ -340,7 +340,7 @@
         {"importingModule": "Functions", "importedModule": "Folds"}
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/DieHard/DieHardest.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/DieHard/DieHardest.tla",
         "sha256": "e0afd451c0e26c5e1b1b7a5c9d4a5a61b7947a4d65dc484583344397c64d1de3"
       },
       "exploration": {"maximumStateLimit": 100000, "symmetryReduction": "disabled"},
@@ -357,7 +357,7 @@
       "imports": ["die-harder/DieHarder.tla"],
       "dependencies": [{"importingModule": "APDieHarder", "importedModule": "DieHarder"}],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/DieHard/APDieHarder.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/DieHard/APDieHarder.tla",
         "sha256": "13717bfa8f60570945a471643dc201d3d359225f71d0613bdf6190f059d557ee"
       },
       "exploration": {"maximumStateLimit": 100000, "symmetryReduction": "disabled"},
@@ -377,7 +377,7 @@
         {"importingModule": "Echo", "importedModule": "Relation"}
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/echo/MCEcho.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/echo/MCEcho.tla",
         "sha256": "505c7e02bec386dd24cd1b0f33e16cbc1b7fe02edda7dd63689ad4172d01c2ac"
       },
       "exploration": {"maximumStateLimit": 1000, "symmetryReduction": "disabled"},
@@ -406,7 +406,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/acp/ACP_NB_TLC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/acp/ACP_NB_TLC.tla",
         "sha256": "f6b1fa054abc998a6601064d7339bdaeb9ce2f3825410ea068227db7122ecc43"
       },
       "exploration": {
@@ -433,7 +433,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/acp/ACP_NB_WRONG_TLC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/acp/ACP_NB_WRONG_TLC.tla",
         "sha256": "a0eed90eda36ab2ceeb324f5dfe211bcea3951bdeccf978db32cb1a4ccb1bd4d"
       },
       "exploration": {
@@ -460,7 +460,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/acp/ACP_SB_TLC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/acp/ACP_SB_TLC.tla",
         "sha256": "fc5e9d4cc4312e03eaf73288683c24a8e755f467f2da63ce56a7c48cd97c8cb1"
       },
       "exploration": {
@@ -480,7 +480,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/transaction_commit/2PCwithBTM.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/transaction_commit/2PCwithBTM.tla",
         "sha256": "ea518313d91f44080ddd8a062439e24be52c6851173952558436124f35227198"
       },
       "exploration": {
@@ -507,7 +507,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/transaction_commit/TwoPhase.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/transaction_commit/TwoPhase.tla",
         "sha256": "e6e72ed0097cca55e80b97af33c3bc54792a504bcbdf639d6d9c666f49c17817"
       },
       "exploration": {
@@ -527,7 +527,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/transaction_commit/TCommit.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/transaction_commit/TCommit.tla",
         "sha256": "98974d8c5ee007f4f62188737c20c7dcdb05af099cc53a59c8b8651331fd925d"
       },
       "exploration": {
@@ -547,7 +547,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/allocator/SimpleAllocator.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/allocator/SimpleAllocator.tla",
         "sha256": "39180889fb44ea7cbba47e97c2fa727a54c43f8f7ff983caf61d67eb0a2db0e3"
       },
       "exploration": {
@@ -604,7 +604,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Paxos/MCConsensus.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Paxos/MCConsensus.tla",
         "sha256": "13dafc53b46105ad249952d400fed103b5066a455db1925140bb73dec631fd46"
       },
       "exploration": {
@@ -624,7 +624,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/btree/kvstore.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/btree/kvstore.tla",
         "sha256": "c1131a8591f91c110f2a739dc91d20564542ac6f201d5b76be581e485cfbb376"
       },
       "exploration": {
@@ -656,7 +656,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/allocator/AllocatorRefinement.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/allocator/AllocatorRefinement.tla",
         "sha256": "7c3900880a1a6235440d37818e43e9a2d818af4645b2bca1964a144adc95fb74"
       },
       "exploration": {
@@ -676,7 +676,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/allocator/SchedulingAllocator.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/allocator/SchedulingAllocator.tla",
         "sha256": "2079cbb8770147eff672f1f3fddd759064e63c0e2c31bfa6a08de57d2d3bac79"
       },
       "exploration": {
@@ -696,7 +696,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/byihive/VoucherLifeCycle.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byihive/VoucherLifeCycle.tla",
         "sha256": "6eadee511ab80cc35f389104c8b558677ba5572ce621422a0f0ffdebdc72505f"
       },
       "exploration": {
@@ -748,7 +748,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/byzpaxos/Consensus.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byzpaxos/Consensus.tla",
         "sha256": "5b877e93b31c982e80b1443127bc2c50c090d7f8d729d468f3b42849315205bf"
       },
       "exploration": {
@@ -775,7 +775,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/spanning/MC_spanning.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/spanning/MC_spanning.tla",
         "sha256": "08e4703ccdcf45be11aaacb91971bf0bcbd69adc8e27b227e7085189df2d6bc5"
       },
       "exploration": {
@@ -793,7 +793,7 @@
       "module": "token-ring/TokenRing.tla",
       "configuration": "token-ring/TokenRing.cfg",
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd426/TokenRing.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ewd426/TokenRing.tla",
         "sha256": "e13841dfa43b3bd65a35d53c0c7c02bf8de42bb6864bd202ba30b724b33a056f"
       },
       "exploration": {
@@ -822,7 +822,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/locks_auxiliary_vars/Lock.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/locks_auxiliary_vars/Lock.tla",
         "sha256": "f10562642cb5d9cb6a3d3912d93917fa692a97ab9a879fa3b3f2c7989098765f"
       },
       "exploration": {
@@ -858,7 +858,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/locks_auxiliary_vars/Peterson.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/locks_auxiliary_vars/Peterson.tla",
         "sha256": "0cad3a0a34bdf495606aa0b3a27d58d2a6568b4d1a4fe4bdc4b45d723a90cba7"
       },
       "exploration": {
@@ -894,7 +894,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/locks_auxiliary_vars/Peterson.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/locks_auxiliary_vars/Peterson.tla",
         "sha256": "0cad3a0a34bdf495606aa0b3a27d58d2a6568b4d1a4fe4bdc4b45d723a90cba7"
       },
       "exploration": {
@@ -949,7 +949,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/locks_auxiliary_vars/LockHS.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/locks_auxiliary_vars/LockHS.tla",
         "sha256": "a34543670fc7fb46332624aa46ab6f350b67de5f0ffb59ec0b1c50cfe3500d10"
       },
       "exploration": {
@@ -981,7 +981,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/LoopInvariance/MCBinarySearch.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/LoopInvariance/MCBinarySearch.tla",
         "sha256": "807264a6cb748cd4e36100c170f805840efe33ed39c7a0297d869250acb32cdb"
       },
       "exploration": {
@@ -1055,7 +1055,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/LoopInvariance/MCQuicksort.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/LoopInvariance/MCQuicksort.tla",
         "sha256": "1c1cb71fcd1a1cef070cff835516a1db57ed572bee83ea680bf186c4f57b9286"
       },
       "exploration": {
@@ -1078,7 +1078,7 @@
         {"importingModule": "FindHighest", "importedModule": "TLAPS"}
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/LearnProofs/MCFindHighest.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/LearnProofs/MCFindHighest.tla",
         "sha256": "f6a52f3ac863a235f0356551ce0fe1d41c34a606dae52546284b00da6a61bafc"
       },
       "exploration": {
@@ -1110,7 +1110,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/LeastCircularSubstring/MCLeastCircularSubstring.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/LeastCircularSubstring/MCLeastCircularSubstring.tla",
         "sha256": "e1c09a0132181bce2a37b5aed0849662b7d74e4304d9d5dab7fd0f3f9c80d838"
       },
       "exploration": {
@@ -1142,7 +1142,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/LeastCircularSubstring/MCLeastCircularSubstring.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/LeastCircularSubstring/MCLeastCircularSubstring.tla",
         "sha256": "e1c09a0132181bce2a37b5aed0849662b7d74e4304d9d5dab7fd0f3f9c80d838"
       },
       "exploration": {
@@ -1157,19 +1157,19 @@
       "id": "dining-philosophers",
       "sourceModel": "dining-philosophers",
       "scenario": "NP5",
-      "module": "dining-philosophers/DiningPhilosophers.tla",
-      "configuration": "dining-philosophers/DiningPhilosophers.cfg",
+      "module": "dining-philosophers/DiningPhilosophersPCal.tla",
+      "configuration": "dining-philosophers/DiningPhilosophersPCal.cfg",
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/DiningPhilosophers/DiningPhilosophers.tla",
-        "sha256": "2290c338922895e78990171ce5a5bfe80c9470bd5c9bb1ff8f58ed1563f6d4ff"
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/DiningPhilosophers/DiningPhilosophersPCal.tla",
+        "sha256": "5e4174fb94f1653da5b79c085a19aceb840d23be146cbb608b79ba6fbd5e30e0"
       },
       "exploration": {
         "maximumStateLimit": 100000,
         "symmetryReduction": "disabled"
       },
-      "moduleSHA256": "2290c338922895e78990171ce5a5bfe80c9470bd5c9bb1ff8f58ed1563f6d4ff",
+      "moduleSHA256": "5e4174fb94f1653da5b79c085a19aceb840d23be146cbb608b79ba6fbd5e30e0",
       "cfgSHA256": "9a96d81b6117e554a654f0eec209f9e768527bd2b2693350ae38d8140b73a8d5",
       "timeoutSeconds": 120
     },
@@ -1177,21 +1177,26 @@
       "id": "ap-dining-philosophers",
       "sourceModel": "dining-philosophers",
       "scenario": "apNP5",
-      "module": "dining-philosophers/APDiningPhilosophers.tla",
-      "configuration": "dining-philosophers/APDiningPhilosophers.cfg",
-      "imports": ["dining-philosophers/DiningPhilosophers.tla"],
+      "module": "dining-philosophers/APDiningPhilosophersPCal.tla",
+      "configuration": "dining-philosophers/APDiningPhilosophersPCal.cfg",
+      "imports": [
+        "dining-philosophers/DiningPhilosophersPCal.tla"
+      ],
       "dependencies": [
-        {"importingModule": "APDiningPhilosophers", "importedModule": "DiningPhilosophers"}
+        {
+          "importingModule": "APDiningPhilosophersPCal",
+          "importedModule": "DiningPhilosophersPCal"
+        }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/DiningPhilosophers/APDiningPhilosophers.tla",
-        "sha256": "bf6e7b7124c6778d21b246e0a17a1722781ce09bd09334281aa6184014971d08"
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/DiningPhilosophers/APDiningPhilosophersPCal.tla",
+        "sha256": "9c96956338e67e839deed112df2aabc39ddb4a3fe67d924e23800f20e55b7652"
       },
       "exploration": {
         "maximumStateLimit": 100000,
         "symmetryReduction": "disabled"
       },
-      "moduleSHA256": "bf6e7b7124c6778d21b246e0a17a1722781ce09bd09334281aa6184014971d08",
+      "moduleSHA256": "9c96956338e67e839deed112df2aabc39ddb4a3fe67d924e23800f20e55b7652",
       "cfgSHA256": "6a1b270b020b214dd17ee351f6649f0cf7b292f43bb446b052a343f56a42c51d",
       "timeoutSeconds": 120
     },
@@ -1204,7 +1209,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/HourClock/HourClock.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/HourClock/HourClock.tla",
         "sha256": "985903176db4725f9cf25df84ad84dcd53ba94be80d26298b87ec86fbc9b08b3"
       },
       "exploration": {
@@ -1226,7 +1231,7 @@
         {"importingModule": "APHourClock", "importedModule": "HourClock"}
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/HourClock/APHourClock.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/HourClock/APHourClock.tla",
         "sha256": "c8f348ca33893c58fc4c084b9e34543d13fcd8068fa4a078a49d3fcd59b569ea"
       },
       "exploration": {
@@ -1249,7 +1254,7 @@
         {"importingModule": "HourClock2", "importedModule": "HourClock"}
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/HourClock/APHourClock2.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/HourClock/APHourClock2.tla",
         "sha256": "82cb76c07c1f66c617c1bd3879837734e234b326d1bd8a8f50b5ec4ec376f291"
       },
       "exploration": {
@@ -1269,7 +1274,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/DieHard/DieHard.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/DieHard/DieHard.tla",
         "sha256": "295495de6509d86a82b88757835b95e3f91fad8691d764ece4d98886dcf42b66"
       },
       "exploration": {
@@ -1289,14 +1294,14 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MultiCarElevator/Elevator.tla",
-        "sha256": "c44366dbf4f4bdef30edade0c8a2faf75fd37b2b7aeb1c04b24e80eb40ed2203"
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MultiCarElevator/Elevator.tla",
+        "sha256": "5072f010b6c90284f61e2d6d2ecb1927e150e734a1d6971639ac2493d94a2b52"
       },
       "exploration": {
         "maximumStateLimit": 100000,
         "symmetryReduction": "disabled"
       },
-      "moduleSHA256": "c44366dbf4f4bdef30edade0c8a2faf75fd37b2b7aeb1c04b24e80eb40ed2203",
+      "moduleSHA256": "5072f010b6c90284f61e2d6d2ecb1927e150e734a1d6971639ac2493d94a2b52",
       "cfgSHA256": "9032b54c14239b6f1a4bd17695a64c8b0d383fb29eb4625c749a2f4381379fb3",
       "timeoutSeconds": 600
     },
@@ -1309,14 +1314,14 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MultiCarElevator/Elevator.tla",
-        "sha256": "c44366dbf4f4bdef30edade0c8a2faf75fd37b2b7aeb1c04b24e80eb40ed2203"
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MultiCarElevator/Elevator.tla",
+        "sha256": "5072f010b6c90284f61e2d6d2ecb1927e150e734a1d6971639ac2493d94a2b52"
       },
       "exploration": {
         "maximumStateLimit": 100000,
         "symmetryReduction": "disabled"
       },
-      "moduleSHA256": "c44366dbf4f4bdef30edade0c8a2faf75fd37b2b7aeb1c04b24e80eb40ed2203",
+      "moduleSHA256": "5072f010b6c90284f61e2d6d2ecb1927e150e734a1d6971639ac2493d94a2b52",
       "cfgSHA256": "3e6d67656512a5d2e4795c7de9c13d510096608e506c56f31f0fa4eb618d9290",
       "timeoutSeconds": 600
     },
@@ -1329,7 +1334,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/CoffeeCan/CoffeeCan.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/CoffeeCan/CoffeeCan.tla",
         "sha256": "32c5d9c900104c0d8be0d3730a6013d141dc90901e08ccaea403fb0be731cd90"
       },
       "exploration": {
@@ -1349,7 +1354,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/CigaretteSmokers/CigaretteSmokers.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/CigaretteSmokers/CigaretteSmokers.tla",
         "sha256": "c0dc0ebf3fef3e95be8f7173197f6798f4c2ada5e99aa34fcadc9f71bececa51"
       },
       "exploration": {
@@ -1369,7 +1374,7 @@
       "imports": ["cigarette-smokers/CigaretteSmokers.tla"],
       "dependencies": [{"importingModule": "APCigaretteSmokers", "importedModule": "CigaretteSmokers"}],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/CigaretteSmokers/APCigaretteSmokers.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/CigaretteSmokers/APCigaretteSmokers.tla",
         "sha256": "80d8f65ff08a20a3e6aae6c2bf1c44f9aa5ee3d3fe6f52af0f501ea139dda9c0"
       },
       "exploration": {
@@ -1389,7 +1394,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/CoffeeCan/CoffeeCan.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/CoffeeCan/CoffeeCan.tla",
         "sha256": "32c5d9c900104c0d8be0d3730a6013d141dc90901e08ccaea403fb0be731cd90"
       },
       "exploration": {
@@ -1409,7 +1414,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/CoffeeCan/CoffeeCan.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/CoffeeCan/CoffeeCan.tla",
         "sha256": "32c5d9c900104c0d8be0d3730a6013d141dc90901e08ccaea403fb0be731cd90"
       },
       "exploration": {
@@ -1436,7 +1441,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/CoffeeCan/APCoffeeCan.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/CoffeeCan/APCoffeeCan.tla",
         "sha256": "1de47b998ded67418cdab386f9ddde0122dcdaf553b8cca126c670045d67dbc3"
       },
       "exploration": {
@@ -1456,7 +1461,7 @@
       "imports": ["queens-four/Queens.tla"],
       "dependencies": [{"importingModule": "MC", "importedModule": "Queens"}],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/N-Queens/Queens.toolbox/FourQueens/MC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/N-Queens/Queens.toolbox/FourQueens/MC.tla",
         "sha256": "53c5975eab1397e55149cc50337f8914d02f636e96dee291b891ae5f2ca9c23d"
       },
       "exploration": {"maximumStateLimit": 5000, "symmetryReduction": "disabled"},
@@ -1480,7 +1485,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/N-Queens/QueensPluscal.toolbox/FourQueens/MC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/N-Queens/QueensPluscal.toolbox/FourQueens/MC.tla",
         "sha256": "f8b3417c12b3404f7abd2f83b78167e802bea08e1f44dbd084c42069250790fc"
       },
       "exploration": {
@@ -1500,7 +1505,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/AsynchronousInterface/AsynchInterface.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/AsynchronousInterface/AsynchInterface.tla",
         "sha256": "86adf068c65219ebe140e047dece85a9d04b9492d508e4aa4d5f86685ada09d4"
       },
       "exploration": {
@@ -1520,7 +1525,7 @@
       "imports": ["asynch-interface/AsynchInterface.tla"],
       "dependencies": [{"importingModule": "APAsynchInterface", "importedModule": "AsynchInterface"}],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/AsynchronousInterface/APAsynchInterface.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/AsynchronousInterface/APAsynchInterface.tla",
         "sha256": "934e39d49d51c91cc2ab83a4042840fccbb6f452c8e6d10b7132d0c38a360ec9"
       },
       "exploration": {
@@ -1540,7 +1545,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/AsynchronousInterface/Channel.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/AsynchronousInterface/Channel.tla",
         "sha256": "8b2cbd4533a157ae0760e3117e3c008fb9a31dc3673005fc8b537d3879de1bfc"
       },
       "exploration": {
@@ -1563,7 +1568,7 @@
         {"importingModule": "Bakery", "importedModule": "TLAPS"}
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Bakery-Boulangerie/MCBakery.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Bakery-Boulangerie/MCBakery.tla",
         "sha256": "e30e4fc5558357406b890b3249eda6ec0ec7d5e191b1469adc3774990c1fbe25"
       },
       "exploration": {
@@ -1586,7 +1591,7 @@
         {"importingModule": "Boulanger", "importedModule": "TLAPS"}
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Bakery-Boulangerie/MCBoulanger.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Bakery-Boulangerie/MCBoulanger.tla",
         "sha256": "e1a52928940ae952cd25a3888cecb962f615237d5e81e4c164c9bfd64f82f3fa"
       },
       "exploration": {
@@ -1613,7 +1618,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Majority/MCMajority.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Majority/MCMajority.tla",
         "sha256": "26c9d3dfcc49022b59ce761677b8d75501c91e64bcf5c1c128ce3184aa7b811e"
       },
       "exploration": {
@@ -1664,7 +1669,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/KeyValueStore/MCKVsnap.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/KeyValueStore/MCKVsnap.tla",
         "sha256": "c500a1abde66e13467cdb882071601e9b1442487c47510348ded4e86b34e9329"
       },
       "exploration": {
@@ -1730,7 +1735,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/sums_even/MC_sums_even.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/sums_even/MC_sums_even.tla",
         "sha256": "82c5c8f9390d51c7f3e397badd51fdbf7d36c46a02a45249f5b76213ebac7251"
       },
       "exploration": {
@@ -1750,7 +1755,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/GameOfLife/GameOfLife.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/GameOfLife/GameOfLife.tla",
         "sha256": "dcd6d626946faab35ac22ad38a031b0d9bd9bc274d8750340506acc407dccbc6"
       },
       "exploration": {
@@ -1787,7 +1792,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/TwoPhase/MCTwoPhase.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/TwoPhase/MCTwoPhase.tla",
         "sha256": "c2e0ab8004043d22833818fe2c4426bb393bbfde26bfddd9f904ee76a605a061"
       },
       "exploration": {
@@ -1804,16 +1809,24 @@
       "scenario": "simpleValidation",
       "module": "teaching-concurrency/Simple.tla",
       "configuration": "teaching-concurrency/Simple.cfg",
-      "imports": ["boulanger/TLAPS.tla"],
+      "imports": [
+        "boulanger/TLAPS.tla"
+      ],
       "dependencies": [
-        {"importingModule": "Simple", "importedModule": "TLAPS"}
+        {
+          "importingModule": "Simple",
+          "importedModule": "TLAPS"
+        }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/TeachingConcurrency/Simple.tla",
-        "sha256": "dd859866e8be0ee36b0005b0393becd788fe51aae7ebcd7deaa14c259a3c0bab"
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/TeachingConcurrency/Simple.tla",
+        "sha256": "2ab13de7122cc13a8b76d54bb41c849b205509ea1ba0d49f24d250588c4d2a31"
       },
-      "exploration": {"maximumStateLimit": 1000, "symmetryReduction": "disabled"},
-      "moduleSHA256": "dd859866e8be0ee36b0005b0393becd788fe51aae7ebcd7deaa14c259a3c0bab",
+      "exploration": {
+        "maximumStateLimit": 1000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "2ab13de7122cc13a8b76d54bb41c849b205509ea1ba0d49f24d250588c4d2a31",
       "cfgSHA256": "95943595ab1f09d64d8ca3b99222cdc1b8c9ddb626da96a06d68ae5f89bdf751",
       "timeoutSeconds": 300
     },
@@ -1828,7 +1841,7 @@
         {"importingModule": "SimpleRegular", "importedModule": "TLAPS"}
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/TeachingConcurrency/SimpleRegular.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/TeachingConcurrency/SimpleRegular.tla",
         "sha256": "bf3872f04d71f7b80fcb55cecd07bf1b38fac3861fbb3452eb179c593c1bcdb5"
       },
       "exploration": {"maximumStateLimit": 300000, "symmetryReduction": "disabled"},
@@ -1845,7 +1858,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Chameneos/Chameneos.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Chameneos/Chameneos.tla",
         "sha256": "0e709f85c9fd764e8410fd57201b5c0900eb5bcb881168709c2376e921b29b32"
       },
       "exploration": {
@@ -1867,7 +1880,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Stones/Stones.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Stones/Stones.tla",
         "sha256": "76099e8a5c9c85806fd881b23eb09fc958d402f5e0c3d04653fbfbb2d8996eed"
       },
       "exploration": {
@@ -1887,7 +1900,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Prisoners/Prisoners.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Prisoners/Prisoners.tla",
         "sha256": "b6c5c267a76320897c0fc7ebe57aa4267bf2ee836c89967eb53298d08817e140"
       },
       "exploration": {
@@ -1907,7 +1920,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Prisoners_Single_Switch/Prisoner.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Prisoners_Single_Switch/Prisoner.tla",
         "sha256": "00f8885e6cc56862b7dbf349809ae4415d1eac77d7dfaa6e480316be7f0cbeea"
       },
       "exploration": {"maximumStateLimit": 1000, "symmetryReduction": "disabled"},
@@ -1924,7 +1937,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Prisoners_Single_Switch/Prisoner.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Prisoners_Single_Switch/Prisoner.tla",
         "sha256": "00f8885e6cc56862b7dbf349809ae4415d1eac77d7dfaa6e480316be7f0cbeea"
       },
       "exploration": {"maximumStateLimit": 1000, "symmetryReduction": "disabled"},
@@ -1941,7 +1954,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Prisoners_Single_Switch/Prisoner.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Prisoners_Single_Switch/Prisoner.tla",
         "sha256": "00f8885e6cc56862b7dbf349809ae4415d1eac77d7dfaa6e480316be7f0cbeea"
       },
       "exploration": {"maximumStateLimit": 1000, "symmetryReduction": "disabled"},
@@ -1958,7 +1971,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Prisoners_Single_Switch/Prisoner.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Prisoners_Single_Switch/Prisoner.tla",
         "sha256": "00f8885e6cc56862b7dbf349809ae4415d1eac77d7dfaa6e480316be7f0cbeea"
       },
       "exploration": {"maximumStateLimit": 1000, "symmetryReduction": "disabled"},
@@ -1982,7 +1995,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/barriers/APBarrier.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/barriers/APBarrier.tla",
         "sha256": "09e60969912d06bdbb88e391d821acb8e29718f78e6a15352a758ea826f4090a"
       },
       "exploration": {
@@ -2002,7 +2015,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/barriers/Barrier.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/barriers/Barrier.tla",
         "sha256": "e4a28b2900e3769602e700c3d474e5ac2147a1187ce80ef2f365a029abc5c220"
       },
       "exploration": {
@@ -2029,7 +2042,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ReadersWriters/APReadersWriters.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ReadersWriters/APReadersWriters.tla",
         "sha256": "4274771776b2ec3d521dbdec8daa9f38fa36cef9975dee9c9a179813cf5f85be"
       },
       "exploration": {
@@ -2056,7 +2069,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ReadersWriters/MC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ReadersWriters/MC.tla",
         "sha256": "ebaa5772aab4758cfc62d249dcae493c60008ced982f428764212feb14a33366"
       },
       "exploration": {
@@ -2079,7 +2092,7 @@
         "importedModule": "SingleLaneBridge"
       }],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SingleLaneBridge/MC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SingleLaneBridge/MC.tla",
         "sha256": "ffde8f33fd0c4fdf75e6e719637837397f3607550981e40516b5a56e2b70c75e"
       },
       "exploration": {"maximumStateLimit": 5000, "symmetryReduction": "disabled"},
@@ -2096,7 +2109,7 @@
       "imports": ["chang-roberts/ChangRoberts.tla"],
       "dependencies": [{"importingModule": "MCChangRoberts", "importedModule": "ChangRoberts"}],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/chang_roberts/MCChangRoberts.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/chang_roberts/MCChangRoberts.tla",
         "sha256": "5005fd1f2e674a146399044de17c89c268c79b2bcc1f08297f878f2adad96614"
       },
       "exploration": {"maximumStateLimit": 1000, "symmetryReduction": "disabled"},
@@ -2113,7 +2126,7 @@
       "imports": ["chang-roberts/ChangRoberts.tla"],
       "dependencies": [{"importingModule": "APChangRoberts", "importedModule": "ChangRoberts"}],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/chang_roberts/APChangRoberts.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/chang_roberts/APChangRoberts.tla",
         "sha256": "cc5e6adf949b003f353eeb4b8e5ea6499b99bc477fd7dc799c045b9e83221366"
       },
       "exploration": {"maximumStateLimit": 1000, "symmetryReduction": "disabled"},
@@ -2130,7 +2143,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Moving_Cat_Puzzle/Cat.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Moving_Cat_Puzzle/Cat.tla",
         "sha256": "407c41f11d1caf62911f383c521f80858bde0f0554036095308dedd2ebb6fb1d"
       },
       "exploration": {"maximumStateLimit": 100, "symmetryReduction": "disabled"},
@@ -2147,7 +2160,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Moving_Cat_Puzzle/Cat.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Moving_Cat_Puzzle/Cat.tla",
         "sha256": "407c41f11d1caf62911f383c521f80858bde0f0554036095308dedd2ebb6fb1d"
       },
       "exploration": {"maximumStateLimit": 100, "symmetryReduction": "disabled"},
@@ -2164,7 +2177,7 @@
       "imports": ["moving-cat/Cat.tla"],
       "dependencies": [{"importingModule": "APCat", "importedModule": "Cat"}],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Moving_Cat_Puzzle/APCat.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Moving_Cat_Puzzle/APCat.tla",
         "sha256": "75964cb318385a742b662f3cb272088d0bc4313bf0608de9c483311646e7ff3d"
       },
       "exploration": {"maximumStateLimit": 100, "symmetryReduction": "disabled"},
@@ -2178,16 +2191,29 @@
       "scenario": "EWD840",
       "module": "ewd840/EWD840.tla",
       "configuration": "ewd840/EWD840.cfg",
-      "imports": ["sync-termination-detection/SyncTerminationDetection.tla"],
+      "imports": [
+        "sync-termination-detection/SyncTerminationDetection.tla",
+        "boulanger/TLAPS.tla"
+      ],
       "dependencies": [
-        {"importingModule": "EWD840", "importedModule": "SyncTerminationDetection"}
+        {
+          "importingModule": "EWD840",
+          "importedModule": "SyncTerminationDetection"
+        },
+        {
+          "importingModule": "EWD840",
+          "importedModule": "TLAPS"
+        }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd840/EWD840.tla",
-        "sha256": "4a42e8a67c7ecb8425c6e370a5d3b180ad697751128d7b331e778afbcd29b747"
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ewd840/EWD840.tla",
+        "sha256": "774e52d30200ff2f6ff386cbc90056b67eb13368ad9e7ab3bf38844c68bb9a48"
       },
-      "exploration": {"maximumStateLimit": 1000, "symmetryReduction": "disabled"},
-      "moduleSHA256": "4a42e8a67c7ecb8425c6e370a5d3b180ad697751128d7b331e778afbcd29b747",
+      "exploration": {
+        "maximumStateLimit": 1000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "774e52d30200ff2f6ff386cbc90056b67eb13368ad9e7ab3bf38844c68bb9a48",
       "cfgSHA256": "9a217ccbacc3209c0b132606eef01ccd62c5fc2889cc2ce32c06b478bb9f0e89",
       "timeoutSeconds": 300
     },
@@ -2197,25 +2223,75 @@
       "scenario": "EWD840_anim",
       "module": "ewd840/EWD840_anim.tla",
       "configuration": "ewd840/EWD840_anim.cfg",
-      "imports": ["ewd840/EWD840.tla", "ewd840/SVG.tla", "ewd840/IOUtils.tla", "ewd840/SequencesExt.tla", "die-hardest/FiniteSetsExt.tla", "kvsnap/Folds.tla", "kvsnap/Functions.tla", "sync-termination-detection/SyncTerminationDetection.tla"],
+      "imports": [
+        "ewd840/EWD840.tla",
+        "ewd840/SVG.tla",
+        "ewd840/IOUtils.tla",
+        "ewd840/SequencesExt.tla",
+        "die-hardest/FiniteSetsExt.tla",
+        "kvsnap/Folds.tla",
+        "kvsnap/Functions.tla",
+        "sync-termination-detection/SyncTerminationDetection.tla",
+        "boulanger/TLAPS.tla"
+      ],
       "dependencies": [
-        {"importingModule": "EWD840_anim", "importedModule": "EWD840"},
-        {"importingModule": "EWD840_anim", "importedModule": "SVG"},
-        {"importingModule": "SVG", "importedModule": "IOUtils"},
-        {"importingModule": "IOUtils", "importedModule": "SequencesExt"},
-        {"importingModule": "SequencesExt", "importedModule": "FiniteSetsExt"},
-        {"importingModule": "SequencesExt", "importedModule": "Folds"},
-        {"importingModule": "SequencesExt", "importedModule": "Functions"},
-        {"importingModule": "FiniteSetsExt", "importedModule": "Folds"},
-        {"importingModule": "FiniteSetsExt", "importedModule": "Functions"},
-        {"importingModule": "Functions", "importedModule": "Folds"},
-        {"importingModule": "EWD840", "importedModule": "SyncTerminationDetection"}
+        {
+          "importingModule": "EWD840_anim",
+          "importedModule": "EWD840"
+        },
+        {
+          "importingModule": "EWD840_anim",
+          "importedModule": "SVG"
+        },
+        {
+          "importingModule": "SVG",
+          "importedModule": "IOUtils"
+        },
+        {
+          "importingModule": "IOUtils",
+          "importedModule": "SequencesExt"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "FiniteSetsExt"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "EWD840",
+          "importedModule": "SyncTerminationDetection"
+        },
+        {
+          "importingModule": "EWD840",
+          "importedModule": "TLAPS"
+        }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd840/EWD840_anim.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ewd840/EWD840_anim.tla",
         "sha256": "d95cc641e5ff12bdc815b6e7dad5ff47748b0c9f309d805f243b3669b748c636"
       },
-      "exploration": {"maximumStateLimit": 10000000, "symmetryReduction": "disabled"},
+      "exploration": {
+        "maximumStateLimit": 10000000,
+        "symmetryReduction": "disabled"
+      },
       "moduleSHA256": "d95cc641e5ff12bdc815b6e7dad5ff47748b0c9f309d805f243b3669b748c636",
       "cfgSHA256": "f3fdd8e673386fb90b1979e86a36fa5eb9bd194e8568b0468bab5551d34b63bb",
       "timeoutSeconds": 1200,
@@ -2227,16 +2303,33 @@
       "scenario": "APEWD840",
       "module": "ewd840/APEWD840.tla",
       "configuration": "ewd840/APEWD840.cfg",
-      "imports": ["ewd840/EWD840.tla", "sync-termination-detection/SyncTerminationDetection.tla"],
+      "imports": [
+        "ewd840/EWD840.tla",
+        "sync-termination-detection/SyncTerminationDetection.tla",
+        "boulanger/TLAPS.tla"
+      ],
       "dependencies": [
-        {"importingModule": "APEWD840", "importedModule": "EWD840"},
-        {"importingModule": "EWD840", "importedModule": "SyncTerminationDetection"}
+        {
+          "importingModule": "APEWD840",
+          "importedModule": "EWD840"
+        },
+        {
+          "importingModule": "EWD840",
+          "importedModule": "SyncTerminationDetection"
+        },
+        {
+          "importingModule": "EWD840",
+          "importedModule": "TLAPS"
+        }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd840/APEWD840.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ewd840/APEWD840.tla",
         "sha256": "821ef5e07819ebf6d923c99112a3a5b75ebc6cb36f7b8e1f1be51ea09e29e90b"
       },
-      "exploration": {"maximumStateLimit": 1000, "symmetryReduction": "disabled"},
+      "exploration": {
+        "maximumStateLimit": 1000,
+        "symmetryReduction": "disabled"
+      },
       "moduleSHA256": "821ef5e07819ebf6d923c99112a3a5b75ebc6cb36f7b8e1f1be51ea09e29e90b",
       "cfgSHA256": "873b1fd00d46d200063b3d8b08e11ada4b5c162bf9ad7282065e205e419d7bef",
       "timeoutSeconds": 300
@@ -2247,16 +2340,28 @@
       "scenario": "EWD840_json",
       "module": "ewd840/EWD840_json.tla",
       "configuration": "ewd840/EWD840_json.cfg",
-      "imports": ["ewd840/EWD840.tla", "sync-termination-detection/SyncTerminationDetection.tla"],
+      "imports": [
+        "ewd840/legacy/EWD840.tla",
+        "ewd840/legacy/SyncTerminationDetection.tla"
+      ],
       "dependencies": [
-        {"importingModule": "EWD840_json", "importedModule": "EWD840"},
-        {"importingModule": "EWD840", "importedModule": "SyncTerminationDetection"}
+        {
+          "importingModule": "EWD840_json",
+          "importedModule": "EWD840"
+        },
+        {
+          "importingModule": "EWD840",
+          "importedModule": "SyncTerminationDetection"
+        }
       ],
       "sourceInput": {
         "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd840/EWD840_json.tla",
         "sha256": "c0a4dca40a55ab18fc2c32bd1352905ed025ea5e047862401bb3f4afcaf08801"
       },
-      "exploration": {"maximumStateLimit": 10000000, "symmetryReduction": "disabled"},
+      "exploration": {
+        "maximumStateLimit": 10000000,
+        "symmetryReduction": "disabled"
+      },
       "moduleSHA256": "c0a4dca40a55ab18fc2c32bd1352905ed025ea5e047862401bb3f4afcaf08801",
       "cfgSHA256": "968c8bb8f600c45afb5e58c788db06b7a454fda7f234cc0b263f1314fb6309eb",
       "timeoutSeconds": 1200
@@ -2270,11 +2375,14 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd998/AsyncTerminationDetection.tla",
-        "sha256": "c1b15be68a73c6e5f69c5c09f2736870182a9b0765ad9860452240119911b030"
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ewd998/AsyncTerminationDetection.tla",
+        "sha256": "2330b05aed17a7aa966daeabbb22b1df2c25398a812e2dd41f7b7e3928601b15"
       },
-      "exploration": {"maximumStateLimit": 50000, "symmetryReduction": "disabled"},
-      "moduleSHA256": "c1b15be68a73c6e5f69c5c09f2736870182a9b0765ad9860452240119911b030",
+      "exploration": {
+        "maximumStateLimit": 50000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "2330b05aed17a7aa966daeabbb22b1df2c25398a812e2dd41f7b7e3928601b15",
       "cfgSHA256": "6affac15002d814a67775f16affa001d9e01c2a758a9d35dbfbaccdd1fc9f5c6",
       "timeoutSeconds": 1200
     },
@@ -2287,11 +2395,14 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd840/SyncTerminationDetection.tla",
-        "sha256": "3626ab87e7431a7c07cf0f92b442fdf38363e6d7a9928f2391476c54a1e4fb2e"
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ewd840/SyncTerminationDetection.tla",
+        "sha256": "59c00946e0f5d997b1d5764586f67855394c03910611c9a986554f8fabaf4720"
       },
-      "exploration": {"maximumStateLimit": 1000, "symmetryReduction": "disabled"},
-      "moduleSHA256": "3626ab87e7431a7c07cf0f92b442fdf38363e6d7a9928f2391476c54a1e4fb2e",
+      "exploration": {
+        "maximumStateLimit": 1000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "59c00946e0f5d997b1d5764586f67855394c03910611c9a986554f8fabaf4720",
       "cfgSHA256": "0104252f7449f44816f49557acd98183f054642c95987f56a07ab64a95623ce7",
       "timeoutSeconds": 300
     },
@@ -2301,17 +2412,25 @@
       "scenario": "APSyncTerminationDetection",
       "module": "sync-termination-detection/APSyncTerminationDetection.tla",
       "configuration": "sync-termination-detection/APSyncTerminationDetection.cfg",
-      "imports": ["sync-termination-detection/SyncTerminationDetection.tla"],
+      "imports": [
+        "sync-termination-detection/SyncTerminationDetection.tla"
+      ],
       "dependencies": [
-        {"importingModule": "APSyncTerminationDetection", "importedModule": "SyncTerminationDetection"}
+        {
+          "importingModule": "APSyncTerminationDetection",
+          "importedModule": "SyncTerminationDetection"
+        }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd840/APSyncTerminationDetection.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ewd840/APSyncTerminationDetection.tla",
         "sha256": "08cee0501a38644345ca7d61ec7e7b7b20c445d3c6251a94834c2818890f24ae"
       },
-      "exploration": {"maximumStateLimit": 1000, "symmetryReduction": "disabled"},
+      "exploration": {
+        "maximumStateLimit": 1000,
+        "symmetryReduction": "disabled"
+      },
       "moduleSHA256": "08cee0501a38644345ca7d61ec7e7b7b20c445d3c6251a94834c2818890f24ae",
-      "cfgSHA256": "879310a1345b8a14ecf78d7c5ddd2523b5b183a23bac3555be374514f175b5dd",
+      "cfgSHA256": "9e9cbae370cca28b5ef9388cefba4470c89dcd7a0c5434bb43529d8cd1ead17f",
       "timeoutSeconds": 300
     },
     {
@@ -2323,7 +2442,7 @@
       "imports": ["dijkstra-mutex/DijkstraMutex.tla"],
       "dependencies": [{"importingModule": "MC", "importedModule": "DijkstraMutex"}],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/dijkstra-mutex/DijkstraMutex.toolbox/Safety-4-processors/MC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/dijkstra-mutex/DijkstraMutex.toolbox/Safety-4-processors/MC.tla",
         "sha256": "ed5b3aaaf9ffacc4f2821d646472f35e73faf5fed2148a31c468787a558046c4"
       },
       "exploration": {"maximumStateLimit": 1000000000, "symmetryReduction": "disabled"},
@@ -2340,7 +2459,7 @@
       "imports": ["dijkstra-mutex/DijkstraMutex.tla"],
       "dependencies": [{"importingModule": "MC", "importedModule": "DijkstraMutex"}],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/dijkstra-mutex/DijkstraMutex.toolbox/LSpec-model/MC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/dijkstra-mutex/DijkstraMutex.toolbox/LSpec-model/MC.tla",
         "sha256": "592100b6baef4ec24cca79c97bdb5c7b83e7f7b7f2174b7a12a3591c69a6786c"
       },
       "exploration": {"maximumStateLimit": 1000000000, "symmetryReduction": "disabled"},
@@ -2364,7 +2483,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/byihive/VoucherIssue.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byihive/VoucherIssue.tla",
         "sha256": "d399e0a3159de507a0c034d942b0ae9ca7a1e7400bc1c4fcf9b193e5a63cc0e5"
       },
       "exploration": {
@@ -2391,7 +2510,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/byihive/VoucherCancel.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byihive/VoucherCancel.tla",
         "sha256": "8be98e04430febfdd779ccb6ace0d97d4a98e04a41a1ec204311c68ecf222a95"
       },
       "exploration": {
@@ -2418,7 +2537,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/byihive/VoucherRedeem.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byihive/VoucherRedeem.tla",
         "sha256": "ddda749e9049f736c2ddaeb4acbacc93b7c8f4bff890700a06e4d32e0e73827a"
       },
       "exploration": {
@@ -2445,7 +2564,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/byihive/VoucherTransfer.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byihive/VoucherTransfer.tla",
         "sha256": "0a645d46eec0b818d69924811dcd96589ac6c4d02eee2e82fc99a45c436832b8"
       },
       "exploration": {
@@ -2502,7 +2621,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/barriers/Barriers.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/barriers/Barriers.tla",
         "sha256": "34883b1e21d7b3c3fb02e5343844fa29f8663f9e602da0b3fc3f50653abc68ee"
       },
       "exploration": {
@@ -2534,7 +2653,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/Liveness/APLiveHourClock.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/Liveness/APLiveHourClock.tla",
         "sha256": "c9ee67ef8357b9912750a63a869ce1183b8ca27405a8dca8c6c423a0accf82ec"
       },
       "exploration": {
@@ -2554,7 +2673,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpanningTree/SpanTree.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpanningTree/SpanTree.tla",
         "sha256": "528cbe07f16d42e73aac18ff0bdf679c6adc5498f8bac92772a87ae5ea7a9456"
       },
       "exploration": {
@@ -2574,7 +2693,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpanningTree/SpanTreeTest.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpanningTree/SpanTreeTest.tla",
         "sha256": "474ae020a81dc380a89b829366db79698eaaca6afb9cafb6579748d2838c6e5c"
       },
       "exploration": {
@@ -2594,7 +2713,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpanningTree/SpanTreeTest.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpanningTree/SpanTreeTest.tla",
         "sha256": "474ae020a81dc380a89b829366db79698eaaca6afb9cafb6579748d2838c6e5c"
       },
       "exploration": {
@@ -2614,7 +2733,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/TLC/ABCorrectness.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/TLC/ABCorrectness.tla",
         "sha256": "90c960c490f9fa66e919cc025cc4f31e3036be4949f78484799874a27ac6054b"
       },
       "exploration": {
@@ -2641,7 +2760,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/FIFO/MCInnerFIFO.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/FIFO/MCInnerFIFO.tla",
         "sha256": "0307ab77efcefd78af6a5ddd2d6f382419a2b1e79112f5f16941ad83315936d7"
       },
       "exploration": {
@@ -2668,7 +2787,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpanningTree/APSpanTree.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpanningTree/APSpanTree.tla",
         "sha256": "f6fa8aa77034860d216b28db437f1ccd3ff6867054dd80e0ef67f7ffd47f7cd0"
       },
       "exploration": {
@@ -2700,7 +2819,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/TLC/MCAlternatingBit.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/TLC/MCAlternatingBit.tla",
         "sha256": "b97edf65c80c0d0a116d1016fc2a95bf51a2e008bb1768bde2c52e828f08785a"
       },
       "exploration": {
@@ -2732,7 +2851,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/AdvancedExamples/MCInnerSerial.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/AdvancedExamples/MCInnerSerial.tla",
         "sha256": "4b0322e0e3795bd1e63201b4876ac7b84e8acbe4fe56308ea7d57b64b084dc28"
       },
       "exploration": {
@@ -2764,7 +2883,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/CachingMemory/MCInternalMemory.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/CachingMemory/MCInternalMemory.tla",
         "sha256": "67deb792930526267e556009d41a4eb6bf9ce663d6224d8c745b67acb2faffe2"
       },
       "exploration": {
@@ -2801,7 +2920,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/Liveness/MCLiveInternalMemory.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/Liveness/MCLiveInternalMemory.tla",
         "sha256": "46b09f1b84b763e366cc98a7af4a072b4371c5cdd06ef5396ebba49233490af8"
       },
       "exploration": {
@@ -2823,7 +2942,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/SimpleMath/SimpleMath.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/SimpleMath/SimpleMath.tla",
         "sha256": "2fc09bd878a02b2e756b149b364352cc5c738d1266ca0323479baa2fcf6e95cd"
       },
       "exploration": {
@@ -2845,7 +2964,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/AsynchronousInterface/PrintValues.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/AsynchronousInterface/PrintValues.tla",
         "sha256": "3b71af5a55d460f6580dc26e66ff537b22f6d0e2d2cfe0924e5376597aafd080"
       },
       "exploration": {
@@ -2872,7 +2991,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/HourClock/HourClock2.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/HourClock/HourClock2.tla",
         "sha256": "dfbb3e62e0ad33edec7d7dd5db8eba8a57f18778bf7c3adf1e5e4fe8dd6b69ca"
       },
       "exploration": {
@@ -2904,7 +3023,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/FIFO/APMCInnerFIFO.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/FIFO/APMCInnerFIFO.tla",
         "sha256": "fb588810f2c4ada66cfb2f1b3547685f93e446aa95fe183455eb7a84093be36f"
       },
       "exploration": {
@@ -2932,7 +3051,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/spanning/APspanning.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/spanning/APspanning.tla",
         "sha256": "40fe5524348094ba798effb2c0abd80c91f089f5f6b1aa62cac8a85547888c13"
       },
       "exploration": {
@@ -2952,7 +3071,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/glowingRaccoon/clean.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/glowingRaccoon/clean.tla",
         "sha256": "48ba67d167d158f4e34238e13b135ad83cb705ea12d842c0a3506ff851990d73"
       },
       "exploration": {
@@ -2979,7 +3098,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/glowingRaccoon/APclean.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/glowingRaccoon/APclean.tla",
         "sha256": "d11d3186ab9403c013dc12b78935021f769f9aba036047cf801a04a676a88d70"
       },
       "exploration": {
@@ -3006,7 +3125,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/glowingRaccoon/stages.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/glowingRaccoon/stages.tla",
         "sha256": "dcd17e4a4d968f8cdae866b673052219afb88b9af0055cb24c1f75670bdf3a17"
       },
       "exploration": {
@@ -3038,7 +3157,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/glowingRaccoon/APstages.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/glowingRaccoon/APstages.tla",
         "sha256": "1a977e6718c316b30e8b570db81dda842535d463e05de46e5bbe413a34058a7f"
       },
       "exploration": {
@@ -3070,7 +3189,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/glowingRaccoon/product.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/glowingRaccoon/product.tla",
         "sha256": "f6e7d141ed63230da2703f595cc13c9aa11e1b8278228029acb04f5355e8acad"
       },
       "exploration": {
@@ -3097,7 +3216,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/transaction_commit/APTCommit.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/transaction_commit/APTCommit.tla",
         "sha256": "c7bc5fb5728f34cc86a0f338205dca12864ffd7e6a89b561b2faea2f80ef74c0"
       },
       "exploration": {
@@ -3115,7 +3234,7 @@
       "module": "token-ring/APTokenRing.tla",
       "configuration": "token-ring/APTokenRing.cfg",
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd426/APTokenRing.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ewd426/APTokenRing.tla",
         "sha256": "0b2f2e0ec93a3d9ae34575883f75fefd9303ca59b42c82c0a0dcf16612565724"
       },
       "exploration": {
@@ -3190,7 +3309,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/PaxosHowToWinATuringAward/MCVoting.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/PaxosHowToWinATuringAward/MCVoting.tla",
         "sha256": "ae2a1c05f63e8e49ff6b330410bb65b5ee8090b1e8528d398281d46a25236abc"
       },
       "exploration": {
@@ -3261,7 +3380,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/PaxosHowToWinATuringAward/MCPaxos.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/PaxosHowToWinATuringAward/MCPaxos.tla",
         "sha256": "b923b4753fe9dbf250d46e4fed0472b91f1e79056c80660d7268b0e3e5eabecd"
       },
       "exploration": {
@@ -3290,7 +3409,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_1/MC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_1/MC.tla",
         "sha256": "8ab5978a5b30bf5441128aa73faa7ca0053091668f1184d0d4e1a3e114923f77"
       },
       "exploration": {
@@ -3319,7 +3438,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_2/MC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/CarTalkPuzzle/CarTalkPuzzle.toolbox/Model_2/MC.tla",
         "sha256": "606a965959c3002132ae96bc203ef86e8c2b1412ccd9737676e47a07a5ac7418"
       },
       "exploration": {
@@ -3346,7 +3465,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/acp/APACP_SB.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/acp/APACP_SB.tla",
         "sha256": "90e34d935e521e19974ff9d35f55f31f8934b96242fd32fd410d7b0c87f09b27"
       },
       "exploration": {
@@ -3417,7 +3536,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/PaxosHowToWinATuringAward/MCPaxos.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/PaxosHowToWinATuringAward/MCPaxos.tla",
         "sha256": "b923b4753fe9dbf250d46e4fed0472b91f1e79056c80660d7268b0e3e5eabecd"
       },
       "exploration": {
@@ -3490,14 +3609,14 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/byzpaxos/VoteProof.tla",
-        "sha256": "89f9ca0345801ed0834542c1332bc2b6bb3feb9a95da40d750793e8948d696da"
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byzpaxos/VoteProof.tla",
+        "sha256": "05b95a40a2b597ed308864e35f6948c2457f0c2e7719700aef4b28b65944aba6"
       },
       "exploration": {
         "maximumStateLimit": 100000,
         "symmetryReduction": "disabled"
       },
-      "moduleSHA256": "89f9ca0345801ed0834542c1332bc2b6bb3feb9a95da40d750793e8948d696da",
+      "moduleSHA256": "05b95a40a2b597ed308864e35f6948c2457f0c2e7719700aef4b28b65944aba6",
       "cfgSHA256": "5b0d03e72f8141ae48d179ebba5b5a64867071941a324a0bb73f8a2283eafb7d",
       "timeoutSeconds": 120
     },
@@ -3517,7 +3636,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/GermanProtocol/APGermanControl.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/GermanProtocol/APGermanControl.tla",
         "sha256": "036775f601fc1ecd258ee9154f251f91757ae3173d1a95446bfb5c365788b66f"
       },
       "exploration": {
@@ -3544,7 +3663,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/GermanProtocol/APGermanCMPWithMutex.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/GermanProtocol/APGermanCMPWithMutex.tla",
         "sha256": "a38d5bf745bcedc4b5d759927e800e212962687aa10e468dbae196d84d94e7ae"
       },
       "exploration": {
@@ -3576,7 +3695,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/GermanProtocol/APGermanData.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/GermanProtocol/APGermanData.tla",
         "sha256": "35ce7ae00bffee9c43ffe9b36de1d3383c7b2c65809b4686fdb84c309d488a7a"
       },
       "exploration": {
@@ -3608,7 +3727,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Disruptor/MCDisruptor_SPMC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Disruptor/MCDisruptor_SPMC.tla",
         "sha256": "be3f2a2d60d4a6067b2d815822570a2f8c163b2b9b3a06b43d9a7c1f3eec4e39"
       },
       "exploration": {
@@ -3640,7 +3759,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Disruptor/MCDisruptor_MPMC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Disruptor/MCDisruptor_MPMC.tla",
         "sha256": "def6ddaeb2a8bb3995421722e007e1d9b889502a8d8bd92a55f51289a1633e75"
       },
       "exploration": {
@@ -3672,7 +3791,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Disruptor/MCDisruptor_MPMC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Disruptor/MCDisruptor_MPMC.tla",
         "sha256": "def6ddaeb2a8bb3995421722e007e1d9b889502a8d8bd92a55f51289a1633e75"
       },
       "exploration": {
@@ -3693,7 +3812,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SlidingPuzzles/SlidingPuzzles.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SlidingPuzzles/SlidingPuzzles.tla",
         "sha256": "df0d6a46542a0b1aa7cdb5141923df2ea3770d241e4ca5afde0cb5c2234e76fd"
       },
       "exploration": {
@@ -3713,7 +3832,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SlushProtocol/Slush.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SlushProtocol/Slush.tla",
         "sha256": "95303e105352d257abfd17feb6363948f728364a0aa47b043e43fd4118e3b16f"
       },
       "exploration": {
@@ -3733,7 +3852,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SlushProtocol/Slush.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SlushProtocol/Slush.tla",
         "sha256": "95303e105352d257abfd17feb6363948f728364a0aa47b043e43fd4118e3b16f"
       },
       "exploration": {
@@ -3766,7 +3885,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/tower_of_hanoi/Hanoi.toolbox/Model_1/MC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/tower_of_hanoi/Hanoi.toolbox/Model_1/MC.tla",
         "sha256": "e1500033dd4411fb24382a9e8cb41e5384d2fc77cd731704b69d94c7d1638975"
       },
       "exploration": {
@@ -3793,7 +3912,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/FlashProtocol/APFlashWithMutex.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/FlashProtocol/APFlashWithMutex.tla",
         "sha256": "d90063f6a9aef1cf51f9b1bb451460487b2d38e7e82d68a0d4eaf48cfc83106a"
       },
       "exploration": {
@@ -3820,7 +3939,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/FlashProtocol/MCFlashWithMutex.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/FlashProtocol/MCFlashWithMutex.tla",
         "sha256": "09cc038be1a3ff7beb58e2e985d77d4e4f42c7745f5fca329855d61538f92e0b"
       },
       "exploration": {
@@ -3852,7 +3971,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/GermanProtocol/MCGermanControl.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/GermanProtocol/MCGermanControl.tla",
         "sha256": "754db90c80cae36bc3bb8f1e0b47024eaf2857a435da5bfd99703f65325a279b"
       },
       "exploration": {
@@ -3884,7 +4003,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/GermanProtocol/MCGermanData.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/GermanProtocol/MCGermanData.tla",
         "sha256": "53974773eece7a194407cb100d37c4592915e380b0b539aa2655495a1201a2ee"
       },
       "exploration": {
@@ -3911,7 +4030,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/GermanProtocol/MCGermanCMPWithMutex.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/GermanProtocol/MCGermanCMPWithMutex.tla",
         "sha256": "6d14d6cfda26b8ff37b367e49302800f4b0fc368960a1597a64eab6cbb0b0657"
       },
       "exploration": {
@@ -3970,7 +4089,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/tcp/MCtcp.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/tcp/MCtcp.tla",
         "sha256": "7b8b8167e2bd0ab8991168afd4a1c057906939ffb6166cd93ea283fe002c606e"
       },
       "exploration": {
@@ -3997,7 +4116,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/NanoBlockchain/MCNano.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/NanoBlockchain/MCNano.tla",
         "sha256": "592643677b45b85a7889c784dc97968090813e1697487e60e4858f6b15726a48"
       },
       "exploration": {
@@ -4024,7 +4143,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/NanoBlockchain/MCNano.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/NanoBlockchain/MCNano.tla",
         "sha256": "592643677b45b85a7889c784dc97968090813e1697487e60e4858f6b15726a48"
       },
       "exploration": {
@@ -4051,7 +4170,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/NanoBlockchain/MCNano.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/NanoBlockchain/MCNano.tla",
         "sha256": "592643677b45b85a7889c784dc97968090813e1697487e60e4858f6b15726a48"
       },
       "exploration": {
@@ -4083,7 +4202,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MisraReachability/MCReachable.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MisraReachability/MCReachable.tla",
         "sha256": "51b25788a688f63bf28788530e0b7884d635ae1feb69b4def405b126af80a7b1"
       },
       "exploration": {
@@ -4103,7 +4222,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/bosco/bosco.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/bosco/bosco.tla",
         "sha256": "a2b9f8564b658992f036dadaeb5acdc8ba8b79ba1262400ca3217721796f7fd8"
       },
       "exploration": {
@@ -4130,7 +4249,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/bosco/APbosco.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/bosco/APbosco.tla",
         "sha256": "be3a14daab5b7c0402aa7acf50f0841c073382ce69bb3b3138a2d626e73db47c"
       },
       "exploration": {
@@ -4171,7 +4290,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MisraReachability/APParReach.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MisraReachability/APParReach.tla",
         "sha256": "332a28d6cce37977f41f0738da3037683a45b33225f364f4575c9354730c0caa"
       },
       "exploration": {
@@ -4198,7 +4317,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MultiPaxos-SMR/MultiPaxos_MC.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MultiPaxos-SMR/MultiPaxos_MC.tla",
         "sha256": "de29fa4029bb0f678ce5b325faa273397a18b91f867d72cf20f3b6dd9925beee"
       },
       "exploration": {
@@ -4239,7 +4358,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MisraReachability/MCParReach.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MisraReachability/MCParReach.tla",
         "sha256": "8669e2c4bd80d5be177e8331a0c5415c605ef3bb5d7f7ec0651a7194b7f67f81"
       },
       "exploration": {
@@ -4325,7 +4444,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/bcastByz/bcastByz.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/bcastByz/bcastByz.tla",
         "sha256": "c0238947351cce5debb0543f11cde2b0ed7e84fb7b3339651cd0750e639e6a7d"
       },
       "exploration": {
@@ -4411,7 +4530,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/bcastByz/bcastByz.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/bcastByz/bcastByz.tla",
         "sha256": "c0238947351cce5debb0543f11cde2b0ed7e84fb7b3339651cd0750e639e6a7d"
       },
       "exploration": {
@@ -4483,7 +4602,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/YoYo/MCYoYoNoPruning.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/YoYo/MCYoYoNoPruning.tla",
         "sha256": "fe7df0862a86e31dc9d5dd783fd88ac442c8b5bd7e07550741c85fadda857a38"
       },
       "exploration": {
@@ -4555,7 +4674,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/YoYo/MCYoYoPruning.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/YoYo/MCYoYoPruning.tla",
         "sha256": "f34a24d781f9a0580f2377678e38b2084e13d29f5acc3066b97b579097ffe85e"
       },
       "exploration": {
@@ -4575,7 +4694,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/cf1s-folklore/cf1s_folklore.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/cf1s-folklore/cf1s_folklore.tla",
         "sha256": "50dec6842e4af32c020bf0d72dd2c7b11cc89b574218aa206c23c04ad3d1e7e2"
       },
       "exploration": {
@@ -4602,7 +4721,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/lamport_mutex/MCLamportMutex.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/lamport_mutex/MCLamportMutex.tla",
         "sha256": "2ebf6f863f504f76cfcb4a3bc8228aae1c5a896e7f2f8d046f8ab763656ccca8"
       },
       "exploration": {
@@ -4622,7 +4741,8 @@
       "imports": [
         "kvsnap/Functions.tla",
         "ewd998/AsyncTerminationDetection.tla",
-        "kvsnap/Folds.tla"
+        "kvsnap/Folds.tla",
+        "boulanger/TLAPS.tla"
       ],
       "dependencies": [
         {
@@ -4636,17 +4756,21 @@
         {
           "importingModule": "Functions",
           "importedModule": "Folds"
+        },
+        {
+          "importingModule": "EWD998",
+          "importedModule": "TLAPS"
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd998/EWD998.tla",
-        "sha256": "b51ba3587e0d1b88a38cc15cd667b7a50ccb72e7f5f79f7260c97e473f9392e8"
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ewd998/EWD998.tla",
+        "sha256": "8c8510241ee4ba261aa43a7e1815da859ce6ac9c816bb9780c79f8c6733d983e"
       },
       "exploration": {
         "maximumStateLimit": 2000000,
         "symmetryReduction": "disabled"
       },
-      "moduleSHA256": "b51ba3587e0d1b88a38cc15cd667b7a50ccb72e7f5f79f7260c97e473f9392e8",
+      "moduleSHA256": "8c8510241ee4ba261aa43a7e1815da859ce6ac9c816bb9780c79f8c6733d983e",
       "cfgSHA256": "f0869ebeddcdec5b0208014218a946532c01fdb34130579acff081ed6e883f2a",
       "timeoutSeconds": 3600
     },
@@ -4666,7 +4790,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/KeyValueStore/MCKVS.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/KeyValueStore/MCKVS.tla",
         "sha256": "4d66a40abeb29558b473770b736dc1bd16c841d9ac847b4644b36cd47d8c8962"
       },
       "exploration": {
@@ -4686,7 +4810,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/nbacg_guer01/nbacg_guer01.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/nbacg_guer01/nbacg_guer01.tla",
         "sha256": "01beedb7aa321e51e626d11fd71298113c56995173569a9814be599f5943703d"
       },
       "exploration": {
@@ -4713,7 +4837,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/nbacg_guer01/APnbacg_guer01.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/nbacg_guer01/APnbacg_guer01.tla",
         "sha256": "0e7528e77217c97ad63ad2387cee2044f307d9becc20ecd5d46ff7887ba55c4a"
       },
       "exploration": {
@@ -4733,7 +4857,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/nbacc_ray97/nbacc_ray97.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/nbacc_ray97/nbacc_ray97.tla",
         "sha256": "c763b946f4135a439c67daa5b3d4ce55977726855b8af8198e453fc795c2f353"
       },
       "exploration": {
@@ -4799,7 +4923,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Paxos/MCVoting.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Paxos/MCVoting.tla",
         "sha256": "c38f90e525e236ddc8a4d64af7b20c43dcfa0729476e69735aa795ca07f341b9"
       },
       "exploration": {
@@ -4870,7 +4994,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Paxos/MCPaxos.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Paxos/MCPaxos.tla",
         "sha256": "4bfd984ceba025ea50abeda3a54ea74acb7dbba3380c44afba87a9130cade3ee"
       },
       "exploration": {
@@ -4890,7 +5014,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SimplifiedFastPaxos/Paxos.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SimplifiedFastPaxos/Paxos.tla",
         "sha256": "1f2a6d31e00be1839081c9f170f84acbe852fe07bb1669a0dcae1af5dfc9f6a9"
       },
       "exploration": {
@@ -4917,7 +5041,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/transaction_commit/PaxosCommit.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/transaction_commit/PaxosCommit.tla",
         "sha256": "95ae4ea62bc1767f233a9e66d21ca6233ccf2464a4f8fd9fabea0fc5c15aebcd"
       },
       "exploration": {
@@ -4937,14 +5061,14 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MultiCarElevator/Elevator.tla",
-        "sha256": "c44366dbf4f4bdef30edade0c8a2faf75fd37b2b7aeb1c04b24e80eb40ed2203"
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MultiCarElevator/Elevator.tla",
+        "sha256": "5072f010b6c90284f61e2d6d2ecb1927e150e734a1d6971639ac2493d94a2b52"
       },
       "exploration": {
         "maximumStateLimit": 100000000,
         "symmetryReduction": "disabled"
       },
-      "moduleSHA256": "c44366dbf4f4bdef30edade0c8a2faf75fd37b2b7aeb1c04b24e80eb40ed2203",
+      "moduleSHA256": "5072f010b6c90284f61e2d6d2ecb1927e150e734a1d6971639ac2493d94a2b52",
       "cfgSHA256": "f41449494507bb7def26453fd0bfc46a3928b6436de0da8d6aa888a13aed410c",
       "timeoutSeconds": 3600
     },
@@ -4957,14 +5081,14 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MultiCarElevator/Elevator.tla",
-        "sha256": "c44366dbf4f4bdef30edade0c8a2faf75fd37b2b7aeb1c04b24e80eb40ed2203"
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MultiCarElevator/Elevator.tla",
+        "sha256": "5072f010b6c90284f61e2d6d2ecb1927e150e734a1d6971639ac2493d94a2b52"
       },
       "exploration": {
         "maximumStateLimit": 100000000,
         "symmetryReduction": "disabled"
       },
-      "moduleSHA256": "c44366dbf4f4bdef30edade0c8a2faf75fd37b2b7aeb1c04b24e80eb40ed2203",
+      "moduleSHA256": "5072f010b6c90284f61e2d6d2ecb1927e150e734a1d6971639ac2493d94a2b52",
       "cfgSHA256": "4ec5881c4d61bd2f605d81c52125d1b76de22bf08ed7bbe848de4b35aeb44372",
       "timeoutSeconds": 3600
     },
@@ -4984,7 +5108,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/CheckpointCoordination/MCCheckpointCoordination.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/CheckpointCoordination/MCCheckpointCoordination.tla",
         "sha256": "b8ec0a17e4a3558e11635b4958872d2d3d02847ffe79a0a592fbc61fb6b10d4c"
       },
       "exploration": {
@@ -5011,7 +5135,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/CheckpointCoordination/MCCheckpointCoordination.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/CheckpointCoordination/MCCheckpointCoordination.tla",
         "sha256": "b8ec0a17e4a3558e11635b4958872d2d3d02847ffe79a0a592fbc61fb6b10d4c"
       },
       "exploration": {
@@ -5062,7 +5186,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/KeyValueStore/MCKVsnap.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/KeyValueStore/MCKVsnap.tla",
         "sha256": "c500a1abde66e13467cdb882071601e9b1442487c47510348ded4e86b34e9329"
       },
       "exploration": {
@@ -5082,7 +5206,7 @@
       "imports": [],
       "dependencies": [],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/bcastFolklore/bcastFolklore.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/bcastFolklore/bcastFolklore.tla",
         "sha256": "1a5daf85a82219184ce6531d1b7600bf5dfc15dd04d98a75d06cf8109496ddd3"
       },
       "exploration": {
@@ -5150,7 +5274,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/YoYo/YoYoAllGraphs.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/YoYo/YoYoAllGraphs.tla",
         "sha256": "20cd0e15e4644f7f320eb598ed4b769ff406e2a2598c47bb897630afa4bca3d4"
       },
       "exploration": {
@@ -5220,7 +5344,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/TLC/TestMCReachability.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/TLC/TestMCReachability.tla",
         "sha256": "cf5d2ec158de5f0c3253ff62f22b569ffa867612aa6c1d473d04bab4ca32b81e"
       },
       "exploration": {
@@ -5266,7 +5390,7 @@
       "cfgSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "timeoutSeconds": 60,
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/dag-consensus/BlockDagTest.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/dag-consensus/BlockDagTest.tla",
         "sha256": "206d49cd5556e79ab464aeaa30bd77ad145c0f56d5b2aa749d8d9657ad83749f"
       }
     },
@@ -5301,14 +5425,14 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/dag-consensus/TLCSailfish1.tla",
-        "sha256": "065bcdb952c4d2b94d2a58d7f9d3009206f1c79f80437d83c6c7142b6f0333d0"
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/dag-consensus/TLCSailfish1.tla",
+        "sha256": "327934aeb19f9444b718843c4b0f76569b175fc054aec8440c4f167e56c0b6a7"
       },
       "exploration": {
         "maximumStateLimit": 1000000,
         "symmetryReduction": "disabled"
       },
-      "moduleSHA256": "065bcdb952c4d2b94d2a58d7f9d3009206f1c79f80437d83c6c7142b6f0333d0",
+      "moduleSHA256": "327934aeb19f9444b718843c4b0f76569b175fc054aec8440c4f167e56c0b6a7",
       "cfgSHA256": "52b3ce7ce5ca649d44a38ff98e6f5772ad39b33e22e0af6df6d1174e9aff9e16",
       "timeoutSeconds": 3600
     },
@@ -5376,7 +5500,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/TLC/TestGraphs.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/TLC/TestGraphs.tla",
         "sha256": "444e8430c69b0598c5f6580f5ce7e4f9304ddb269211c35f997cfeff13063cf3"
       },
       "exploration": {
@@ -5429,7 +5553,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MisraReachability/MCReachabilityTest.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MisraReachability/MCReachabilityTest.tla",
         "sha256": "7827f14e60d73f88687ca2e05dd28d829e88366742e3afa05198751013494ef7"
       },
       "exploration": {
@@ -5466,7 +5590,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/btree/MCbtree.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/btree/MCbtree.tla",
         "sha256": "64655fd6391422f27607da0c3d36617066249c68687d984bdb1113bc98f83ac3"
       },
       "exploration": {
@@ -5498,7 +5622,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/CachingMemory/MCWriteThroughCache.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/CachingMemory/MCWriteThroughCache.tla",
         "sha256": "e17b34c769b096b638fa472198b9e52490145dd02ef3eff66b8fa00b0c734019"
       },
       "exploration": {
@@ -5522,7 +5646,8 @@
         "kvsnap/Functions.tla",
         "kvsnap/Folds.tla",
         "yoyo/SequencesExt.tla",
-        "die-hardest/FiniteSetsExt.tla"
+        "die-hardest/FiniteSetsExt.tla",
+        "boulanger/TLAPS.tla"
       ],
       "dependencies": [
         {
@@ -5572,10 +5697,14 @@
         {
           "importingModule": "FiniteSetsExt",
           "importedModule": "Functions"
+        },
+        {
+          "importingModule": "EWD998",
+          "importedModule": "TLAPS"
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd998/EWD998Chan.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ewd998/EWD998Chan.tla",
         "sha256": "ebdb5e9c6469fb1afc3b12198e1e2159b3ff3fa76d7bd15e5e11dce92b72313c"
       },
       "exploration": {
@@ -5649,7 +5778,7 @@
         }
       ],
       "sourceInput": {
-        "path": "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd687a/MCEWD687a.tla",
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ewd687a/MCEWD687a.tla",
         "sha256": "477da942e332af07b818c3edcd78cb1245704874f7e86e66231aabc4f624b432"
       },
       "exploration": {

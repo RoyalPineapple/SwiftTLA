@@ -50,8 +50,8 @@ struct DiningPhilosophersCorpusConfigurationTests {
         let ap = try #require(cases.last)
         #expect(ap.imports == [cases[0].module])
         #expect(ap.dependencies.count == 1)
-        #expect(ap.dependencies.first?.importingModule == "APDiningPhilosophers")
-        #expect(ap.dependencies.first?.importedModule == "DiningPhilosophers")
+        #expect(ap.dependencies.first?.importingModule == "APDiningPhilosophersPCal")
+        #expect(ap.dependencies.first?.importedModule == "DiningPhilosophersPCal")
     }
 
     @Test("missing or unknown scenarios cannot fall back to default model checks", arguments: [nil, "", "NP4"] as [String?])
