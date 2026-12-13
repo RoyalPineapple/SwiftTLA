@@ -64,6 +64,7 @@ package enum ValidationEvidenceComparison {
         let actions: [RenderedAction]
         let directory: URL
         private let maximumStates: Int
+        private let graphSHA256: String
 
         package init(
             native: URL, oracle: URL, caseID: String, maximumStates: Int,
@@ -80,9 +81,17 @@ package enum ValidationEvidenceComparison {
             let tlc = try decoder.decode(GeneratedTLCOracleReport.self,
                 from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
             try requireBudget(native: swift.maximumStates, generated: tlc.maximumStates)
+            graphSHA256 = try SHA256.hex(Data(contentsOf: input, options: .mappedIfSafe))
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             try measured("shared generated TLC spool") {
                 _ = try spoolTLC(input, caseID: caseID, actions: actions, in: directory, executable: executable, kind: "native")
+            }
+            try requireMatchingGraph()
+        }
+
+        private func requireMatchingGraph() throws {
+            guard try SHA256.hex(Data(contentsOf: input, options: .mappedIfSafe)) == graphSHA256 else {
+                throw ValidationEvidenceComparisonError.invalidEvidence("prepared generated graph changed")
             }
         }
 
@@ -94,6 +103,7 @@ package enum ValidationEvidenceComparison {
         }
 
         fileprivate func materialize(in destination: URL, consuming: Bool) throws {
+            try requireMatchingGraph()
             let fm = FileManager.default
             for file in try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
                 let target = destination.appendingPathComponent(file.lastPathComponent)

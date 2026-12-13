@@ -116,6 +116,21 @@ struct ValidationEvidenceComparisonTests {
         #expect(!FileManager.default.fileExists(atPath: rejected.path))
     }
 
+    @Test("a prepared generated graph cannot survive replacement at the same path")
+    func preparedSpoolRejectsReplacedGraph() throws {
+        let root = try fixture(maximumStates: 2)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let native = root.appendingPathComponent("native")
+        let oracle = root.appendingPathComponent("oracle")
+        let prepared = try ValidationEvidenceComparison.GeneratedSpool(native: native, oracle: oracle, caseID: "fixture",
+            maximumStates: 2, actions: actions, directory: root.appendingPathComponent("prepared"))
+        try writeGzip(tlcGraph(edgeCount: 1, actionName: "Other"),
+            to: oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz"))
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("prepared generated graph changed")) {
+            try compare(root, actions: actions, prepared: prepared)
+        }
+    }
+
     @Test("procedure source names map to emitted native and TLC action names")
     func procedureActionAliasMatches() throws {
         let root = try fixture(nativeAction: "enter", tlcAction: "enter")
