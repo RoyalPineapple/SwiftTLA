@@ -36,6 +36,18 @@ struct DictionaryKeyExtensionTests {
             || client.output.contains("Dictionary projection refused unchanged=true"), "\(client.output)")
     }
 
+    @Test(arguments: [false, true])
+    func nestedOrdinaryDictionaryChecksInsertionBeforeReplacingRecord(customWitness: Bool) throws {
+        let client = try runExternalGeneratedConsumer(files: Fixture.files(
+            declaration: Fixture.nestedModel, client: Fixture.nestedMacroClient, at: customWitness ? .separateFile : nil))
+        Attachment.record(Array(client.output.utf8), named: "nested-dictionary-\(customWitness ? "extension" : "control").log")
+        try #require(client.status == 0, "\(client.output)")
+        #expect(client.output.contains("Formal dictionary exact=true"), "\(client.output)")
+        #expect(client.output.contains("Model initial exact=true"), "\(client.output)")
+        let expected = customWitness ? "Dictionary projection refused unchanged=true" : "Model after count=2 exact=true"
+        #expect(client.output.contains(expected), "\(client.output)")
+    }
+
     @Test(arguments: DictionaryKeyWitnessLocation.allCases)
     func sourceExportPreservesFormalKeyActionOrRejectsVisibleWitness(_ location: DictionaryKeyWitnessLocation) throws {
         let original = try CompiledModel(source: Fixture.model, declarationNamed: "ExtensionDictionaryKeys").render()

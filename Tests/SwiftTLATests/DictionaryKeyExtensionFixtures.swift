@@ -42,6 +42,34 @@ enum DictionaryKeyExtensionFixture {
         }
         """
 
+    static let nestedModel = """
+        import SwiftTLA
+        import SwiftTLAMacros
+
+        @TLAModel
+        enum ExtensionDictionaryKeys {
+            \(keyDeclaration(formal: true))
+
+            struct Box: Hashable, Sendable {
+                var entries: [Key: Int]
+                var note: Int
+            }
+            struct State { var box: Box }
+            enum Action: String, CaseIterable, Sendable { case insert }
+
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self, initially: .init(box: .oneOf(SetExpr<Box>.literal(
+                    Box.expression(entries: Dictionary<Key, Int>.mapping(
+                        over: SetExpr<Key>.literal(Key(id: 1, group: false))) { _ in 11 }, note: 7)
+                )))) { state in
+                    Do(Action.insert) {
+                        state.box.entries.updateValue(22, forKey: Key(id: 2, group: false))
+                    }
+                }
+            }
+        }
+        """
+
     static let witness = """
         extension ExtensionDictionaryKeys.Key {
             static func == (lhs: Self, rhs: Self) -> Bool { lhs.group == rhs.group }
@@ -74,7 +102,17 @@ enum DictionaryKeyExtensionFixture {
         }
         """#
 
-    static let macroClient = #"""
+    static let macroClient = observer(nested: false)
+    static let nestedMacroClient = observer(nested: true)
+
+    private static func observer(nested: Bool) -> String {
+        let variable = nested ? "box" : "entries"
+        let storedDictionary = nested ? "machine.state.box.entries" : "machine.state.entries"
+        let projectedDictionary = nested ? """
+            guard case .record(let box)? = projected, box.value(named: "note") == .int(7) else { return nil }
+            return box.value(named: "entries")
+            """ : "return projected"
+        return #"""
         import SwiftTLA
 
         @main struct Client {
@@ -87,7 +125,11 @@ enum DictionaryKeyExtensionFixture {
                 let record2: TLAValue = .record(["group": .bool(false), "id": .int(2)])
                 let initial: TLAValue = .function([record1: .int(11)])
                 let expected: TLAValue = .function([record1: .int(11), record2: .int(22)])
-                let entries = TLAStateProjection.Token(validating: "entries")!
+                let token = TLAStateProjection.Token(validating: "\#(variable)")!
+                func formalEntries(of machine: Model.Machine) throws -> TLAValue? {
+                    let projected = try machine.formalProjection(of: machine.snapshot).value(for: token)
+                    \#(projectedDictionary)
+                }
 
                 var formal: FormalDictionary<Model.Key, Int> = [first: 11]
                 formal[second] = 22
@@ -95,7 +137,7 @@ enum DictionaryKeyExtensionFixture {
 
                 var machine = try Model.Machine.makeMachine()
                 let before = machine.snapshot
-                let initialValue = try machine.formalProjection(of: before).value(for: entries)
+                let initialValue = try formalEntries(of: machine)
                 print("Model initial exact=\(initialValue == initial)")
                 do {
                     try machine.send(.insert)
@@ -105,9 +147,11 @@ enum DictionaryKeyExtensionFixture {
                     print("Dictionary projection refused unchanged=\(machine.snapshot == before)")
                     return
                 }
-                let actual = try machine.formalProjection(of: machine.snapshot).value(for: entries)
-                print("Model after count=\(machine.state.entries.count) exact=\(actual == expected)")
+                let authored: [Model.Key: Int] = \#(storedDictionary)
+                let actual = try formalEntries(of: machine)
+                print("Model after count=\(authored.count) exact=\(actual == expected)")
             }
         }
         """#
+    }
 }
