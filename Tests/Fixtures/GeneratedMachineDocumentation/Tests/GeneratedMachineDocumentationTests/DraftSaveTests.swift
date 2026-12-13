@@ -6,7 +6,7 @@ struct DraftSaveTests {
     @MainActor
     @Test("The app surface connects typed starts, actions, effects, and selected checks")
     func publicDraftSaveSurface() async throws {
-        let configuration = DraftSave.Configuration(acknowledgeEveryEdit: false)
+        let configuration = try DraftSave.Configuration(acknowledgeEveryEdit: false)
         let start = try DraftSave.Machine.makeMachine(configuration: configuration)
         let state: DraftSave.State = start.state
         let restored = try DraftSave.Machine.makeMachine(state, configuration: configuration)
