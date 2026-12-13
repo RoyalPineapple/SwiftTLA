@@ -1023,6 +1023,26 @@ public func Do<Name: CaseIterable & RawRepresentable & Sendable, Fields: Generat
     Do(label, when: condition) { StepCopyFields<Fields>(copies).statements }
 }
 
+private func parameterizedAtomicStep<each DomainExpression: TypedExpression>(
+    _ label: String,
+    _ body: (repeat Expr<(each DomainExpression).ExpressionValue.Element>) -> [StepStatement],
+    _ domains: repeat (name: String, expression: each DomainExpression)
+) -> AtomicStep where repeat (each DomainExpression).ExpressionValue: FormalSetValue {
+    let statements = body(repeat Expr<(each DomainExpression).ExpressionValue.Element>(.variable((each domains).name)))
+        .map(\.model)
+    var bindings: [ActionBinding] = []
+    for domain in repeat each domains {
+        bindings.append(actionDomainBinding(domain.expression, named: domain.name))
+    }
+    return AtomicStep(model: .init(label: .init(name: label), statements: statements), bindings: bindings)
+}
+
+private func actionDomainBinding<Domain: FormalSetValue>(
+    _ domain: some TypedExpression<Domain>, named name: String
+) -> ActionBinding {
+    .init(name: name, domain: domain.stateExpr, generatedSwiftType: swiftSurfaceTypeName(for: Domain.Element.self))
+}
+
 /// Defines an independent action with one typed argument from a finite domain.
 public func Do<Name: CaseIterable & RawRepresentable & Sendable, Domain: FormalSetValue>(
     _ label: Name,
@@ -1030,10 +1050,7 @@ public func Do<Name: CaseIterable & RawRepresentable & Sendable, Domain: FormalS
     _name: String = "member",
     @DoBuilder _ body: (Expr<Domain.Element>) -> [StepStatement]
 ) -> AtomicStep where Name.RawValue == String {
-    AtomicStep(model: .init(label: .init(name: label.rawValue),
-        statements: body(Expr(.variable(_name))).map(\.model)),
-        bindings: [.init(name: _name, domain: domain.stateExpr,
-            generatedSwiftType: swiftSurfaceTypeName(for: Domain.Element.self))])
+    parameterizedAtomicStep(label.rawValue, body, (name: _name, expression: domain))
 }
 
 /// Defines an independent action over the Cartesian product of two finite domains.
@@ -1045,14 +1062,8 @@ public func Do<Name: CaseIterable & RawRepresentable & Sendable, First: FormalSe
     _secondName: String = "second",
     @DoBuilder _ body: (Expr<First.Element>, Expr<Second.Element>) -> [StepStatement]
 ) -> AtomicStep where Name.RawValue == String {
-    AtomicStep(model: .init(label: .init(name: label.rawValue),
-        statements: body(Expr(.variable(_firstName)), Expr(.variable(_secondName))).map(\.model)),
-        bindings: [
-            .init(name: _firstName, domain: first.stateExpr,
-                generatedSwiftType: swiftSurfaceTypeName(for: First.Element.self)),
-            .init(name: _secondName, domain: second.stateExpr,
-                generatedSwiftType: swiftSurfaceTypeName(for: Second.Element.self))
-        ])
+    parameterizedAtomicStep(label.rawValue, body,
+        (name: _firstName, expression: first), (name: _secondName, expression: second))
 }
 
 /// Defines an independent action over the Cartesian product of three finite domains.
@@ -1066,17 +1077,9 @@ public func Do<Name: CaseIterable & RawRepresentable & Sendable, First: FormalSe
     _thirdName: String = "third",
     @DoBuilder _ body: (Expr<First.Element>, Expr<Second.Element>, Expr<Third.Element>) -> [StepStatement]
 ) -> AtomicStep where Name.RawValue == String {
-    AtomicStep(model: .init(label: .init(name: label.rawValue),
-        statements: body(Expr(.variable(_firstName)), Expr(.variable(_secondName)),
-            Expr(.variable(_thirdName))).map(\.model)),
-        bindings: [
-            .init(name: _firstName, domain: first.stateExpr,
-                generatedSwiftType: swiftSurfaceTypeName(for: First.Element.self)),
-            .init(name: _secondName, domain: second.stateExpr,
-                generatedSwiftType: swiftSurfaceTypeName(for: Second.Element.self)),
-            .init(name: _thirdName, domain: third.stateExpr,
-                generatedSwiftType: swiftSurfaceTypeName(for: Third.Element.self))
-        ])
+    parameterizedAtomicStep(label.rawValue, body,
+        (name: _firstName, expression: first), (name: _secondName, expression: second),
+        (name: _thirdName, expression: third))
 }
 
 /// Repeats a labeled atomic step without a loop condition.
