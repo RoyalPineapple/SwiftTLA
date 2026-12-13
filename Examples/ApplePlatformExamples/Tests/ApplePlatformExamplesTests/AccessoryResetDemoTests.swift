@@ -15,6 +15,8 @@ final class AccessoryResetDemoTests: XCTestCase {
         XCTAssertEqual(first.coverage.propertyResults[.AccessoryNeedsPower]?.observed, .violated)
         XCTAssertEqual(first.coverage.selectionSummary, .failed)
         guard case .counterexample(let witness) = first.outcome else { return XCTFail(first.description) }
+        let location = try XCTUnwrap(witness.invariantLocation(for: .AccessoryNeedsPower))
+        XCTAssertTrue(location.file.hasSuffix("AccessoryResetPair.swift"))
         XCTAssertTrue(demo.canReplay)
 
         try demo.replayFailure()

@@ -1,6 +1,8 @@
+import AccessoryPolicy
 import Foundation
 import SwiftTLA
 import SwiftTLANativeCompiler
+import SwiftTLAStandardLibraries
 import Testing
 
 /// The pinned TLC, run on a pair's exported TLA+, finds the states the generated pair finds.
@@ -33,12 +35,16 @@ struct PairedMachineTLCTests {
             "Examples/ApplePlatformExamples/Sources/AccessoryReset/AccessoryResetPair.swift")
         let source = try String(contentsOf: fixture, encoding: .utf8)
         let rendered = try CompiledModel(source: source, declarationNamed: "AccessoryResetPair",
-            fileName: fixture.path).render()
+            fileName: fixture.path, linked: TLAStandardLibrary.linked + [ResetPolicy.self]).render()
+        let bundle = try rendered.tlaBundle
+        try bundle.validateDeclaredClosure()
+        #expect(bundle.imports.filter { $0.name == "ResetPolicy" }.count == 1)
+        #expect(bundle.tla.contains("ResetPolicy!accepts("))
 
         let native = try runExternalGeneratedConsumer(files: [
             (fixture.lastPathComponent, source),
             ("CheckAccessoryReset.swift", Self.nativeAccessoryResetCheck),
-        ])
+        ], linkedLibrary: ("AccessoryPolicy", "AccessoryModelPlugin"))
         try #require(native.status == 0, "\(native.output)")
         let nativeCount = try #require(Int(native.output.trimmingCharacters(in: .whitespacesAndNewlines)), "\(native.output)")
 

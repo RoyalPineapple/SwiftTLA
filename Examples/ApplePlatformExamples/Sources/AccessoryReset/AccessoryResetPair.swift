@@ -1,5 +1,11 @@
+import AccessoryPolicy
 import SwiftTLA
 import SwiftTLAMacros
+
+@attached(member, names: arbitrary)
+@attached(memberAttribute)
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
+macro AccessoryModel() = #externalMacro(module: "AccessoryModelPlugin", type: "AccessoryModelPlugin.ModelMacro")
 
 @TLAEffects
 enum ResetHubEffect: Sendable {
@@ -12,7 +18,7 @@ enum ResetAccessoryEffect: Sendable {
 }
 
 /// A model of a hub reset and the notification that clears its accessory's connection.
-@TLAModel
+@AccessoryModel
 enum AccessoryResetPair {
     @TLAModel
     enum Hub {
@@ -67,9 +73,9 @@ enum AccessoryResetPair {
         #spec(running: Hub.self, Accessory.self) { hub, accessory, link in
             Deliver(accessory.effects.requestLink, to: hub, as: .linkRequested)
             Deliver(hub.effects.linkLost, to: accessory, as: .disconnect, unaccepted: .discard)
-            Always("AccessoryNeedsPower") { !link.isQuiet || !accessory.state.connected || hub.state.powered }
+            Always("AccessoryNeedsPower") { !link.isQuiet || ResetPolicy.accepts(accessory.state.connected, hub.state.powered) }
             Always("InstalledNoticeKeepsAccessorySafe") {
-                !hub.state.sendsResetNotice || !link.isQuiet || !accessory.state.connected || hub.state.powered
+                !hub.state.sendsResetNotice || !link.isQuiet || ResetPolicy.accepts(accessory.state.connected, hub.state.powered)
             }
             Reachable("ResetNoticeInstalled") { hub.state.sendsResetNotice }
         }

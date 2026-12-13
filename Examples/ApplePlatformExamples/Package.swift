@@ -1,5 +1,6 @@
 // swift-tools-version: 5.9
 
+import CompilerPluginSupport
 import Foundation
 import PackageDescription
 
@@ -28,12 +29,25 @@ let package = Package(
         .executable(name: "sort-visualizer", targets: ["SortVisualizer"])
     ],
     dependencies: [
-        .package(name: "SwiftTLA", path: "../..")
+        .package(name: "SwiftTLA", path: "../.."),
+        .package(url: "https://github.com/swiftlang/swift-syntax", exact: "602.0.0")
     ],
     targets: [
+        .target(name: "AccessoryPolicy", dependencies: [
+            .product(name: "SwiftTLA", package: "SwiftTLA"),
+            .product(name: "SwiftTLADeclarations", package: "SwiftTLA")
+        ]),
+        .macro(name: "AccessoryModelPlugin", dependencies: [
+            "AccessoryPolicy",
+            .product(name: "SwiftTLA", package: "SwiftTLA"),
+            .product(name: "SwiftTLAModelExpansion", package: "SwiftTLA"),
+            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
+        ]),
         .target(
             name: "AccessoryReset",
             dependencies: [
+                "AccessoryPolicy", "AccessoryModelPlugin",
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ]

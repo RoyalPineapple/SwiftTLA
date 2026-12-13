@@ -35,7 +35,8 @@ The [model](Sources/AccessoryReset/AccessoryResetPair.swift) runs a hub and an a
 No Bluetooth hardware is involved.
 
 A hub reset can leave the accessory reporting a connection after the hub loses power.
-The check asks whether a connected accessory needs a powered hub once both message queues are empty.
+Once both message queues are empty, the check applies the [shared policy](Sources/AccessoryPolicy/ResetPolicy.swift).
+A connected accessory requires a powered hub. Both invariants call that policy through the same linked library.
 Replay the failure, install reset notifications, then check the same rule again.
 Installation also sends a disconnect so it can repair a connection left over from an earlier reset.
 
