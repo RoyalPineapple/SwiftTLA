@@ -113,39 +113,62 @@ struct PlusCalFileLayoutTests {
 
     @Test("typed PlusCal assignment selectors preserve contextual field names and ordinary lookalikes")
     func contextualAssignmentSelectors() throws {
-        let compiled = try compiledFixture(ContextualPlusCalSelectors.self, in: "PlusCalFileLayoutTests.swift")
-        let source = try compiled.render().plusCalBundle().root.tla
+        let fields = ["DOMAIN", "_", "WF_", "SwiftTLA_PlusCalField_DOMAIN", "ordinary"]
+        let values = ["payload.SwiftTLA_PlusCalField_DOMAIN", "payload.SwiftTLA_PlusCalField__",
+            "payload.SwiftTLA_PlusCalField_WF_", "write ordinary lookalike", "leave the next field alone"]
+        let record = TLARecord(fields.map { .init($0, .string("initial")) })
+        let writes: [AlgorithmComponentModel] = zip(fields, values).enumerated().map { index, pair in
+            .step(.init(label: .init(name: "write\(index)"), statements: [
+                .set(target: .field(.root("payload"), pair.0), value: .value(.string(pair.1)))
+            ]))
+        }
+        let algorithm = Algorithm(model: .init(name: "ContextualPlusCalSelectors", components: [
+            .shared(.init(root: "payload", initialization: .value(.record(record))))
+        ] + writes + [.step(.init(label: .init(name: "finish"), statements: [.stop]))]))
+        let source = try renderedSourceAlgorithmPlusCal(algorithm)
         let boundary = try #require(source.range(of: "\\* BEGIN TRANSLATION"))
         let authored = source[..<boundary.lowerBound]
-        #expect(authored.contains("payload.DOMAIN := 1;"))
-        #expect(authored.contains("payload.WF_ := 2;"))
-        #expect(authored.contains("payload.SwiftTLA_PlusCalField_DOMAIN := 3;"))
-    }
-}
-
-@TLAModel
-private enum ContextualPlusCalSelectors {
-    struct Payload: Hashable, Sendable {
-        let DOMAIN: Int
-        let WF_: Int
-        let SwiftTLA_PlusCalField_DOMAIN: Int
+        let assignments = authored.split(separator: "\n").filter { $0.hasPrefix("    payload.") }
+        #expect(assignments.map(String.init) == [
+            #"    payload.DOMAIN := "payload.SwiftTLA_PlusCalField_DOMAIN";"#,
+            #"    payload._ := "payload.SwiftTLA_PlusCalField__";"#,
+            #"    payload.WF_ := "payload.SwiftTLA_PlusCalField_WF_";"#,
+            #"    payload.SwiftTLA_PlusCalField_DOMAIN := "write ordinary lookalike";"#,
+            #"    payload.ordinary := "leave the next field alone";"#
+        ])
     }
 
-    struct State { var payload: Payload }
-    enum Action: String, CaseIterable, Sendable { case writeDomain, writeFairness, writeLookalike }
+    @Test("translation marks preserve standalone comments and normalize the split's blank separators")
+    func translationTriviaBoundaries() throws {
+        let x = try IdentifierSyntax(validating: "x")
+        let body: [TLAModuleSource.Section] = [
+            .trivia([]), .trivia(.lineComment(#"\* payload.SwiftTLA_PlusCalField_DOMAIN"#)), .rendered(""),
+            .syntax(DeclListSyntax([.variables(try VariablesDeclSyntax([x]))])), .trivia([]),
+            .trivia(.blockComment("(* payload.SwiftTLA_PlusCalField_WF_ *)")), .rendered("")
+        ]
+        let sections = try PlusCalTranslationSection.split(body: body, before: [], after: [])
+        let module = TLAModuleSource(name: "Boundary", extends: [], sections: PlusCalTranslationSection.markedSections(sections.translation))
+        #expect(module.text == #"""
+            ---- MODULE Boundary ----
+            \* BEGIN TRANSLATION
+            \* payload.SwiftTLA_PlusCalField_DOMAIN
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope,
-                payload: .value(Payload(DOMAIN: 0, WF_: 0, SwiftTLA_PlusCalField_DOMAIN: 0)))
-            Algorithm("ContextualPlusCalSelectors") {
-                Do(Action.writeDomain) { Assign(state.payload.DOMAIN, to: 1) }
-                Do(Action.writeFairness) { Assign(state.payload.WF_, to: 2) }
-                Do(Action.writeLookalike) {
-                    Assign(state.payload.SwiftTLA_PlusCalField_DOMAIN, to: 3)
-                    Stop()
-                }
-            }
-        }
+            VARIABLES x
+
+            (* payload.SwiftTLA_PlusCalField_WF_ *)
+            \* END TRANSLATION
+            ====
+
+            """#)
+
+        let empty = try PlusCalTranslationSection.split(body: [.trivia([]), .rendered("")], before: [], after: [])
+        let emptyModule = TLAModuleSource(name: "Boundary", extends: [], sections: PlusCalTranslationSection.markedSections(empty.translation))
+        #expect(emptyModule.text == #"""
+            ---- MODULE Boundary ----
+            \* BEGIN TRANSLATION
+            \* END TRANSLATION
+            ====
+
+            """#)
     }
 }
