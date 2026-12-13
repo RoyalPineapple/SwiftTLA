@@ -267,15 +267,10 @@ extension NativeSwiftEmitter {
                 try SwiftTLA._nativeFormalProjection([\(publicFields)])
             }
             public func formalInteractions() throws -> [SwiftTLA.FormalPublicActionContract] {
-                try interactions.map {
-                    try $0._formalContract(state: Self.interactionProjection, call: Machine._formalCall(for:))
-                }
+                try Machine.Expect._formalContracts(interactions, project: Self.interactionProjection, call: Machine._formalCall(for:))
             }
             public func checkPublicActions() throws -> [SwiftTLA.PublicActionResult] {
-                interactions.map {
-                    $0._check(make: { try Machine.makeMachine($0\(hasConfiguration ? ", configuration: configuration" : "")) },
-                              send: { try $0.send($1) }, state: { $0.state })
-                }
+                Machine.Expect._checkAll(interactions) { try Machine.makeMachine($0\(hasConfiguration ? ", configuration: configuration" : "")) }
             }
         """ : ""
         let peerAPI: String
