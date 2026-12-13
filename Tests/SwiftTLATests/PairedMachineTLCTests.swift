@@ -30,7 +30,7 @@ struct PairedMachineTLCTests {
           .enabled(if: pinnedTLCIsInstalled))
     func accessoryResetRepair() throws {
         let fixture = packageRoot().appendingPathComponent(
-            "Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/AccessoryResetPairFixture.swift")
+            "Examples/ApplePlatformExamples/Sources/AccessoryReset/AccessoryResetPair.swift")
         let source = try String(contentsOf: fixture, encoding: .utf8)
         let rendered = try CompiledModel(source: source, declarationNamed: "AccessoryResetPair",
             fileName: fixture.path).render()

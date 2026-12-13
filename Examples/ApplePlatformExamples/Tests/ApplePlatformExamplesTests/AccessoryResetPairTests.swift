@@ -1,3 +1,4 @@
+@testable import AccessoryReset
 import SwiftTLA
 import XCTest
 

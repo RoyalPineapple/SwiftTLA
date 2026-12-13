@@ -15,6 +15,7 @@ let package = Package(
     name: "ApplePlatformExamples",
     platforms: [.macOS(.v14)],
     products: [
+        .library(name: "AccessoryReset", targets: ["AccessoryReset"]),
         .library(name: "Bluetooth", targets: ["Bluetooth"]),
         .library(name: "AVPipeline", targets: ["AVPipeline"]),
         .library(name: "MergeAlgorithm", targets: ["MergeAlgorithm"]),
@@ -29,6 +30,13 @@ let package = Package(
         .package(name: "SwiftTLA", path: "../..")
     ],
     targets: [
+        .target(
+            name: "AccessoryReset",
+            dependencies: [
+                .product(name: "SwiftTLA", package: "SwiftTLA"),
+                .product(name: "SwiftTLAMacros", package: "SwiftTLA")
+            ]
+        ),
         .target(
             name: "Bluetooth",
             dependencies: [
@@ -85,7 +93,7 @@ let package = Package(
             dependencies: [
                 .product(name: "SwiftTLANativeCompiler", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
-                "Bluetooth", "AVPipeline", "MergeAlgorithm"
+                "AccessoryReset", "Bluetooth", "AVPipeline", "MergeAlgorithm"
             ]
         )
     ]
