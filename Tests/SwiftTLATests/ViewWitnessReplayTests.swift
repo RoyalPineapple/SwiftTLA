@@ -96,6 +96,12 @@ struct ViewWitnessReplayTests {
         #expect(report.selectionSummary == .failed)
         #expect(report.effectiveFairness?.map(\.isStrong) == [false])
         #expect(report.description.contains("Repeat forever"))
+        let steps = report.description.split(separator: "\n").filter { $0.contains("[snapshot ") }
+        try #require(steps.count == 4)
+        #expect(steps[0].hasSuffix("[snapshot 0]"))
+        #expect(steps[1].hasSuffix("[snapshot 0]"))
+        #expect(steps[2].hasSuffix("[snapshot 1]"))
+        #expect(steps[3].hasSuffix("[snapshot 0]"))
 
         let witness = try #require(result.witness)
         #expect(witness.prefix == [initial.snapshot])

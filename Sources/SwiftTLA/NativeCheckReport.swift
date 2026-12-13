@@ -303,11 +303,19 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         func name(_ property: Machine.Property) -> String {
             Machine.propertyDisplayNames[property] ?? String(describing: property)
         }
+        // A public state description can hide control state. Number the complete snapshots
+        // encountered in this report's paths, reusing the number on a return to the same state.
+        var snapshotIDs: [Machine.Snapshot: Int] = [:]
+        func describeTraceState(_ state: Machine.Snapshot) throws -> String {
+            let id = snapshotIDs[state] ?? snapshotIDs.count
+            snapshotIDs[state] = id
+            return try "\(machine.describeForReport(state)) [snapshot \(id)]"
+        }
         func step(_ action: Machine.Action?, _ state: Machine.Snapshot) throws -> String {
             let label = action.map { ".\($0)" } ?? "unchanged (implicit stutter)"
             let requests = action == nil ? [] : try machine.describeEffects(arrivingAt: state)
             let effects = requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")
-            return try "\(label) → \(machine.describeForReport(state))\(effects)"
+            return try "\(label) → \(describeTraceState(state))\(effects)"
         }
         func describeFairness(_ scopes: [FairnessScope]) -> String {
             if scopes.isEmpty { return "none" }
@@ -350,7 +358,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             goals[property] = .reached(path: path, atConstraintBoundary: boundary)
             appendResult(property, observed: .satisfied, verdict: "REACHED"
                 + (path.count == 1 ? " at start" : "") + (boundary ? " · matched at constraint boundary" : ""))
-            if let first = path.first { lines.append(try "From \(machine.describeForReport(first.state))") }
+            if let first = path.first { lines.append(try "From \(describeTraceState(first.state))") }
             for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }
         }
         for property in selectedGoals { goals[property] = .undetermined }
@@ -373,7 +381,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             let foundDeadlock = witness.violations.contains(.deadlock)
             deadlockVerdict = foundDeadlock ? .violated : nil
             if foundDeadlock { lines.append("DEADLOCK" + deadlockIntent) }
-            if let first = witness.trace.first { lines.append(try "From \(machine.describeForReport(first.state))") }
+            if let first = witness.trace.first { lines.append(try "From \(describeTraceState(first.state))") }
             for index in witness.trace.indices.dropFirst() {
                 let edge = witness.trace[index]
                 lines.append(try step(edge.action, edge.state))
@@ -421,9 +429,9 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                     appendResult(property, observed: observed,
                         verdict: "\(String(describing: result.status).uppercased()) · \(result.reason.rawValue)")
                     if let witness = result.witness {
-                        if let first = witness.prefix.first { lines.append(try "Prefix from \(machine.describeForReport(first))") }
+                        if let first = witness.prefix.first { lines.append(try "Prefix from \(describeTraceState(first))") }
                         for (action, state) in zip(witness.prefixActions, witness.prefix.dropFirst()) { lines.append(try step(action, state)) }
-                        if let first = witness.cycle.first { lines.append(try "Repeat forever from \(machine.describeForReport(first))") }
+                        if let first = witness.cycle.first { lines.append(try "Repeat forever from \(describeTraceState(first))") }
                         for (action, state) in zip(witness.cycleActions, witness.cycle.dropFirst()) { lines.append(try step(action, state)) }
                     }
                 } else if Machine.invariantProperties.contains(property) {
