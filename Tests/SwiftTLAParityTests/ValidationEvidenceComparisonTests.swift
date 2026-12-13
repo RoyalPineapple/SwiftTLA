@@ -671,6 +671,12 @@ struct ValidationEvidenceComparisonTests {
             withIntermediateDirectories: true)
         try writeGzip(tlcGraph(edgeCount: 1), to: generated)
         try writeGzip(tlcGraph(edgeCount: 1, source: 303, target: 404), to: reference)
+        let completed: [String: Any] = ["caseID": "fixture", "invocation": ["exitStatus": 0]]
+        let generatedReceipt = generated.deletingLastPathComponent().appendingPathComponent("tlc-process.json")
+        let referenceReceipt = reference.deletingLastPathComponent().appendingPathComponent("tlc-process.json")
+        let receipt = try JSONSerialization.data(withJSONObject: completed)
+        try receipt.write(to: generatedReceipt)
+        try receipt.write(to: referenceReceipt)
         let prior = UpstreamTLCParityReport(
             schema: "swifttla.upstream-tlc-parity", caseID: "fixture", result: "exact",
             graphCompared: true, difference: nil,
@@ -697,6 +703,27 @@ struct ValidationEvidenceComparisonTests {
             == "complete labeled edge set")
         let retained = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
         #expect(retained.result == "different")
+
+        try writeGzip(tlcGraph(edgeCount: 1, source: 303, target: 404), to: reference)
+        try FileManager.default.removeItem(at: referenceReceipt)
+        try JSONEncoder().encode(prior).write(to: report)
+        #expect(throws: UpstreamTLCParityError.invalidOutcome("missing retained TLC process: reference-graph")) {
+            _ = try UpstreamTLCParity.recompareCached(
+                id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root)
+        }
+        let missing = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
+        #expect(missing.result != "exact")
+
+        var interrupted = completed
+        interrupted["invocation"] = ["exitStatus": 12]
+        try JSONSerialization.data(withJSONObject: interrupted).write(to: referenceReceipt)
+        try JSONEncoder().encode(prior).write(to: report)
+        #expect(throws: UpstreamTLCParityError.invalidOutcome("retained TLC graph: reference-graph")) {
+            _ = try UpstreamTLCParity.recompareCached(
+                id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root)
+        }
+        let incomplete = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
+        #expect(incomplete.result != "exact")
     }
 
     private func compare(_ root: URL, actions selectedActions: [RenderedAction]? = nil,

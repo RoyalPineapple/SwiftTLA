@@ -596,14 +596,10 @@ package enum UpstreamTLCParity {
 
         // A failed replay must not leave a previously exact verdict behind.
         try write(report("cached graph comparison incomplete"), to: directory)
-        func graph(_ side: String) -> URL {
-            let full = directory.appendingPathComponent("\(side)-full-graph")
-            let retained = FileManager.default.fileExists(atPath: full.path)
-                ? full : directory.appendingPathComponent("\(side)-graph")
-            return retained.appendingPathComponent("graph-events.bin.gz")
-        }
         let difference = try ValidationEvidenceComparison.compareTLCGraphs(
-            caseID: id, generated: graph("generated"), reference: graph("reference"),
+            caseID: id,
+            generated: completedRetainedGraph("generated", id: id, in: directory),
+            reference: completedRetainedGraph("reference", id: id, in: directory),
             actions: actions, in: directory, maximumGeneratedStates: maximumStates, spoolExecutable: spoolExecutable)
         let refreshed = report(difference)
         try write(refreshed, to: directory)
@@ -625,10 +621,16 @@ package enum UpstreamTLCParity {
     private static func completedRetainedGraph(_ side: String, id: String, in directory: URL) throws -> URL {
         for name in ["\(side)-full-graph", "\(side)-graph"] {
             let root = directory.appendingPathComponent(name)
+            guard FileManager.default.fileExists(atPath: root.path) else { continue }
             let graph = root.appendingPathComponent("graph-events.bin.gz")
-            guard FileManager.default.fileExists(atPath: graph.path) else { continue }
-            let process = try JSONSerialization.jsonObject(with:
-                Data(contentsOf: root.appendingPathComponent("tlc-process.json"))) as? [String: Any]
+            guard FileManager.default.fileExists(atPath: graph.path) else {
+                throw UpstreamTLCParityError.invalidOutcome("missing retained TLC graph: \(name)")
+            }
+            let receipt = root.appendingPathComponent("tlc-process.json")
+            guard FileManager.default.fileExists(atPath: receipt.path) else {
+                throw UpstreamTLCParityError.invalidOutcome("missing retained TLC process: \(name)")
+            }
+            let process = try JSONSerialization.jsonObject(with: Data(contentsOf: receipt)) as? [String: Any]
             guard let invocation = process?["invocation"] as? [String: Any],
                   invocation["exitStatus"] as? Int == 0,
                   process?["caseID"] as? String == id else {
@@ -669,6 +671,11 @@ package enum UpstreamTLCParity {
         }
         let invocation = receipt?["invocation"] as? [String: Any]
         let arguments = invocation?["arguments"] as? [String]
+        func argumentsAfter(_ flag: String, in arguments: [String]) -> [String] {
+            arguments.indices.filter { arguments[$0] == flag }.map { index in
+                index + 1 < arguments.count ? arguments[index + 1] : ""
+            }
+        }
         let toolPin = receipt?["toolPin"] as? [String: Any]
         let expectedPin: [String: Any] = [
             "tag": pin.tag, "commit": pin.commit,
@@ -684,13 +691,10 @@ package enum UpstreamTLCParity {
               Set(pairs.map(\.0)).count == pairs.count,
               Dictionary(uniqueKeysWithValues: pairs) == expectedInputs,
               let arguments,
-              arguments.contains("class,\(pin.bridgeClass)"),
-              zip(arguments, arguments.dropFirst()).contains(where: {
-                  $0.0 == "-workers" && $0.1 == "1"
-              }),
-              zip(arguments, arguments.dropFirst()).contains(where: {
-                  $0.0 == "-fp" && $0.1 == "1"
-              }),
+              argumentsAfter("-dump", in: arguments) == ["class,\(pin.bridgeClass)"],
+              argumentsAfter("-workers", in: arguments) == ["1"],
+              argumentsAfter("-fp", in: arguments) == ["1"],
+              !arguments.contains("-simulate"),
               let toolPin,
               try JSONSerialization.data(withJSONObject: toolPin, options: [.sortedKeys])
                   == JSONSerialization.data(withJSONObject: expectedPin, options: [.sortedKeys]) else {

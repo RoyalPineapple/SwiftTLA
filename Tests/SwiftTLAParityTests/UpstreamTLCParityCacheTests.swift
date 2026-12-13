@@ -124,6 +124,22 @@ struct UpstreamTLCParityCacheTests {
                 bundle: bundle, maximumStates: 99, pin: pin)
         }
         #expect(!FileManager.default.fileExists(atPath: stale.path))
+        var conflicting = receipt
+        conflicting["invocation"] = ["exitStatus": 0,
+            "arguments": ["-dump", "class,\(pin.bridgeClass)", "-workers", "1", "-fp", "1", "-workers", "2"]]
+        try JSONSerialization.data(withJSONObject: conflicting).write(to: receiptURL)
+        #expect(throws: UpstreamTLCParityError.invalidOutcome("cached generated oracle receipt: fixture")) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture",
+                bundle: bundle, maximumStates: 100, pin: pin)
+        }
+        try JSONSerialization.data(withJSONObject: receipt).write(to: receiptURL)
+        let eventsURL = graph.appendingPathComponent("graph-events.bin.gz")
+        try FileManager.default.removeItem(at: eventsURL)
+        #expect(throws: UpstreamTLCParityError.invalidOutcome("missing generated oracle graph: fixture")) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture",
+                bundle: bundle, maximumStates: 100, pin: pin)
+        }
+        try Data([0x1f, 0x8b]).write(to: eventsURL)
         try FileManager.default.removeItem(at: oracle.appendingPathComponent("evidence-origin.json"))
         var freshReport = try JSONDecoder().decode(GeneratedTLCOracleReport.self,
             from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
