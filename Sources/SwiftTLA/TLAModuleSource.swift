@@ -13,12 +13,14 @@ package struct TLAModuleSource: Sendable, Hashable {
     enum Section: Sendable, Hashable {
         case syntax(DeclListSyntax)
         case syntaxFragment(prefix: String, node: Syntax)
+        case trivia(Trivia)
         case rendered(String)
 
         var text: String {
             switch self {
             case .syntax(let declarations): declarations.description
             case .syntaxFragment(let prefix, let node): prefix + node.description
+            case .trivia(let trivia): trivia.description
             case .rendered(let text): text
             }
         }
@@ -31,6 +33,7 @@ package struct TLAModuleSource: Sendable, Hashable {
                 sameSyntax(a, b)
             case (.syntaxFragment(let prefixA, let a), .syntaxFragment(let prefixB, let b)):
                 prefixA == prefixB && sameSyntax(a, b)
+            case (.trivia(let a), .trivia(let b)): a == b
             case (.rendered(let a), .rendered(let b)): a == b
             default: false
             }
@@ -43,6 +46,7 @@ package struct TLAModuleSource: Sendable, Hashable {
             case .syntaxFragment(let prefix, let node):
                 hasher.combine(prefix)
                 Self.hashSyntax(node, into: &hasher)
+            case .trivia(let trivia): hasher.combine(trivia.description)
             case .rendered(let text): hasher.combine(text)
             }
         }
@@ -59,6 +63,21 @@ package struct TLAModuleSource: Sendable, Hashable {
                 hasher.combine(token.spelling)
             }
         }
+
+        var containsStringEncoding: Bool {
+            func contains(_ syntax: some SyntaxProtocol) -> Bool {
+                syntax.tokens().contains { token in
+                    token.text.contains(FormalStringEncoding.prefix)
+                        || String(decoding: token.leadingTrivia, as: UTF8.self).contains(FormalStringEncoding.prefix)
+                }
+            }
+            switch self {
+            case .syntax(let list): return contains(list)
+            case .syntaxFragment(let prefix, let node):
+                return prefix.contains(FormalStringEncoding.prefix) || contains(node)
+            case .trivia, .rendered: return text.contains(FormalStringEncoding.prefix)
+            }
+        }
     }
 
     private var content: [Section]
@@ -73,29 +92,33 @@ package struct TLAModuleSource: Sendable, Hashable {
         let symmetry: [String]
         let variables: [String]
 
-        var lines: [String] {
-            var result = wire.map { [$0, ""] } ?? [""]
+        var sections: [Section] {
+            var result = wire.map { [Section.rendered($0), .trivia([])] } ?? [.trivia([])]
             if !constants.isEmpty {
-                result.append(TLAModuleSource.names(.constants, constants))
+                result.append(TLAModuleSource.nameSection(.constants, constants))
                 for field in assumptions {
                     if let id = try? IdentifierSyntax(validating: field.name),
-                       let value = field.value.expressionSyntax, value.expressionKind != .prefix(.negative) {
-                        let equality = ExprSyntax.equal(.reference(id), value)
-                        result.append(DeclListSyntax([.assumption(.init(statement: equality))]).description)
+                       let value = field.value.expressionSyntax {
+                        let equality = value.expressionKind == .prefix(.negative)
+                            ? ExprSyntax.binary(.reference(id), .equal, value, grouping: .byPrecedence)
+                            : ExprSyntax.equal(.reference(id), value)
+                        result.append(.syntax(DeclListSyntax([.assumption(.init(statement: equality))])))
                     } else {
-                        result.append("ASSUME \(field.name) = \(field.value)")
+                        // Outside the syntax library's identifier or literal constructors.
+                        result.append(.rendered("ASSUME \(field.name) = \(field.value)"))
                     }
                 }
-                result.append("")
+                result.append(.trivia([]))
             }
-            if !symmetry.isEmpty { result += symmetry + [""] }
-            if !variables.isEmpty { result += [TLAModuleSource.names(.variables, variables), ""] }
+            if !symmetry.isEmpty { result += symmetry.map(Section.rendered) + [.trivia([])] }
+            if !variables.isEmpty { result += [TLAModuleSource.nameSection(.variables, variables), .trivia([])] }
             return result
         }
     }
 
     package private(set) var variableNames: [String] = []
-    var body: [String] { (declarations?.lines ?? []) + content.map(\.text) }
+    var bodySections: [Section] { (declarations?.sections ?? []) + content }
+    var body: [String] { bodySections.map(\.text) }
 
     init(name: String, headerComments: [String], extends: [String], declarations: Declarations, body: [Section]) {
         self.init(name: name, headerComments: headerComments, extends: extends, sections: body)
@@ -116,9 +139,31 @@ package struct TLAModuleSource: Sendable, Hashable {
 
     /// The module with these definitions after its body, before the terminator.
     package func appending(_ definitions: [String]) -> Self {
+        appending(sections: definitions.map(Section.rendered))
+    }
+
+    func appending(sections: [Section]) -> Self {
         var result = self
-        result.content += definitions.map(Section.rendered)
+        result.content += sections
         return result
+    }
+
+    func containsInstance(_ section: Section) -> Bool {
+        guard case .syntax(let requested) = section, requested.count == 1,
+              case .instance(let instance)? = requested.first else {
+            // An instance with a spelling outside the typed grammar stays an opaque section.
+            return content.contains(section)
+        }
+        return content.contains { section in
+            guard case .syntax(let declarations) = section else { return false }
+            return declarations.contains { declaration in
+                guard case .instance(let candidate) = declaration else { return false }
+                return candidate.tokens().enumerated().elementsEqual(instance.tokens().enumerated()) { lhs, rhs in
+                    lhs.element.spelling == rhs.element.spelling
+                        && (lhs.offset == 0 || lhs.element.leadingTrivia == rhs.element.leadingTrivia)
+                }
+            }
+        }
     }
 
     package func extending(_ module: String) -> Self {
@@ -141,14 +186,72 @@ package struct TLAModuleSource: Sendable, Hashable {
     }
 
     package var text: String {
-        let frame = frameSyntax
-        let header = [moduleLine(in: frame)] + headerComments
-        let importLines = imports.isEmpty ? [] : [frame?.extendsDeclaration?.trimmedDescription ?? Self.names(.imports, imports)]
-        let declarations = importLines + body
-        let encodesStrings = (header + declarations).contains { $0.contains(FormalStringEncoding.prefix) }
-        let lines = header + (encodesStrings ? [FormalStringEncoding.declaration] : []) + declarations
-        let terminator = frame.map { $0.terminator.description + ($0.endOfFileToken?.description ?? "") } ?? "\n====\n"
-        return lines.joined(separator: "\n") + terminator
+        let body = bodySections
+        let importSection = imports.isEmpty ? [] : [Self.nameSection(.imports, imports)]
+        let encodesStrings = [name, imports.joined(separator: ", ")].contains { $0.contains(FormalStringEncoding.prefix) }
+            || headerComments.contains { $0.contains(FormalStringEncoding.prefix) } || body.contains(where: \.containsStringEncoding)
+        let headers = headerComments + (encodesStrings ? [FormalStringEncoding.declaration] : [])
+        let sections = headers.map { text -> Section in
+            let trivia = Trivia(bytes: Array(text.utf8))
+            return trivia.contains { if case .unexpectedBytes = $0 { true } else { false } }
+                ? .rendered(text) : .trivia(trivia)
+        } + importSection + body
+        guard let identifier = try? IdentifierSyntax(validating: name) else {
+            // External module names can use spellings that the syntax library reserves.
+            return (["---- MODULE \(name) ----"] + sections.map(\.text)).joined(separator: "\n") + "\n====\n"
+        }
+        return Self.serialize(identifier, sections: sections)
+    }
+
+    private static func serialize(_ identifier: IdentifierSyntax, sections: [Section]) -> String {
+        // The empty frame is assembled from a validated name and the library's delimiters.
+        var frame = try! ModuleSyntax(name: identifier, declarations: DeclListSyntax([]))
+        var trivia: Trivia = []
+        var boundary = sections.endIndex
+        prefix: for (index, section) in sections.enumerated() {
+            trivia += .newline
+            switch section {
+            case .trivia(let sectionTrivia) where !hasOpaqueBytes(sectionTrivia.description):
+                trivia += sectionTrivia
+            case .rendered(""): break
+            case .syntax(let declarations):
+                let nodes = declarations.positionedElements
+                let acceptsLayout = nodes.enumerated().allSatisfy { index, node in
+                    guard let first = node.tokens().first, !hasOpaqueBytes(String(decoding: first.leadingTrivia, as: UTF8.self)),
+                          index == 0 || !first.leadingTrivia.isEmpty else { return false }
+                    return node.kind != .extendsDeclaration || (frame.declarations.isEmpty && index == 0)
+                }
+                guard acceptsLayout else {
+                    boundary = index
+                    break prefix
+                }
+                for declaration in nodes {
+                    // This is a typed declaration at a valid index. The checked
+                    // trivia separates it from both the prior token and the terminator.
+                    frame = try! frame.inserting(declaration, at: frame.declarations.count, leadingTrivia: trivia)
+                    trivia = []
+                }
+            case .rendered, .syntaxFragment, .trivia:
+                // Legacy declaration text and in-progress PlusCal fragments are already source.
+                // Keep them verbatim at this boundary, without serializing and reparsing typed nodes.
+                boundary = index
+                break prefix
+            }
+        }
+        if boundary == sections.endIndex { trivia += .newline }
+        let terminator = frame.terminator.withLeadingTrivia(trivia)
+        frame = try! ModuleSyntax(openingDashes: frame.openingDashes,
+            moduleKeyword: frame.moduleKeyword, nameToken: frame.nameToken, closingDashes: frame.closingDashes,
+            declarations: frame.declarations, terminator: terminator, endOfFileToken: frame.endOfFileToken)
+        guard boundary != sections.endIndex else { return frame.description }
+
+        let ending = terminator.text + (frame.endOfFileToken?.description ?? "")
+        return String(frame.description.dropLast(ending.count))
+            + sections[boundary...].map(\.text).joined(separator: "\n") + "\n" + ending
+    }
+
+    private static func hasOpaqueBytes(_ source: String) -> Bool {
+        Trivia(bytes: Array(source.utf8)).contains { if case .unexpectedBytes = $0 { true } else { false } }
     }
 
     package var declaresConfiguredInt64: Bool { headerComments.contains(ConfiguredInt64.declaration) }
@@ -159,7 +262,8 @@ package struct TLAModuleSource: Sendable, Hashable {
         guard headerComments == [ConfiguredInt64.declaration] else { throw ConfiguredInt64.invalidCheckingView() }
         let header = moduleLine(in: frameSyntax)
         let terminator = "\n====\n"
-        let view = try ConfiguredInt64.checkingModuleView(([header] + headerComments + body).joined(separator: "\n") + terminator)
+        let view = try ConfiguredInt64.checkingModuleView(
+            ([header] + headerComments + body).joined(separator: "\n") + terminator)
         guard view.hasPrefix(header + "\n"), view.hasSuffix(terminator) else { throw ConfiguredInt64.invalidCheckingView() }
         var result = self
         result.headerComments = []
@@ -192,8 +296,12 @@ package struct TLAModuleSource: Sendable, Hashable {
     }
 
     static func names(_ kind: NameList, _ names: [String]) -> String {
+        nameSection(kind, names).text
+    }
+
+    static func nameSection(_ kind: NameList, _ names: [String]) -> Section {
         if let declaration = nameDeclaration(kind, names) {
-            return DeclListSyntax([declaration]).description
+            return .syntax(DeclListSyntax([declaration]))
         }
         // The syntax library reserves some existing spellings, including WF_ prefixes.
         var tokens = [TokenSyntax(.keyword, text: kind.rawValue)]
@@ -201,7 +309,7 @@ package struct TLAModuleSource: Sendable, Hashable {
             if index > 0 { tokens.append(TokenSyntax(.punctuation, text: ",")) }
             tokens.append(TokenSyntax(.identifier, text: name, leadingTrivia: space))
         }
-        return tokens.map(\.description).joined()
+        return .rendered(tokens.map(\.description).joined())
     }
 
     private static func nameDeclaration(_ kind: NameList, _ names: [String]) -> DeclSyntax? {
