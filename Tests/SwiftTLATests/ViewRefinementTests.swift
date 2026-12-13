@@ -42,6 +42,7 @@ struct ViewRefinementTests {
         #expect(projectedGraph.refinementFailures[.History] == nil)
         #expect(projected.propertyResults[.History]?.expected == .satisfied)
         #expect(projected.propertyResults[.History]?.observed == nil)
+        #expect(projected.coverage.propertyResults[.History]?.refinementUnavailableReason == .viewOmittedSnapshots)
         #expect(projected.selectionSummary == .undetermined)
     }
 
@@ -66,6 +67,7 @@ struct ViewRefinementTests {
         #expect(graph.transitions.values.allSatisfy { $0.isEmpty })
         #expect(projected.propertyResults[.History]?.expected == .satisfied)
         #expect(projected.propertyResults[.History]?.observed == nil)
+        #expect(projected.coverage.propertyResults[.History]?.refinementUnavailableReason == .viewOmittedSnapshots)
         #expect(projected.selectionSummary == .undetermined)
     }
 
@@ -95,7 +97,7 @@ struct ViewRefinementTests {
         var graph = try scenario(view: .phaseOnly).explore(maximumStates: 4)
         let configuration = try FairRefinementTarget.Configuration(N: 1)
         let initial = try FairRefinementTarget.Machine.initialMachines(configuration: configuration)
-        #expect(throws: (any Error).self) {
+        #expect(throws: ExplorationError.refinementUnavailable(.viewOmittedSnapshots)) {
             try graph.refinementFailure(initialMachines: initial, abstractBehavior: .initialAndNext) { snapshot in
                 try FairRefinementTarget.Machine.makeMachine(.init(value: snapshot.state.history), configuration: configuration)
             }
