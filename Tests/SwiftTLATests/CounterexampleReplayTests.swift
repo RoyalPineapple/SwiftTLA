@@ -5,6 +5,14 @@ import SwiftTLAMacros
 struct CounterexampleReplayTests {
     private typealias Machine = PublicReplayCounter.Machine
 
+    @Test("only machines with generated dispatch provide public replay")
+    func onlyMachinesWithDispatchCanReplayBySending() throws {
+        let actionable: Any = try Machine.makeMachine(configuration: .init(route: 0))
+        let actionless: Any = try FiniteSetInitialStateModel.Machine.makeMachine()
+        #expect(actionable is any PublicDispatchMachine)
+        #expect(!(actionless is any PublicDispatchMachine))
+    }
+
     @Test("public replay checks every complete snapshot and retains coalesced authored yields")
     func replaysRecordedCounterexample() throws {
         let start = try Machine.makeMachine(configuration: .init(route: 0))
@@ -16,12 +24,8 @@ struct CounterexampleReplayTests {
         #expect(report.description.contains("[snapshot 0]"))
         #expect(report.description.contains("[snapshot 1]"))
 
-        var actions: [Machine.Action] = []
-        let replay = try witness.replay(from: start, sending: { machine, action in
-            try machine.send(action)
-            actions.append(action)
-        })
-        #expect(actions == [.enter, .advance, .advance])
+        let replay = try witness.replay(from: start)
+        #expect(replay.dispatch == .publicSend)
         #expect(replay.machine.snapshot == witness.trace.last?.state)
         #expect(replay.machine.state.value == 2)
         #expect(start.state.value == 0)
@@ -63,6 +67,7 @@ struct CounterexampleReplayTests {
             try machine.send(action)
             sent.append(action)
         }
+        #expect(replay.dispatch == .callerSupplied)
         #expect(sent == [.advance, .finish])
         #expect(replay.machine.snapshot == witness.trace.last?.state)
         #expect(replay.hasCompleteYieldEvidence(at: 2))
@@ -72,6 +77,26 @@ struct CounterexampleReplayTests {
         let coalesced = try #require(yields.last?.arm)
         #expect(retained != coalesced)
         #expect(Constrained.authoredBranchLocations[retained] == witness.branch(at: 2))
+    }
+
+    @Test("a callback installing predicted snapshots cannot claim public dispatch")
+    func snapshotInstallingCallbackIsCallerSupplied() throws {
+        let start = try Machine.makeMachine(configuration: .init(route: 0))
+        let witness = try counterexample(from: start)
+        var afterEnter = start
+        try afterEnter.send(.enter)
+        var afterFirstAdvance = afterEnter
+        try afterFirstAdvance.send(.advance)
+        var afterSecondAdvance = afterFirstAdvance
+        try afterSecondAdvance.send(.advance)
+        var snapshots = [afterEnter, afterFirstAdvance, afterSecondAdvance].makeIterator()
+
+        let replay = try witness.replay(from: start) { machine, _ in
+            machine = try #require(snapshots.next())
+        }
+        #expect(replay.dispatch == .callerSupplied)
+        #expect(replay.machine.snapshot == witness.trace.last?.state)
+        #expect(snapshots.next() == nil)
     }
 
     @Test("replay rejects crossed starts and configuration changes even when public state agrees")
@@ -110,8 +135,17 @@ struct CounterexampleReplayTests {
         let start = try Machine.makeMachine(configuration: .init(route: 2))
         let witness = try counterexample(from: start)
         #expect(try start.replay(witness).snapshot == witness.trace.last?.state)
+
+        var steps = witness.trace.dropFirst().makeIterator()
+        let graphReplay = try witness.replay(from: start) { machine, action in
+            let step = try #require(steps.next())
+            machine = try #require(try machine.successor(for: action, matching: step.state))
+        }
+        #expect(graphReplay.dispatch == .callerSupplied)
+        #expect(graphReplay.machine.snapshot == witness.trace.last?.state)
+
         do {
-            _ = try witness.replay(from: start, sending: { try $0.send($1) })
+            _ = try witness.replay(from: start)
             Issue.record("Expected public send to reject the ambiguous advance")
         } catch CounterexampleReplayError.ambiguousAction(step: 2) {}
     }
@@ -120,11 +154,11 @@ struct CounterexampleReplayTests {
     func rejectsCrossedEqualYield() throws {
         let start = try Machine.makeMachine(configuration: .init(route: 0))
         var witness = try counterexample(from: start)
-        let replay = try witness.replay(from: start, sending: { try $0.send($1) })
+        let replay = try witness.replay(from: start)
         let coalesced = try #require(replay.yields(at: 2).last?.arm)
         witness.branchIDs[2] = coalesced
         do {
-            _ = try witness.replay(from: start, sending: { try $0.send($1) })
+            _ = try witness.replay(from: start)
             Issue.record("Expected the different authored arm to be rejected despite equal snapshots")
         } catch CounterexampleReplayError.branchEvidenceMismatch(step: 2) {}
     }

@@ -24,7 +24,7 @@ struct StatefulBranchWitnessTests {
         #expect(witness.branch(at: 2) == arms[1])
 
         do {
-            _ = try witness.replay(from: start) { try $0.send($1) }
+            _ = try witness.replay(from: start)
             Issue.record("Public send cannot evaluate a checking-register guard")
         } catch CounterexampleReplayError.sendFailed(let step, let reason) {
             #expect(step == 2)
