@@ -1,3 +1,4 @@
+import Foundation
 import SwiftTLA
 import Testing
 
@@ -22,9 +23,10 @@ extension ConstraintBoundaryEvaluationTests {
         let excludedInitial = try DivisionAdmission.Machine.makeMachine(.init(x: 3), configuration: .init(
             stateLimit: 3, limitActions: false, guardDivision: false))
         let failure = MachineActionEvaluationFailure(action: DivisionAdmission.Action.divide, reason: .divisionByZero)
-        for (start, properties): (DivisionAdmission.Machine, Set<DivisionAdmission.Machine.Property>) in [
+        let cases: [(DivisionAdmission.Machine, Set<DivisionAdmission.Machine.Property>)] = [
             (admitted, []), (rejectedAction, []), (excludedInitial, []), (admitted, [.BeforeZeroDivisor])
-        ] {
+        ]
+        for (start, properties) in cases {
             #expect(throws: failure) {
                 try start.checkReport(properties: properties, checkDeadlock: false, maximumStates: 20)
             }
