@@ -837,13 +837,14 @@ struct NativeSwiftEmitter {
         case .dictionary(let key, let value):
             let keyOrder = try ordering(key)
             let valueOrder = try ordering(value)
+            let equalKeys = nativeDictionaryIdentities(for: type).map { "_SetIdentity\($0.key).equal(a.key, b.key)" } ?? "a.key == b.key"
             body = """
             let keyOrder = \(keyOrder)
             let valueOrder = \(valueOrder)
             let left = lhs.sorted { keyOrder($0.key, $1.key) }
             let right = rhs.sorted { keyOrder($0.key, $1.key) }
             return left.lexicographicallyPrecedes(right) { a, b in
-                a.key == b.key ? valueOrder(a.value, b.value) : keyOrder(a.key, b.key)
+                \(equalKeys) ? valueOrder(a.value, b.value) : keyOrder(a.key, b.key)
             }
             """
         case .record(let fields), .nominalRecord(_, let fields):

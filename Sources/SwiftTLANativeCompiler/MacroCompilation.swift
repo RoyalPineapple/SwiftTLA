@@ -169,7 +169,11 @@ package final class MacroCompilation: Sendable {
             let members: [CompiledValueType]
             switch type {
             case .set(let element): members = [element]
-            case .dictionary(let key, let value): members = [key, value]
+            case .dictionary(let key, let value):
+                // Swift witnesses on an authored type can be supplied by an extension outside this macro's input.
+                // The generated formal dictionary uses the resolved key identity and projects back to State.
+                guard !NativeTypeDeclarations.containsNominal(key) else { continue }
+                members = [key, value]
             default: continue
             }
             if members.allSatisfy({ swiftEqualityIsFormal($0, program: program, surface: surface) }) { swift.insert(type) }

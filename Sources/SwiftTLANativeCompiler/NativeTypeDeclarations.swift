@@ -62,7 +62,7 @@ package struct NativeTypeDeclarations: Sendable {
         return String(parts.joined(separator: "_").map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" })
     }
 
-    private static func containsNominal(_ type: CompiledValueType) -> Bool {
+    static func containsNominal(_ type: CompiledValueType) -> Bool {
         var pending = [type]
         while let value = pending.popLast() {
             switch value {
