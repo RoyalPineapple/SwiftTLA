@@ -5,6 +5,8 @@ import SwiftTLAMacros
 enum SignedDivisionOutputModel: Sendable {
     struct State {
         var quotient: Int = 0
+        var dividend: Int = 5
+        var divisor: Int = -2
     }
 
     enum Action: String, CaseIterable, Sendable {
@@ -15,6 +17,12 @@ enum SignedDivisionOutputModel: Sendable {
         case rawLocal
         case zeroDivide
         case overflowDivide
+        case stateDivide
+        case helperDivide
+    }
+
+    static func quotient(_ numerator: Int, by denominator: Int) -> Int {
+        numerator / denominator
     }
 
     static var spec: TLASpec {
@@ -31,6 +39,12 @@ enum SignedDivisionOutputModel: Sendable {
             Do(Action.formalLocal) {
                 let value: Expr<Int> = 5 / -2
                 Assign(state.quotient, to: value)
+            }
+            Do(Action.stateDivide) {
+                Assign(state.quotient, to: state.dividend / state.divisor)
+            }
+            Do(Action.helperDivide) {
+                Assign(state.quotient, to: quotient(state.dividend, by: state.divisor))
             }
             Do(Action.rawLocal) {
                 let value: Int = 5 / -2
