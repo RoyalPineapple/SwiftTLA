@@ -107,6 +107,19 @@ Indices are local to the witness, so equal action and snapshot pairs still
 have distinct positions. Each transition can also carry its observed branch
 location and recorded yields.
 
+`String(reflecting: witness)` gives a short, human-readable summary whose
+wording may change. Use `witness.admission` for the recorded arrival and
+`witness.transitions` for typed actions and snapshots. The external client
+checks both the summary and the typed action sequence for the same stale
+acknowledgment. [Draft Save client test](../../../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
+
+```swift
+let debugSummary = String(reflecting: witness)
+#expect(debugSummary.hasPrefix("Safety counterexample (transitions=4, snapshots=5, violations=1, arrival="))
+let transitions = witness.transitions
+#expect(transitions.map(\.action) == [.edit, .save, .edit, .acknowledged(request: 1)])
+```
+
 `witness.replay(from: start)` sends each action through the
 generated public dispatcher and stops at the first mismatch or refusal.
 `start.replay(witness)` follows the recorded path through matching successors.

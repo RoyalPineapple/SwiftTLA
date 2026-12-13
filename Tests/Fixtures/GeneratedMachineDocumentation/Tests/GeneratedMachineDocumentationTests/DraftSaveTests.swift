@@ -82,6 +82,8 @@ struct DraftSaveTests {
         #expect(report.coverage.stopReason == .counterexample)
         #expect(report.coverage.searchIdentity == .fullSnapshot)
         #expect(report.coverage.propertyResults[.truthfulBadge]?.observed == .violated)
+        let debugSummary = String(reflecting: witness)
+        #expect(debugSummary.hasPrefix("Safety counterexample (transitions=4, snapshots=5, violations=1, arrival="))
         let transitions = witness.transitions
         #expect(transitions.map(\.action) == [.edit, .save, .edit, .acknowledged(request: 1)])
         #expect(witness.invariantLocation(for: .truthfulBadge) != nil)
