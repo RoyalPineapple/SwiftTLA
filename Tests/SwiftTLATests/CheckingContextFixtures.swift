@@ -91,14 +91,15 @@ enum TraversalSiblingOrder {
     }
 
     static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config, checking in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (checking: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: checking, phase: .value(0), localReady: .value(false))
             let sawRight = checking.checkingRegister(as: Bool.self, initial: false)
             Do(Action.first, when: state.phase == 0) {
-                state.phase.set(config.rightFirst ? 2 : 1)
+                state.phase.set(If(config.rightFirst, then: 2, else: 1))
                 state.localReady.set(config.pathLocal && !config.rightFirst)
             }
             Do(Action.second, when: state.phase == 0) {
-                state.phase.set(config.rightFirst ? 1 : 2)
+                state.phase.set(If(config.rightFirst, then: 1, else: 2))
                 state.localReady.set(config.pathLocal && config.rightFirst)
             }
             Do(Action.inspectRight, when: state.phase == 2) { state.phase.set(4) }
