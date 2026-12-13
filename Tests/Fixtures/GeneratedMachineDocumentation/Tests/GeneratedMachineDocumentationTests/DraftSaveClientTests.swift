@@ -152,6 +152,32 @@ struct DraftSaveClientTests {
         #expect(transport.writes == [.write(request: 1, revision: 1)])
     }
 
+    @Test("The app hands off an immutable write and applies the returned event on its original actor")
+    func handsOffTypedRequestsAcrossActors() async throws {
+        let transport = DraftSaveTransport()
+        let editor = try transport.open()
+        let service = DraftSaveServiceProbe()
+        try editor.handle(.edit)
+        try editor.handle(.save)
+        let first = try #require(transport.writes.first)
+        let firstCompletion = await service.completion(for: first)
+
+        try editor.handle(.edit)
+        try editor.handle(.save)
+        let newer = try #require(transport.writes.last)
+        let newerCompletion = await service.completion(for: newer)
+        let received = await service.received
+        #expect(received == [.write(request: 1, revision: 1), .write(request: 2, revision: 2)])
+        #expect(editor.state.firstRequest == 1 && editor.state.secondRequest == 2)
+
+        try editor.handle(firstCompletion)
+        #expect(editor.state.revision == 2 && editor.state.savedRevision == 1)
+        #expect(!editor.state.looksSaved)
+        try editor.handle(newerCompletion)
+        #expect(editor.state.looksSaved)
+        #expect(transport.writes == received)
+    }
+
     @Test("Restart replays the journal silently and reconciles writes by the original IDs")
     func restoresAndReconcilesThePendingWrites() throws {
         let transport = DraftSaveTransport()
@@ -201,6 +227,17 @@ struct DraftSaveClientTests {
             try transport.open(restoring: Data("incomplete".utf8))
         }
         #expect(transport.writes == [.write(request: 1, revision: 1)])
+    }
+}
+
+private actor DraftSaveServiceProbe {
+    private(set) var received: [DraftSaveRequest] = []
+
+    func completion(for request: DraftSaveRequest) -> DraftSaveClient.Event {
+        received.append(request)
+        switch request {
+        case .write(let id, _): return .completed(request: id)
+        }
     }
 }
 

@@ -73,6 +73,12 @@ contents, task handles, services and credentials in the application. The
 checker explores revisions and request lifetimes. Actual file or service
 contents need their own assertions.
 
+The actor handoff test passes each immutable `DraftSaveRequest` to a separate
+service actor and returns a typed completion to the original editor actor.
+Only the editor applies the completion and changes its observed state. The
+test delivers the first reply after the newer edit and save and checks that
+the older reply leaves the new edit dirty.
+
 The client test sends document contents through a fake transport and completes
 revision 2 before revision 1. In both runs the repaired badge stays saved at
 revision 2. A store that applies every write ends with the first draft. A store
