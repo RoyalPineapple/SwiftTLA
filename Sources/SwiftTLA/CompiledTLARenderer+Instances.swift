@@ -1,3 +1,4 @@
+import TLAPlusParser
 import TLAPlusSyntax
 
 extension CompiledTLARenderer {
@@ -21,29 +22,59 @@ extension CompiledTLARenderer {
 
 extension TLAModuleSource.Section {
     func forwarding(_ member: String, as definition: String, through alias: String) -> Self {
-        if case .syntax(let nodes) = self, case .instance(let instance)? = nodes.first,
-           let name = try? IdentifierSyntax(validating: member),
-           let op = try? OperatorDeclSyntax(definition, body: instance.reference(to: name)) {
-            return .syntax(DeclListSyntax([.definition(op)]))
+        // The only fallible constructor inputs in a parameterless forwarding definition are its names.
+        if let name = try? IdentifierSyntax(validating: member),
+           let qualifier = try? IdentifierSyntax(validating: alias) {
+            let body: ExprSyntax = if case .syntax(let nodes) = self, case .instance(let instance)? = nodes.first {
+                instance.reference(to: name)
+            } else {
+                QualifiedReferenceExprSyntax(qualifier: qualifier, member: name).expression
+            }
+            if let declaration = try? OperatorDeclSyntax(definition, body: body) {
+                return .syntax(DeclListSyntax([.definition(declaration)]))
+            }
         }
         return .rendered("\(definition) == \(alias)!\(member)")
     }
 
     static func instance(_ alias: String, of module: String,
                          bindings: [(String, TLAExpressionSource)]) throws -> Self {
-        let substitutions = bindings.compactMap { name, operand -> SubstitutionSyntax? in
-            guard case .syntax(let expression) = operand,
-                  let id = try? IdentifierSyntax(validating: name) else { return nil }
-            return SubstitutionSyntax(id, value: expression)
+        func legacyInstance() -> Self {
+            let replacements = bindings.map { "\($0.0) <- \($0.1)" }
+            return .rendered("\(alias) == INSTANCE \(module)"
+                + (replacements.isEmpty ? "" : " WITH " + replacements.joined(separator: ", ")))
         }
-        if substitutions.count == bindings.count, let id = try? IdentifierSyntax(validating: module),
-           (try? IdentifierSyntax(validating: alias)) != nil {
-            let instance = try InstanceDeclSyntax(alias, module: id, substitutions: substitutions)
+        do {
+            let module = try IdentifierSyntax(validating: module)
+            var substitutions: [SubstitutionSyntax] = []
+            for (name, operand) in bindings {
+                guard let expression = try Self.substitutionExpression(operand) else { return legacyInstance() }
+                substitutions.append(try SubstitutionSyntax(IdentifierSyntax(validating: name), value: expression))
+            }
+            let instance = try InstanceDeclSyntax(alias, module: module, substitutions: substitutions)
             return .syntax(DeclListSyntax([.instance(instance)]))
+        } catch SyntaxError.invalidIdentifier, SyntaxError.reservedIdentifier {
+            return legacyInstance()
         }
-        // Only unmigrated operands and names outside the library's identifier grammar.
-        let replacements = bindings.map { "\($0.0) <- \($0.1)" }
-        return .rendered("\(alias) == INSTANCE \(module)" +
-            (replacements.isEmpty ? "" : " WITH " + replacements.joined(separator: ", ")))
+    }
+
+    static func substitutionExpression(_ operand: TLAExpressionSource) throws -> ExprSyntax? {
+        switch operand {
+        case .syntax(let expression):
+            return expression
+        case .text(let legacy):
+            // Some expression families still arrive as legacy spelling. Keep
+            // the whole instance at that boundary when the parser cannot
+            // represent the operand or its trailing trivia as an expression.
+            let parsed = TLAPlusParser.Parser.parseExpression(source: legacy)
+            guard parsed.endOfFileToken.leadingTrivia.isEmpty else { return nil }
+            do {
+                return try parsed.requireCompleteSyntax()
+            } catch is ParseDiagnostic {
+                return nil
+            } catch FragmentParseError.incompleteSyntax {
+                return nil
+            }
+        }
     }
 }
