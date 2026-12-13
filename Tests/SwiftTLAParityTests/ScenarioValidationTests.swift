@@ -199,7 +199,7 @@ private func checkElevatorPrefix<Scenario: ModelValidationScenario>(_ scenario: 
             case .state(_, _, let isInitial, _, _):
                 states += 1
                 if isInitial { starts += 1 }
-            case .invariantFailure, .deadlock, .evaluationFailure:
+            case .invariantFailure, .temporalSafetyProbeFailure, .deadlock, .evaluationFailure:
                 Issue.record("ElevatorSafetyLarge failed at \(event)")
             case .edge, .reachability: break
             }

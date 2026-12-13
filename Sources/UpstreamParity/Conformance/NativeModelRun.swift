@@ -224,6 +224,11 @@ package struct NativeModelRun: Sendable {
       case .vacuous: properties[name] = .vacuous
       case .violated:
         if let prefix = analysis.safetyPrefix {
+          // Graph-only evidence cannot certify an edge to an excluded snapshot.
+          guard !prefix.isOutsideRetainedGraph else {
+            properties[name] = .unavailable
+            continue
+          }
           let steps = zip([nil] + prefix.actions, prefix.states).map { (action: $0.0, state: $0.1) }
           properties[name] = .violated(try path(steps))
         } else if let witness = analysis.witness {

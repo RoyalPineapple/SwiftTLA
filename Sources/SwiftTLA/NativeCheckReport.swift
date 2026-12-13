@@ -603,6 +603,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                         verdict: "\(String(describing: result.status).uppercased()) · \(result.reason.rawValue)",
                         temporalReason: result.reason)
                     if let prefix = result.safetyPrefix {
+                        if prefix.isOutsideRetainedGraph { lines.append("The failing arrival is outside the retained graph") }
                         if let first = prefix.states.first { lines.append(try "Prefix from \(describeTraceState(first))") }
                         for (action, state) in zip(prefix.actions, prefix.states.dropFirst()) { lines.append(try step(action, state)) }
                     }

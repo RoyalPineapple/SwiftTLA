@@ -40,3 +40,16 @@ import SwiftTLAMacros
         Invariant("BeforeZeroDivisor") { state.x < 3 }
     }
 }
+
+@TLAModel enum TemporalSafetyAtBoundary {
+    struct State { var x: Int = 0 }
+    enum Action: String, CaseIterable, Sendable { case inc }
+
+    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
+        let inc = Do(Action.inc) { state.x.set(state.x + 1) }
+        WeakFairness(inc)
+        Constraint(state.x < 3)
+        Temporal("BoundedState", .always(state.x < 3))
+        Temporal("BoundedStep", .alwaysStep(on: state.x) { _, after in after < 3 })
+    }
+}

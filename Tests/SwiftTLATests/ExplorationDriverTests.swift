@@ -28,6 +28,7 @@ struct ExplorationDriverTests {
                 self = .reachability(property, snapshot, predecessor, action)
             case .deadlock(let state): self = .deadlock(state)
             case .evaluationFailure: self = .evaluationFailure
+            case .temporalSafetyProbeFailure: preconditionFailure("No temporal properties are selected by this fixture")
             }
         }
     }

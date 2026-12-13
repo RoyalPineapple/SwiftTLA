@@ -58,10 +58,14 @@ extension ConstraintBoundaryEvaluationTests {
         let result = try pinnedTLCRun(bundle: bundle, id: "evaluation-constraint-boundary")
         try #require(result.outcome == .safetyViolation, "\(result.output)")
         try #require(result.output.contains("Invariant __SwiftTLAEvaluationOK is violated"), "\(result.output)")
-        let start = try #require(result.output.range(of: "\nState ", options: .backwards), "\(result.output)")
-        let terminal = result.output[start.upperBound...].filter { !$0.isWhitespace }
-        let value = bundle.usesConfiguredInt64 ? #"<<"__SwiftTLA_UTF8_V1__INT64",0,0,0,3>>"# : "3"
-        try #require(terminal.contains("x=\(value)"), "\(result.output)")
+        try requireExcludedTerminal(result.output, wireIntegers: bundle.usesConfiguredInt64)
         print("Semantic probe · evaluation-constraint-boundary · TLC=evaluation invariant at x=3")
     }
+}
+
+func requireExcludedTerminal(_ output: String, wireIntegers: Bool) throws {
+    let start = try #require(output.range(of: "\nState ", options: .backwards), "\(output)")
+    let terminal = output[start.upperBound...].filter { !$0.isWhitespace }
+    let value = wireIntegers ? #"<<"__SwiftTLA_UTF8_V1__INT64",0,0,0,3>>"# : "3"
+    try #require(terminal.contains("x=\(value)"), "\(output)")
 }

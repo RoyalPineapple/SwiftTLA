@@ -389,6 +389,7 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
     /// Invariants violated at the first arrival at each state, in the order the machine reports them.
     fileprivate private(set) var violations: [Machine.Snapshot: [SafetyViolation<Machine.Property>]] = [:]
     fileprivate private(set) var deadlocked: [Int] = []
+    fileprivate private(set) var temporalProbeWitnesses: [Machine.Property: (snapshot: Machine.Snapshot, arrival: Arrival)] = [:]
     fileprivate private(set) var goalWitnesses: [Machine.Property: (snapshot: Machine.Snapshot, arrival: Arrival)] = [:]
     fileprivate private(set) var goalStates: [Machine.Property: Set<Machine.Snapshot>] = [:]
     fileprivate private(set) var arrivals: [Machine.Snapshot: Arrival] = [:]
@@ -434,6 +435,10 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
             }
             if currentArrival?.recorded == true { violations[snapshot, default: []].append(.invariant(property)) }
             if arrivals.index(forKey: snapshot) == nil { arrivals[snapshot] = arrival }
+        case .temporalSafetyProbeFailure(let property, let snapshot, let predecessor, let action):
+            if temporalProbeWitnesses[property] == nil {
+                temporalProbeWitnesses[property] = (snapshot, .init(source: predecessor, action: action))
+            }
         case .deadlock(let state):
             guard snapshots.indices.contains(state) else { throw ExplorationError.configurationMismatch }
             deadlocked.append(state)
@@ -821,28 +826,38 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         fairnessEnabledness = enabledness
         self.fairnessFailure = fairnessFailure
         let properties = try machine.temporalProperties(checking: checking.properties)
+        for (property, recorded) in capture.temporalProbeWitnesses where properties[property] != nil {
+            let trace = try capture.trace(to: .arrival(recorded.snapshot, recorded.arrival, []),
+                excluding: viewEvidence?.redirectedEdges ?? [])
+            temporalResults[property] = .init(status: .violated, reason: .violatingSafetyPrefix,
+                safetyPrefix: .init(states: trace.steps.map(\.state), actions: trace.steps.dropFirst().map(\.action),
+                    isOutsideRetainedGraph: true))
+        }
+        let pending = properties.filter { temporalResults[$0.key] == nil }
         if checkingContextAccess?.mayDependOnTraversal == true {
-            temporalResults = properties.mapValues { _ in
-                .init(status: .unavailable, reason: .traversalContext, enabledActions: [:], fairComponents: [], rejectedComponents: [])
+            for property in pending.keys {
+                temporalResults[property] = .init(status: .unavailable, reason: .traversalContext)
             }
-        } else if !properties.isEmpty {
-            let checker = try temporalChecker()
+        } else if !pending.isEmpty {
+            let checker = try fairnessFailure == nil ? temporalChecker() : livenessChecker(fairness: [], enabledness: nil)
             let snapshots = snapshots
             let initialIDs = initialIDs
-            temporalResults = try properties.mapValues { condition in
+            for (property, condition) in pending {
                 let indexed = condition.map { predicate -> @Sendable (Int, Int) throws -> Bool in
                     { source, target in try predicate(snapshots[source], snapshots[target]) }
                 }
                 let result = try checker.analyze(indexed, initialStates: initialIDs, checkSafetyPrefixes: true,
+                    fairnessAvailable: fairnessFailure == nil,
                     renderScope: { fairness[$0].name }).map(state: { snapshots[$0] }, action: { $0 })
                 // A retained concrete lasso can establish a violation. Proving satisfaction needs
                 // the behaviors of the discarded snapshots as well.
                 if viewOmittedSnapshots, result.status == .satisfied || result.status == .vacuous {
-                    return .init(status: .unavailable, reason: .viewOmittedSnapshots,
+                    temporalResults[property] = .init(status: .unavailable, reason: .viewOmittedSnapshots,
                         enabledActions: result.enabledActions, fairComponents: result.fairComponents,
                         rejectedComponents: result.rejectedComponents)
+                } else {
+                    temporalResults[property] = result
                 }
-                return result
             }
         }
         refinementFailures = try machine.refinementFailures(in: &self, checking: checking.properties)

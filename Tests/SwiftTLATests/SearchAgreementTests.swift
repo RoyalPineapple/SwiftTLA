@@ -111,7 +111,7 @@ struct SearchAgreementTests {
                 case .evaluationFailure(let source, let failedAction, let reason):
                     #expect(source == 0 && failedAction == action && reason == .divisionByZero)
                     events.append("failure")
-                case .deadlock, .invariantFailure, .reachability:
+                case .deadlock, .invariantFailure, .temporalSafetyProbeFailure, .reachability:
                     Issue.record("Unexpected event: \(event)")
                 }
             }

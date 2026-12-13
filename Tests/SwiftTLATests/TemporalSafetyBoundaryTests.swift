@@ -1,0 +1,51 @@
+import SwiftTLA
+import Testing
+import UpstreamParity
+
+struct TemporalSafetyBoundaryTests {
+    @Test("State and action invariants retain the excluded edge without adding it to the native graph")
+    func reportsConcreteExcludedArrival() throws {
+        typealias Machine = TemporalSafetyAtBoundary.Machine
+        let first = try Machine.makeMachine()
+        let properties: Set<Machine.Property> = [.BoundedState, .BoundedStep]
+        let report = try first.checkReport(properties: properties, checkDeadlock: false, maximumStates: 5)
+        try #require(report.selectionSummary == .failed)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("Expected the retained graph to exhaust")
+            return
+        }
+        #expect(Set(graph.transitions.keys.map(\.state.x)) == [0, 1, 2])
+        for property in properties {
+            let analysis = try #require(graph.temporalResults[property])
+            try #require(analysis.status == .violated)
+            #expect(analysis.reason == .violatingSafetyPrefix)
+            #expect(analysis.witness == nil)
+            let prefix = try #require(analysis.safetyPrefix)
+            try #require(prefix.isOutsideRetainedGraph)
+            try #require(prefix.states.map(\.state.x) == [0, 1, 2, 3])
+            var replay = first
+            for (action, state) in zip(prefix.actions, prefix.states.dropFirst()) {
+                try replay.send(#require(action))
+                #expect(replay.snapshot == state)
+            }
+        }
+        let scenario = Machine.ValidationScenario.run("temporalSafetyBoundary", checking: properties, deadlock: nil)
+        let source = try compiledFixture(TemporalSafetyAtBoundary.self, in: "ConstraintBoundaryEvaluationFixtures.swift")
+        let comparison = try NativeValidationRunner.check(scenario: scenario,
+            rendered: source.render(validation: scenario), maximumStates: 5)
+        try #require(comparison.report.properties == ["BoundedState": .violated, "BoundedStep": .violated])
+        print("Semantic probe · temporal-safety-boundary · native=violated at x=3")
+    }
+
+    @Test("Pinned TLC checks state and action invariance on the excluded arrival", .enabled(if: pinnedTLCIsInstalled),
+          arguments: ["BoundedState", "BoundedStep"])
+    func configuredTLCBoundarySafety(property: String) throws {
+        let source = try compiledFixture(TemporalSafetyAtBoundary.self, in: "ConstraintBoundaryEvaluationFixtures.swift")
+        let bundle = try source.render().tlaBundle(checking: [property], checkDeadlock: false)
+        let result = try pinnedTLCRun(bundle: bundle, id: "temporal-safety-constraint-boundary-\(property)")
+        try #require(result.outcome == .safetyViolation, "\(result.output)")
+        try #require(result.output.contains(property + " is violated"), "\(result.output)")
+        try requireExcludedTerminal(result.output, wireIntegers: bundle.usesConfiguredInt64)
+        print("Semantic probe · temporal-safety-boundary · TLC=\(property) violated at x=3")
+    }
+}

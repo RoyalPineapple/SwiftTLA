@@ -159,7 +159,6 @@ package enum NativeValidationRunner {
         }
         let graph: ReachabilityGraph<Scenario.Machine>?
         if preparation.needsGraph {
-            if let fairnessFailure = preparation.fairnessFailure { throw fairnessFailure }
             guard let enabledness = batch.fairnessEnabledness else {
                 throw NativeValidationRunnerError.unavailable("fairness enabledness")
             }
@@ -171,7 +170,7 @@ package enum NativeValidationRunner {
                 checking: .init(properties: scenario.checking.properties.subtracting(preparation.safety),
                     checkDeadlock: false),
                 behavior: scenario.behavior, fairness: preparation.fairness, enabledness: enabledness,
-                viewEvidence: batch.viewEvidence, checkingContextAccess: batch.checkingContextAccess)
+                fairnessFailure: preparation.fairnessFailure, viewEvidence: batch.viewEvidence, checkingContextAccess: batch.checkingContextAccess)
         } else {
             graph = nil
         }
@@ -199,7 +198,8 @@ package enum NativeValidationRunner {
                 case .satisfied: verdict = .satisfied
                 case .violated: verdict = .violated
                 case .vacuous: verdict = .vacuous
-                case .unavailable where analysis.reason == .traversalContext: verdict = .unavailable
+                case .unavailable where analysis.reason == .traversalContext || analysis.reason == .fairnessUnavailable:
+                    verdict = .unavailable
                 case .unavailable: throw NativeValidationRunnerError.unavailable(name)
                 }
             } else if preparation.refinement.contains(property), let graph {
@@ -262,6 +262,7 @@ package enum NativeValidationRunner {
         var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock)
         checking.capturesViewEvidence = preparation.capturesViewEvidence
         checking.capturesCheckingContextAccess = true
+        checking.boundaryTemporalProperties = scenario.checking.properties.subtracting(preparation.safety).subtracting(preparation.refinement)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         let batch = try MachineValidationEvidence.write(
             scenario: scenario, initialMachines: preparation.initialOutcomes.states, caseID: caseID,
@@ -298,6 +299,7 @@ package enum NativeValidationRunner {
         var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock)
         checking.capturesViewEvidence = preparation.capturesViewEvidence
         checking.capturesCheckingContextAccess = true
+        checking.boundaryTemporalProperties = scenario.checking.properties.subtracting(preparation.safety).subtracting(preparation.refinement)
         let searchStartedAt = DispatchTime.now().uptimeNanoseconds
         let batch = try scenario.runValidation(
             initialMachines: preparation.initialOutcomes.states, maximumStates: maximumStates,

@@ -18,6 +18,7 @@ public enum TemporalDiagnosticReason: String, Equatable, Sendable {
     case incompleteExploration = "incomplete-exploration"
     case viewOmittedSnapshots = "view-omitted-snapshots"
     case traversalContext = "traversal-context"
+    case fairnessUnavailable = "fairness-unavailable"
     case unknownAction = "unknown-action"
 }
 
@@ -44,6 +45,14 @@ public struct FairLassoWitness<State: Hashable & Sendable, Action: Equatable & S
 public struct TemporalSafetyPrefix<State: Hashable & Sendable, Action: Equatable & Sendable>: Equatable, Sendable {
     public let states: [State]
     public let actions: [Action]
+    /// A concrete probe reached the failing arrival without admitting it to the retained graph.
+    public let isOutsideRetainedGraph: Bool
+
+    init(states: [State], actions: [Action], isOutsideRetainedGraph: Bool = false) {
+        self.states = states
+        self.actions = actions
+        self.isOutsideRetainedGraph = isOutsideRetainedGraph
+    }
 }
 
 public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & Sendable>: Equatable, Sendable {
@@ -87,7 +96,8 @@ public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & S
                     prefixActions: trace.prefixActions.map(action), cycleActions: trace.cycleActions.map(action))
             },
             safetyPrefix: safetyPrefix.map { prefix in
-                try .init(states: prefix.states.map(state), actions: prefix.actions.map(action))
+                try .init(states: prefix.states.map(state), actions: prefix.actions.map(action),
+                    isOutsideRetainedGraph: prefix.isOutsideRetainedGraph)
             },
             enabledActions: enabledActions.mapValues(values),
             fairComponents: fairComponents.map { try Set($0.map(state)) },
@@ -174,6 +184,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         initialStates: [State],
         isComplete: Bool = true,
         checkSafetyPrefixes: Bool = false,
+        fairnessAvailable: Bool = true,
         renderScope: (Scope) throws -> String
     ) throws -> TemporalAnalysis<State, Action?> {
         if let reason = invalidGraph(initialStates: initialStates, isComplete: isComplete) {
@@ -196,6 +207,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
                 if checkSafetyPrefixes {
                     return try analyzeSafetyPrefix(predicate, initialStates: initialStates, reachable: reachable)
                 }
+                guard fairnessAvailable else { return .init(status: .unavailable, reason: .fairnessUnavailable) }
                 return try analyzeAlwaysTransition(predicate, initialStates: initialStates, reachable: reachable,
                     components: fullPopulation(), renderScope: renderScope)
             case .all(let conditions):
@@ -211,12 +223,14 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
                 }
                 if let pending { return pending }
                 if checkSafetyPrefixes { return .init(status: .satisfied, reason: .satisfied) }
+                guard fairnessAvailable else { return .init(status: .unavailable, reason: .fairnessUnavailable) }
                 let components = try fullPopulation()
                 let inhabited = !components.fair.isEmpty
                 return .init(status: inhabited ? .satisfied : .vacuous, reason: inhabited ? .satisfied : .noFairBehavior,
                     enabledActions: try renderedEnabledness(enabled, renderScope: renderScope),
                     fairComponents: components.fair, rejectedComponents: components.rejected)
             case .conditional(let predicate, let yes, let no):
+                guard fairnessAvailable else { return .init(status: .unavailable, reason: .fairnessUnavailable) }
                 var yesStates: [State] = []
                 var noStates: [State] = []
                 for state in initialStates {
@@ -235,6 +249,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
                 }
                 return passing ?? nonviolatingTemporalAnalysis(hasFairBehavior: false)
             default:
+                guard fairnessAvailable else { return .init(status: .unavailable, reason: .fairnessUnavailable) }
                 let hasFairBehavior = try fairness.isEmpty || !fullPopulation().fair.isEmpty
                 return try analyzeLiveness(condition, initialStates: initialStates, reachable: reachable,
                     hasFairBehavior: hasFairBehavior, renderScope: renderScope)
