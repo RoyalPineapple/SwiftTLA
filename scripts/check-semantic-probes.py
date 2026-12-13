@@ -39,6 +39,17 @@ def cases():
                f"Semantic probe · pluscal-{profile} · TLC={outcome}")
     yield ("ShortestTraceSearchReachabilityTraceTests/reversedAdjacencySelectsTheOtherShortestRoute",
            "Semantic probe · shortest-tie · states=0,2,3")
+    for selection, outcome in (("negative", "safetyViolation"), ("eventual", "completed"),
+                               ("combined", "safetyViolation")):
+        yield ("ConstrainedFairnessTLCTests/selectedPropertiesKeepTheirClassification",
+               f"Semantic probe · constrained-{selection} · TLC={outcome}")
+    yield ("ConstraintBoundaryEvaluationTests/configuredTLCBoundaryFailure",
+           "Semantic probe · evaluation-constraint-boundary · TLC=evaluation invariant at x=3")
+    yield ("CheckingContextTests/threadsRunContext",
+           "Semantic probe · handwritten-register-mutation · traversal-dependent")
+    for capacity, outcome in ((1, "exhausted · holds"), (2, "exhausted · holds"), (3, "three pushes · violated")):
+        yield ("PairedQueueCapacityTests/firstViolationAtCapacityThree",
+               f"Semantic probe · pair-capacity-{capacity} · {outcome}")
 
 
 def check(log):
