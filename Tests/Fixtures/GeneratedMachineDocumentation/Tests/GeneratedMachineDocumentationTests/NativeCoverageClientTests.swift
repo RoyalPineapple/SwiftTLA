@@ -139,7 +139,7 @@ final class NativeCoverageClientTests: XCTestCase {
         XCTAssertEqual(current.coverage.context.startingSelection, .currentSnapshot)
         XCTAssertEqual(current.coverage.startingCandidates, 1)
         XCTAssertEqual(current.startingSnapshots, [clock.snapshot])
-        XCTAssertEqual(try current.startingSnapshotDescriptions(), [try clock.describeForReport(clock.snapshot)])
+        XCTAssertEqual(try current.startingSnapshotDescriptions(), [clock.describeForReport(clock.snapshot)])
 
         let report = try ClockChecks.clockSafety.checkReport(maximumStates: 1)
         XCTAssertEqual(report.coverage.stopReason, .stateLimit)
@@ -154,7 +154,7 @@ final class NativeCoverageClientTests: XCTestCase {
         XCTAssertTrue(report.description.contains("… 86397 more"))
         XCTAssertLessThan(report.description.utf8.count, 4_096)
         let detail = try report.startingSnapshotDescriptions(upTo: 5)
-        XCTAssertEqual(detail, try report.startingSnapshots.prefix(5).map(clock.describeForReport))
+        XCTAssertEqual(detail, report.startingSnapshots.prefix(5).map(clock.describeForReport))
         XCTAssertEqual(try report.startingSnapshotDescriptions(upTo: 0), [])
     }
 }
