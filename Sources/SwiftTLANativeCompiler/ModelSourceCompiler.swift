@@ -147,11 +147,7 @@ package enum TLASpecVerifier {
             guard let enumeration = member.decl.as(EnumDeclSyntax.self), enumeration.name.text != registeredAction else { continue }
             for entry in enumeration.memberBlock.members {
                 guard let declaration = entry.decl.as(EnumCaseDeclSyntax.self),
-                      let name = declaration.attributes.compactMap({ $0.as(AttributeSyntax.self) }).first(where: {
-                          let type = $0.attributeName
-                          return type.as(IdentifierTypeSyntax.self)?.name.text == "TLAName"
-                              || type.as(MemberTypeSyntax.self)?.name.text == "TLAName"
-                      }) else { continue }
+                      let name = SourceDeclarationTypes.actionNameAttributes(in: declaration).first else { continue }
                 throw SourceParseDiagnostic(message: "Use @TLAName on a case of the action enum registered by #spec.", source: name)
             }
         }

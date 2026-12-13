@@ -23,8 +23,7 @@ package enum SourceDeclarationTypes {
         var names: [String: String] = [:]
         for member in action.memberBlock.members {
             guard let declaration = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
-            let attributes = declaration.attributes.compactMap { $0.as(AttributeSyntax.self) }
-                .filter { $0.attributeName.trimmedDescription == "TLAName" }
+            let attributes = actionNameAttributes(in: declaration)
             guard !attributes.isEmpty else { continue }
             guard attributes.count == 1, declaration.elements.count == 1, let element = declaration.elements.first,
                   let args = attributes[0].arguments?.as(LabeledExprListSyntax.self), args.count == 1,
@@ -41,6 +40,17 @@ package enum SourceDeclarationTypes {
             throw SourceParseDiagnostic(message: "Use a different TLA label for each action.", source: action.name.text)
         }
         return SourceEnum(typeName: action.name.text + ".Label", cases: entries)
+    }
+
+    package static func actionNameAttributes(in declaration: EnumCaseDeclSyntax) -> [AttributeSyntax] {
+        declaration.attributes.compactMap { $0.as(AttributeSyntax.self) }.filter { attribute in
+            if let name = attribute.attributeName.as(IdentifierTypeSyntax.self) {
+                return name.name.sourceIdentifierName == "TLAName"
+            }
+            guard let name = attribute.attributeName.as(MemberTypeSyntax.self),
+                  let module = name.baseType.as(IdentifierTypeSyntax.self) else { return false }
+            return module.name.sourceIdentifierName == "SwiftTLAMacros" && name.name.sourceIdentifierName == "TLAName"
+        }
     }
 
     /// Payload declarations eligible for a generated `Action.Delivery` member.
