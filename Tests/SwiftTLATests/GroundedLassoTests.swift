@@ -39,7 +39,7 @@ struct GroundedLassoTests {
             let action = try #require(action)
             let before = replay.snapshot
             #expect(try replay.isEnabled(action))
-            #expect(try scope.matches(action))
+            #expect(scope.matches(action))
             if action == closing {
                 let actual = try replay.formalCall(for: action)
                 let mutant = try replay.formalCall(for: wrong)

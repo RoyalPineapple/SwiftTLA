@@ -49,7 +49,7 @@ struct SymmetricBoundaryTests {
             #expect(transition.action == advance && transition.target == admitted.snapshot)
             #expect(admitted.state.owner == mine && admitted.state.stage == 1)
             let fairness = try #require(try start.fairnessConditions().first)
-            #expect(try fairness.matches(advance))
+            #expect(fairness.matches(advance))
             #expect(try fairness.changes?(start.snapshot, admitted.snapshot) == true)
 
             var returned = admitted
