@@ -7,9 +7,13 @@ struct CounterexampleReplayTests {
 
     @Test("only machines with generated dispatch provide public replay")
     func onlyMachinesWithDispatchCanReplayBySending() throws {
-        let actionable: Any = try Machine.makeMachine(configuration: .init(route: 0))
-        let actionless: Any = try FiniteSetInitialStateModel.Machine.makeMachine()
-        #expect(actionable is any PublicDispatchMachine)
+        var actionable = try Machine.makeMachine(.init(value: 0), configuration: .init(route: 0))
+        let initialSnapshot = actionable.snapshot
+        try actionable.send(.enter)
+        #expect(actionable.snapshot != initialSnapshot)
+
+        let actionless: Any = try FiniteSetInitialStateModel.Machine.makeMachine(.init(value: 2))
+        #expect((actionable as Any) is any PublicDispatchMachine)
         #expect(!(actionless is any PublicDispatchMachine))
     }
 
