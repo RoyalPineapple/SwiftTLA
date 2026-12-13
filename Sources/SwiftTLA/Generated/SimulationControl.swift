@@ -494,20 +494,11 @@ enum SimulationControl {
                         .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, value: SwiftTLA._nativeFormalInt(state.depth))])
             }
             public func formalInteractions() throws -> [SwiftTLA.FormalPublicActionContract] {
-                try interactions.map {
-                    try $0._formalContract(state: Self.interactionProjection, call: Machine._formalCall(for:))
-                }
+                try Machine.Expect._formalContracts(interactions, project: Self.interactionProjection, call: Machine._formalCall(for:))
             }
             public func checkPublicActions() throws -> [SwiftTLA.PublicActionResult] {
-                interactions.map {
-                    $0._check(make: {
-                            try Machine.makeMachine($0, configuration: configuration)
-                        },
-                              send: {
-                            try $0.send($1)
-                        }, state: {
-                            $0.state
-                        })
+                Machine.Expect._checkAll(interactions) {
+                    try Machine.makeMachine($0, configuration: configuration)
                 }
             }
             public let checking: ModelChecks<Property>
@@ -658,6 +649,12 @@ enum SimulationControl {
                 context = run!
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
+        }
+        public func _checkArrivalEvaluation() throws {
+            var context: CheckingContext<CheckingRegisters>?
+            _ = try _visitSuccessors(checking: &context) { _, _ in
+                true
+            }
         }
         public struct Snapshot: Hashable, Sendable {
             public let state: State
