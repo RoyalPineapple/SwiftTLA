@@ -42,18 +42,3 @@ public enum TicketOffice {
         }
     }
 }
-
-extension TicketOffice.Machine.Actor {
-    /// Each send is isolated. The actor can accept another purchase while payment is pending.
-    public func purchase(for buyer: Int, authorize: @Sendable () async throws -> Bool) async throws {
-        try send(.begin(buyer: buyer))
-        let approved: Bool
-        do {
-            approved = try await authorize()
-        } catch {
-            try send(.decline(buyer: buyer))
-            throw error
-        }
-        try send(approved ? .approve(buyer: buyer) : .decline(buyer: buyer))
-    }
-}

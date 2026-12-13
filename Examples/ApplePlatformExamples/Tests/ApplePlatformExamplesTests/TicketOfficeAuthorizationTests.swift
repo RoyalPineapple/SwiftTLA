@@ -58,6 +58,27 @@ final class TicketOfficeAuthorizationTests: XCTestCase {
         XCTAssertTrue(released.booked.isEmpty)
     }
 
+    func testCancelledTaskDiscardsAnAuthorizationThatReturnsSuccess() async throws {
+        let office = try Office(configuration: .init(reserveFirst: true))
+        let payment = Task {
+            try await office.purchase(for: 1) {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return true
+            }
+        }
+        do {
+            try await payment.value
+            XCTFail("A cancelled payment must not book the seat")
+        } catch is CancellationError {}
+        let released = await office.state
+        XCTAssertTrue(released.pending.isEmpty)
+        XCTAssertTrue(released.booked.isEmpty)
+
+        try await office.purchase(for: 2) { true }
+        let booked = await office.state
+        XCTAssertEqual(booked.booked, [2])
+    }
+
     func testOtherBuyersAndRefusedActionsDoNotInvalidateTheAuthorization() async throws {
         let office = try Office(configuration: .init(reserveFirst: false))
         try await office.purchase(for: 1) {

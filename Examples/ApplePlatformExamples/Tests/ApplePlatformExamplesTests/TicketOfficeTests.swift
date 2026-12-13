@@ -132,7 +132,7 @@ final class TicketOfficeTests: XCTestCase {
 
     /// The authorization callback starts a second purchase before returning the first result.
     private func race(reserveFirst: Bool) async throws -> TicketOffice.State {
-        let office = try TicketOffice.Machine.Actor(configuration: .init(reserveFirst: reserveFirst))
+        let office = try TicketOffice.PurchaseSession(configuration: .init(reserveFirst: reserveFirst))
         try await office.purchase(for: 1) {
             do {
                 try await office.purchase(for: 2) {
@@ -157,7 +157,7 @@ final class TicketOfficeTests: XCTestCase {
     }
 
     func testDeclineAndPaymentErrorReleaseTheHold() async throws {
-        let office = try TicketOffice.Machine.Actor(configuration: .init(reserveFirst: true))
+        let office = try TicketOffice.PurchaseSession(configuration: .init(reserveFirst: true))
         try await office.purchase(for: 1) { false }
         do {
             try await office.purchase(for: 2) { throw CancellationError() }

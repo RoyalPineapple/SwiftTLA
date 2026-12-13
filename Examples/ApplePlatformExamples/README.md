@@ -42,7 +42,7 @@ To follow the checker’s own path, choose **No reservation** and **Start over**
 then **Next step** for each subsequent action. The arrow marks the last state matched by the live actor.
 Try a different action at any point. **Restart replay** returns you to the start of the trace.
 
-The switch starts a new [actor](Sources/TicketBooking/TicketOfficeDemo.swift) and reruns the checker from
+The switch starts a new [purchase session](Sources/TicketBooking/TicketOfficeDemo.swift) and reruns the checker from
 the empty office with the same configuration. **Start over** keeps the selected policy. The actor supplies
 both the seat display and the enabled actions for the buttons.
 
@@ -55,9 +55,10 @@ Guard(!config.reserveFirst || state.pending.isEmpty)
 With **No reservation**, this guard always passes. With **Reserve before payment**, nobody else can start
 while a payment is pending. Both policies still require an unsold seat and prevent a buyer from starting twice.
 
-The [Swift model](Sources/TicketBooking/TicketOffice.swift) splits a purchase at the payment suspension point.
-The [tests](Tests/ApplePlatformExamplesTests/TicketOfficeTests.swift) replay the counterexample, exercise
-the control states, and start Bob’s purchase inside Alice’s authorization callback on the same actor.
+The Swift model splits a purchase at the payment suspension point. The session keeps each authorization
+bound to its own hold, and both the app buttons and asynchronous purchases use the same generated machine.
+The tests replay the counterexample, start Bob’s purchase during Alice’s authorization, and reject stale
+replies after a hold is replaced. [Model](Sources/TicketBooking/TicketOffice.swift) · [Replay and purchase tests](Tests/ApplePlatformExamplesTests/TicketOfficeTests.swift) · [Authorization tests](Tests/ApplePlatformExamplesTests/TicketOfficeAuthorizationTests.swift)
 The check covers two buyers, one seat and approval or decline. It asks whether two buyers can both be booked.
 A sale is an expected terminal state, so this check leaves deadlock detection off.
 

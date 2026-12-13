@@ -1,6 +1,12 @@
 extension TicketOffice {
     /// Application-side ownership of an asynchronous authorization. The generated machine owns the seat and holds.
     public actor PurchaseSession {
+        /// Both failures are available if the machine refuses to release the request's own hold.
+        public struct CleanupFailure: Error {
+            public let authorization: any Error
+            public let release: any Error
+        }
+
         private final class Authorization: Sendable {}
 
         private var machine: Machine
@@ -12,6 +18,10 @@ extension TicketOffice {
 
         public var state: State { machine.state }
 
+        func display() throws -> Display {
+            .init(state: machine.state, enabled: try machine.enabledActions())
+        }
+
         public func send(_ action: Action) throws {
             try machine.send(action)
             switch action {
@@ -21,6 +31,7 @@ extension TicketOffice {
         }
 
         public func purchase(for buyer: Int, authorize: @Sendable () async throws -> Bool) async throws {
+            try Task.checkCancellation()
             try send(.begin(buyer: buyer))
             let request = Authorization()
             authorizations[buyer] = request
@@ -31,12 +42,16 @@ extension TicketOffice {
             let approved: Bool
             do {
                 approved = try await authorize()
-            } catch {
+                try Task.checkCancellation()
+            } catch let authorization {
                 if authorizations[buyer] === request {
-                    // A cleanup error must not replace the error from the authorization callback.
-                    try? send(.decline(buyer: buyer))
+                    do {
+                        try send(.decline(buyer: buyer))
+                    } catch let release {
+                        throw CleanupFailure(authorization: authorization, release: release)
+                    }
                 }
-                throw error
+                throw authorization
             }
             guard authorizations[buyer] === request else { throw CancellationError() }
             try send(approved ? .approve(buyer: buyer) : .decline(buyer: buyer))

@@ -5,7 +5,7 @@ import SwiftTLA
 @MainActor
 @Observable
 final class TicketOfficeDemo {
-    private var office: TicketOffice.Machine.Actor?
+    private var office: TicketOffice.PurchaseSession?
     private(set) var display: TicketOffice.Display?
     private(set) var reserveFirst = true
     private(set) var report: NativeCheckReport<TicketOffice.Machine>?
@@ -25,7 +25,7 @@ final class TicketOfficeDemo {
         busy = true
         defer { busy = false }
         let configuration = TicketOffice.Configuration(reserveFirst: reserveFirst)
-        let fresh = try TicketOffice.Machine.Actor(configuration: configuration)
+        let fresh = try TicketOffice.PurchaseSession(configuration: configuration)
         let initial = try await fresh.display()
         let checked = try Self.check(configuration: configuration)
         if case .counterexample(let witness) = checked.outcome {
@@ -79,11 +79,5 @@ extension TicketOffice {
     struct Display: Sendable {
         let state: State
         let enabled: [Action]
-    }
-}
-
-extension TicketOffice.Machine.Actor {
-    func display() throws -> TicketOffice.Display {
-        .init(state: state, enabled: try enabledActions())
     }
 }

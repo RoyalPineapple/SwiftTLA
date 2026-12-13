@@ -190,20 +190,11 @@ sequenceDiagram
 
 ### Let the checker find the race
 
-The [model](Examples/ApplePlatformExamples/Sources/TicketBooking/TicketOffice.swift) splits the purchase at the suspension point. `begin` puts the buyer in `pending`. A payment can then succeed or fail. We add this method to SwiftTLA’s generated actor. It sends those same actions on either side of `await`.
+The model splits the purchase at the suspension point. `begin` puts the buyer in `pending`. The app's purchase session sends the generated machine's actions on each side of `await`. It remembers which hold owns the payment request, so a late reply cannot approve or release a replacement hold. [Model](Examples/ApplePlatformExamples/Sources/TicketBooking/TicketOffice.swift) · [Purchase session](Examples/ApplePlatformExamples/Sources/TicketBooking/TicketPurchaseSession.swift)
 
 ```swift
-public func purchase(for buyer: Int, authorize: @Sendable () async throws -> Bool) async throws {
-    try send(.begin(buyer: buyer))
-    let approved: Bool
-    do {
-        approved = try await authorize()
-    } catch {
-        try send(.decline(buyer: buyer))
-        throw error
-    }
-    try send(approved ? .approve(buyer: buyer) : .decline(buyer: buyer))
-}
+let office = try TicketOffice.PurchaseSession(configuration: .init(reserveFirst: false))
+try await office.purchase(for: 1) { true } // Simulate payment approval.
 ```
 
 The checker needs one rule.
