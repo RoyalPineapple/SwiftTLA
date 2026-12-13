@@ -163,6 +163,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                 scope.append("full snapshot identity")
             }
             if context.traversal?.checkingContextAccess.mayDependOnTraversal == true { scope.append("checking traversal scope") }
+            if let capacity = context.pairQueueCapacity { scope.append("queue capacity \(capacity) per sender") }
             if let excluded = context.traversal?.exclusions {
                 scope.append("excluded candidates \(excluded.initialStateCandidates) initial, "
                     + "\(excluded.successorStateCandidates) state, \(excluded.actionCandidates) action")
@@ -305,6 +306,8 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         /// Nil for a check started from the current machine. Scenario inputs are listed in `startingSnapshots`.
         public let scenario: Scenario?
         public let hasActionConstraint: Bool
+        /// Effective maximum messages per sender queue. Nil for machines without an exposed queue bound.
+        public let pairQueueCapacity: Int?
         /// Nil when the machine provides no declaration metadata.
         public let hasStateConstraint: Bool?
         public let startingSelection: NativeStartingSelection
@@ -652,11 +655,12 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             fairness != nil && fairnessResolution == .resolved ? traversalFairness : nil
         }
         context = Context(behavior: behavior, scenario: scenario, hasActionConstraint: Machine.hasActionConstraint,
-            hasStateConstraint: Machine.hasStateConstraintForReport, startingSelection: startingSelection,
-            traversal: traversal,
+            pairQueueCapacity: Machine.pairQueueCapacity, hasStateConstraint: Machine.hasStateConstraintForReport,
+            startingSelection: startingSelection, traversal: traversal,
             configurationDescription: machine.configurationForReport,
             suppliedFairness: suppliedFairness, traversalFairness: traversalFairness, fairnessResolution: fairnessResolution)
         if let configuration = context.configurationDescription { lines.append("Configuration: " + configuration) }
+        if let capacity = context.pairQueueCapacity { lines.append("Queue capacity · \(capacity) per sender") }
         lines.append("Scope: \(maximumStates)-state limit · deadlock checking \(checking.checkDeadlock ? "on" : "off")")
         lines.append("Traversal · native graph · \(behavior == .specification ? "specification" : "initial and next")")
         let actionConstraint = context.hasActionConstraint ? "enabled" : "absent"

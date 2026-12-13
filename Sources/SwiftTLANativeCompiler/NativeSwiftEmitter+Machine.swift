@@ -1783,6 +1783,9 @@ extension NativeSwiftEmitter {
         var checks: [String] = []
         declarations += try fragments.declarations("public static var checksDeadlock: \(nativeBoolType) { \(program.behavior.checkDeadlock) }")
         declarations += try fragments.declarations("public static var hasActionConstraint: \(nativeBoolType) { \(program.behavior.actionConstraint != nil) }")
+        if let pair = model.pair {
+            declarations += try fragments.declarations("public static var pairQueueCapacity: \(nativeIntType)? { \(pair.capacity) }")
+        }
         if let constraint = program.behavior.constraint {
             declarations += try fragments.declarations("""
             public static var hasStateConstraintForReport: \(nativeBoolType)? { true }

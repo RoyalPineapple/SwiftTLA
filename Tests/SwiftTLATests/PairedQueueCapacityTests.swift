@@ -6,6 +6,7 @@ struct PairedQueueCapacityTests {
         _ machine: Machine, property: Machine.Property, push: Machine.Action, capacity: Int
     ) throws {
         let report = try machine.checkReport(properties: [property], checkDeadlock: false, maximumStates: 100)
+        try #require(report.coverage.context.pairQueueCapacity == capacity)
         if capacity < 3 {
             try #require(report.coverage.stopReason == .exhausted)
             try #require(report.coverage.propertyResults[property]?.observed == .satisfied)

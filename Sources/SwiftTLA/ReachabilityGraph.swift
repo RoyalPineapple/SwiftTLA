@@ -24,6 +24,8 @@ public protocol StateMachine: Sendable {
     /// Build-time declaration ranges for authored invariants that have source metadata.
     static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { get }
     var configurationForReport: String? { get }
+    /// Maximum messages per queue of a composed pair, when the machine exposes that bound.
+    static var pairQueueCapacity: Int? { get }
     func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String]
     func describeForReport(_ snapshot: Snapshot) throws -> String
     func formalCall(for action: Action) throws -> FormalActionCall
@@ -79,6 +81,7 @@ extension StateMachine {
     @_documentation(visibility: internal)
     public func _checkArrivalEvaluation() throws {}
 
+    public static var pairQueueCapacity: Int? { nil }
     public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String] { [] }
     public static var authoredBranchLocations: [Int: AuthoredBranchLocation] { [:] }
     public static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { [:] }
