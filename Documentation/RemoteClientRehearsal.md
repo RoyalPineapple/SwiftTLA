@@ -189,7 +189,9 @@ On macOS, use the Xcode guard for the dependency-free baseline.
 ```
 
 Install only the overlay files. Run the resolver as a separate step, retain
-the lockfile and record the patch and footprint before testing.
+the lockfile and record the patch and footprint before testing. The verifier
+compares the manifest and copied sources with the selected commit and checks
+the resolved pin. A surviving lockfile cannot substitute for matching inputs.
 
 ```bash
 cp "$rehearsal/Pilot/Package.swift" Package.swift
@@ -201,11 +203,11 @@ git diff --cached --stat | tee "$rehearsal/install.stat"
 git diff --cached > "$rehearsal/install.patch"
 swift --version | tee "$rehearsal/swift-version.txt"
 swift package resolve
-python3 "$repo/scripts/prepare-remote-client.py" --verify "$revision" .
+python3 "$repo/scripts/prepare-draft-save-pilot.py" --verify-installed "$revision" .
 cp Package.resolved "$rehearsal/Pilot.Package.resolved"
 "$repo/scripts/local-validation.sh" swiftpm-test 'PlainDraftReducerTests|DraftSaveShadowTests' 4 \
     2>&1 | tee "$rehearsal/pilot.log"
-python3 "$repo/scripts/prepare-remote-client.py" --verify "$revision" .
+python3 "$repo/scripts/prepare-draft-save-pilot.py" --verify-installed "$revision" .
 ```
 
 Retain the passing log and both pilot observations. The matching shadow and
@@ -222,7 +224,7 @@ git diff --cached -R > "$rehearsal/remove.patch"
 git restore --source=HEAD --staged --worktree -- Package.swift \
     Sources/GeneratedMachineDocumentation Tests/PlainDraftReducerTests/DraftSaveShadowTests.swift
 rm Package.resolved
-git diff HEAD --exit-code -- Package.swift Sources Tests
+python3 "$repo/scripts/prepare-draft-save-pilot.py" --verify-removed "$revision" .
 "$repo/scripts/local-validation.sh" xcode-test PlainDraftReducerTests \
     2>&1 | tee "$rehearsal/plain-after.log"
 ```
