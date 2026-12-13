@@ -25,8 +25,8 @@ extension ConfiguredInt64 {
         let locals = module.localDeclarations
         let helpers = try locals.compactMap { local -> (Self, Range<AbsolutePosition>)? in
             guard let instance = InstanceDeclSyntax(local.declarationNode),
-                  instance.moduleToken.text == "Integers" else { return nil }
-            let name = instance.nameToken.text
+                  instance.module.text == "Integers" else { return nil }
+            let name = instance.name.text
             guard name.hasSuffix("Math"), name.count > 4 else { return nil }
             let wire = ConfiguredInt64(prefix: String(name.dropLast(4)))
             let start = local.positionAfterSkippingLeadingTrivia

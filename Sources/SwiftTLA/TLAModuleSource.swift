@@ -180,10 +180,10 @@ package struct TLAModuleSource: Sendable, Hashable {
     /// The syntax library owns the frame and typed imports. Legacy body sections
     /// stay outside the declaration list and join the frame at the output boundary.
     var frameSyntax: ModuleSyntax? {
-        guard let identifier = Self.syntaxIdentifier(name) else { return nil }
+        guard let moduleName = Self.syntaxModuleName(name) else { return nil }
         let declaration = Self.nameDeclaration(.imports, imports)
         // A validated name and at most one typed EXTENDS declaration form a complete frame.
-        return try! ModuleSyntax(name: identifier, declarations: DeclListSyntax(declaration.map { [$0] } ?? []))
+        return try! ModuleSyntax(name: moduleName, declarations: DeclListSyntax(declaration.map { [$0] } ?? []))
     }
 
     package var text: String {
@@ -197,16 +197,16 @@ package struct TLAModuleSource: Sendable, Hashable {
             return trivia.contains { if case .unexpectedBytes = $0 { true } else { false } }
                 ? .rendered(text) : .trivia(trivia)
         } + importSection + body
-        guard let identifier = Self.syntaxIdentifier(name) else {
-            // Textual module names can carry spellings that IdentifierSyntax cannot represent.
+        guard let moduleName = Self.syntaxModuleName(name) else {
+            // External module names can arrive as opaque source.
             return (["---- MODULE \(name) ----"] + sections.map(\.text)).joined(separator: "\n") + "\n====\n"
         }
-        return Self.serialize(identifier, sections: sections)
+        return Self.serialize(moduleName, sections: sections)
     }
 
-    private static func serialize(_ identifier: IdentifierSyntax, sections: [Section]) -> String {
+    private static func serialize(_ moduleName: ModuleNameSyntax, sections: [Section]) -> String {
         // The empty frame is assembled from a validated name and the library's delimiters.
-        var frame = try! ModuleSyntax(name: identifier, declarations: DeclListSyntax([]))
+        var frame = try! ModuleSyntax(name: moduleName, declarations: DeclListSyntax([]))
         var trivia: Trivia = []
         var boundary = sections.endIndex
         prefix: for (index, section) in sections.enumerated() {
@@ -282,7 +282,7 @@ package struct TLAModuleSource: Sendable, Hashable {
     }
 
     static func localInstance(_ alias: String, of module: String) -> String {
-        guard let aliasName = syntaxIdentifier(alias), let moduleName = syntaxIdentifier(module) else {
+        guard let aliasName = syntaxIdentifier(alias), let moduleName = syntaxModuleName(module) else {
             // The checking-view reader also handles externally supplied prefixes.
             return "LOCAL \(alias) == INSTANCE \(module)"
         }
@@ -294,6 +294,10 @@ package struct TLAModuleSource: Sendable, Hashable {
     /// retains an opaque spelling when the pinned library cannot represent it.
     static func syntaxIdentifier(_ spelling: String) -> IdentifierSyntax? {
         try? IdentifierSyntax(validating: spelling)
+    }
+
+    static func syntaxModuleName(_ spelling: String) -> ModuleNameSyntax? {
+        try? ModuleNameSyntax(validating: spelling)
     }
 
     enum NameList: String {
@@ -320,13 +324,17 @@ package struct TLAModuleSource: Sendable, Hashable {
     }
 
     private static func nameDeclaration(_ kind: NameList, _ names: [String]) -> DeclSyntax? {
-        let identifiers = names.compactMap(syntaxIdentifier)
-        guard !identifiers.isEmpty, identifiers.count == names.count else { return nil }
-        // All three constructors accept a nonempty list of validated identifiers.
-        return switch kind {
-        case .imports: try! .extends(ExtendsDeclSyntax(names: identifiers))
-        case .constants: try! .constants(ConstantsDeclSyntax(identifiers))
-        case .variables: try! .variables(VariablesDeclSyntax(identifiers))
+        guard !names.isEmpty else { return nil }
+        if kind == .imports {
+            let modules = names.compactMap(syntaxModuleName)
+            guard modules.count == names.count else { return nil }
+            return try! .extends(ExtendsDeclSyntax(names: modules))
         }
+        let identifiers = names.compactMap(syntaxIdentifier)
+        guard identifiers.count == names.count else { return nil }
+        // Both constructors accept a nonempty list of validated identifiers.
+        return kind == .constants
+            ? try! .constants(ConstantsDeclSyntax(identifiers))
+            : try! .variables(VariablesDeclSyntax(identifiers))
     }
 }

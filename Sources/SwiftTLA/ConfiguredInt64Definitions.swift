@@ -19,7 +19,7 @@ extension ConfiguredInt64 {
         func indented(_ spaces: Int) -> Trivia { .newline + .spaces(spaces) }
 
         func instance(_ name: IdentifierSyntax, of module: String) throws -> DeclSyntax {
-            try .local(.instance(InstanceDeclSyntax(name.text, module: IdentifierSyntax(validating: module), substitutions: [])))
+            try .local(.instance(InstanceDeclSyntax(name.text, module: ModuleNameSyntax(validating: module), substitutions: [])))
         }
 
         func call(_ reference: ExprSyntax, _ arguments: [ExprSyntax]) throws -> ExprSyntax {

@@ -125,17 +125,17 @@ struct ModuleFrameAssemblyTests {
         #expect(rawName.text == "---- MODULE WF_Host ----\nEXTENDS TLC\n====\n")
     }
 
-    @Test("checking views retain ordered imports when the helper block is removed")
-    func checkingViewKeepsImports() throws {
+    @Test("checking views retain ordered imports when the helper block is removed", arguments: ["WithImports", "DOMAIN"])
+    func checkingViewKeepsImports(module: String) throws {
         let wire = ConfiguredInt64(prefix: "__Frame")
-        let source = TLAModuleSource(name: "WithImports", headerComments: [ConfiguredInt64.declaration],
+        let source = TLAModuleSource(name: module, headerComments: [ConfiguredInt64.declaration],
             extends: ["Integers", "TLCExtra"], body: [try wire.definitions, "Ready == TRUE"])
         let view = try source.checkingView()
         #expect(view.extends("Integers"))
         #expect(!view.extends("TLC"))
         let extended = view.extending("TLC")
         #expect(extended.extending("TLC") == extended)
-        #expect(extended.text == "---- MODULE WithImports ----\nEXTENDS Integers, TLCExtra, TLC\n\nReady == TRUE\n====\n")
+        #expect(extended.text == "---- MODULE \(module) ----\nEXTENDS Integers, TLCExtra, TLC\n\nReady == TRUE\n====\n")
         #expect(!source.extends("TLC"))
     }
 
