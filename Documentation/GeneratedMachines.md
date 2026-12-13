@@ -350,7 +350,27 @@ Declare a specific interaction with `let rollover = Expect(sending: .tick, from:
 
 For a successful send or `.noMatchingSuccessor`, `compiledModel.render(validation: scenario).publicActionChecks` exposes a companion TLA+ module and CFG per selected expectation. Each checks the configured model’s initial state and named action in a one-step run. The ordinary exploration keeps its own check selections. Export reports unsupported evaluation errors, ambiguous-action expectations, and initializers with formal failure predicates. Full-width Swift overflow needs an integer representation the pinned TLC can evaluate. Use `checkPublicActions()` for the native result in those cases.
 
-Print the result of `machine.checkReport(properties:checkDeadlock:maximumStates:)` for a summary of one search. A counterexample retains the typed witness for `machine.replay(_:)`. Its `branch(at:)` lookup gives the build-time source range of a recorded `Either` arm. Step zero is the starting state.
+### Understand a failure
+
+Print `machine.checkReport(properties:checkDeadlock:maximumStates:)` to inspect one
+search. Use `report.coverage` for programmatic checks. Its `stopReason` explains
+why the search ended. Read each property's `observed` and `expected` values
+separately. An expected violation can produce `.metWithinScope` while the property
+itself was violated. Check `searchIdentity` before interpreting an exhausted
+VIEW search. The report previews three starts and retains all typed candidates
+in `startingSnapshots`.
+
+On a safety counterexample, step zero is the initial snapshot. Each subsequent
+step carries the actual action, including its arguments, and the complete
+destination snapshot. The report numbers the snapshots that appear in its paths.
+Two identical public field descriptions can have different numbers if control
+state differs. A return to the same snapshot reuses its number.
+
+Use `witness.invariantLocation(for:)` to locate the violated invariant and
+`witness.branch(at:)` to locate the recorded `When` guard when available. These
+are build-time source ranges with UTF-8 byte columns. Open the source revision
+that produced the machine. A moved declaration can change its coordinates
+without changing the formal model.
 
 A selected `Reachable` goal reports a path, including a match at a constraint boundary, or reports unreachable after exhaustion. An early stop can leave a goal undetermined. Use `scenario.checkReport(maximumStates:)` for configured temporal properties. On exhaustion the report lists the effective fairness scopes. A temporal counterexample shows the prefix and repeating cycle, including implicit stuttering.
 
@@ -368,6 +388,19 @@ step follows the recorded action to its recorded snapshot. A mismatch throws
 `ExplorationError.replayMismatch(step:)` with the first differing index.
 Errors evaluating an action propagate. Replay checks that the machine can
 follow the path. The original check supplies the property verdict.
+
+To reproduce the failure through the application, start at the recorded
+configuration and complete initial snapshot. For a clock whose tick advanced
+hour 23 to 24, the regression can send that tick directly. For a longer trace,
+use `try witness.replay(from: start, sending: { try $0.send($1) })`. It checks
+the configuration and complete snapshot after every call, and returns the
+replayed machine. If public dispatch cannot choose between distinct successors,
+replay reports the ambiguous step. A graph path can still exist in that case.
+
+The replay result's `yields(at:)` describes what the checker observed. Equal
+destinations can have distinct authored origins even though public dispatch
+commits once. Consult `hasCompleteYieldEvidence(at:)` before counting them.
+A check can stop at the first violating candidate before all arms have run.
 
 | What happened? | What can the caller conclude? |
 |---|---|
