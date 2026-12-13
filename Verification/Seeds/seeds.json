@@ -1465,8 +1465,8 @@
     "id": "native-report-discards-reached-goals-on-interruption",
     "construct": "reached goal evidence in the native graph capture before state-limit and safety stops",
     "file": "Sources/SwiftTLA/ReachabilityGraph.swift",
-    "find": "let retainingPartialGoals = onPartialGoals != nil && Machine.reachabilityProperties.contains(where: checking.properties.contains)",
-    "replace": "let retainingPartialGoals = false",
+    "find": "return try (goals: paths(goalWitnesses), temporalSafety: paths(temporalProbeWitnesses))",
+    "replace": "return try (goals: [:], temporalSafety: paths(temporalProbeWitnesses))",
     "expect_layer": "tests",
     "expect_test": "NativeCheckReportTests/reachedGoalSurvivesEarlyStop",
     "why": "The traversal emits a match before the interruption. When reachability was required to fail, this observed match must fail the selection even with other results undetermined."
@@ -1745,8 +1745,8 @@
     "id": "interrupted-goal-claims-admitted",
     "construct": "Goal arrivals before the state limit",
     "file": "Sources/SwiftTLA/NativeCheckReport.swift",
-    "find": "lines.append(\"INCOMPLETE · another distinct state exceeded the \\(maximumStates)-state limit\")\n            for property in selected {\n                if let path = partialGoalPaths[property] {\n                    try appendReachedGoal(property, path: path, boundary: nil)",
-    "replace": "lines.append(\"INCOMPLETE · another distinct state exceeded the \\(maximumStates)-state limit\")\n            for property in selected {\n                if let path = partialGoalPaths[property] {\n                    try appendReachedGoal(property, path: path, boundary: false)",
+    "find": "if let path = partialFindings.goals[property] {\n                try appendReachedGoal(property, path: path, boundary: nil)",
+    "replace": "if let path = partialFindings.goals[property] {\n                try appendReachedGoal(property, path: path, boundary: false)",
     "expect_layer": "tests",
     "expect_test": "NativeCheckReportTests/interruptedGoalDiscoveryPath",
     "why": "The reached goal keeps its path but an interrupted capture does not establish whether the match belongs to the constrained graph. The public report and coverage must preserve that unknown classification."
