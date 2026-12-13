@@ -106,14 +106,14 @@ extension AuthoredStateExpansion {
     }
 }
 
-/// The enclosing authored state macro reads this field's spelling.
+/// The enclosing model reads the authored field or action name.
 public protocol FormalNameExpansion: PeerMacro {}
 extension FormalNameExpansion {
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         if declaration.is(EnumCaseDeclSyntax.self),
            let action = context.lexicalContext.first?.as(EnumDeclSyntax.self),
-           action.name.text == "Action" || action.attributes.contains(where: {
+           action.name.text == "Action" || hasAuthoredModelOwner(context) || action.attributes.contains(where: {
                $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.hasSuffix("_TLAActionPayloads") == true
            }) {
             guard node.arguments?.as(LabeledExprListSyntax.self)?.first?.label == nil else {
@@ -132,5 +132,18 @@ extension FormalNameExpansion {
             throw SourceParseDiagnostic(message: "Use @TLAName on an authored State field.", source: node.trimmedDescription)
         }
         return []
+    }
+
+    private static func hasAuthoredModelOwner(_ context: some MacroExpansionContext) -> Bool {
+        // Lexical contexts omit the model's members. The full model parser checks `actions:`.
+        guard let owner = context.lexicalContext.dropFirst().first,
+              let attributes = owner.as(EnumDeclSyntax.self)?.attributes ?? owner.as(StructDeclSyntax.self)?.attributes else {
+            return false
+        }
+        return attributes.contains {
+            guard let type = $0.as(AttributeSyntax.self)?.attributeName else { return false }
+            return type.as(IdentifierTypeSyntax.self)?.name.text == "TLAModel"
+                || type.as(MemberTypeSyntax.self)?.name.text == "TLAModel"
+        }
     }
 }

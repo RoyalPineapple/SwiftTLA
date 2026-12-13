@@ -96,6 +96,7 @@ package enum TLASpecVerifier {
         guard let source = try Self.findSpec(in: memberList, defaultName: typeName) else {
             throw ModelMacroError.missingSpecification(typeName: typeName)
         }
+        try validateActionNamePlacement(in: memberList, registeredAction: source.header?.actions)
 
         let typeParameters = try ModelTypeParameters.read(declaration)
         let shared = try linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
@@ -141,6 +142,21 @@ package enum TLASpecVerifier {
             parsed: try SpecParser.parse(input))
     }
 
+    private static func validateActionNamePlacement(in members: MemberBlockItemListSyntax, registeredAction: String?) throws {
+        for member in members {
+            guard let enumeration = member.decl.as(EnumDeclSyntax.self), enumeration.name.text != registeredAction else { continue }
+            for entry in enumeration.memberBlock.members {
+                guard let declaration = entry.decl.as(EnumCaseDeclSyntax.self),
+                      let name = declaration.attributes.compactMap({ $0.as(AttributeSyntax.self) }).first(where: {
+                          let type = $0.attributeName
+                          return type.as(IdentifierTypeSyntax.self)?.name.text == "TLAName"
+                              || type.as(MemberTypeSyntax.self)?.name.text == "TLAName"
+                      }) else { continue }
+                throw SourceParseDiagnostic(message: "Use @TLAName on a case of the action enum registered by #spec.", source: name)
+            }
+        }
+    }
+
     /// A pair is one ordinary model built from its two models and their wires. Kept apart from `verifiedModel`,
     /// whose frame is on the stack while the parser recurses.
     private static func pairedModel<Evidence>(
@@ -169,6 +185,7 @@ package enum TLASpecVerifier {
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
         try AuthoredSwiftSource.requireComplete(declaration)
         if let pair = try PairedModelSource.read(in: declaration, linked: linked, invariantLocation: invariantLocation) {
+            try validateActionNamePlacement(in: declaration.memberBlock.members, registeredAction: nil)
             return try pairedModel(pair, compile: compile)
         }
         let read = try parsedModel(declaration, linked: linked, armLocation: armLocation,
