@@ -368,9 +368,10 @@ state differs. A return to the same snapshot reuses its number.
 
 Use `witness.invariantLocation(for:)` to locate the violated invariant and
 `witness.branch(at:)` to locate the recorded `When` guard when available. These
-are build-time source ranges with UTF-8 byte columns. Open the source revision
-that produced the machine. A moved declaration can change its coordinates
-without changing the formal model.
+are build-time source ranges with UTF-8 byte columns. Shared reports display
+the portable `fileID`. A local tool can use the separate `file` property to
+open the source revision that produced the machine. Moving a declaration can
+change its coordinates without changing the formal model.
 
 A selected `Reachable` goal reports a path, including a match at a constraint boundary, or reports unreachable after exhaustion. An early stop can leave a goal undetermined. Use `scenario.checkReport(maximumStates:)` for configured temporal properties. On exhaustion the report lists the effective fairness scopes. A temporal counterexample shows the prefix and repeating cycle, including implicit stuttering.
 
@@ -422,6 +423,11 @@ When presenting a result, keep the start, selected checks, bounds and
 completion reason alongside it. Keep any captured failure history in order.
 A first-error report or an early witness cannot tell you how many later
 branches would fail.
+
+The [Draft Save walkthrough](DraftSaveWalkthrough.md) shows a delayed
+callback discovered by native checking and reproduced through public send.
+It uses `coverage.oneLineSummary` for the observation and stopping reason.
+The [adoption guide](Adoption.md) covers a shadow pilot and support records.
 
 For independent validation, `machine.formalProjection(of: snapshot)` converts the
 complete native snapshot to a validated `TLAStateProjection`. The macro emits

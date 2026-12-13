@@ -1,0 +1,100 @@
+# Find and repair an out-of-order save
+
+The editor can issue a save for revision 1, then accept an edit for revision 2
+before the first write finishes. The defect displays a saved badge when any
+accepted acknowledgment arrives. The property `truthfulBadge` requires the
+saved revision to equal the newest edit whenever the badge says saved.
+
+## Find the order
+
+Open the [portable example package](../Tests/Fixtures/GeneratedMachineDocumentation/Package.swift)
+and read [DraftSave.swift](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSave.swift).
+`State` holds the revision, last saved revision, badge and pending request
+slots. `Action` names edits, saves, acknowledgments and retired requests.
+Each `Do` is an independent step available when its guard holds. The app
+sends the same typed actions the checker explores. The selected invariant is
+evaluated by the check.
+
+Use the [walkthrough](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSaveWalkthrough.swift)
+with `repaired: false`. Give the checker the ordinary empty editor and the
+invariant. It searches for the order itself. The expected witness edits to
+revision 1, saves, edits to revision 2, then acknowledges request 1. Its final
+snapshot has revision 2, saved revision 1 and a saved badge. The invariant
+location identifies the failed rule. The arriving action and the changed badge
+identify the write to inspect.
+
+## Replay and repair
+
+Keep the original machine configuration and complete starting snapshot.
+`witness.replay(from: start)` calls generated public `send` at each step.
+It throws at the first mismatch or refusal. The graph-only
+`start.replay(witness)` can follow a recorded successor when a public
+dispatch is ambiguous. A callback replay describes how the caller followed
+the path. Read [the replay guide](GeneratedMachines.md) for all three cases.
+
+Switch the walkthrough to `repaired: true`. The repaired acknowledgment
+displays a saved badge only when `savedRevision == revision`. The compiled
+[regression](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
+keeps the failing sequence and requires the corrected badge to stay dirty.
+The [Swift Testing assertion](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/FullInvariantRunTests.swift)
+requires the exact invariant selection, current start, full snapshot identity
+and completed traversal. It attaches failure to the authored rule and names
+the changed field when it can.
+
+Both searches start from one empty editor, allow two edits and four numbered
+requests, select `truthfulBadge`, disable deadlock checking, use complete
+snapshot identity and have a 2,048-state limit. Rerun with a one-state limit to
+exercise the incomplete result.
+
+| Report | What to say |
+|---|---|
+| Reached a counterexample | The selected property was violated at this reached snapshot. |
+| Expected violation observed | The test met its expectation and the property was violated. |
+| Exhausted with full snapshots | The selected invariant held in the completed graph for the supplied starts and configuration. |
+| Exhausted with a VIEW | The result covers the retained representatives and checked constraint boundaries. |
+| Stopped at the state limit | The selected invariant is undetermined unless a violation was already observed. |
+
+Use `report.coverage.oneLineSummary` to show the observation and stopping
+reason together. Read the typed coverage fields when deciding whether a test
+passed.
+
+## Try the same model in the app
+
+The [iOS rehearsal](../Examples/DraftSaveiOS/README.md) runs the same
+walkthrough and a fake transport in a fresh Xcode project. Open a draft, edit,
+save, edit again and acknowledge the first request. The repaired badge stays
+dirty. Saving and acknowledging the newer revision clears the badge.
+
+The [client](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSaveClient.swift)
+owns one machine on the main actor. It captures the write request, persists the
+next journal and publishes the committed snapshot before the transport starts.
+Run exploration separately from the UI through a bounded check. Keep document
+contents, task handles, services and credentials in the application. The
+checker explores revisions and request lifetimes. Actual file or service
+contents need their own assertions.
+
+Cancel and timeout both retire the original request in this model. A retry
+allocates a new request number even when it uses the same slot. A late reply for
+the retired number is disabled. Compare the reply number with the pending
+numbers before diagnosing a refusal as stale. An unknown callback for an
+active number can indicate a wiring error. Handle that error in the caller.
+
+## Restart and reconcile
+
+The sample journal stores accepted events with a schema version. Opening the
+journal replays those events through plain generated `send`; external requests
+are issued only after the caller reconciles pending IDs with its transport.
+Confirmed writes can be acknowledged locally. Unconfirmed writes reuse the
+original ID and revision. The app owns the protocol that makes such retries
+idempotent. Local cancellation or rollback leaves any effects already accepted
+by the service in place.
+
+The [client tests](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveClientTests.swift)
+exercise two pending requests, out-of-order completions and duplicates, retries,
+reentry, version migration and corrupt persistence with controlled transport.
+Keep the journal schema tied to compatible decision rules. A typed public state
+is a valid initialization input where the model admits it. Exact resumption
+also requires the hidden control, configuration and outbox to round-trip.
+
+For the distinction between checker delivery steps and one settled application
+transaction, use [Accessory Reset](../Examples/ApplePlatformExamples/README.md#accessory-reset).

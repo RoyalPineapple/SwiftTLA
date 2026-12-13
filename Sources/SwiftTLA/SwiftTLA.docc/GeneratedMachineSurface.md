@@ -3,7 +3,8 @@
 `@TLAModel` compiles the inline specification at build time and generates a
 typed Swift state machine. Its initialization, guards, and transitions execute
 ordinary Swift without runtime specification compilation or interpretation.
-Apply it to a struct with a static `TLASpec` declaration.
+Use a case-less enum with a static `TLASpec` declaration to generate a
+nested `Machine`.
 
 ## Generated types
 
@@ -86,6 +87,17 @@ A property from another model cannot identify a result in this model.
 requirements' verdicts in `propertyResults`, `deadlockResult`, `postconditionResult`
 and `publicActions`. A violated property can match an expected violation.
 An exhausted search can still have a failed public action expectation.
+Use `coverage.oneLineSummary` to present the observation and stopping reason.
+
+A safety counterexample records the actions and complete snapshots that the
+checker reached. `witness.replay(from: start)` sends each action through the
+generated public dispatcher and stops at the first mismatch or refusal.
+`start.replay(witness)` follows the recorded path through matching successors.
+Authored locations carry a portable `fileID` and UTF-8 coordinates. The
+`file` property supplies the separate local mapping.
+
+The [Draft Save walkthrough](../../../Documentation/DraftSaveWalkthrough.md)
+finds a stale acknowledgment and repeats the check after the repair.
 
 Read `searchIdentity` before interpreting a result. A VIEW check covers its
 retained representatives and applicable constraint boundaries. A scenario

@@ -6,9 +6,83 @@ app calls `send` with a typed action. The native checker explores the same
 generated machine. The compiler can also export a TLA+ module and a TLC
 configuration so you can check the model independently.
 
-To use SwiftTLA, add the `SwiftTLA` and `SwiftTLAMacros` library products to
-your SwiftPM target. The [external example package](Tests/Fixtures/GeneratedMachineDocumentation/Package.swift)
-shows the dependencies for an app and for a tool that exports TLA+.
+In an editor, a save for revision 1 can finish after the user edits revision 2.
+If its acknowledgment clears the badge, the editor appears saved while the
+newer edit is still dirty. Give SwiftTLA the start and an invariant. The
+checker can discover the action order and replay it through public `send`.
+
+## Install
+
+For the APIs on the published pre-9S baseline, pin this revision in your
+application package.
+
+```swift
+.package(
+    url: "https://github.com/RoyalPineapple/SwiftTLA.git",
+    revision: "19f22fad7ad87a6f4c8cddc18ebd9f96f7e9f2e7"
+)
+```
+
+In the feature target, select these library products.
+
+```swift
+.product(name: "SwiftTLA", package: "SwiftTLA"),
+.product(name: "SwiftTLAMacros", package: "SwiftTLA")
+```
+
+The Draft Save walkthrough uses direct public replay and
+`Coverage.oneLineSummary` from 9S. Use the published revision containing
+those APIs for the [iOS rehearsal](Examples/DraftSaveiOS/README.md).
+The older SwiftTLA `0.1.0` tag predates the checking report API.
+
+## Find the stale acknowledgment
+
+[DraftSave.swift](Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSave.swift)
+declares `State`, typed `Action` cases and the guarded `Do` steps. Each
+step can run when its guard holds. The app checks whether a send is enabled
+and handles a refusal. A separate `checkReport` call evaluates the selected
+invariant over the reached snapshots.
+
+The walkthrough prints the coverage summary, the action sequence and the
+state reached by a successful public replay.
+
+**Example ID:** `readme-draft-save-walkthrough`
+
+```swift
+import SwiftTLA
+
+public enum DraftSaveWalkthrough {
+    public static func run(repaired: Bool) throws -> String {
+        let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: !repaired))
+        let report = try start.checkReport(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 2_048)
+        let scope = report.coverage.oneLineSummary
+        if !repaired, case .counterexample(let witness) = report.outcome {
+            let replay = try witness.replay(from: start)
+            let steps = witness.trace.compactMap(\.action).map { String(describing: $0) }.joined(separator: " → ")
+            return "\(scope)\n\(steps)\nPublic replay reached revision \(replay.machine.state.revision)"
+                + " with saved revision \(replay.machine.state.savedRevision)."
+        }
+        if repaired, case .exhausted = report.outcome,
+           report.coverage.searchIdentity == .fullSnapshot,
+           report.coverage.propertyResults[.truthfulBadge]?.observed == .satisfied {
+            var editor = start
+            for step in [DraftSave.Action.edit, .save, .edit, .acknowledged(request: 1)] {
+                try editor.send(step)
+            }
+            if !editor.state.looksSaved { return "\(scope)\nThe old acknowledgment leaves the newer edit unsaved." }
+        }
+        return "\(scope)\nThe expected outcome was unavailable."
+    }
+}
+```
+
+Call `try DraftSaveWalkthrough.run(repaired: false)` to find the defect.
+`repaired: true` checks the same finite scope with the fixed acknowledgment
+and runs the failing sequence as a regression. The
+[walkthrough](Documentation/DraftSaveWalkthrough.md) shows how to read a
+counterexample, an exhausted check and a capped check. The
+[adoption guide](Documentation/Adoption.md) covers a shadow pilot,
+migration and support.
 
 ## Write and run your first action
 

@@ -13,6 +13,7 @@ EXAMPLE = "Examples/DraftSaveiOS"
 SOURCE_FILES = {
     "Sources/DraftSave.swift": f"{FIXTURE}/DraftSave.swift",
     "Sources/DraftSaveClient.swift": f"{FIXTURE}/DraftSaveClient.swift",
+    "Sources/DraftSaveWalkthrough.swift": f"{FIXTURE}/DraftSaveWalkthrough.swift",
     "Sources/DraftSaveDemoApp.swift": f"{EXAMPLE}/Sources/DraftSaveDemoApp.swift",
     "mise.toml": "Examples/ApplePlatformExamples/Apps/mise.toml",
 }

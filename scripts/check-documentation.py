@@ -17,6 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCES = "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/"
 EXAMPLES = {
     "README.md": {
+        "readme-draft-save-walkthrough": "DraftSaveWalkthrough.swift",
         "readme-sequential-counter": "SequentialCounter.swift",
         "readme-clock-model": "READMEClockModel.swift",
         "readme-clock-swiftui": "READMEClockView.swift",
@@ -29,7 +30,7 @@ EXAMPLES = {
         "generated-machine-testing": "GeneratedMachineTests.swift",
     },
 }
-LINKED_DOCUMENTS = ["Documentation/GeneratedMachines.md"]
+LINKED_DOCUMENTS = ["Documentation/GeneratedMachines.md", "Documentation/DraftSaveWalkthrough.md", "Documentation/Adoption.md"]
 
 failures = []
 

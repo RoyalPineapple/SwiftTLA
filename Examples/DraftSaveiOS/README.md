@@ -2,8 +2,8 @@
 
 Select a published commit containing the Draft Save example, direct public
 replay and `NativeCheckReport.Coverage.oneLineSummary`. The app uses that
-commit as its exact remote SwiftTLA dependency. It copies the two authored
-Draft Save files into an independent app project. SwiftTLA `0.1.0` and the
+commit as its exact remote SwiftTLA dependency. It copies the authored Draft
+Save model, client and walkthrough into an independent app project. SwiftTLA `0.1.0` and the
 pre-9S baseline lack APIs used by this rehearsal.
 
 From the candidate checkout, use Git and Python 3 to prepare the project in a
