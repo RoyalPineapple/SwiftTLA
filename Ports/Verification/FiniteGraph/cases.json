@@ -5198,6 +5198,33 @@
       "timeoutSeconds": 600
     },
     {
+      "id": "ap-bcastfolklore",
+      "sourceModel": "folklore-broadcast",
+      "scenario": "Apalache",
+      "module": "folklore-broadcast/APbcastFolklore.tla",
+      "configuration": "folklore-broadcast/APbcastFolklore.cfg",
+      "imports": [
+        "folklore-broadcast/bcastFolklore.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "APbcastFolklore",
+          "importedModule": "bcastFolklore"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/bcastFolklore/APbcastFolklore.tla",
+        "sha256": "d1a2ba74d6cdb1b80c3e48a1e16548dd160631eb43df71959858b6d10ecd5ad1"
+      },
+      "exploration": {
+        "maximumStateLimit": 1000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "d1a2ba74d6cdb1b80c3e48a1e16548dd160631eb43df71959858b6d10ecd5ad1",
+      "cfgSHA256": "854f946de04525fd519498d4fb26bf4b76d6d1091f23154e56780a4d5178991a",
+      "timeoutSeconds": 3600
+    },
+    {
       "id": "bcastfolklore",
       "sourceModel": "folklore-broadcast",
       "scenario": "Upstream",

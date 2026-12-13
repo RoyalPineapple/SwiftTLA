@@ -807,15 +807,17 @@
     {
       "path": "specifications/bcastFolklore",
       "name": "Folklore Reliable Broadcast",
-      "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "audit": "configuration bindings reviewed",
+      "gap": "Compare both scenarios on hosted runners. The annotation wrapper selects only TypeOK. TLC comparison does not imply an Apalache result.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/bcastFolklore/APbcastFolklore.tla",
           "role": "configured root",
-          "reason": "Published configuration binding.",
-          "implementations": [],
+          "reason": "Annotation wrapper around bcastFolklore with the same four processes, threshold and fault limit. Only TypeOK is selected.",
+          "implementations": [
+            "Sources/UpstreamPorts/bcastFolklore/FolkloreBroadcast.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -833,10 +835,16 @@
           "module": "specifications/bcastFolklore/APbcastFolklore.tla",
           "configuration": "specifications/bcastFolklore/APbcastFolklore.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "symbolic",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/bcastFolklore/FolkloreBroadcast.swift",
+              "scenario": "Apalache",
+              "caseID": "ap-bcastfolklore"
+            }
+          ],
           "evidence": []
         },
         {
