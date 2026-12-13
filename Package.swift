@@ -123,6 +123,8 @@ let package = Package(
                 "SwiftTLANativeCompiler",
                 crypto,
                 .product(name: "PlusCalParser", package: "TLAPlusSyntax"),
+                .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
+                .product(name: "TLCParser", package: "TLAPlusSyntax"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax")
             ],
