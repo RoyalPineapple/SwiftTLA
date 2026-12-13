@@ -36,9 +36,14 @@ struct PairedMachineTLCTests {
         #expect(ResetPolicy.accepts(true, true))
     }
 
-    @Test("The app pair reaches the reset defect and holds the rule after installing notices",
-          .enabled(if: pinnedTLCIsInstalled))
-    func accessoryResetRepair() throws {
+    // The pinned comparison runs this same client and checks its state count against TLC.
+    @Test("The standalone accessory app finds the missed reset and checks the repair",
+          .enabled(if: !pinnedTLCIsInstalled))
+    func accessoryResetClient() throws {
+        _ = try checkAccessoryResetClient()
+    }
+
+    private func checkAccessoryResetClient() throws -> (RenderedSpecification, Int) {
         let fixture = packageRoot().appendingPathComponent(
             "Examples/ApplePlatformExamples/Sources/AccessoryReset/AccessoryResetPair.swift")
         let source = try String(contentsOf: fixture, encoding: .utf8)
@@ -55,7 +60,13 @@ struct PairedMachineTLCTests {
         ], linkedLibrary: ("AccessoryPolicy", "AccessoryModelPlugin"))
         try #require(native.status == 0, "\(native.output)")
         let nativeCount = try #require(Int(native.output.trimmingCharacters(in: .whitespacesAndNewlines)), "\(native.output)")
+        return (rendered, nativeCount)
+    }
 
+    @Test("The app pair reaches the reset defect and holds the rule after installing notices",
+          .enabled(if: pinnedTLCIsInstalled))
+    func accessoryResetRepair() throws {
+        let (rendered, nativeCount) = try checkAccessoryResetClient()
         let broken = try rendered.tlaBundle(checking: ["AccessoryNeedsPower"], checkDeadlock: false)
         let failure = try pinnedTLCRun(bundle: broken, id: "accessory-reset-without-notice")
         try #require(failure.outcome == .safetyViolation, "\(failure.output)")
