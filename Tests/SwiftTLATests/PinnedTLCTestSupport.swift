@@ -40,6 +40,20 @@ func pinnedTLCRun(
 func pinnedTLCRun(
     bundle: TLAModuleBundle, id: String
 ) throws -> (outcome: TLCExecutionOutcome, output: String) {
+    let (tools, pin) = try pinnedTLCToolchain()
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let retained = directory.appendingPathComponent("observed")
+    let outcome = try GeneratedTLCOracle.run(
+        bundle: bundle, id: id, maximumStates: 100_000, timeout: 120,
+        tools: tools, pin: pin, workRoot: directory, retained: retained,
+        invocation: .propertyCheck, renderedActions: [], process: TLCProcessAdapter())
+    let stdout = try String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
+    return (outcome, stdout)
+}
+
+func pinnedTLCToolchain() throws -> (ResolvedTLCToolchain, TLCReferencePin) {
     let project = packageRoot()
     let toolRoot = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
     let lock = try JSONDecoder().decode(PinnedTLCToolchain.self, from: Data(contentsOf:
@@ -51,15 +65,5 @@ func pinnedTLCRun(
     #endif
     let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: toolRoot)
     let tools = try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: project, pin: pin)
-
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-    defer { try? FileManager.default.removeItem(at: directory) }
-    let retained = directory.appendingPathComponent("observed")
-    let outcome = try GeneratedTLCOracle.run(
-        bundle: bundle, id: id, maximumStates: 100_000, timeout: 120,
-        tools: tools, pin: pin, workRoot: directory, retained: retained,
-        invocation: .propertyCheck, renderedActions: [], process: TLCProcessAdapter())
-    let stdout = try String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
-    return (outcome, stdout)
+    return (tools, pin)
 }
