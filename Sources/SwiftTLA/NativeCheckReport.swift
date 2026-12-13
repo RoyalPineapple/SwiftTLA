@@ -359,10 +359,12 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             if let selectedViewName { lines.append("VIEW name · \(selectedViewName)") }
         }
         let contextAccess = traversal?.checkingContextAccess ?? traversalSummary?.checkingContextAccess
-        let reportsTraversalContext = contextAccess?.readsTraversalContext == true
+        let reportsTraversalContext = contextAccess?.mayDependOnTraversal == true
         let traceStart = contextAccess?.accessed == true ? "Observed traversal path from" : "From"
         if contextAccess?.readsRegisters == true {
             lines.append("Checked transitions read shared checking registers")
+        } else if contextAccess?.registerMutationMayRead == true {
+            lines.append("Checked transitions mutated registers and may have read their prior values")
         } else if contextAccess?.writesRegisters == true {
             lines.append("Checked transitions wrote checking registers")
         }
@@ -487,7 +489,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                     case .satisfied: appendResult(property, observed: .satisfied, verdict: "HELD")
                     case .violated: appendResult(property, observed: .violated, verdict: "VIOLATED")
                     case .unavailable:
-                        let reason = reportsTraversalContext ? "checking traversal read registers or level" : "VIEW omitted snapshots"
+                        let reason = reportsTraversalContext ? "checking traversal used shared registers or level" : "VIEW omitted snapshots"
                         appendResult(property, observed: nil, verdict: "UNDETERMINED · " + reason)
                     }
                 } else {

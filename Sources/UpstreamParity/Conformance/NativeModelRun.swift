@@ -154,7 +154,7 @@ package struct NativeModelRun: Sendable {
       }
       return trace
     }
-    let noFinding: PropertyResult = native.checkingContextAccess?.readsTraversalContext == true ? .unavailable : .satisfied
+    let noFinding: PropertyResult = native.checkingContextAccess?.mayDependOnTraversal == true ? .unavailable : .satisfied
     var properties = Dictionary(uniqueKeysWithValues: invariantNames.map { ($0, noFinding) })
     var deadlock: PropertyResult? = native.checking.checkDeadlock || checkingDeadlock ? noFinding : nil
     var paths: [Machine.Snapshot: GraphTrace] = [:]

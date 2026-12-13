@@ -538,7 +538,10 @@ public enum MachineValidator {
         var deadlockFound = false
         var exclusions: NativeConstraintExclusions? = checking.capturesInvocationScope ? .init() : nil
         let observesContext = retainsGraph || checking.capturesInvocationScope || checking.capturesCheckingContextAccess
-        let observations = observesContext ? CheckingContextObservations() : nil
+        // Generated setters evaluate their RHS before borrowing the register for assignment.
+        // A handwritten visitor can read a register inside an inout mutation without calling its getter.
+        let observations = observesContext
+            ? CheckingContextObservations(registerMutationMayRead: !(Machine.self is any GeneratedModelMachine.Type)) : nil
         var firstEvaluationFailure = initialFailure
         var orderedActionFailureHistory: [ValidationActionFailureOccurrence]? =
             !stopOnViolation && !stopOnReachability && !retainsGraph && initialFailure == nil ? [] : nil

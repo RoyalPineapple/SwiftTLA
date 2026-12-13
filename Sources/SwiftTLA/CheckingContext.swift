@@ -44,11 +44,13 @@ private enum AssignmentFailureObservation: Sendable {
 public struct NativeCheckingContextAccess: Equatable, Sendable {
     public internal(set) var readsRegisters = false
     public internal(set) var writesRegisters = false
+    /// A handwritten machine borrowed the registers for mutation. The borrow can also read prior values.
+    public internal(set) var registerMutationMayRead = false
     /// Depth read through CheckingContext. Invariants and VIEW receive a discovery level separately.
     public internal(set) var readsLevel = false
 
-    package var readsTraversalContext: Bool { readsRegisters || readsLevel }
-    var accessed: Bool { readsTraversalContext || writesRegisters }
+    package var mayDependOnTraversal: Bool { readsRegisters || readsLevel || registerMutationMayRead }
+    var accessed: Bool { readsRegisters || readsLevel || writesRegisters }
 }
 
 final class CheckingContextObservations: Sendable {
@@ -58,11 +60,21 @@ final class CheckingContextObservations: Sendable {
     private let access = Mutex(NativeCheckingContextAccess())
     #endif
 
+    private let registerMutationMayRead: Bool
+
+    init(registerMutationMayRead: Bool) {
+        self.registerMutationMayRead = registerMutationMayRead
+    }
+
     func recordRegisterRead() { access.withLock { $0.readsRegisters = true } }
     func recordRegisterWrite() { access.withLock { $0.writesRegisters = true } }
     func recordLevelRead() { access.withLock { $0.readsLevel = true } }
 
-    var observed: NativeCheckingContextAccess { access.withLock { $0 } }
+    var observed: NativeCheckingContextAccess {
+        var result = access.withLock { $0 }
+        result.registerMutationMayRead = result.writesRegisters && registerMutationMayRead
+        return result
+    }
 }
 
 /// Run-owned data that does not participate in model-state identity.

@@ -182,12 +182,12 @@ package enum NativeValidationRunner {
                 if batch.violatedInvariants.contains(property) {
                     verdict = .violated
                 } else {
-                    verdict = batch.checkingContextAccess?.readsTraversalContext == true ? .unavailable : .satisfied
+                    verdict = batch.checkingContextAccess?.mayDependOnTraversal == true ? .unavailable : .satisfied
                 }
             } else if preparation.reachability.contains(property) {
                 if batch.reachedProperties.contains(property) {
                     verdict = .reached
-                } else if batch.completion != .exhausted || batch.checkingContextAccess?.readsTraversalContext == true
+                } else if batch.completion != .exhausted || batch.checkingContextAccess?.mayDependOnTraversal == true
                     || (scenario.usesView && batch.viewEvidence?.omittedSnapshots != false) {
                     verdict = .unavailable
                 } else {
@@ -204,7 +204,7 @@ package enum NativeValidationRunner {
                 switch graph.refinementVerdict(for: property) {
                 case .satisfied: verdict = .satisfied
                 case .violated: verdict = .violated
-                case .unavailable where batch.checkingContextAccess?.readsTraversalContext == true: verdict = .unavailable
+                case .unavailable where batch.checkingContextAccess?.mayDependOnTraversal == true: verdict = .unavailable
                 case .unavailable: throw NativeValidationRunnerError.unavailable(name)
                 }
             } else {
@@ -214,8 +214,8 @@ package enum NativeValidationRunner {
         }
         let deadlock: ValidationVerdict?
         if scenario.checking.checkDeadlock {
-            let completeWithoutContextReads = !decisive && batch.checkingContextAccess?.readsTraversalContext != true
-            deadlock = batch.deadlockFound ? .violated : completeWithoutContextReads ? .satisfied : .unavailable
+            let completeWithoutContextDependence = !decisive && batch.checkingContextAccess?.mayDependOnTraversal != true
+            deadlock = batch.deadlockFound ? .violated : completeWithoutContextDependence ? .satisfied : .unavailable
         } else {
             deadlock = nil
         }

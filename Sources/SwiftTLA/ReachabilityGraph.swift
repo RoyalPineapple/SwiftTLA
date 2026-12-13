@@ -283,7 +283,7 @@ public enum ReachabilityOutcome<Snapshot: Hashable & Sendable>: Equatable, Senda
     case unreachable
     /// The check found no match and VIEW omitted at least one complete snapshot.
     case notReachedWithinView
-    /// The check found no match in a traversal that read shared checking registers or the current level.
+    /// The check found no match in a traversal that can depend on shared checking registers or the current level.
     case notReachedWithinTraversal
 }
 
@@ -553,7 +553,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     /// The verdict for a selected refinement. A concrete failure is decisive even if VIEW omitted other behavior.
     package func refinementVerdict(for property: Machine.Property) -> RefinementVerdict {
         if let failure = refinementFailures[property] { return .violated(failure) }
-        return viewOmittedSnapshots || checkingContextAccess?.readsTraversalContext == true ? .unavailable : .satisfied
+        return viewOmittedSnapshots || checkingContextAccess?.mayDependOnTraversal == true ? .unavailable : .satisfied
     }
 
     public var initialStates: Set<Machine.Snapshot> { Set(initialIDs.map { snapshots[$0] }) }
@@ -766,7 +766,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         let missing: ReachabilityOutcome<Machine.Snapshot>
         if viewOmittedSnapshots {
             missing = .notReachedWithinView
-        } else if checkingContextAccess?.readsTraversalContext == true {
+        } else if checkingContextAccess?.mayDependOnTraversal == true {
             missing = .notReachedWithinTraversal
         } else {
             missing = .unreachable
@@ -780,7 +780,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         fairnessEnabledness = enabledness
         self.fairnessFailure = fairnessFailure
         let properties = try machine.temporalProperties(checking: checking.properties)
-        if checkingContextAccess?.readsTraversalContext == true {
+        if checkingContextAccess?.mayDependOnTraversal == true {
             temporalResults = properties.mapValues { _ in
                 .init(status: .unavailable, reason: .traversalContext, enabledActions: [:], fairComponents: [], rejectedComponents: [])
             }
@@ -939,7 +939,7 @@ extension ReachabilityGraph {
                 }
             }
         }
-        if !fairness.isEmpty, checkingContextAccess?.readsTraversalContext != true {
+        if !fairness.isEmpty, checkingContextAccess?.mayDependOnTraversal != true {
             // Enabledness includes all abstract successors, even targets absent from the concrete graph.
             for abstract in mapped { _ = try abstractSuccessors(abstract) }
             let projections = mapped.map(\.snapshot)

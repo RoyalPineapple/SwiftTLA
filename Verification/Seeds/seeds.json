@@ -1725,8 +1725,8 @@
     "id": "traversal-register-read-drops-context-qualification",
     "construct": "Temporal analysis with shared checking registers",
     "file": "Sources/SwiftTLA/ReachabilityGraph.swift",
-    "find": "if checkingContextAccess?.readsTraversalContext == true {\n            temporalResults = properties.mapValues",
-    "replace": "if checkingContextAccess?.readsTraversalContext == false {\n            temporalResults = properties.mapValues",
+    "find": "if checkingContextAccess?.mayDependOnTraversal == true {\n            temporalResults = properties.mapValues",
+    "replace": "if checkingContextAccess?.mayDependOnTraversal == false {\n            temporalResults = properties.mapValues",
     "expect_layer": "tests",
     "expect_test": "CheckingContextTests/reportsSharedInspectionScope",
     "why": "The graph analyzes progress as if the observed successor relation were independent of the checking registers. Reversing the sibling order changes the actual available transitions."

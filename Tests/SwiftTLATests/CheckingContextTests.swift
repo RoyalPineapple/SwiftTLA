@@ -24,6 +24,18 @@ struct CheckingContextTests {
         #expect(independentRun.registers.firstFreeze == 999)
     }
 
+    @Test("a handwritten compound register mutation can read the prior value inside its write access")
+    func scopesUnclassifiedRegisterMutation() {
+        let observations = CheckingContextObservations(registerMutationMayRead: true)
+        var context = CheckingContext(registers: Registers(), observations: observations)
+        context.registers.firstFreeze += 1
+        let access = observations.observed
+        #expect(!access.readsRegisters)
+        #expect(access.writesRegisters)
+        #expect(access.registerMutationMayRead)
+        #expect(access.mayDependOnTraversal)
+    }
+
     @Test("generated checking and application calls share transitions and snapshots")
     func sharesGeneratedTransitions() throws {
         let machine = try ConvergingFrontiers.Machine.makeMachine(.init(node: 1))
@@ -108,6 +120,7 @@ struct CheckingContextTests {
                 let access = try #require(coverage.context.traversal?.checkingContextAccess)
                 #expect(!access.readsRegisters && !access.readsLevel)
                 #expect(access.writesRegisters == recordInspection)
+                #expect(!access.registerMutationMayRead)
                 #expect(coverage.goals[.Finished] == .reached(atConstraintBoundary: false))
                 #expect(coverage.propertyResults[.Progress]?.observed == .satisfied)
                 #expect(coverage.selectionSummary == .metWithinScope)
@@ -164,6 +177,7 @@ struct CheckingContextTests {
         let initial = CheckingContextProbe(machine: try ConvergingFrontiers.Machine.makeMachine(.init(node: 1)))
         for _ in 0..<2 {
             let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 130)
+            #expect(graph.checkingContextAccess?.registerMutationMayRead == true)
             #expect(graph.transitions.count == 130)
             #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 130)
         }
