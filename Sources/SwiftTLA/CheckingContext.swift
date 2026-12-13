@@ -58,9 +58,9 @@ final class CheckingContextObservations: Sendable {
     private let access = Mutex(NativeCheckingContextAccess())
     #endif
 
-    func record(_ field: WritableKeyPath<NativeCheckingContextAccess, Bool>) {
-        access.withLock { $0[keyPath: field] = true }
-    }
+    func recordRegisterRead() { access.withLock { $0.readsRegisters = true } }
+    func recordRegisterWrite() { access.withLock { $0.writesRegisters = true } }
+    func recordLevelRead() { access.withLock { $0.readsLevel = true } }
 
     var observed: NativeCheckingContextAccess { access.withLock { $0 } }
 }
@@ -93,11 +93,11 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
 
     public var registers: Registers {
         _read {
-            observations?.record(\.readsRegisters)
+            observations?.recordRegisterRead()
             yield storedRegisters
         }
         _modify {
-            observations?.record(\.writesRegisters)
+            observations?.recordRegisterWrite()
             yield &storedRegisters
         }
     }
@@ -105,7 +105,7 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
     private(set) var currentLevel: Int = 0
 
     public var level: Int {
-        observations?.record(\.readsLevel)
+        observations?.recordLevelRead()
         return currentLevel
     }
     private var assignmentFailures: [AssignmentFailureObservation]?
