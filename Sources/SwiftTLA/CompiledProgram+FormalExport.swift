@@ -99,9 +99,9 @@ extension CompiledProgram {
                 return name
             }
             try visit(property.bindings[...], bindings, []) { values in
-                let prefix = zip(names, values).map { "LET \($0) == \($1) IN " }.joined()
-                obligations[property.name, default: []] += rows.map {
-                    .init(initialCondition: prefix + $0.initialCondition, property: prefix + $0.property)
+                let bindings = Array(zip(names, values))
+                obligations[property.name, default: []] += try rows.map { row in
+                    try bindings.reversed().reduce(row) { try $0.binding($1.0, to: $1.1) }
                 }
             }
         }

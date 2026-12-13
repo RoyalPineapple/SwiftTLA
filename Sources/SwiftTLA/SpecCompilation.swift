@@ -1137,10 +1137,12 @@ public struct RenderedSpecification: Sendable {
                 ? .specification(behaviorName) : .initialAndNext(initial: behaviorName, next: "Next"),
             declarations: configuration.declarations, checkDeadlock: false,
             invariants: [], properties: [propertyName], symmetry: []).render(usesSymmetryReduction: false)
-        return obligations.map { obligation in
-            FramedModuleBundle(source: root.source.appending([
-                "\(behaviorName) == \(behavior) /\\ (\(obligation.initialCondition))",
-                "\(propertyName) == \(obligation.property)", ""]),
+        return try obligations.map { obligation in
+            let selected = TLAExpressionSource.reference(behavior).infix(.and, obligation.conditionSource.parenthesized())
+            let source = try root.source.appending(sections: [
+                .definition(behaviorName, body: selected),
+                .definition(propertyName, body: obligation.propertySource), .trivia([])])
+            return FramedModuleBundle(source: source,
                 cfg: cfg, imports: tlaBundle.imports, provenance: tlaBundle.provenance).bundle
         }
     }
