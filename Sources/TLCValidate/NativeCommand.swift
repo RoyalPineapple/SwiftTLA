@@ -134,7 +134,7 @@ package func runNativeReport(arguments: [String], output: (String) -> Void, diag
         }
         func present(_ scenario: some ModelValidationScenario, id: String) throws {
             let report = try scenario.checkReport(maximumStates: maximumStates)
-            output("native report \(id)\n\(report)")
+            output("native report \(id)\n\(report.coverage.oneLineSummary)\n\(report)")
             if allStarts {
                 output("All starting candidates")
                 for snapshot in try report.startingSnapshotDescriptions() { output(snapshot) }
