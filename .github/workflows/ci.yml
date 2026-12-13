@@ -16,6 +16,10 @@ on:
         type: choice
         default: ubuntu-24.04
         options: [ubuntu-24.04, macos-15]
+      remote_clients:
+        description: Also exercise the published Git revision in fresh external SwiftPM clients
+        type: boolean
+        default: false
       upstream_examples:
         description: Run the upstream example tests (ports, parity, scenarios) instead of the product tests
         type: boolean
@@ -138,6 +142,57 @@ jobs:
       - name: Build and run an external consumer through SwiftPM
         working-directory: Tests/Fixtures/ExternalConsumerContracts
         run: swift run -j 3 GeneratedTypedSurface
+
+  remote-clients:
+    if: github.event_name == 'workflow_dispatch' && inputs.remote_clients
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
+          persist-credentials: false
+      - name: Resolve the selected public revision and exercise the standalone client
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
+          repo="$GITHUB_WORKSPACE"
+          evidence="$RUNNER_TEMP/remote-evidence"
+          mkdir "$evidence"
+          client="$RUNNER_TEMP/AccessoryResetClient"
+          python3 scripts/prepare-remote-client.py "$SWIFT_TLA_SHA" "$client"
+          cd "$client"
+          swift --version | tee "$evidence/swift.txt"
+          swift -print-target-info > "$evidence/target.json"
+          launch=(swift test -j 1)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            launch=(bash "$repo/scripts/run-with-swift-resource-monitor.sh" swift test -j 3)
+          else
+            xcodebuild -version > "$evidence/xcode.txt"
+            xcrun --sdk macosx --show-sdk-version > "$evidence/sdk.txt"
+          fi
+          swift package resolve 2>&1 | tee "$evidence/resolution.log"
+          python3 "$repo/scripts/prepare-remote-client.py" --verify "$SWIFT_TLA_SHA" "$client"
+          test "$(git -C .build/checkouts/SwiftTLA rev-parse HEAD)" = "$SWIFT_TLA_SHA"
+          cp Package.swift Package.resolved "$evidence/"
+          "${launch[@]}" --disable-automatic-resolution --filter AccessoryResetPairTests 2>&1 | tee "$evidence/tests.log"
+          cmp Package.resolved "$evidence/Package.resolved"
+          test "$(git -C .build/checkouts/SwiftTLA rev-parse HEAD)" = "$SWIFT_TLA_SHA"
+          for test in MissingResetNoticeReplaysAndInstallingItRepairsThePair RejectedDeliveryLeavesBothParticipantsAndTheirQueuesUntouched SettledResetMatchesTheInterleavingAcrossThePendingNotice; do
+            grep -E "Test Case .*test${test}.* passed" "$evidence/tests.log"
+          done
+      - name: Retain the remote dependency, platform and client evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: remote-client-${{ matrix.runner }}-${{ env.SWIFT_TLA_SHA }}
+          path: ${{ runner.temp }}/remote-evidence
+          if-no-files-found: error
+          retention-days: 14
 
   swift-test-suites:
     needs: changes

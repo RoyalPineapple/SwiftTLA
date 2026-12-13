@@ -10,6 +10,17 @@ SwiftTLA from GitHub by that same revision. The test target builds the
 shared reset policy, the host macro that registers it, and the generated
 paired machine.
 
+## Hosted rehearsal
+
+Run the CI workflow manually on the candidate branch with `remote_clients`
+enabled. Its macOS and Ubuntu jobs each assemble the external client in an
+empty directory and resolve the selected Git SHA from the public remote.
+Each job requires all three accessory tests, compares the checkout and
+lockfile before and after the test, and retains the manifest, dependency
+resolution, toolchain and results for 14 days. Record the workflow attempt
+and revision before relying on the result. The [iOS rehearsal](../Examples/DraftSaveiOS/README.md)
+uses a separate app and Xcode.
+
 ## Prepare the client
 
 Check out the published candidate in the SwiftTLA repository. The following
@@ -86,7 +97,7 @@ pass. It checks the missing reset notice from the machine's current
 snapshot and replays the recorded interleaving through its public dispatch.
 It sends the settled application actions separately and compares their
 complete endpoint with the replay. The test rechecks after installing the
-notice and also exercises installing it after the failure. The suite's rollback
+notice and also exercises installing it after the failure. The intermediate-state test observes a queued notice before delivery and checks the settled endpoint. The suite's rollback
 test checks that a refused synchronized action leaves both participants and
 their queues untouched.
 
