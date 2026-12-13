@@ -735,6 +735,43 @@ extension TLCGraphReaderTests {
     }
   }
 
+  @Test("the in-memory reader preserves the same grounded argument families as the binary graph comparison")
+  func resolvesGroundedArgumentFamilies() throws {
+    let pairs: [(value: TLAValue, printed: String)] = [
+      (.int(-7), "-7"),
+      (.string("-7"), #""-7""#),
+      (.bool(true), "TRUE"),
+      (.string("TRUE"), #""TRUE""#),
+      (.constant("member"), "member"),
+      (.string("member"), #""member""#),
+      (.string("a b"), #""a b""#),
+      (.string("ab"), #""ab""#),
+      (.string("é"), #""__SwiftTLA_UTF8_V1__C3A9""#),
+      (.string("e\u{301}"), #""__SwiftTLA_UTF8_V1__65CC81""#),
+      (.tuple([.int(-7)]), "<< -7 >>"),
+      (.set([.int(-7)]), "{ -7 }"),
+      (.record(["x": .int(7), "y": .bool(true)]), "[y |-> TRUE, x |-> 7]")
+    ]
+    let calls = pairs.enumerated().map { index, pair in
+      RenderedAction(sourceName: "Invoke", arguments: [pair.value], renderedName: "invocation_\(index)")
+    }
+    let finiteGraphCase = try fixtureCase(try testReferencePin(), renderedActions: calls)
+    let reader = TLCGraphReader(finiteGraphCase: finiteGraphCase)
+    let source = CanonicalState(bindings: ["x": .integer(0)]).key
+    let target = CanonicalState(bindings: ["x": .integer(1)]).key
+    var labels: Set<String> = []
+    for (pair, call) in zip(pairs, calls) {
+      let location = "<Invoke(\(pair.printed)) line 1, col 1 to line 1, col 8 of module Fixture>"
+      let stream = try completeGraphStream(finiteGraphCase,
+        resolvedActions: [["name": "Invoke", "named": true, "location": location]])
+      let run = try completedGraph(stream, with: reader, outcome: .completed)
+      let edge = try #require(run.graph.edges.first)
+      #expect(run.graph.edges == [.init(source: source, action: call.renderedName, target: target)])
+      #expect(labels.insert(edge.action).inserted)
+    }
+    #expect(labels == Set(calls.map(\.renderedName)))
+  }
+
   @Test("argument-free actions resolve alongside parameterized actions", arguments: ["Next", "NextAlias"])
   func resolvesMixedActionArities(_ renderedName: String) throws {
     let action = RenderedAction(sourceName: "Next", arguments: [], renderedName: renderedName)
