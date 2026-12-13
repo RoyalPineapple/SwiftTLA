@@ -170,7 +170,10 @@ struct PairedMachineCheckingTests {
 
         // The live pair would deliver forever. It stops at the first repeated state and changes nothing.
         var rally = try EndlessRally.Machine.makeMachine()
+        let before = rally.interleaving.snapshot
+        #expect(try rally.isEnabled(.server(.serve)))
         #expect(throws: PairedMachineError.deliveriesDoNotSettle) { try rally.send(.server(.serve)) }
+        #expect(rally.interleaving.snapshot == before)
         #expect(rally.state.server.serves == 0)
     }
 

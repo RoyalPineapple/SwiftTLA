@@ -156,6 +156,13 @@ struct CounterexampleReplayTests {
         let witness = try counterexample(from: start)
         #expect(try start.replay(witness).snapshot == witness.trace.last?.state)
 
+        var entered = start
+        try entered.send(.enter)
+        let alternatives = try entered.successors(for: .advance)
+        #expect(alternatives.map(\.state.value) == [1, 1])
+        #expect(Set(alternatives.map(\.snapshot)).count == 2)
+        #expect(try alternatives.map { try $0.enabledActions() } == [[.advance], [.alternate]])
+
         var steps = witness.trace.dropFirst().makeIterator()
         let graphReplay = try witness.replay(from: start) { machine, action in
             let next = steps.next()
