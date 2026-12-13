@@ -9,13 +9,9 @@ public enum DraftSaveRequest: Hashable, Sendable {
 /// A bounded editor with at most two pending writes.
 @TLAModel
 public enum DraftSave {
-    public struct Configuration {
+    public struct Configuration: Sendable {
         @TLADomain(Set<Bool>([false, true]))
         public let acknowledgeEveryEdit: Bool
-
-        public init(acknowledgeEveryEdit: Bool) {
-            self.acknowledgeEveryEdit = acknowledgeEveryEdit
-        }
     }
 
     public struct State {
@@ -39,11 +35,11 @@ public enum DraftSave {
     public static let spec: TLASpec = #spec(
         State.self, actions: Action.self, configuration: Configuration.self, effects: DraftSaveRequest.self
     ) { state, config, effects in
-        Do(Action.edit, when: state.revision < 2) {
+        Do(Action.Label.edit, when: state.revision < 2) {
             state.revision += 1
             state.looksSaved.set(false)
         }
-        Do(Action.save, when: state.savedRevision < state.revision && state.nextRequest <= 4
+        Do(Action.Label.save, when: state.savedRevision < state.revision && state.nextRequest <= 4
             && (state.firstRequest == 0 || state.secondRequest == 0)) {
             If(state.firstRequest == 0) {
                 state.firstRequest.set(state.nextRequest)
