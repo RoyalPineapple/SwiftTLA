@@ -4,6 +4,7 @@ import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftSyntaxMacros
 import SwiftTLADeclarationExpansion
+import SwiftTLACompilerSupport
 import SwiftTLA
 
 /// The macros a host outside the compiler expands: swifttla-generate, and tests that compare its output with the
@@ -86,9 +87,13 @@ package enum MacroExpansionHost {
 }
 
 extension MacroExpansionHost {
+    package static func parseEngineSource(_ source: String) throws -> SourceFileSyntax {
+        try AuthoredSwiftSource.parse(source)
+    }
+
     /// Generates the engine source layout: imports, one top-level `@TLAModel` enum, and optional extensions.
     package static func expandEngineModel(_ file: SourceFileSyntax, in context: BasicMacroExpansionContext) throws -> String {
-        guard !file.hasError else { throw EngineExpansionError.invalidSource }
+        try AuthoredSwiftSource.requireComplete(file)
         let imports = file.statements.prefix { $0.item.as(ImportDeclSyntax.self)?.attributes.isEmpty == true }
         let declarations = file.statements.dropFirst(imports.count)
         guard let original = declarations.first?.item.as(EnumDeclSyntax.self),
@@ -208,11 +213,10 @@ extension MacroExpansionHost {
 }
 
 private enum EngineExpansionError: Error, CustomStringConvertible {
-    case invalidSource, unsupportedLayout, unsupportedMembers, memberExpansionFailed
+    case unsupportedLayout, unsupportedMembers, memberExpansionFailed
 
     var description: String {
         switch self {
-        case .invalidSource: "The source does not parse."
         case .unsupportedLayout: "Expected imports, one top-level enum with a bare @TLAModel, and optional extensions."
         case .unsupportedMembers: "The generated model members contain invalid syntax or require another macro expansion."
         case .memberExpansionFailed: "The attached model member expansion failed."

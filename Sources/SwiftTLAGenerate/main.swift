@@ -1,5 +1,4 @@
 import Foundation
-import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftTLAModelExpansion
@@ -22,8 +21,12 @@ guard let input = arguments.first, arguments.count <= 2 else {
 let inputURL = URL(fileURLWithPath: input)
 guard let source = try? String(contentsOf: inputURL, encoding: .utf8) else { fail("cannot read \(input)") }
 
-let file = Parser.parse(source: source)
-guard !file.hasError else { fail("\(input) does not parse") }
+let file: SourceFileSyntax
+do {
+    file = try MacroExpansionHost.parseEngineSource(source)
+} catch {
+    fail("\(input): \(error)")
+}
 let context = BasicMacroExpansionContext(
     sourceFiles: [file: .init(moduleName: "SwiftTLA", fullFilePath: inputURL.lastPathComponent)])
 let expansion = Result { try MacroExpansionHost.expandEngineModel(file, in: context) }
