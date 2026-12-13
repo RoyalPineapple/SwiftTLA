@@ -121,6 +121,28 @@ struct CompilerBoundaryDiagnosticTests {
         }
     }
 
+    @Test("The model compiler refuses an incompatible arithmetic read or assignment target", arguments: [false, true])
+    func modelCompilationRejectsWrongConversionContext(changeSource: Bool) throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("EvaluatedNumericEnumProjectionFixture.swift")
+        let original = try String(contentsOf: file, encoding: .utf8)
+        let mutant = if changeSource {
+            original.replacingOccurrences(of: "enum Number: Int", with: "enum Number: String")
+                .replacingOccurrences(of: "case one = 1", with: #"case one = "one""#)
+                .replacingOccurrences(of: "case seven = 7", with: #"case seven = "seven""#)
+        } else {
+            original.replacingOccurrences(of: "var sum: Int = 0", with: #"var sum: String = "unset""#)
+        }
+        try #require(mutant != original)
+        do {
+            _ = try CompiledModel(source: mutant, declarationNamed: "EvaluatedNumericEnumProjectionFixture")
+            Issue.record("An arithmetic action with an incompatible source or target type compiled")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .unsupportedGeneratedValueShape)
+            #expect(diagnostic.path.contains("actions.advance"), "\(diagnostic)")
+        }
+    }
+
     @Test("a repeated default-start argument highlights the second argument")
     func duplicateDefaultFieldLocation() throws {
         let source = """
