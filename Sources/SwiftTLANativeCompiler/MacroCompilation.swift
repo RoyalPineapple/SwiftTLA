@@ -291,8 +291,10 @@ package enum SwiftNativeCompiler {
                 """)
         }
         guard compilation.namespace else { return members + declarations }
+        let machineConformance = compilation.api.actions.isEmpty
+            ? "SwiftTLA.GeneratedModelMachine" : "SwiftTLA.PublicDispatchMachine"
         if let pair = compilation.pair {
-            let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): SwiftTLA.GeneratedModelMachine") {
+            let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: machineConformance)") {
                 for member in members { member }
             }
             return try [DeclSyntax(machine)] + emitter.pairedMembers(pair)
@@ -315,8 +317,8 @@ package enum SwiftNativeCompiler {
             declarations.append("public typealias Effects = \(raw: effects).Declaration")
             aliases.append("public typealias Effects = \(raw: owner).Effects")
         }
-        let conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel, SwiftTLA.GeneratedModelMachine" :
-            (compilation.program.layout.parameters.isEmpty ? "SwiftTLA.GeneratedModelMachine" : "SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.GeneratedModelMachine")
+        let conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel, \(machineConformance)" :
+            (compilation.program.layout.parameters.isEmpty ? machineConformance : "SwiftTLA.ConfiguredGeneratedModel, \(machineConformance)")
         let machine = try StructDeclSyntax("public struct Machine: \(raw: conformance)") {
             for alias in aliases { alias }
             for member in members { member }

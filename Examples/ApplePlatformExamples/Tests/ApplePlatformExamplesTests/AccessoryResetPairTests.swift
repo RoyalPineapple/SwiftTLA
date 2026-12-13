@@ -20,7 +20,8 @@ final class AccessoryResetPairTests: XCTestCase {
         XCTAssertEqual(Array(steps.suffix(2)), [.deliver_accessory_requestLink, .hub_reset])
 
         // The interleaving exposes the delivery as a public action. The app pair delivers it during send.
-        let replay = try witness.replay(from: broken.interleaving) { try $0.send($1) }
+        let replay = try witness.replay(from: broken.interleaving)
+        XCTAssertEqual(replay.dispatch, .publicSend)
         let events: [App.Action] = [.hub(.powerOn), .accessory(.connect), .hub(.reset)]
         for event in events { try broken.send(event) }
         XCTAssertEqual(broken.interleaving.snapshot, replay.machine.snapshot)

@@ -389,12 +389,19 @@ step follows the recorded action to its recorded snapshot. A mismatch throws
 Errors evaluating an action propagate. Replay checks that the machine can
 follow the path. The original check supplies the property verdict.
 
-To reproduce a witness through the application, start at the recorded
-configuration and complete initial snapshot. Use
-`try witness.replay(from: start, sending: { try $0.send($1) })` to check the
-configuration and complete snapshot after every public send. If public dispatch
-finds distinct successors, replay reports the ambiguous step. A graph path can
-still exist in that case.
+For a generated `Machine` with actions, start at the recorded configuration
+and complete initial snapshot. `try witness.replay(from: start)` calls the
+machine's public `send` for each action and checks the configuration and
+complete snapshot after each step. A matching result reports
+`dispatch == .publicSend`. If dispatch finds distinct successors, replay
+reports the first ambiguous step even when a graph path exists.
+
+`replay(from:sending:)` runs a supplied callback and reports
+`dispatch == .callerSupplied` when the snapshots and configuration match.
+This form also works with a model exposed as a flat struct.
+For a pair, public replay on `Interleaving` sends the recorded delivery actions
+individually. The application's paired `Machine.send` settles deliveries as
+part of its own call.
 
 The replay result's `yields(at:)` describes what the checker observed. Equal
 destinations can have distinct authored origins even though public dispatch
@@ -455,7 +462,7 @@ for result in try ClockChecks.clockCorrectness.checkPublicActions() {
 let report = try start.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
 print(report)
 if case .counterexample(let witness) = report.outcome {
-    let replay = try witness.replay(from: start, sending: { try $0.send($1) })
+    let replay = try witness.replay(from: start)
     print(replay.machine.state)
 }
 ```

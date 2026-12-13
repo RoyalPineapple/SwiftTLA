@@ -36,12 +36,11 @@ Use fresh macOS and Ubuntu runners with a Swift toolchain that supports the
 project's SwiftSyntax 602 dependency. The manifest declares tools version
 5.9, the default Swift 5 language mode and macOS 14 as its deployment target.
 Record the actual toolchain and, on macOS, the selected Xcode and SDK.
-Use runners without SwiftPM mirrors or Git URL rewrites. Review the macro
-source before approving a trust prompt in Xcode. Use the normal validation
-settings.
+Use runners without SwiftPM mirrors or Git URL rewrites. Xcode has its own
+plugin trust check for remote dependencies. Review the macro source before
+approving it and keep macro validation enabled.
 
-On hosted or disposable runners, prepare the package as above and resolve
-from the new client directory.
+Prepare the package as above and resolve from the new client directory.
 
 ```bash
 cd "$client"
@@ -50,7 +49,7 @@ swift package resolve
 python3 "$repo/scripts/prepare-remote-client.py" --verify "$revision" "$client"
 ```
 
-Run the portable test suite on macOS.
+Run the portable test suite on a hosted macOS runner.
 
 ```bash
 swift test -j 1 --disable-automatic-resolution --filter AccessoryResetPairTests
@@ -63,13 +62,16 @@ bash "$repo/scripts/run-with-swift-resource-monitor.sh" \
     swift test -j 3 --disable-automatic-resolution --filter AccessoryResetPairTests
 ```
 
-On the development Mac, the repository's `local-validation.sh swiftpm-test`
-targets the product package and its cache. Use the hosted SwiftPM route for
-the standalone package. For a guarded local Xcode diagnostic, prepare a
-fresh directory named `AccessoryResetClient` under the development worktree
-and run the existing `xcode-test AccessoryResetClientTests/AccessoryResetPairTests`
-mode from that directory. This uses the shared host lock and private
-DerivedData.
+On the development Mac, initialize Git in the fresh, resolved client so the
+guard uses a separate product cache. Run the wrapper from that client with the
+absolute path to the SwiftTLA checkout.
+
+```bash
+cd "$client"
+git init -q
+git add -- Package.swift Package.resolved Sources Tests
+"$repo/scripts/local-validation.sh" swiftpm-test AccessoryResetPairTests 4
+```
 
 ## What to retain
 
@@ -81,11 +83,12 @@ versions selected by the run.
 
 `testMissingResetNoticeReplaysAndInstallingItRepairsThePair` must run and
 pass. It checks the missing reset notice from the machine's current
-snapshot, replays the violation through the generated machine's public
-actions, compares the complete snapshot with the checked replay, and checks
-again after installing the notice. The test also exercises installing the
-notice after the failure. The suite's rollback test checks that a refused
-synchronized action leaves both participants and their queues untouched.
+snapshot and replays the recorded interleaving through its public dispatch.
+It sends the settled application actions separately and compares their
+complete endpoint with the replay. The test rechecks after installing the
+notice and also exercises installing it after the failure. The suite's rollback
+test checks that a refused synchronized action leaves both participants and
+their queues untouched.
 
 The rehearsal covers the paired Swift machine and native checking. The iOS
 app and formal export are separate exercises. Formal export uses the

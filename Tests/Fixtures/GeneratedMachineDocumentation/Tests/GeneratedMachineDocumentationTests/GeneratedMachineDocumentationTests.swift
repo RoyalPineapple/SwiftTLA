@@ -266,7 +266,8 @@ struct GeneratedMachineDocumentationTests {
         #expect(location.line == line + 1)
         #expect(report.description.contains("Authored invariant (at build): \(location)"))
 
-        let replay = try witness.replay(from: clock, sending: { try $0.send($1) })
+        let replay = try witness.replay(from: clock)
+        #expect(replay.dispatch == .publicSend)
         #expect(clock.state.hour == 23)
         #expect(replay.machine.snapshot == witness.trace.last?.state)
         #expect(try replay.machine.violatedInvariants(checking: [.ValidHour], atLevel: 2) == [.ValidHour])

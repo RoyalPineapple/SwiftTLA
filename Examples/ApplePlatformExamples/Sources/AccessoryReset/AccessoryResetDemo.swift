@@ -32,7 +32,7 @@ struct AccessoryResetDemo {
 
     mutating func replayFailure() throws {
         guard let witness = replayableWitness else { throw ReplayError.noCurrentWitness }
-        let replay = try witness.replay(from: machine.interleaving) { try $0.send($1) }
+        let replay = try witness.replay(from: machine.interleaving)
         // The app delivers the request during connect. The checked interleaving
         // can place power-on on either side of the enqueue before that delivery.
         let actions: [Machine.Action] = [.hub(.powerOn), .accessory(.connect), .hub(.reset)]
