@@ -362,6 +362,13 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             fairComponents: components.fair, rejectedComponents: components.rejected)
     }
 
+    func hasFairBehavior(initialStates: [State]) throws -> Bool {
+        guard !initialStates.isEmpty else { return false }
+        if fairness.isEmpty { return true }
+        let reachable = try traversal.reachable(from: initialStates)
+        return try !fairComponents(in: reachable, fairness: fairness, enabled: enabled).fair.isEmpty
+    }
+
     /// Finds a concrete fair behavior that eventually stops taking an abstract fair action.
     func fairnessViolation(
         initialStates: [State], isStrong: Bool, enabledStates: Set<State>,

@@ -261,12 +261,15 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         public let expected: ValidationExpectation?
         /// The temporal check's reason, including an empty fair behavior population.
         public let temporalReason: TemporalDiagnosticReason?
+        public let refinementUnavailableReason: NativeRefinementUnavailableReason?
 
         fileprivate init(observed: ValidationExpectation?, expected: ValidationExpectation?,
-                         temporalReason: TemporalDiagnosticReason? = nil) {
+                         temporalReason: TemporalDiagnosticReason? = nil,
+                         refinementUnavailableReason: NativeRefinementUnavailableReason? = nil) {
             self.observed = observed
             self.expected = expected
             self.temporalReason = temporalReason
+            self.refinementUnavailableReason = refinementUnavailableReason
         }
     }
 
@@ -484,11 +487,13 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         let deadlockIntent = requirements.deadlock == .violated ? " · expected deadlock" : " · expected no deadlock"
         let deadlockVerdict: ValidationExpectation?
         func appendResult(_ property: Machine.Property, observed: ValidationExpectation?, verdict: String,
-                          temporalReason: TemporalDiagnosticReason? = nil) {
+                          temporalReason: TemporalDiagnosticReason? = nil,
+                          refinementUnavailableReason: NativeRefinementUnavailableReason? = nil) {
             let explicitExpectation = requirements.properties[property]
             let isGoal = selectedGoals.contains(property)
             let expected = explicitExpectation ?? (isGoal ? nil : .satisfied)
-            propertyResults[property] = .init(observed: observed, expected: expected, temporalReason: temporalReason)
+            propertyResults[property] = .init(observed: observed, expected: expected, temporalReason: temporalReason,
+                refinementUnavailableReason: refinementUnavailableReason)
             if let expected { summary.record(observed, expecting: expected) }
             let intent = switch (isGoal, explicitExpectation) {
             case (true, .some(.satisfied)): " · expected reachable"
@@ -608,9 +613,15 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                     switch graph.refinementVerdict(for: property) {
                     case .satisfied: appendResult(property, observed: .satisfied, verdict: "HELD")
                     case .violated: appendResult(property, observed: .violated, verdict: "VIOLATED")
-                    case .unavailable:
-                        let reason = reportsTraversalContext ? "checking traversal used shared registers or level" : "VIEW omitted snapshots"
-                        appendResult(property, observed: nil, verdict: "UNDETERMINED · " + reason)
+                    case .unavailable(let reason):
+                        let detail = switch reason {
+                        case .viewOmittedSnapshots: "VIEW omitted snapshots"
+                        case .traversalContext: "checking traversal used shared registers or level"
+                        case .fairnessUnavailable: "fairness unavailable"
+                        case .noFairBehavior: "no reachable fair behavior"
+                        }
+                        appendResult(property, observed: nil, verdict: "UNDETERMINED · " + detail,
+                            refinementUnavailableReason: reason)
                     }
                 } else {
                     appendResult(property, observed: nil, verdict: "UNDETERMINED · missing result")

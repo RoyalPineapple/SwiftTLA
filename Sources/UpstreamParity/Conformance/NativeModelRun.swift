@@ -203,6 +203,7 @@ package struct NativeModelRun: Sendable {
       guard refinementNames.contains(name) else { continue }
       switch native.refinementVerdict(for: property) {
       case .satisfied: properties[name] = .satisfied
+      case .unavailable(.noFairBehavior): properties[name] = .vacuous
       case .unavailable: properties[name] = .unavailable
       case .violated(let failure):
         let witness: GraphTrace

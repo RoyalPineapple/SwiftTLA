@@ -206,8 +206,9 @@ package enum NativeValidationRunner {
                 switch graph.refinementVerdict(for: property) {
                 case .satisfied: verdict = .satisfied
                 case .violated: verdict = .violated
-                case .unavailable where batch.checkingContextAccess?.mayDependOnTraversal == true: verdict = .unavailable
-                case .unavailable: throw NativeValidationRunnerError.unavailable(name)
+                case .unavailable(.noFairBehavior): verdict = .vacuous
+                case .unavailable(.traversalContext), .unavailable(.fairnessUnavailable): verdict = .unavailable
+                case .unavailable(.viewOmittedSnapshots): throw NativeValidationRunnerError.unavailable(name)
                 }
             } else {
                 throw ExplorationError.unsupportedValidationProperty(name)

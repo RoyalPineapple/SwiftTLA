@@ -259,6 +259,14 @@ extension StateMachine {
     }
 }
 
+/// The missing evidence that prevents a native refinement verdict.
+public enum NativeRefinementUnavailableReason: String, Equatable, Sendable {
+    case viewOmittedSnapshots = "view-omitted-snapshots"
+    case traversalContext = "traversal-context"
+    case fairnessUnavailable = "fairness-unavailable"
+    case noFairBehavior = "no-fair-behavior"
+}
+
 public enum ExplorationError: Error, Equatable, Sendable {
     case invalidStateLimit(Int)
     case invalidSimulationDepth(Int)
@@ -274,6 +282,7 @@ public enum ExplorationError: Error, Equatable, Sendable {
     /// Zero identifies the starting snapshot. Subsequent indices identify action destinations.
     case replayMismatch(step: Int)
     case unsupportedRefinement(String)
+    case refinementUnavailable(NativeRefinementUnavailableReason)
     case undeclaredReachabilityProperty(String)
     case unsupportedValidationProperty(String)
     case viewRequiresStreamingValidation
@@ -552,6 +561,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     public let reachabilityResults: [Machine.Property: ReachabilityOutcome<Machine.Snapshot>]
     package let reachabilityTargets: [Machine.Property: Set<Machine.Snapshot>]
     public private(set) var refinementFailures: [Machine.Property: RefinementFailure<Machine.Snapshot, Machine.Action>] = [:]
+    private var refinementUnavailableReasons: [Machine.Property: NativeRefinementUnavailableReason] = [:]
     public private(set) var temporalResults: [Machine.Property: TemporalAnalysis<Machine.Snapshot, Machine.Action?>] = [:]
     private var checker: LivenessChecker<Int, Machine.Action, Int>?
     let selectedFairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
@@ -569,13 +579,20 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     package enum RefinementVerdict: Sendable {
         case satisfied
         case violated(RefinementFailure<Machine.Snapshot, Machine.Action>)
-        case unavailable
+        case unavailable(NativeRefinementUnavailableReason)
     }
 
     /// The verdict for a selected refinement. A concrete failure is decisive even if VIEW omitted other behavior.
     package func refinementVerdict(for property: Machine.Property) -> RefinementVerdict {
         if let failure = refinementFailures[property] { return .violated(failure) }
-        return viewOmittedSnapshots || checkingContextAccess?.mayDependOnTraversal == true ? .unavailable : .satisfied
+        if let reason = refinementUnavailableReasons[property] ?? refinementScopeLimit { return .unavailable(reason) }
+        return .satisfied
+    }
+
+    private var refinementScopeLimit: NativeRefinementUnavailableReason? {
+        if checkingContextAccess?.mayDependOnTraversal == true { return .traversalContext }
+        if viewOmittedSnapshots { return .viewOmittedSnapshots }
+        return nil
     }
 
     public var initialStates: Set<Machine.Snapshot> { Set(initialIDs.map { snapshots[$0] }) }
@@ -921,7 +938,22 @@ extension ReachabilityGraph {
             enabledness: indexedEnabledness)
     }
 
+    @_documentation(visibility: internal)
+    public mutating func _checkRefinement<Abstract: StateMachine>(
+        _ property: Machine.Property, initialMachines: [Abstract], abstractBehavior: ModelBehavior = .specification,
+        mapping: (Machine.Snapshot) throws -> Abstract
+    ) throws -> RefinementFailure<Machine.Snapshot, Machine.Action>? {
+        do {
+            return try refinementFailure(initialMachines: initialMachines, abstractBehavior: abstractBehavior, mapping: mapping)
+        } catch ExplorationError.refinementUnavailable(let reason) {
+            refinementUnavailableReasons[property] = reason
+            return nil
+        }
+    }
+
     /// Checks a native abstraction with stuttering, including its fairness.
+    /// A nil result establishes refinement within the checked behavior. Insufficient
+    /// evidence throws `ExplorationError.refinementUnavailable` with the reason.
     public mutating func refinementFailure<Abstract: StateMachine>(
         initialMachines: [Abstract], abstractBehavior: ModelBehavior = .specification,
         mapping: (Machine.Snapshot) throws -> Abstract
@@ -963,7 +995,11 @@ extension ReachabilityGraph {
                 }
             }
         }
-        if !fairness.isEmpty, checkingContextAccess?.mayDependOnTraversal != true {
+        if checkingContextAccess?.mayDependOnTraversal == true {
+            throw ExplorationError.refinementUnavailable(.traversalContext)
+        }
+        if !fairness.isEmpty {
+            if fairnessFailure != nil { throw ExplorationError.refinementUnavailable(.fairnessUnavailable) }
             // Enabledness includes all abstract successors, even targets absent from the concrete graph.
             for abstract in mapped { _ = try abstractSuccessors(abstract) }
             let projections = mapped.map(\.snapshot)
@@ -992,7 +1028,12 @@ extension ReachabilityGraph {
                             cycleActions: witness.cycleActions))
                 }
             }
+            if let reason = refinementScopeLimit { throw ExplorationError.refinementUnavailable(reason) }
+            if try !checker.hasFairBehavior(initialStates: initialIDs) {
+                throw ExplorationError.refinementUnavailable(.noFairBehavior)
+            }
         }
+        if let reason = refinementScopeLimit { throw ExplorationError.refinementUnavailable(reason) }
         return nil
     }
 }
