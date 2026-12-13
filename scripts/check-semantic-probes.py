@@ -45,6 +45,20 @@ def cases():
                f"Semantic probe · constrained-{selection} · TLC={outcome}")
     yield ("ConstraintBoundaryEvaluationTests/configuredTLCBoundaryFailure",
            "Semantic probe · evaluation-constraint-boundary · TLC=evaluation invariant at x=3")
+    yield ("ConstrainedFairnessTests/doesNotCreditEmptyFairPopulation",
+           "Semantic probe · constrained-fairness · temporal=vacuous")
+    yield ("ViewRefinementTests/directQueryRejectsOmittedBehavior",
+           "Semantic probe · view-omission · refinement=unavailable")
+    yield ("ViewRefinementTests/redirectedEdgeLeavesRefinementUndetermined",
+           "Semantic probe · refinement-redirect · full=violated · reduced=unavailable")
+    for result in ('accepted model values', 'rejected {1, 2}', 'rejected {"a", "b"}', 'rejected {FALSE, TRUE}'):
+        yield ("SymmetryTLCAdmissionTests/checksModelValueRequirement", f"Semantic probe · explicit-symmetry-kind · TLC={result}")
+    yield ("AuthoredIntegerArithmeticTests/nativeSignedMatrix",
+           "Semantic probe · signed-arithmetic · six signed starts agree with plain Swift and the generated graph exhausts twelve states")
+    yield ("AuthoredIntegerArithmeticTests/configuredSignedMatrix",
+           "Semantic probe · signed-arithmetic-tlc · pinned TLC exhausts twelve states with the independent signed result invariant")
+    yield ("WideIntegerArithmeticTests/nativeOverflow",
+           "Semantic probe · arithmetic-overflow · subtraction and multiplication retain ordered operands and preserve the snapshot")
     yield ("CheckingContextTests/threadsRunContext",
            "Semantic probe · handwritten-register-mutation · traversal-dependent")
     for capacity, outcome in ((1, "exhausted · holds"), (2, "exhausted · holds"), (3, "three pushes · violated")):
