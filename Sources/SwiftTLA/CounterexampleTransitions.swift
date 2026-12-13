@@ -28,7 +28,7 @@ public struct CounterexampleTransitions<Machine: StateMachine>: RandomAccessColl
 
     public var initialSnapshot: Machine.Snapshot? { witness.trace.first?.state }
 
-    public var startIndex: Int { min(1, witness.trace.endIndex) }
+    public var startIndex: Int { Swift.min(1, witness.trace.endIndex) }
     public var endIndex: Int { witness.trace.endIndex }
     public func index(after index: Int) -> Int { witness.trace.index(after: index) }
     public func index(before index: Int) -> Int { witness.trace.index(before: index) }
