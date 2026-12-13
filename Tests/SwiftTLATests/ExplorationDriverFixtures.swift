@@ -10,6 +10,7 @@ struct ExplorationDriverProbe: StateMachine {
     let snapshot: Snapshot
     let includesReturn: Bool
     var constraintFailureAtMiddle: Int? = nil
+    var expansion: (@Sendable (Snapshot) -> Void)? = nil
 
     static var formalPropertyNames: [Property: String] { [.allowed: "Allowed", .reachedTerminal: "ReachedTerminal"] }
     static var propertyDisplayNames: [Property: String] { formalPropertyNames }
@@ -45,6 +46,7 @@ struct ExplorationDriverProbe: StateMachine {
     func visitValidationOutcomes(checking context: inout CheckingContext<Void>,
         _ visit: (Action, Self) throws -> Bool,
         onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool) throws -> Bool {
+        expansion?(snapshot)
         let callbacks: [(Action, Snapshot)]
         switch snapshot {
         case .root:
@@ -57,7 +59,8 @@ struct ExplorationDriverProbe: StateMachine {
             throw Failure.unexpectedBoundary
         }
         for (action, target) in callbacks {
-            let successor = Self(snapshot: target, includesReturn: includesReturn, constraintFailureAtMiddle: constraintFailureAtMiddle)
+            let successor = Self(snapshot: target, includesReturn: includesReturn,
+                                 constraintFailureAtMiddle: constraintFailureAtMiddle, expansion: expansion)
             if try !visit(action, successor) { break }
         }
         return !callbacks.isEmpty
