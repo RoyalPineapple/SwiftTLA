@@ -62,8 +62,8 @@ final class AccessoryResetPairTests: XCTestCase {
         // The accessory step can enqueue before the unpowered hub refuses delivery.
         var pending = app.interleaving
         try pending.send(.accessory_connect)
-        XCTAssertFalse(pending.state.hub.powered)
-        XCTAssertTrue(pending.state.accessory.connected)
+        XCTAssertFalse(pending.state.hubPowered)
+        XCTAssertTrue(pending.state.accessoryConnected)
         XCTAssertEqual(waitingRoles(pending), ["accessory"])
         XCTAssertFalse(try pending.isEnabled(.deliver_accessory_requestLink))
         try pending.send(.hub_powerOn)
@@ -89,15 +89,15 @@ final class AccessoryResetPairTests: XCTestCase {
 
         var path = app.interleaving
         try path.send(.hub_reset)
-        XCTAssertFalse(path.state.hub.powered)
-        XCTAssertTrue(path.state.accessory.connected)
+        XCTAssertFalse(path.state.hubPowered)
+        XCTAssertTrue(path.state.accessoryConnected)
         XCTAssertEqual(waitingRoles(path), ["hub"])
         // The intermediate state fails the every-step rule. This invariant is scoped to quiet arrivals.
         XCTAssertTrue(try path.violatedInvariants(checking: [.AccessoryNeedsPower], atLevel: 2).isEmpty)
 
         try path.send(.deliver_hub_linkLost)
         XCTAssertEqual(waitingRoles(path), [])
-        XCTAssertFalse(path.state.accessory.connected)
+        XCTAssertFalse(path.state.accessoryConnected)
         XCTAssertTrue(try path.violatedInvariants(checking: [.AccessoryNeedsPower], atLevel: 3).isEmpty)
 
         try app.send(.hub(.reset))
