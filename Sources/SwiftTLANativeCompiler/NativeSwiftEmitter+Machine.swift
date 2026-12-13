@@ -29,6 +29,15 @@ extension NativeSwiftEmitter {
             "let \(variable($0.id)): \(try swiftType(program.variableTypes[$0.id]!))"
         }.joined(separator: "\n")
         let registers = program.layout.checkingRegisters
+        let arrivalEvaluation = if program.behavior.constraint != nil || program.behavior.actionConstraint != nil
+            || !program.behavior.invariants.isEmpty {
+            """
+            public func _checkArrivalEvaluation() throws {
+                var context: CheckingContext<CheckingRegisters>?
+                _ = try _visitSuccessors(checking: &context) { _, _ in true }
+            }
+            """
+        } else { "" }
         let registerNames = GeneratedMachineAPI.generatedIdentifiers(registers.map { $0.reference.name }, fallback: "register")
         let registerFields = try zip(registers, registerNames).map { register, name in
             "public var \(name): \(try swiftType(program.checkingRegisterTypes[register.id]!))"
@@ -68,6 +77,7 @@ extension NativeSwiftEmitter {
             defer { context = run! }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
+        \(arrivalEvaluation)
         public struct Snapshot: Hashable, Sendable {
             public let state: State
             \(fields)

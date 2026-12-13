@@ -69,9 +69,16 @@ public protocol StateMachine: Sendable {
         _ visit: (Action, Self) throws -> Bool,
         onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool
     ) throws -> Bool
+    /// A compiler-owned validity check for actions at a probed arrival. This does not
+    /// visit through the traversal's checking context or deliver application effects.
+    @_documentation(visibility: internal)
+    func _checkArrivalEvaluation() throws
 }
 
 extension StateMachine {
+    @_documentation(visibility: internal)
+    public func _checkArrivalEvaluation() throws {}
+
     public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String] { [] }
     public static var authoredBranchLocations: [Int: AuthoredBranchLocation] { [:] }
     public static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { [:] }

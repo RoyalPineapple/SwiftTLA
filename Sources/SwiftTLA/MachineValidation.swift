@@ -208,13 +208,13 @@ private protocol ValidationVisitorInterruption: Error {
     func retaining(_ failures: [NativeMachineEvaluationError]) -> any Error
 }
 
-private struct ValidationVisitorFailure<Action: Sendable>: ValidationVisitorInterruption {
+private struct ValidationVisitorFailure<Action: Hashable & Sendable>: ValidationVisitorInterruption {
     let action: Action
     let reason: any Error
     var pendingFailures: [NativeMachineEvaluationError] = []
 
     func retaining(_ failures: [NativeMachineEvaluationError]) -> any Error {
-        guard reason is SuccessorBudgetExhausted else { return self }
+        guard reason is SuccessorBudgetExhausted || reason is MachineActionEvaluationFailure<Action> else { return self }
         var interruption = self
         interruption.pendingFailures += failures
         return interruption
@@ -655,9 +655,14 @@ public enum MachineValidator {
             return result
         }
 
-        func checkInvariants(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?, identity: Identity? = nil) throws -> Bool {
+        func checkInvariants(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?,
+                             identity: Identity? = nil, excluded: Bool = false) throws -> Bool {
             let started = DispatchTime.now().uptimeNanoseconds
+            // The configured formal check tests the action-evaluation invariant before a user invariant.
+            // Inspect excluded arrivals too, because those states will never be expanded.
+            if excluded { try machine._checkArrivalEvaluation() }
             let failures = try machine.violatedInvariants(checking: checking.properties, atLevel: level)
+            if stopOnViolation, !excluded, !failures.isEmpty { try machine._checkArrivalEvaluation() }
             invariantNanoseconds += DispatchTime.now().uptimeNanoseconds - started
             for property in failures {
                 violated.insert(property)
@@ -720,7 +725,8 @@ public enum MachineValidator {
                 }
                 if !admitted || lookup?.id == nil {
                     let reached = try checkReachability(machine, atLevel: 1, predecessor: nil, action: nil, identity: value)
-                    let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil, identity: value)
+                    let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil,
+                        identity: value, excluded: !admitted)
                     if failed && stopOnViolation {
                         if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
                         try frontier.send(.initialViolation)
@@ -737,8 +743,9 @@ public enum MachineValidator {
                 }
                 continue
             }
+            let admitted = try constraintHolds(machine, initial: true)
             let reached = try checkReachability(machine, atLevel: 1, predecessor: nil, action: nil)
-            let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil)
+            let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil, excluded: !admitted)
             if failed && stopOnViolation {
                 try frontier.send(.initialViolation)
                 return summary(.decisiveViolation)
@@ -747,7 +754,7 @@ public enum MachineValidator {
                 try frontier.send(.initialReachability)
                 return summary(.decisiveReachability)
             }
-            guard try constraintHolds(machine, initial: true) else { continue }
+            guard admitted else { continue }
             let snapshot = machine.snapshot
             let value = try identity(machine, 1)
             let lookup = stateID(value)
@@ -807,7 +814,7 @@ public enum MachineValidator {
                         exclusions?.actionCandidates += 1
                         let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action)
                         let failed = try checkInvariants(successor, atLevel: successorLevel,
-                            predecessor: source, action: action)
+                            predecessor: source, action: action, excluded: true)
                         if failed && stopOnViolation {
                             decisiveArrivalExclusion = .excludedByActionConstraint
                             decision = .decisiveViolation
@@ -823,7 +830,7 @@ public enum MachineValidator {
                         if try !constraintHolds(successor) {
                             let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action)
                             let failed = try checkInvariants(successor, atLevel: successorLevel,
-                                predecessor: source, action: action)
+                                predecessor: source, action: action, excluded: true)
                             if failed && stopOnViolation {
                                 decisiveArrivalExclusion = .excludedByStateConstraint
                                 decision = .decisiveViolation
@@ -844,8 +851,10 @@ public enum MachineValidator {
                         try emitEvent(.edge(source: source, action: action, target: target))
                         return true
                     }
+                    let admitted = try usesView || constraintHolds(successor)
                     let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action, identity: value)
-                    let failed = try checkInvariants(successor, atLevel: successorLevel, predecessor: source, action: action, identity: value)
+                    let failed = try checkInvariants(successor, atLevel: successorLevel, predecessor: source, action: action,
+                        identity: value, excluded: !admitted)
                     if failed && stopOnViolation {
                         decision = .decisiveViolation
                         return false
@@ -854,9 +863,7 @@ public enum MachineValidator {
                         decision = .decisiveReachability
                         return false
                     }
-                    if !usesView {
-                        if try !constraintHolds(successor) { return true }
-                    }
+                    guard admitted else { return true }
                     let target = try insertDiscovered(successor, snapshot: snapshot, identity: value, lookup: lookup,
                         level: successorLevel, initial: false, predecessor: source, action: action)
                     edgeCount += 1
@@ -956,6 +963,9 @@ public enum MachineValidator {
                             }
                         }, onEvaluationFailure: evaluationFailure)
                     } catch let failure as ValidationVisitorFailure<Machine.Action> {
+                        if failure.reason is MachineActionEvaluationFailure<Machine.Action>, let prior = failure.pendingFailures.first {
+                            throw MachineActionEvaluationFailure(action: failure.action, reason: prior)
+                        }
                         guard failure.reason is SuccessorBudgetExhausted else { throw failure.reason }
                         for reason in failure.pendingFailures {
                             if try !evaluationFailure(failure.action, reason) { break }
