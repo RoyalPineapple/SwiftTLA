@@ -983,8 +983,10 @@ The compiler preserves resolved control-location identities through native check
 PlusCal export marks each exempt label with `:-`, including `While` labels.
 This contract supplies the fairness exemption required by upstream Boulanger's `ncs:-` declaration.
 
-Dijkstra declares the process fairness profile beside the algorithm. Its peer
-checks select that profile only for the three-process liveness run:
+Dijkstra declares the process fairness profile beside the algorithm. The
+[peer checks](../Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutexChecks.swift)
+select that profile for both liveness scenarios. The three-process run is the
+one covered by the published upstream liveness comparison.
 
 ```swift
 // In the spec
