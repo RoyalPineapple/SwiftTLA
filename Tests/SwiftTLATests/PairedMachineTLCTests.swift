@@ -25,4 +25,81 @@ struct PairedMachineTLCTests {
         #expect(distinct == graph.transitions.count, "TLC and the generated pair disagree on the state count\n\(stdout)")
         print("LendingDesk pair: generated \(graph.transitions.count) states, TLC \(distinct)")
     }
+
+    @Test("The app pair reaches the reset defect and holds the rule after installing notices",
+          .enabled(if: pinnedTLCIsInstalled))
+    func accessoryResetRepair() throws {
+        let fixture = packageRoot().appendingPathComponent(
+            "Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/AccessoryResetPairFixture.swift")
+        let source = try String(contentsOf: fixture, encoding: .utf8)
+        let rendered = try CompiledModel(source: source, declarationNamed: "AccessoryResetPair",
+            fileName: fixture.path).render()
+
+        let native = try runExternalGeneratedConsumer(files: [
+            (fixture.lastPathComponent, source),
+            ("CheckAccessoryReset.swift", Self.nativeAccessoryResetCheck),
+        ])
+        try #require(native.status == 0, "\(native.output)")
+        let nativeCount = try #require(Int(native.output.trimmingCharacters(in: .whitespacesAndNewlines)), "\(native.output)")
+
+        let broken = try rendered.tlaBundle(checking: ["AccessoryNeedsPower"], checkDeadlock: false)
+        let failure = try pinnedTLCRun(bundle: broken, id: "accessory-reset-without-notice")
+        try #require(failure.outcome == .safetyViolation, "\(failure.output)")
+        #expect(failure.output.contains("Invariant AccessoryNeedsPower is violated"), "\(failure.output)")
+        let wrong = try terminalState(in: failure.output)
+        #expect(wrong.contains("hubPowered = FALSE"))
+        #expect(wrong.contains("hubSendsResetNotice = FALSE"))
+        #expect(wrong.contains("accessoryConnected = TRUE"))
+        #expect(wrong.contains("hubOutbox = <<>>") && wrong.contains("accessoryOutbox = <<>>"))
+
+        // The reachability goal gets its own run so it cannot stop the exhaustive safety check.
+        // TLC represents reaching the goal as a violation of the goal's negation.
+        try #require(rendered.reachabilityNames.contains("ResetNoticeInstalled"))
+        let installation = try rendered.tlaBundle(checking: ["ResetNoticeInstalled"], checkDeadlock: false)
+        let reached = try pinnedTLCRun(bundle: installation, id: "accessory-reset-notice-installed")
+        try #require(reached.outcome == .safetyViolation, "\(reached.output)")
+        #expect(reached.output.contains("Invariant ResetNoticeInstalled is violated"), "\(reached.output)")
+        let installed = try terminalState(in: reached.output)
+        #expect(installed.contains("hub_installResetNotice"))
+        #expect(installed.contains("hubSendsResetNotice = TRUE"))
+
+        let (distinct, output) = try pinnedTLCDistinctStates(rendered, id: "accessory-reset-after-install",
+            checking: ["InstalledNoticeKeepsAccessorySafe"])
+        #expect(distinct == nativeCount, "\(output)")
+    }
+
+    private func terminalState(in output: String) throws -> Substring {
+        let start = try #require(output.range(of: "\nState ", options: .backwards), "\(output)")
+        return output[start.upperBound...]
+    }
+
+    private static let nativeAccessoryResetCheck = #"""
+        import SwiftTLA
+
+        @main struct CheckAccessoryReset {
+            static func main() throws {
+                let initial = try AccessoryResetPair.Machine.makeMachine()
+                let broken = try initial.checkReport(properties: [.AccessoryNeedsPower],
+                    checkDeadlock: false, maximumStates: 256)
+                guard case .counterexample(let witness) = broken.outcome,
+                      witness.violations == [.invariant(.AccessoryNeedsPower)],
+                      let last = witness.trace.last else { fatalError(broken.description) }
+                precondition(last.action == .hub_reset, broken.description)
+                precondition(!last.state.state.hubPowered && !last.state.state.hubSendsResetNotice
+                    && last.state.state.accessoryConnected, broken.description)
+
+                let repaired = try initial.checkReport(properties: [.InstalledNoticeKeepsAccessorySafe, .ResetNoticeInstalled],
+                    checkDeadlock: false, maximumStates: 256)
+                guard case .exhausted(let graph) = repaired.outcome,
+                      repaired.propertyResults[.InstalledNoticeKeepsAccessorySafe]?.observed == .satisfied,
+                      case .reached(let path, _)? = repaired.goals[.ResetNoticeInstalled]
+                else { fatalError(repaired.description) }
+                precondition(path.compactMap(\.action) == [.hub_installResetNotice], repaired.description)
+                var installed = initial
+                try installed.send(.hub(.installResetNotice))
+                precondition(path.last?.state == installed.interleaving.snapshot, repaired.description)
+                print(graph.transitions.count)
+            }
+        }
+        """#
 }
