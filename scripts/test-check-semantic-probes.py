@@ -42,6 +42,13 @@ class SemanticProbeTests(unittest.TestCase):
         self.assertFalse(accepted([*receipts, success, success]))
         self.assertFalse(accepted([*receipts, success.replace("10 tests", "0 tests")]))
 
+    def test_xcode_completion_and_mixed_run(self):
+        xcode_success = "\U0010105B  Test run with 10 tests in 10 suites passed after 23.093 seconds."
+        xcode_failure = "\U00100884  Test run with 5 tests in 2 suites failed after 0.005 seconds with 12 issues."
+        self.assertTrue(accepted([*receipts, xcode_success]))
+        self.assertFalse(accepted([*receipts, xcode_failure]))
+        self.assertFalse(accepted([xcode_failure, *receipts, xcode_success]))
+
     def test_rejects_unknown_receipt(self):
         self.assertFalse(accepted([*receipts, "Semantic probe · unregistered · TLC=completed", success]))
 

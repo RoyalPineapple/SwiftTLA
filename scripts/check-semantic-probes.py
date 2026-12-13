@@ -56,10 +56,15 @@ def check(log):
         print(f"- {'PASS' if actual[receipt] == 1 else 'FAIL'} {receipt} (observed {actual[receipt]})")
     for receipt in actual - expected:
         print(f"- Unexpected or repeated observation — {receipt}")
-    completion = re.compile(r"(?:✔ )?Test run with [1-9][0-9]* tests?(?: in [1-9][0-9]* suites?)? "
-                            r"passed after [0-9]+(?:[.,][0-9]+)? seconds?\.")
-    completed = [line for line in lines if completion.fullmatch(line)]
-    if len(completed) != 1 or re.search(r"\bskipped\b", log, re.IGNORECASE):
+    # Swift Testing emits a plain check mark in CI and an Xcode private-use
+    # glyph under the local toolchain. Count failed summaries as completions too.
+    prefix = r"(?:✔ |[\U0010105B\U00100884]  )?"
+    summary = re.compile(prefix + r"Test run with [0-9]+ tests? .+")
+    passed = re.compile(prefix + r"Test run with [1-9][0-9]* tests? "
+                        r"(?:in [1-9][0-9]* suites? )?passed after [0-9]+(?:[.,][0-9]+)? seconds?\.")
+    completed = [line for line in lines if summary.fullmatch(line)]
+    if (len(completed) != 1 or not passed.fullmatch(completed[0])
+            or re.search(r"\bskipped\b", log, re.IGNORECASE)):
         print("\nMissing clean Swift Testing completion or a required test skipped.")
         return False
     print(f"\n{completed[0]}")
