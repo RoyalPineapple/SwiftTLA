@@ -555,10 +555,10 @@ private enum ReachableInvariantFailure {
         }
 
         let rendered = try compiledFixture(CheckedSubtractionOverflow.self, in: "NativeExecutionBoundaryTests.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK", "TypeOK"]))
-        let output = rendered.tlaBundle.root.tla
-        #expect(output.contains("__SwiftTLAOverflowOperation0 == \"subtraction\""))
-        #expect(output.contains("__SwiftTLAOverflowOperands0 == <<count, -1>>"))
+        expectConfiguredArithmetic(
+            rendered, module: "CheckedSubtractionOverflow", operation: "subtraction", primitive: "Subtract",
+            operand: #"<<"__SwiftTLA_UTF8_V1__INT64", -1, 65535, 65535, 65535>>"#
+        )
         let plusCal = try rendered.plusCalBundle().root.tla.split(separator: "\n")
         let binding = try #require(plusCal.firstIndex { $0.contains("with (__atomic_0 =") })
         let guardLine = plusCal[binding - 1].trimmingCharacters(in: .whitespaces)
@@ -567,8 +567,6 @@ private enum ReachableInvariantFailure {
         let small = "(count >= -1000000000 /\\ count <= 1000000000 /\\ -1 >= -1000000000 /\\ -1 <= 1000000000)"
         let exact = "(IF -1 > 0 THEN count >= \(TLAValue.int(.min).description) + (-1) ELSE IF -1 < 0 THEN count <= \(TLAValue.int(.max).description) + (-1) ELSE TRUE)"
         #expect(guard_ == "(IF \(small) THEN TRUE ELSE \(exact))")
-        #expect(output.contains("IF \(guard_) THEN"))
-        #expect(output.contains("__SwiftTLAOverflowFailure0 == (((pc = \"advance\")) = TRUE /\\ ~(\(guard_)))"))
         #expect(plusCal.contains("__SwiftTLAOverflowOperation0 == \"subtraction\""))
         #expect(plusCal.contains("__SwiftTLAOverflowOperands0 == <<count, -1>>"))
 
@@ -577,10 +575,14 @@ private enum ReachableInvariantFailure {
             .subtraction, operands: [Int.min + 1, 2])) {
             try underflow.successors(for: .advance)
         }
-        let underflowTLA = try compiledFixture(CheckedSubtractionUnderflow.self, in: "NativeExecutionBoundaryTests.swift").render().tlaBundle.root.tla
-        #expect(underflowTLA.contains("IF 2 > 0 THEN count >= \(TLAValue.int(.min).description) + (2)"))
-        #expect(underflowTLA.contains("__SwiftTLAOverflowOperation0 == \"subtraction\""))
-        #expect(underflowTLA.contains("__SwiftTLAOverflowOperands0 == <<count, 2>>"))
+        let renderedUnderflow = try compiledFixture(CheckedSubtractionUnderflow.self, in: "NativeExecutionBoundaryTests.swift").render()
+        expectConfiguredArithmetic(
+            renderedUnderflow, module: "CheckedSubtractionUnderflow", operation: "subtraction", primitive: "Subtract",
+            operand: #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 2>>"#
+        )
+        let underflowPlusCal = try renderedUnderflow.plusCalBundle().root.tla
+        #expect(underflowPlusCal.contains("IF 2 > 0 THEN count >= \(TLAValue.int(.min).description) + (2)"))
+        #expect(underflowPlusCal.contains("__SwiftTLAOverflowOperands0 == <<count, 2>>"))
     }
 
     @Test("generated multiplication preserves complete transitions and overflow failures")
@@ -625,16 +627,13 @@ private enum ReachableInvariantFailure {
         }
 
         let rendered = try compiledFixture(CheckedMultiplicationOverflow.self, in: "CheckedMultiplicationFixtures.swift").render()
-        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK", "TypeOK"]))
-        let output = rendered.tlaBundle.root.tla
+        expectConfiguredArithmetic(
+            rendered, module: "CheckedMultiplicationOverflow", operation: "multiplication", primitive: "Multiply",
+            operand: #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 2>>"#
+        )
         let small = "(count >= -40000 /\\ count <= 40000 /\\ 2 >= -40000 /\\ 2 <= 40000)"
         let exact = "(count * 2 >= \(TLAValue.int(.min).description) /\\ count * 2 <= \(TLAValue.int(.max).description))"
         let guard_ = "(IF \(small) THEN TRUE ELSE \(exact))"
-        #expect(output.contains("IF \(guard_) THEN"))
-        #expect(output.contains("__SwiftTLAOverflowFailure0 == (((pc = \"advance\")) = TRUE /\\ ~(\(guard_)))"))
-        #expect(output.contains("__SwiftTLAOverflowOperation0 == \"multiplication\""))
-        #expect(output.contains("__SwiftTLAOverflowOperands0 == <<count, 2>>"))
-
         let plusCal = try rendered.plusCalBundle().root.tla.split(separator: "\n")
         let binding = try #require(plusCal.firstIndex { $0.contains("with (__atomic_0 =") })
         #expect(plusCal[binding - 1].trimmingCharacters(in: .whitespaces) == "when \(guard_);")
@@ -764,6 +763,26 @@ private enum CheckedRecordConversion {
 }
 
 extension NativeExecutionBoundaryTests {
+
+    private func expectConfiguredArithmetic(
+        _ rendered: RenderedSpecification, module: String, operation: String, primitive: String, operand: String
+    ) {
+        let lines = Set(rendered.tlaBundle.root.tla.components(separatedBy: "\n"))
+        let arguments = "(count, \(operand))"
+        let guard_ = "__\(module)_Int64Can\(primitive)\(arguments)"
+        let result = "__\(module)_Int64\(primitive)\(arguments)"
+        let entryGuard = #"((pc = "advance")) = TRUE"#
+        let terminal = #"((TRUE /\ count' = __atomic_0) /\ pc' = "Done")"#
+        let action = "advance == (\(entryGuard) /\\ (IF \(guard_) THEN (LET __atomic_0 == \(result) IN \(terminal)) ELSE FALSE))"
+        #expect(lines.contains(action))
+        #expect(lines.contains("__SwiftTLAOverflowFailure0 == (\(entryGuard) /\\ ~(\(guard_)))"))
+        #expect(lines.contains("__SwiftTLAOverflowOperands0 == <<count, \(operand)>>"))
+        #expect(lines.contains("__SwiftTLAOverflowOperation0 == \"\(operation)\""))
+        #expect(lines.contains("__SwiftTLAAnyEvaluationFailure0 == (IF (pc = \"advance\") THEN ~(\(guard_)) ELSE FALSE)"))
+        #expect(lines.contains("__SwiftTLAEvaluationOK == ~(__SwiftTLAAnyEvaluationFailure0)"))
+        #expect(lines.contains("  /\\ __\(module)_Int64InRange(count)"))
+        #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
+    }
 
     private func scalarArithmeticWitness(operation: String, operand: Int) throws -> String {
         nativeWitnessSource("""
