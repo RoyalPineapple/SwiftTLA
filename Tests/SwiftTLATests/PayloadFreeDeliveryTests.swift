@@ -78,6 +78,23 @@ struct PayloadFreeDeliveryTests {
         #expect(result.status == 0, "\(result.output)")
     }
 
+    @Test("A renamed registered action enum accepts both its own name and the generated Action alias",
+          arguments: ["Desk.Step.requested", "Desk.Action.requested"])
+    func externalClientDeliveryThroughRenamedAction(_ action: String) throws {
+        let authored = try source(action)
+        let modelStart = try #require(authored.range(of: "    enum Desk {")).lowerBound
+        let modelEnd = try #require(authored.range(of: "    enum Borrower {")).lowerBound
+        let desk = authored[modelStart..<modelEnd]
+            .replacingOccurrences(of: "enum Action:", with: "enum Step:")
+            .replacingOccurrences(of: "actions: Action.self", with: "actions: Step.self")
+            .replacingOccurrences(of: "Do(Action.", with: "Do(Step.")
+        let renamed = authored.replacingCharacters(in: modelStart..<modelEnd, with: desk)
+        let read = try CompiledModel(source: renamed, declarationNamed: "LendingDesk").parsedSpecification
+        #expect(try statements(read) == statements(LendingDesk.spec))
+        let result = try runExternalGeneratedConsumer(files: [("LendingDesk.swift", renamed), ("Check.swift", Self.client(false))])
+        #expect(result.status == 0, "\(result.output)")
+    }
+
     @Test("The real model macro diagnoses a computed payload-free reference at the wire")
     func externalClientRejectsComputedAction() throws {
         let result = try runExternalGeneratedConsumer(files: [("LendingDesk.swift", source("Redirect.requested")),
