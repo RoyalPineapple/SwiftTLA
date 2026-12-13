@@ -27,7 +27,7 @@ struct LibraryDeclarationTests {
             linked: TLAStandardLibrary.linked + [CounterLibrary.self])
         let changedLink = try CompiledModel(contentsOf: source, declarationNamed: "ConfiguredLibraryModel",
             linked: TLAStandardLibrary.linked + [FirstLibraryNamespace.CounterLibrary.self])
-        let configuration = try Model.Configuration(amount: 3)
+        let configuration = Model.Configuration(amount: 3)
         #expect(Model.Configuration.modelCompilationIdentity == original.program.identity.value)
         #expect(changedLink.program.identity != original.program.identity)
 
