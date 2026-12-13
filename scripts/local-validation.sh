@@ -15,6 +15,7 @@ usage: scripts/local-validation.sh static
        scripts/local-validation.sh port-build [1|4] [debug|release]
        scripts/local-validation.sh swiftpm-test <test-filter> [1|4] [attachments-directory]
        scripts/local-validation.sh xcode-test <test-identifier>
+       /path/to/SwiftTLA/scripts/local-validation.sh draft-save-ios <swifttla-sha> <simulator-udid>
 EOF
     exit 64
 }
@@ -57,23 +58,50 @@ case "$mode" in
         [[ $# -eq 2 && -n "${2:-}" && "${2:-}" != -* ]] || usage
         selector="$2"
         ;;
+    draft-save-ios)
+        [[ $# -eq 3 ]] || usage
+        [[ "$2" =~ ^[0-9a-f]{40}$ ]] || fail "draft-save-ios requires a full lowercase SwiftTLA SHA"
+        [[ "$3" =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]] || fail "draft-save-ios requires an iOS simulator UDID"
+        ios_revision="$2"
+        ios_simulator="$3"
+        ;;
     *)
         usage
         ;;
 esac
 
-readonly common_git_dir="$(git rev-parse --git-common-dir)"
-readonly worktree_git_dir="$(git rev-parse --absolute-git-dir)"
+if [[ "$mode" == draft-save-ios ]]; then
+    script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+    script_repo="$(git -C "$script_dir" rev-parse --show-toplevel)" || fail "use the guard from a SwiftTLA checkout"
+    common_git_dir="$(git -C "$script_repo" rev-parse --path-format=absolute --git-common-dir)" || fail "could not locate the checkout's shared validation locks"
+    worktree_git_dir="$(git -C "$script_repo" rev-parse --absolute-git-dir)" || fail "could not locate the guard's checkout"
+    package_dir="$(pwd -P)"
+    [[ "$package_dir/" != "$(cd -- "$script_repo" && pwd -P)/"* ]] || fail "prepare the Draft Save app outside the SwiftTLA checkout"
+    ios_workspace="$package_dir/DraftSaveDemo.xcworkspace"
+    ios_packages="$ios_workspace/xcshareddata/swiftpm"
+    [[ -f "$package_dir/Project.swift" && ! -L "$package_dir/Project.swift" &&
+        -f "$ios_workspace/contents.xcworkspacedata" && ! -L "$ios_workspace/contents.xcworkspacedata" ]] ||
+        fail "run draft-save-ios from the prepared app root after generating DraftSaveDemo.xcworkspace"
+    [[ -d "$ios_packages" && "$(cd -- "$ios_packages" && pwd -P)" == "$ios_packages" &&
+        -f "$ios_packages/Package.resolved" && ! -L "$ios_packages/Package.resolved" ]] ||
+        fail "resolve the packages in the real DraftSaveDemo.xcworkspace before testing"
+else
+    common_git_dir="$(git rev-parse --git-common-dir)"
+    worktree_git_dir="$(git rev-parse --absolute-git-dir)"
+fi
+readonly common_git_dir worktree_git_dir
 readonly product_lock="$worktree_git_dir/swifttla-product-cache.advisory.lock"
-if [[ "$mode" == xcode-test ]]; then
+if [[ "$mode" == xcode-test || "$mode" == draft-save-ios ]]; then
     readonly xcode_gate="$common_git_dir/swifttla-xcode-validation.advisory.lock"
     exec 7>>"$xcode_gate"
-    package_dir="$(pwd -P)"
-    while [[ ! -f "$package_dir/Package.swift" ]]; do
-        parent_dir="$(dirname "$package_dir")"
-        [[ "$parent_dir" != "$package_dir" ]] || fail "xcode-test requires a Swift package directory"
-        package_dir="$parent_dir"
-    done
+    if [[ "$mode" == xcode-test ]]; then
+        package_dir="$(pwd -P)"
+        while [[ ! -f "$package_dir/Package.swift" ]]; do
+            parent_dir="$(dirname "$package_dir")"
+            [[ "$parent_dir" != "$package_dir" ]] || fail "xcode-test requires a Swift package directory"
+            package_dir="$parent_dir"
+        done
+    fi
     package_key="$(printf '%s' "$package_dir" | shasum -a 256 | cut -d' ' -f1)"
     readonly lock_file="$common_git_dir/swifttla-xcode-package-$package_key.advisory.lock"
 elif [[ "$mode" == port-build || "$mode" == swiftpm-test ]]; then
@@ -144,7 +172,7 @@ timeout_status = 75
 signal.signal(signal.SIGALRM, timeout)
 signal.alarm(int(sys.argv[1]))
 fcntl.flock(9, fcntl.LOCK_EX)
-if sys.argv[2] == "xcode-test":
+if sys.argv[2] in ("xcode-test", "draft-save-ios"):
     # Repository-wide exclusive callers must drain every parallel Xcode check.
     timeout_status = 76
     fcntl.flock(7, fcntl.LOCK_SH)
@@ -245,6 +273,10 @@ watchdog() {
     done
 }
 
+verify_ios_packages() {
+    python3 "$script_dir/prepare-remote-client.py" --verify "$ios_revision" "$ios_packages"
+}
+
 run_guarded() {
     local status=0
     if [[ "$mode" == "static" ]]; then
@@ -259,6 +291,9 @@ run_guarded() {
         return
     fi
 
+    if [[ "$mode" == draft-save-ios ]]; then
+        verify_ios_packages || fail "the workspace must resolve the requested remote SwiftTLA commit"
+    fi
     acquire_capacity_slot
     scratch_dir="$(mktemp -d "${TMPDIR:-/tmp}/swifttla-local-validation.XXXXXX")"
     export SWIFTTLA_VALIDATION_SCRATCH_PATH="$scratch_dir"
@@ -372,6 +407,13 @@ run_guarded() {
                     -derivedDataPath "$scratch_dir/DerivedData"
             ) &
             ;;
+        draft-save-ios)
+            xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO \
+                -workspace "$ios_workspace" -scheme DraftSaveDemo -destination "platform=iOS Simulator,id=$ios_simulator" \
+                -only-testing:DraftSaveDemoUITests -parallel-testing-enabled NO -parallel-testing-worker-count 1 -jobs 1 \
+                -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile \
+                -derivedDataPath "$scratch_dir/DerivedData" &
+            ;;
     esac
     command_pid=$!
     command_group="$command_pid"
@@ -383,9 +425,12 @@ run_guarded() {
     command_group=""
     wait "$watchdog_pid" 2>/dev/null || true
     watchdog_pid=""
+    if [[ "$mode" == draft-save-ios ]]; then
+        verify_ios_packages || fail "the workspace no longer resolves the requested remote SwiftTLA commit"
+    fi
     return "$status"
 }
 
 case "$mode" in
-    static|port-build|swiftpm-test|xcode-test) run_guarded ;;
+    static|port-build|swiftpm-test|xcode-test|draft-save-ios) run_guarded ;;
 esac

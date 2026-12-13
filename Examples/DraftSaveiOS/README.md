@@ -20,16 +20,29 @@ python3 "$repo/scripts/prepare-draft-save-ios.py" "$revision" "$client"
 cd "$client"
 mise install
 mise exec -- tuist generate --no-open
-xcodebuild -resolvePackageDependencies -project DraftSaveDemo.xcodeproj -scheme DraftSaveDemo
+xcodebuild -resolvePackageDependencies -workspace DraftSaveDemo.xcworkspace -scheme DraftSaveDemo
 python3 "$repo/scripts/prepare-remote-client.py" --verify "$revision" \
-    "$client/DraftSaveDemo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm"
+    "$client/DraftSaveDemo.xcworkspace/xcshareddata/swiftpm"
 ```
 
-Open `DraftSaveDemo.xcodeproj` and run the DraftSaveDemo scheme on an iOS
-simulator. The project uses Xcode's native SwiftPM integration and the
+Open `DraftSaveDemo.xcworkspace` in Xcode. The project uses native SwiftPM integration and the
 `SwiftTLA` and `SwiftTLAMacros` library products. Review the remote macro
 source and approve the trust prompt in Xcode. Keep macro validation enabled.
 [Tuist's native package integration](https://tuist.dev/en/docs/guides/features/projects/dependencies#xcodes-default-integration)
+
+Run the app's UI tests from the prepared root using the checkout's guard.
+Choose an available simulator from `xcrun simctl list devices available` and
+paste its device identifier when prompted.
+
+```bash
+read -r -p 'iOS simulator UDID: ' simulator_udid
+"$repo/scripts/local-validation.sh" draft-save-ios "$revision" "$simulator_udid"
+```
+
+The guard runs the `DraftSaveDemo` scheme's `DraftSaveDemoUITests` through
+`xcodebuild`. It checks the remote revision in the workspace lockfile before
+and after the tests, uses the checkout's Xcode capacity controls, and cleans
+up its private DerivedData. Macro trust and signing use the Xcode settings.
 
 The project declares iOS 17 and Swift 5 language mode. Record the Xcode and
 Swift versions, simulator OS and SDK, resolved SHA, and `Package.resolved`
@@ -53,7 +66,6 @@ exercises restart, migration and outbox reconciliation separately. Formal
 export belongs in a tooling client with `SwiftTLANativeCompiler`. Running TLC
 also requires the separately pinned Java and TLC tools.
 
-The DraftSaveDemo scheme includes `DraftSaveDemoUITests`. Use **Product → Test**
-on the simulator. The test target opens the app, drives the check and replay
-from the UI, confirms the repaired check exhausts, and verifies that the old
-acknowledgment leaves the new edit dirty until the new request finishes.
+The test target opens the app, drives the check and replay from the UI,
+confirms the repaired check exhausts, and verifies that the old acknowledgment
+leaves the new edit dirty until the new request finishes.

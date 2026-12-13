@@ -193,6 +193,7 @@ STUB
 cat > "$tmp/bin/xcodebuild" <<'STUB'
 #!/bin/sh
 set -eu
+printf '%s\n' "$@" > xcode-arguments
 while [ "$1" != -derivedDataPath ]; do shift; done
 printf '%s\n' "$2" > started
 while [ -f hold ] && kill -0 "$ASSERT_LOCK_TEST_PID" 2>/dev/null; do
@@ -240,6 +241,55 @@ probe_package="$repo/pkg4" run_validation xcode-test Probe/test
 rm "$repo/pkg2/hold" "$repo/pkg3/hold"
 wait "${probe_pids[1]}"
 wait "${probe_pids[2]}"
+
+# The prepared iOS app has no Git checkout. Its guard still shares the script checkout's Xcode gate.
+mkdir "$repo/scripts"
+cp "$runner" "$root/scripts/prepare-remote-client.py" "$repo/scripts/"
+ios_runner="$repo/scripts/local-validation.sh"
+ios_client="$tmp/DraftSaveDemo"
+ios_workspace="$ios_client/DraftSaveDemo.xcworkspace"
+ios_packages="$ios_workspace/xcshareddata/swiftpm"
+ios_revision=0123456789abcdef0123456789abcdef01234567
+ios_device=01234567-89AB-CDEF-0123-456789ABCDEF
+mkdir -p "$ios_packages"
+touch "$ios_client/Project.swift" "$ios_workspace/contents.xcworkspacedata"
+legacy_packages="$ios_client/DraftSaveDemo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm"
+mkdir -p "$legacy_packages"
+cat > "$legacy_packages/Package.resolved" <<JSON
+{"pins":[{"identity":"swifttla","kind":"remoteSourceControl","location":"https://github.com/RoyalPineapple/SwiftTLA.git","state":{"revision":"$ios_revision"}}]}
+JSON
+probe_package="$ios_client" runner="$ios_runner" run_validation draft-save-ios "$ios_revision" "$ios_device"
+[[ "$status" -eq 64 && "$output" == *"resolve the packages in the real DraftSaveDemo.xcworkspace"* && ! -e "$ios_client/started" ]]
+cp "$legacy_packages/Package.resolved" "$ios_packages/"
+probe_package="$ios_client" runner="$ios_runner" run_validation draft-save-ios bad "$ios_device"
+[[ "$status" -eq 64 && "$output" == *"requires a full lowercase SwiftTLA SHA"* && ! -e "$ios_client/started" ]]
+probe_package="$ios_client" runner="$ios_runner" run_validation draft-save-ios "$ios_revision" 'platform=iOS'
+[[ "$status" -eq 64 && "$output" == *"requires an iOS simulator UDID"* && ! -e "$ios_client/started" ]]
+probe_package="$ios_client" runner="$ios_runner" run_validation draft-save-ios "a${ios_revision:1}" "$ios_device"
+[[ "$status" -eq 64 && "$output" == *"expected only SwiftTLA revision"* && ! -e "$ios_client/started" ]]
+mv "$ios_workspace" "$tmp/moved-workspace"
+ln -s "$tmp/moved-workspace" "$ios_workspace"
+probe_package="$ios_client" runner="$ios_runner" run_validation draft-save-ios "$ios_revision" "$ios_device"
+[[ "$status" -eq 64 && "$output" == *"resolve the packages in the real DraftSaveDemo.xcworkspace"* && ! -e "$ios_client/started" ]]
+rm "$ios_workspace"
+mv "$tmp/moved-workspace" "$ios_workspace"
+
+lock_file="$xcode_gate"
+start_lock_holder
+probe_package="$ios_client" runner="$ios_runner" run_validation draft-save-ios "$ios_revision" "$ios_device"
+[[ "$status" -eq 64 && "$output" == *"waiting for exclusive Xcode validation"* && ! -e "$ios_client/started" ]]
+release_lock_holder
+lock_file="$shared_lock_file"
+probe_package="$ios_client" runner="$ios_runner" run_validation draft-save-ios "$ios_revision" "$ios_device"
+[[ "$status" -eq 0 && "$output" == *xcode-probe-ran* ]]
+arguments="$(<"$ios_client/xcode-arguments")"
+[[ "$arguments" == *$'-workspace\n'"$(cd "$ios_workspace" && pwd -P)"$'\n-scheme\nDraftSaveDemo\n'* ]]
+[[ "$arguments" == *$'-destination\n'"platform=iOS Simulator,id=$ios_device"$'\n-only-testing:DraftSaveDemoUITests\n'* ]]
+[[ "$arguments" == *$'-disableAutomaticPackageResolution\n-onlyUsePackageVersionsFromResolvedFile\n'* ]]
+[[ "$arguments" != *skipMacroValidation* && "$arguments" != *CODE_SIGNING* ]]
+ios_derived_data="$(<"$ios_client/started")"
+[[ "$ios_derived_data" == *swifttla-local-validation.*/DerivedData && ! -d "$(dirname "$ios_derived_data")" ]]
+
 # Both product modes write the same cache. Exercise real wrapper locks and scratch paths.
 git -C "$repo" worktree add -q --detach "$tmp/peer" HEAD
 for dir in "$repo" "$tmp/peer"; do touch "$dir/Package.swift" "$dir/Package.resolved"; done
