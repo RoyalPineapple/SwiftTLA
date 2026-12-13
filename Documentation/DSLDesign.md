@@ -983,8 +983,10 @@ The compiler preserves resolved control-location identities through native check
 PlusCal export marks each exempt label with `:-`, including `While` labels.
 This contract supplies the fairness exemption required by upstream Boulanger's `ncs:-` declaration.
 
-Dijkstra declares the process fairness profile beside the algorithm. Its peer
-checks select that profile only for the three-process liveness run:
+Dijkstra declares the process fairness profile beside the algorithm. The
+[peer checks](../Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutexChecks.swift)
+select that profile for both liveness scenarios. The three-process run is the
+one covered by the published upstream liveness comparison.
 
 ```swift
 // In the spec
@@ -1372,6 +1374,11 @@ that collapse to one formal value. A set declaration does not imply symmetry.
 parameter reference, and produces non-empty subsets with the same Swift
 element and set types. Configuration changes the domain without changing
 generated state types or the symbolic TLA+ module.
+
+For typed model expressions, `Expr(low)..<Expr(high)` builds a finite set of
+integers from `low` up to but excluding `high`. The model evaluates each bound
+once and returns the empty set when `low >= high`. Plain Swift `0..<3` produces
+a `Range<Int>`. [Range controls](../Tests/SwiftTLATests/StateExprRangeTests.swift)
 
 The next section defines configurable `Each` populations. Fixed
 `ModelCollection` declarations must be replaced by a typed set-valued

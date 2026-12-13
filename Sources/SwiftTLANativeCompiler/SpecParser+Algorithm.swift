@@ -618,7 +618,8 @@ extension ParserSession {
             return nil
         }
         let parameters = parameterTypes.enumerated().map { index, type in
-            AlgorithmProcedureParameterModel(root: "parameter\(index)", initial: type.defaultValue, swiftTypeName: type.renderedName)
+            AlgorithmProcedureParameterModel(root: AlgorithmProcedureParameterModel.rootName(at: index),
+                initial: type.defaultValue, swiftTypeName: type.renderedName)
         }
         var procedureScope = scope.extending(bindings: parameterBindings.enumerated().map { index, sourceName in
             (sourceName: sourceName, value: .variable(parameters[index].root))
@@ -1958,8 +1959,8 @@ extension ParserSession {
                 return nil
             }
         }
-        let replacements = Dictionary(uniqueKeysWithValues: zip(macro.formalNames, arguments))
-        return macro.statements.map { $0.expandingStatementMacro(replacements) }
+        return AlgorithmStatementModel.expandingStatementMacro(
+            macro.statements, parameters: macro.formalNames, arguments: arguments)
     }
 
     private func macroAssigns(

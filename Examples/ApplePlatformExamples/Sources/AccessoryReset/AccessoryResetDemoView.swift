@@ -64,9 +64,9 @@ public struct AccessoryResetDemoView: View {
                     .disabled(!session.canReplay)
             }
             HStack {
-                Button("Install reset notice") { run { try $0.send(.hub(.installResetNotice)) } }
+                Button("Install reset notice") { send(.hub(.installResetNotice)) }
                     .disabled(!session.canInstallResetNotice)
-                Button("Try connecting") { run { try $0.send(.accessory(.connect)) } }
+                Button("Try connecting") { send(.accessory(.connect)) }
             }
         }
     }
@@ -88,16 +88,19 @@ public struct AccessoryResetDemoView: View {
         }
     }
 
-    private func run(_ operation: (inout AccessoryResetDemo) throws -> Void) {
+    private func send(_ action: AccessoryResetDemo.Machine.Action) {
+        run(sending: action) { try $0.send(action) }
+    }
+
+    private func run(sending action: AccessoryResetDemo.Machine.Action? = nil,
+                     _ operation: (inout AccessoryResetDemo) throws -> Void) {
         guard case .success(var next) = demo else { return }
         do {
             try operation(&next)
             demo = .success(next)
             message = nil
-        } catch PairedMachineError.undeliveredMessage {
-            message = "Delivery rejected. Both participants kept their previous state."
         } catch {
-            message = error.localizedDescription
+            message = AccessoryResetDemo.failureMessage(error, sending: action)
         }
     }
 }

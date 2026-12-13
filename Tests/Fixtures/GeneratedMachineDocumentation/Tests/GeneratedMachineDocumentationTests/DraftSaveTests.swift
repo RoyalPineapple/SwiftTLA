@@ -1,8 +1,33 @@
 import GeneratedMachineDocumentation
+#if compiler(>=6.2)
+@_spi(NativeCheckConcurrency) import SwiftTLA
+#else
 import SwiftTLA
+#endif
 import Testing
 
 struct DraftSaveTests {
+    #if compiler(>=6.2)
+    @MainActor
+    @Test("The app check preserves both walkthrough results and propagates errors and cancellation")
+    func concurrentWalkthroughUsesTheSameCheck() async throws {
+        for repaired in [false, true] {
+            let synchronous = try DraftSaveWalkthrough.run(repaired: repaired)
+            let concurrent = try await DraftSaveWalkthrough.runAsync(repaired: repaired)
+            #expect(concurrent == synchronous)
+        }
+
+        let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: true))
+        await #expect(throws: ExplorationError.invalidStateLimit(0)) {
+            try await start.checkReportAsync(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 0)
+        }
+
+        let cancelled = Task { try await DraftSaveWalkthrough.runAsync(repaired: false) }
+        cancelled.cancel()
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
+    }
+    #endif
+
     @MainActor
     @Test("The app surface connects typed starts, actions, effects, and selected checks")
     func publicDraftSaveSurface() async throws {
@@ -82,11 +107,14 @@ struct DraftSaveTests {
         #expect(report.coverage.stopReason == .counterexample)
         #expect(report.coverage.searchIdentity == .fullSnapshot)
         #expect(report.coverage.propertyResults[.truthfulBadge]?.observed == .violated)
-        #expect(witness.trace.compactMap(\.action) == [.edit, .save, .edit, .acknowledged(request: 1)])
+        let debugSummary = String(reflecting: witness)
+        #expect(debugSummary.hasPrefix("Safety counterexample (transitions=4, snapshots=5, violations=1, arrival="))
+        let transitions = witness.transitions
+        #expect(transitions.map(\.action) == [.edit, .save, .edit, .acknowledged(request: 1)])
         #expect(witness.invariantLocation(for: .truthfulBadge) != nil)
         let replay = try witness.replay(from: start)
         #expect(replay.dispatch == .publicSend)
-        #expect(replay.machine.snapshot == witness.trace.last?.state)
+        #expect(replay.machine.snapshot == transitions.last?.after)
         #expect(replay.machine.state.revision == 2)
         #expect(replay.machine.state.savedRevision == 1)
         #expect(replay.machine.state.looksSaved)

@@ -21,16 +21,20 @@ var machine = try BoundedCounter.Machine.makeMachine()
 try machine.send(.advance)
 ```
 
-For a finite model, `ReachabilityGraph` checks the same generated transitions.
-The native check does not need TLC.
+## Check the generated machine
+
+For a finite model, `checkReport` explores the generated transitions from the
+current snapshot. Select properties using the model's `Property` cases.
 
 ```swift
-let graph = try ReachabilityGraph(
-    initialMachines: BoundedCounter.Machine.initialMachines(),
-    maximumStates: 100
-)
-let violations = graph.safetyViolations
+let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
+let report = try start.checkReport(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 2_048)
 ```
+
+Read `report.coverage.stopReason` for why the search stopped and
+`report.propertyResults[.truthfulBadge]?.observed` for the property verdict.
+Use `ReachabilityGraph` when you need the retained states and edges.
+[Draft Save client test](../../../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
 
 ## Render the formal bundle
 

@@ -18,13 +18,20 @@ package enum PairedSpecificationSyntax {
 
     /// One `Deliver(sender.effects.effect, to: receiver, as: .action, unaccepted: .discard)` statement.
     package struct Delivery {
+        package struct ActionOwner {
+            package let model: String
+            package let actionType: String
+        }
+
         package let senderHandle: String
         package let effect: String
         package let receiverHandle: String
         /// The Swift name of the receiver's action case.
         package let action: String
+        /// The explicit `Model.Action.Delivery` qualifier of a payload reference.
+        package let actionOwner: ActionOwner?
         package let discardsUnaccepted: Bool
-        package let call: FunctionCallExprSyntax
+        package let actionExpression: MemberAccessExprSyntax
     }
 
     /// The pair's specification, or nil when `spec` is not written with `running:`.
@@ -130,6 +137,14 @@ package enum PairedSpecificationSyntax {
         guard let action = arguments[2].expression.as(MemberAccessExprSyntax.self), action.declName.argumentNames == nil else {
             throw SourceParseDiagnostic(message: "Name the receiver's action as an enum case: as: .name.", source: arguments[2])
         }
+        var actionOwner: Delivery.ActionOwner?
+        if let delivery = action.base?.as(MemberAccessExprSyntax.self), delivery.declName.baseName.sourceIdentifierName == "Delivery" {
+            guard let actionType = delivery.base?.as(MemberAccessExprSyntax.self),
+                  let model = actionType.base?.as(DeclReferenceExprSyntax.self) else {
+                throw SourceParseDiagnostic(message: "Name the payload action as Receiver.Action.Delivery.name.", source: arguments[2])
+            }
+            actionOwner = .init(model: model.baseName.sourceIdentifierName, actionType: actionType.declName.baseName.sourceIdentifierName)
+        }
         var discards = false
         if arguments.count == 4 {
             guard arguments[3].label?.text == "unaccepted",
@@ -141,6 +156,7 @@ package enum PairedSpecificationSyntax {
             discards = policy.declName.baseName.text == "discard"
         }
         return Delivery(senderHandle: sender, effect: effect.declName.baseName.sourceIdentifierName, receiverHandle: receiver,
-            action: action.declName.baseName.sourceIdentifierName, discardsUnaccepted: discards, call: call)
+            action: action.declName.baseName.sourceIdentifierName, actionOwner: actionOwner, discardsUnaccepted: discards,
+            actionExpression: action)
     }
 }

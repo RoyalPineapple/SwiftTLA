@@ -130,8 +130,22 @@ extension NativeSwiftEmitter {
                     throw SwiftTLA.TransitionEffectError.invalidRequest
                 }
                 public static func prepare(_ row: SwiftTLA.TransitionEffectObservation) throws -> @Sendable (Receiver) -> Void {
-                    \(routes { member, _ in
-                        "let request = try \(family(member)).prepare(own)\nreturn { receiver in request(receiver.\(member.role)) }"
+                    try _prepare(row, isolation: nil)
+                }
+                public static func prepare(_ row: SwiftTLA.TransitionEffectObservation,
+                                           isolation: any _Concurrency.Actor) throws -> @Sendable (Receiver) -> Void {
+                    try _prepare(row, isolation: isolation)
+                }
+                private static func _prepare(_ row: SwiftTLA.TransitionEffectObservation,
+                                             isolation: (any _Concurrency.Actor)?) throws -> @Sendable (Receiver) -> Void {
+                    \(routes { member, _ in """
+                        let request = if let isolation {
+                            try \(family(member)).prepare(own, isolation: isolation)
+                        } else {
+                            try \(family(member)).prepare(own)
+                        }
+                        return { receiver in request(receiver.\(member.role)) }
+                        """
                     })
                     throw SwiftTLA.TransitionEffectError.invalidRequest
                 }
@@ -152,7 +166,7 @@ extension NativeSwiftEmitter {
                     var next = machine
                     var requested: [SwiftTLA.TransitionEffectObservation] = []
                     try next._send(action) { requested += try \(checked)._effectObservations(in: $0.snapshot) }
-                    let requests = try requested.map(\(requests).prepare)
+                    let requests = try requested.map { try \(requests).prepare($0, isolation: isolation) }
                     machine = next
                     return requests
                 }, receiving: makeReceiver, isolation: isolation)

@@ -1,3 +1,15 @@
+package struct CompiledRefinementLink: Sendable {
+    package let program: CompiledProgram
+    package let includesControl: Bool
+    package let sourceTargetPaths: [String: String]
+
+    package init(program: CompiledProgram, includesControl: Bool, sourceTargetPaths: [String: String]) {
+        self.program = program
+        self.includesControl = includesControl
+        self.sourceTargetPaths = sourceTargetPaths
+    }
+}
+
 extension CompiledProgram {
     package func render(assumptions scenario: any AssumptionValidationScenario) throws -> RenderedSpecification {
         var result = try render(validation: nil, configuration: scenario.formalParameters())
@@ -7,9 +19,14 @@ extension CompiledProgram {
     }
 
     /// Specializes the resolved formal output for one authored validation.
-    package func render<Scenario: ModelValidationScenario>(external scenario: Scenario, parameters: TLAStateProjection,
-        refinementTargets: [String: (program: CompiledProgram, includesControl: Bool)]) throws -> RenderedSpecification {
-        let base = try render(validation: nil, configuration: parameters, refinementTargets: refinementTargets)
+    package func render<Scenario: ModelValidationScenario>(
+        external scenario: Scenario,
+        parameters: TLAStateProjection,
+        refinementTargets: [String: CompiledRefinementLink],
+        sourceTargetPaths: [String: String]
+    ) throws -> RenderedSpecification {
+        let base = try render(validation: nil, configuration: parameters, refinementTargets: refinementTargets,
+            sourceTargetPaths: sourceTargetPaths)
         var selected = try base.selectingChecks(scenario.checking, formalPropertyNames: Scenario.Machine.formalPropertyNames,
             behavior: scenario.behavior, symmetry: scenario.selectedSymmetry, fairnessProfile: scenario.selectedFairnessProfileName,
             view: scenario.selectedViewOperator, publicActions: scenario.formalInteractions())
@@ -19,7 +36,8 @@ extension CompiledProgram {
 
     package func render(validation name: String?, configuration: TLAStateProjection? = nil,
                         publicActions: [FormalPublicActionContract] = [],
-                        refinementTargets: [String: (program: CompiledProgram, includesControl: Bool)] = [:],
+                        refinementTargets: [String: CompiledRefinementLink] = [:],
+                        sourceTargetPaths: [String: String] = [:],
                         derivingKeySymmetry: Bool = true) throws -> RenderedSpecification {
         let selection = try name.map { name in
             guard let index = behavior.validationScenarios.firstIndex(where: { $0.name == name }) else {
@@ -186,8 +204,13 @@ extension CompiledProgram {
             _generatedTemporalObligations: obligations)
         for refinement in generatedRefinements {
             var remaining = refinementTargets
-            guard let target = remaining.removeValue(forKey: refinement.targetModelType) else {
-                throw CompiledValueType.diagnostic("refinements." + refinement.name, "missing or cyclic target " + refinement.targetModelType)
+            // A local declaration supplies a qualified path. Other references use their exact authored path.
+            let targetPath = sourceTargetPaths[refinement.targetModelType] ?? refinement.targetModelType
+            guard let target = remaining.removeValue(forKey: targetPath) else {
+                throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
+                    path: "refinements." + refinement.name, expected: targetPath,
+                    actual: remaining.isEmpty ? "no linked target" : remaining.keys.sorted().joined(separator: ", "),
+                    nextSafeAction: "Supply the compiled source of the referenced model, including its enclosing declaration.")
             }
             let targetParameters = try target.program.layout.parameters.map { slot in
                 guard let name = target.program.binderNames[slot.binder] else {
@@ -218,7 +241,7 @@ extension CompiledProgram {
                 return TLAStateProjection.Entry(token: key, value: try evaluate(binding.value.expression, in: bindings).rendered(using: layout))
             }
             let abstract = try target.program.render(validation: nil, configuration: TLAStateProjection(validating: values),
-                refinementTargets: remaining, derivingKeySymmetry: false)
+                refinementTargets: remaining, sourceTargetPaths: target.sourceTargetPaths, derivingKeySymmetry: false)
             result = try result.linkingRefinement(refinement.name, instance: refinement.instanceName,
                 target: abstract, behavior: refinement.behavior, parameters: mappedParameters, state: mappedState)
         }

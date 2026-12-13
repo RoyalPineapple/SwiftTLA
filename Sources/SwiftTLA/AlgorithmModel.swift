@@ -538,6 +538,8 @@ package struct AlgorithmProcedureModel: Sendable {
 }
 
 package struct AlgorithmProcedureParameterModel: Sendable {
+    package static func rootName(at position: Int) -> String { "parameter\(position)" }
+
     package let root: String
     package let initial: StateExpr
     package let swiftTypeName: String?

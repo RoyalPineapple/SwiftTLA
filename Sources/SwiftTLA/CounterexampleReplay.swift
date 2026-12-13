@@ -76,9 +76,9 @@ extension SafetyCounterexample {
         }
 
         var current = start
-        for index in trace.indices.dropFirst() {
+        for step in transitions {
             try Task.checkCancellation()
-            let step = trace[index]
+            let index = step.id
             guard let action = step.action else { throw CounterexampleReplayError.malformedTrace(step: index) }
             if let arm = branchIDs[index], let evidence = branchEvidence[index],
                !evidence.yields.contains(where: { $0.retained && $0.arm == arm }) {
@@ -98,7 +98,7 @@ extension SafetyCounterexample {
             guard current.hasSameConfiguration(as: configurationSource) else {
                 throw CounterexampleReplayError.configurationMismatch(step: index)
             }
-            guard current.snapshot == step.state else {
+            guard current.snapshot == step.after else {
                 throw CounterexampleReplayError.snapshotMismatch(step: index)
             }
         }
@@ -110,6 +110,8 @@ extension SafetyCounterexample where Machine: PublicDispatchMachine {
     /// Sends each recorded action through the machine's public `send`.
     /// The start and every arrival must match the recorded complete snapshot and configuration.
     /// The original check supplies the property verdict and any authored branch evidence.
+    /// Calls public send and compares the complete snapshot at every recorded step.
+    /// A refused or ambiguous action stops replay at that step.
     public func replay(from start: Machine) throws -> CounterexampleReplay<Machine> {
         try replay(from: start, dispatch: .publicSend) { try $0.send($1) }
     }

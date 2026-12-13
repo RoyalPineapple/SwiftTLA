@@ -301,6 +301,52 @@ writer's attempt ID. The machine selects whether to discard or keep the clip.
 The file URL stays in the camera adapter. The Bluetooth example uses the same
 pattern with an enum receiver. [Apple example apps](../Examples/ApplePlatformExamples/README.md)
 
+### Send to a pair with a typed wire
+
+In `MeterAndLog`, a tick issues readings 11 and 12. The pair names
+`Log.Action.Delivery.record` as the receiving declaration for the meter's
+effect.
+
+```swift
+static var spec: TLASpec {
+    #spec(running: Meter.self, Log.self) { meter, log, link in
+        Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
+    }
+}
+```
+
+The reference uses the action's declared identity, including its
+`@TLAName`. In the identity control, `record(value:)` and `discard(value:)`
+both take an `Int` and describe themselves as `DiscardReading(value: 0)`.
+The wire still selects `record`, whose formal name is `StoreReading`. Choosing
+`Log.Action.Delivery.discard` selects a different action with the same
+payload signature. [Identity control](../Tests/SwiftTLATests/PairedSpecificationTests.swift)
+
+Application code sends concrete actions to the generated pair.
+
+```swift
+var pair = try MeterAndLog.Machine.makeMachine()
+try pair.send(.meter(.tick))              // previous = 11, last = 12
+try pair.send(.log(.record(value: 5)))    // previous = 12, last = 5
+```
+
+A successful `Machine.send` settles the wired queues before returning.
+Checking and replay via `Interleaving` can observe each queued delivery
+as a separate step. In a connected session, unwired effects still go to
+the app's receivers. [Paired dispatch tests](../Tests/SwiftTLATests/PairedMachineCheckingTests.swift)
+
+The wire checks payload types in their declared order. Two values of the
+same type can still be swapped. In the standalone client, the receiver
+calls `store(state.last, value)` to move the last recorded reading to
+`previous` and store the incoming reading in `last`. Both arguments are
+`Int`. Swapping them would leave `last` at zero and fail the client's
+assertions. Use distinct values when testing positional arguments. [Standalone model](../Tests/Fixtures/IsolationClients/Sources/IsolationClient/MeterAndLog.swift) · [Client assertions](../Tests/Fixtures/IsolationClients/Tests/IsolationClientTests/MeterAndLogClientTests.swift)
+
+For an existing wire with a payload, change `as: Log.Action.record` to
+`as: Log.Action.Delivery.record`. A `String`-backed action with no payload
+uses `as: .name`. Application sends continue to use action values such
+as `.log(.record(value: 5))`.
+
 ### A session stays on its actor
 
 `connect` makes a session on the actor that calls it. Steps run there, and
@@ -445,6 +491,13 @@ step carries the actual action, including its arguments, and the complete
 destination snapshot. The report numbers the snapshots that appear in its paths.
 Two identical public field descriptions can have different numbers if control
 state differs. A return to the same snapshot reuses its number.
+
+Use `witness.transitions` to inspect each recorded move. Each element gives
+you the complete `before` and `after` snapshots, the optional action and any
+recorded branch evidence. Its `id` is the arrival index in this witness,
+starting at 1. An initial violation has no transitions. Read its snapshot from
+`witness.transitions.initialSnapshot`. A checking path can include a move that
+public dispatch cannot replay.
 
 Use `witness.invariantLocation(for:)` to locate the violated invariant and
 `witness.branch(at:)` to locate the recorded `When` guard when available. These

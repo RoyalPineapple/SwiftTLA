@@ -10,14 +10,26 @@ final class Camera {
 
     init() throws {
         let media = try CameraMedia()
+        let callbacks = CameraCallbacks()
         self.media = media
         workflow = try CameraWorkflow.Machine.live()
-            .connect { send in CameraDriver(media: media, send: send) }
+            .connect { _ in CameraDriver(media: media, send: callbacks.send) }
+        callbacks.camera = self
     }
 
     var phase: CameraWorkflow.Phase { workflow.machine.state.phase }
     func isEnabled(_ action: CameraWorkflow.Action) -> Bool { (try? workflow.machine.isEnabled(action)) == true }
     func send(_ action: CameraWorkflow.Action) throws { try workflow.send(action) }
+}
+
+@MainActor
+private final class CameraCallbacks {
+    weak var camera: Camera?
+
+    func send(_ action: CameraWorkflow.Action) throws {
+        guard let camera else { throw CancellationError() }
+        try camera.send(action)
+    }
 }
 
 /// The roll owns file URLs and gives each item a stable ID for the lifetime of the machine.
@@ -30,14 +42,15 @@ final class CameraMedia {
     }
 
     let capture = CameraCapture()
-    let directory = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures/SwiftTLA/camera")
+    let directory: URL
     private(set) var roll: [Item] = []
     private var nextID = 1
     var selection: URL?
     var player: AVPlayer?
     var diagnostic: String?
 
-    init() throws {
+    init(directory: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures/SwiftTLA/camera")) throws {
+        self.directory = directory
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey])
         for item in try files.filter({

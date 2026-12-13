@@ -19,17 +19,18 @@ extension AuthoredStateExpansion {
         func usesIntRange(_ field: AuthoredStateField) -> Bool { !shadowedInt && field.type == "Int" }
         let publicState = state.modifiers.contains { $0.name.tokenKind == .keyword(.public) }
         var defaultMembers: [DeclSyntax] = []
-        var defaultCalls: [ExprSyntax: String] = [:]
-        func defaultValue(_ value: ExprSyntax, for field: AuthoredStateField) -> String {
+        var defaultNames: Set<String> = []
+        func defaultValue(_ value: ExprSyntax, for field: AuthoredStateField, preferred: Bool = false) -> String {
             guard publicState else { return value.trimmedDescription }
-            if let call = defaultCalls[value] { return call }
             // Public default arguments run in the client. Keep the authored expression in the defining module.
-            // The helper is named by its field, not by the host's unique-name scheme, so every driver writes the same name.
-            let name = "_swiftTLAStateDefault_" + field.name
-            defaultMembers.append("@usableFromInline internal static func \(raw: name)() -> \(raw: field.emittedType) { \(value) }")
-            let call = "\(state.name.text).\(name)()"
-            defaultCalls[value] = call
-            return call
+            // A separately authored preferred start can differ from the stored field's memberwise default.
+            let separatePreferred = preferred && field.initial.map { $0 != value } == true
+            let prefix = separatePreferred ? "_swiftTLAStatePreferredDefault_" : "_swiftTLAStateDefault_"
+            let name = prefix + field.name
+            if defaultNames.insert(name).inserted {
+                defaultMembers.append("@usableFromInline internal static func \(raw: name)() -> \(raw: field.emittedType) { \(value) }")
+            }
+            return "\(state.name.text).\(name)()"
         }
         func preferredValue(_ expression: String, for field: AuthoredStateField) -> String {
             // Moving a memberwise argument into the generic .value call loses the field's context for literals.
@@ -88,7 +89,9 @@ extension AuthoredStateExpansion {
             let assignments = ranged.map { "self.\($0.identifier.text) = \($0.identifier.text)" }.joined(separator: "\n")
             let initialFields = ranged.map { field in
                 "\(field.identifier.text): SwiftTLA.FieldInitialValue<\(field.emittedType)>" +
-                    (field.preferredInitial.map { " = " + preferredValue(defaultValue($0, for: field), for: field) } ?? "")
+                    (field.preferredInitial.map {
+                        " = " + preferredValue(defaultValue($0, for: field, preferred: true), for: field)
+                    } ?? "")
             }.joined(separator: ", ")
             members.append("public static func initially(in scope: SwiftTLA.SpecificationScope, \(raw: initialFields)) -> Fields { Fields(\(raw: bindings(scoped: true))) }")
             members.append("public struct InitialDomains: Sendable { \(raw: properties)\n public init(\(raw: parameters)) { \(raw: assignments) } }")
@@ -103,14 +106,14 @@ extension AuthoredStateExpansion {
     }
 }
 
-/// The enclosing authored state macro reads this field's spelling.
+/// The enclosing model reads the authored field or action name.
 public protocol FormalNameExpansion: PeerMacro {}
 extension FormalNameExpansion {
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         if declaration.is(EnumCaseDeclSyntax.self),
            let action = context.lexicalContext.first?.as(EnumDeclSyntax.self),
-           action.name.text == "Action" || action.attributes.contains(where: {
+           action.name.text == "Action" || hasAuthoredModelOwner(context) || action.attributes.contains(where: {
                $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.hasSuffix("_TLAActionPayloads") == true
            }) {
             guard node.arguments?.as(LabeledExprListSyntax.self)?.first?.label == nil else {
@@ -129,5 +132,18 @@ extension FormalNameExpansion {
             throw SourceParseDiagnostic(message: "Use @TLAName on an authored State field.", source: node.trimmedDescription)
         }
         return []
+    }
+
+    private static func hasAuthoredModelOwner(_ context: some MacroExpansionContext) -> Bool {
+        // Lexical contexts omit the model's members. The full model parser checks `actions:`.
+        guard let owner = context.lexicalContext.dropFirst().first,
+              let attributes = owner.as(EnumDeclSyntax.self)?.attributes ?? owner.as(StructDeclSyntax.self)?.attributes else {
+            return false
+        }
+        return attributes.contains {
+            guard let type = $0.as(AttributeSyntax.self)?.attributeName else { return false }
+            return type.as(IdentifierTypeSyntax.self)?.name.text == "TLAModel"
+                || type.as(MemberTypeSyntax.self)?.name.text == "TLAModel"
+        }
     }
 }

@@ -20,6 +20,10 @@ on:
         description: Also exercise the published Git revision in fresh external SwiftPM clients
         type: boolean
         default: false
+      remote_clients_swift_62:
+        description: Use Xcode 26.0.1 and Swift 6.2 in the macOS remote_clients row
+        type: boolean
+        default: false
       upstream_examples:
         description: Run the upstream example tests (ports, parity, scenarios) instead of the product tests
         type: boolean
@@ -157,6 +161,8 @@ jobs:
           ref: ${{ env.SWIFT_TLA_SHA }}
           persist-credentials: false
       - name: Resolve the selected public revision and exercise the standalone client
+        env:
+          SWIFT_62_CLIENT: ${{ inputs.remote_clients_swift_62 && matrix.runner == 'macos-15' }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
@@ -166,16 +172,26 @@ jobs:
           client="$RUNNER_TEMP/AccessoryResetClient"
           python3 scripts/prepare-remote-client.py "$SWIFT_TLA_SHA" "$client"
           cd "$client"
-          swift --version | tee "$evidence/swift.txt"
-          swift -print-target-info > "$evidence/target.json"
-          launch=(swift test -j 1)
+          swift_command=(swift)
+          if [[ "$SWIFT_62_CLIENT" == true ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_26.0.1.app/Contents/Developer
+            swift_command=(xcrun swift)
+          fi
+          "${swift_command[@]}" --version | tee "$evidence/swift.txt"
+          "${swift_command[@]}" -print-target-info > "$evidence/target.json"
+          launch=("${swift_command[@]}" test -j 1)
           if [[ "$RUNNER_OS" == Linux ]]; then
             launch=(bash "$repo/scripts/run-with-swift-resource-monitor.sh" swift test -j 3)
           else
             xcodebuild -version > "$evidence/xcode.txt"
             xcrun --sdk macosx --show-sdk-version > "$evidence/sdk.txt"
           fi
-          swift package resolve 2>&1 | tee "$evidence/resolution.log"
+          if [[ "$SWIFT_62_CLIENT" == true ]]; then
+            grep -Fx 'Xcode 26.0.1' "$evidence/xcode.txt"
+            grep -Fx 'Build version 17A400' "$evidence/xcode.txt"
+            grep -Eq '(^|[[:space:]])Apple Swift version 6\.2(\.0)?([[:space:]]|$)' "$evidence/swift.txt"
+          fi
+          "${swift_command[@]}" package resolve 2>&1 | tee "$evidence/resolution.log"
           python3 "$repo/scripts/prepare-remote-client.py" --verify "$SWIFT_TLA_SHA" "$client"
           test "$(git -C .build/checkouts/SwiftTLA rev-parse HEAD)" = "$SWIFT_TLA_SHA"
           cp Package.swift Package.resolved "$evidence/"
@@ -392,6 +408,24 @@ jobs:
       - name: Run the documented Xcode client including SwiftUI
         working-directory: Tests/Fixtures/GeneratedMachineDocumentation
         run: xcodebuild -quiet -scheme GeneratedMachineDocumentation-Package -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 test CODE_SIGNING_ALLOWED=NO
+      - name: Run the external Swift 6 client under both isolation defaults
+        working-directory: Tests/Fixtures/IsolationClients
+        env:
+          SWIFTTLA_PACKAGE_PATH: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          xcrun swift --version
+          for mode in nonisolated main-actor; do
+            echo "Testing IsolationClients with $mode default isolation"
+            run_path="$RUNNER_TEMP/isolation-clients-$mode"
+            SWIFTTLA_ISOLATION_MODE="$mode" xcodebuild -quiet -scheme IsolationClients-Package \
+              -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 \
+              -derivedDataPath "$run_path" -resultBundlePath "$run_path.xcresult" \
+              -only-testing:IsolationClientTests test CODE_SIGNING_ALLOWED=NO \
+              SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
+            xcrun xcresulttool get test-results summary --path "$run_path.xcresult" \
+              | jq -e 'select(.passedTests >= 3 and .passedTests == .totalTestCount) | {passedTests}'
+          done
 
   apple-platform-examples:
     env:

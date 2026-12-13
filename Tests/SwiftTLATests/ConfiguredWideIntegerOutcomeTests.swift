@@ -41,14 +41,14 @@ struct ConfiguredWideIntegerOutcomeTests {
 
     @Test("Linked integer refinements interpret mathematical state substitutions")
     func integerRefinementSubstitutions() throws {
-        let source = try compiledFixture(GeneratedMixedPrefixOverflowModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift").render()
-        let linked = try source.addingGeneratedRefinement("Projected", instance: "projected",
-            of: ConfiguredWideIntegerSuccessModel.Machine.self, compiler: compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift"), configuration: .init(),
-            parameters: [], state: [(\ConfiguredWideIntegerSuccessModel.Machine.RefinementState.small, "0"),
-                                    (\ConfiguredWideIntegerSuccessModel.Machine.RefinementState.maximum, "limit"),
-                                    (\ConfiguredWideIntegerSuccessModel.Machine.RefinementState.committed, "flag")])
+        let source = try compiledFixture(ConfiguredWideIntegerRefinementSource.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
+        let target = try compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
+        let linked = try source.render(linking: [target])
         let abstract = try #require(linked.tlaBundle.imports.first { $0.name == "ConfiguredWideIntegerSuccess" })
+        #expect(linked.tlaBundle.root.tla.contains("projected == INSTANCE ConfiguredWideIntegerSuccess"))
         #expect(linked.tlaBundle.root.tla.contains("small <- (0)"))
+        #expect(linked.tlaBundle.root.tla.contains("maximum <- (limit)"))
+        #expect(linked.tlaBundle.root.tla.contains("committed <- (flag)"))
         #expect(abstract.tla.contains("small = 0"))
         #expect(!abstract.tla.contains(ConfiguredInt64.declaration))
         #expect(!linked.tlaBundle.usesConfiguredInt64)

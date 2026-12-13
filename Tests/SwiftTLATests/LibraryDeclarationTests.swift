@@ -233,6 +233,61 @@ struct LibraryDeclarationTests {
         }
     }
 
+    private enum FirstFormalNamespace {
+        enum Policy: TLALinked {
+            static var tlaSwiftName: String { "Policy" }
+            static var tlaLinkage: TLALinkage { .formalModule(module) }
+            static let module = LibraryDeclarationTests.policy(limit: 1)
+        }
+    }
+
+    private enum SecondFormalNamespace {
+        enum Policy: TLALinked {
+            static var tlaSwiftName: String { "Policy" }
+            static var tlaLinkage: TLALinkage { .formalModule(module) }
+            static let module = LibraryDeclarationTests.policy(limit: 7)
+        }
+    }
+
+    private static func policy(limit: Int) -> TLASpec {
+        TLASpec(name: "Policy", variables: [], actions: [], invariants: [], formalOperatorDefinitions: [
+            .init(name: "Limit", parameters: [], body: .int(limit))
+        ])
+    }
+
+    @Test("a reached formal import cannot silently choose between two declarations with the same name")
+    func rejectsAmbiguousFormalModuleImports() throws {
+        let first = FirstFormalNamespace.Policy.self
+        let second = SecondFormalNamespace.Policy.self
+        let source = Self.source(write: "state.count.set(1)", setup: "Import(Policy.module)")
+        func model(_ linked: [any TLALinked.Type], source: String) throws -> CompiledModel {
+            try CompiledModel(source: source, declarationNamed: "LibraryCounter", linked: linked)
+        }
+
+        let singlyLinked = try model([first], source: source)
+        let repeatedLink = try model([first, first], source: source)
+        let distinctlyLinked = try model([second], source: source)
+        #expect(singlyLinked.parsedSpecification.imports.first?.formalOperatorDefinitions.first?.body == .int(1))
+        #expect(repeatedLink.parsedSpecification.imports.first?.formalOperatorDefinitions.first?.body == .int(1))
+        #expect(distinctlyLinked.parsedSpecification.imports.first?.formalOperatorDefinitions.first?.body == .int(7))
+
+        let unused = try model([first, second], source: Self.source(write: "state.count.set(1)"))
+        #expect(unused.parsedSpecification.imports.isEmpty)
+
+        let orders: [[any TLALinked.Type]] = [[first, second], [second, first]]
+        for linked in orders {
+            do {
+                let selected = try model(linked, source: source).parsedSpecification.imports
+                Issue.record("Ambiguous formal import selected \(String(describing: selected.first?.formalOperatorDefinitions.first?.body))")
+            } catch let diagnostic as SourceParseDiagnostic {
+                #expect(diagnostic.message == "Ambiguous linked formal module 'Policy'.")
+                #expect(diagnostic.source == "Policy.module")
+                #expect(diagnostic.actual.contains("FirstFormalNamespace.Policy"))
+                #expect(diagnostic.actual.contains("SecondFormalNamespace.Policy"))
+            }
+        }
+    }
+
     @Test("one linked declaration resolves its own body, including a repeated link")
     func distinctBodiesAndRepeatedMetatype() throws {
         let libraries: [(any TLALinked.Type, Int, Int)] = [(Self.first, 101, 202), (Self.second, 202, 101)]

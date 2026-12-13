@@ -136,7 +136,7 @@ struct AuthoredBranchWitnessTests {
                     guard case .counterexample(let witness) = report.outcome else { fatalError(report.description) }
                     precondition(witness.trace.map { $0.state.state.value } == Array(initial...2))
                     precondition(witness.branch(at: 0) == nil)
-                    for index in witness.trace.indices.dropFirst() { precondition(witness.branch(at: index) == origins[0]) }
+                    precondition(witness.transitions.allSatisfy { $0.sourceLocation == origins[0] })
                     let replayed = try machine.replay(witness)
                     precondition(replayed.state.value == 2)
                 }

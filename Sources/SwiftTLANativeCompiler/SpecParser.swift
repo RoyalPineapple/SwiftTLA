@@ -466,7 +466,7 @@ package final class ParserSession {
         var symmetries: [String: SymmetrySetDecl] = [:]
         var modules: [String: TLASpec] = [:]
     }
-    let importedModules: [String: TLASpec]
+    let importedModules: [String: LinkedDeclarations.FormalModule]
     package enum LinkedLibrary {
         case source(String, formalModule: TLASpec?)
         case declaration(EnumDeclSyntax, formalModule: TLASpec?)
@@ -501,7 +501,7 @@ package final class ParserSession {
     /// Every input of the walk. A whole model is parsed through `SpecParser.parse(_:)`; parser tests decode one
     /// expression in a session with a constant environment, unbound-name rule and outer scope of their choosing.
     package init(
-        sourceTypes: SourceTypeMetadata = .init(), importedModules: [String: TLASpec] = [:],
+        sourceTypes: SourceTypeMetadata = .init(), importedModules: [String: LinkedDeclarations.FormalModule] = [:],
         linkedLibraries: [String: LinkedLibrary] = [:],
         modelTypeName: String? = nil, effectBinding: String? = nil,
         configurationReceiver: String? = nil, configurationFields: [AuthoredStateField] = [],
@@ -3457,7 +3457,7 @@ package enum SpecParser {
         package var closure: ClosureExprSyntax
         package var modelTypeName: String?
         package var sourceTypes = SourceTypeMetadata()
-        package var importedModules: [String: TLASpec] = [:]
+        package var importedModules: [String: LinkedDeclarations.FormalModule] = [:]
         package var linkedLibrarySources: [String: LinkedDeclarations.LibrarySource] = [:]
         /// The registered State, when the header names one.
         package var authoredState: (header: SpecTypeHeader, state: StructDeclSyntax)?

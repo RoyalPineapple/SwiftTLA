@@ -2,6 +2,54 @@
 import Testing
 
 @Suite struct AuthoredIntegerArithmeticTests {
+    @Test("Importing SwiftTLA preserves ordinary Swift integer inference", arguments: [false, true])
+    func ordinarySwiftArithmetic(importsSwiftTLA: Bool) throws {
+        let source = """
+        func arithmetic<Value: SignedInteger>(_ lhs: Value, _ rhs: Value) -> [Value] {
+            [lhs + rhs, lhs - rhs, lhs * rhs, lhs / rhs, lhs % rhs, -lhs]
+        }
+
+        @main struct Client {
+            static func main() {
+                let lhs = -7
+                let rhs = 3
+                let sum = lhs + rhs
+                let difference = lhs - rhs
+                let product = lhs * rhs
+                let quotient = lhs / rhs
+                let remainder = lhs % rhs
+                let negated = -lhs
+                let interval = lhs..<rhs
+                let concrete: [Int] = [sum, difference, product, quotient, remainder, negated]
+                let bounds: Range<Int> = interval
+                print(concrete)
+                print(arithmetic(lhs, rhs))
+                print(bounds.lowerBound, bounds.upperBound)
+            }
+        }
+        """
+        let importLine = importsSwiftTLA ? "import SwiftTLA\n" : "\n"
+        let client = try runExternalGeneratedConsumer(importLine + source)
+        try #require(client.status == 0, "\(client.output)")
+        #expect(client.output == "[-4, -10, -21, -2, -1, 7]\n[-4, -10, -21, -2, -1, 7]\n-7 3\n")
+    }
+
+    @Test("The Swift remainder operator rejects a formal Boolean operand")
+    func rejectsNonIntegerRemainderOperand() throws {
+        let client = try runExternalGeneratedConsumer("""
+        import SwiftTLA
+        @main struct Client {
+            static func main() {
+                _ = Expr<Int>(7) % Expr<Bool>(true)
+            }
+        }
+        """)
+        try #require(client.status != 0)
+        #expect(client.output.split(separator: "\n").contains {
+            $0.contains("GeneratedConsumer.swift:4:") && $0.contains(": error:")
+        }, "\(client.output)")
+    }
+
     @Test("Swift division has the same result in raw, typed, state-dependent, and helper expressions")
     func divisionAcrossPlacements() throws {
         let dividend = 5

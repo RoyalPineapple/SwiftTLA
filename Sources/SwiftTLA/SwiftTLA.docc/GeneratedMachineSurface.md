@@ -10,19 +10,33 @@ nested `Machine`.
 
 Each generated machine exposes these `Sendable` value types:
 
-- `State`: immutable typed values for declared variables.
+- `State`: the authored Swift value with its declared fields.
+- `Snapshot`: the complete execution state, including compiler-owned control.
 - `Action`: a typed action identity and typed parameters.
 - `Property`: a model-owned identity for each invariant, reachability goal, temporal property, and refinement.
 
-Collections use native `Set`, `Array`, and `Dictionary` values. Pairs and records
-use generated immutable structs, and finite unions use generated enums.
+The generated state keeps the authored collection types, including Swift
+`Set`, `Array` and `Dictionary` and the modeled `FormalSet`,
+`FormalDictionary` and `ZeroBasedSequence`. `FormalSet` members and
+`FormalDictionary` keys use formal identity. `ZeroBasedSequence` uses
+contiguous offsets from zero. Pairs and records use generated immutable
+structs, and finite unions use generated enums.
+[Collection and indexing guide](../../../Documentation/DSLDesign.md)
+
+In `#spec`, `Do(Action.advance)` names a payload-free action. For an action
+with a payload, `Do(Action.Label.acknowledged, over: IntRange(1, through: 4))`
+names the action family and binds its payload domain. In application code,
+`send(.acknowledged(request: 1))` selects one concrete action with its payload.
+[Draft Save model](../../../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSave.swift)
 
 ## Direct generated-machine execution
 
+`Machine.makeMachine()` selects the preferred start or requires a unique legal
+start. Pass a typed `State` to `Machine.makeMachine(_:)` to select a legal start.
+
 `send(_:)` applies one typed action. `isEnabled(_:)` reports whether one action
 is permitted in the current state. Both methods can throw. `state` exposes the
-current values of declared variables; the machine also preserves compiler
-control state internally.
+current authored value. `snapshot` includes hidden control used during execution.
 
 Algorithms with a terminal step can omit `Terminating` from the authored
 `Action` enum. SwiftTLA adds the case if needed. Include it when listing every
@@ -39,18 +53,18 @@ SwiftUI stores the generated machine directly in `@State`. A successful
 serializes `send(_:)` and exposes the same typed state and actions.
 
 ```swift
-let actor = try Counter.Actor()
+let actor = try BoundedCounter.Machine.Actor()
 try await actor.send(.advance)
-let actorState = await actor.state
-assert(actorState.count == 1)
+let seeded = try BoundedCounter.Machine.Actor(.init(value: 0))
 
-let seeded = try Counter.Actor(.init(count: 0))
+let actorState = await actor.state
 let seededState = await seeded.state
-assert(seededState.count == 0)
+assert(actorState.value == 1)
+assert(seededState.value == 0)
 ```
 
 The typed initializer selects one unique state from the source model's declared
-initial states.
+initial states. [Actor access client](../../../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/ActorAccess.swift)
 
 `initialOutcomes()` retains successful initial states and reached model failures.
 An attempt to enumerate mathematical `Int` or `Seq(S)` with a nonempty element set throws a capability error.
@@ -90,9 +104,47 @@ An exhausted search can still have a failed public action expectation.
 Use `coverage.oneLineSummary` to present the observation and stopping reason.
 
 A safety counterexample records the actions and complete snapshots that the
-checker reached. `witness.replay(from: start)` sends each action through the
-generated public dispatcher and stops at the first mismatch or refusal.
-`start.replay(witness)` follows the recorded path through matching successors.
+checker reached. Read its initial snapshot separately when you display
+the recorded transitions.
+
+```swift
+let transitions = witness.transitions
+if let initial = transitions.initialSnapshot {
+    print("Start", initial)
+}
+for step in transitions {
+    print(step.id, String(describing: step.action), step.before, step.after)
+}
+```
+
+Indices are local to the witness, so equal action and snapshot pairs still
+have distinct positions. Each transition can also carry its observed branch
+location and recorded yields.
+
+`String(reflecting: witness)` gives a short, human-readable summary whose
+wording may change. Use `witness.admission` for the recorded arrival and
+`witness.transitions` for typed actions and snapshots. The external client
+checks both the summary and the typed action sequence for the same stale
+acknowledgment. [Draft Save client test](../../../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
+
+```swift
+let debugSummary = String(reflecting: witness)
+#expect(debugSummary.hasPrefix("Safety counterexample (transitions=4, snapshots=5, violations=1, arrival="))
+let transitions = witness.transitions
+#expect(transitions.map(\.action) == [.edit, .save, .edit, .acknowledged(request: 1)])
+```
+
+Both replay operations start at the recorded configuration and complete snapshot.
+
+| Call | What it exercises | If the recorded action has distinct successors |
+| --- | --- | --- |
+| `try start.replay(witness)` | Selects the recorded action and complete successor snapshot from the machine's transitions. | Can follow the recorded successor. |
+| `try witness.replay(from: start)` | Calls public `send` at each step and compares complete snapshots. A successful replay reports `dispatch == .publicSend`. | Reports the first ambiguous step. |
+
+In the checked example, the public fields are equal across the first step
+while hidden control changes. At step 2, the graph replay reaches the
+recorded `.choose` successor and public replay rejects the ambiguous send.
+[Both replay outcomes in one test](../../../Tests/SwiftTLATests/CounterexampleTransitionsTests.swift)
 Authored locations carry a portable `fileID` and UTF-8 coordinates. The
 `file` property supplies the separate local mapping.
 

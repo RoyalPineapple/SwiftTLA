@@ -1,3 +1,4 @@
+import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -46,9 +47,16 @@ public enum CommandRecorder {
 @MainActor
 final class Driver: DeviceEffects {
     var received: [DeviceCommand] = []
-    func stopWriter(attempt: Int) { received.append(.stopWriter(attempt: attempt)) }
-    func mark(name: String, enabled: Bool) { received.append(.mark(name: name, enabled: enabled)) }
-    func flush() { received.append(.flush) }
+    var onCommand: ((DeviceCommand) -> Void)?
+
+    private func record(_ command: DeviceCommand) {
+        received.append(command)
+        onCommand?(command)
+    }
+
+    func stopWriter(attempt: Int) { record(.stopWriter(attempt: attempt)) }
+    func mark(name: String, enabled: Bool) { record(.mark(name: name, enabled: enabled)) }
+    func flush() { record(.flush) }
 }
 
 enum ContractError: Error { case failed }
@@ -76,17 +84,23 @@ func exercise() async throws {
         throw ContractError.failed
     } catch GeneratedMachineError.ambiguousAction {}
     guard driver.received.isEmpty else { throw ContractError.failed }
+    var expectedMachine = session.machine
+    try expectedMachine.send(.cancel)
+    var callbackSnapshots: [Recorder.Machine.Snapshot] = []
+    driver.onCommand = { _ in callbackSnapshots.append(session.machine.snapshot) }
+    defer { driver.onCommand = nil }
     try session.send(.cancel)
-    let expected: [DeviceCommand] = [.stopWriter(attempt: 7), .stopWriter(attempt: 8),
-                                                     .mark(name: "finished", enabled: true)]
-    guard session.machine.state.attempt == 8, driver.received == expected else { throw ContractError.failed }
+    guard session.machine.state.attempt == 8, driver.received == expectedRecorderRequests,
+          callbackSnapshots == Array(repeating: expectedMachine.snapshot, count: 3)
+    else { throw ContractError.failed }
+    recordBoundary("single-main delivered in order after commit")
     do {
         try session.send(.cancel)
         throw ContractError.failed
     } catch GeneratedMachineError.noMatchingSuccessor {}
     guard let callback else { throw ContractError.failed }
     try await callback(.finished)
-    guard driver.received == expected + [.flush] else { throw ContractError.failed }
+    guard driver.received == expectedRecorderRequests + [.flush] else { throw ContractError.failed }
 }
 @MainActor
 func exerciseEnum() async throws {
@@ -106,5 +120,18 @@ func exerciseEnum() async throws {
           received == [.stopWriter(attempt: 7), .mark(name: "finished", enabled: true), .flush]
     else { throw ContractError.failed }
 }
-try await exercise()
-try await exerciseEnum()
+switch CommandLine.arguments.dropFirst().first {
+case nil:
+    try await exercise()
+    try await exerciseEnum()
+    try await exercisePaired()
+    try await RecorderWorker().exerciseActorNeutral()
+case "single-worker":
+    let driver = await makeTracingDriver()
+    try await RecorderWorker().exerciseSingle(driver: driver)
+case "paired-worker":
+    let driver = await makeTracingDriver()
+    try await RecorderWorker().exercisePair(driver: driver)
+default:
+    throw ContractError.failed
+}

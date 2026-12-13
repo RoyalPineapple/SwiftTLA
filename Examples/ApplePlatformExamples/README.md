@@ -42,9 +42,10 @@ To follow the checker’s own path, choose **No reservation** and **Start over**
 then **Next step** for each subsequent action. The arrow marks the last state matched by the live actor.
 Try a different action at any point. **Restart replay** returns you to the start of the trace.
 
-The switch starts a new [actor](Sources/TicketBooking/TicketOfficeDemo.swift) and reruns the checker from
-the empty office with the same configuration. **Start over** keeps the selected policy. The actor supplies
-both the seat display and the enabled actions for the buttons.
+The switch starts a new [purchase session](Sources/TicketBooking/TicketPurchaseSession.swift). The
+[demo](Sources/TicketBooking/TicketOfficeDemo.swift) reruns the bounded check synchronously from the empty
+office with the same configuration. **Start over** keeps the selected policy. The actor supplies the seat
+display and enabled actions for the buttons.
 
 The policy changes one guard in `begin`:
 
@@ -55,9 +56,10 @@ Guard(!config.reserveFirst || state.pending.isEmpty)
 With **No reservation**, this guard always passes. With **Reserve before payment**, nobody else can start
 while a payment is pending. Both policies still require an unsold seat and prevent a buyer from starting twice.
 
-The [Swift model](Sources/TicketBooking/TicketOffice.swift) splits a purchase at the payment suspension point.
-The [tests](Tests/ApplePlatformExamplesTests/TicketOfficeTests.swift) replay the counterexample, exercise
-the control states, and start Bob’s purchase inside Alice’s authorization callback on the same actor.
+The Swift model splits a purchase at the payment suspension point. The session keeps each authorization
+bound to its own hold, and both the app buttons and asynchronous purchases use the same generated machine.
+The tests replay the counterexample, start Bob’s purchase during Alice’s authorization, and reject stale
+replies after a hold is replaced. [Model](Sources/TicketBooking/TicketOffice.swift) · [Replay and purchase tests](Tests/ApplePlatformExamplesTests/TicketOfficeTests.swift) · [Authorization tests](Tests/ApplePlatformExamplesTests/TicketOfficeAuthorizationTests.swift)
 The check covers two buyers, one seat and approval or decline. It asks whether two buyers can both be booked.
 A sale is an expected terminal state, so this check leaves deadlock detection off.
 
@@ -98,6 +100,8 @@ try session.send(.beginDiscovery)
 
 The [device row](Sources/BluetoothExample/BluetoothExampleApp.swift) asks the same machine whether to enable the button. The CoreBluetooth delegate sends the outcome back. The peripheral and service UUIDs stay in the adapter.
 
+The adapter retires old device rows when the radio drops. It accepts a callback for the current manager, peripheral object and delegate owner when the link state agrees with the event. An ordinary cancel waits for the disconnect callback before the model allows another connect. CoreBluetooth's callbacks carry no request ID, so a callback with the same manager, peripheral and link state cannot be attributed to an earlier attempt from those fields alone. [Disconnect callback](https://developer.apple.com/documentation/corebluetooth/cbcentralmanagerdelegate/centralmanager(_:diddisconnectperipheral:error:)) · [Service discovery callback](https://developer.apple.com/documentation/corebluetooth/cbperipheraldelegate/peripheral(_:diddiscoverservices:))
+
 The model `Central` in the same file owns the radio lifecycle. The scanner window and [command-line scanner](Sources/BluetoothCLI/BluetoothCLIApp.swift) share the same [central manager](Sources/Bluetooth/Bluetooth.swift). From this package directory:
 
 ```sh
@@ -124,15 +128,17 @@ The last four lines of `--exercise` run the pair as one machine: `central powere
 
 Run **av-pipeline-example**. Take a photo, record a clip, then select the clip in the filmstrip to play it. Stop and Save keeps the clip in `~/Pictures/SwiftTLA/camera`, alongside your photos. Discard Recording releases the camera without adding a clip. Reopen the app to see your saved roll.
 
-[CameraWorkflow.swift](Sources/AVPipeline/CameraWorkflow.swift) contains the recording and playback controls. The [SwiftUI app](Sources/AVPipelineExample/AVPipelineExampleApp.swift) queries the machine for the available controls and sends actions for startup, photos, recording, preview, and deletion. The selected transition requests work from the [camera driver](Sources/AVPipelineExample/CameraDriver.swift). Each writer callback carries its original attempt ID. The [camera adapter](Sources/AVPipelineExample/Camera.swift) keeps file URLs, the capture session, and the player at the platform boundary. The machine uses stable roll item IDs. Deleting the item being previewed requests dismissal before file removal. The delete control is available in Live and Preview.
+[CameraWorkflow.swift](Sources/AVPipeline/CameraWorkflow.swift) contains the recording and playback controls. The [SwiftUI app](Sources/AVPipelineExample/AVPipelineExampleApp.swift) queries the machine for the available controls and sends actions for startup, photos, recording, preview, and deletion. The selected transition requests work from the [camera driver](Sources/AVPipelineExample/CameraDriver.swift). Each writer callback carries its original attempt ID. A playback-end callback checks its player and dispatches the close in the same main actor turn. The [camera adapter](Sources/AVPipelineExample/Camera.swift) keeps file URLs, the capture session, and the player at the platform boundary. The machine uses stable roll item IDs. Deleting the item being previewed requests dismissal before file removal. The delete control is available in Live and Preview.
 
-The `cameraStart` validation checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. The file callback sends a typed result, for example `saveCompleted(result: .init(.succeeded, attempt: 7))`. Only a successful save for the current attempt updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
+The [`cameraStart` validation](Sources/AVPipeline/CameraChecks.swift) checks the decisions behind those controls. For example, a pending photo blocks Record and Preview, and a writer finishing after Cancel requests a discard, even if it produced a usable file. The same completion after Stop requests a save. The file callback sends a typed result, for example `saveCompleted(result: .init(.succeeded, attempt: 7))`. Only a successful save for the current attempt updates the saved attempt. It also checks that the capture, stop, discard and preview paths can actually be reached. The claim about returning to Live applies when the phase changes; callback delivery still belongs to AVFoundation.
 
 ## Merge two sorted lists
 
 Run **sorted-merge-example**. Type two lists of integers in ascending order. **Run** builds a machine from the lists and calls `runToCompletion(maximumSteps:)` off the main actor. The window shows the merged list and the number of steps. **Cancel** stops a long run; the window then shows the reason and the state the machine kept. **Step** takes one step with `send` and lists each step with the control location and state after it. Both buttons drive the same generated machine. **Random Lists** fills in inputs of up to 200,000 values each.
 
-[SortedMerge.swift](Sources/MergeAlgorithm/SortedMerge.swift) is the model. Its inputs come from its configuration. It is one sequential algorithm with three steps:
+[SortedMerge.swift](Sources/MergeAlgorithm/SortedMerge.swift) is the model. Its Swift configuration stores both inputs
+as `[Int]`. The DSL sequence expressions are one-based, so `config.left[state.leftTaken + 1]` reads
+the next element before the cursor advances. The sequential algorithm has three steps:
 
 - `pick` takes the smaller next element of the two inputs as the candidate. It goes to `append` when the candidate differs from the last merged value. Otherwise it picks again.
 - `append` adds the candidate to the merged list and returns to `pick`. This step has no condition, so the generated machine appends in place.

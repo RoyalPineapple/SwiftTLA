@@ -575,7 +575,7 @@ extension ParserSession {
 
         let nested = ParserSession(sourceTypes: sourceTypes, importedModules: importedModules)
         let parsed = nested.parseSpecClosure(named: moduleName, body)
-        if let diagnostic = parsed.diagnostics.first {
+        if let diagnostic = nested.linkedLibraryDiagnostic ?? parsed.diagnostics.first {
             components.diagnostics.append(diagnostic)
         } else {
             specBindings.modules[sourceName] = parsed
@@ -1693,7 +1693,7 @@ extension ParserSession {
               let call = argument.as(FunctionCallExprSyntax.self),
               let member = call.calledExpression.as(MemberAccessExprSyntax.self),
               let configurationType = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName,
-              importedModules[configurationType]?.name == module.name,
+              linkedFormalModule(named: configurationType, source: ExprSyntax(member))?.name == module.name,
               member.declName.baseName.sourceIdentifierName == "boundedNaturalNumbers",
               call.arguments.count == 1,
               call.arguments.first?.label?.text == "through",
@@ -1713,7 +1713,23 @@ extension ParserSession {
         guard let member = expression.as(MemberAccessExprSyntax.self),
               member.declName.baseName.sourceIdentifierName == "module",
               let type = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName else { return nil }
-        return explicitFormalLibrary(named: type, source: expression) ?? importedModules[type]
+        return explicitFormalLibrary(named: type, source: expression) ?? linkedFormalModule(named: type, source: expression)
+    }
+
+    private func linkedFormalModule(named name: String, source: ExprSyntax) -> TLASpec? {
+        switch importedModules[name] {
+        case .declaration(let module):
+            return module
+        case .ambiguous(let names):
+            linkedLibraryDiagnostic = linkedLibraryDiagnostic ?? SourceParseDiagnostic(
+                message: "Ambiguous linked formal module '\(name)'.", source: source,
+                expected: "one linked formal module named '\(name)'", actual: names.joined(separator: ", "),
+                nextSafeAction: "Link only the intended module or give the modules distinct Swift names."
+            )
+            return nil
+        case nil:
+            return nil
+        }
     }
 
     func mergeVariableDeclaration(

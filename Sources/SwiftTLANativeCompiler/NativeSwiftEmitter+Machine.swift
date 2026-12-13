@@ -279,7 +279,7 @@ extension NativeSwiftEmitter {
                 ) -> SwiftTLA.TransitionEffectSession<Self, Action, \(effects)> {
                     .connect(machine: self, performing: { machine, action in
                         try machine.send(action)
-                        return try Self._effectObservations(in: machine._execution).map(\(effects).prepare)
+                        return try Self._effectObservations(in: machine._execution).map { try \(effects).prepare($0, isolation: isolation) }
                     }, receiving: makeReceiver, isolation: isolation)
                 }
                 """)
@@ -1354,7 +1354,9 @@ extension NativeSwiftEmitter {
     mutating func actionDomain(_ binding: CompiledActionBinding, state: String) throws -> String {
         if let members = try nominalSetElements(binding.domain, state: state) { return members }
         if let members = binding.literalMembers {
-            return "[\(try members.map { try literal($0, as: program.bindingTypes[binding.binder]!) }.joined(separator: ", "))]"
+            let element = program.bindingTypes[binding.binder]!
+            if members.isEmpty { return "[\(try swiftType(element))]()" }
+            return "[\(try members.map { try literal($0, as: element) }.joined(separator: ", "))]"
         }
         return try expression(binding.domain, state: state)
     }
@@ -1496,7 +1498,12 @@ extension NativeSwiftEmitter {
     }
 
     mutating func dispatchDeclarations(configurationArguments: String, bodies: [ActionID: StepBody]) throws -> [DeclSyntax] {
+        let modeledCases = Set(model.api.actions.map {
+            $0.swiftIdentifier.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
+        })
+        let hasUnmodeledCases = !model.surface.authoredActionCases.isSubset(of: modeledCases)
         guard !model.api.actions.isEmpty else {
+            let formalBody = hasUnmodeledCases ? " throw GeneratedMachineError.noMatchingSuccessor " : ""
             return try nativeDeclarations("""
             public func actionCandidates() throws -> [Action] { [] }
             public func enabledActions() throws -> [Action] { [] }
@@ -1506,7 +1513,7 @@ extension NativeSwiftEmitter {
             private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                           _ visit: (Action, Self) throws -> \(nativeBoolType),
                                           onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) { false }
-            public func formalCall(for action: Action) throws -> FormalActionCall {}
+            public func formalCall(for action: Action) throws -> FormalActionCall {\(formalBody)}
             """)
         }
         let fragments = NativeExpressionFragments()
@@ -1627,6 +1634,10 @@ extension NativeSwiftEmitter {
             let actionValue = ".\(api.swiftIdentifier)" + (actionArguments.isEmpty ? "" : "(\(actionArguments.joined(separator: ", ")))")
             candidateEnumeration.append("do {\n" + loops + "try visit(\(actionValue))\n" + closing + "}\n")
         }
+        if hasUnmodeledCases {
+            formalCases.append("default: throw GeneratedMachineError.noMatchingSuccessor")
+            visitorCases.append("default: return []")
+        }
         let formalForwarder = model.supportsPublicActions ? """
             try Self._formalCall(for: action)
         }
@@ -1636,7 +1647,7 @@ extension NativeSwiftEmitter {
         private mutating func _commitSelected(_ action: Action) throws -> \(nativeBoolType) {
             switch action {
                 \(commitCases.joined(separator: "\n"))
-                \(commitCases.count == model.api.actions.count ? "" : "default: return false")
+                \(!hasUnmodeledCases && commitCases.count == model.api.actions.count ? "" : "default: return false")
             }
         }
         """

@@ -1,3 +1,4 @@
+import Observation
 import SortAlgorithms
 import SwiftUI
 
@@ -13,24 +14,36 @@ struct SortVisualizerApp: App {
 /// The run owns the machine generated from the selected model. The session keeps only what the
 /// window needs: the input, the last frame, and the playback task.
 @MainActor
-final class SortSession: ObservableObject {
-    @Published var algorithm = SortAlgorithm.bubble { didSet { reset() } }
-    @Published var count = 32.0 { didSet { shuffle() } }
-    @Published var stepsPerSecond = 20.0
-    @Published private(set) var frame = SortFrame(items: [])
+@Observable
+final class SortSession {
+    var algorithm = SortAlgorithm.bubble { didSet { reset() } }
+    var count = 32.0 { didSet { shuffle() } }
+    var stepsPerSecond = 20.0
+    private(set) var frame = SortFrame(items: [])
     /// The steps the generated machine has taken. One move in the window takes one to three.
-    @Published private(set) var steps = 0
-    @Published private(set) var playing = false
+    private(set) var steps = 0
     /// The message of a step that threw. The run stops there.
-    @Published private(set) var failure: String?
+    private(set) var failure: String?
 
-    private var input: [Int] = []
-    private var sort: (any SortRun)?
-    private var playback: Task<Void, Never>?
+    @MainActor
+    private final class Playback {
+        var task: Task<Void, Never>?
+    }
 
-    init() { shuffle() }
+    @ObservationIgnored private var input: [Int] = []
+    @ObservationIgnored private var sort: (any SortRun)?
+    private let waitForNextStep: @Sendable (Double) async -> Void
+    private var playback: Playback?
+
+    init(waitForNextStep: @escaping @Sendable (Double) async -> Void = { seconds in
+        try? await Task.sleep(for: .seconds(seconds))
+    }) {
+        self.waitForNextStep = waitForNextStep
+        shuffle()
+    }
 
     var canStep: Bool { !frame.finished && failure == nil }
+    var playing: Bool { playback != nil }
 
     func shuffle() {
         input = Array(1...Int(count)).shuffled()
@@ -73,29 +86,36 @@ final class SortSession: ObservableObject {
         sort = current
     }
 
-    func play() {
-        guard !playing, canStep else { return }
-        playing = true
-        playback = Task { [weak self] in
+    @discardableResult
+    func play() -> Task<Void, Never>? {
+        guard !playing, canStep else { return nil }
+        let run = Playback()
+        let task = Task { [weak self, weak run] in
             while let self, !Task.isCancelled, self.canStep {
                 self.step()
-                try? await Task.sleep(for: .seconds(1 / self.stepsPerSecond))
+                await self.waitForNextStep(1 / self.stepsPerSecond)
             }
-            self?.playing = false
+            if let self, let run, self.playback === run {
+                self.playback = nil
+            }
         }
+        run.task = task
+        playback = run
+        return task
     }
 
     func pause() {
-        playback?.cancel()
+        playback?.task?.cancel()
         playback = nil
-        playing = false
     }
 }
 
+@MainActor
 private struct SortWindow: View {
-    @StateObject private var run = SortSession()
+    @State private var run = SortSession()
 
     var body: some View {
+        @Bindable var run = run
         VStack(spacing: 14) {
             Picker("Algorithm", selection: $run.algorithm) {
                 ForEach(SortAlgorithm.allCases) { Text($0.rawValue).tag($0) }
@@ -124,7 +144,7 @@ private struct SortWindow: View {
 
             HStack(spacing: 12) {
                 Button(run.playing ? "Pause" : "Play", systemImage: run.playing ? "pause.fill" : "play.fill") {
-                    run.playing ? run.pause() : run.play()
+                    if run.playing { run.pause() } else { run.play() }
                 }
                 .keyboardShortcut(.space, modifiers: [])
                 .disabled(!run.canStep)

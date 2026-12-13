@@ -35,7 +35,7 @@ private let compilerExternalConsumers: Set<String> = ["ConfiguredPopulationConsu
 
 /// Compiles one product of the external consumer package against this test run's own build of SwiftTLA.
 /// The clean build of that package from outside, through SwiftPM, runs once in CI's portable job.
-private func compileExternalConsumer(_ product: String, run: Bool) throws -> (status: Int32, output: String) {
+private func compileExternalConsumer(_ product: String, run: Bool, arguments: [String] = []) throws -> (status: Int32, output: String) {
     let directory = externalConsumerPackage.appendingPathComponent("Sources/\(product)")
     let inputs = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         .filter { $0.pathExtension == "swift" }.sorted { $0.path < $1.path }
@@ -43,15 +43,15 @@ private func compileExternalConsumer(_ product: String, run: Bool) throws -> (st
         // Each product is top-level code, as SwiftPM compiles an executable target without `@main`.
         inputs: inputs, moduleName: product, parseAsLibrary: false,
         strict: strictExternalConsumers.contains(product),
-        usingCompiler: compilerExternalConsumers.contains(product), packageInternal: false, run: run)
+        usingCompiler: compilerExternalConsumers.contains(product), packageInternal: false, run: run, arguments: arguments)
 }
 
 func buildExternalConsumer(_ product: String) throws -> (status: Int32, output: String) {
     try compileExternalConsumer(product, run: false)
 }
 
-func runExternalConsumer(_ product: String) throws -> (status: Int32, output: String) {
-    try compileExternalConsumer(product, run: true)
+func runExternalConsumer(_ product: String, arguments: [String] = []) throws -> (status: Int32, output: String) {
+    try compileExternalConsumer(product, run: true, arguments: arguments)
 }
 
 #if os(macOS)
@@ -121,7 +121,7 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
 private func compileAgainstTestProducts(
     inputs: [URL], moduleName: String, parseAsLibrary: Bool, strict: Bool,
     usingCompiler: Bool, packageInternal: Bool, run: Bool,
-    linkedLibrary: (module: String, plugin: String)? = nil,
+    arguments: [String] = [], linkedLibrary: (module: String, plugin: String)? = nil,
     benchmark: ExternalConsumerBenchmark? = nil,
     recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil
 ) throws -> (status: Int32, output: String) {
@@ -256,7 +256,7 @@ private func compileAgainstTestProducts(
             recordBuild(.init(wallTime: wallTime, executableBytes: bytes, maximumResidentBytes: maximumResidentBytes))
         }
         guard build.status == 0, run else { return build }
-        let result = try runExternalConsumerProcess([executable.path])
+        let result = try runExternalConsumerProcess([executable.path] + arguments)
         if result.status == 0, let benchmark {
             if let destination = benchmark.executableOutput { try fm.copyItem(at: executable, to: destination) }
             if let destination = benchmark.linkMapOutput { try fm.copyItem(at: linkMap, to: destination) }

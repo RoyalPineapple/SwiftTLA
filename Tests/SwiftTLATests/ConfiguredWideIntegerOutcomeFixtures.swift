@@ -33,6 +33,41 @@ enum ConfiguredWideIntegerSuccessModel {
 }
 
 @TLAModel
+enum ConfiguredWideIntegerRefinementSource {
+    struct State {
+        var count: Int = 0
+        var flag: Bool = false
+        var limit: Int = 9_223_372_036_854_775_807
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case choose
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.choose) {
+                If(state.count < state.limit) {
+                    Assign(state.count, to: 7)
+                    Assign(state.flag, to: true)
+                    Assign(state.count, to: state.limit + 1)
+                } else: {
+                    Assign(state.flag, to: false)
+                }
+            }
+
+            let projected = Instance(of: ConfiguredWideIntegerSuccessModel.Machine.self) {}
+            projected
+            Refinement("Projected", instance: projected) {
+                Map(\.small, from: Expr<Int>(0))
+                Map(\.maximum, from: state.limit)
+                Map(\.committed, from: state.flag)
+            }
+        }
+    }
+}
+
+@TLAModel
 enum ConfiguredWideIntegerParameterModel {
     struct Configuration {
         @TLADomain(IntRange(1, through: 2)) package let increment: Int

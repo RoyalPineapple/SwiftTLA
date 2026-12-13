@@ -175,33 +175,42 @@ public struct StatementMacro<Arguments: Sendable>: Sendable {
     private let parameterNames: [String]
     private let statements: [AlgorithmStatementModel]
 
-    fileprivate init(parameterNames: [String], statements: [AlgorithmStatementModel]) {
-        self.parameterNames = parameterNames
-        self.statements = AlgorithmStatementModel.plusCalMacroBody(statements)
+    fileprivate init<each Value: TLAValueType>(
+        _ body: (repeat MacroParameter<each Value>) -> [StepStatement],
+        _ parameters: repeat MacroParameter<each Value>
+    ) {
+        var names: [String] = []
+        for parameter in repeat each parameters {
+            names.append(parameter.name)
+        }
+        parameterNames = names
+        statements = AlgorithmStatementModel.plusCalMacroBody(body(repeat each parameters).map(\.model))
     }
 
     public func callAsFunction() -> [StepStatement] where Arguments == Void {
-        expand([])
+        expand()
     }
 
     /// Arguments retain the declaration's types through substitution.
     /// Assigned parameters still require variable expressions.
     public func callAsFunction(_ argument: some TypedExpression<Arguments>) -> [StepStatement]
     where Arguments: TLAValueType {
-        expand([argument.stateExpr])
+        expand(argument)
     }
 
     public func callAsFunction<First: TLAValueType, Second: TLAValueType>(
         _ first: some TypedExpression<First>, _ second: some TypedExpression<Second>
     ) -> [StepStatement] where Arguments == (First, Second) {
-        expand([first.stateExpr, second.stateExpr])
+        expand(first, second)
     }
 
-    private func expand(_ arguments: [StateExpr]) -> [StepStatement] {
-        let arguments = Dictionary(uniqueKeysWithValues: zip(parameterNames, arguments))
-        return statements.map {
-            StepStatement(model: $0.expandingStatementMacro(arguments))
+    private func expand<each Argument: TypedExpression>(_ arguments: repeat each Argument) -> [StepStatement] {
+        var values: [StateExpr] = []
+        for argument in repeat each arguments {
+            values.append(argument.stateExpr)
         }
+        return AlgorithmStatementModel.expandingStatementMacro(statements, parameters: parameterNames, arguments: values)
+            .map { StepStatement(model: $0) }
     }
 }
 
@@ -209,11 +218,7 @@ public struct StatementMacro<Arguments: Sendable>: Sendable {
 public func Macro<Value: TLAValueType>(
     @DoBuilder _ body: (MacroParameter<Value>) -> [StepStatement]
 ) -> StatementMacro<Value> {
-    let parameterName = "__pcal_macro_parameter"
-    return StatementMacro(
-        parameterNames: [parameterName],
-        statements: body(MacroParameter(name: parameterName)).map(\.model)
-    )
+    StatementMacro(body, MacroParameter(name: "__pcal_macro_parameter"))
 }
 
 /// Declares a two-argument PlusCal statement macro. Both parameters remain
@@ -221,17 +226,12 @@ public func Macro<Value: TLAValueType>(
 public func Macro<First: TLAValueType, Second: TLAValueType>(
     @DoBuilder _ body: (MacroParameter<First>, MacroParameter<Second>) -> [StepStatement]
 ) -> StatementMacro<(First, Second)> {
-    let firstName = "__pcal_macro_parameter_0"
-    let secondName = "__pcal_macro_parameter_1"
-    return StatementMacro(
-        parameterNames: [firstName, secondName],
-        statements: body(MacroParameter(name: firstName), MacroParameter(name: secondName)).map(\.model)
-    )
+    StatementMacro(body, MacroParameter(name: "__pcal_macro_parameter_0"), MacroParameter(name: "__pcal_macro_parameter_1"))
 }
 
 /// Declares a parameterless PlusCal statement macro.
 public func Macro(@DoBuilder _ body: () -> [StepStatement]) -> StatementMacro<Void> {
-    StatementMacro(parameterNames: [], statements: body().map(\.model))
+    StatementMacro(body)
 }
 
 /// A typed handle for an authored State field.
@@ -594,7 +594,7 @@ public struct StepStatement: Sendable {
 @resultBuilder
 public enum AlgorithmBuilder {
     public static func buildBlock(_ components: [AlgorithmElement]...) -> [AlgorithmElement] {
-        components.flatMap { $0 }
+        buildArray(components)
     }
 
     public static func buildPartialBlock(first component: [AlgorithmElement]) -> [AlgorithmElement] {
@@ -688,7 +688,7 @@ public func StateConstraint(_ expression: some TypedExpression<Bool>) -> Algorit
 @resultBuilder
 public enum DoBuilder {
     public static func buildBlock(_ statements: [StepStatement]...) -> [StepStatement] {
-        statements.flatMap { $0 }
+        buildArray(statements)
     }
 
     public static func buildOptional(_ component: [StepStatement]?) -> [StepStatement] {
@@ -708,7 +708,7 @@ public enum DoBuilder {
     }
 
     public static func buildExpression(_ conditional: ConditionalStep) -> [StepStatement] {
-        [conditional.ending(with: [])]
+        buildExpression(conditional.ending(with: []))
     }
 
     public static func buildExpression(_ statement: StepStatement) -> [StepStatement] {
@@ -1023,6 +1023,31 @@ public func Do<Name: CaseIterable & RawRepresentable & Sendable, Fields: Generat
     Do(label, when: condition) { StepCopyFields<Fields>(copies).statements }
 }
 
+private func parameterizedAtomicStep<each DomainExpression: TypedExpression>(
+    _ label: String,
+    _ body: (repeat Expr<(each DomainExpression).ExpressionValue.Element>) -> [StepStatement],
+    _ domains: repeat (name: String, expression: each DomainExpression)
+) -> AtomicStep where repeat (each DomainExpression).ExpressionValue: FormalSetValue {
+    let statements = body(repeat actionDomainOperand(each domains)).map(\.model)
+    var bindings: [ActionBinding] = []
+    for domain in repeat each domains {
+        bindings.append(actionDomainBinding(domain.expression, named: domain.name))
+    }
+    return AtomicStep(model: .init(label: .init(name: label), statements: statements), bindings: bindings)
+}
+
+private func actionDomainOperand<DomainExpression: TypedExpression>(
+    _ domain: (name: String, expression: DomainExpression)
+) -> Expr<DomainExpression.ExpressionValue.Element> where DomainExpression.ExpressionValue: FormalSetValue {
+    Expr(.variable(domain.name))
+}
+
+private func actionDomainBinding<Domain: FormalSetValue>(
+    _ domain: some TypedExpression<Domain>, named name: String
+) -> ActionBinding {
+    .init(name: name, domain: domain.stateExpr, generatedSwiftType: swiftSurfaceTypeName(for: Domain.Element.self))
+}
+
 /// Defines an independent action with one typed argument from a finite domain.
 public func Do<Name: CaseIterable & RawRepresentable & Sendable, Domain: FormalSetValue>(
     _ label: Name,
@@ -1030,10 +1055,7 @@ public func Do<Name: CaseIterable & RawRepresentable & Sendable, Domain: FormalS
     _name: String = "member",
     @DoBuilder _ body: (Expr<Domain.Element>) -> [StepStatement]
 ) -> AtomicStep where Name.RawValue == String {
-    AtomicStep(model: .init(label: .init(name: label.rawValue),
-        statements: body(Expr(.variable(_name))).map(\.model)),
-        bindings: [.init(name: _name, domain: domain.stateExpr,
-            generatedSwiftType: swiftSurfaceTypeName(for: Domain.Element.self))])
+    parameterizedAtomicStep(label.rawValue, body, (name: _name, expression: domain))
 }
 
 /// Defines an independent action over the Cartesian product of two finite domains.
@@ -1045,14 +1067,8 @@ public func Do<Name: CaseIterable & RawRepresentable & Sendable, First: FormalSe
     _secondName: String = "second",
     @DoBuilder _ body: (Expr<First.Element>, Expr<Second.Element>) -> [StepStatement]
 ) -> AtomicStep where Name.RawValue == String {
-    AtomicStep(model: .init(label: .init(name: label.rawValue),
-        statements: body(Expr(.variable(_firstName)), Expr(.variable(_secondName))).map(\.model)),
-        bindings: [
-            .init(name: _firstName, domain: first.stateExpr,
-                generatedSwiftType: swiftSurfaceTypeName(for: First.Element.self)),
-            .init(name: _secondName, domain: second.stateExpr,
-                generatedSwiftType: swiftSurfaceTypeName(for: Second.Element.self))
-        ])
+    parameterizedAtomicStep(label.rawValue, body,
+        (name: _firstName, expression: first), (name: _secondName, expression: second))
 }
 
 /// Defines an independent action over the Cartesian product of three finite domains.
@@ -1066,17 +1082,9 @@ public func Do<Name: CaseIterable & RawRepresentable & Sendable, First: FormalSe
     _thirdName: String = "third",
     @DoBuilder _ body: (Expr<First.Element>, Expr<Second.Element>, Expr<Third.Element>) -> [StepStatement]
 ) -> AtomicStep where Name.RawValue == String {
-    AtomicStep(model: .init(label: .init(name: label.rawValue),
-        statements: body(Expr(.variable(_firstName)), Expr(.variable(_secondName)),
-            Expr(.variable(_thirdName))).map(\.model)),
-        bindings: [
-            .init(name: _firstName, domain: first.stateExpr,
-                generatedSwiftType: swiftSurfaceTypeName(for: First.Element.self)),
-            .init(name: _secondName, domain: second.stateExpr,
-                generatedSwiftType: swiftSurfaceTypeName(for: Second.Element.self)),
-            .init(name: _thirdName, domain: third.stateExpr,
-                generatedSwiftType: swiftSurfaceTypeName(for: Third.Element.self))
-        ])
+    parameterizedAtomicStep(label.rawValue, body,
+        (name: _firstName, expression: first), (name: _secondName, expression: second),
+        (name: _thirdName, expression: third))
 }
 
 /// Repeats a labeled atomic step without a loop condition.
@@ -1132,7 +1140,7 @@ public func Procedure<Name: CaseIterable & RawRepresentable & Sendable>(
     _ name: Name,
     @AlgorithmBuilder _ body: () -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    procedure(name: name.rawValue, parameters: [], components: body())
+    procedure(name: name.rawValue, body: body)
 }
 
 public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: TLAValueType>(
@@ -1140,12 +1148,7 @@ public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: T
     parameters: Value.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<Value>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    let parameterName = "parameter0"
-    return procedure(
-        name: name.rawValue,
-        parameters: [.init(root: parameterName, initial: .value(Value.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: Value.self))],
-        components: body(ProcedureParameter(name: parameterName))
-    )
+    procedure(name: name.rawValue, body: body, parameters)
 }
 
 public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: TLAValueType>(
@@ -1153,14 +1156,34 @@ public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: T
     parameters: Value.Type,
     @AlgorithmBuilder scoped body: (ProcedureParameter<Value>, ProcedureScope) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    let parameterName = "parameter0"
+    let parameterName = AlgorithmProcedureParameterModel.rootName(at: 0)
     let scope = ProcedureScope()
     let body = body(ProcedureParameter(name: parameterName), scope)
     return procedure(
         name: name.rawValue,
-        parameters: [.init(root: parameterName, initial: .value(Value.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: Value.self))],
+        parameters: [procedureParameter(parameters, named: parameterName)],
         components: scope.declarations + body
     )
+}
+
+private func procedureParameter<Value: TLAValueType>(
+    _: Value.Type, named name: String
+) -> AlgorithmProcedureParameterModel {
+    .init(root: name, initial: .value(Value.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: Value.self))
+}
+
+private func procedure<each Value: TLAValueType>(
+    name: String, body: (repeat ProcedureParameter<each Value>) -> [AlgorithmElement],
+    _ parameterTypes: repeat (each Value).Type
+) -> AlgorithmElement {
+    var parameters: [AlgorithmProcedureParameterModel] = []
+    func appendParameter<Element: TLAValueType>(_ type: Element.Type) -> ProcedureParameter<Element> {
+        let name = AlgorithmProcedureParameterModel.rootName(at: parameters.count)
+        parameters.append(procedureParameter(type, named: name))
+        return ProcedureParameter(name: name)
+    }
+    let components = body(repeat appendParameter(each parameterTypes))
+    return procedure(name: name, parameters: parameters, components: components)
 }
 
 private func procedure(
@@ -1180,45 +1203,21 @@ public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, First: T
     _ name: Name, parameters: First.Type, _ second: Second.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<First>, ProcedureParameter<Second>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    procedure(
-        name: name.rawValue,
-        parameters: [
-            .init(root: "parameter0", initial: .value(First.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: First.self)),
-            .init(root: "parameter1", initial: .value(Second.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: Second.self))
-        ],
-        components: body(.init(name: "parameter0"), .init(name: "parameter1"))
-    )
+    procedure(name: name.rawValue, body: body, parameters, second)
 }
 
 public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, A: TLAValueType, B: TLAValueType, C: TLAValueType>(
     _ name: Name, parameters: A.Type, _ b: B.Type, _ c: C.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<A>, ProcedureParameter<B>, ProcedureParameter<C>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    procedure(
-        name: name.rawValue,
-        parameters: [
-            .init(root: "parameter0", initial: .value(A.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: A.self)),
-            .init(root: "parameter1", initial: .value(B.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: B.self)),
-            .init(root: "parameter2", initial: .value(C.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: C.self))
-        ],
-        components: body(.init(name: "parameter0"), .init(name: "parameter1"), .init(name: "parameter2"))
-    )
+    procedure(name: name.rawValue, body: body, parameters, b, c)
 }
 
 public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, A: TLAValueType, B: TLAValueType, C: TLAValueType, D: TLAValueType>(
     _ name: Name, parameters: A.Type, _ b: B.Type, _ c: C.Type, _ d: D.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<A>, ProcedureParameter<B>, ProcedureParameter<C>, ProcedureParameter<D>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    procedure(
-        name: name.rawValue,
-        parameters: [
-            .init(root: "parameter0", initial: .value(A.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: A.self)),
-            .init(root: "parameter1", initial: .value(B.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: B.self)),
-            .init(root: "parameter2", initial: .value(C.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: C.self)),
-            .init(root: "parameter3", initial: .value(D.defaultValue.tlaValue), swiftTypeName: swiftSurfaceTypeName(for: D.self))
-        ],
-        components: body(.init(name: "parameter0"), .init(name: "parameter1"), .init(name: "parameter2"), .init(name: "parameter3"))
-    )
+    procedure(name: name.rawValue, body: body, parameters, b, c, d)
 }
 
 /// Binds a nondeterministically chosen member of a bounded formal set for one

@@ -60,7 +60,8 @@ public macro TLADomain<Root, Keys: FormalSetValue, Values: FormalSetValue, Expre
 @attached(memberAttribute)
 @attached(member, names: arbitrary)
 public macro _TLAActionPayloads(
-    _ names: String..., formalIdentityPayloads: [String: [Int]] = [:], implicitTerminal: String? = nil
+    _ names: String..., formalIdentityPayloads: [String: [Int]] = [:], implicitTerminal: String? = nil,
+    deliveryActions: [String] = []
 ) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 

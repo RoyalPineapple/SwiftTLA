@@ -3,7 +3,7 @@ import AVFoundation
 
 @MainActor
 final class CameraDriver: CameraEffects {
-    typealias EventSender = @Sendable (CameraWorkflow.Action) async throws -> Void
+    typealias EventSender = @MainActor (CameraWorkflow.Action) throws -> Void
     private let output = AVCaptureMovieFileOutput()
     private let media: CameraMedia
     private var playbackObserver: NSObjectProtocol?
@@ -57,11 +57,17 @@ final class CameraDriver: CameraEffects {
         playbackObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime,
             object: player.currentItem, queue: .main) { [weak self, weak player] _ in
             Task { @MainActor in
-                guard let self, let player, self.media.player === player else { return }
-                do { try await self.send(.closePreview) } catch { self.media.diagnostic = error.localizedDescription }
+                guard let player else { return }
+                self?.playbackEnded(player)
             }
         }
         player.play()
+    }
+
+    func playbackEnded(_ player: AVPlayer) {
+        // Check the player and dispatch in the same main actor turn.
+        guard media.player === player else { return }
+        deliver(.closePreview)
     }
 
     func dismissPreview() {
@@ -127,16 +133,19 @@ final class CameraDriver: CameraEffects {
     }
 
     fileprivate func finished(attempt: Int, error: Error?) {
+        guard recordings[attempt] != nil else { return }
         let usable = error == nil || (error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool == true
         if let error, !usable { media.diagnostic = error.localizedDescription }
-        report(usable ? .writerFinished(attempt: attempt) : .writerFailed(attempt: attempt))
+        deliver(usable ? .writerFinished(attempt: attempt) : .writerFailed(attempt: attempt))
     }
 
     private func report(_ event: CameraWorkflow.Action) {
-        Task { @MainActor in
-            do { try await send(event) }
-            catch { media.diagnostic = "\(event): \(error)" }
-        }
+        Task { @MainActor in deliver(event) }
+    }
+
+    private func deliver(_ event: CameraWorkflow.Action) {
+        do { try send(event) }
+        catch { media.diagnostic = "\(event): \(error)" }
     }
 }
 

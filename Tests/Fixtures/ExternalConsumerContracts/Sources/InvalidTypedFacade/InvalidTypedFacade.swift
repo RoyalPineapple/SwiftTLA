@@ -145,3 +145,16 @@ let rejectRecursiveBoolean = { (recursion: LocalRecursion<Int, Int>) in recursio
 
 let wrongRecursiveOutput = LetRec("Output", over: IntRange(0, through: 1), taking: Int.self, { (_: LocalRecursion<Int, Int>, _: WithValue<Int>) in true }, in: { recursion in recursion(0) })
 let wrongLetResult: Expr<Int> = LetRec("Result", over: IntRange(0, through: 1), taking: Int.self, { (_: LocalRecursion<Int, Int>, _: WithValue<Int>) in 1 }, in: { _ in true })
+
+let threeParameterMacro = Macro { (first: MacroParameter<Int>, second: MacroParameter<Int>, third: MacroParameter<Int>) in
+  Assert(first + second == third)
+}
+let labeledMacroArgument = integerMacro(value: Expr<Int>(1))
+
+struct UnregisteredDeclaration: SpecComponent {}
+let widenedBuilder = TLASpec("WidenedBuilder") { UnregisteredDeclaration() }
+
+enum DomainTestAction: String, CaseIterable, Sendable { case select }
+let missingDoDomain = Do(DomainTestAction.select) { (value: Expr<Int>) in Assert(value > 0) }
+let extraDoDomain = Do(DomainTestAction.select, over: SetExpr<Int>.literal(1), SetExpr<Int>.literal(2), SetExpr<Int>.literal(3), SetExpr<Int>.literal(4)) { _, _, _, _ in Skip() }
+let reversedDoDomainTypes = Do(DomainTestAction.select, over: SetExpr<Int>.literal(1), SetExpr<Bool>.literal(true)) { (flag: Expr<Bool>, value: Expr<Int>) in Assert(flag || value > 0) }

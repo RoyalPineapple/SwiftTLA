@@ -30,7 +30,7 @@ struct SimulationCheckingTests {
         #expect(witness.violations == [.invariant(.BeforeThirdState)])
         #expect(witness.trace.count == 3)
         #expect(witness.trace.allSatisfy { $0.state == initial.snapshot })
-        #expect(witness.trace.compactMap { $0.action } == [.loop, .loop])
+        #expect(witness.transitions.map(\.action) == [.loop, .loop])
     }
 
     @Test("Simulation checks every successor of its chosen action before sampling")

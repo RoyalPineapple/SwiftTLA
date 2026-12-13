@@ -753,7 +753,7 @@ public struct RecursiveFuncDecl: SpecComponent, Equatable {
 @resultBuilder
 public enum SpecBuilder {
   public static func buildBlock(_ components: [SpecComponent]...) -> [SpecComponent] {
-    components.flatMap { $0 }
+    buildArray(components)
   }
   public static func buildPartialBlock(first component: [SpecComponent]) -> [SpecComponent] {
     component
@@ -791,24 +791,7 @@ public enum SpecBuilder {
   public static func buildExpression(_ expr: Algorithm) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: AtomicStep) -> [SpecComponent] { [expr] }
   public static func buildExpression<T: TLAValueType>(_ expr: Var<T>) -> [SpecComponent] {
-    if let issue = expr.sourceIssue {
-      return [VarDecl(expr.name, initialization: .expression(.sourceIssue(issue)))]
-    }
-    guard let initial = expr.initial else {
-      return [VarDecl(
-        expr.name,
-        initialization: .expression(.sourceIssue(.missingVariableInitializer(
-          name: expr.name,
-          type: swiftSurfaceTypeName(for: T.self)
-        ))),
-        generatedSwiftType: swiftSurfaceTypeName(for: T.self)
-      )]
-    }
-    return [VarDecl(
-      expr.name,
-      initialization: .value(initial),
-      generatedSwiftType: swiftSurfaceTypeName(for: T.self)
-    )]
+    buildExpression(Variable(expr))
   }
   public static func buildOptional(_ component: [SpecComponent]?) -> [SpecComponent] {
     component ?? []
@@ -828,8 +811,7 @@ public func ForEach<C: Sequence>(_ values: C, @SpecBuilder _ body: (C.Element) -
 @resultBuilder
 public enum InvariantBuilder {
   public static func buildBlock(_ components: StateExpr...) -> StateExpr {
-    if components.isEmpty { return .value(.bool(true)) }
-    return components.dropFirst().reduce(components[0]) { .and($0, $1) }
+    buildArray(components)
   }
   package static func buildExpression(_ expr: StateExpr) -> StateExpr { expr }
   public static func buildExpression(_ expr: some TypedExpression<Bool>) -> StateExpr { expr.stateExpr }
@@ -862,10 +844,16 @@ public enum ActionBuilder {
 }
 @discardableResult
 public func Variable(_ name: String, _ initial: some TLAValueConvertible) -> VarDecl {
+  literalVariable(name, initial: initial, generatedSwiftType: nil)
+}
+
+private func literalVariable(
+  _ name: String, initial: some TLAValueConvertible, generatedSwiftType: String?
+) -> VarDecl {
   if let issue = initial.sourceIssue {
     return VarDecl(name, initialization: .expression(.sourceIssue(issue)))
   }
-    return VarDecl(name, initialization: .value(initial.tlaValue))
+  return VarDecl(name, initialization: .value(initial.tlaValue), generatedSwiftType: generatedSwiftType)
 }
 @discardableResult
 public func Variable(_ name: String, in values: some Sequence<some TLAValueConvertible>) -> VarDecl {
@@ -878,47 +866,34 @@ func swiftSurfaceTypeName<T>(for type: T.Type) -> String {
     ? "TLAValue"
     : String(describing: type)
 }
+private func typedVariable<T>(_ ref: Var<T>, initialization: VariableInitialization) -> VarDecl {
+  VarDecl(ref.name, initialization: initialization, generatedSwiftType: swiftSurfaceTypeName(for: T.self))
+}
+
 @discardableResult
 public func Variable<T>(_ ref: Var<T>) -> VarDecl {
   if let issue = ref.sourceIssue {
     return VarDecl(ref.name, initialization: .expression(.sourceIssue(issue)))
   }
   guard let initial = ref.initial else {
-    return VarDecl(
-      ref.name,
-      initialization: .expression(.sourceIssue(.missingVariableInitializer(
-        name: ref.name,
-        type: swiftSurfaceTypeName(for: T.self)
-      ))),
-      generatedSwiftType: swiftSurfaceTypeName(for: T.self)
-    )
+    let issue = SourceModelIssue.missingVariableInitializer(name: ref.name, type: swiftSurfaceTypeName(for: T.self))
+    return typedVariable(ref, initialization: .expression(.sourceIssue(issue)))
   }
-  return VarDecl(ref.name, initialization: .value(initial), generatedSwiftType: swiftSurfaceTypeName(for: T.self))
+  return typedVariable(ref, initialization: .value(initial))
 }
 @discardableResult
 public func Variable<T>(_ ref: Var<T>, _ initial: T) -> VarDecl {
-  if let issue = initial.sourceIssue {
-    return VarDecl(ref.name, initialization: .expression(.sourceIssue(issue)))
-  }
-    return VarDecl(ref.name, initialization: .value(initial.tlaValue), generatedSwiftType: swiftSurfaceTypeName(for: T.self))
+  literalVariable(ref.name, initial: initial, generatedSwiftType: swiftSurfaceTypeName(for: T.self))
 }
 @discardableResult
 public func Variable<T>(_ ref: Var<T>, _ initial: some TypedExpression<T>) -> VarDecl {
-  VarDecl(
-    ref.name,
-    initialization: .expression(initial.stateExpr),
-    generatedSwiftType: swiftSurfaceTypeName(for: T.self)
-  )
+  typedVariable(ref, initialization: .expression(initial.stateExpr))
 }
 @discardableResult
 public func Variable<T, Domain: FormalSetValue>(
   _ ref: Var<T>, in values: some TypedExpression<Domain>
 ) -> VarDecl where Domain.Element == T {
-  return VarDecl(
-    ref.name,
-    initialization: .memberOf(values.stateExpr),
-    generatedSwiftType: swiftSurfaceTypeName(for: T.self)
-  )
+  typedVariable(ref, initialization: .memberOf(values.stateExpr))
 }
 /// Expression-backed nondeterministic init evaluated during initial-state
 /// computation.

@@ -11,17 +11,16 @@ struct ModuleFrameAssemblyTests {
     func frameWritesLinkedRefinement() throws {
         let configuration = try FairRefinementTarget.Configuration(N: 1)
         let concreteField = try #require(ConfiguredCounter.State.fieldIdentities[\ConfiguredCounter.State.value]?.formalName)
-        let compiler = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
+        let renderedTarget = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
+            .render(configuration: configuration)
         let source = try compiledFixture(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
             .render(configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true))
         let targetField = \FairRefinementTarget.State.value
         let targetName = try #require(FairRefinementTarget.State.fieldIdentities[targetField]?.formalName)
         #expect(targetName == "value")
         func linking(_ rendered: RenderedSpecification, as name: String) throws -> RenderedSpecification {
-            try rendered.addingGeneratedRefinement(name, instance: "finite", of: FairRefinementTarget.Machine.self,
-                compiler: compiler, configuration: configuration, behavior: .initialAndNext,
-                parameters: [(\FairRefinementTarget.Configuration.N, "1")],
-                state: [(targetField, concreteField)])
+            try rendered.linkingGeneratedRefinement(name, instance: "finite", target: renderedTarget,
+                behavior: .initialAndNext, parameters: [("N", "1")], state: [(targetName, concreteField)])
         }
         func claim(_ name: String) -> String { "\(name) == finite!Init /\\ [][finite!Next]_(\(concreteField))" }
         /// The lines a link adds to `before`: everything between its body and the terminator.

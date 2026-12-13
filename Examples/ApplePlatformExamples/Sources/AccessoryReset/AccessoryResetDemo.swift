@@ -30,6 +30,20 @@ struct AccessoryResetDemo {
         try machine.send(action)
     }
 
+    static func failureMessage(_ error: any Error, sending action: Machine.Action?) -> String? {
+        guard !(error is CancellationError) else { return nil }
+        let reason: String
+        switch error {
+        case PairedMachineError.undeliveredMessage:
+            reason = "Delivery rejected. Both participants kept their previous state."
+        case let evaluation as NativeMachineEvaluationError:
+            reason = evaluation.description
+        default:
+            reason = error.localizedDescription
+        }
+        return action.map { "Sending \($0) failed. \(reason)" } ?? reason
+    }
+
     mutating func replayFailure() throws {
         guard let witness = replayableWitness else { throw ReplayError.noCurrentWitness }
         let replay = try witness.replay(from: machine.interleaving)
@@ -43,9 +57,10 @@ struct AccessoryResetDemo {
     }
 
     private var replayableWitness: SafetyCounterexample<Interleaving>? {
-        guard case .counterexample(let witness)? = lastCheck?.outcome,
-              witness.trace.count > 1,
-              witness.trace.first?.state == machine.interleaving.snapshot else { return nil }
+        guard case .counterexample(let witness)? = lastCheck?.outcome else { return nil }
+        let transitions = witness.transitions
+        guard !transitions.isEmpty,
+              transitions.initialSnapshot == machine.interleaving.snapshot else { return nil }
         return witness
     }
 

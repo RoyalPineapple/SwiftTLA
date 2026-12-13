@@ -27,11 +27,18 @@ private final class DemoTransport {
 
 @MainActor
 private struct DraftSaveDemo: View {
+    private struct CheckRequest: Equatable, Sendable {
+        let id = UUID()
+        let repaired: Bool
+    }
+
     @State private var transport = DemoTransport()
     @State private var editor: DraftSaveClient?
     @State private var checkResult = ""
     @State private var error = ""
-    @State private var checking = false
+    @State private var checkRequest: CheckRequest?
+
+    private var checking: Bool { checkRequest != nil }
 
     var body: some View {
         NavigationStack {
@@ -80,6 +87,10 @@ private struct DraftSaveDemo: View {
                 }
             }
             .navigationTitle("Draft Save")
+            .task(id: checkRequest) { [request = checkRequest] in
+                if let request { await completeCheck(request) }
+            }
+            .onDisappear { checkRequest = nil }
         }
     }
 
@@ -96,15 +107,30 @@ private struct DraftSaveDemo: View {
     }
 
     private func check(repaired: Bool) {
-        checking = true
+        guard !checking else { return }
         checkResult = ""
-        Task {
-            defer { checking = false }
-            do {
-                checkResult = try await Task.detached { try DraftSaveWalkthrough.run(repaired: repaired) }.value
-            } catch {
-                checkResult = "Could not complete the draft check."
-            }
+        checkRequest = CheckRequest(repaired: repaired)
+    }
+
+    private func completeCheck(_ request: CheckRequest) async {
+        guard checkRequest == request, !Task.isCancelled else { return }
+        defer { if checkRequest == request { checkRequest = nil } }
+        do {
+            #if compiler(>=6.2)
+            let result = try await DraftSaveWalkthrough.runAsync(repaired: request.repaired)
+            #else
+            let repaired = request.repaired
+            async let checked = DraftSaveWalkthrough.run(repaired: repaired)
+            let result = try await checked
+            #endif
+            try Task.checkCancellation()
+            guard checkRequest == request else { return }
+            checkResult = result
+        } catch is CancellationError {
+            return
+        } catch {
+            guard checkRequest == request, !Task.isCancelled else { return }
+            checkResult = "Could not complete the draft check. \(error.localizedDescription)"
         }
     }
 }

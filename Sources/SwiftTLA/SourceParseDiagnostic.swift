@@ -41,6 +41,7 @@ package struct SourceParseDiagnostic: Error, Sendable, Hashable, CustomStringCon
     package let expected: String
     package let actual: String
     package let nextSafeAction: String
+    package let replacementExpression: String?
 
     package init(
         message: String,
@@ -69,7 +70,8 @@ package struct SourceParseDiagnostic: Error, Sendable, Hashable, CustomStringCon
         sourceSpan: CompilerSourceSpan,
         expected: String = "a supported SwiftTLA declaration or expression",
         actual: String = "",
-        nextSafeAction: String = "Rewrite this source fragment using the supported SwiftTLA builder form, then compile again."
+        nextSafeAction: String = "Rewrite this source fragment using the supported SwiftTLA builder form, then compile again.",
+        replacementExpression: String? = nil
     ) {
         self.code = code
         self.message = message
@@ -79,6 +81,7 @@ package struct SourceParseDiagnostic: Error, Sendable, Hashable, CustomStringCon
         self.expected = expected
         self.actual = actual.isEmpty ? source.trimmingCharacters(in: .whitespacesAndNewlines) : actual
         self.nextSafeAction = nextSafeAction
+        self.replacementExpression = replacementExpression
     }
 
     package var renderedMessage: String {

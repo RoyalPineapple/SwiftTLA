@@ -3,6 +3,12 @@ import Testing
 
 @Suite("Specification builder")
 struct SpecBuilderTests {
+  private enum ReservedOptionalValue: String, NoneEncodedOptionalElement, TLAValueType {
+    case none
+
+    static var defaultValue: Self { .none }
+  }
+
   @Test("preserves source order across many declarations")
   func preservesSourceOrderAcrossManyDeclarations() {
     let spec = TLASpec("Ordered") {
@@ -47,6 +53,35 @@ struct SpecBuilderTests {
     }
   }
 
+  @Test("bare typed variables retain their initial values and types in source order")
+  func bareVariablesPreserveInitializers() throws {
+    let count = Var<Int>("count", 7)
+    let ready = Var<Bool>("ready", true)
+    let spec = TLASpec("BareVariables") {
+      count
+      ready
+    }
+
+    #expect(spec.variables.map(\.name) == ["count", "ready"])
+    #expect(spec.variables.map(\.initialization) == [.value(.int(7)), .value(.bool(true))])
+    let compilation = try spec.compile()
+    #expect(compilation.layout.variables.map(\.generatedSwiftType) == ["Int", "Bool"])
+  }
+
+  @Test("a bare variable preserves an invalid authored value's diagnostic")
+  func bareVariablePreservesValueDiagnostic() throws {
+    let invalid = Var<ReservedOptionalValue?>("entry", Optional.some(ReservedOptionalValue.none))
+    let spec = TLASpec("InvalidBareVariable") { invalid }
+    do {
+      _ = try spec.compile()
+      Issue.record("Expected compilation to reject the reserved formal string.")
+    } catch let diagnostic as CompilationDiagnostic {
+      #expect(diagnostic.code == .invalidFormalDeclaration)
+      #expect(diagnostic.path == "variables.entry.initialization")
+      #expect(diagnostic.actual.contains("a wrapped value uses the reserved formal string"))
+    }
+  }
+
   @Test("typed shared declarations retain their generated state type")
   func typedSharedDeclarationsRetainGeneratedStateType() throws {
     let compilation = try TLASpec("TypedSharedDeclaration") {
@@ -54,6 +89,27 @@ struct SpecBuilderTests {
     }.compile()
 
     #expect(compilation.layout.variables.filter { $0.declaration.origin == .source }.map(\.generatedSwiftType) == ["Int"])
+  }
+
+  @Test("typed declaration forms retain values, domains and source order in one builder")
+  func mixesTypedDeclarationsInOneBuilder() throws {
+    let count = Var<Int>("count", 7)
+    let ready = Expr<Bool>(true)
+    let domain = IntRange(1, through: 2)
+    let spec = TLASpec("MixedDeclarations") {
+      count
+      Variable(Var<Bool>("ready"), ready)
+      for name in ["first", "second"] {
+        Variable(Var<Int>(name), in: domain)
+      }
+    }
+
+    #expect(spec.variables.map(\.name) == ["count", "ready", "first", "second"])
+    #expect(spec.variables.map(\.initialization) == [
+      .value(.int(7)), .value(.bool(true)), .memberOf(domain.stateExpr), .memberOf(domain.stateExpr)
+    ])
+    let compiled = try spec.compile()
+    #expect(compiled.layout.variables.map(\.generatedSwiftType) == ["Int", "Bool", "Int", "Int"])
   }
 
   @Test("literal and typed-expression initializers have one compilation identity")

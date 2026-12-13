@@ -7,6 +7,21 @@ struct TransitionEffectDeliveryTests {
     @Test("external protocol and enum receivers handle committed requests and return events")
     func deliversSelectedRequests() throws {
         let run = try runExternalConsumer("EffectDelegateConsumer")
+        try #require(run.status == 0, "\(run.output)")
+        #expect(run.output.contains("Recorder boundary · single-main delivered in order after commit"))
+        #expect(run.output.contains("Recorder boundary · pair-main delivered in order after commit"))
+        #expect(run.output.contains("Recorder boundary · neutral-worker delivered in order"))
+    }
+
+    @Test("an isolated receiver on a different actor is refused before commit or any callback",
+          arguments: ["single-worker", "paired-worker"])
+    func refusesWrongActorReceiver(route: String) throws {
+        let run = try runExternalConsumer("EffectDelegateConsumer", arguments: [route])
+        let trace = run.output.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("Recorder boundary · ") }
+        try #require(trace.first == "Recorder boundary · \(route) connected", "\(run.output)")
+        #expect(trace.map(String.init) == [
+            "Recorder boundary · \(route) connected", "Recorder boundary · \(route) refused before commit"
+        ], "\(run.output)")
         #expect(run.status == 0, "\(run.output)")
     }
 

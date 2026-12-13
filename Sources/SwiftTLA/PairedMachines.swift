@@ -482,6 +482,10 @@ extension PairedMachines {
         }
     }
 
+    package static func isDeliveryPayloadType(_ swiftType: String?) -> Bool {
+        payloadKind(swiftType) != nil
+    }
+
     private static func payloadKind(_ swiftType: String?) -> TransitionEffectArgumentKind? {
         switch swiftType {
         case "Int", "Swift.Int": .integer
