@@ -106,11 +106,35 @@ struct UpstreamTLCParityCacheTests {
         try JSONSerialization.data(withJSONObject: origin)
             .write(to: oracle.appendingPathComponent("evidence-origin.json"))
 
+        let reportURL = oracle.appendingPathComponent("oracle.json")
+        let unsealed = try Data(contentsOf: reportURL)
+        let eventsURL = graph.appendingPathComponent("graph-events.bin.gz")
+        let originalGraph = try Data(contentsOf: eventsURL)
+        var sealedReport = try JSONDecoder().decode(GeneratedTLCOracleReport.self, from: unsealed)
+        sealedReport.capture = try .init(in: graph)
+        let sealed = try JSONEncoder().encode(sealedReport)
+        try sealed.write(to: reportURL)
+
         let output = root.appendingPathComponent("generated-graph")
         #expect(try UpstreamTLCParity.reuseGeneratedGraph(
             from: oracle, to: output, id: "fixture", bundle: bundle, maximumStates: 100, pin: pin))
         #expect(try Data(contentsOf: output.appendingPathComponent("tlc-process.json"))
             == Data(contentsOf: receiptURL))
+        #expect(try Data(contentsOf: output.appendingPathComponent("evidence-origin.json"))
+            == Data(contentsOf: oracle.appendingPathComponent("evidence-origin.json")))
+
+        // Keep the case, input, process and run identity. Only the graph and its missing content receipt change.
+        try unsealed.write(to: reportURL, options: .atomic)
+        try Data([0x1f, 0x8b, 0x08]).write(to: eventsURL, options: .atomic)
+        let substituted = root.appendingPathComponent("unsealed-substitution")
+        #expect(throws: UpstreamTLCParityError.invalidOutcome("missing generated oracle capture receipt: fixture")) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: substituted, id: "fixture",
+                bundle: bundle, maximumStates: 100, pin: pin)
+        }
+        #expect(!FileManager.default.fileExists(atPath: substituted.path))
+        try originalGraph.write(to: eventsURL, options: .atomic)
+        try sealed.write(to: reportURL, options: .atomic)
+
         // The follow-up graph retains its state constraint. Its receipt cannot
         // stand in for the checked phase that selected the stopping invariant.
         let changed = bundle.replacingConfiguration(bundle.cfg + "INVARIANT SafetyInvariant\n")
@@ -156,7 +180,17 @@ struct UpstreamTLCParityCacheTests {
                 bundle: bundle, maximumStates: 100, pin: pin)
         }
         try JSONSerialization.data(withJSONObject: receipt).write(to: receiptURL)
-        let eventsURL = graph.appendingPathComponent("graph-events.bin.gz")
+        var reordered = receipt
+        reordered["inputs"] = Array(bundleInputJSON(bundle).reversed())
+        try JSONSerialization.data(withJSONObject: reordered).write(to: receiptURL)
+        #expect(throws: UpstreamTLCParityError.invalidOutcome("cached generated oracle receipt: fixture")) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture",
+                bundle: bundle, maximumStates: 100, pin: pin)
+        }
+        try JSONSerialization.data(withJSONObject: receipt).write(to: receiptURL)
+
+        // Preserve the phase-missing diagnostic independently of graph content validation.
+        try unsealed.write(to: reportURL, options: .atomic)
         try FileManager.default.removeItem(at: eventsURL)
         #expect(throws: UpstreamTLCParityError.invalidOutcome("missing generated oracle graph: fixture")) {
             _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture",

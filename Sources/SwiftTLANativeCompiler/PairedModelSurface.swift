@@ -39,6 +39,7 @@ package struct PairedModelSurface: Sendable {
 
     let first: Member
     let second: Member
+    let capacity: Int
     /// The delivery and discard steps, in the order the generated session tries them.
     let deliverySteps: [String]
     /// The combined model's two queue variables.
@@ -59,7 +60,7 @@ extension PairedModelSource.Reading {
     func surface(of combined: TLASpec) throws -> PairedModelSurface {
         let own = try [first, second].map(Self.member)
         let memberSteps = Set(own.flatMap(\.steps).map(\.step))
-        return PairedModelSurface(first: own[0], second: own[1],
+        return PairedModelSurface(first: own[0], second: own[1], capacity: machines.capacity,
             deliverySteps: combined.sourceAtomicSteps.map(\.model.label.name).filter { !memberSteps.contains($0) },
             queues: [machines.first.role, machines.second.role].map(PairedMachines.queueName))
     }

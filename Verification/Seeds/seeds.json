@@ -133,8 +133,8 @@
     "id": "liveness-violation-reported-satisfied",
     "construct": "liveness under fairness",
     "file": "Sources/SwiftTLA/LivenessChecker.swift",
-    "find": "status: witness == nil ? .satisfied : .violated,\n            reason: witness == nil ? .satisfied : .violatingFairLasso,\n            witness: witness,",
-    "replace": "status: .satisfied,\n            reason: .satisfied,\n            witness: witness,",
+    "find": "status: witness == nil ? nonviolating.status : .violated,\n            reason: witness == nil ? nonviolating.reason : .violatingFairLasso,\n            witness: witness,",
+    "replace": "status: witness == nil ? nonviolating.status : .satisfied,\n            reason: witness == nil ? nonviolating.reason : .satisfied,\n            witness: witness,",
     "expect_layer": "tests",
     "expect_test": "",
     "why": "A state liveness property with a violating fair lasso is reported as satisfied."
@@ -1465,8 +1465,8 @@
     "id": "native-report-discards-reached-goals-on-interruption",
     "construct": "reached goal evidence in the native graph capture before state-limit and safety stops",
     "file": "Sources/SwiftTLA/ReachabilityGraph.swift",
-    "find": "let retainingPartialGoals = onPartialGoals != nil && Machine.reachabilityProperties.contains(where: checking.properties.contains)",
-    "replace": "let retainingPartialGoals = false",
+    "find": "return try (goals: paths(goalWitnesses), temporalSafety: paths(temporalProbeWitnesses))",
+    "replace": "return try (goals: [:], temporalSafety: paths(temporalProbeWitnesses))",
     "expect_layer": "tests",
     "expect_test": "NativeCheckReportTests/reachedGoalSurvivesEarlyStop",
     "why": "The traversal emits a match before the interruption. When reachability was required to fail, this observed match must fail the selection even with other results undetermined."
@@ -1745,8 +1745,8 @@
     "id": "interrupted-goal-claims-admitted",
     "construct": "Goal arrivals before the state limit",
     "file": "Sources/SwiftTLA/NativeCheckReport.swift",
-    "find": "lines.append(\"INCOMPLETE · another distinct state exceeded the \\(maximumStates)-state limit\")\n            for property in selected {\n                if let path = partialGoalPaths[property] {\n                    try appendReachedGoal(property, path: path, boundary: nil)",
-    "replace": "lines.append(\"INCOMPLETE · another distinct state exceeded the \\(maximumStates)-state limit\")\n            for property in selected {\n                if let path = partialGoalPaths[property] {\n                    try appendReachedGoal(property, path: path, boundary: false)",
+    "find": "if let path = partialFindings.goals[property] {\n                try appendReachedGoal(property, path: path, boundary: nil)",
+    "replace": "if let path = partialFindings.goals[property] {\n                try appendReachedGoal(property, path: path, boundary: false)",
     "expect_layer": "tests",
     "expect_test": "NativeCheckReportTests/interruptedGoalDiscoveryPath",
     "why": "The reached goal keeps its path but an interrupted capture does not establish whether the match belongs to the constrained graph. The public report and coverage must preserve that unknown classification."
@@ -1755,11 +1755,31 @@
     "id": "traversal-register-read-drops-context-qualification",
     "construct": "Temporal analysis with shared checking registers",
     "file": "Sources/SwiftTLA/ReachabilityGraph.swift",
-    "find": "if checkingContextAccess?.mayDependOnTraversal == true {\n            temporalResults = properties.mapValues",
-    "replace": "if checkingContextAccess?.mayDependOnTraversal == false {\n            temporalResults = properties.mapValues",
+    "find": "if checkingContextAccess?.mayDependOnTraversal == true {\n            for property in properties.keys where temporalResults[property] == nil {",
+    "replace": "if checkingContextAccess?.mayDependOnTraversal == false {\n            for property in properties.keys where temporalResults[property] == nil {",
     "expect_layer": "tests",
     "expect_test": "CheckingContextTests/reportsSharedInspectionScope",
     "why": "The graph analyzes progress as if the observed successor relation were independent of the checking registers. Reversing the sibling order changes the actual available transitions."
+  },
+  {
+    "id": "authored-type-spelling-uses-debug-nesting-limit",
+    "construct": "authored type spelling parser depth",
+    "file": "Sources/SwiftTLACompilerSupport/AuthoredSwiftSource.swift",
+    "find": "var parser = Parser(source, maximumNestingLevel: maximumNestingLevel)",
+    "replace": "var parser = Parser(source, maximumNestingLevel: grammar == .type ? 20 : maximumNestingLevel)",
+    "expect_layer": "tests",
+    "expect_test": "AuthoredSourceParsingTests/resolvesNestedTypeSpelling",
+    "why": "A supported type with twenty-four array wrappers reaches the type-spelling parser. The old Debug limit rejects it before the resolver can retain the complete type."
+  },
+  {
+    "id": "paired-queue-rejection-loses-guard-origin",
+    "construct": "observed queue capacity rejection",
+    "file": "Sources/SwiftTLA/PairedMachines.swift",
+    "find": "            .when(.or(.equal(.variable(start), .int(0)), .lessOrEqual(length, .int(capacity))), observesQueueCapacity: true)",
+    "replace": "            .when(.or(.equal(.variable(start), .int(0)), .lessOrEqual(length, .int(capacity))))",
+    "expect_layer": "tests",
+    "expect_test": "PairedQueueCapacityTests/firstViolationAtCapacityThree",
+    "why": "A full queue still blocks the original candidate, but dropping the guard origin makes the reported capacity-rejection count zero at bounds one and two."
   },
   {
     "id": "constraint-error-claims-outer-state-cap",
@@ -1770,5 +1790,45 @@
     "expect_layer": "tests",
     "expect_test": "NativeReportOutcomeTests/distinguishesOuterBudgetFromConstraintError",
     "why": "A constraint can throw a dependency's state limit error before the outer frontier attempts admission. A matching numeric limit does not establish that the outer search stopped at its cap."
+  },
+  {
+    "id": "empty-fair-population-reported-satisfied",
+    "construct": "existence of a reachable fair behavior",
+    "file": "Sources/SwiftTLA/LivenessChecker.swift",
+    "find": ".init(status: hasFairBehavior ? .satisfied : .vacuous,\n            reason: hasFairBehavior ? .satisfied : .noFairBehavior)",
+    "replace": ".init(status: .satisfied, reason: .satisfied)",
+    "expect_layer": "tests",
+    "expect_test": "ConstrainedFairnessTests/doesNotCreditEmptyFairPopulation",
+    "why": "Without any reachable fair behavior an eventuality can have no refutation, but that cannot establish an inhabited positive result."
+  },
+  {
+    "id": "excluded-arrival-skips-evaluation-check",
+    "construct": "evaluation at a reached constraint boundary",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "            if excluded { try checkArrivalEvaluation(machine, atLevel: level) }\n",
+    "replace": "",
+    "expect_layer": "tests",
+    "expect_test": "ConstraintBoundaryEvaluationTests/reportsFailureOnExcludedSuccessor",
+    "why": "A constraint rejects x=3 from the frontier, but the reached boundary still checks the enabled division at that state."
+  },
+  {
+    "id": "boundary-evaluation-resets-checking-registers",
+    "construct": "checking registers at a generated boundary probe",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "var probe = CheckingContext(registers: arrivalRegisters?.current ?? initialRegisters, observations: nil, level: level)",
+    "replace": "var probe = CheckingContext(registers: initialRegisters, observations: nil, level: level)",
+    "expect_layer": "tests",
+    "expect_test": "ConstraintBoundaryEvaluationTests/boundaryCheckingContextIsIsolated",
+    "why": "The excluded action reads a register set by the incoming transition. Restarting at the initial register value hides the reached zero divisor."
+  },
+  {
+    "id": "boundary-overflow-drops-assignment-history",
+    "construct": "ordered evaluation evidence on a reached boundary",
+    "file": "Sources/SwiftTLA/CheckingContext.swift",
+    "find": "let history = finishRecordingActionFailureHistory()\n        let detail = failures.elementsEqual(history.lazy.map(\\.reason)) ? history.first : nil\n        return .init(action: action, reason: first, orderedFailure: detail)",
+    "replace": "_ = finishRecordingActionFailureHistory()\n        return .init(action: action, reason: first, orderedFailure: nil)",
+    "expect_layer": "tests",
+    "expect_test": "ConstraintBoundaryEvaluationTests/boundaryOverflowRetainsUnreadWrite",
+    "why": "The original action and overflow operands survive, but the matched failed site and earlier unread write of 7 disappear."
   }
 ]

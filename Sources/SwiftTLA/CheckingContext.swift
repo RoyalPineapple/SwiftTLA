@@ -54,27 +54,51 @@ public struct NativeCheckingContextAccess: Equatable, Sendable {
 }
 
 final class CheckingContextObservations: Sendable {
+    private struct Observations: Sendable {
+        var access = NativeCheckingContextAccess()
+        var queueCapacityRejections = 0
+    }
+
     #if canImport(os)
-    private let access = OSAllocatedUnfairLock(initialState: NativeCheckingContextAccess())
+    private let state = OSAllocatedUnfairLock(initialState: Observations())
     #else
-    private let access = Mutex(NativeCheckingContextAccess())
+    private let state = Mutex(Observations())
     #endif
 
-    private let registerMutationMayRead: Bool
+    func recordRegisterRead() { state.withLock { $0.access.readsRegisters = true } }
 
-    init(registerMutationMayRead: Bool) {
-        self.registerMutationMayRead = registerMutationMayRead
+    func recordRegisterWrite(mayRead: Bool) {
+        state.withLock {
+            $0.access.writesRegisters = true
+            if mayRead { $0.access.registerMutationMayRead = true }
+        }
     }
 
-    func recordRegisterRead() { access.withLock { $0.readsRegisters = true } }
-    func recordRegisterWrite() { access.withLock { $0.writesRegisters = true } }
-    func recordLevelRead() { access.withLock { $0.readsLevel = true } }
+    func recordLevelRead() { state.withLock { $0.access.readsLevel = true } }
+    func recordQueueCapacityRejection() { state.withLock { $0.queueCapacityRejections += 1 } }
 
-    var observed: NativeCheckingContextAccess {
-        var result = access.withLock { $0 }
-        result.registerMutationMayRead = result.writesRegisters && registerMutationMayRead
-        return result
+    var observed: NativeCheckingContextAccess { state.withLock { $0.access } }
+    var queueCapacityRejections: Int { state.withLock { $0.queueCapacityRejections } }
+}
+
+/// The latest register value while the generated visitor has an exclusive borrow of its context.
+final class ArrivalCheckingRegisters<Registers: Sendable>: Sendable {
+    #if canImport(os)
+    private let storage: OSAllocatedUnfairLock<Registers>
+    #else
+    private let storage: Mutex<Registers>
+    #endif
+
+    init(_ registers: Registers) {
+        #if canImport(os)
+        storage = OSAllocatedUnfairLock(initialState: registers)
+        #else
+        storage = Mutex(registers)
+        #endif
     }
+
+    var current: Registers { storage.withLock { $0 } }
+    func record(_ registers: Registers) { storage.withLock { $0 = registers } }
 }
 
 /// Run-owned data that does not participate in model-state identity.
@@ -102,6 +126,7 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
 
     private var storedRegisters: Registers
     private let observations: CheckingContextObservations?
+    private let arrivalRegisters: ArrivalCheckingRegisters<Registers>?
 
     public var registers: Registers {
         _read {
@@ -109,10 +134,22 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
             yield storedRegisters
         }
         _modify {
-            observations?.recordRegisterWrite()
+            observations?.recordRegisterWrite(mayRead: true)
+            defer { arrivalRegisters?.record(storedRegisters) }
             yield &storedRegisters
         }
     }
+
+    /// A concrete stored field can be assigned without reading any previous register value.
+    @_documentation(visibility: internal)
+    public mutating func _assignCheckingRegister<Value>(_ value: Value, at field: WritableKeyPath<Registers, Value>) {
+        observations?.recordRegisterWrite(mayRead: MemoryLayout<Registers>.offset(of: field) == nil)
+        storedRegisters[keyPath: field] = value
+        arrivalRegisters?.record(storedRegisters)
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordQueueCapacityRejection() { observations?.recordQueueCapacityRejection() }
 
     private(set) var currentLevel: Int = 0
 
@@ -121,6 +158,7 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
         return currentLevel
     }
     private var assignmentFailures: [AssignmentFailureObservation]?
+    private var recordsArrivalEvaluationFailure = false
     fileprivate private(set) var recordsAlternativeFailures = false
 
     /// Reached addition failures retained during checked execution, if enabled.
@@ -140,9 +178,12 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
         self.init(registers: registers, observations: nil)
     }
 
-    init(registers: Registers, observations: CheckingContextObservations?) {
+    init(registers: Registers, observations: CheckingContextObservations?,
+         arrivalRegisters: ArrivalCheckingRegisters<Registers>? = nil, level: Int = 0) {
         storedRegisters = registers
         self.observations = observations
+        self.arrivalRegisters = arrivalRegisters
+        currentLevel = level
     }
 
     public mutating func startRecordingOrderedIntAssignmentFailures() {
@@ -165,6 +206,25 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
             guard case .alternative(let failure) = $0 else { return nil }
             return failure
         } ?? []
+    }
+
+    package mutating func startRecordingArrivalEvaluationFailure() {
+        recordsArrivalEvaluationFailure = true
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _prepareArrivalEvaluationAction() {
+        if recordsArrivalEvaluationFailure { startRecordingActionFailureHistory() }
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _arrivalEvaluationFailure<Action: Hashable & Sendable>(
+        action: Action, failures: [NativeMachineEvaluationError]
+    ) -> MachineActionEvaluationFailure<Action>? {
+        guard recordsArrivalEvaluationFailure, let first = failures.first else { return nil }
+        let history = finishRecordingActionFailureHistory()
+        let detail = failures.elementsEqual(history.lazy.map(\.reason)) ? history.first : nil
+        return .init(action: action, reason: first, orderedFailure: detail)
     }
 
     fileprivate mutating func record(_ observation: AssignmentFailureObservation) {

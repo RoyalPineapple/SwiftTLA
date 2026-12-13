@@ -1,5 +1,4 @@
 import Foundation
-import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 @_exported import SwiftTLAStandardLibraries
@@ -168,6 +167,7 @@ package enum TLASpecVerifier {
         invariantLocation: ((FunctionCallExprSyntax) -> String?)?,
         compile: (TLASpec) throws -> (CompiledSpecification, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
+        try AuthoredSwiftSource.requireComplete(declaration)
         if let pair = try PairedModelSource.read(in: declaration, linked: linked, invariantLocation: invariantLocation) {
             return try pairedModel(pair, compile: compile)
         }
@@ -313,14 +313,15 @@ public struct CompiledModel: Sendable {
     package var executionReport: MachineExecutionReport { SwiftNativeCompiler.executionReport(for: compilation) }
 
     public init<D: DeclGroupSyntax & NamedDeclSyntax>(
-        declaration: D, fileName: String = "<source>",
+        declaration original: D, fileName: String = "<source>",
         fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
     ) throws {
+        let declaration = try AuthoredSwiftSource.complete(original)
         if TLASpecVerifier.storedInstanceBinding(in: declaration) != nil {
             throw CompiledValueType.diagnostic(declaration.name.text, TLASpecVerifier.storedInstanceMessage)
         }
-        let converter = SourceLocationConverter(fileName: fileName, tree: declaration.root)
-        let base = declaration.position.utf8Offset
+        let converter = SourceLocationConverter(fileName: fileName, tree: original.root)
+        let base = original.position.utf8Offset
         let portable = fileID ?? "\(declaration.name.text)/\(AuthoredBranchLocation.baseName(of: fileName))"
         func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol) -> String {
             let start = converter.location(for: .init(utf8Offset: base + first.positionAfterSkippingLeadingTrivia.utf8Offset))
@@ -346,12 +347,12 @@ public struct CompiledModel: Sendable {
         source: String, declarationNamed name: String, fileName: String = "<source>",
         fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
     ) throws {
-        let file = Parser.parse(source: source)
+        let file = try AuthoredSwiftSource.parse(source)
         // Read each model through its statement in the file, so that its positions, and so the lines of the authored
         // arms' locations, are the file's.
         let enums = file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.filter { $0.name.text == name }
         let structs = file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.filter { $0.name.text == name }
-        guard !file.hasError, enums.count + structs.count == 1 else {
+        guard enums.count + structs.count == 1 else {
             throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: name,
                 expected: "one model declaration in a valid Swift source file",
                 actual: "found \(enums.count + structs.count) matching declarations",

@@ -1,7 +1,6 @@
 import SwiftTLA
 import SwiftSyntax
 import SwiftSyntaxBuilder
-import SwiftParser
 import Foundation
 
 /// One enum declaration shared by source parsing and type resolution.
@@ -178,12 +177,13 @@ package final class SourceTypeResolver {
     private func resolveType(_ source: String) throws -> ResolvedSourceType {
         let source = source.trimmingCharacters(in: .whitespacesAndNewlines)
         if let resolved = types[source] { return resolved }
-        let syntax = Parser.parse(source: "typealias ResolvedType = \(source)")
-        guard !syntax.hasError, syntax.statements.count == 1,
-              let declaration = syntax.statements.first?.item.as(TypeAliasDeclSyntax.self) else {
-            throw CompiledValueType.diagnostic("type", "invalid Swift type syntax: \(source)")
+        let syntax: TypeSyntax
+        do {
+            syntax = try AuthoredSwiftSource.parseType(source)
+        } catch {
+            throw CompiledValueType.diagnostic("type", "invalid Swift type syntax: \(source). \(error)")
         }
-        let resolved = try resolveType(declaration.initializer.value, resolving: [], sourceLocated: false)
+        let resolved = try resolveType(syntax, resolving: [], sourceLocated: false)
         types[source] = resolved
         return resolved
     }

@@ -2,7 +2,6 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftDiagnostics
-import SwiftParser
 import SwiftTLADeclarationExpansion
 import SwiftTLA
 import SwiftTLACompilerSupport
@@ -84,10 +83,11 @@ extension ModelExpansion {
 
     public static func expansion(
         of node: AttributeSyntax,
-        attachedTo declaration: some DeclGroupSyntax,
+        attachedTo original: some DeclGroupSyntax,
         providingAttributesFor member: some DeclSyntaxProtocol,
         in context: some MacroExpansionContext
     ) throws -> [AttributeSyntax] {
+        guard let declaration = try? AuthoredSwiftSource.complete(original) else { return [] }
         if declaration.is(EnumDeclSyntax.self), node.attributeName.trimmedDescription.hasSuffix("_TLAActionPayloads") {
             let selected = node.arguments?.as(LabeledExprListSyntax.self)?.compactMap {
                 $0.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
@@ -187,7 +187,13 @@ extension ModelExpansion {
         return [value.attribute]
     }
 
-    public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax, conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+    public static func expansion(
+        of node: AttributeSyntax, providingMembersOf original: some DeclGroupSyntax,
+        conformingTo _: [TypeSyntax], in host: some MacroExpansionContext
+    ) throws -> [DeclSyntax] {
+        let declaration = try AuthoredSwiftSource.complete(original)
+        let context: any MacroExpansionContext = original.hasMaximumNestingLevelOverflow
+            ? RecoveredExpansionContext(base: host, original: original, reparsed: declaration) : host
         if var action = declaration.as(EnumDeclSyntax.self), node.attributeName.trimmedDescription == "_TLAActionPayloads" {
             var members: [DeclSyntax] = []
             if let implicitTerminal = node.arguments?.as(LabeledExprListSyntax.self)?.first(where: {
@@ -393,12 +399,13 @@ private final class ParserDiagnosticNodeFinder: SyntaxAnyVisitor {
 extension ModelExpansion {
     public static func expansion(
         of node: AttributeSyntax,
-        attachedTo declaration: some DeclGroupSyntax,
+        attachedTo original: some DeclGroupSyntax,
         providingExtensionsOf type: some TypeSyntaxProtocol,
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        guard !protocols.isEmpty, let facts = declarationFacts(declaration) else { return [] }
+        guard !protocols.isEmpty, let declaration = try? AuthoredSwiftSource.complete(original),
+              let facts = declarationFacts(declaration) else { return [] }
         if declaration.is(EnumDeclSyntax.self), facts.hasMachine {
             return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition {}")]
         }

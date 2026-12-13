@@ -156,6 +156,17 @@ struct GeneratedMachineDocumentationTests {
         #expect(results.map(\.name) == ["midnightRollover"])
         #expect(results.map(\.verdict) == [.passed])
         #expect(try selected.checkPublicActions().isEmpty)
+
+        let wrong = ClockModel.Machine.Expect("wrongRollover", sending: .tick,
+            from: .init(hour: 23, minute: 59, second: 59), toProduce: .init(hour: 23, minute: 0, second: 0))
+        let supplied = ClockModel.Machine.ValidationScenario.run("suppliedAtRuntime", checking: [.validTime],
+            expectations: [ClockChecks.midnightRollover, wrong])
+        let suppliedResults = try supplied.checkPublicActions()
+        #expect(suppliedResults.map(\.name) == ["midnightRollover", "wrongRollover"])
+        #expect(suppliedResults.map(\.verdict) == [.passed, .failed])
+        #expect(try compiledClock.render(validation: supplied).publicActionChecks.map(\.name) ==
+            ["midnightRollover", "wrongRollover"])
+
         let renderedInteraction = try compiledClock.render(validation: interaction)
         #expect(renderedInteraction.publicActionChecks.map(\.name) == ["midnightRollover"])
         #expect(try renderedInteraction.tlaBundle.root == compiledClock.render(validation: selected).tlaBundle.root)

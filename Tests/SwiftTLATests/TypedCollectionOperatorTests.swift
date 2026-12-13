@@ -150,10 +150,10 @@ private enum TypedQuantifierGeneratedModel {
                         && state.divisors.count(where: { $0 == 1 }) == 2)
                 }
                 Do(Action.falseBeforeError) {
-                    state.result.set(state.divisors.allSatisfy { divisor in 1 % divisor.expr != 0 })
+                    state.result.set(state.divisors.allSatisfy { divisor in 1.modulo(divisor.expr) != 0 })
                 }
                 Do(Action.firstError) {
-                    state.result.set(state.divisors.allSatisfy { divisor in 1 % divisor.expr == 0 })
+                    state.result.set(state.divisors.allSatisfy { divisor in 1.modulo(divisor.expr) == 0 })
                 }
             }
             typedQuantifierGeneratedModel

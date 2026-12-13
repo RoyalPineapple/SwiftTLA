@@ -18,8 +18,9 @@ struct TransitionPropertyTests {
             }
             let failure = try #require(graph.temporalResults[.preservesParity])
             #expect(failure.status == .violated)
-            let witness = try #require(failure.witness)
-            let counts = witness.prefix.map { $0.state.value.count }
+            let prefix = try #require(failure.safetyPrefix)
+            #expect(failure.witness == nil)
+            let counts = prefix.states.map { $0.state.value.count }
             let changesParity = zip(counts, counts.dropFirst()).contains { pair in pair.0 % 2 != pair.1 % 2 }
             #expect(changesParity)
             guard case .violated(let trace) = run.native.checks.properties["preservesParity"] else {
@@ -84,7 +85,7 @@ struct TransitionPropertyTests {
             Issue.record("Expected a resolved always predicate")
             return
         }
-        guard case .letValue(let binding) = query.expression.operation else {
+        guard case .letValue(let binding, false) = query.expression.operation else {
             Issue.record("Expected the resolved alias binding")
             return
         }

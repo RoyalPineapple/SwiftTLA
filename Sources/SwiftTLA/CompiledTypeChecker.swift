@@ -1014,7 +1014,7 @@ package struct CompiledTypeChecker: Sendable {
             return .leaf(.assign(id, checked))
         case .unchanged: return .leaf(action)
         case .guard_(let expression):
-            return .leaf(.guard_(try checkOperand(expression, expected: .bool).recordingArm(expression.authoredArmOffset)))
+            return .leaf(.guard_(try checkOperand(expression, expected: .bool).recordingGuard(expression.guardObservation)))
         case .and(let lhs, let rhs): return .children([lhs, rhs]) { _, children in .and(children[0], children[1]) }
         case .or(let lhs, let rhs): return .children([lhs, rhs]) { _, children in .or(children[0], children[1]) }
         case .ifElse(let condition, let lhs, let rhs):
@@ -1155,7 +1155,14 @@ package struct CompiledTypeChecker: Sendable {
             catch let diagnostic as CompilationDiagnostic { throw annotated(diagnostic, at: expression) }
             if case .checked(let result) = check { return checkedOccurrence(expression, annotation: result) }
             return try checkWorklist(startingWith: .boundValue(id, check, expected: expected))
-        case .sequenceSelect, .foldFunction, .setSum, .enabledAction, .randomSubset, .randomElement, .nextState, .stutteringStep, .setCheckingRegister, .printT, .printReturning, .in, .caseExpr, .letValue, .letIn, .and, .or, .not, .ifThenElse, .functionLiteral, .recordLiteral, .tupleLiteral, .assertView, .except, .recordAccess, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleHead, .tupleTail, .tupleRemoving, .tuplePrefix, .setMap, .setFilter, .choose, .forAll, .exists, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .integerRange, .equal, .notEqual, .subset, .union, .intersection, .setDifference, .setLiteral, .cardinality, .powerSet, .sequenceSet, .unionAll, .sequenceFromSet, .functionSet, .tupleAppend, .tupleConcatenate, .operatorApplication, .functionApply, .domain, .sequenceFromFunction:
+        case .sequenceSelect, .foldFunction, .setSum, .enabledAction, .randomSubset, .randomElement, .nextState, .stutteringStep,
+             .setCheckingRegister, .printT, .printReturning, .in, .caseExpr, .letValue, .letIn, .and, .or, .not, .ifThenElse, .functionLiteral,
+             .recordLiteral, .tupleLiteral, .assertView, .except, .recordAccess, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleHead,
+             .tupleTail, .tupleRemoving, .tuplePrefix, .setMap, .setFilter, .choose, .forAll, .exists, .add, .subtract, .multiply, .divide,
+             .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .negate, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
+             .integerRange, .equal, .notEqual, .subset, .union, .intersection, .setDifference, .setLiteral, .cardinality, .powerSet,
+             .sequenceSet, .unionAll, .sequenceFromSet, .functionSet, .tupleAppend, .tupleConcatenate, .operatorApplication, .functionApply,
+             .domain, .sequenceFromFunction:
             return try checkWorklist(startingWith: .check(expression, expected: expected))
         case .operatorReference:
             return try checkWorklist(startingWith: .check(expression, expected: expected))
@@ -1575,7 +1582,8 @@ package struct CompiledTypeChecker: Sendable {
                         } catch let diagnostic as CompilationDiagnostic {
                             throw annotated(diagnostic, at: expression)
                         }
-                    case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .integerRange:
+                    case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .lessThan,
+                         .lessOrEqual, .greaterThan, .greaterOrEqual, .integerRange:
                         let lhs = expression.children[0]
                         let rhs = expression.children[1]
 
@@ -1698,7 +1706,7 @@ package struct CompiledTypeChecker: Sendable {
                             .discard,
                             .retainOperand(0), .check(operand, expected: .bool),
                         ])
-                    case .letValue(let id):
+                    case .letValue(let id, _):
                         let value = expression.children[0]
                         let body = expression.children[1]
 
@@ -2972,7 +2980,8 @@ package struct CompiledTypeChecker: Sendable {
         let type = checked.computationType
         let operands: [CompiledValueType]
         switch expression.operation {
-        case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .integerRange:
+        case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .lessThan, .lessOrEqual,
+             .greaterThan, .greaterOrEqual, .integerRange:
             operands = [.int, .int]
         case .negate: operands = [.int]
         case .and, .or: operands = [.bool, .bool]
@@ -2983,7 +2992,7 @@ package struct CompiledTypeChecker: Sendable {
             let values = expression.children
 
             operands = Array(repeating: try element(type), count: values.count)
-        case .letValue(let id): operands = [bindings[id] ?? .unknown, type]
+        case .letValue(let id, _): operands = [bindings[id] ?? .unknown, type]
         case .letIn: operands = [type]
         case .functionLiteral:
             guard case .dictionary(let key, let value) = type else {

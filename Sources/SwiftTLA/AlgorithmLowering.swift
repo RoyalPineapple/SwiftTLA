@@ -955,8 +955,15 @@ enum AlgorithmLowerer {
                     StateExpr.substituteVariable(name, with: .recursiveCall(name, []), in: $0))
             })
         }
-        func guarded(_ condition: StateExpr, _ body: Result, armOffset: Int?) -> Result {
-            (.and(armOffset.map { .authoredGuard(condition, armOffset: $0) } ?? .guard_(condition), body.action), body.assertions.map { .or(.not(condition), $0) })
+        func guarded(_ condition: StateExpr, _ body: Result, armOffset: Int?, observesQueueCapacity: Bool) -> Result {
+            let guardAction: ActionExpr = if observesQueueCapacity {
+                .queueCapacityGuard(condition)
+            } else if let armOffset {
+                .authoredGuard(condition, armOffset: armOffset)
+            } else {
+                .guard_(condition)
+            }
+            return (.and(guardAction, body.action), body.assertions.map { .or(.not(condition), $0) })
         }
         func run(_ remaining: ArraySlice<AlgorithmStatementModel>, _ values: [String: StateExpr]) -> Result {
             guard let statement = remaining.first else {
@@ -986,8 +993,9 @@ enum AlgorithmLowerer {
                     }
                 }
                 return run(rest, next)
-            case .when(let condition, let offset):
-                return guarded(scoped(condition), run(rest, values), armOffset: offset)
+            case .when(let condition, let offset, let observesCapacity):
+                return guarded(scoped(condition), run(rest, values), armOffset: offset,
+                    observesQueueCapacity: observesCapacity)
             case .assert(let condition):
                 let tail = run(rest, values)
                 return (tail.action, [scoped(condition)] + tail.assertions)
@@ -1126,6 +1134,10 @@ enum AlgorithmLowerer {
             case .multiply(let lhs, let rhs): return .multiply(rewritten(lhs, localRoots: localRoots), rewritten(rhs, localRoots: localRoots))
             case .divide(let lhs, let rhs): return .divide(rewritten(lhs, localRoots: localRoots), rewritten(rhs, localRoots: localRoots))
             case .modulo(let lhs, let rhs): return .modulo(rewritten(lhs, localRoots: localRoots), rewritten(rhs, localRoots: localRoots))
+            case .swiftQuotient(let lhs, let rhs):
+                return .swiftQuotient(rewritten(lhs, localRoots: localRoots), rewritten(rhs, localRoots: localRoots))
+            case .swiftRemainder(let lhs, let rhs):
+                return .swiftRemainder(rewritten(lhs, localRoots: localRoots), rewritten(rhs, localRoots: localRoots))
             case .assertView(let value, let shape): return .assertView(rewritten(value, localRoots: localRoots), shape)
             case .negate(let value): return .negate(rewritten(value, localRoots: localRoots))
             case .nextState(let value): return .nextState(rewritten(value, localRoots: localRoots))
@@ -1255,12 +1267,10 @@ enum AlgorithmLowerer {
                     }
                 )
             case .recursiveCall(let name, let arguments): return .recursiveCall(name, arguments.map { rewritten($0, localRoots: localRoots) })
-            case .letValue(let name, let value, let body):
-                return .letValue(
-                    name,
-                    rewritten(value, localRoots: localRoots),
-                    rewritten(body, localRoots: localRoots.subtracting([name]))
-                )
+            case .letValue(let name, let value, let body), .swiftLetValue(let name, let value, let body):
+                let initializer = rewritten(value, localRoots: localRoots)
+                let result = rewritten(body, localRoots: localRoots.subtracting([name]))
+                return expression.isSwiftLetValue ? .swiftLetValue(name, initializer, result) : .letValue(name, initializer, result)
             case .variantSwitch(let subject, let arms):
                 return .variantSwitch(rewritten(subject, localRoots: localRoots), arms.map { arm in
                     StateVariantArm(caseName: arm.caseName, labels: arm.labels, bindings: arm.bindings,
@@ -1276,7 +1286,8 @@ enum AlgorithmLowerer {
                             body: rewritten(
                                 operation.body,
                                 localRoots: localRoots.subtracting(operation.parameters)
-                            )
+                            ),
+                            evaluatesArgumentsEagerly: operation.evaluatesArgumentsEagerly
                         )
                     },
                     rewritten(body, localRoots: localRoots)

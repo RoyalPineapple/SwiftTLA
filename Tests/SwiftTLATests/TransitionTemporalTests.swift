@@ -29,26 +29,30 @@ struct TransitionTemporalTests {
     @Test("A bad transition is a counterexample only if its destination has a fair continuation")
     func badEdgeRequiresFairContinuation() throws {
         let condition: TemporalCondition<@Sendable (Int, Int) throws -> Bool> = .always { before, after in before == after }
-        for progressEnabledAtDestination in [false, true] {
-            // State 1 has only implicit stutter in the retained graph. When real progress
-            // was enabled there before filtering, strong fairness rules out that stutter.
+        let cases: [(enabledness: [Int: Bool], status: TemporalAnalysisStatus, reason: TemporalDiagnosticReason)] = [
+            ([0: false, 1: false], .violated, .violatingFairLasso),
+            ([0: false, 1: true], .satisfied, .satisfied),
+            ([0: true, 1: true], .vacuous, .noFairBehavior)
+        ]
+        for example in cases {
+            // Strong fairness rules out stuttering at each state where filtered progress was enabled.
             let checker = LivenessChecker<Int, Int, Int>(states: [0, 1],
                 transitions: [0: [.init(source: 0, action: 0, target: 1)]],
                 fairness: [(1, true)], matches: { $0 == $1 },
                 actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 },
-                enabledness: [1: [0: false, 1: progressEnabledAtDestination]])
+                enabledness: [1: example.enabledness])
             let result = try checker.analyze(condition, initialStates: [0], renderScope: String.init)
-            #expect(result.enabledActions["1"] == [0: false, 1: progressEnabledAtDestination])
-            if progressEnabledAtDestination {
-                #expect(result.status == .satisfied)
-                #expect(result.witness == nil)
-            } else {
-                #expect(result.status == .violated)
+            #expect(result.enabledActions["1"] == example.enabledness)
+            #expect(result.status == example.status)
+            #expect(result.reason == example.reason)
+            if example.status == .violated {
                 let witness = try #require(result.witness)
                 #expect(witness.prefix == [0, 1])
                 #expect(witness.prefixActions == [0])
                 #expect(witness.cycle == [1, 1])
                 #expect(witness.cycleActions == [nil])
+            } else {
+                #expect(result.witness == nil)
             }
         }
     }
@@ -75,6 +79,39 @@ struct TransitionTemporalTests {
         #expect(result.witness?.prefixActions == [0])
         #expect(try checker().analyze(.always { before, after in before <= after },
             initialStates: [0, 10], renderScope: String.init).status == .satisfied)
+    }
+
+    @Test("An unavailable fairness scope preserves finite safety and withholds genuine temporal verdicts")
+    func reportsSafetyWithoutFairnessResolution() throws {
+        let eventually: TemporalCondition<@Sendable (Int, Int) throws -> Bool> = .eventually { value, _ in value == 2 }
+        let result = try checker().analyze(eventually, initialStates: [0], checkSafetyPrefixes: true,
+            fairnessAvailable: false, renderScope: String.init)
+        #expect(result.status == .unavailable && result.reason == .fairnessUnavailable)
+
+        let mixed = try checker().analyze(.all([eventually, .always { before, after in before == after }]),
+            initialStates: [0], checkSafetyPrefixes: true, fairnessAvailable: false, renderScope: String.init)
+        #expect(mixed.status == .violated && mixed.reason == .violatingSafetyPrefix)
+        #expect(mixed.safetyPrefix?.states == [0, 1])
+        #expect(mixed.witness == nil)
+    }
+
+    @Test("A vacuous initial branch cannot erase an independent fair behavior")
+    func distinguishesFairStarts() throws {
+        let checker = LivenessChecker<Int, Int, Int>(states: [0, 1, 2],
+            transitions: [0: [.init(source: 0, action: 0, target: 1)]],
+            fairness: [(1, false)], matches: { $0 == $1 },
+            actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 },
+            enabledness: [1: [0: true, 1: true, 2: false]])
+        let vacuous: TemporalCondition<@Sendable (Int, Int) throws -> Bool> = .eventually { _, _ in false }
+        let conditional: TemporalCondition<@Sendable (Int, Int) throws -> Bool> = .conditional(
+            { state, _ in state == 0 }, then: vacuous, else: .eventually { state, _ in state == 2 })
+        let omitted = try checker.analyze(conditional, initialStates: [0], renderScope: String.init)
+        #expect(omitted.status == .vacuous)
+        let inhabited = try checker.analyze(conditional, initialStates: [0, 2], renderScope: String.init)
+        #expect(inhabited.status == .satisfied)
+        let failure = try checker.analyze(vacuous, initialStates: [0, 2], renderScope: String.init)
+        #expect(failure.status == .violated)
+        #expect(failure.witness?.prefix == [2] && failure.witness?.cycle == [2, 2])
     }
 
     @Test("Incomplete transition graphs stay unavailable and predicate failures propagate")

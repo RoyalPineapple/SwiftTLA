@@ -306,7 +306,7 @@ package struct TemporalSymmetryCheck: Sendable {
       guard let final = witness.steps.last else { throw GraphRunError.emptyTrace }
       outcome = .deadlock(final.state)
       trace = witness
-    case .unavailable, .reached, .unreachable:
+    case .unavailable, .vacuous, .reached, .unreachable:
       throw EvidenceFormatError.invalidField(record: "symmetry", field: "native deadlock verdict")
     }
     return try GraphRun(isComplete: true, graph: native.graph.graph,
@@ -340,7 +340,7 @@ package struct TemporalSymmetryCheck: Sendable {
       guard let final = witness.steps.last else { throw GraphRunError.emptyTrace }
       graphOutcome = .deadlock(final.state)
       trace = witness
-    case .unavailable, .reached, .unreachable:
+    case .unavailable, .vacuous, .reached, .unreachable:
       throw TLCPropertyCheckError.incompleteGraph
     }
     return try GraphRun(isComplete: true, graph: capture.graph.graph,

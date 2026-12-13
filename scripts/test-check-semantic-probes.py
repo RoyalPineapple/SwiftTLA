@@ -6,9 +6,11 @@ import runpy
 import unittest
 
 
-probes = runpy.run_path(str(Path(__file__).with_name("check-semantic-probes.py")))
-receipts = [result for _, result in probes["cases"]()]
-success = "✔ Test run with 7 tests in 7 suites passed after 39.394 seconds."
+script = Path(__file__).resolve().with_name("check-semantic-probes.py")
+probes = runpy.run_path(str(script))
+cases = list(probes["cases"]())
+receipts = [result for _, result in cases]
+success = "✔ Test run with 10 tests in 10 suites passed after 39.394 seconds."
 
 
 def accepted(lines):
@@ -17,6 +19,18 @@ def accepted(lines):
 
 
 class SemanticProbeTests(unittest.TestCase):
+    def test_unique_receipt_declarations(self):
+        self.assertEqual(len(receipts), len(set(receipts)))
+
+    def test_classifies_each_pinned_suite(self):
+        tests = script.parent.parent / "Tests"
+        inventory = (tests / "TESTING.md").read_text()
+        ordinary = {test.split("/", 1)[0] for test, _ in cases}
+        for source in (tests / "SwiftTLATests").rglob("*.swift"):
+            if ".enabled(if: pinnedTLCIsInstalled)" in source.read_text():
+                with self.subTest(suite=source.stem):
+                    self.assertTrue(source.stem in ordinary or f"`{source.stem}`" in inventory)
+
     def test_complete_reordered_log(self):
         self.assertTrue(accepted([*reversed(receipts), success]))
 
@@ -32,6 +46,22 @@ class SemanticProbeTests(unittest.TestCase):
         self.assertFalse(accepted(receipts))
         self.assertFalse(accepted([*receipts, "Test skipped.", success]))
         self.assertFalse(accepted([*receipts, success.replace("passed", "failed")]))
+
+    def test_ignores_embedded_summary_and_rejects_multiple_completions(self):
+        self.assertFalse(accepted([*receipts, "Diagnostic quotes a prior run: " + success]))
+        self.assertFalse(accepted([*receipts, success + " See previous run."]))
+        self.assertFalse(accepted([*receipts, success, success]))
+        self.assertFalse(accepted([*receipts, success.replace("10 tests", "0 tests")]))
+
+    def test_xcode_completion_and_mixed_run(self):
+        xcode_success = "\U0010105B  Test run with 10 tests in 10 suites passed after 23.093 seconds."
+        xcode_failure = "\U00100884  Test run with 5 tests in 2 suites failed after 0.005 seconds with 12 issues."
+        self.assertTrue(accepted([*receipts, xcode_success]))
+        self.assertFalse(accepted([*receipts, xcode_failure]))
+        self.assertFalse(accepted([xcode_failure, *receipts, xcode_success]))
+
+    def test_rejects_unknown_receipt(self):
+        self.assertFalse(accepted([*receipts, "Semantic probe · unregistered · TLC=completed", success]))
 
 
 if __name__ == "__main__":

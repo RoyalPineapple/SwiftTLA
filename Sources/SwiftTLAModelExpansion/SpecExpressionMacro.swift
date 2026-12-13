@@ -10,9 +10,12 @@ import SwiftSyntaxMacros
 public protocol SpecExpressionExpansion: ExpressionMacro {}
 extension SpecExpressionExpansion {
     public static func expansion(
-        of node: some FreestandingMacroExpansionSyntax,
-        in context: some MacroExpansionContext
+        of original: some FreestandingMacroExpansionSyntax,
+        in host: some MacroExpansionContext
     ) throws -> ExprSyntax {
+        let node = try AuthoredSwiftSource.complete(original)
+        let context: any MacroExpansionContext = original.hasMaximumNestingLevelOverflow
+            ? RecoveredExpansionContext(base: host, original: original, reparsed: node) : host
         guard let closure = node.trailingClosure
         else {
             context.diagnose(Diagnostic(

@@ -73,6 +73,33 @@ struct TLCPropertyCheckTests {
     #expect(FileManager.default.fileExists(atPath: differentDirectory.appendingPathComponent("batch/tlc-process.json").path))
   }
 
+  @Test("an integer representation abort leaves the affected property unavailable and checks the others")
+  func isolatesIntegerRepresentationAbort() throws {
+    let x = Var<Int>("x", 1)
+    let rendered = try TLASpec("TemporalFixture") {
+      Variable(x)
+      Invariant("Positive") { x > 0 }
+      AlwaysEventually("Progress", x == 1)
+    }.compile().productExport()
+    let fixture = try Fixture(renderedOverride: rendered)
+    let native = try NativeModelRun(rendered: rendered, graph: fixture.swiftRun,
+      checks: .init(properties: ["Positive": .satisfied, "Progress": .satisfied], deadlock: .unavailable))
+    let message = "Error: Overflow when computing 2147483647+1"
+    let checker = TLCPropertyCheck(processAdapter: .init(executor: TLCUnsupportedPropertyExecutor(
+      unsupportedProperty: true, failure: .init(status: 255, stdout: message, stderr: ""))))
+    let results = try checker.captureAll(native, completeGraph: .success(fixture.captureGraph()),
+      source: .generated, in: fixture.directory)
+    #expect(results.graphComparison?.matches == true)
+    let positive = try #require(results.checks.first { $0.check == .property("Positive") }).result.get()
+    let progress = try #require(results.checks.first { $0.check == .property("Progress") }).result.get()
+    #expect(positive.status == .exact)
+    #expect(positive.tlcResult == .satisfied)
+    #expect(progress.status == .unavailable)
+    #expect(progress.tlcResult == .unavailable)
+    #expect(try String(contentsOf: fixture.directory.appendingPathComponent("batch/logs/tlc.stdout.log"),
+      encoding: .utf8) == message)
+  }
+
   @Test("a temporal tautology never replaces graph capture or the other batch checks", arguments: [false, true])
   func isolatesTautology(failingSafety: Bool) throws {
     let x = Var<Int>("x", 1)

@@ -29,17 +29,7 @@ struct PlusCalFairnessSelectionTLCTests {
         try #require(directives.contains("SPECIFICATION Spec") && directives.contains("CHECK_DEADLOCK FALSE"))
         try #require(directives.filter { $0.hasPrefix("PROPERTY ") } == ["PROPERTY \(property)"])
 
-        let project = packageRoot()
-        let toolRoot = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
-        let toolchain = try JSONDecoder().decode(PinnedTLCToolchain.self, from: Data(contentsOf:
-            project.appendingPathComponent("Verification/FiniteGraph/toolchain.json")))
-        #if arch(arm64)
-        let architecture = "arm64"
-        #else
-        let architecture = "x86_64"
-        #endif
-        let pin = try referencePin(from: toolchain, javaArchive: #require(toolchain.java.archives[architecture]), toolRoot: toolRoot)
-        let tools = try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: project, pin: pin)
+        let (tools, pin) = try pinnedTLCToolchain()
 
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -66,7 +56,8 @@ struct PlusCalFairnessSelectionTLCTests {
             let output = try String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
             try #require(outcome == item.expected, "\(item.name)\n\(output)")
             let verdict = try GeneratedTLCOracle.verdict(for: property, outcome: outcome, rendered: item.rendered, retained: retained)
-            #expect(verdict == (item.expected == .completed ? .satisfied : .violated))
+            try #require(verdict == (item.expected == .completed ? .satisfied : .violated))
+            print("Semantic probe · pluscal-\(item.name) · TLC=\(outcome)")
         }
     }
 }

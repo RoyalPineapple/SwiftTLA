@@ -142,12 +142,32 @@ extension CompiledProgram {
             profiles = profiles.mapValues { $0.map(adding) }
             if let classes = symmetry.classes { parameters.append(classes) }
         }
+        func allModelValues(_ members: Set<TLAValue>) -> Bool {
+            !members.isEmpty && members.allSatisfy {
+                if case .constant = $0 { return true }
+                return false
+            }
+        }
+        func modelValueParameter(_ reference: ParameterReference) -> Bool {
+            guard let slot = layout.parameters.first(where: { $0.reference == reference }),
+                  let name = binderNames[slot.binder],
+                  case .set(let members)? = parameters.first(where: { $0.name == name })?.value else { return false }
+            return allModelValues(members)
+        }
+        let explicitSymmetries = moduleMetadata.symmetrySets.compactMap { symmetry -> String? in
+            let supported = switch symmetry.domain {
+            case .finite(let members): allModelValues(members)
+            case .parameter(let reference): modelValueParameter(reference)
+            case .independentParameters(let first, let second): modelValueParameter(first) && modelValueParameter(second)
+            }
+            return supported ? "Symm\(symmetry.variableName)" : nil
+        }
         var result = try RenderedSpecification(_generatedModule: source,
             compilationIdentity: identity.value, declarations: config.declarations, _generatedConstants: module.constantValues,
             checkDeadlock: config.checkDeadlock, _generatedIntegerBitWidth: Int.bitWidth,
             _generatedIntrinsicInvariants: config.intrinsicInvariants, invariants: config.invariants,
             reachabilityProperties: config.reachabilityProperties, properties: config.properties, refinements: config.refinements,
-            symmetry: config.symmetry + (symmetry.map { [$0.operatorName] } ?? []), _derivedSymmetry: symmetry?.operatorName,
+            symmetry: explicitSymmetries + (symmetry.map { [$0.operatorName] } ?? []), _derivedSymmetry: symmetry?.operatorName,
             viewOperators: config.viewOperators, postconditionOperators: config.postconditionOperators,
             actions: actions, _generatedPlusCal: plusCalModule, _generatedPlusCalProfiles: profiles,
             _generatedPlusCalInitialSelection: plusCalInitialSelectionNames,

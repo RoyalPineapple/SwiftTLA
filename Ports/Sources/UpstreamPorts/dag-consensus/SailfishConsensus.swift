@@ -47,7 +47,7 @@ package enum SailfishConsensus {
                 If(v == genesis, then: 0, else: v[2].assuming(Int.self))
             }
             FormalDefinition("LeaderVertex", taking: Int.self) { r -> Expr<Vertex> in
-                If(r > 0, then: Pair<Member, Int>.literal(schedule[(r-1) % schedule.count + 1], r).assuming(Vertex.self), else: genesis)
+                If(r > 0, then: Pair<Member, Int>.literal(schedule[(r - 1).modulo(schedule.count) + 1], r).assuming(Vertex.self), else: genesis)
             }
             FormalDefinition("Children", taking: Vertex.self) { v -> Expr<Set<Vertex>> in
                 state.es.filter { e in e.first() == v }.mapping { e in e.second() }
@@ -149,7 +149,7 @@ package enum SailfishConsensus {
                 } }
             }
             Invariant("Liveness") {
-                rounds.allSatisfy { r in r < gst || schedule[(r-1) % schedule.count + 1] == Member.n1 || correct.allSatisfy { n in
+                rounds.allSatisfy { r in r < gst || schedule[(r - 1).modulo(schedule.count) + 1] == Member.n1 || correct.allSatisfy { n in
                     state.round[n] < r+2 || IntRange(1, through: state.log[n].count).contains { i in state.log[n][i] == FormalCall(as: Vertex.self,"LeaderVertex",r) }
                 } }
             }

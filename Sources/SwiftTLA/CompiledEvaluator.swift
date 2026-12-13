@@ -365,6 +365,7 @@ private enum EvaluatorTask {
     )
     case boundEnabledness(ActionID)
     case callReturn
+    case discardEvaluatedValue
     case localDomain(CompiledExpression, scope: EvaluatorScope)
     case store(EvaluatorThunk)
 }
@@ -680,9 +681,11 @@ struct CompiledEvaluator: Sendable {
                 }
                 try beginCall(tasks: &tasks, depth: &recursiveDepth)
                 var callScope = boundOperation.scope
+                var eager: [BinderID] = []
                 for (parameter, argument) in zip(parameters, arguments) {
                     switch (parameter, argument) {
                     case (.value(let binder, _), .value(let expression)):
+                        if definition.evaluatesArgumentsEagerly { eager.append(binder) }
                         callScope.bindings = callScope.bindings.binding(
                             expression,
                             from: argumentScope,
@@ -727,12 +730,16 @@ struct CompiledEvaluator: Sendable {
                 } else {
                     tasks.append(.expression(body, callScope))
                 }
+                scheduleEagerBindings(eager, scope: callScope, tasks: &tasks)
 
             case .boundEnabledness(let id):
                 let argument = try popValue(from: &values)
                 values.append(.boolean(try isEnabled(id, argument)))
             case .callReturn:
                 recursiveDepth -= 1
+
+            case .discardEvaluatedValue:
+                _ = try popValue(from: &values)
 
             case .localDomain(let body, let scope):
                 if try popValue(from: &values) == .boolean(false) {
@@ -963,6 +970,8 @@ struct CompiledEvaluator: Sendable {
                     } else {
                         tasks.append(.expression(function.body, callScope))
                     }
+                    scheduleEagerBindings(function.parameters.prefix(function.eagerArgumentCount).map(\.binder),
+                        scope: callScope, tasks: &tasks)
                 case .checkedCall:
                     throw CompiledEvaluationError.unresolvedOperator
                 case .operatorApplication(let operation, let arguments):
@@ -971,13 +980,14 @@ struct CompiledEvaluator: Sendable {
                         arguments: arguments,
                         argumentScope: scope
                     ))
-                case .letValue(let binder):
+                case .letValue(let binder, let eager):
                     let boundExpression = expression.children[0]
                     let body = expression.children[1]
 
                     var bodyScope = scope
                     bodyScope.bindings = bodyScope.bindings.binding(boundExpression, from: scope, to: binder, retainingIn: &pendingArguments)
                     tasks.append(.expression(body, bodyScope))
+                    if eager { scheduleEagerBindings([binder], scope: bodyScope, tasks: &tasks) }
                 case .randomSubset where expression.children.count == 2 &&
                     expression.children[1].computation.operation == .functionSet:
                     let space = expression.children[1].computation
@@ -995,7 +1005,12 @@ struct CompiledEvaluator: Sendable {
 
                     tasks.append(.expression(body, scope))
                 case .typeParameterValues: schedule(expression.operation, expression.children)
-                case .integerSet, .stringSet, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .assertView, .negate, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .not, .printT, .printReturning, .setLiteral, .in, .subset, .union, .intersection, .setDifference, .cardinality, .powerSet, .sequenceSet, .unionAll, .integerRange, .tupleLiteral, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleAppend, .tupleHead, .tupleTail, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .recordLiteral, .recordAccess, .domain, .sequenceFromSet, .sequenceFromFunction, .setSum, .functionSet, .randomSubset, .randomElement:
+                case .integerSet, .stringSet, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .swiftQuotient, .swiftRemainder,
+                     .assertView, .negate, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .not, .printT,
+                     .printReturning, .setLiteral, .in, .subset, .union, .intersection, .setDifference, .cardinality, .powerSet, .sequenceSet,
+                     .unionAll, .integerRange, .tupleLiteral, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleAppend, .tupleHead,
+                     .tupleTail, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .recordLiteral, .recordAccess, .domain, .sequenceFromSet,
+                     .sequenceFromFunction, .setSum, .functionSet, .randomSubset, .randomElement:
                     schedule(expression.operation, expression.children)
                 case .tupleReplacing, .tupleSwapping:
                     schedule(expression.operation, expression.children)
@@ -1012,6 +1027,13 @@ struct CompiledEvaluator: Sendable {
 }
 
 private extension CompiledEvaluator {
+    func scheduleEagerBindings(_ binders: [BinderID], scope: EvaluatorScope, tasks: inout [EvaluatorTask]) {
+        for binder in binders.reversed() {
+            tasks.append(.discardEvaluatedValue)
+            tasks.append(.expression(.boundValue(binder), scope))
+        }
+    }
+
     func beginCall(tasks: inout [EvaluatorTask], depth: inout Int) throws {
         guard depth < _NativeMachineOperations.maximumRecursiveDepth else {
             throw EvalError.recursionDepthExceeded(_NativeMachineOperations.maximumRecursiveDepth)
@@ -1055,6 +1077,12 @@ extension CompiledOperation {
             let dividend = try integer(popValue(from: &values))
             let divisor = try integer(popValue(from: &values))
             values.append(.integer(try nativeOperation { try _NativeMachineOperations.divide(dividend, divisor) }))
+        case .swiftQuotient, .swiftRemainder:
+            let divisor = try integer(popValue(from: &values))
+            let dividend = try integer(popValue(from: &values))
+            let operation = self == .swiftQuotient
+                ? _NativeMachineOperations.swiftQuotient : _NativeMachineOperations.swiftRemainder
+            values.append(.integer(try nativeOperation { try operation(dividend, divisor) }))
         case .modulo:
             let dividend = try integer(popValue(from: &values))
             let divisor = try integer(popValue(from: &values))

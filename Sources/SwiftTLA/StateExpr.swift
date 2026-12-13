@@ -33,7 +33,14 @@ public struct LocalOperator: Hashable, Sendable {
     public let body: StateExpr
     let sourceIssue: SourceModelIssue?
 
+    package let evaluatesArgumentsEagerly: Bool
+
     public init(_ name: String, parameters: [String] = [], domain: StateExpr? = nil, body: StateExpr) {
+        self.init(name, parameters: parameters, domain: domain, body: body, evaluatesArgumentsEagerly: false)
+    }
+
+    package init(_ name: String, parameters: [String], domain: StateExpr? = nil, body: StateExpr, evaluatesArgumentsEagerly: Bool) {
+        self.evaluatesArgumentsEagerly = evaluatesArgumentsEagerly
         self.name = name
         self.parameters = parameters
         self.domain = domain
@@ -122,6 +129,7 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
     public let body: StateExpr
     public let plusCalPhase: AuthoredPlusCalDeclarationPhase
     public let plusCalDependencies: [String]
+    package let evaluatesArgumentsEagerly: Bool
     let sourceIssue: SourceModelIssue?
 
     public init(
@@ -131,6 +139,14 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
         plusCalPhase: AuthoredPlusCalDeclarationPhase = .prelude,
         plusCalDependencies: [String] = []
     ) {
+        self.init(name: name, parameters: parameters, body: body, plusCalPhase: plusCalPhase,
+            plusCalDependencies: plusCalDependencies, evaluatesArgumentsEagerly: false)
+    }
+
+    package init(name: String, parameters: [FormalParameter], body: StateExpr,
+                 plusCalPhase: AuthoredPlusCalDeclarationPhase = .prelude, plusCalDependencies: [String] = [],
+                 evaluatesArgumentsEagerly: Bool) {
+        self.evaluatesArgumentsEagerly = evaluatesArgumentsEagerly
         self.name = name
         self.parameters = parameters
         self.body = body
@@ -292,6 +308,8 @@ public indirect enum StateExpr: Hashable, Sendable {
     case multiply(StateExpr, StateExpr)
     case divide(StateExpr, StateExpr)
     case modulo(StateExpr, StateExpr)
+    case swiftQuotient(StateExpr, StateExpr)
+    case swiftRemainder(StateExpr, StateExpr)
     case negate(StateExpr)
     case assertView(StateExpr, FormalValueShape)
     case nextState(StateExpr)
@@ -370,11 +388,17 @@ public indirect enum StateExpr: Hashable, Sendable {
     case recursiveCall(String, [StateExpr])
     /// A scoped TLA+ `LET name == value IN body` value expression.
     case letValue(String, StateExpr, StateExpr)
+    /// A Swift local whose initializer runs before the body, even if the body never reads it.
+    case swiftLetValue(String, StateExpr, StateExpr)
     case letIn([LocalOperator], StateExpr)
     /// A `switch` over a value of an enum whose cases carry payloads: one arm for each case, in declaration order.
     /// TLA+ reads it as a `CASE` on the record's tag with a `LET` for each bound payload value.
     case variantSwitch(StateExpr, [StateVariantArm])
 
+    var isSwiftLetValue: Bool {
+        if case .swiftLetValue = self { return true }
+        return false
+    }
 }
 
 /// One arm of a `switch` over an enum whose cases carry payloads: the case, its payload labels (nil when the payload

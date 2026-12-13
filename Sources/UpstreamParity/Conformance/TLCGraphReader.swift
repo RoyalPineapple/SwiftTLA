@@ -276,6 +276,8 @@ package struct TLCGraphReader: Sendable {
             return .executionError("TLC proved temporal tautology before graph exploration")
         case .assertionViolation:
             return .executionError("TLC assertion violation")
+        case .integerRepresentationLimit(let expression, let exitStatus):
+            return .executionError("TLC integer representation limit while evaluating \(expression) (exit status \(exitStatus))")
         case .failed(let exitStatus):
             return .executionError("TLC execution failed with exit status \(exitStatus)")
         }

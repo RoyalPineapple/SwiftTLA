@@ -13,7 +13,7 @@ struct ArrayValueTests {
             var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: input))
             try machine.send(.search)
             #expect(machine.state.found == expected)
-            let predicate = input.expr.contains { divisor in 1 % divisor == 0 }
+            let predicate = input.expr.contains { divisor in 1.modulo(divisor) == 0 }
             #expect(try compiledValue(predicate.stateExpr) == .bool(expected))
         }
 
@@ -26,7 +26,7 @@ struct ArrayValueTests {
             let before = machine.snapshot
             #expect(throws: nativeError) { try machine.send(.search) }
             #expect(machine.snapshot == before)
-            let predicate = input.expr.contains { divisor in 1 % divisor == 0 }
+            let predicate = input.expr.contains { divisor in 1.modulo(divisor) == 0 }
             #expect(throws: formalError) { try compiledValue(predicate.stateExpr) }
         }
     }
@@ -42,7 +42,7 @@ struct ArrayValueTests {
             try machine.send(.map)
             #expect(machine.state.kept == kept)
             #expect(machine.state.matches == flags)
-            let mapped = input.expr.filter { $0 != 2 }.map { 1 % $0 == 0 }
+            let mapped = input.expr.filter { $0 != 2 }.map { 1.modulo($0) == 0 }
             #expect(try compiledValue(mapped.stateExpr) == .tuple(flags.map(TLAValue.bool)))
         }
         for (input, error): ([Int], NativeMachineEvaluationError) in [

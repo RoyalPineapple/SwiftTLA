@@ -85,6 +85,18 @@ public enum MachineSimulator {
         }
     }
 
+    private typealias TemporalSafety<Machine: StateMachine> = [
+        (property: Machine.Property, predicates: [@Sendable (Machine.Snapshot, Machine.Snapshot) throws -> Bool])
+    ]
+
+    private static func temporalSafetyFailures<Machine: StateMachine>(
+        _ safety: TemporalSafety<Machine>, from source: Machine, to target: Machine
+    ) throws -> [Machine.Property] {
+        try safety.compactMap { property, predicates in
+            try predicates.contains { try !$0(source.snapshot, target.snapshot) } ? property : nil
+        }
+    }
+
     private static func runControlled<Machine: StateMachine, Generator: RandomNumberGenerator>(
         initialMachines: [Machine], limits: (maximumDepth: Int, traceCount: Int),
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
@@ -97,10 +109,17 @@ public enum MachineSimulator {
             throw ExplorationError.noInitialStates
         }
         let selectedFairness = behavior == .specification ? try (fairness ?? first.fairnessConditions()) : []
-        let temporal = Set(try first.temporalProperties(checking: checking.properties).keys)
-        if let unsupported = checking.properties.subtracting(Machine.invariantProperties).subtracting(temporal)
+        let temporal = try first.temporalProperties(checking: checking.properties)
+        if let unsupported = checking.properties.subtracting(Machine.invariantProperties).subtracting(temporal.keys)
             .map({ Machine.formalPropertyNames[$0] ?? String(reflecting: $0) }).sorted().first {
             throw ExplorationError.unsupportedValidationProperty(unsupported)
+        }
+        let temporalSafety: TemporalSafety<Machine> = temporal.keys.sorted {
+            (Machine.formalPropertyNames[$0] ?? String(reflecting: $0))
+                < (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))
+        }.compactMap { property in
+            let predicates = temporal[property]?.safetyPredicates ?? []
+            return predicates.isEmpty ? nil : (property, predicates)
         }
         var initialContext = CheckingContext(registers: try first.initialCheckingRegisters())
         try initialContext.advanceLevel()
@@ -108,8 +127,9 @@ public enum MachineSimulator {
         for machine in initialMachines {
             guard machine.hasSameConfiguration(as: first) else { throw ExplorationError.configurationMismatch }
             guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
-            let failures = try machine.violatedInvariants(checking: checking.properties, atLevel: initialContext.level)
-                .map(SafetyViolation.invariant)
+            let invariants = try machine.violatedInvariants(checking: checking.properties, atLevel: initialContext.level)
+            let temporalInvariants = try temporalSafetyFailures(temporalSafety, from: machine, to: machine)
+            let failures = (invariants + temporalInvariants).map(SafetyViolation.invariant)
             if !failures.isEmpty {
                 let result: NativeSimulationResult<Machine> = .counterexample(.init(
                     violations: failures, trace: [(nil, machine.snapshot)], checking: checking,
@@ -133,7 +153,7 @@ public enum MachineSimulator {
         try control.send(.finishAdmission)
 
         var result = try runTrace(initialMachines: eligibleInitial, first: first, maximumDepth: limits.maximumDepth,
-            checking: checking, behavior: behavior, fairness: selectedFairness,
+            checking: checking, behavior: (behavior, selectedFairness), temporalSafety: temporalSafety,
             control: &control, exclusions: &exclusions, using: &generator)
         try onTrace?(result)
         for _ in 1..<limits.traceCount {
@@ -143,7 +163,7 @@ public enum MachineSimulator {
             }
             try control.send(.continueRun)
             result = try runTrace(initialMachines: eligibleInitial, first: first, maximumDepth: limits.maximumDepth,
-                checking: checking, behavior: behavior, fairness: selectedFairness,
+                checking: checking, behavior: (behavior, selectedFairness), temporalSafety: temporalSafety,
                 control: &control, exclusions: &exclusions, using: &generator)
             try onTrace?(result)
         }
@@ -154,7 +174,7 @@ public enum MachineSimulator {
     /// Inspect one action in yield order. Raw failures take precedence over constraint admission.
     private static func inspectAction<Machine: StateMachine>(
         _ action: Machine.Action, from machine: Machine, configurationSource: Machine,
-        checking properties: Set<Machine.Property>, successorLevel: Int,
+        checking properties: Set<Machine.Property>, successorLevel: Int, temporalSafety: TemporalSafety<Machine>,
         context: inout CheckingContext<Machine.CheckingRegisters>, exclusions: inout NativeConstraintExclusions?
     ) throws -> (hasRawSuccessor: Bool, eligible: [Machine], failure: (Machine.Snapshot, [Machine.Property])?) {
         var eligible: [Machine] = []
@@ -163,7 +183,9 @@ public enum MachineSimulator {
             guard successor.hasSameConfiguration(as: configurationSource) else {
                 throw ExplorationError.configurationMismatch
             }
-            let failures = try successor.violatedInvariants(checking: properties, atLevel: successorLevel)
+            let invariants = try successor.violatedInvariants(checking: properties, atLevel: successorLevel)
+            let temporalInvariants = try temporalSafetyFailures(temporalSafety, from: machine, to: successor)
+            let failures = invariants + temporalInvariants
             if !failures.isEmpty {
                 failure = (successor.snapshot, failures)
                 return false
@@ -196,8 +218,8 @@ public enum MachineSimulator {
 
     private static func runTrace<Machine: StateMachine, Generator: RandomNumberGenerator>(
         initialMachines: [Machine], first: Machine, maximumDepth: Int, checking: ModelChecks<Machine.Property>,
-        behavior: ModelBehavior,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        behavior: (mode: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]),
+        temporalSafety: TemporalSafety<Machine>,
         control: inout SimulationControl.Machine, exclusions: inout NativeConstraintExclusions?, using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
         try control.send(.startTrace)
@@ -217,7 +239,8 @@ public enum MachineSimulator {
             var hasRawSuccessor = false
             for action in actions {
                 let observed = try inspectAction(action, from: machine, configurationSource: first,
-                    checking: checking.properties, successorLevel: nextLevel, context: &context, exclusions: &exclusions)
+                    checking: checking.properties, successorLevel: nextLevel, temporalSafety: temporalSafety,
+                    context: &context, exclusions: &exclusions)
                 hasRawSuccessor = hasRawSuccessor || observed.hasRawSuccessor
                 if let (boundary, failures) = observed.failure {
                     try control.send(.successorViolation)
@@ -237,7 +260,7 @@ public enum MachineSimulator {
                 }
                 try control.send(.deadEnd)
                 return try finishTrace(trace, reason: .deadEnd, first: first,
-                    checking: checking, behavior: behavior, fairness: fairness,
+                    checking: checking, behavior: behavior.mode, fairness: behavior.fairness,
                     machines: traceMachines, contexts: traceContexts, control: &control)
             }
             machine = selected.successors[Int.random(in: 0..<selected.successors.count, using: &generator)]
@@ -249,7 +272,7 @@ public enum MachineSimulator {
         }
         try control.send(.reachMaximumDepth)
         return try finishTrace(trace, reason: .maximumDepth, first: first,
-            checking: checking, behavior: behavior, fairness: fairness,
+            checking: checking, behavior: behavior.mode, fairness: behavior.fairness,
             machines: traceMachines, contexts: traceContexts, control: &control)
     }
 

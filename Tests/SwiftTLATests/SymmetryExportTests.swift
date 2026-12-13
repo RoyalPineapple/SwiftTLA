@@ -20,8 +20,8 @@ struct SymmetryExportTests {
         #expect(!bundle.cfg.contains("SYMMETRY"))
     }
 
-    @Test("Declared symmetry remains available without reducing the default TLC check")
-    func explicitSymmetryExportsToBothFiles() throws {
+    @Test("Primitive symmetry stays in the source but cannot select a TLC reduction")
+    func rejectsPrimitiveSymmetryReduction() throws {
         let rendered = try CompiledModel(source: """
         @TLAModel
         enum ExplicitSymmetry {
@@ -38,8 +38,9 @@ struct SymmetryExportTests {
         let bundle = rendered.tlaBundle
         #expect(bundle.tla.contains("SymmMembers == Permutations({1, 2})"))
         #expect(!bundle.cfg.contains("SYMMETRY"))
-        #expect(try rendered.tlaBundle(symmetryReduction: .enabled(maximumPermutationCount: 2))
-            .cfg.contains("SYMMETRY SymmMembers"))
+        #expect(throws: CompilationDiagnostic.self) {
+            try rendered.tlaBundle(symmetryReduction: .enabled(maximumPermutationCount: 2))
+        }
     }
 
     @Test("A validation scenario does not select declared symmetry by default")
@@ -140,6 +141,11 @@ private enum SymmetryScenarioModel {
         case a, b
         static var defaultValue: Self { .a }
         static let finiteValues: [Self] = [.a, .b]
+        var tlaValue: TLAValue { .constant(rawValue) }
+        init?(formalValue: TLAValue) {
+            guard case .constant(let name) = formalValue else { return nil }
+            self.init(rawValue: name)
+        }
     }
 
     struct State {
@@ -155,6 +161,8 @@ private enum SymmetryScenarioModel {
             let state = State.initially(in: initialScope,
                 value: .oneOf(Member.all))
 
+            Constant("a", Member.a)
+            Constant("b", Member.b)
             let members = Symmetry(Set(Member.all))
             members
             Do(Action.Label.choose, over: Member.all) { member in Assign(state.value, to: member) }

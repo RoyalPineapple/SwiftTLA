@@ -16,7 +16,7 @@ enum GeneratedArithmeticFailureOrderModel: Sendable {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GeneratedArithmeticFailureOrderModel") { state in
             Do(Action.compute) {
-                Assign(state.quotient, to: (state.numerator + 1) / (1 / state.divisor))
+                Assign(state.quotient, to: (state.numerator + 1).integerDivided(by: 1.integerDivided(by: state.divisor)))
             }
         }
     }
@@ -37,7 +37,7 @@ enum GeneratedNegativeModuloFailureModel: Sendable {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GeneratedNegativeModuloFailureModel") { state in
             Do(Action.compute) {
-                Assign(state.remainder, to: state.dividend % state.divisor)
+                Assign(state.remainder, to: state.dividend.modulo(state.divisor))
             }
         }
     }
@@ -58,7 +58,7 @@ enum GeneratedMembershipFailureOrderModel: Sendable {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GeneratedMembershipFailureOrderModel") { state in
             Do(Action.compute) {
-                Assign(state.found, to: SetExpr<Int>.literal(1 / state.divisor).contains(state.numerator + 1))
+                Assign(state.found, to: SetExpr<Int>.literal(1.integerDivided(by: state.divisor)).contains(state.numerator + 1))
             }
         }
     }
@@ -80,7 +80,7 @@ enum GeneratedTupleFailureOrderModel: Sendable {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GeneratedTupleFailureOrderModel") { state in
             Do(Action.compute) {
-                Assign(state.result, to: TupleExpr<Int>.literal(1 / state.divisor, state.numerator + 1).assuming(Array<Int>.self))
+                Assign(state.result, to: TupleExpr<Int>.literal(1.integerDivided(by: state.divisor), state.numerator + 1).assuming(Array<Int>.self))
             }
             Do(Action.overflow) {
                 Assign(state.result, to: TupleExpr<Int>.literal(state.numerator + 1, 0).assuming(Array<Int>.self))
@@ -109,9 +109,9 @@ enum GeneratedConditionalArithmeticFailureModel: Sendable {
 
             Do(Action.compute) {
                 If(state.attempt) {
-                    Assign(state.result, to: 1 / state.divisor)
+                    Assign(state.result, to: 1.integerDivided(by: state.divisor))
                 } else: {
-                    Assign(state.result, to: 1 / (state.divisor + 1))
+                    Assign(state.result, to: 1.integerDivided(by: state.divisor + 1))
                 }
             }
         }
@@ -136,9 +136,9 @@ enum GeneratedFallibleConditionModel: Sendable {
 
             Do(Action.compute) {
                 If(state.divisor + 1 > 0) {
-                    Assign(state.result, to: 1 / state.divisor)
+                    Assign(state.result, to: 1.integerDivided(by: state.divisor))
                 } else: {
-                    Assign(state.result, to: 1 / (state.divisor + 2))
+                    Assign(state.result, to: 1.integerDivided(by: state.divisor + 2))
                 }
             }
         }
@@ -164,7 +164,7 @@ enum GeneratedMembershipConditionalFailureModel: Sendable {
 
             Do(Action.compute) {
                 If(SetExpr<Int>.literal(1).contains(state.member)) {
-                    Assign(state.result, to: 1 / state.divisor)
+                    Assign(state.result, to: 1.integerDivided(by: state.divisor))
                 } else: {
                     Assign(state.result, to: 1)
                 }

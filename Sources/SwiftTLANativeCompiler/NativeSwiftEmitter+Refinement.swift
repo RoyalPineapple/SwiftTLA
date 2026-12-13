@@ -259,7 +259,7 @@ extension NativeSwiftEmitter {
                 }
                 """)
                 checks.append("""
-                if checking.contains(.\(propertyCases[refinement.id]!)), let failure = try graph.refinementFailure(\
+                if checking.contains(.\(propertyCases[refinement.id]!)), let failure = try graph._checkRefinement(.\(propertyCases[refinement.id]!), \
                 initialMachines: \(name).initialMachines(\(hasConfiguration ? "configuration: \(configuration)" : "")), \
                 mapping: _mapRefinement\(index)) {
                     failures[.\(propertyCases[refinement.id]!)] = failure
@@ -286,7 +286,7 @@ extension NativeSwiftEmitter {
                 checks.append("""
                 if checking.contains(.\(property)) {
                     func check(_ configuration: \(target).Configuration) throws -> RefinementFailure<Snapshot, Action>? {
-                        try graph.refinementFailure(
+                        try graph._checkRefinement(.\(property),
                             initialMachines: \(target).initialMachines(configuration: configuration),
                             abstractBehavior: .\(refinement.behavior.rawValue)
                         ) { try \(mapping)($0, configuration: configuration) }

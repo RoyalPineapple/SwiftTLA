@@ -164,7 +164,7 @@ struct CollectionWrite {
         for (index, step) in steps.enumerated() {
             let root: CompiledExpression
             switch step {
-            case .predicate(let predicate, _) where predicate.authoredArmOffset == nil || allowingConditions:
+            case .predicate(let predicate, _) where allowingConditions || predicate.guardObservation == nil:
                 root = predicate
             case .condition(let predicate, _) where allowingConditions: root = predicate
             case .otherwise where allowingConditions, .end where allowingConditions: continue
@@ -186,7 +186,7 @@ struct CollectionWrite {
                 switch node.operation {
                 case .boundValue(let id): read.insert(id)
                 case .value, .stateVariable, .controlLocation, .convert,
-                     .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate,
+                     .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .negate,
                      .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
                      .and, .or, .not, .ifThenElse, .recordLiteral, .recordAccess, .except,
                      .functionApply, .tupleAppend, .tupleLength, .tupleHead,

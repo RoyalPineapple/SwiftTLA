@@ -101,6 +101,8 @@ extension StateExpr {
         case .multiply(let l, let r): return .multiply(sub(l), sub(r))
         case .divide(let l, let r): return .divide(sub(l), sub(r))
         case .modulo(let l, let r): return .modulo(sub(l), sub(r))
+        case .swiftQuotient(let l, let r): return .swiftQuotient(sub(l), sub(r))
+        case .swiftRemainder(let l, let r): return .swiftRemainder(sub(l), sub(r))
         case .assertView(let value, let shape): return .assertView(sub(value), shape)
         case .nextState(let value): return .nextState(sub(value))
         case .stutteringStep(let value, let predicate): return .stutteringStep(sub(value), sub(predicate))
@@ -202,9 +204,11 @@ extension StateExpr {
                 }
             })
         case .recursiveCall(let n, let a): return .recursiveCall(n, a.map(sub))
-        case .letValue(let binder, let value, let body):
+        case .letValue(let binder, let value, let body), .swiftLetValue(let binder, let value, let body):
             let scoped = underBinder(binder, body: body)
-            return .letValue(scoped.name, sub(value), scoped.body)
+            let initializer = sub(value)
+            return expr.isSwiftLetValue
+                ? .swiftLetValue(scoped.name, initializer, scoped.body) : .letValue(scoped.name, initializer, scoped.body)
         case .variantSwitch(let subject, let arms):
             return .variantSwitch(sub(subject), arms.map { arm in
                 let scoped = underParameters(arm.bindings.compactMap { $0 }, body: arm.body)
@@ -220,7 +224,8 @@ extension StateExpr {
                         operation.name,
                         parameters: scoped.parameters,
                         domain: operation.domain.map(sub),
-                        body: scoped.body
+                        body: scoped.body,
+                        evaluatesArgumentsEagerly: operation.evaluatesArgumentsEagerly
                     )
                 },
                 sub(body)
@@ -271,6 +276,8 @@ extension StateExpr {
             case .multiply(let a, let b): return .multiply(visit(a), visit(b))
             case .divide(let a, let b): return .divide(visit(a), visit(b))
             case .modulo(let a, let b): return .modulo(visit(a), visit(b))
+            case .swiftQuotient(let a, let b): return .swiftQuotient(visit(a), visit(b))
+            case .swiftRemainder(let a, let b): return .swiftRemainder(visit(a), visit(b))
             case .assertView(let value, let shape): return .assertView(visit(value), shape)
             case .nextState(let value): return .nextState(visit(value))
             case .stutteringStep(let value, let predicate): return .stutteringStep(visit(value), visit(predicate))
@@ -382,8 +389,10 @@ extension StateExpr {
                 }
                 return .operatorApplication(renamedOperator, renamedArguments)
             case .recursiveCall(let name, let arguments): return .recursiveCall(rename(name), arguments.map(visit))
-            case .letValue(let name, let value, let body):
-                return .letValue(name, visit(value), visitUnderBindings([name], body))
+            case .letValue(let name, let value, let body), .swiftLetValue(let name, let value, let body):
+                let initializer = visit(value)
+                let result = visitUnderBindings([name], body)
+                return expression.isSwiftLetValue ? .swiftLetValue(name, initializer, result) : .letValue(name, initializer, result)
             case .variantSwitch(let subject, let arms):
                 return .variantSwitch(visit(subject), arms.map { arm in
                     StateVariantArm(caseName: arm.caseName, labels: arm.labels, bindings: arm.bindings,
@@ -411,7 +420,8 @@ extension StateExpr {
                             rename(operation.name),
                             parameters: operation.parameters,
                             domain: lowered.0,
-                            body: lowered.1
+                            body: lowered.1,
+                            evaluatesArgumentsEagerly: operation.evaluatesArgumentsEagerly
                         )
                     },
                     loweredBody
@@ -446,6 +456,6 @@ extension FormalOperatorDefinition {
             updatedParameters[index] = .value(name)
         }
         return Self(name: name, parameters: updatedParameters, body: scoped.body,
-            plusCalPhase: plusCalPhase, plusCalDependencies: plusCalDependencies)
+            plusCalPhase: plusCalPhase, plusCalDependencies: plusCalDependencies, evaluatesArgumentsEagerly: evaluatesArgumentsEagerly)
     }
 }

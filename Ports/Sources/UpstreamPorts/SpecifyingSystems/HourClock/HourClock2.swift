@@ -16,7 +16,7 @@ package enum HourClock2Model {
         #spec(State.self, actions: Action.self, named: "HourClock2", initially: .init(hr: 1...12)) { state in
             Algorithm("Clock") {
                 Loop(Action.tick) {
-                    state.hr.set(state.hr % 12 + 1)
+                    state.hr.set(state.hr.modulo(12) + 1)
                 }
                 Invariant("HCini") { (1...12).contains(state.hr) }
             }

@@ -13,6 +13,16 @@ enum UpstreamReferenceCache {
         let originRunID: String?
     }
 
+    static let receiptName = "reference-origin.json"
+
+    static func recordedGraphCapture(in directory: URL) throws -> GeneratedTLCOracleReport.Capture? {
+        let url = try RetainedFiles.resolve(directory.appendingPathComponent(receiptName), beneath: directory)
+        let receipt = try JSONDecoder().decode(Receipt.self, from: Data(contentsOf: url))
+        guard let graph = receipt.files["graph-events.bin.gz"],
+              let process = receipt.files["tlc-process.json"] else { return nil }
+        return .init(graphSHA256: graph, processSHA256: process)
+    }
+
     static func run(_ request: TLCProcessRequest, process: TLCProcessAdapter,
                     retainingIn output: URL, cache: URL, requireHit: Bool = false) throws -> TLCExecutionOutcome {
         try request.validateDeclaredBundle()
@@ -33,7 +43,6 @@ enum UpstreamReferenceCache {
             throw UpstreamTLCParityError.invalidOutcome("reference cache overlaps evidence output")
         }
         let entry = cache.appendingPathComponent(key)
-        let receiptName = "reference-origin.json"
         if fm.fileExists(atPath: entry.path) {
             let receiptURL = try RetainedFiles.resolve(entry.appendingPathComponent(receiptName), beneath: cache)
             let receipt = try JSONDecoder().decode(Receipt.self, from: Data(contentsOf: receiptURL))
@@ -47,9 +56,7 @@ enum UpstreamReferenceCache {
             if let jar = request.supplementalJar { expectedPin["supplementalJarSHA256"] = jar.sha256 }
             guard record?["caseID"] as? String == request.caseID,
                   record?["configuration"] as? String == request.bundle.cfg,
-                  let inputs = record?["inputs"] as? [[String: String]],
-                  Set(inputs) == Set(expectedInputs),
-                  inputs.count == expectedInputs.count,
+                  record?["inputs"] as? [[String: String]] == expectedInputs,
                   let pin = record?["toolPin"] as? NSDictionary, pin.isEqual(to: expectedPin),
                   let invocation = record?["invocation"] as? [String: Any],
                   let status = invocation["exitStatus"] as? Int32 else {
@@ -59,7 +66,7 @@ enum UpstreamReferenceCache {
                 stdout: String(contentsOf: entry.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8),
                 stderr: String(contentsOf: entry.appendingPathComponent("logs/tlc.stderr.log"), encoding: .utf8))
             let outcome = TLCExecutionOutcome(process: result, invocation: request.invocation)
-            if case .failed = outcome { throw UpstreamTLCParityError.invalidOutcome("failed upstream capture") }
+            guard !outcome.isToolFailure else { throw UpstreamTLCParityError.invalidOutcome("failed upstream capture") }
             try fm.copyItem(at: entry, to: output)
             print("upstream reference hit \(request.caseID) \(key)")
             return outcome
@@ -69,7 +76,7 @@ enum UpstreamReferenceCache {
             throw UpstreamTLCParityError.invalidOutcome("no upstream capture for these inputs: \(request.caseID) \(key)")
         }
         let outcome = try process.run(request, retainingIn: output)
-        if case .failed = outcome { return outcome }
+        guard !outcome.isToolFailure else { return outcome }
         let environment = ProcessInfo.processInfo.environment
         let files = try hashes(in: output)
         guard request.invocation != .finiteGraph || outcome != .completed || files["graph-events.bin.gz"] != nil else {
@@ -100,7 +107,7 @@ enum UpstreamReferenceCache {
                 guard values.isSymbolicLink == false else { throw UpstreamTLCParityError.invalidOutcome(name) }
                 if name == "logs", values.isDirectory == true { continue }
                 guard values.isRegularFile == true else { throw UpstreamTLCParityError.invalidOutcome(name) }
-                if name == "reference-origin.json" { continue }
+                if name == receiptName { continue }
                 guard allowed.contains(name) else { throw UpstreamTLCParityError.invalidOutcome(name) }
                 result[name] = SHA256.hex(try Data(contentsOf: file, options: .mappedIfSafe))
             }

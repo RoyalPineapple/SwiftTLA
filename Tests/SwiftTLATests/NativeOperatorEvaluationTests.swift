@@ -275,7 +275,7 @@ private enum DivisionArgumentOrder {
             let result = Var<Int>("result")
             Variable(result, 0)
             FormalDefinition("Divide", parameters: [.value("left"), .value("right")],
-                body: StateExpr.variable("left") / StateExpr.variable("right"))
+                body: StateExpr.variable("left").integerDivided(by: StateExpr.variable("right")))
             SwiftTLA.Action("divide") {
                 result.becomes(FormalCall("Divide", Expr<Int>(9_223_372_036_854_775_807) + 1, Expr<Int>(1) / 0))
             }
@@ -371,7 +371,7 @@ private enum MissingFunctionKey {
         })
     }
 
-    @Test("division evaluates the denominator argument before a failing numerator")
+    @Test("explicit formal division evaluates the denominator argument before a failing numerator")
     func denominatorArgumentFailsFirst() throws {
         var machine = try DivisionArgumentOrder.Machine.makeMachine()
         let before = machine.state

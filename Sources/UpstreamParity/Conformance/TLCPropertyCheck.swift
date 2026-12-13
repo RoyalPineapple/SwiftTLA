@@ -66,12 +66,10 @@ package struct TLCPropertyCheck: Sendable {
       }
       let outcome: TLCExecutionOutcome = execution == .failed(exitStatus: 13)
         ? .livenessViolation : execution
-      switch outcome {
-      case .temporalTautology, .failed:
+      if outcome == .temporalTautology || outcome.isToolFailure {
         var capture = try processAdapter.capture(request, retainingIn: directory)
         capture.unavailableCheckBundle = checked
         return capture
-      default: break
       }
       let check: ModelCheck
       if outcome == .deadlock {
@@ -148,7 +146,7 @@ package struct TLCPropertyCheck: Sendable {
       let outcome = try processAdapter.run(request, retainingIn: output)
       if outcome == .completed { return .satisfied }
       if outcome == .temporalTautology { return .temporalTautology }
-      if case .failed = outcome { return .unavailable }
+      if outcome.isToolFailure { return .unavailable }
       // A failed batch establishes no individual verdict. Validate its trace,
       // then isolate the checks to identify the disagreement with Swift.
       guard let property = passingChecks.first(where: { $0 != .deadlock }) else {
@@ -231,7 +229,7 @@ package struct TLCPropertyCheck: Sendable {
             try native.validateReachabilityWitness(trace, for: name)
             tlcResult = .reached(trace)
           case .unavailable: break
-          case .reached, .unreachable:
+          case .reached, .unreachable, .vacuous:
             throw EvidenceFormatError.invalidField(record: name, field: "unexpected TLC reachability outcome")
           }
         }

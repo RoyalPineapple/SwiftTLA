@@ -53,21 +53,16 @@ extension ConfiguredInt64 {
             return try .local(LocalDeclSyntax(declaration: .definition(declaration)))
         }
 
-        // Low limbs are unsigned. Their sums, including carry, fit in a TLC IntValue.
-        // The signed high limb retains any overflow until CanAdd checks its bounds.
-        func sum(_ position: UInt) throws -> ExprSyntax {
-            try arithmetic(.add, limb(a, position), limb(b, position))
-        }
-
-        func sum(_ position: UInt, carrying prior: IdentifierSyntax) throws -> ExprSyntax {
-            try arithmetic(.add, sum(position), arithmetic(.div, .reference(prior), radix))
-        }
-
-        func addition() throws -> ExprSyntax {
-            let limbs = try [(low, sum(5)), (second, sum(4, carrying: low)),
-                             (first, sum(3, carrying: second)), (high, sum(2, carrying: first))]
-            let declarations = try limbs.map { limb, body in
-                try DeclSyntax.definition(OperatorDeclSyntax(limb.text, body: body))
+        // A low limb's floor quotient is its carry (or borrow). Leave the
+        // high limb signed and unsliced until the caller checks overflow.
+        func combine(_ operation: ExprSyntax.Operator) throws -> ExprSyntax {
+            let positions: [(IdentifierSyntax, UInt)] = [(low, 5), (second, 4), (first, 3), (high, 2)]
+            let declarations = try positions.enumerated().map { index, entry in
+                let (name, position) = entry
+                let raw = try arithmetic(operation, limb(a, position), limb(b, position))
+                let value = try index == 0 ? raw
+                    : arithmetic(.add, raw, arithmetic(.div, .reference(positions[index - 1].0), radix))
+                return try DeclSyntax.definition(OperatorDeclSyntax(name.text, body: value))
             }
             let word = try ExprSyntax.tuple([tag, .reference(high)] + [first, second, low].map {
                 try arithmetic(.percent, .reference($0), radix)
@@ -81,11 +76,68 @@ extension ConfiguredInt64 {
                 arithmetic(.lessThanOrEqual, value, signedMaximum))
         }
 
-        func additionBound() throws -> ExprSyntax {
-            let addition = try call(.reference(IdentifierSyntax(validating: add)), [.reference(a), .reference(b)])
-            let top = try OperatorDeclSyntax(high.text, body: at(addition, .integer(2)))
+        func signedResultBound(_ name: String) throws -> ExprSyntax {
+            let result = try call(.reference(IdentifierSyntax(validating: name)), [.reference(a), .reference(b)])
+            let top = try OperatorDeclSyntax(high.text, body: at(result, .integer(2)))
             return try LetInExprSyntax(declarations: [.definition(top)], body: signedBounds(.reference(high)),
                 declarationTrivia: [.space], inTrivia: indented(4)).expression
+        }
+
+        func product() throws -> ExprSyntax {
+            let byteRadix = ExprSyntax.integer(256)
+            let left = try (0..<8).map { try IdentifierSyntax(validating: prefix + "LeftByte" + String($0)) }
+            let right = try (0..<8).map { try IdentifierSyntax(validating: prefix + "RightByte" + String($0)) }
+            let columns = try (0..<15).map { try IdentifierSyntax(validating: prefix + "ProductColumn" + String($0)) }
+
+            func bytes(_ word: IdentifierSyntax, names: [IdentifierSyntax]) throws -> [DeclSyntax] {
+                try names.enumerated().map { index, name in
+                    let field = try limb(word, UInt(5 - index / 2))
+                    let value = try arithmetic(index.isMultiple(of: 2) ? .percent : .div, field, byteRadix)
+                    return try .definition(OperatorDeclSyntax(name.text, body: value))
+                }
+            }
+
+            func column(_ index: Int) throws -> ExprSyntax {
+                // A column has at most eight products of signed or unsigned bytes.
+                let partials = try (max(0, index - 7)...min(index, 7)).map { offset in
+                    try arithmetic(.multiply, .reference(left[offset]), .reference(right[index - offset]))
+                }
+                let sum = try partials.dropFirst().reduce(partials[0]) { try arithmetic(.add, $0, $1) }
+                if index == 0 { return sum }
+                let carry = try arithmetic(.div, .reference(columns[index - 1]), byteRadix)
+                return try arithmetic(.add, sum, carry)
+            }
+
+            func byte(_ index: Int) throws -> ExprSyntax {
+                try arithmetic(.percent, .reference(columns[index]), byteRadix)
+            }
+
+            func pair(_ index: Int, highByte: ExprSyntax) throws -> ExprSyntax {
+                try arithmetic(.add, arithmetic(.multiply, highByte, byteRadix), byte(index))
+            }
+
+            let topByte = try byte(7)
+            let signedByte = try IfThenElseExprSyntax(condition: arithmetic(.lessThan, topByte, .integer(128)),
+                thenExpression: topByte, elseExpression: arithmetic(.subtract, topByte, byteRadix)).expression
+            let fitsSign = try IdentifierSyntax(validating: prefix + "ProductSign")
+            let sign = try IfThenElseExprSyntax(condition: arithmetic(.lessThan, topByte, .integer(128)),
+                thenExpression: .integer(0), elseExpression: TLAValue.integerSyntax(-1)).expression
+            let signByte = try arithmetic(.percent, .reference(fitsSign), byteRadix)
+            // The product fits precisely when its upper columns are sign extension of the low word.
+            var fits = ExprSyntax.equal(.reference(columns[14]), .reference(fitsSign))
+            for index in 8..<14 {
+                fits = try .binary(fits, .and, .equal(byte(index), signByte))
+            }
+            let word = try ExprSyntax.tuple([tag, pair(6, highByte: .parentheses(signedByte)),
+                pair(4, highByte: byte(5)), pair(2, highByte: byte(3)), pair(0, highByte: byte(1))])
+            let coefficients = try columns.enumerated().map { index, name in
+                try DeclSyntax.definition(OperatorDeclSyntax(name.text, body: column(index)))
+            }
+            let declarations = try bytes(a, names: left) + bytes(b, names: right) + coefficients
+                + [.definition(OperatorDeclSyntax(fitsSign.text, body: sign))]
+            return try LetInExprSyntax(declarations: declarations, body: .tuple([word, fits]),
+                declarationTrivia: [.space] + Array(repeating: indented(8), count: declarations.count - 1),
+                inTrivia: indented(4)).expression
         }
 
         func comparison() throws -> ExprSyntax {
@@ -124,15 +176,32 @@ extension ConfiguredInt64 {
         let lessReference = try ExprSyntax.reference(IdentifierSyntax(validating: less))
         let lessAB = try call(lessReference, [.reference(a), .reference(b)])
         let lessBA = try call(lessReference, [.reference(b), .reference(a)])
-        return try DeclListSyntax([
+        var declarations = try [
             instance(math, of: "Integers"), instance(sequence, of: "Sequences"),
-            definition(add, parameters, body: addition(), multiline: true),
-            definition(canAdd, parameters, body: additionBound(), multiline: true),
+            definition(add, parameters, body: combine(.add), multiline: true),
+            definition(canAdd, parameters, body: signedResultBound(add), multiline: true)
+        ]
+        if extendedArithmetic.contains(.subtract) {
+            declarations += try [
+                definition(subtract, parameters, body: combine(.subtract), multiline: true),
+                definition(canSubtract, parameters, body: signedResultBound(subtract), multiline: true)
+            ]
+        }
+        if extendedArithmetic.contains(.multiply) {
+            let outcome = try call(.reference(IdentifierSyntax(validating: multiplyOutcome)), [.reference(a), .reference(b)])
+            declarations += try [
+                definition(multiplyOutcome, parameters, body: product(), multiline: true),
+                definition(multiply, parameters, body: at(outcome, .integer(1))),
+                definition(canMultiply, parameters, body: at(outcome, .integer(2)))
+            ]
+        }
+        declarations += try [
             definition(less, parameters, body: comparison(), multiline: true),
             definition(lessEqual, parameters, body: PrefixOperatorExprSyntax(operator: .not, operand: lessBA).expression),
             definition(greater, parameters, body: lessBA),
             definition(greaterEqual, parameters, body: PrefixOperatorExprSyntax(operator: .not, operand: lessAB).expression),
             definition(inRange, [a], body: rangeCheck(), multiline: true)
-        ])
+        ]
+        return DeclListSyntax(declarations)
     }
 }

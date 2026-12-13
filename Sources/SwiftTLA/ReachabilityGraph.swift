@@ -24,6 +24,8 @@ public protocol StateMachine: Sendable {
     /// Build-time declaration ranges for authored invariants that have source metadata.
     static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { get }
     var configurationForReport: String? { get }
+    /// Maximum messages per queue of a composed pair, when the machine exposes that bound.
+    static var pairQueueCapacity: Int? { get }
     func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String]
     func describeForReport(_ snapshot: Snapshot) throws -> String
     func formalCall(for action: Action) throws -> FormalActionCall
@@ -69,9 +71,22 @@ public protocol StateMachine: Sendable {
         _ visit: (Action, Self) throws -> Bool,
         onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool
     ) throws -> Bool
+    /// A compiler-owned validity check for actions at a probed arrival. This does not
+    /// visit through the traversal's checking context or deliver application effects.
+    @_documentation(visibility: internal)
+    func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws
+    @_documentation(visibility: internal)
+    static var _recordsArrivalCheckingRegisters: Bool { get }
 }
 
 extension StateMachine {
+    @_documentation(visibility: internal)
+    public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {}
+
+    @_documentation(visibility: internal)
+    public static var _recordsArrivalCheckingRegisters: Bool { false }
+
+    public static var pairQueueCapacity: Int? { nil }
     public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String] { [] }
     public static var authoredBranchLocations: [Int: AuthoredBranchLocation] { [:] }
     public static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { [:] }
@@ -249,6 +264,14 @@ extension StateMachine {
     }
 }
 
+/// The missing evidence that prevents a native refinement verdict.
+public enum NativeRefinementUnavailableReason: String, Equatable, Sendable {
+    case viewOmittedSnapshots = "view-omitted-snapshots"
+    case traversalContext = "traversal-context"
+    case fairnessUnavailable = "fairness-unavailable"
+    case noFairBehavior = "no-fair-behavior"
+}
+
 public enum ExplorationError: Error, Equatable, Sendable {
     case invalidStateLimit(Int)
     case invalidSimulationDepth(Int)
@@ -264,6 +287,7 @@ public enum ExplorationError: Error, Equatable, Sendable {
     /// Zero identifies the starting snapshot. Subsequent indices identify action destinations.
     case replayMismatch(step: Int)
     case unsupportedRefinement(String)
+    case refinementUnavailable(NativeRefinementUnavailableReason)
     case undeclaredReachabilityProperty(String)
     case unsupportedValidationProperty(String)
     case viewRequiresStreamingValidation
@@ -370,6 +394,7 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
     /// Invariants violated at the first arrival at each state, in the order the machine reports them.
     fileprivate private(set) var violations: [Machine.Snapshot: [SafetyViolation<Machine.Property>]] = [:]
     fileprivate private(set) var deadlocked: [Int] = []
+    fileprivate private(set) var temporalProbeWitnesses: [Machine.Property: (snapshot: Machine.Snapshot, arrival: Arrival)] = [:]
     fileprivate private(set) var goalWitnesses: [Machine.Property: (snapshot: Machine.Snapshot, arrival: Arrival)] = [:]
     fileprivate private(set) var goalStates: [Machine.Property: Set<Machine.Snapshot>] = [:]
     fileprivate private(set) var arrivals: [Machine.Snapshot: Arrival] = [:]
@@ -381,8 +406,8 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
     /// The actual discovery edge for each numbered representative, retained for interrupted reports with goals.
     private var discoveryArrivals: [Arrival]?
 
-    package init(retainingPartialGoals: Bool = false) {
-        discoveryArrivals = retainingPartialGoals ? [] : nil
+    package init(retainingPartialFindings: Bool = false) {
+        discoveryArrivals = retainingPartialFindings ? [] : nil
     }
 
     package mutating func observe(_ event: MachineValidationEvent<Machine>) throws {
@@ -415,6 +440,10 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
             }
             if currentArrival?.recorded == true { violations[snapshot, default: []].append(.invariant(property)) }
             if arrivals.index(forKey: snapshot) == nil { arrivals[snapshot] = arrival }
+        case .temporalSafetyProbeFailure(let property, let snapshot, let predecessor, let action):
+            if temporalProbeWitnesses[property] == nil {
+                temporalProbeWitnesses[property] = (snapshot, .init(source: predecessor, action: action))
+            }
         case .deadlock(let state):
             guard snapshots.indices.contains(state) else { throw ExplorationError.configurationMismatch }
             deadlocked.append(state)
@@ -484,25 +513,29 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
         return (steps, branches)
     }
 
-    fileprivate func partialGoalPaths() throws -> ReachabilityGraph<Machine>.PartialGoalPaths {
-        guard let discoveryArrivals else { return [:] }
-        return try goalWitnesses.mapValues { witness in
-            // The final arrival may have been checked before admission. Follow the event's
-            // actual predecessor back through discovery edges, even when VIEW merged later edges.
-            var path = [(action: witness.arrival.action, state: witness.snapshot)]
-            var arrival = witness.arrival
-            var upperBound = discoveryArrivals.count
-            while let source = arrival.source {
-                guard source >= 0, source < upperBound, arrival.action != nil else {
-                    throw ExplorationError.configurationMismatch
+    fileprivate func partialFindings() throws -> ReachabilityGraph<Machine>.PartialFindings {
+        guard let discoveryArrivals else { return (goals: [:], temporalSafety: [:]) }
+        func paths(_ findings: [Machine.Property: (snapshot: Machine.Snapshot, arrival: Arrival)]) throws
+            -> ReachabilityGraph<Machine>.ArrivalPaths {
+            try findings.mapValues { witness in
+                // Follow actual discovery edges to the final checked arrival, even when
+                // VIEW redirected other edges or the terminal state was excluded.
+                var path = [(action: witness.arrival.action, state: witness.snapshot)]
+                var arrival = witness.arrival
+                var upperBound = discoveryArrivals.count
+                while let source = arrival.source {
+                    guard source >= 0, source < upperBound, arrival.action != nil else {
+                        throw ExplorationError.configurationMismatch
+                    }
+                    arrival = discoveryArrivals[source]
+                    path.append((arrival.action, snapshots[source]))
+                    upperBound = source
                 }
-                arrival = discoveryArrivals[source]
-                path.append((arrival.action, snapshots[source]))
-                upperBound = source
+                guard arrival.action == nil else { throw ExplorationError.configurationMismatch }
+                return path.reversed()
             }
-            guard arrival.action == nil else { throw ExplorationError.configurationMismatch }
-            return path.reversed()
         }
+        return try (goals: paths(goalWitnesses), temporalSafety: paths(temporalProbeWitnesses))
     }
 }
 
@@ -517,12 +550,13 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         _ emit: (MachineValidationEvent<Machine>) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property>
 
-    package typealias PartialGoalPaths = [Machine.Property: [(action: Machine.Action?, state: Machine.Snapshot)]]
+    package typealias ArrivalPaths = [Machine.Property: [(action: Machine.Action?, state: Machine.Snapshot)]]
+    package typealias PartialFindings = (goals: ArrivalPaths, temporalSafety: ArrivalPaths)
 
     package struct CheckObservation {
         let resolveFairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>])?
         let fairnessResolved: (Bool) -> Void
-        let partialGoals: (PartialGoalPaths) -> Void
+        let partialFindings: (PartialFindings) -> Void
     }
 
     private let machine: Machine
@@ -542,6 +576,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     public let reachabilityResults: [Machine.Property: ReachabilityOutcome<Machine.Snapshot>]
     package let reachabilityTargets: [Machine.Property: Set<Machine.Snapshot>]
     public private(set) var refinementFailures: [Machine.Property: RefinementFailure<Machine.Snapshot, Machine.Action>] = [:]
+    private var refinementUnavailableReasons: [Machine.Property: NativeRefinementUnavailableReason] = [:]
     public private(set) var temporalResults: [Machine.Property: TemporalAnalysis<Machine.Snapshot, Machine.Action?>] = [:]
     private var checker: LivenessChecker<Int, Machine.Action, Int>?
     let selectedFairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
@@ -559,13 +594,20 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     package enum RefinementVerdict: Sendable {
         case satisfied
         case violated(RefinementFailure<Machine.Snapshot, Machine.Action>)
-        case unavailable
+        case unavailable(NativeRefinementUnavailableReason)
     }
 
     /// The verdict for a selected refinement. A concrete failure is decisive even if VIEW omitted other behavior.
     package func refinementVerdict(for property: Machine.Property) -> RefinementVerdict {
         if let failure = refinementFailures[property] { return .violated(failure) }
-        return viewOmittedSnapshots || checkingContextAccess?.mayDependOnTraversal == true ? .unavailable : .satisfied
+        if let reason = refinementUnavailableReasons[property] ?? refinementScopeLimit { return .unavailable(reason) }
+        return .satisfied
+    }
+
+    private var refinementScopeLimit: NativeRefinementUnavailableReason? {
+        if checkingContextAccess?.mayDependOnTraversal == true { return .traversalContext }
+        if viewOmittedSnapshots { return .viewOmittedSnapshots }
+        return nil
     }
 
     public var initialStates: Set<Machine.Snapshot> { Set(initialIDs.map { snapshots[$0] }) }
@@ -695,16 +737,16 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             }
             observation?.fairnessResolved(fairnessFailure == nil)
         }
-        let onPartialGoals = observation?.partialGoals
-        let retainingPartialGoals = onPartialGoals != nil && Machine.reachabilityProperties.contains(where: checking.properties.contains)
-        var capture = ReachabilityGraphCapture<Machine>(retainingPartialGoals: retainingPartialGoals)
+        let onPartialFindings = observation?.partialFindings
+        let pathProperties = checking.properties.subtracting(Machine.invariantProperties).subtracting(Machine.refinementProperties)
+        var capture = ReachabilityGraphCapture<Machine>(retainingPartialFindings: onPartialFindings != nil && !pathProperties.isEmpty)
         let summary: MachineValidationSummary<Machine.Property>
         do {
             summary = try search(checking.retainingGraph, stopOnViolation, stopOnReachability != nil, scopes) {
                 try capture.observe($0)
             }
         } catch let limit as ObservedNativeStateLimit {
-            if let onPartialGoals { onPartialGoals(try capture.partialGoalPaths()) }
+            if let onPartialFindings { onPartialFindings(try capture.partialFindings()) }
             throw limit
         }
         switch summary.completion {
@@ -736,7 +778,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             witness.locations = Machine.authoredBranchLocations
             witness.branchEvidence = path.branches
             witness.branchIDs = path.branches.compactMapValues { $0.yields.first(where: \.retained)?.arm }
-            if let onPartialGoals { onPartialGoals(try capture.partialGoalPaths()) }
+            if let onPartialFindings { onPartialFindings(try capture.partialFindings()) }
             return .counterexample(witness)
         case .decisiveReachability:
             guard let finding = capture.lastGoal else { throw ExplorationError.configurationMismatch }
@@ -794,28 +836,42 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         fairnessEnabledness = enabledness
         self.fairnessFailure = fairnessFailure
         let properties = try machine.temporalProperties(checking: checking.properties)
+        for (property, recorded) in capture.temporalProbeWitnesses where properties[property] != nil {
+            let trace = try capture.trace(to: .arrival(recorded.snapshot, recorded.arrival, []),
+                excluding: viewEvidence?.redirectedEdges ?? [])
+            temporalResults[property] = .init(status: .violated, reason: .violatingSafetyPrefix,
+                safetyPrefix: .init(states: trace.steps.map(\.state), actions: trace.steps.dropFirst().map(\.action),
+                    isOutsideRetainedGraph: true))
+        }
         if checkingContextAccess?.mayDependOnTraversal == true {
-            temporalResults = properties.mapValues { _ in
-                .init(status: .unavailable, reason: .traversalContext, enabledActions: [:], fairComponents: [], rejectedComponents: [])
+            for property in properties.keys where temporalResults[property] == nil {
+                temporalResults[property] = .init(status: .unavailable, reason: .traversalContext)
             }
         } else if !properties.isEmpty {
-            let checker = try temporalChecker()
+            let checker = try fairnessFailure == nil ? temporalChecker() : livenessChecker(fairness: [], enabledness: nil)
             let snapshots = snapshots
             let initialIDs = initialIDs
-            temporalResults = try properties.mapValues { condition in
-                let indexed = condition.map { predicate -> @Sendable (Int, Int) throws -> Bool in
+            for (property, condition) in properties {
+                let boundary = temporalResults[property]?.safetyPrefix
+                let selected = boundary == nil ? condition : .all(condition.safetyPredicates.map { .always($0) })
+                let indexed = selected.map { predicate -> @Sendable (Int, Int) throws -> Bool in
                     { source, target in try predicate(snapshots[source], snapshots[target]) }
                 }
-                let result = try checker.analyze(indexed, initialStates: initialIDs,
+                let result = try checker.analyze(indexed, initialStates: initialIDs, checkSafetyPrefixes: true,
+                    fairnessAvailable: fairnessFailure == nil,
                     renderScope: { fairness[$0].name }).map(state: { snapshots[$0] }, action: { $0 })
+                if let boundary {
+                    guard let retained = result.safetyPrefix, retained.states.count <= boundary.states.count else { continue }
+                }
                 // A retained concrete lasso can establish a violation. Proving satisfaction needs
                 // the behaviors of the discarded snapshots as well.
-                if result.status == .satisfied, viewOmittedSnapshots {
-                    return .init(status: .unavailable, reason: .viewOmittedSnapshots,
+                if viewOmittedSnapshots, result.status == .satisfied || result.status == .vacuous {
+                    temporalResults[property] = .init(status: .unavailable, reason: .viewOmittedSnapshots,
                         enabledActions: result.enabledActions, fairComponents: result.fairComponents,
                         rejectedComponents: result.rejectedComponents)
+                } else {
+                    temporalResults[property] = result
                 }
-                return result
             }
         }
         refinementFailures = try machine.refinementFailures(in: &self, checking: checking.properties)
@@ -911,7 +967,22 @@ extension ReachabilityGraph {
             enabledness: indexedEnabledness)
     }
 
+    @_documentation(visibility: internal)
+    public mutating func _checkRefinement<Abstract: StateMachine>(
+        _ property: Machine.Property, initialMachines: [Abstract], abstractBehavior: ModelBehavior = .specification,
+        mapping: (Machine.Snapshot) throws -> Abstract
+    ) throws -> RefinementFailure<Machine.Snapshot, Machine.Action>? {
+        do {
+            return try refinementFailure(initialMachines: initialMachines, abstractBehavior: abstractBehavior, mapping: mapping)
+        } catch ExplorationError.refinementUnavailable(let reason) {
+            refinementUnavailableReasons[property] = reason
+            return nil
+        }
+    }
+
     /// Checks a native abstraction with stuttering, including its fairness.
+    /// A nil result establishes refinement within the checked behavior. Insufficient
+    /// evidence throws `ExplorationError.refinementUnavailable` with the reason.
     public mutating func refinementFailure<Abstract: StateMachine>(
         initialMachines: [Abstract], abstractBehavior: ModelBehavior = .specification,
         mapping: (Machine.Snapshot) throws -> Abstract
@@ -953,7 +1024,11 @@ extension ReachabilityGraph {
                 }
             }
         }
-        if !fairness.isEmpty, checkingContextAccess?.mayDependOnTraversal != true {
+        if checkingContextAccess?.mayDependOnTraversal == true {
+            throw ExplorationError.refinementUnavailable(.traversalContext)
+        }
+        if !fairness.isEmpty {
+            if fairnessFailure != nil { throw ExplorationError.refinementUnavailable(.fairnessUnavailable) }
             // Enabledness includes all abstract successors, even targets absent from the concrete graph.
             for abstract in mapped { _ = try abstractSuccessors(abstract) }
             let projections = mapped.map(\.snapshot)
@@ -982,7 +1057,12 @@ extension ReachabilityGraph {
                             cycleActions: witness.cycleActions))
                 }
             }
+            if let reason = refinementScopeLimit { throw ExplorationError.refinementUnavailable(reason) }
+            if try !checker.hasFairBehavior(initialStates: initialIDs) {
+                throw ExplorationError.refinementUnavailable(.noFairBehavior)
+            }
         }
+        if let reason = refinementScopeLimit { throw ExplorationError.refinementUnavailable(reason) }
         return nil
     }
 }

@@ -61,6 +61,14 @@ Apply these rules when designing a feature, authoring a port, or reviewing a gen
 6. **Let the run choose its question.** A model owns the configuration type and the meaning of its predicates. A peer checks declaration supplies concrete values, selected claims, and expectations. Pass that same run to native checking and TLA+ export. See [the camera's selected checks](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraChecks.swift).
 7. **Preserve observable behavior across representations.** Compare complete initial states, labeled transitions, ordered requests, reached failures with their operands and preceding bindings, and selected checking outcomes. For an upstream port, keep the published configuration and document any representation mapping in the comparator. Report bounded runs with their limits. An exhaustive comparison establishes agreement for that configuration. Proving preservation for every accepted program also requires a checked connection to both compiler outputs.
 
+### Authored Swift source
+
+Disk export, macro expansion and the engine generator use the same Swift source
+nesting limit of 256. The limit counts Swift parser nesting, including brackets
+and braces around the model. The same policy applies to reached linked
+declarations and authored type spellings. Compilation diagnoses malformed source
+or a source that exceeds that limit before lowering it.
+
 ### Types first
 
 SwiftTLA exists to use Swift's type system to make TLA+ better. Every feature
@@ -129,9 +137,41 @@ Swift tests do not invoke it.
 | Default checks | Check every declared property in each scenario; require explicit expected-failure overrides |
 | Results | Represent counterexamples and reachability witnesses as checking results |
 
-The overflow row is an acceptance requirement, not a claim about the current
-TLA+ emitter. It still renders unbounded integer arithmetic; the failure
-relation is missing.
+### Integer arithmetic
+
+Swift `Int` operators use Swift semantics in constants, typed expressions,
+helpers and state updates. Division `/` truncates toward zero. Remainder
+`%` has the dividend's sign and accepts either sign of nonzero divisor.
+For example, `5 / -2 == -2`, `-7 % 3 == -1`, and `7 % -2 == 1`.
+Arithmetic evaluates the left operand, then the right operand, then the
+operation. Division and remainder by zero and the `Int.min` / `-1` overflow
+pair report a model evaluation failure; the step commits no state.
+
+Use `value.integerDivided(by: divisor)` when porting TLA+ `\div` and
+`value.modulo(divisor)` when porting TLA+ `%`. Formal division rounds
+toward negative infinity. Formal modulo requires a positive divisor and
+returns a nonnegative remainder. The explicit formal operations retain
+their right-before-left evaluation order and existing failure identities.
+
+The formal export uses mathematical integer expressions and guards. TLC's
+ordinary integer representation is signed 32-bit. Both values and the
+intermediate arithmetic evaluated by TLC must fit that representation.
+
+| Operation | Ordinary TLC integers | Configured Int64 |
+| --- | --- | --- |
+| Addition, subtraction, multiplication | Within executable intermediate bounds | Full signed scalar word with a guarded overflow outcome |
+| Equality and integer order | Within executable bounds | Across signed scalar words |
+| Swift division and remainder, formal division and modulo | Within executable intermediate bounds | Unsupported |
+| Negation | Within executable intermediate bounds | Unsupported |
+| Integer expressions inside collections, procedures or external operators | Within executable intermediate bounds | Unsupported |
+
+The compiler selects the word representation only for eligible scalar
+modules. It supports literal initial values and eligible action bodies,
+using existing scalar binding conversions. It does not extend eligibility
+to collection-shaped values, formal imports, temporal properties or fairness.
+An arithmetic limit or interrupted TLC run is incomplete comparison
+evidence. The generated Swift machine retains Swift `Int` behavior.
+
 The expression-selection row records the generated Swift behavior. Exact-output
 fixtures cover integer, Boolean, finite-enum, closed String and sequence, and
 state-held integer-sequence choices; selected no-match cases have matching TLA+
@@ -755,6 +795,8 @@ Temporal("hypothesis", .conditional(value == 0,
 The conditional predicate selects a branch at the initial state of each behavior.
 That branch remains selected when the state changes or paths from different initial states merge.
 The native checker evaluates branch predicates only in states reachable from the initial states that selected that branch.
+A genuine temporal obligation needs a reachable behavior that meets the selected fairness conditions.
+When complete exploration finds no such behavior, native checking reports vacuity and leaves the requirement undetermined.
 TLA+ export retains the temporal `IF ... THEN ... ELSE ...` expression.
 A counterexample retains the initial state that selected the violated branch.
 Incomplete exploration cannot satisfy a conditional claim.
@@ -782,7 +824,8 @@ The claim can appear inside `.all` and either branch of `.conditional`.
 The compiler retains a typed successor-state expression until native generation or TLA+ serialization.
 It does not encode successor reads in variable names.
 Native checking uses generated predicates over the same snapshots and transitions as application execution.
-A counterexample includes the violating transition and a fair continuation.
+A top-level action invariant can fail with a finite prefix ending at the violating transition.
+A genuine temporal violation, including a step predicate under a temporal conditional, requires a fair continuation.
 A successor read in an initializer, invariant, state liveness predicate, or another successor read fails compilation.
 The compile-time expression evaluator cannot evaluate transition predicates and reports an explicit failure.
 
@@ -882,10 +925,12 @@ compilation. The native checker retains the complete unreduced graph. A plain
 model export also keeps TLC unreduced; it retains the permutation operator so
 an explicit reduction request or validation scenario can select it.
 `usingSymmetry` selects one registered, model-owned declaration for that
-scenario's TLC configuration. An absent selection keeps TLC unreduced; a
-foreign or duplicate selection fails compilation. A scenario selecting symmetry
-and a temporal or refinement check fails compilation at the selected symmetry
-handle; an unselected declaration does not prohibit a safety-only scenario.
+scenario's TLC configuration. Each configured member must be a TLC model value.
+A Swift enum member can supply one by returning `.constant(rawValue)` from
+`tlaValue`. Selecting a group over ordinary numbers, strings, or Booleans fails
+formal export. An absent selection keeps TLC unreduced, and a foreign or duplicate
+selection fails compilation. A selected temporal property or fair refinement
+also prevents symmetry reduction.
 The selection changes neither transitions nor native checking. Native/TLC
 orbit evidence remains an acceptance obligation, not a different scope rule.
 
@@ -1106,6 +1151,31 @@ use successors before constraint filtering. Invariant checks include all initial
 states and generated successors, including excluded candidates. These rules
 match the [pinned TLC checker](https://github.com/tlaplus/tlaplus/blob/867aefb69ffc2452031292587b389d1fc3eb43ff/tlatools/org.lamport.tlatools/src/tlc2/tool/ModelChecker.java#L406-L451).
 
+
+Top-level `Always` and `alwaysStep` obligations also inspect excluded arrivals.
+A violation there retains a finite prefix to the actual arrival. Genuine
+liveness checks use the admitted graph and the raw enabledness of each fair
+action. An excluded successor therefore can keep a fair action enabled while
+providing no admitted progress. A check with no reachable fair behavior reports
+vacuity.
+
+The configured formal export checks `__SwiftTLAEvaluationOK` at states that
+TLC probes, including excluded arrivals. Native checking uses the generated
+visitor at those arrivals. If both an action evaluation and a selected invariant
+fail at one arrival, the decisive native check reports the evaluation failure.
+The arriving candidate supplies the checking level and the run's current register
+values. Writes made during this native probe stay in its isolated context.
+This preserves the traversal's real action and constraint effects.
+
+Formal failure predicates cover fallible expressions whose reached guards and
+bindings the renderer can represent without replaying checking effects. A
+failure behind a nonrepeatable register write has no general generated-TLC
+correspondence. Native action evaluation can still report that failure. A
+native boundary error identifies the action and evaluation reason. Some errors,
+such as checked integer overflow, include their operands. When the emitted
+invocation's failure sequence matches its recorded assignment history, the
+error also retains the failed site and ordered preceding writes internally.
+
 A constrained graph can omit the final state of a valid invariant counterexample.
 The result must retain that state and its incoming transition separately from
 the constrained graph. A backend that cannot represent this witness must fail
@@ -1186,6 +1256,10 @@ Validation("published") { Bind(Node, to: fiveNodes) }
 
 View-based exploration records complete representative states for diagnostics,
 but graph equality compares the complete, typed view values and labeled edges.
+An omitted snapshot prevents a positive temporal or refinement verdict. A
+concrete counterexample remains decisive. The direct `refinementFailure` method
+throws `ExplorationError.refinementUnavailable` when the retained graph cannot
+establish the result.
 Representatives chosen by the two independent checkers need not be identical.
 During native capture the checker supplies the event's snapshot and search level.
 The generated scenario supplies the identity already evaluated for an admitted
@@ -1617,8 +1691,9 @@ For bounded sampling, a scenario declares
 `.simulating(traces: 100, maximumDepth: 100)`; `maximumDepth` defaults to 100.
 Both bounds must be positive. Sampling uses the generated machine and selected
 invariants, temporal properties, or deadlock check; selected reachability or
-refinement checks and satisfied expectations are invalid. Temporal simulation
-checks the sampled trace graph under specification behavior. Fairness enabledness
+refinement checks and satisfied expectations are invalid. Simulation checks
+top-level state and action invariants at reached probes. For genuine temporal
+obligations, it checks the sampled trace graph under specification behavior. Fairness enabledness
 is evaluated from generated-machine transitions at each sampled state, not
 inferred from sampled edges. Inconsistent enabledness for a revisited state is
 inconclusive. A sampled counterexample is a

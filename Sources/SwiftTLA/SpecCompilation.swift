@@ -2589,7 +2589,8 @@ private struct CanonicalSpecificationEncoder {
                 return node("operatorParameter", [canonical, String(arity)])
             }
         }
-        return node("operator-definition", [
+        let tag = definition.evaluatesArgumentsEagerly ? "swift-operator-definition" : "operator-definition"
+        return node(tag, [
             definition.name,
             canonicalList(parameters),
             node("expression", [stateKey(definition.body, environment: environment, next: &next)])
@@ -3034,12 +3035,12 @@ extension CompiledProgram {
         if generatedRefinements.contains(where: { ($0.parameters + $0.state).contains { $0.value.expression.containsFold } }) {
             renderer.declareFoldRight()
         }
-        if structuralPath.isEmpty && allowConfiguredIntegers && isEligibleForConfiguredInt64 {
+        if structuralPath.isEmpty, allowConfiguredIntegers, let arithmetic = configuredInt64Arithmetic {
             let occupied = reserved.union(binderNames.values).union(modelValues)
                 .union(layout.actions.map(\.renderedName)).union(moduleNames.values)
             var prefix = "__\(renderedName)_Int64"
             while occupied.contains(where: { $0.hasPrefix(prefix) }) { prefix += "_" }
-            renderer.configuredInt64 = ConfiguredInt64(prefix: prefix)
+            renderer.configuredInt64 = ConfiguredInt64(prefix: prefix, extendedArithmetic: arithmetic)
         }
         try renderer.install(expressionOutlining, reserving: reserved.union(modelValues)
             .union(metadata.modelValueSymbols.values).union(binderNames.values)

@@ -417,7 +417,8 @@ package struct FormalModuleClosure: Sendable {
               name: "\(namespace)!\(definition.name)", parameters: scoped.parameters,
               body: StateExpr.renamingRecursiveCalls(in: scoped.body) {
                 definitionNames.contains($0) ? "\(namespace)!\($0)" : $0
-              }
+              },
+              evaluatesArgumentsEagerly: scoped.evaluatesArgumentsEagerly
             )
           }
         }
@@ -692,7 +693,7 @@ package struct FormalModuleClosure: Sendable {
 
     func actionFreeNames(_ action: ActionExpr) -> Set<String> {
       switch action {
-      case .assign(_, let value), .guard_(let value), .authoredGuard(let value, _):
+      case .assign(_, let value), .guard_(let value), .authoredGuard(let value, _), .queueCapacityGuard(let value):
         return value.freeVariableNames
       case .unchanged:
         return []

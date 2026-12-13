@@ -26,7 +26,7 @@ struct CheckingContextTests {
 
     @Test("a handwritten compound register mutation can read the prior value inside its write access")
     func scopesUnclassifiedRegisterMutation() {
-        let observations = CheckingContextObservations(registerMutationMayRead: true)
+        let observations = CheckingContextObservations()
         var context = CheckingContext(registers: Registers(), observations: observations)
         context.registers.firstFreeze += 1
         let access = observations.observed
@@ -34,6 +34,31 @@ struct CheckingContextTests {
         #expect(access.writesRegisters)
         #expect(access.registerMutationMayRead)
         #expect(access.mayDependOnTraversal)
+    }
+
+    @Test("a register assignment is classified using the operation the key path performs")
+    func distinguishesStoredAndComputedRegisterAssignment() {
+        struct Values: Sendable {
+            var count = 1
+            var accumulates: Int {
+                get { count }
+                set { count += newValue }
+            }
+        }
+
+        let storage = CheckingContextObservations()
+        var direct = CheckingContext(registers: Values(), observations: storage)
+        direct._assignCheckingRegister(7, at: \.count)
+        #expect(storage.observed.writesRegisters)
+        #expect(!storage.observed.mayDependOnTraversal)
+        #expect(direct.registers.count == 7)
+
+        let accessor = CheckingContextObservations()
+        var computed = CheckingContext(registers: Values(), observations: accessor)
+        computed._assignCheckingRegister(7, at: \.accumulates)
+        #expect(accessor.observed.writesRegisters)
+        #expect(accessor.observed.registerMutationMayRead)
+        #expect(computed.registers.count == 8)
     }
 
     @Test("generated checking and application calls share transitions and snapshots")
@@ -172,14 +197,16 @@ struct CheckingContextTests {
         #expect(report.description.contains("Observed traversal path"))
     }
 
-    @Test("BFS shares registers across states, uses shortest discovery levels, and resets between runs")
+    @Test("Handwritten inout accesses stay conservatively scoped even with public generated-machine conformance")
     func threadsRunContext() throws {
         let initial = CheckingContextProbe(machine: try ConvergingFrontiers.Machine.makeMachine(.init(node: 1)))
         for _ in 0..<2 {
             let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 130)
-            #expect(graph.checkingContextAccess?.registerMutationMayRead == true)
+            try #require(graph.checkingContextAccess?.registerMutationMayRead == true)
+            #expect(graph.checkingContextAccess?.writesRegisters == true)
             #expect(graph.transitions.count == 130)
             #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 130)
         }
+        print("Semantic probe · handwritten-register-mutation · traversal-dependent")
     }
 }

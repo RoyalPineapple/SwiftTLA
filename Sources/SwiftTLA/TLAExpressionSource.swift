@@ -79,6 +79,15 @@ enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
         }
     }
 
+    func multiplying(_ rhs: Self) -> Self {
+        // SANY rejects a bare unary minus to the right of multiplication.
+        let isNegative = switch rhs {
+        case .syntax(let expression): expression.expressionKind == .prefix(.negative)
+        case .text(let spelling): spelling.first == "-"
+        }
+        return infix(.multiply, isNegative ? rhs.parenthesized() : rhs)
+    }
+
     func prefixed(_ operation: ExprSyntax.PrefixOperator, separator: String = "") -> Self {
         Self.assembling([self], spelling: { operation.rawValue + separator + description }) {
             ExprSyntax.retainingPrefix(operation, $0[0])
@@ -280,7 +289,7 @@ extension CompiledOperation {
             }
             let expression = PrefixOperatorExprSyntax(operator: op, operand: args[0]).expression
             return self == .domain || self == .unionAll ? expression : .parentheses(expression)
-        case .letValue(let binder) where args.count == 2:
+        case .letValue(let binder, _) where args.count == 2:
             let definition = try OperatorDeclSyntax(binderName(binder), body: args[0])
             return try .parentheses(LetInExprSyntax(definitions: [definition], body: args[1]).expression)
         case .functionSet where args.count == 2:

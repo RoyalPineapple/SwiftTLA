@@ -26,7 +26,7 @@ struct ViewRefinementTests {
         #expect(replay.snapshot == target)
         #expect(replay.state.history == 2)
         #expect(replay.state.phase == initial.state.phase)
-        #expect(fullReport.propertyResults[.History]?.observed == .violated)
+        try #require(fullReport.propertyResults[.History]?.observed == .violated)
         #expect(fullReport.selectionSummary == .failed)
 
         let projected = try scenario(view: .phaseOnly).checkReport(maximumStates: 4)
@@ -42,7 +42,9 @@ struct ViewRefinementTests {
         #expect(projectedGraph.refinementFailures[.History] == nil)
         #expect(projected.propertyResults[.History]?.expected == .satisfied)
         #expect(projected.propertyResults[.History]?.observed == nil)
-        #expect(projected.selectionSummary == .undetermined)
+        try #require(projected.coverage.propertyResults[.History]?.refinementUnavailableReason == .viewOmittedSnapshots)
+        try #require(projected.selectionSummary == .undetermined)
+        print("Semantic probe · refinement-redirect · full=violated · reduced=unavailable")
     }
 
     @Test("merging distinct starting snapshots leaves refinement undetermined without any edges")
@@ -66,6 +68,7 @@ struct ViewRefinementTests {
         #expect(graph.transitions.values.allSatisfy { $0.isEmpty })
         #expect(projected.propertyResults[.History]?.expected == .satisfied)
         #expect(projected.propertyResults[.History]?.observed == nil)
+        #expect(projected.coverage.propertyResults[.History]?.refinementUnavailableReason == .viewOmittedSnapshots)
         #expect(projected.selectionSummary == .undetermined)
     }
 
@@ -88,6 +91,22 @@ struct ViewRefinementTests {
         #expect(graph.transitions[target]?.first?.target == source)
         #expect(bad.propertyResults[.ScaledHistory]?.observed == .violated)
         #expect(bad.selectionSummary == .failed)
+    }
+
+    @Test("The direct refinement query cannot confirm an omitted VIEW edge")
+    func directQueryRejectsOmittedBehavior() throws {
+        var graph = try scenario(view: .phaseOnly).explore(maximumStates: 4)
+        let configuration = try FairRefinementTarget.Configuration(N: 1)
+        let initial = try FairRefinementTarget.Machine.initialMachines(configuration: configuration)
+        let abstractStart = try #require(initial.first)
+        var abstractNext = abstractStart
+        try abstractNext.send(.advance)
+        try #require(throws: (any Error).self) {
+            try graph.refinementFailure(initialMachines: initial, abstractBehavior: .initialAndNext) { snapshot in
+                snapshot.state.history == 0 ? abstractStart : abstractNext
+            }
+        }
+        print("Semantic probe · view-omission · refinement=unavailable")
     }
 
     @Test("the parity runner cannot turn an omitted refinement step into a pass")

@@ -24,9 +24,9 @@ package enum BranchwiseConjunctionFailureOrderModel: Sendable {
                 Either {
                     Assign(state.selected, to: 0)
                 } or: {
-                    Assign(state.selected, to: 1 % state.modulus)
+                    Assign(state.selected, to: 1.modulo(state.modulus))
                 }
-                Assign(state.result, to: 1 / state.divisor)
+                Assign(state.result, to: 1.integerDivided(by: state.divisor))
             }
             let selectionFloor = Invariant("SelectionFloor") { state.selected >= -1 }
             let resultNonnegative = Invariant("ResultNonnegative") { state.result >= 0 }

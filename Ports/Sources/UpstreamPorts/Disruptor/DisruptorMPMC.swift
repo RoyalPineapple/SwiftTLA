@@ -82,12 +82,12 @@ package enum DisruptorMPMCModel {
 
             // Each lap reuses the slot and reverses the bit that means published.
             FormalDefinition("IsPublished", taking: Int.self) { sequence -> Expr<Bool> in
-                state.published[sequence % bufferSize] == ((sequence / bufferSize) % 2 == 0)
+                state.published[sequence.modulo(bufferSize)] == (sequence.integerDivided(by: bufferSize).modulo(2) == 0)
             }
 
             Do(Action.Label.beginWrite, over: writers) { writer in
                 let sequence = state.nextSequence
-                let slotIndex = sequence % bufferSize
+                let slotIndex = sequence.modulo(bufferSize)
                 Guard(readers.allSatisfy { reader in state.readPosition[reader] >= sequence - bufferSize })
                 Guard(state.phase[writer] == Phase.advance)
                 state.claimedSequence[writer].set(sequence)
@@ -98,7 +98,7 @@ package enum DisruptorMPMCModel {
             }
             Do(Action.Label.endWrite, over: writers) { writer in
                 let sequence = state.claimedSequence[writer]
-                let slotIndex = sequence % bufferSize
+                let slotIndex = sequence.modulo(bufferSize)
                 Guard(state.phase[writer] == Phase.access)
                 state.phase[writer].set(Phase.advance)
                 state.buffer.writers[slotIndex].remove(writer)
@@ -106,7 +106,7 @@ package enum DisruptorMPMCModel {
             }
             let beginRead = Do(Action.Label.beginRead, over: readers) { reader in
                 let sequence = state.readPosition[reader] + 1
-                let slotIndex = sequence % bufferSize
+                let slotIndex = sequence.modulo(bufferSize)
                 Guard(state.phase[reader] == Phase.advance && FormalCall(as: Bool.self, "IsPublished", sequence))
                 state.phase[reader].set(Phase.access)
                 state.buffer.readers[slotIndex].insert(reader)
@@ -114,7 +114,7 @@ package enum DisruptorMPMCModel {
             }
             let endRead = Do(Action.Label.endRead, over: readers) { reader in
                 let sequence = state.readPosition[reader] + 1
-                let slotIndex = sequence % bufferSize
+                let slotIndex = sequence.modulo(bufferSize)
                 Guard(state.phase[reader] == Phase.access)
                 state.phase[reader].set(Phase.advance)
                 state.buffer.readers[slotIndex].remove(reader)

@@ -171,7 +171,7 @@ extension ParserSession {
             parameters: signature.parameters.map { parameter in
                 parameter.arity.map { .operator(parameter.name, arity: $0) } ?? .value(parameter.name, typeName: parameter.typeName)
             },
-            body: result, plusCalPhase: .define, plusCalDependencies: dependencies)
+            body: result, plusCalPhase: .define, plusCalDependencies: dependencies, evaluatesArgumentsEagerly: true)
     }
 
     /// The local operator takes one value. Higher-order operands remain in the outer helper's lexical scope.
@@ -197,7 +197,7 @@ extension ParserSession {
         let localScope = recursiveScope.extending(binding: name, to: .variable(parameterName),
             shape: helperShape(parameter.type, generics: generics, bindings: [:]))
         let expression = try decodeHelperLocalBody(body, scope: localScope, helper: helper)
-        return (LocalOperator(function, parameters: [parameterName], body: expression), recursiveScope)
+        return (LocalOperator(function, parameters: [parameterName], body: expression, evaluatesArgumentsEagerly: true), recursiveScope)
     }
 
     private func decodeHelperLocalBody(
@@ -249,7 +249,7 @@ extension ParserSession {
             throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: last)
         }
         var result = try decodeHelperExpression(resultSyntax, scope: scope, helper: name)
-        for binding in lets.reversed() { result = .letValue(binding.name, binding.value, result) }
+        for binding in lets.reversed() { result = .swiftLetValue(binding.name, binding.value, result) }
         return result
     }
 
@@ -271,7 +271,7 @@ extension ParserSession {
 
     /// `name(arguments)`, where `name` is a helper the model calls, or a closure parameter of the helper being read.
     func decodeHelperFunctionCall(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
-        guard !recordLinkedLibraryAmbiguity(call, scope: scope) else { return nil }
+        guard !recordLinkedLibraryIssue(call, scope: scope) else { return nil }
         if let (library, function) = linkedLibraryFunction(call, scope: scope) {
             do {
                 let signature = try helperSignature(function)

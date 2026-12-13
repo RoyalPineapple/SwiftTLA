@@ -53,12 +53,12 @@ package enum LeastCircularSubstringModel {
                 }
                 Do(Action.readFailureLink) { state.matched.set(state.failureLinks[state.cursor - state.bestStart - 1]) }
                 Do(Action.compareAfterMatch) {
-                    If(state.input[state.cursor % state.length] != state.input[(state.bestStart + state.matched + 1) % state.length] && state.matched != -1) {
+                    If(state.input[state.cursor.modulo(state.length)] != state.input[(state.bestStart + state.matched + 1).modulo(state.length)] && state.matched != -1) {
                         Goto(Action.compareRotations)
                     } else: { Goto(Action.compareFirstCharacter) }
                 }
                 Do(Action.compareRotations) {
-                    If(state.input[state.cursor % state.length] < state.input[(state.bestStart + state.matched + 1) % state.length]) {
+                    If(state.input[state.cursor.modulo(state.length)] < state.input[(state.bestStart + state.matched + 1).modulo(state.length)]) {
                         Goto(Action.shiftCandidate)
                     } else: { Goto(Action.followFailureLink) }
                 }
@@ -68,12 +68,12 @@ package enum LeastCircularSubstringModel {
                     Goto(Action.compareAfterMatch)
                 }
                 Do(Action.compareFirstCharacter) {
-                    If(state.input[state.cursor % state.length] != state.input[(state.bestStart + state.matched + 1) % state.length] && state.matched == -1) {
+                    If(state.input[state.cursor.modulo(state.length)] != state.input[(state.bestStart + state.matched + 1).modulo(state.length)] && state.matched == -1) {
                         Goto(Action.compareStarts)
                     } else: { Goto(Action.extendMatch) }
                 }
                 Do(Action.compareStarts) {
-                    If(state.input[state.cursor % state.length] < state.input[(state.bestStart + state.matched + 1) % state.length]) {
+                    If(state.input[state.cursor.modulo(state.length)] < state.input[(state.bestStart + state.matched + 1).modulo(state.length)]) {
                         Goto(Action.replaceCandidate)
                     } else: { Goto(Action.clearFailureLink) }
                 }

@@ -8,6 +8,7 @@ package enum ValidationVerdict: String, Codable, Sendable {
     case reached
     case unreachable
     case unavailable
+    case vacuous
 
     package func satisfies(_ expected: ValidationExpectation) -> Bool {
         switch (expected, self) {
@@ -158,7 +159,6 @@ package enum NativeValidationRunner {
         }
         let graph: ReachabilityGraph<Scenario.Machine>?
         if preparation.needsGraph {
-            if let fairnessFailure = preparation.fairnessFailure { throw fairnessFailure }
             guard let enabledness = batch.fairnessEnabledness else {
                 throw NativeValidationRunnerError.unavailable("fairness enabledness")
             }
@@ -170,7 +170,7 @@ package enum NativeValidationRunner {
                 checking: .init(properties: scenario.checking.properties.subtracting(preparation.safety),
                     checkDeadlock: false),
                 behavior: scenario.behavior, fairness: preparation.fairness, enabledness: enabledness,
-                viewEvidence: batch.viewEvidence, checkingContextAccess: batch.checkingContextAccess)
+                fairnessFailure: preparation.fairnessFailure, viewEvidence: batch.viewEvidence, checkingContextAccess: batch.checkingContextAccess)
         } else {
             graph = nil
         }
@@ -197,15 +197,18 @@ package enum NativeValidationRunner {
                 switch analysis.status {
                 case .satisfied: verdict = .satisfied
                 case .violated: verdict = .violated
-                case .unavailable where analysis.reason == .traversalContext: verdict = .unavailable
+                case .vacuous: verdict = .vacuous
+                case .unavailable where analysis.reason == .traversalContext || analysis.reason == .fairnessUnavailable:
+                    verdict = .unavailable
                 case .unavailable: throw NativeValidationRunnerError.unavailable(name)
                 }
             } else if preparation.refinement.contains(property), let graph {
                 switch graph.refinementVerdict(for: property) {
                 case .satisfied: verdict = .satisfied
                 case .violated: verdict = .violated
-                case .unavailable where batch.checkingContextAccess?.mayDependOnTraversal == true: verdict = .unavailable
-                case .unavailable: throw NativeValidationRunnerError.unavailable(name)
+                case .unavailable(.noFairBehavior): verdict = .vacuous
+                case .unavailable(.traversalContext), .unavailable(.fairnessUnavailable): verdict = .unavailable
+                case .unavailable(.viewOmittedSnapshots): throw NativeValidationRunnerError.unavailable(name)
                 }
             } else {
                 throw ExplorationError.unsupportedValidationProperty(name)
@@ -259,6 +262,7 @@ package enum NativeValidationRunner {
         var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock)
         checking.capturesViewEvidence = preparation.capturesViewEvidence
         checking.capturesCheckingContextAccess = true
+        checking.boundaryTemporalProperties = scenario.checking.properties.subtracting(preparation.safety).subtracting(preparation.refinement)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         let batch = try MachineValidationEvidence.write(
             scenario: scenario, initialMachines: preparation.initialOutcomes.states, caseID: caseID,
@@ -295,6 +299,7 @@ package enum NativeValidationRunner {
         var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock)
         checking.capturesViewEvidence = preparation.capturesViewEvidence
         checking.capturesCheckingContextAccess = true
+        checking.boundaryTemporalProperties = scenario.checking.properties.subtracting(preparation.safety).subtracting(preparation.refinement)
         let searchStartedAt = DispatchTime.now().uptimeNanoseconds
         let batch = try scenario.runValidation(
             initialMachines: preparation.initialOutcomes.states, maximumStates: maximumStates,
@@ -500,10 +505,9 @@ package enum NativeValidationRunner {
         guard records.next() == nil else {
             throw NativeValidationRunnerError.invalidCoverage("sampled native trace stream")
         }
-        let invariantChecks = scenario.checking.properties.intersection(Scenario.Machine.invariantProperties)
-        let names = scenario.formalPropertyNames
+        // `sample` records both authored invariants and finite temporal safety findings
+        // as violations. Fair-lasso and deadlock evidence were rejected above.
         guard let failedInvariant, observed.properties[failedInvariant] == .violated,
-              invariantChecks.contains(where: { names[$0] == failedInvariant }),
               matchesSampledReport(report, observed) else {
             throw NativeValidationRunnerError.invalidCoverage("sampled native report")
         }

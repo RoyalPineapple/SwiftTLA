@@ -16,7 +16,7 @@ enum SingleCandidateDivisionFailureModel: Sendable {
         #spec(State.self, actions: Action.self, named: "SingleCandidateDivisionFailureModel") { state in
             Do(Action.pick) {
                 Choose(0...0) { candidate in
-                    Assign(state.result, to: 1 / state.divisor)
+                    Assign(state.result, to: 1.integerDivided(by: state.divisor))
                 }
             }
         }
@@ -37,7 +37,7 @@ enum MixedCandidateDivisionFailureModel: Sendable {
         #spec(State.self, actions: Action.self, named: "MixedCandidateDivisionFailureModel") { state in
             Do(Action.pick) {
                 Choose(0...1) { candidate in
-                    Assign(state.result, to: 1 / candidate)
+                    Assign(state.result, to: 1.integerDivided(by: candidate))
                 }
             }
         }
@@ -59,7 +59,7 @@ enum EitherBranchDivisionFailureModel: Sendable {
         #spec(State.self, actions: Action.self, named: "EitherBranchDivisionFailureModel") { state in
             Do(Action.pick) {
                 Either {
-                    Assign(state.result, to: 1 / state.divisor)
+                    Assign(state.result, to: 1.integerDivided(by: state.divisor))
                 } or: {
                     Assign(state.result, to: 1)
                 }
@@ -84,9 +84,9 @@ enum EitherDistinctFailuresModel: Sendable {
         #spec(State.self, actions: Action.self, named: "EitherDistinctFailuresModel") { state in
             Do(Action.pick) {
                 Either {
-                    Assign(state.result, to: 1 / state.divisor)
+                    Assign(state.result, to: 1.integerDivided(by: state.divisor))
                 } or: {
-                    Assign(state.result, to: 1 % state.modulus)
+                    Assign(state.result, to: 1.modulo(state.modulus))
                 }
             }
         }
@@ -111,7 +111,7 @@ enum EitherChoiceAfterDivisionFailureModel: Sendable {
 
             Do(Action.pick) {
                 Either {
-                    Assign(state.result, to: 1 / state.divisor)
+                    Assign(state.result, to: 1.integerDivided(by: state.divisor))
                 } or: {
                     Assign(state.result, to: Select(from: Set<Int>([1])) { _ in false })
                 }
@@ -159,8 +159,8 @@ enum OrderedCandidateFailuresModel: Sendable {
             Do(Action.pick) {
                 Choose(0...1) { candidate in
                     Assign(state.result, to: If(candidate == 0,
-                        then: 1 / candidate,
-                        else: 1 % state.modulus))
+                        then: 1.integerDivided(by: candidate),
+                        else: 1.modulo(state.modulus)))
                 }
             }
         }
@@ -190,8 +190,8 @@ enum OrderedEnumCandidateFailuresModel: Sendable {
             Do(Action.pick) {
                 Choose(Candidate.all) { candidate in
                     Assign(state.result, to: If(candidate == Candidate.alpha,
-                        then: 1 % state.divisor,
-                        else: 1 % state.modulus))
+                        then: 1.modulo(state.divisor),
+                        else: 1.modulo(state.modulus)))
                 }
             }
         }
@@ -219,8 +219,8 @@ enum ParameterizedStringCandidateFailuresModel: Sendable {
             Do(Action.pick) {
                 With(config.members) { candidate in
                     Assign(state.result, to: If(candidate == "alpha",
-                        then: 1 / state.divisor,
-                        else: 1 % state.modulus))
+                        then: 1.integerDivided(by: state.divisor),
+                        else: 1.modulo(state.modulus)))
                 }
             }
             let bothFail = SwiftTLA.Validation(label: "Both fail") {
@@ -258,8 +258,8 @@ enum ParameterizedModelValueCandidateFailuresModel: Sendable {
             Do(Action.pick) {
                 With(config.members) { candidate in
                     Assign(state.result, to: If(candidate == Member.alpha,
-                        then: 1 / state.divisor,
-                        else: 1 % state.modulus))
+                        then: 1.integerDivided(by: state.divisor),
+                        else: 1.modulo(state.modulus)))
                 }
             }
             let bothFail = SwiftTLA.Validation(label: "Both fail") {
@@ -295,8 +295,8 @@ enum ParameterDerivedDictionaryKeyFailuresModel: Sendable {
             Do(Action.pick) {
                 With(config.tables[1].keys) { candidate in
                     Assign(state.result, to: If(candidate == "alpha",
-                        then: 1 / state.divisor,
-                        else: 1 % state.modulus))
+                        then: 1.integerDivided(by: state.divisor),
+                        else: 1.modulo(state.modulus)))
                 }
             }
             let configured = SwiftTLA.Validation {
@@ -330,7 +330,7 @@ enum CoordinateCandidateFailuresModel: Sendable {
             Do(Action.pick) {
                 With(state.coordinates) { point in
                     state.result.set(If(point.first() == -1 && point.second() == 3,
-                        then: 1 / state.divisor, else: 1 % state.modulus))
+                        then: 1.integerDivided(by: state.divisor), else: 1.modulo(state.modulus)))
                 }
             }
         }
@@ -364,8 +364,8 @@ enum StateDependentStringCandidateFailuresModel: Sendable {
             Do(Action.pick) {
                 With(state.members) { candidate in
                     Assign(state.result, to: If(candidate == "alpha" || candidate == "é",
-                        then: 1 / state.divisor,
-                        else: 1 % state.modulus))
+                        then: 1.integerDivided(by: state.divisor),
+                        else: 1.modulo(state.modulus)))
                 }
             }
         }
@@ -419,7 +419,7 @@ enum ConditionalChoiceThenModuloFailureModel: Sendable {
 
             Do(Action.compute) {
                 If(Select(from: Set<Bool>([true])) { _ in state.selector == 1 }) {
-                    Assign(state.result, to: 1 % state.divisor)
+                    Assign(state.result, to: 1.modulo(state.divisor))
                 } else: {
                     Assign(state.result, to: 2)
                 }
@@ -449,7 +449,7 @@ enum ExpressionConditionalFailureModel: Sendable {
             Do(Action.compute) {
                 Assign(state.result, to: If(state.mode == 1,
                     then: Select(from: Set<Int>([1])) { _ in false },
-                    else: 1 % state.divisor))
+                    else: 1.modulo(state.divisor)))
             }
         }
     }
@@ -475,11 +475,11 @@ enum ShortCircuitFailureModel: Sendable {
                 divisor: .oneOf(IntRange(0, through: 1)))
 
             Do(Action.conjunction) {
-                Guard(state.enabled && (1 % state.divisor == 0))
+                Guard(state.enabled && (1.modulo(state.divisor) == 0))
                 Assign(state.result, to: 1)
             }
             Do(Action.disjunction) {
-                Guard(state.enabled || (1 % state.divisor == 0))
+                Guard(state.enabled || (1.modulo(state.divisor) == 0))
                 Assign(state.result, to: 2)
             }
         }
@@ -507,7 +507,7 @@ enum NestedShortCircuitFailureModel: Sendable {
                 divisor: .oneOf(IntRange(0, through: 1)))
 
             Do(Action.advance) {
-                Guard(state.enabled && (state.ready || (1 % state.divisor == 0)))
+                Guard(state.enabled && (state.ready || (1.modulo(state.divisor) == 0)))
                 Assign(state.result, to: 1)
             }
         }
@@ -535,7 +535,7 @@ enum ConditionalShortCircuitFailureModel: Sendable {
                 divisor: .oneOf(IntRange(0, through: 1)))
 
             Do(Action.advance) {
-                Guard(state.enabled && If(state.ready, then: true, else: 1 % state.divisor == 0))
+                Guard(state.enabled && If(state.ready, then: true, else: 1.modulo(state.divisor) == 0))
                 Assign(state.result, to: 1)
             }
         }
@@ -563,7 +563,7 @@ enum BranchingBooleanFailureModel: Sendable {
                 divisor: .oneOf(IntRange(0, through: 1)))
 
             Do(Action.advance) {
-                Guard(If(state.enabled, then: state.ready && (1 % state.divisor == 0),
+                Guard(If(state.enabled, then: state.ready && (1.modulo(state.divisor) == 0),
                     else: !(state.ready && true)))
                 Assign(state.result, to: 1)
             }
@@ -593,7 +593,7 @@ enum ConditionalBooleanAssignmentModel: Sendable {
 
             Do(Action.advance) {
                 Assign(state.result,
-                    to: If(state.enabled, then: state.ready && (1 % state.divisor == 0), else: !state.ready))
+                    to: If(state.enabled, then: state.ready && (1.modulo(state.divisor) == 0), else: !state.ready))
             }
         }
     }
@@ -621,7 +621,7 @@ enum BoundConditionalBodyFailureModel: Sendable {
                 Let(If(state.mode == 1,
                     then: Select(from: Set<Int>([1])) { _ in false },
                     else: 1)) { bound in
-                    Assign(state.result, to: bound.expr % state.divisor)
+                    Assign(state.result, to: bound.expr.modulo(state.divisor))
                 }
             }
         }
@@ -649,7 +649,7 @@ enum ConjunctiveAlternativeFailureModel: Sendable {
                     Assign(state.selected, to: 1)
                 }
                 Either {
-                    Assign(state.result, to: 1 / state.divisor)
+                    Assign(state.result, to: 1.integerDivided(by: state.divisor))
                 } or: {
                     Assign(state.result, to: 1)
                 }
@@ -675,7 +675,7 @@ enum UndefinedChoiceDomainModel: Sendable {
                 divisor: .oneOf(IntRange(0, through: 1)))
 
             Do(Action.pick) {
-                With(SetExpr<Int>.literal(1 / state.divisor)) { candidate in
+                With(SetExpr<Int>.literal(1.integerDivided(by: state.divisor))) { candidate in
                     Assign(state.result, to: candidate)
                 }
             }
@@ -719,7 +719,7 @@ enum RecordCandidateFailuresModel: Sendable {
                 With(state.messages) { message in
                     let first = message.recordFields.contains("a")
                         && message.assuming(Reply.self).a == 0 && message.assuming(Reply.self).z == 1
-                    state.value.set(If(first, then: 1 / state.divisor, else: 1 % state.modulus))
+                    state.value.set(If(first, then: 1.integerDivided(by: state.divisor), else: 1.modulo(state.modulus)))
                 }
             }
         }
@@ -741,7 +741,7 @@ enum SendCandidateOrderModel: Sendable {
         #spec(State.self, actions: Action.self, named: "SendCandidateOrderModel") { state in
             Do(Action.lateFailure) {
                 Choose(0...2) { candidate in
-                    Assign(state.result, to: 2 / (2 - candidate))
+                    Assign(state.result, to: 2.integerDivided(by: 2 - candidate))
                 }
             }
             Do(Action.duplicate) {

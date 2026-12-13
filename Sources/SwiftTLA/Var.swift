@@ -228,8 +228,8 @@ extension StateExpr {
   public static func +(lhs: StateExpr, rhs: StateExpr) -> StateExpr { .add(lhs, rhs) }
   public static func -(lhs: StateExpr, rhs: StateExpr) -> StateExpr { .subtract(lhs, rhs) }
   public static func *(lhs: StateExpr, rhs: StateExpr) -> StateExpr { .multiply(lhs, rhs) }
-  public static func /(lhs: StateExpr, rhs: StateExpr) -> StateExpr { .divide(lhs, rhs) }
-  public static func %(lhs: StateExpr, rhs: StateExpr) -> StateExpr { .modulo(lhs, rhs) }
+  public static func /(lhs: StateExpr, rhs: StateExpr) -> StateExpr { .swiftQuotient(lhs, rhs) }
+  public static func %(lhs: StateExpr, rhs: StateExpr) -> StateExpr { .swiftRemainder(lhs, rhs) }
   public static func ==(lhs: StateExpr, rhs: StateExpr) -> StateExpr { .equal(lhs, rhs) }
   public static func !=(lhs: StateExpr, rhs: StateExpr) -> StateExpr { .notEqual(lhs, rhs) }
   public static func <(lhs: StateExpr, rhs: StateExpr) -> StateExpr { .lessThan(lhs, rhs) }
@@ -279,6 +279,9 @@ extension StateExpr {
   public func at(_ index: Int) -> StateExpr { .tupleAccess(self, index) }
   public func integerDivided(by divisor: some StateExprConvertible) -> StateExpr {
     .integerDivide(self, divisor.stateExpr)
+  }
+  public func modulo(_ divisor: some StateExprConvertible) -> StateExpr {
+    .modulo(self, divisor.stateExpr)
   }
 
   public static func set(_ elements: [some StateExprConvertible]) -> StateExpr {

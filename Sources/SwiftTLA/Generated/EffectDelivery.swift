@@ -447,20 +447,11 @@ enum EffectDelivery {
                         .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "outerDelivered")!, value: try EffectDelivery.Machine._nativeFormalValue2(state.outerDelivered))])
             }
             public func formalInteractions() throws -> [SwiftTLA.FormalPublicActionContract] {
-                try interactions.map {
-                    try $0._formalContract(state: Self.interactionProjection, call: Machine._formalCall(for:))
-                }
+                try Machine.Expect._formalContracts(interactions, project: Self.interactionProjection, call: Machine._formalCall(for:))
             }
             public func checkPublicActions() throws -> [SwiftTLA.PublicActionResult] {
-                interactions.map {
-                    $0._check(make: {
-                            try Machine.makeMachine($0, configuration: configuration)
-                        },
-                              send: {
-                            try $0.send($1)
-                        }, state: {
-                            $0.state
-                        })
+                Machine.Expect._checkAll(interactions) {
+                    try Machine.makeMachine($0, configuration: configuration)
                 }
             }
             public let checking: ModelChecks<Property>
@@ -611,6 +602,16 @@ enum EffectDelivery {
                 context = run!
             }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
+        }
+
+        public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
+            var probe: CheckingContext<CheckingRegisters>? = context
+            defer {
+                context = probe!
+            }
+            _ = try _visitSuccessors(checking: &probe) { _, _ in
+                true
+            }
         }
         public struct Snapshot: Hashable, Sendable {
             public let state: State
@@ -1689,6 +1690,7 @@ enum EffectDelivery {
             var found = false
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     var failures: [NativeMachineEvaluationError] = []
                     do {
@@ -1707,6 +1709,9 @@ enum EffectDelivery {
                         failures.append(reason)
                     } catch {
                         throw error
+                    }
+                    if !failures.isEmpty, let arrival = context?._arrivalEvaluationFailure(action: action, failures: failures) {
+            throw arrival
                     }
                     for reason in failures {
                         if try !onEvaluationFailure(action, reason) {

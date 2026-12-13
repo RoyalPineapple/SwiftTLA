@@ -2,7 +2,6 @@ import SwiftTLACompilerSupport
 import SwiftTLA
 import SwiftTLAStandardLibraries
 import SwiftSyntax
-import SwiftParser
 import SwiftBasicFormat
 import Foundation
 
@@ -469,22 +468,23 @@ package final class ParserSession {
     }
     let importedModules: [String: TLASpec]
     package enum LinkedLibrary {
+        case source(String, formalModule: TLASpec?)
         case declaration(EnumDeclSyntax, formalModule: TLASpec?)
         case ambiguous([String])
+        case invalid(String)
     }
 
     static func readLinkedLibraries(_ sources: [String: LinkedDeclarations.LibrarySource]) -> [String: LinkedLibrary] {
-        sources.compactMapValues {
+        sources.mapValues {
             switch $0 {
             case .declaration(let source, let formalModule):
-                return Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self)
-                    .map { .declaration($0, formalModule: formalModule) }
+                return .source(source, formalModule: formalModule)
             case .ambiguous(let names): return .ambiguous(names)
             }
         }
     }
 
-    let linkedLibraries: [String: LinkedLibrary]
+    var linkedLibraries: [String: LinkedLibrary]
     var linkedLibraryDiagnostic: SourceParseDiagnostic?
     var reachedLibraryFunctions: [String: [String: FunctionCallExprSyntax]] = [:]
     var specBindings = SpecBindings()
@@ -1689,13 +1689,14 @@ package final class ParserSession {
         let baseType = typedFacadeValueType(baseSyntax, scope: scope)
         let elementEnumType = baseType?.selectedElement?.enumerationType
         switch access.declName.baseName.sourceIdentifierName {
-        case "integerDivided":
-            guard call.arguments.map({ $0.label?.text }) == ["by"],
+        case "integerDivided", "modulo":
+            let isDivision = access.declName.baseName.sourceIdentifierName == "integerDivided"
+            guard call.arguments.map({ $0.label?.text }) == [isDivision ? "by" : nil],
                   call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
                   let divisorSyntax = call.arguments.first?.expression,
                   let divisor = decodeTypedFacadeValue(divisorSyntax, scope: scope)
             else { return nil }
-            return .integerDivide(base, divisor)
+            return isDivision ? .integerDivide(base, divisor) : .modulo(base, divisor)
         case "contains":
             guard let memberSyntax = call.arguments.first?.expression,
                   let member = decodeTypedFacadeValue(memberSyntax, scope: scope, expectedEnumType: elementEnumType)
@@ -2216,20 +2217,18 @@ package final class ParserSession {
                 let result = 0.subtractingReportingOverflow(operand)
                 return result.overflow ? nil : .int(result.partialValue)
             case .add(let left, let right), .subtract(let left, let right),
-                 .multiply(let left, let right), .divide(let left, let right),
-                 .modulo(let left, let right):
+                 .multiply(let left, let right), .swiftQuotient(let left, let right),
+                 .swiftRemainder(let left, let right):
                 guard case .int(let left)? = value(left), case .int(let right)? = value(right) else { return nil }
                 let result: (partialValue: Int, overflow: Bool)
                 switch expression {
                 case .add: result = left.addingReportingOverflow(right)
                 case .subtract: result = left.subtractingReportingOverflow(right)
                 case .multiply: result = left.multipliedReportingOverflow(by: right)
-                case .divide:
-                    guard right != 0 else { return nil }
-                    result = left.dividedReportingOverflow(by: right)
-                case .modulo:
-                    guard right != 0 else { return nil }
-                    result = left.remainderReportingOverflow(dividingBy: right)
+                case .swiftQuotient:
+                    return (try? _NativeMachineOperations.swiftQuotient(left, right)).map(TLAValue.int)
+                case .swiftRemainder:
+                    return (try? _NativeMachineOperations.swiftRemainder(left, right)).map(TLAValue.int)
                 default: return nil
                 }
                 return result.overflow ? nil : .int(result.partialValue)
@@ -2624,7 +2623,7 @@ package final class ParserSession {
             return typedFacadeValueType(candidates, scope: scope)
         }
         if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-           ["integerDivided", "count"].contains(member.declName.baseName.sourceIdentifierName),
+           ["integerDivided", "modulo", "count"].contains(member.declName.baseName.sourceIdentifierName),
            decodeTypedFacadeValue(ExprSyntax(call), scope: scope) != nil {
             return .int
         }
@@ -3088,7 +3087,7 @@ package final class ParserSession {
         let selfExpr = base.flatMap { decodeStateExpr($0) }
         switch methodName {
         case "isIn", "contains", "union", "intersection", "subtracting", "isSubset", "applying",
-             "filtering", "mapping", "prepending", "appending", "concatenating", "integerDivided":
+             "filtering", "mapping", "prepending", "appending", "concatenating":
             guard let selfExpr, let arg = args.first?.expression, let argExpr = decodeStateExpr(arg) else { return nil }
             switch methodName {
             case "isIn": return .in(selfExpr, argExpr)
@@ -3102,9 +3101,16 @@ package final class ParserSession {
             case "mapping": return .setMap(argExpr, structuralBinderName(.expression, of: call), selfExpr)
             case "appending": return .tupleAppend(selfExpr, argExpr)
             case "prepending": return .tupleConcatenate(.tupleLiteral([argExpr]), selfExpr)
-            case "concatenating": return .tupleConcatenate(selfExpr, argExpr)
-            default: return .integerDivide(selfExpr, argExpr)
+            default: return .tupleConcatenate(selfExpr, argExpr)
             }
+        case "integerDivided", "modulo":
+            let isDivision = methodName == "integerDivided"
+            guard let selfExpr,
+                  args.map({ $0.label?.text }) == [isDivision ? "by" : nil],
+                  call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+                  let argument = args.first, let divisor = decodeStateExpr(argument.expression)
+            else { return nil }
+            return isDivision ? .integerDivide(selfExpr, divisor) : .modulo(selfExpr, divisor)
         case "updated":
             guard let selfExpr, args.count >= 2,
                   let key = decodeStateExpr(args[0].expression),
@@ -3423,8 +3429,8 @@ package final class ParserSession {
         case "+": return .add(lhs, rhs)
         case "-": return .subtract(lhs, rhs)
         case "*": return .multiply(lhs, rhs)
-        case "/": return .divide(lhs, rhs)
-        case "%": return .modulo(lhs, rhs)
+        case "/": return .swiftQuotient(lhs, rhs)
+        case "%": return .swiftRemainder(lhs, rhs)
         case "<": return .lessThan(lhs, rhs)
         case "<=": return .lessOrEqual(lhs, rhs)
         case ">": return .greaterThan(lhs, rhs)

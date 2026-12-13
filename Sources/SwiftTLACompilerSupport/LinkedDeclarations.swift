@@ -1,4 +1,3 @@
-import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 
@@ -79,7 +78,16 @@ package struct LinkedDeclarations: Sendable {
                     nextSafeAction: "Link only the intended declaration or give the shared types distinct Swift names."
                 )
             }
-            guard let parsed = Parser.parse(source: candidate.text).statements.first?.item.as(DeclSyntax.self) else { continue }
+            let parsed: DeclSyntax
+            do {
+                let file = try AuthoredSwiftSource.parse(candidate.text)
+                guard file.statements.count == 1, let declaration = file.statements.first?.item.as(DeclSyntax.self) else {
+                    throw AuthoredSwiftSource.Error.malformed
+                }
+                parsed = declaration
+            } catch {
+                throw SourceParseDiagnostic(message: "Invalid linked Swift type '\(name)'. \(error)", source: use)
+            }
             reached[name] = parsed
             pending += Self.typeNames(in: Syntax(parsed)).reversed().map {
                 (name: $0.sourceIdentifierName, use: use, owner: Optional(name))

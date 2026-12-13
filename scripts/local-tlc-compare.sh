@@ -1,7 +1,7 @@
 #!/bin/bash
-# Compares upstream example cases with TLC on this machine: explores the generated native
-# machine, runs the pinned TLC on the generated TLA+, and requires the two graphs to be equal.
-# This is the same comparison the manual "Independent Validation Pipeline" workflow makes.
+# Compares the generated Swift machine with pinned TLC on SwiftTLA’s own formal export.
+# Both outputs come from the same compiler. Compare the original published TLA+ separately
+# with the upstream validation route before claiming agreement with the source model.
 #
 # usage: scripts/local-tlc-compare.sh <case-id> [<case-id> ...]
 #

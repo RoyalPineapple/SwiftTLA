@@ -177,7 +177,7 @@ struct SimulationCheckingTests {
         let retained = try ReachabilityGraph(initialMachines: initial, maximumStates: 4,
             checking: scenario.checking)
         #expect(Set(retained.transitions.keys.map { $0.state.value }) == [0])
-        #expect(retained.temporalResults[.EventuallyOne]?.status == .satisfied)
+        #expect(retained.temporalResults[.EventuallyOne]?.status == .vacuous)
 
         let exhaustive = SampledFairTemporalModel.Machine.ValidationScenario(
             name: scenario.name, displayName: scenario.displayName, interactions: scenario.interactions,
@@ -196,7 +196,7 @@ struct SimulationCheckingTests {
         let report = try NativeValidationRunner.run(scenario: exhaustive,
             caseID: "constrained-fairness", rendered: compiledFixture(SampledFairTemporalModel.self, in: "SimulationCheckingFixtures.swift").render(validation: exhaustive), maximumStates: 4, to: output)
         #expect(report.graphComplete && report.states == 1)
-        #expect(report.properties["EventuallyOne"] == .satisfied)
+        #expect(report.properties["EventuallyOne"] == .vacuous)
     }
 
     @Test("a sampled trace reports a fair counterexample when the fair action becomes disabled")

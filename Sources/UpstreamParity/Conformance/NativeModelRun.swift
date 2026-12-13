@@ -43,7 +43,7 @@ package struct NativeModelRun: Sendable {
       } else {
         switch result {
         case .violated(let trace): try trace.validate(in: graph.graph)
-        case .satisfied, .unavailable: break
+        case .satisfied, .unavailable, .vacuous: break
         case .reached, .unreachable:
           throw EvidenceFormatError.invalidField(record: name, field: "unexpected reachability outcome")
         }
@@ -203,6 +203,7 @@ package struct NativeModelRun: Sendable {
       guard refinementNames.contains(name) else { continue }
       switch native.refinementVerdict(for: property) {
       case .satisfied: properties[name] = .satisfied
+      case .unavailable(.noFairBehavior): properties[name] = .vacuous
       case .unavailable: properties[name] = .unavailable
       case .violated(let failure):
         let witness: GraphTrace
@@ -220,11 +221,21 @@ package struct NativeModelRun: Sendable {
       switch analysis.status {
       case .satisfied: properties[name] = .satisfied
       case .unavailable: properties[name] = .unavailable
+      case .vacuous: properties[name] = .vacuous
       case .violated:
-        guard let witness = analysis.witness else {
+        if let prefix = analysis.safetyPrefix {
+          // Graph-only evidence cannot certify an edge to an excluded snapshot.
+          guard !prefix.isOutsideRetainedGraph else {
+            properties[name] = .unavailable
+            continue
+          }
+          let steps = zip([nil] + prefix.actions, prefix.states).map { (action: $0.0, state: $0.1) }
+          properties[name] = .violated(try path(steps))
+        } else if let witness = analysis.witness {
+          properties[name] = .violated(try lasso(witness))
+        } else {
           throw EvidenceFormatError.invalidField(record: name, field: "missing native temporal witness")
         }
-        properties[name] = .violated(try lasso(witness))
       }
     }
     let canonical = try CanonicalGraph(native, projectedStates: projectedStates,

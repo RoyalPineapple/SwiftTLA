@@ -24,6 +24,9 @@ def cases():
            "Semantic probe · two-formal-keys · TLC=completed")
     yield ("FormalUnicodeKeyTransitionTests/keepsExactUnicodeKeysInTLC",
            "Semantic probe · unicode-keys · TLC=completed")
+    for probe, result in (("unicode-choice", "native=z · TLC=completed"),
+                          ("unicode-choice-reversed", "TLC=safetyViolation")):
+        yield ("UnicodeChoiceTests/choosesByOriginalByteOrder", f"Semantic probe · {probe} · {result}")
     for link, outcome in (("original", "completed"), ("wrong-body", "safetyViolation"), ("rebound", "completed")):
         yield ("LibraryDeclarationTests/configuredCheckedCallUsesLinkedBody",
                f"Semantic probe · linked-{link} · TLC={outcome}")
@@ -31,9 +34,53 @@ def cases():
         yield ("ExplorationControlTLCTests/tlcFindsTheStatesOurCheckerFinds",
                f"Semantic probe · exploration-budget-{budget} · TLC=completed")
 
+    for profile, outcome in (("strict", "completed"), ("relaxed", "livenessViolation")):
+        yield ("PlusCalFairnessSelectionTLCTests/checksSelectedFairnessAfterTranslation",
+               f"Semantic probe · pluscal-{profile} · TLC={outcome}")
+    yield ("ShortestTraceSearchReachabilityTraceTests/reversedAdjacencySelectsTheOtherShortestRoute",
+           "Semantic probe · shortest-tie · states=0,2,3")
+    for selection, outcome in (("negative", "safetyViolation"), ("eventual", "completed"),
+                               ("combined", "safetyViolation")):
+        yield ("ConstrainedFairnessTLCTests/selectedPropertiesKeepTheirClassification",
+               f"Semantic probe · constrained-{selection} · TLC={outcome}")
+    yield ("ConstraintBoundaryEvaluationTests/configuredTLCBoundaryFailure",
+           "Semantic probe · evaluation-constraint-boundary · TLC=evaluation invariant at x=3")
+    yield ("ConstraintBoundaryEvaluationTests/boundaryCheckingContextIsIsolated",
+           "Semantic probe · evaluation-boundary-context · native=actual register and level with isolated writes")
+    yield ("ConstraintBoundaryEvaluationTests/boundaryOverflowRetainsUnreadWrite",
+           "Semantic probe · evaluation-boundary-overflow · native=unread prefix write 7")
+    yield ("TemporalSafetyBoundaryTests/reportsConcreteExcludedArrival",
+           "Semantic probe · temporal-safety-boundary · native=violated at x=3")
+    for shape in ("BoundedState", "BoundedStep"):
+        yield ("TemporalSafetyBoundaryTests/configuredTLCBoundarySafety",
+               f"Semantic probe · temporal-safety-boundary · TLC={shape} violated at x=3")
+    yield ("ConstrainedFairnessTests/doesNotCreditEmptyFairPopulation",
+           "Semantic probe · constrained-fairness · temporal=vacuous")
+    yield ("ViewRefinementTests/directQueryRejectsOmittedBehavior",
+           "Semantic probe · view-omission · refinement=unavailable")
+    yield ("ViewRefinementTests/redirectedEdgeLeavesRefinementUndetermined",
+           "Semantic probe · refinement-redirect · full=violated · reduced=unavailable")
+    for result in ('accepted model values', 'rejected {1, 2}', 'rejected {"a", "b"}', 'rejected {FALSE, TRUE}'):
+        yield ("SymmetryTLCAdmissionTests/checksModelValueRequirement", f"Semantic probe · explicit-symmetry-kind · TLC={result}")
+    yield ("AuthoredIntegerArithmeticTests/nativeSignedMatrix",
+           "Semantic probe · signed-arithmetic · six signed starts agree with plain Swift and the generated graph exhausts twelve states")
+    yield ("AuthoredIntegerArithmeticTests/configuredSignedMatrix",
+           "Semantic probe · signed-arithmetic-tlc · pinned TLC exhausts twelve states with the independent signed result invariant")
+    yield ("WideIntegerArithmeticTests/nativeOverflow",
+           "Semantic probe · arithmetic-overflow · subtraction and multiplication retain ordered operands and preserve the snapshot")
+    yield ("CheckingContextTests/threadsRunContext",
+           "Semantic probe · handwritten-register-mutation · traversal-dependent")
+    for capacity, outcome in ((1, "exhausted · holds"), (2, "exhausted · holds"), (3, "three pushes · violated")):
+        yield ("PairedQueueCapacityTests/firstViolationAtCapacityThree",
+               f"Semantic probe · pair-capacity-{capacity} · {outcome}")
+
 
 def check(log):
     expected = Counter(receipt for _, receipt in cases())
+    if any(count != 1 for count in expected.values()):
+        print("Duplicate receipt declared in the semantic probe registry.")
+        return False
+
     lines = log.splitlines()
     actual = Counter(line for line in lines if line.startswith(("Camera discard check · ", "Semantic probe · ")))
     print("### Required semantic probes")
@@ -43,8 +90,15 @@ def check(log):
         print(f"- {'PASS' if actual[receipt] == 1 else 'FAIL'} {receipt} (observed {actual[receipt]})")
     for receipt in actual - expected:
         print(f"- Unexpected or repeated observation — {receipt}")
-    completed = re.findall(r"Test run with [1-9][0-9]* tests? .*passed after [0-9.,]+ seconds?\.", log)
-    if len(completed) != 1 or re.search(r"\bskipped\b", log, re.IGNORECASE):
+    # Swift Testing emits a plain check mark in CI and an Xcode private-use
+    # glyph under the local toolchain. Count failed summaries as completions too.
+    prefix = r"(?:✔ |[\U0010105B\U00100884]  )?"
+    summary = re.compile(prefix + r"Test run with [0-9]+ tests? .+")
+    passed = re.compile(prefix + r"Test run with [1-9][0-9]* tests? "
+                        r"(?:in [1-9][0-9]* suites? )?passed after [0-9]+(?:[.,][0-9]+)? seconds?\.")
+    completed = [line for line in lines if summary.fullmatch(line)]
+    if (len(completed) != 1 or not passed.fullmatch(completed[0])
+            or re.search(r"\bskipped\b", log, re.IGNORECASE)):
         print("\nMissing clean Swift Testing completion or a required test skipped.")
         return False
     print(f"\n{completed[0]}")

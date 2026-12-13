@@ -450,7 +450,7 @@ struct AuthoredPlusCalDeclarationOrder: Sendable {
 package func assignedVars(_ e: ActionExpr) -> Set<ActionTarget> {
   switch e {
   case .assign(let target, _): return [target]
-  case .unchanged, .guard_, .authoredGuard: return []
+  case .unchanged, .guard_, .authoredGuard, .queueCapacityGuard: return []
   case .and(let a, let b): return assignedVars(a).union(assignedVars(b))
   case .or(let a, let b): return assignedVars(a).union(assignedVars(b))
   case .ifElse(_, let t, let e): return assignedVars(t).union(assignedVars(e))

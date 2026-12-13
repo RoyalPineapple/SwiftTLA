@@ -46,8 +46,32 @@ def dump(path, value):
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n")
 
 
+def verify_graph(case_id, oracle, generated=None):
+    """Check the original graph and process before restoring omitted comparison bytes."""
+    manifest = oracle / "oracle.json"
+    report = json.loads(manifest.read_bytes())
+    require(report.get("schema") == "swifttla.generated-tlc-oracle"
+            and report.get("caseID") == case_id and report.get("graphComplete") is True,
+            "wrong or incomplete generated oracle")
+    capture = report.get("capture")
+    require(isinstance(capture, dict), "generated oracle has no capture digests")
+    for filename, key in (("tlc-process.json", "processSHA256"), ("graph-events.bin.gz", "graphSHA256")):
+        path = oracle / "tlc-graph" / filename
+        require(path.is_file() and not path.is_symlink(), f"expected regular {filename}")
+        require(digest(path) == capture.get(key), f"generated oracle digest differs for {filename}")
+    if generated is not None:
+        require((generated / "oracle.json").read_bytes() == manifest.read_bytes(),
+                "cached comparison refers to another oracle")
+        require(digest(generated / "tlc-process.json") == capture["processSHA256"],
+                "cached comparison refers to another TLC process")
+
+
 def main():
     operation, *paths = sys.argv[1:]
+    if operation == "verify-graph":
+        case_id, *directories = paths
+        verify_graph(case_id, *map(Path, directories))
+        return
     if operation == "compiler":
         compiler = host()
         if compiler["os"] == "Darwin":
@@ -76,7 +100,7 @@ def main():
             "originAttempt": os.environ["GITHUB_RUN_ATTEMPT"],
         })
     else:
-        require(operation == "verify", "expected compiler, seal, or verify")
+        require(operation == "verify", "expected compiler, seal, verify or verify-graph")
     origin = json.loads(receipt.read_text())
     require(all(origin[key] == value for key, value in host().items()), "validator host differs")
     require(origin["toolchainKey"] == os.environ["VALIDATOR_TOOLCHAIN_KEY"] == toolchain_key(origin),

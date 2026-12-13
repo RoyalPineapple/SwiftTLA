@@ -17,7 +17,7 @@ package enum AddTwoModel {
             Extends(.naturals)
             Do(Action.next) { state.x += 2 }
             Invariant("TypeOK") { state.x >= 0 }
-            Invariant("Even") { state.x % 2 == 0 }
+            Invariant("Even") { state.x.modulo(2) == 0 }
         }
     }
 }

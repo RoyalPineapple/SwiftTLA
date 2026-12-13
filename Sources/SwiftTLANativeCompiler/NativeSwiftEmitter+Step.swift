@@ -27,6 +27,11 @@ extension NativeSwiftEmitter {
     /// The name of the one body of `action`'s step.
     func stepBodyName(_ action: ActionID) -> String { "_step\(action.ordinal)" }
 
+    func guardRejection(_ predicate: CompiledExpression, returning result: String = "") -> String {
+        let observation = predicate.guardObservation == .queueCapacity ? "context?._recordQueueCapacityRejection()\n" : ""
+        return observation + "return" + (result.isEmpty ? "" : " " + result)
+    }
+
     /// A call of `action`'s step body. `value` gives the local an `inout` variable is passed in, or the
     /// expression a read-only variable is read from; `context` and `arm` name the caller's variables.
     /// `payload` gives the action's arguments; by default each is the caller's binding of the same name.
@@ -212,7 +217,9 @@ extension NativeSwiftEmitter {
                 }
             case .predicate(let predicate, _):
                 if predicate.booleanConstant != true {
-                    lines.append("guard \(try source(of: predicate, guarding: true)) else { return nil }")
+                    if predicate.guardObservation == .queueCapacity { read.insert("context") }
+                    let rejection = guardRejection(predicate, returning: "nil")
+                    lines.append("guard \(try source(of: predicate, guarding: true)) else { \(rejection) }")
                 }
                 if tracksArm, let offset = predicate.authoredArmOffset {
                     lines.append("_arm = _arm == nil ? \(offset) : -1")

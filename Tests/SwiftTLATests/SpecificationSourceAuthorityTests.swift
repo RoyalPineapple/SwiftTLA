@@ -40,7 +40,7 @@ struct SpecificationSourceAuthorityTests {
         var definitions: [BinderID: CompiledValueType] = [:]
         var reads: [(BinderID, CompiledValueType)] = []
         while let expression = pending.popLast() {
-            if case .letValue(let id) = expression.operation {
+            if case .letValue(let id, false) = expression.operation {
                 definitions[id] = expression.children[0].resultType
             }
             if case .boundValue(let id) = expression.operation {

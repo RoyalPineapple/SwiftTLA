@@ -33,7 +33,7 @@ enum ActionNormalization {
                     case .assign(let target, _), .unchanged(let target):
                         defined.insert(target)
                         prefix.append(node)
-                    case .guard_, .authoredGuard:
+                    case .guard_, .authoredGuard, .queueCapacityGuard:
                         prefix.append(node)
                         if node.isDisabledGuard {
                             results.append(combine(prefix, with: ActionExpr.and)!)
@@ -106,9 +106,9 @@ enum ActionNormalization {
                 switch expression {
                 case .assign(let target, _), .unchanged(let target):
                     guaranteed.append([target])
-                case .guard_(.value(.bool(false))), .authoredGuard(.value(.bool(false)), _):
+                case .guard_(.value(.bool(false))), .authoredGuard(.value(.bool(false)), _), .queueCapacityGuard(.value(.bool(false))):
                     guaranteed.append(nil)
-                case .guard_, .authoredGuard:
+                case .guard_, .authoredGuard, .queueCapacityGuard:
                     guaranteed.append([])
                 case .existsAction(_, _, let body), .define(_, _, let body):
                     tasks.append(.visit(body))
@@ -197,7 +197,7 @@ enum ActionNormalization {
                     tasks.append(.concatenate)
                     tasks.append(.expression(right))
                     tasks.append(.expression(left))
-                case .guard_(let condition), .authoredGuard(let condition, _):
+                case .guard_(let condition), .authoredGuard(let condition, _), .queueCapacityGuard(let condition):
                     branches.append(guardBranches(condition))
                 case .and(let left, let right):
                     tasks.append(.conjoin)
@@ -249,7 +249,7 @@ enum ActionNormalization {
             return .define(binder, value, normalized(body))
         case .ifElse(let condition, let then, let otherwise):
             return .ifElse(condition, normalized(then), normalized(otherwise))
-        case .assign, .unchanged, .guard_, .authoredGuard:
+        case .assign, .unchanged, .guard_, .authoredGuard, .queueCapacityGuard:
             return action
         }
     }

@@ -35,7 +35,7 @@ package enum TowerOfHanoiModel {
                     let diskBit = diskBits.at(rank)
                     Guard(sourcePeg != destinationPeg)
                     // Each disk is a single bit. A legal move leaves all smaller bits clear on both pegs.
-                    Guard(state.towers.at(sourcePeg) % (2 * diskBit) == diskBit && state.towers.at(destinationPeg) % diskBit == 0)
+                    Guard(state.towers.at(sourcePeg).modulo(2 * diskBit) == diskBit && state.towers.at(destinationPeg).modulo(diskBit) == 0)
                     state.towers.set(SequenceMapping(length: config.pegCount) { peg in
                         If(peg == sourcePeg, then: state.towers.at(peg) - diskBit,
                            else: If(peg == destinationPeg, then: state.towers.at(peg) + diskBit, else: state.towers.at(peg)))

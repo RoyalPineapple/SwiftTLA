@@ -208,13 +208,13 @@ private protocol ValidationVisitorInterruption: Error {
     func retaining(_ failures: [NativeMachineEvaluationError]) -> any Error
 }
 
-private struct ValidationVisitorFailure<Action: Sendable>: ValidationVisitorInterruption {
+private struct ValidationVisitorFailure<Action: Hashable & Sendable>: ValidationVisitorInterruption {
     let action: Action
     let reason: any Error
     var pendingFailures: [NativeMachineEvaluationError] = []
 
     func retaining(_ failures: [NativeMachineEvaluationError]) -> any Error {
-        guard reason is SuccessorBudgetExhausted else { return self }
+        guard reason is SuccessorBudgetExhausted || reason is MachineActionEvaluationFailure<Action> else { return self }
         var interruption = self
         interruption.pendingFailures += failures
         return interruption
@@ -241,6 +241,8 @@ public enum MachineValidationEvent<Machine: StateMachine>: Sendable {
     case state(id: Int, snapshot: Machine.Snapshot, initial: Bool, predecessor: Int?, action: Machine.Action?)
     case edge(source: Int, action: Machine.Action, target: Int)
     case invariantFailure(property: Machine.Property, snapshot: Machine.Snapshot, predecessor: Int?, action: Machine.Action?)
+    /// A finite temporal safety finding on an arrival outside retained graph topology.
+    case temporalSafetyProbeFailure(property: Machine.Property, snapshot: Machine.Snapshot, predecessor: Int?, action: Machine.Action?)
     case deadlock(state: Int)
     case reachability(property: Machine.Property, snapshot: Machine.Snapshot, predecessor: Int?, action: Machine.Action?)
     case evaluationFailure(source: Int, action: Machine.Action, reason: NativeMachineEvaluationError)
@@ -540,10 +542,7 @@ public enum MachineValidator {
         var decisiveArrivalExclusion: NativeCounterexampleAdmission?
         var exclusions: NativeConstraintExclusions? = checking.capturesInvocationScope ? .init() : nil
         let observesContext = retainsGraph || checking.capturesInvocationScope || checking.capturesCheckingContextAccess
-        // Generated setters evaluate their RHS before borrowing the register for assignment.
-        // A handwritten visitor can read a register inside an inout mutation without calling its getter.
-        let observations = observesContext
-            ? CheckingContextObservations(registerMutationMayRead: !(Machine.self is any GeneratedModelMachine.Type)) : nil
+        let observations = observesContext ? CheckingContextObservations() : nil
         var firstEvaluationFailure = initialFailure
         var orderedActionFailureHistory: [ValidationActionFailureOccurrence]? =
             !stopOnViolation && !stopOnReachability && !retainsGraph && initialFailure == nil ? [] : nil
@@ -566,7 +565,8 @@ public enum MachineValidator {
             exclusions.map { exclusions in
                 .init(identity: usesView ? .view : .fullSnapshot, initialIdentities: initialCount, distinctStates: frontier.state.discovered,
                       retainedTransitions: edgeCount, viewOmittedSnapshots: viewEvidence?.omittedSnapshots,
-                      checkingContextAccess: observations?.observed ?? .init(), exclusions: exclusions)
+                      checkingContextAccess: observations?.observed ?? .init(), exclusions: exclusions,
+                      queueCapacityRejections: Machine.pairQueueCapacity.flatMap { _ in observations?.queueCapacityRejections })
             }
         }
 
@@ -625,7 +625,15 @@ public enum MachineValidator {
             try frontier.send(.noInitialStates)
             throw ExplorationError.noInitialStates
         }
-        var context = CheckingContext(registers: try first.initialCheckingRegisters(), observations: observations)
+        let initialRegisters = try first.initialCheckingRegisters()
+        let arrivalRegisters = Machine._recordsArrivalCheckingRegisters ? ArrivalCheckingRegisters(initialRegisters) : nil
+        var context = CheckingContext(registers: initialRegisters, observations: observations, arrivalRegisters: arrivalRegisters)
+
+        func checkArrivalEvaluation(_ machine: Machine, atLevel level: Int) throws {
+            var probe = CheckingContext(registers: arrivalRegisters?.current ?? initialRegisters, observations: nil, level: level)
+            probe.startRecordingArrivalEvaluationFailure()
+            try machine._checkArrivalEvaluation(checking: &probe)
+        }
 
         func constraintHolds(_ machine: Machine, initial: Bool = false) throws -> Bool {
             let started = DispatchTime.now().uptimeNanoseconds
@@ -655,9 +663,14 @@ public enum MachineValidator {
             return result
         }
 
-        func checkInvariants(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?, identity: Identity? = nil) throws -> Bool {
+        func checkInvariants(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?,
+                             identity: Identity? = nil, excluded: Bool = false) throws -> Bool {
             let started = DispatchTime.now().uptimeNanoseconds
+            // The configured formal check tests the action-evaluation invariant before a user invariant.
+            // Inspect excluded arrivals too, because those states will never be expanded.
+            if excluded { try checkArrivalEvaluation(machine, atLevel: level) }
             let failures = try machine.violatedInvariants(checking: checking.properties, atLevel: level)
+            if stopOnViolation, !excluded, !failures.isEmpty { try checkArrivalEvaluation(machine, atLevel: level) }
             invariantNanoseconds += DispatchTime.now().uptimeNanoseconds - started
             for property in failures {
                 violated.insert(property)
@@ -665,6 +678,33 @@ public enum MachineValidator {
                                            predecessor: predecessor, action: action), level: level, identity: identity)
             }
             return !failures.isEmpty
+        }
+
+        let temporalProbeSelection = retainsGraph ? checking.properties : checking.boundaryTemporalProperties
+        let temporalProbeConditions = try temporalProbeSelection.isEmpty ? [:] : first.temporalProperties(checking: temporalProbeSelection)
+        let temporalSafetyProbes = temporalProbeConditions.compactMap { property, condition in
+            let predicates = condition.safetyPredicates
+            return predicates.isEmpty ? nil : (property, predicates)
+        }.sorted {
+            (Machine.formalPropertyNames[$0.0] ?? String(reflecting: $0.0))
+                < (Machine.formalPropertyNames[$1.0] ?? String(reflecting: $1.0))
+        }
+        var probedTemporalFailures: Set<Machine.Property> = []
+        func checkTemporalSafetyProbe(from source: Machine, to successor: Machine,
+                                      predecessor: Int?, action: Machine.Action?) throws {
+            for (property, predicates) in temporalSafetyProbes where !probedTemporalFailures.contains(property) {
+                let failed = try predicates.contains { predicate in
+                    // The stutter probe handles the arriving state, and the actual
+                    // edge probe handles an implied action invariant.
+                    try !predicate(successor.snapshot, successor.snapshot)
+                        || (predecessor != nil && !predicate(source.snapshot, successor.snapshot))
+                }
+                if failed {
+                    probedTemporalFailures.insert(property)
+                    try emitEvent(.temporalSafetyProbeFailure(property: property, snapshot: successor.snapshot,
+                        predecessor: predecessor, action: action))
+                }
+            }
         }
 
         func checkReachability(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?, identity: Identity? = nil) throws -> Bool {
@@ -717,10 +757,13 @@ public enum MachineValidator {
                 let lookup = value.map(stateID)
                 if let id = lookup?.id, let representative = viewRepresentatives?[id], representative != snapshot {
                     viewEvidence?.omittedInitial = true
+                    try checkTemporalSafetyProbe(from: machine, to: machine, predecessor: nil, action: nil)
                 }
                 if !admitted || lookup?.id == nil {
                     let reached = try checkReachability(machine, atLevel: 1, predecessor: nil, action: nil, identity: value)
-                    let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil, identity: value)
+                    let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil,
+                        identity: value, excluded: !admitted)
+                    if !admitted { try checkTemporalSafetyProbe(from: machine, to: machine, predecessor: nil, action: nil) }
                     if failed && stopOnViolation {
                         if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
                         try frontier.send(.initialViolation)
@@ -737,9 +780,12 @@ public enum MachineValidator {
                 }
                 continue
             }
+            let admitted = try constraintHolds(machine, initial: true)
             let reached = try checkReachability(machine, atLevel: 1, predecessor: nil, action: nil)
-            let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil)
+            let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil, excluded: !admitted)
+            if !admitted { try checkTemporalSafetyProbe(from: machine, to: machine, predecessor: nil, action: nil) }
             if failed && stopOnViolation {
+                if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
                 try frontier.send(.initialViolation)
                 return summary(.decisiveViolation)
             }
@@ -747,7 +793,7 @@ public enum MachineValidator {
                 try frontier.send(.initialReachability)
                 return summary(.decisiveReachability)
             }
-            guard try constraintHolds(machine, initial: true) else { continue }
+            guard admitted else { continue }
             let snapshot = machine.snapshot
             let value = try identity(machine, 1)
             let lookup = stateID(value)
@@ -807,7 +853,8 @@ public enum MachineValidator {
                         exclusions?.actionCandidates += 1
                         let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action)
                         let failed = try checkInvariants(successor, atLevel: successorLevel,
-                            predecessor: source, action: action)
+                            predecessor: source, action: action, excluded: true)
+                        try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action)
                         if failed && stopOnViolation {
                             decisiveArrivalExclusion = .excludedByActionConstraint
                             decision = .decisiveViolation
@@ -823,7 +870,8 @@ public enum MachineValidator {
                         if try !constraintHolds(successor) {
                             let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action)
                             let failed = try checkInvariants(successor, atLevel: successorLevel,
-                                predecessor: source, action: action)
+                                predecessor: source, action: action, excluded: true)
+                            try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action)
                             if failed && stopOnViolation {
                                 decisiveArrivalExclusion = .excludedByStateConstraint
                                 decision = .decisiveViolation
@@ -839,14 +887,19 @@ public enum MachineValidator {
                     if let target = lookup.id {
                         if let representative = viewRepresentatives?[target], representative != snapshot {
                             viewEvidence?.redirectedEdges.insert(edgeCount)
+                            try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action)
                         }
                         edgeCount += 1
                         try emitEvent(.edge(source: source, action: action, target: target))
                         return true
                     }
+                    let admitted = try usesView || constraintHolds(successor)
                     let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action, identity: value)
-                    let failed = try checkInvariants(successor, atLevel: successorLevel, predecessor: source, action: action, identity: value)
+                    let failed = try checkInvariants(successor, atLevel: successorLevel, predecessor: source, action: action,
+                        identity: value, excluded: !admitted)
+                    if !admitted { try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action) }
                     if failed && stopOnViolation {
+                        if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
                         decision = .decisiveViolation
                         return false
                     }
@@ -854,9 +907,7 @@ public enum MachineValidator {
                         decision = .decisiveReachability
                         return false
                     }
-                    if !usesView {
-                        if try !constraintHolds(successor) { return true }
-                    }
+                    guard admitted else { return true }
                     let target = try insertDiscovered(successor, snapshot: snapshot, identity: value, lookup: lookup,
                         level: successorLevel, initial: false, predecessor: source, action: action)
                     edgeCount += 1
@@ -956,6 +1007,9 @@ public enum MachineValidator {
                             }
                         }, onEvaluationFailure: evaluationFailure)
                     } catch let failure as ValidationVisitorFailure<Machine.Action> {
+                        if failure.reason is MachineActionEvaluationFailure<Machine.Action>, let prior = failure.pendingFailures.first {
+                            throw MachineActionEvaluationFailure(action: failure.action, reason: prior)
+                        }
                         guard failure.reason is SuccessorBudgetExhausted else { throw failure.reason }
                         for reason in failure.pendingFailures {
                             if try !evaluationFailure(failure.action, reason) { break }

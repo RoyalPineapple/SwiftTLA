@@ -29,7 +29,7 @@ package enum FolkloreBroadcastModel {
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "bcastFolklore") { (scope: SpecificationScope, config: Configuration.Fields) in
             Assume(config.processCount > 0 && config.threshold >= config.faultLimit && config.faultLimit >= 0
-                && config.threshold <= (config.processCount - 1) / 2)
+                && config.threshold <= (config.processCount - 1).integerDivided(by: 2))
             let processes = IntRange(1, through: config.processCount)
             let echo: FormalString = "ECHO"
             let state = State.initially(in: scope,

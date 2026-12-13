@@ -66,8 +66,8 @@ extension AlgorithmStatementModel {
         return switch self {
         case .rejected, .goto, .return, .stop, .skip:
             self
-        case .when(let value, let offset):
-            .when(expression(value), armOffset: offset)
+        case .when(let value, let offset, let observesCapacity):
+            .when(expression(value), armOffset: offset, observesQueueCapacity: observesCapacity)
         case .assert(let value):
             .assert(expression(value))
         case .set(let originalTarget, let value):
@@ -173,8 +173,8 @@ extension AlgorithmStatementModel {
         switch self {
         case .rejected, .goto, .return, .stop, .skip:
             return self
-        case .when(let value, let offset):
-            return .when(expression(value), armOffset: offset)
+        case .when(let value, let offset, let observesCapacity):
+            return .when(expression(value), armOffset: offset, observesQueueCapacity: observesCapacity)
         case .assert(let value):
             return .assert(expression(value))
         case .set(let originalTarget, let value):
@@ -225,7 +225,7 @@ extension Array where Element == AlgorithmStatementModel {
     var algorithmScopeNames: Set<String> {
         reduce(into: []) { names, statement in
             switch statement {
-            case .when(let value, _), .assert(let value):
+            case .when(let value, _, _), .assert(let value):
                 names.formUnion(value.freeVariableNames)
             case .set(let target, let value):
                 names.insert(target.root)

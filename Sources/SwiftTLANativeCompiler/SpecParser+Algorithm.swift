@@ -211,7 +211,7 @@ extension ParserSession {
         }
         guard call.arguments.first?.label == nil, call.additionalTrailingClosures.isEmpty,
               case .step(let model)? = parseEachComponent(call, construct: .doStep,
-                processParameter: "__independent_step", macros: specBindings.statementMacros, scope: sourceScope) else {
+                macros: specBindings.statementMacros, scope: sourceScope) else {
             components.diagnostics.append(algorithmSourceDiagnostic ?? .init(
                 message: algorithmParseFailure ?? "Do requires a typed label, an optional when guard, and an atomic body.",
                 source: call))
@@ -260,7 +260,7 @@ extension ParserSession {
             bodyScope = bodyScope.extending(binding: name, to: .variable(name), shape: element)
         }
         guard let statements = parseAlgorithmStatements(closure.statements,
-            processParameter: "__independent_step", macros: specBindings.statementMacros, scope: bodyScope) else {
+            macros: specBindings.statementMacros, scope: bodyScope) else {
             components.diagnostics.append(algorithmSourceDiagnostic ?? .init(
                 message: algorithmParseFailure ?? "Do requires a supported atomic body.", source: closure))
             return nil
@@ -560,7 +560,6 @@ extension ParserSession {
             return parseEachComponent(
                 call,
                 construct: construct,
-                processParameter: "__pcal_sequential",
                 macros: macros,
                 scope: scope,
                 observeCopyStep: observeCopyStep
@@ -661,7 +660,6 @@ extension ParserSession {
             guard let component = parseEachComponent(
                     call,
                     construct: construct,
-                    processParameter: "__pcal_sequential",
                     macros: macros,
                     scope: procedureScope,
                     actionOwner: name
@@ -1008,7 +1006,6 @@ extension ParserSession {
             guard let component = parseEachComponent(
                 componentCall,
                 construct: construct,
-                processParameter: parameter,
                 macros: processMacros,
                 scope: processScope
             ) else {
@@ -1237,7 +1234,6 @@ extension ParserSession {
         }
         guard let statements = parseAlgorithmStatements(
             closure.statements,
-            processParameter: "__pcal_macro_no_process",
             macros: macros,
             scope: macroScope
         ) else { return nil }
@@ -1283,7 +1279,6 @@ extension ParserSession {
     private func parseEachComponent(
         _ call: FunctionCallExprSyntax,
         construct: AlgorithmSourceConstruct,
-        processParameter: String,
         macros: [String: AlgorithmMacroDefinition],
         scope: TypedFacadeScope,
         actionOwner: String? = nil,
@@ -1353,7 +1348,7 @@ extension ParserSession {
             } else {
                 guard closureParameterNames(in: closure).isEmpty,
                       let body = parseAlgorithmStatements(closure.statements,
-                        processParameter: processParameter, macros: macros, scope: scope, observeCopy: observeCopy) else { return nil }
+                        macros: macros, scope: scope, observeCopy: observeCopy) else { return nil }
                 statements = body
             }
             let loopCondition: StateExpr?
@@ -1437,71 +1432,109 @@ extension ParserSession {
         return parseEffectCall(call, scope: scope)?.wasOnlyRequest.stateExpr
     }
 
+    private enum AlgorithmStatementParse {
+        case complete(AlgorithmStatementModel)
+        case body(CodeBlockItemListSyntax, TypedFacadeScope, finish: ([AlgorithmStatementModel]) -> AlgorithmStatementParse?)
+    }
+
+    private struct AlgorithmParseBlock {
+        var iterator: CodeBlockItemListSyntax.Iterator
+        var scope: TypedFacadeScope
+        var parsed: [AlgorithmStatementModel] = []
+        var bindings: [(prefix: [AlgorithmStatementModel], name: String, value: StateExpr)] = []
+        var position = 0
+        var statement: CodeBlockItemSyntax?
+        let finish: (([AlgorithmStatementModel]) -> AlgorithmStatementParse?)?
+
+        init(_ statements: CodeBlockItemListSyntax, scope: TypedFacadeScope,
+             finish: (([AlgorithmStatementModel]) -> AlgorithmStatementParse?)? = nil) {
+            iterator = statements.makeIterator()
+            self.scope = scope
+            self.finish = finish
+        }
+
+        mutating func completeBindings() {
+            while var binding = bindings.popLast() {
+                binding.prefix.append(.letBinding(variable: binding.name, value: binding.value, parsed))
+                parsed = binding.prefix
+            }
+        }
+    }
+
     private func parseAlgorithmStatements(
         _ statements: CodeBlockItemListSyntax,
-        processParameter: String,
         macros: [String: AlgorithmMacroDefinition],
         scope: TypedFacadeScope,
         observeCopy: DirectCopyParserSyntax.CopyObserver? = nil
     ) -> [AlgorithmStatementModel]? {
-        var parsedStatements: [AlgorithmStatementModel] = []
-        var scope = scope
-        var bindings: [(prefix: [AlgorithmStatementModel], name: String, value: StateExpr)] = []
-        for (index, statement) in statements.enumerated() {
+        var block = AlgorithmParseBlock(statements, scope: scope)
+        var parents: [AlgorithmParseBlock] = []
+        var next: AlgorithmStatementParse?
+
+        func fail(_ block: AlgorithmParseBlock) -> [AlgorithmStatementModel]? {
+            if algorithmParseFailure == nil, let statement = block.statement {
+                algorithmParseFailure = "Statement \(block.position) could not be decoded: "
+                    + "'\(statement.description.trimmingCharacters(in: .whitespacesAndNewlines))'."
+            }
+            return nil
+        }
+
+        func failNestedStatement() -> [AlgorithmStatementModel]? {
+            parents.last.flatMap(fail)
+        }
+
+        // A body suspends its parent until both the body and its lexical LETs are complete.
+        while true {
+            if let pending = next {
+                next = nil
+                switch pending {
+                case .complete(let parsed): block.parsed.append(parsed)
+                case .body(let statements, let scope, let finish):
+                    parents.append(block)
+                    block = AlgorithmParseBlock(statements, scope: scope, finish: finish)
+                }
+                continue
+            }
+            guard let statement = block.iterator.next() else {
+                block.completeBindings()
+                guard let finish = block.finish else { return block.parsed }
+                let parsed = block.parsed
+                block = parents.removeLast()
+                guard let resumed = finish(parsed) else { return fail(block) }
+                next = resumed
+                continue
+            }
+            block.position += 1
+            block.statement = statement
             if case .decl(let declaration) = statement.item,
                let variable = declaration.as(VariableDeclSyntax.self) {
-                guard let binding = parseFormalLet(variable, scope: scope) else {
-                    if algorithmParseFailure == nil {
-                        algorithmParseFailure = "Statement \(index + 1) could not be decoded: "
-                            + "'\(statement.description.trimmingCharacters(in: .whitespacesAndNewlines))'."
-                    }
-                    return nil
-                }
+                guard let binding = parseFormalLet(variable, scope: block.scope) else { return fail(block) }
                 let saved = structuralBinderName(.statement, of: variable)
-                bindings.append((parsedStatements, saved, binding.value))
-                parsedStatements = []
-                scope = scope.extending(binding: binding.name, to: .variable(saved), shape: binding.shape)
+                block.bindings.append((block.parsed, saved, binding.value))
+                block.parsed = []
+                block.scope = block.scope.extending(binding: binding.name, to: .variable(saved), shape: binding.shape)
                 continue
             }
-            guard case .expr(let expression) = statement.item
-            else {
-                if algorithmParseFailure == nil {
-                    algorithmParseFailure = "Statement \(index + 1) could not be decoded: "
-                        + "'\(statement.description.trimmingCharacters(in: .whitespacesAndNewlines))'."
-                }
-                return nil
-            }
+            guard case .expr(let expression) = statement.item else { return fail(block) }
             guard let call = expression.as(FunctionCallExprSyntax.self) else {
-                if let update = parseAddAssignment(expression, scope: scope) {
-                    parsedStatements.append(update)
-                    continue
-                }
-                if algorithmParseFailure == nil {
-                    algorithmParseFailure = "Statement \(index + 1) could not be decoded: "
-                        + "'\(statement.description.trimmingCharacters(in: .whitespacesAndNewlines))'."
-                }
-                return nil
-            }
-            if let effect = parseEffectCall(call, scope: scope) {
-                parsedStatements.append(effect.append)
+                guard let update = parseAddAssignment(expression, scope: block.scope) else { return fail(block) }
+                block.parsed.append(update)
                 continue
             }
-            if let name = AlgorithmSourceConstruct.referenceName(in: call.calledExpression),
-               macros[name] != nil {
-                guard let expanded = parseMacroInvocation(
-                    expression,
-                    macros: macros,
-                    scope: scope
-                ) else { return nil }
-                parsedStatements += expanded
+            if let effect = parseEffectCall(call, scope: block.scope) {
+                block.parsed.append(effect.append)
+                continue
+            }
+            if let name = AlgorithmSourceConstruct.referenceName(in: call.calledExpression), macros[name] != nil {
+                guard let expanded = parseMacroInvocation(expression, macros: macros, scope: block.scope)
+                else { return failNestedStatement() }
+                block.parsed += expanded
                 continue
             }
             guard let construct = AlgorithmSourceConstruct(call.calledExpression) else {
-                guard let sourceName = AlgorithmSourceConstruct.referenceName(in: call.calledExpression) else {
-                    return nil
-                }
+                guard let sourceName = AlgorithmSourceConstruct.referenceName(in: call.calledExpression) else { return failNestedStatement() }
                 recordAlgorithmSourceDiagnostic(named: sourceName, source: call)
-                return nil
+                return failNestedStatement()
             }
             if let invalidPlacement = construct.invalidPlacement {
                 recordInvalidAlgorithmPlacement(
@@ -1509,29 +1542,13 @@ extension ParserSession {
                     named: AlgorithmSourceConstruct.referenceName(in: call.calledExpression) ?? "Algorithm declaration",
                     source: call
                 )
-                return nil
+                return failNestedStatement()
             }
-            guard let parsed = parseAlgorithmStatement(
-                call,
-                construct: construct,
-                processParameter: processParameter,
-                macros: macros,
-                scope: scope,
-                observeCopy: bindings.isEmpty ? observeCopy : nil
-            ) else {
-                if algorithmParseFailure == nil {
-                    algorithmParseFailure = "Statement \(index + 1) could not be decoded: "
-                        + "'\(statement.description.trimmingCharacters(in: .whitespacesAndNewlines))'."
-                }
-                return nil
-            }
-            parsedStatements.append(parsed)
+            let copyObserver = parents.isEmpty && block.bindings.isEmpty ? observeCopy : nil
+            guard let parsed = planAlgorithmStatement(call, construct: construct, scope: block.scope, observeCopy: copyObserver)
+            else { return fail(block) }
+            next = parsed
         }
-        while var binding = bindings.popLast() {
-            binding.prefix.append(.letBinding(variable: binding.name, value: binding.value, parsedStatements))
-            parsedStatements = binding.prefix
-        }
-        return parsedStatements
     }
 
     private func parseAddAssignment(_ expression: ExprSyntax, scope: TypedFacadeScope) -> AlgorithmStatementModel? {
@@ -1580,11 +1597,9 @@ extension ParserSession {
         return nil
     }
 
-    private func parseAlgorithmStatement(
+    private func parseAlgorithmLeaf(
         _ call: FunctionCallExprSyntax,
         construct: AlgorithmSourceConstruct,
-        processParameter: String,
-        macros: [String: AlgorithmMacroDefinition],
         scope: TypedFacadeScope,
         observeCopy: DirectCopyParserSyntax.CopyObserver?
     ) -> AlgorithmStatementModel? {
@@ -1678,85 +1693,22 @@ extension ParserSession {
             return .stop
         case .skip:
             return .skip
-        case .ifElse:
-            var calls = [call]
-            var first = call
-            while let member = first.calledExpression.as(MemberAccessExprSyntax.self),
-                  member.declName.baseName.text == "ElseIf",
-                  let previous = member.base?.as(FunctionCallExprSyntax.self) {
-                calls.append(previous)
-                first = previous
-            }
-            guard AlgorithmSourceConstruct.referenceName(in: first.calledExpression) == "If" else { return nil }
+        default:
+            return nil
+        }
+    }
 
-            var arms: [(StateExpr, [AlgorithmStatementModel])] = []
-            var fallback: [AlgorithmStatementModel] = []
-            for arm in calls.reversed() {
-                guard let argument = arm.arguments.first, argument.label == nil,
-                      let condition = decodeAlgorithmStateExpression(argument.expression, scope: scope),
-                      let closure = arm.trailingClosure,
-                      let statements = parseAlgorithmStatements(closure.statements, processParameter: processParameter,
-                          macros: macros, scope: scope) else { return nil }
-                arms.append((condition, statements))
-                let extra = arm.arguments.dropFirst()
-                guard extra.allSatisfy({ $0.label?.text == "else" }),
-                      arm.additionalTrailingClosures.allSatisfy({ $0.label.text == "else" }),
-                      extra.count + arm.additionalTrailingClosures.count <= 1 else { return nil }
-                if !extra.isEmpty || !arm.additionalTrailingClosures.isEmpty {
-                    guard arms.count == calls.count,
-                          let closure = arm.additionalTrailingClosures.first?.closure ?? extra.first?.expression.as(ClosureExprSyntax.self),
-                          let statements = parseAlgorithmStatements(closure.statements, processParameter: processParameter,
-                              macros: macros, scope: scope) else { return nil }
-                    fallback = statements
-                }
-            }
-            return .conditional(arms, otherwise: fallback)
+    private func planAlgorithmStatement(
+        _ call: FunctionCallExprSyntax,
+        construct: AlgorithmSourceConstruct,
+        scope: TypedFacadeScope,
+        observeCopy: DirectCopyParserSyntax.CopyObserver?
+    ) -> AlgorithmStatementParse? {
+        switch construct {
+        case .ifElse:
+            return planConditional(call, scope: scope)
         case .either:
-            if call.arguments.isEmpty, call.additionalTrailingClosures.isEmpty,
-               let alternatives = call.trailingClosure {
-                var branches: [[AlgorithmStatementModel]] = []
-                for item in alternatives.statements {
-                    guard let branch = item.item.as(FunctionCallExprSyntax.self),
-                          AlgorithmSourceConstruct(branch.calledExpression) == .choiceArm,
-                          let body = branch.trailingClosure, body.signature == nil,
-                          branch.additionalTrailingClosures.isEmpty, !branch.arguments.isEmpty,
-                          branch.arguments.allSatisfy({ $0.label == nil }) else {
-                        algorithmSourceDiagnostic = .init(message: "Each alternative in Either needs a When condition and a body.", source: item)
-                        return nil
-                    }
-                    var guards: [AlgorithmStatementModel] = []
-                    for argument in branch.arguments {
-                        guard let predicate = decodeAlgorithmStateExpression(argument.expression, scope: scope) else { return nil }
-                        guards.append(.when(predicate, armOffset: guards.isEmpty ? locateArm(branch) : nil))
-                    }
-                    guard let updates = parseAlgorithmStatements(body.statements, processParameter: processParameter,
-                        macros: macros, scope: scope) else { return nil }
-                    branches.append(guards + updates)
-                }
-                guard branches.count >= 2, alternatives.signature == nil else {
-                    algorithmSourceDiagnostic = .init(message: "Give Either at least two When alternatives.", source: alternatives)
-                    return nil
-                }
-                return .guardedChoice(branches[0], branches[1], remaining: Array(branches.dropFirst(2)))
-            }
-            guard let first = call.trailingClosure.flatMap({
-                parseAlgorithmStatements(
-                    $0.statements,
-                    processParameter: processParameter,
-                    macros: macros,
-                    scope: scope
-                )
-            }),
-                  let secondClosure = call.additionalTrailingClosures.first?.closure
-                    ?? call.arguments.first(where: { $0.label?.text == "or" })?.expression.as(ClosureExprSyntax.self),
-                  let second = parseAlgorithmStatements(
-                      secondClosure.statements,
-                      processParameter: processParameter,
-                      macros: macros,
-                      scope: scope
-                  )
-            else { return nil }
-            return .either(first, second)
+            return planEither(call, scope: scope)
         case .choose:
             guard let closure = call.trailingClosure,
                   !call.arguments.isEmpty
@@ -1772,17 +1724,13 @@ extension ParserSession {
             let choiceBindings = choices.indices.map { index in
                 (sourceName: choices[index], value: StateExpr.variable(replacements[index]))
             }
-            guard var nestedBody = parseAlgorithmStatements(
-                closure.statements,
-                processParameter: processParameter,
-                macros: macros,
-                scope: scope.extending(bindings: choiceBindings)
-            ) else { return nil }
-            for index in choices.indices.reversed() {
-                let replacement = replacements[index]
-                nestedBody = [.choose(variable: replacement, domain: domains[index], nestedBody)]
+            return .body(closure.statements, scope.extending(bindings: choiceBindings)) { body in
+                var nested = body
+                for index in choices.indices.reversed() {
+                    nested = [.choose(variable: replacements[index], domain: domains[index], nested)]
+                }
+                return .complete(nested[0])
             }
-            return nestedBody[0]
         case .with:
             guard let closure = call.trailingClosure
             else { return nil }
@@ -1795,19 +1743,8 @@ extension ParserSession {
             switch (sources.count, bindings.count) {
             case (1, 1):
                 let replacement = structuralBinderName(.statement, of: call)
-                guard let body = parseAlgorithmStatements(
-                    closure.statements,
-                    processParameter: processParameter,
-                    macros: macros,
-                    scope: scope.extending(binding: bindings[0],
-                        to: .variable(replacement),
-                        shape: selectedShapes[0])
-                ) else { return nil }
-                return .with(
-                    variable: replacement,
-                    source: sources[0],
-                    body
-                )
+                let boundScope = scope.extending(binding: bindings[0], to: .variable(replacement), shape: selectedShapes[0])
+                return .body(closure.statements, boundScope) { .complete(.with(variable: replacement, source: sources[0], $0)) }
             case (1, 2):
                 // `With(SetExpr<Pair<A, B>>) { first, second in ... }` is
                 // PlusCal's `with <<first, second>> \in Pairs`. Keep one
@@ -1820,29 +1757,13 @@ extension ParserSession {
                         (sourceName: bindings[0], value: .variable(firstBinding)),
                         (sourceName: bindings[1], value: .variable(secondBinding))
                     ])
-                guard let replacedBody = parseAlgorithmStatements(
-                    closure.statements,
-                    processParameter: processParameter,
-                    macros: macros,
-                    scope: pairScope
-                ) else { return nil }
-                return .with(
-                    variable: tupleBinding,
-                    source: sources[0],
-                    [
-                        .letBinding(
-                            variable: firstBinding,
-                            value: .tupleAccess(.variable(tupleBinding), 1),
-                            [
-                                .letBinding(
-                                    variable: secondBinding,
-                                    value: .tupleAccess(.variable(tupleBinding), 2),
-                                    replacedBody
-                                )
-                            ]
-                        )
-                    ]
-                )
+                return .body(closure.statements, pairScope) { body in
+                    let second = AlgorithmStatementModel.letBinding(variable: secondBinding,
+                        value: .tupleAccess(.variable(tupleBinding), 2), body)
+                    let first = AlgorithmStatementModel.letBinding(variable: firstBinding,
+                        value: .tupleAccess(.variable(tupleBinding), 1), [second])
+                    return .complete(.with(variable: tupleBinding, source: sources[0], [first]))
+                }
             default:
                 guard sources.count == bindings.count, (1...4).contains(sources.count) else {
                     algorithmParseFailure = "What failed: With binding pattern. Where: With closure. "
@@ -1858,21 +1779,13 @@ extension ParserSession {
                         to: .variable(replacements[index]),
                         shape: selectedShapes[index])
                 }
-                guard var boundBody = parseAlgorithmStatements(
-                    closure.statements,
-                    processParameter: processParameter,
-                    macros: macros,
-                    scope: boundScope
-                ) else { return nil }
-                var selections: [(variable: String, source: StateExpr)] = []
-                for (index, _) in bindings.enumerated() {
-                    let variable = replacements[index]
-                    selections.append((variable, sources[index]))
+                return .body(closure.statements, boundScope) { body in
+                    var nested = body
+                    for index in bindings.indices.reversed() {
+                        nested = [.with(variable: replacements[index], source: sources[index], nested)]
+                    }
+                    return .complete(nested[0])
                 }
-                for selection in selections.reversed() {
-                    boundBody = [.with(variable: selection.variable, source: selection.source, boundBody)]
-                }
-                return boundBody[0]
             }
         case .letBinding:
             guard let valueSyntax = call.arguments.first?.expression,
@@ -1882,21 +1795,90 @@ extension ParserSession {
             else { return nil }
             let replacement = structuralBinderName(.statement, of: call)
             let shape = typedFacadeValueType(valueSyntax, scope: scope)
-            guard let body = parseAlgorithmStatements(
-                closure.statements,
-                processParameter: processParameter,
-                macros: macros,
-                scope: scope.extending(binding: bound,
-                    to: .variable(replacement),
-                    shape: shape)
-            ) else { return nil }
-            return .letBinding(
-                variable: replacement,
-                value: value,
-                body
-            )
+            let boundScope = scope.extending(binding: bound, to: .variable(replacement), shape: shape)
+            return .body(closure.statements, boundScope) { .complete(.letBinding(variable: replacement, value: value, $0)) }
         default:
-            return nil
+            return parseAlgorithmLeaf(call, construct: construct, scope: scope, observeCopy: observeCopy)
+                .map(AlgorithmStatementParse.complete)
+        }
+    }
+
+    private func planConditional(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> AlgorithmStatementParse? {
+        var calls = [call]
+        var first = call
+        while let member = first.calledExpression.as(MemberAccessExprSyntax.self),
+              member.declName.baseName.text == "ElseIf",
+              let previous = member.base?.as(FunctionCallExprSyntax.self) {
+            calls.append(previous)
+            first = previous
+        }
+        guard AlgorithmSourceConstruct.referenceName(in: first.calledExpression) == "If" else { return nil }
+        let ordered = Array(calls.reversed())
+        var arms: [(StateExpr, [AlgorithmStatementModel])] = []
+
+        func nextArm(_ index: Int) -> AlgorithmStatementParse? {
+            let arm = ordered[index]
+            guard let argument = arm.arguments.first, argument.label == nil,
+                  let condition = decodeAlgorithmStateExpression(argument.expression, scope: scope),
+                  let closure = arm.trailingClosure else { return nil }
+            return .body(closure.statements, scope) { statements in
+                arms.append((condition, statements))
+                let extra = arm.arguments.dropFirst()
+                guard extra.allSatisfy({ $0.label?.text == "else" }),
+                      arm.additionalTrailingClosures.allSatisfy({ $0.label.text == "else" }),
+                      extra.count + arm.additionalTrailingClosures.count <= 1 else { return nil }
+                if !extra.isEmpty || !arm.additionalTrailingClosures.isEmpty {
+                    guard arms.count == ordered.count,
+                          let fallback = arm.additionalTrailingClosures.first?.closure ?? extra.first?.expression.as(ClosureExprSyntax.self)
+                    else { return nil }
+                    return .body(fallback.statements, scope) { .complete(.conditional(arms, otherwise: $0)) }
+                }
+                if arms.count < ordered.count { return nextArm(index + 1) }
+                return .complete(.conditional(arms, otherwise: []))
+            }
+        }
+        return nextArm(0)
+    }
+
+    private func planEither(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> AlgorithmStatementParse? {
+        if call.arguments.isEmpty, call.additionalTrailingClosures.isEmpty, let alternatives = call.trailingClosure {
+            var items = alternatives.statements.makeIterator()
+            var branches: [[AlgorithmStatementModel]] = []
+
+            func nextBranch() -> AlgorithmStatementParse? {
+                guard let item = items.next() else {
+                    guard branches.count >= 2, alternatives.signature == nil else {
+                        algorithmSourceDiagnostic = .init(message: "Give Either at least two When alternatives.", source: alternatives)
+                        return nil
+                    }
+                    return .complete(.guardedChoice(branches[0], branches[1], remaining: Array(branches.dropFirst(2))))
+                }
+                guard let branch = item.item.as(FunctionCallExprSyntax.self),
+                      AlgorithmSourceConstruct(branch.calledExpression) == .choiceArm,
+                      let body = branch.trailingClosure, body.signature == nil,
+                      branch.additionalTrailingClosures.isEmpty, !branch.arguments.isEmpty,
+                      branch.arguments.allSatisfy({ $0.label == nil }) else {
+                    algorithmSourceDiagnostic = .init(message: "Each alternative in Either needs a When condition and a body.", source: item)
+                    return nil
+                }
+                var guards: [AlgorithmStatementModel] = []
+                for argument in branch.arguments {
+                    guard let predicate = decodeAlgorithmStateExpression(argument.expression, scope: scope) else { return nil }
+                    guards.append(.when(predicate, armOffset: guards.isEmpty ? locateArm(branch) : nil))
+                }
+                return .body(body.statements, scope) { updates in
+                    branches.append(guards + updates)
+                    return nextBranch()
+                }
+            }
+            return nextBranch()
+        }
+        guard let first = call.trailingClosure else { return nil }
+        return .body(first.statements, scope) { first in
+            guard let second = call.additionalTrailingClosures.first?.closure
+                ?? call.arguments.first(where: { $0.label?.text == "or" })?.expression.as(ClosureExprSyntax.self)
+            else { return nil }
+            return .body(second.statements, scope) { .complete(.either(first, $0)) }
         }
     }
 

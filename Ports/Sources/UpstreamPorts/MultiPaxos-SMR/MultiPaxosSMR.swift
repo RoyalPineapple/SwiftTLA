@@ -131,7 +131,7 @@ package enum MultiPaxosSMRModel {
                                     state.messages.contains(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(
                                         type: Expr<FormalString>("AcceptReply"), src: source, bal: current.balPrepared, slot: index)))))
                                 }
-                                Guard(replies.count >= replicas.count / 2 + 1)
+                                Guard(replies.count >= replicas.count.integerDivided(by: 2) + 1)
                                 let ack = Event.second(Ack.expression(type: Expr<FormalString>("Ack"), cmd: slot.cmd.assuming(Atom.self),
                                     val: current.kvalue))
                                 If(!state.observed.contains(ack)) { state.observed.set(state.observed.appending(ack)) }
@@ -188,7 +188,7 @@ package enum MultiPaxosSMRModel {
                             }.mapping { m in m.assuming(PrepareReply.self) }.filter { reply in
                                 reply.bal == current.balMaxKnown
                             }
-                            Guard(replies.count >= replicas.count / 2 + 1)
+                            Guard(replies.count >= replicas.count.integerDivided(by: 2) + 1)
                             Let(SequenceMapping(length: slots) { i in
                                 If(replies.allSatisfy { reply in reply.votes[i].bal == 0 }, then: noValue,
                                    else: Select(from: replies) { candidate in

@@ -246,6 +246,9 @@ package enum MachineValidationEvidence {
                 try writer.reached(property: name, key: stateKeyEncoder.bytes,
                     predecessor: predecessor.map(UInt64.init), action: action,
                     representative: full)
+            case .temporalSafetyProbeFailure:
+                // The observer retains this finding. The binary graph contains only admitted topology.
+                break
             case .evaluationFailure(let source, let action, let reason):
                 try writer.evaluationFailure(source: UInt64(source), action: actionID(action), reason: reason)
             }

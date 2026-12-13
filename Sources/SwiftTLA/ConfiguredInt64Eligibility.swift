@@ -1,8 +1,7 @@
 extension CompiledProgram {
-    var isEligibleForConfiguredInt64: Bool { configuredInt64Requirement == true }
-
-    /// Whether a supported scalar root needs Int64 encoding, or nil if it is unsupported.
-    var configuredInt64Requirement: Bool? {
+    /// Which extra arithmetic operators a scalar root needs when it uses wire integers.
+    /// Nil leaves the module on ordinary TLA+ integers.
+    var configuredInt64Arithmetic: Set<CompiledOperation>? {
         let ids = Set(layout.variables.map(\.id))
         guard !ids.isEmpty,
               Set(variableTypes.keys) == ids,
@@ -39,6 +38,7 @@ extension CompiledProgram {
                   bindingTypes[binder] == .int && isConfiguredIntegerParameterDomain(domain)
               }) else { return nil }
 
+        var extendedArithmetic: Set<CompiledOperation> = []
         var needsWide = behavior.parameterDomains.values.contains { domain in
             if case .value(.set(let members)) = domain.operation {
                 return members.contains { member in
@@ -62,7 +62,8 @@ extension CompiledProgram {
         let predicates = behavior.invariants + behavior.reachabilityProperties
         guard predicates.allSatisfy({ $0.predicate.enabledActions.isEmpty
             && $0.predicate.expression.resultType == .bool
-            && supportsConfiguredExpression($0.predicate.expression, allowsAdd: false, needsWide: &needsWide) }) else { return nil }
+            && supportsConfiguredExpression($0.predicate.expression, allowsArithmetic: false, needsWide: &needsWide,
+                extendedArithmetic: &extendedArithmetic) }) else { return nil }
 
         let predicateIDs = Set(predicates.map(\.id))
         guard behavior.validationViews.isEmpty, behavior.validationScenarios.allSatisfy({ scenario in
@@ -72,9 +73,9 @@ extension CompiledProgram {
         }) else { return nil }
 
         guard behavior.actions.allSatisfy({ action in
-            action.bindings.isEmpty && supportsConfiguredAction(action.body, needsWide: &needsWide)
+            action.bindings.isEmpty && supportsConfiguredAction(action.body, needsWide: &needsWide, extendedArithmetic: &extendedArithmetic)
         }) else { return nil }
-        return needsWide
+        return needsWide ? extendedArithmetic : nil
     }
 
     private func isConfiguredScalar(_ type: CompiledValueType?) -> Bool {
@@ -135,27 +136,32 @@ extension CompiledProgram {
         return Int32(exactly: value) == nil
     }
 
-    private func supportsConfiguredAction(_ root: CompiledActionExpr, needsWide: inout Bool) -> Bool {
+    private func supportsConfiguredAction(_ root: CompiledActionExpr, needsWide: inout Bool,
+                                          extendedArithmetic: inout Set<CompiledOperation>) -> Bool {
         var pending = [root]
         while let node = pending.popLast() {
             switch node {
             case .assign(let target, let rhs):
                 guard variableTypes[target] == rhs.resultType,
-                      supportsConfiguredExpression(rhs, allowsAdd: true, needsWide: &needsWide) else { return false }
+                      supportsConfiguredExpression(rhs, allowsArithmetic: true, needsWide: &needsWide,
+                          extendedArithmetic: &extendedArithmetic) else { return false }
             case .unchanged(let target):
                 guard isConfiguredScalar(variableTypes[target])
                       || (target == layout.programCounterID() && variableTypes[target] == .controlLocation)
                 else { return false }
             case .define(let binder, let value, let body):
                 guard isConfiguredScalar(value.resultType), bindingTypes[binder] == value.resultType,
-                      supportsConfiguredExpression(value, allowsAdd: true, needsWide: &needsWide) else { return false }
+                      supportsConfiguredExpression(value, allowsArithmetic: true, needsWide: &needsWide,
+                          extendedArithmetic: &extendedArithmetic) else { return false }
                 pending.append(body)
             case .guard_(let condition):
                 guard condition.resultType == .bool,
-                      supportsConfiguredExpression(condition, allowsAdd: false, needsWide: &needsWide) else { return false }
+                      supportsConfiguredExpression(condition, allowsArithmetic: false, needsWide: &needsWide,
+                          extendedArithmetic: &extendedArithmetic) else { return false }
             case .ifElse(let condition, let yes, let no):
                 guard condition.resultType == .bool,
-                      supportsConfiguredExpression(condition, allowsAdd: false, needsWide: &needsWide) else { return false }
+                      supportsConfiguredExpression(condition, allowsArithmetic: false, needsWide: &needsWide,
+                          extendedArithmetic: &extendedArithmetic) else { return false }
                 pending.append(no)
                 pending.append(yes)
             case .and(let left, let right):
@@ -169,10 +175,11 @@ extension CompiledProgram {
     }
 
     private func supportsConfiguredExpression(
-        _ root: CompiledExpression, allowsAdd: Bool, needsWide: inout Bool
+        _ root: CompiledExpression, allowsArithmetic: Bool, needsWide: inout Bool,
+        extendedArithmetic: inout Set<CompiledOperation>
     ) -> Bool {
-        var pending = [(root, allowsAdd)]
-        while let (node, canAdd) = pending.popLast() {
+        var pending = [(root, allowsArithmetic)]
+        while let (node, canCompute) = pending.popLast() {
             let type = node.resultType
             let children = node.children
             if type == .controlLocation {
@@ -198,10 +205,11 @@ extension CompiledProgram {
                 guard children.isEmpty, bindingTypes[id] == type else { return false }
             case .convert:
                 guard let read = integerReadComputation(node), isConfiguredScalar(read.resultType) else { return false }
-            case .add:
-                guard canAdd, type == .int, children.map(\.resultType) == [.int, .int] else { return false }
+            case .add, .subtract, .multiply:
+                guard canCompute, type == .int, children.map(\.resultType) == [.int, .int] else { return false }
                 // Even small operands can cross the TLC limit after repeated writes.
                 needsWide = true
+                if node.operation != .add { extendedArithmetic.insert(node.operation) }
             case .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual:
                 guard type == .bool, children.map(\.resultType) == [.int, .int] else { return false }
             case .equal, .notEqual:
@@ -212,7 +220,7 @@ extension CompiledProgram {
                 guard type == .bool, children.map(\.resultType) == [.bool] else { return false }
             case .ifThenElse:
                 guard children.map(\.resultType) == [.bool, type, type] else { return false }
-            case .letValue(let binder):
+            case .letValue(let binder, _):
                 guard children.count == 2, bindingTypes[binder] == children[0].resultType,
                       children[1].resultType == type else { return false }
                 // Fallible sites inside a scalar LET need a scope-aware failure route.
@@ -223,12 +231,12 @@ extension CompiledProgram {
                       isConfiguredScalar(children[0].resultType),
                       isConfiguredLiteralSet(children[1], element: children[0].resultType) else { return false }
                 if children[1].children.contains(where: Self.isWideLiteral) { needsWide = true }
-                pending.append((children[0], canAdd))
+                pending.append((children[0], canCompute))
                 continue
             default:
                 return false
             }
-            pending.append(contentsOf: children.map { ($0, canAdd) })
+            pending.append(contentsOf: children.map { ($0, canCompute) })
         }
         return true
     }

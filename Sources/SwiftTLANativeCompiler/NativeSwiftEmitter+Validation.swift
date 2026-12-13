@@ -261,21 +261,25 @@ extension NativeSwiftEmitter {
             let value = try formalValue(nativeStateValue(field.id, from: "state." + stateMemberNames[field.id]!), type: program.variableTypes[field.id]!)
             return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, value: \(value))"
         }.joined(separator: ",\n")
+        let makeInteractionMachine = "try Machine.makeMachine($0\(hasConfiguration ? ", configuration: configuration" : ""))"
+        // Only a namespaced machine declares the PublicDispatchMachine conformance.
+        let checkInteractions = model.namespace
+            ? "Machine.Expect._checkAll(interactions) { \(makeInteractionMachine) }"
+            : """
+            interactions.map {
+                $0._check(make: { \(makeInteractionMachine) }, send: { try $0.send($1) }, state: { $0.state })
+            }
+            """
         let interactions = model.supportsPublicActions ? """
             let interactions: [Machine.Expect]
             private static func interactionProjection(_ state: Machine.State) throws -> SwiftTLA.TLAStateProjection {
                 try SwiftTLA._nativeFormalProjection([\(publicFields)])
             }
             public func formalInteractions() throws -> [SwiftTLA.FormalPublicActionContract] {
-                try interactions.map {
-                    try $0._formalContract(state: Self.interactionProjection, call: Machine._formalCall(for:))
-                }
+                try Machine.Expect._formalContracts(interactions, project: Self.interactionProjection, call: Machine._formalCall(for:))
             }
             public func checkPublicActions() throws -> [SwiftTLA.PublicActionResult] {
-                interactions.map {
-                    $0._check(make: { try Machine.makeMachine($0\(hasConfiguration ? ", configuration: configuration" : "")) },
-                              send: { try $0.send($1) }, state: { $0.state })
-                }
+                \(checkInteractions)
             }
         """ : ""
         let peerAPI: String

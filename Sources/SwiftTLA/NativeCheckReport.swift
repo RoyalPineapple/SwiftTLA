@@ -73,6 +73,8 @@ public struct NativeTraversalCoverage: Equatable, Sendable {
     public let viewOmittedSnapshots: Bool?
     public let checkingContextAccess: NativeCheckingContextAccess
     public let exclusions: NativeConstraintExclusions
+    /// Reached rejections by a paired machine's queue-capacity guard. Nil for other machines.
+    public let queueCapacityRejections: Int?
 }
 
 /// Findings from one concrete native check. Witnesses retain complete execution snapshots.
@@ -121,6 +123,9 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                 observations.append(failedProperties.count == 1 ? "Property violated" : "\(failedProperties.count) properties violated")
             }
             let unexpectedHolds = checkedProperties.filter { $0.value.observed == .satisfied && $0.value.expected == .violated }
+            if checkedProperties.values.contains(where: { $0.temporalReason == .noFairBehavior }) {
+                observations.append("No reachable fair behavior")
+            }
             if !unexpectedHolds.isEmpty {
                 observations.append(unexpectedHolds.count == 1 ? "Property held" : "\(unexpectedHolds.count) properties held")
             }
@@ -160,6 +165,11 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                 scope.append("full snapshot identity")
             }
             if context.traversal?.checkingContextAccess.mayDependOnTraversal == true { scope.append("checking traversal scope") }
+            if let capacity = context.pairQueueCapacity {
+                var bound = "queue capacity \(capacity) per sender"
+                if let rejected = context.traversal?.queueCapacityRejections { bound += ", \(rejected) capacity rejections" }
+                scope.append(bound)
+            }
             if let excluded = context.traversal?.exclusions {
                 scope.append("excluded candidates \(excluded.initialStateCandidates) initial, "
                     + "\(excluded.successorStateCandidates) state, \(excluded.actionCandidates) action")
@@ -255,6 +265,18 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         public let observed: ValidationExpectation?
         /// Nil for an informational observation with no required result.
         public let expected: ValidationExpectation?
+        /// The temporal check's reason, including an empty fair behavior population.
+        public let temporalReason: TemporalDiagnosticReason?
+        public let refinementUnavailableReason: NativeRefinementUnavailableReason?
+
+        fileprivate init(observed: ValidationExpectation?, expected: ValidationExpectation?,
+                         temporalReason: TemporalDiagnosticReason? = nil,
+                         refinementUnavailableReason: NativeRefinementUnavailableReason? = nil) {
+            self.observed = observed
+            self.expected = expected
+            self.temporalReason = temporalReason
+            self.refinementUnavailableReason = refinementUnavailableReason
+        }
     }
 
     public struct NamedSelectionResult: Equatable, Sendable {
@@ -293,6 +315,8 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         /// Nil for a check started from the current machine. Scenario inputs are listed in `startingSnapshots`.
         public let scenario: Scenario?
         public let hasActionConstraint: Bool
+        /// Effective maximum messages per sender queue. Nil for machines without an exposed queue bound.
+        public let pairQueueCapacity: Int?
         /// Nil when the machine provides no declaration metadata.
         public let hasStateConstraint: Bool?
         public let startingSelection: NativeStartingSelection
@@ -396,10 +420,10 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         var traversal: NativeTraversalCoverage?
         var traversalFairness: [FairnessScope] = []
         var fairnessResolution = NativeFairnessResolution.notRequested
-        var partialGoalPaths: ReachabilityGraph<Machine>.PartialGoalPaths = [:]
+        var partialFindings: ReachabilityGraph<Machine>.PartialFindings = (goals: [:], temporalSafety: [:])
         let observation = ReachabilityGraph<Machine>.CheckObservation(resolveFairness: fairness,
             fairnessResolved: { fairnessResolution = $0 ? .resolved : .unavailable },
-            partialGoals: { partialGoalPaths = $0 })
+            partialFindings: { partialFindings = $0 })
         do {
             switch try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,
                 checking: checking, behavior: behavior, fairness: nil, search: { checks, stopOnViolation, stopOnReachability, scopes, emit in
@@ -468,11 +492,14 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         var propertyResults: [Machine.Property: SelectionResult] = [:]
         let deadlockIntent = requirements.deadlock == .violated ? " · expected deadlock" : " · expected no deadlock"
         let deadlockVerdict: ValidationExpectation?
-        func appendResult(_ property: Machine.Property, observed: ValidationExpectation?, verdict: String) {
+        func appendResult(_ property: Machine.Property, observed: ValidationExpectation?, verdict: String,
+                          temporalReason: TemporalDiagnosticReason? = nil,
+                          refinementUnavailableReason: NativeRefinementUnavailableReason? = nil) {
             let explicitExpectation = requirements.properties[property]
             let isGoal = selectedGoals.contains(property)
             let expected = explicitExpectation ?? (isGoal ? nil : .satisfied)
-            propertyResults[property] = .init(observed: observed, expected: expected)
+            propertyResults[property] = .init(observed: observed, expected: expected, temporalReason: temporalReason,
+                refinementUnavailableReason: refinementUnavailableReason)
             if let expected { summary.record(observed, expecting: expected) }
             let intent = switch (isGoal, explicitExpectation) {
             case (true, .some(.satisfied)): " · expected reachable"
@@ -494,6 +521,19 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             if let first = path.first { lines.append(try "\(traceStart) \(describeTraceState(first.state))") }
             for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }
         }
+        func appendPriorFinding(_ property: Machine.Property) throws -> Bool {
+            if let path = partialFindings.goals[property] {
+                try appendReachedGoal(property, path: path, boundary: nil)
+            } else if let path = partialFindings.temporalSafety[property], let first = path.first {
+                appendResult(property, observed: .violated, verdict: "VIOLATED · outside the retained graph",
+                    temporalReason: .violatingSafetyPrefix)
+                lines.append(try "\(traceStart) \(describeTraceState(first.state))")
+                for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }
+            } else {
+                return false
+            }
+            return true
+        }
         for property in selectedGoals { goals[property] = .undetermined }
         switch outcome {
         case .counterexample(let witness):
@@ -507,15 +547,12 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             lines.append("Counterexample arrival · " + admission)
             effectiveFairness = nil
             for property in selected {
-                if let path = partialGoalPaths[property] {
-                    try appendReachedGoal(property, path: path, boundary: nil)
-                } else {
-                    let violated = witness.violations.contains(.invariant(property))
-                    appendResult(property, observed: violated ? .violated : nil,
-                        verdict: violated ? "VIOLATED" : "UNDETERMINED · safety check stopped")
-                    if let location = witness.invariantLocation(for: property) {
-                        lines.append("  Authored invariant (at build): \(location)")
-                    }
+                if try appendPriorFinding(property) { continue }
+                let violated = witness.violations.contains(.invariant(property))
+                appendResult(property, observed: violated ? .violated : nil,
+                    verdict: violated ? "VIOLATED" : "UNDETERMINED · safety check stopped")
+                if let location = witness.invariantLocation(for: property) {
+                    lines.append("  Authored invariant (at build): \(location)")
                 }
             }
             let foundDeadlock = witness.violations.contains(.deadlock)
@@ -532,11 +569,8 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             deadlockVerdict = nil
             lines.append("INCOMPLETE · another distinct state exceeded the \(maximumStates)-state limit")
             for property in selected {
-                if let path = partialGoalPaths[property] {
-                    try appendReachedGoal(property, path: path, boundary: nil)
-                } else {
-                    appendResult(property, observed: nil, verdict: "UNDETERMINED · state limit")
-                }
+                if try appendPriorFinding(property) { continue }
+                appendResult(property, observed: nil, verdict: "UNDETERMINED · state limit")
             }
         case .exhausted(let graph):
             lines.append("Search exhausted")
@@ -570,10 +604,19 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                     let observed: ValidationExpectation? = switch result.status {
                     case .satisfied: .satisfied
                     case .violated: .violated
-                    case .unavailable: nil
+                    case .unavailable, .vacuous: nil
                     }
                     appendResult(property, observed: observed,
-                        verdict: "\(String(describing: result.status).uppercased()) · \(result.reason.rawValue)")
+                        verdict: "\(String(describing: result.status).uppercased()) · \(result.reason.rawValue)",
+                        temporalReason: result.reason)
+                    if let prefix = result.safetyPrefix {
+                        if prefix.isOutsideRetainedGraph { lines.append("The failing arrival is outside the retained graph") }
+                        if let first = prefix.states.first {
+                            let label = contextAccess?.accessed == true ? "Observed traversal prefix from" : "Prefix from"
+                            lines.append(try "\(label) \(describeTraceState(first))")
+                        }
+                        for (action, state) in zip(prefix.actions, prefix.states.dropFirst()) { lines.append(try step(action, state)) }
+                    }
                     if let witness = result.witness {
                         if let first = witness.prefix.first { lines.append(try "Prefix from \(describeTraceState(first))") }
                         for (action, state) in zip(witness.prefixActions, witness.prefix.dropFirst()) { lines.append(try step(action, state)) }
@@ -587,9 +630,15 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                     switch graph.refinementVerdict(for: property) {
                     case .satisfied: appendResult(property, observed: .satisfied, verdict: "HELD")
                     case .violated: appendResult(property, observed: .violated, verdict: "VIOLATED")
-                    case .unavailable:
-                        let reason = reportsTraversalContext ? "checking traversal used shared registers or level" : "VIEW omitted snapshots"
-                        appendResult(property, observed: nil, verdict: "UNDETERMINED · " + reason)
+                    case .unavailable(let reason):
+                        let detail = switch reason {
+                        case .viewOmittedSnapshots: "VIEW omitted snapshots"
+                        case .traversalContext: "checking traversal used shared registers or level"
+                        case .fairnessUnavailable: "fairness unavailable"
+                        case .noFairBehavior: "no reachable fair behavior"
+                        }
+                        appendResult(property, observed: nil, verdict: "UNDETERMINED · " + detail,
+                            refinementUnavailableReason: reason)
                     }
                 } else {
                     appendResult(property, observed: nil, verdict: "UNDETERMINED · missing result")
@@ -634,11 +683,12 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             fairness != nil && fairnessResolution == .resolved ? traversalFairness : nil
         }
         context = Context(behavior: behavior, scenario: scenario, hasActionConstraint: Machine.hasActionConstraint,
-            hasStateConstraint: Machine.hasStateConstraintForReport, startingSelection: startingSelection,
-            traversal: traversal,
+            pairQueueCapacity: Machine.pairQueueCapacity, hasStateConstraint: Machine.hasStateConstraintForReport,
+            startingSelection: startingSelection, traversal: traversal,
             configurationDescription: machine.configurationForReport,
             suppliedFairness: suppliedFairness, traversalFairness: traversalFairness, fairnessResolution: fairnessResolution)
         if let configuration = context.configurationDescription { lines.append("Configuration: " + configuration) }
+        if let capacity = context.pairQueueCapacity { lines.append("Queue capacity · \(capacity) per sender") }
         lines.append("Scope: \(maximumStates)-state limit · deadlock checking \(checking.checkDeadlock ? "on" : "off")")
         lines.append("Traversal · native graph · \(behavior == .specification ? "specification" : "initial and next")")
         let actionConstraint = context.hasActionConstraint ? "enabled" : "absent"
@@ -650,6 +700,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             if let omitted = traversal.viewOmittedSnapshots {
                 lines.append(omitted ? "VIEW omitted complete snapshots" : "No VIEW omissions observed")
             }
+            if let rejected = traversal.queueCapacityRejections { lines.append("Queue capacity rejections · \(rejected)") }
             let excluded = traversal.exclusions
             lines.append("Excluded candidates · \(excluded.initialStateCandidates) initial, \(excluded.successorStateCandidates) state, "
                 + "\(excluded.actionCandidates) action")

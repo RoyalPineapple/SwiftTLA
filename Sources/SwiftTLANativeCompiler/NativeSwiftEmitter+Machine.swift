@@ -14,6 +14,11 @@ extension NativeSwiftEmitter {
         }
     }
 
+    private var checksArrivalEvaluation: Bool {
+        !program.behavior.actions.isEmpty && (program.behavior.constraint != nil
+            || program.behavior.actionConstraint != nil || !program.behavior.invariants.isEmpty)
+    }
+
     private mutating func machineStateDeclarations(
         configurationParameters: String, configurationArguments: String
     ) throws -> [DeclSyntax] {
@@ -29,6 +34,16 @@ extension NativeSwiftEmitter {
             "let \(variable($0.id)): \(try swiftType(program.variableTypes[$0.id]!))"
         }.joined(separator: "\n")
         let registers = program.layout.checkingRegisters
+        let arrivalEvaluation = if checksArrivalEvaluation {
+            """
+            \(registers.isEmpty ? "" : "public static var _recordsArrivalCheckingRegisters: \(nativeBoolType) { true }")
+            public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
+                var probe: CheckingContext<CheckingRegisters>? = context
+                defer { context = probe! }
+                _ = try _visitSuccessors(checking: &probe) { _, _ in true }
+            }
+            """
+        } else { "" }
         let registerNames = GeneratedMachineAPI.generatedIdentifiers(registers.map { $0.reference.name }, fallback: "register")
         let registerFields = try zip(registers, registerNames).map { register, name in
             "public var \(name): \(try swiftType(program.checkingRegisterTypes[register.id]!))"
@@ -68,6 +83,7 @@ extension NativeSwiftEmitter {
             defer { context = run! }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
         }
+        \(arrivalEvaluation)
         public struct Snapshot: Hashable, Sendable {
             public let state: State
             \(fields)
@@ -1165,12 +1181,13 @@ extension NativeSwiftEmitter {
                 body = "if let merged = updates.merging(_Updates(\(slot): \(value)\(carry))) { try emit(merged) }"
             case .guard_(let predicate):
                 let passed = predicate.authoredArmOffset.map { "updates.entering(\($0))" } ?? "updates"
+                let rejection = guardRejection(predicate)
                 if let constant = predicate.booleanConstant {
-                    body = constant ? "try emit(\(passed))" : "return"
+                    body = constant ? "try emit(\(passed))" : rejection
                 } else {
                     let source = try operand(predicate)
                     try guards?.record(predicate, source: source.source, emitter: self)
-                    body = "guard \(source.reference) else { return }\ntry emit(\(passed))"
+                    body = "guard \(source.reference) else { \(rejection) }\ntry emit(\(passed))"
                 }
             case .existsAction(let binding, let domainExpression, let child):
                 let element = program.bindingTypes[binding]!
@@ -1716,6 +1733,7 @@ extension NativeSwiftEmitter {
             var found = false
             do {
                 func _visitAction(_ action: Action) throws {
+                    \(checksArrivalEvaluation ? "context?._prepareArrivalEvaluationAction()" : "")
                     var callbackFailed = false
                     var failures: [NativeMachineEvaluationError] = []
                     do {
@@ -1735,6 +1753,11 @@ extension NativeSwiftEmitter {
                     } catch {
                         throw error
                     }
+                    \(checksArrivalEvaluation ? """
+                    if !failures.isEmpty, let arrival = context?._arrivalEvaluationFailure(action: action, failures: failures) {
+                        throw arrival
+                    }
+                    """ : "")
                     for reason in failures {
                         if try !onEvaluationFailure(action, reason) {
                             throw _StopSuccessorTraversal()
@@ -1773,6 +1796,9 @@ extension NativeSwiftEmitter {
         var checks: [String] = []
         declarations += try fragments.declarations("public static var checksDeadlock: \(nativeBoolType) { \(program.behavior.checkDeadlock) }")
         declarations += try fragments.declarations("public static var hasActionConstraint: \(nativeBoolType) { \(program.behavior.actionConstraint != nil) }")
+        if let pair = model.pair {
+            declarations += try fragments.declarations("public static var pairQueueCapacity: \(nativeIntType)? { \(pair.capacity) }")
+        }
         if let constraint = program.behavior.constraint {
             declarations += try fragments.declarations("""
             public static var hasStateConstraintForReport: \(nativeBoolType)? { true }
@@ -2393,7 +2419,8 @@ extension NativeSwiftEmitter {
                     if guardStep { try guards?.record(predicate, source: operand.source, emitter: self) }
                     canThrow = canThrow || operand.tokens.contains("try")
                     if guardStep {
-                        lines.append("guard \(source) else { return \(choice != nil ? "nil" : "[]") }")
+                        let rejection = guardRejection(predicate, returning: choice != nil ? "nil" : "[]")
+                        lines.append("guard \(source) else { \(rejection) }")
                     } else {
                         lines.append("if \(source) {")
                     }

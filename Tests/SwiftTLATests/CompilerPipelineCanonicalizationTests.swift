@@ -389,8 +389,8 @@ struct CompilerPipelineCanonicalizationTests {
             formalOperatorDefinitions: [.init(name: "Value", parameters: [], body: expression)]).compile()
         let definitionID = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
     let definition = try #require(compilation.semantics.operators[definitionID])
-        guard case .letValue(let outer) = definition.body.operation,
-              case .letValue(let inner) = definition.body.children[1].operation,
+        guard case .letValue(let outer, false) = definition.body.operation,
+              case .letValue(let inner, false) = definition.body.children[1].operation,
               case .boundValue(let outerReference) = definition.body.children[1].children[0].operation,
               case .boundValue(let innerReference) = definition.body.children[1].children[1].operation else {
             Issue.record("Expected nested compiled value binders")

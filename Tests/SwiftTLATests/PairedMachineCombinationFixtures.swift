@@ -96,6 +96,7 @@ enum PairedMachineFixture {
 
     /// The wait that a step ends with when it adds to `queue`.
     static func fits(_ queue: String, capacity: Int = 2) -> AlgorithmStatementModel {
-        .when(.or(.equal(.variable("__queueStart"), .int(0)), .lessOrEqual(length(queue), .int(capacity))))
+        .when(.or(.equal(.variable("__queueStart"), .int(0)), .lessOrEqual(length(queue), .int(capacity))),
+            observesQueueCapacity: true)
     }
 }

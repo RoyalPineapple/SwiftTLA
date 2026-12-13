@@ -5,7 +5,7 @@ enum NativeFunctionPlan: Sendable {
     indirect enum Body: Sendable {
         case result(CompiledExpression)
         case condition(CompiledExpression, Body, Body)
-        case binding(BinderID, CompiledExpression, Body)
+        case binding(BinderID, CompiledExpression, Body, eager: Bool)
         case call(ResolvedFunctionID, [CompiledExpression], Body)
         case repeatCall([CompiledExpression])
         /// Freeze earlier operands, then continue evaluation when this operand returns.
@@ -17,7 +17,7 @@ enum NativeFunctionPlan: Sendable {
                 switch body {
                 case .resume: return true
                 case .condition(_, let yes, let no): pending.append(contentsOf: [yes, no])
-                case .binding(_, _, let body), .call(_, _, let body): pending.append(body)
+                case .binding(_, _, let body, _), .call(_, _, let body): pending.append(body)
                 case .result, .repeatCall: break
                 }
             }
@@ -42,10 +42,11 @@ enum NativeFunctionPlan: Sendable {
         }
         let parameters = Set(resolved.parameters.map(\.binder))
         let prefix = Self.entryReads(resolved.body, parameters: parameters)
-        var seen: Set<BinderID> = []
-        let order = prefix.bindings.filter { seen.insert($0).inserted }
-        // Forcing these arguments preserves the original first-use order. Once
-        // forced, a tail argument captures values instead of a chain of thunks.
+        let eager = resolved.parameters.prefix(resolved.eagerArgumentCount).map(\.binder)
+        var seen = Set(eager)
+        let order = eager + prefix.bindings.filter { seen.insert($0).inserted }
+        // Swift value arguments run at entry. Formal arguments may be forced
+        // here only where their first use precedes any other fallible operation.
         guard let body = Self.lower(resolved.body, returningTo: function, visited: [function], functions: functions),
               seen == parameters || Self.canDeferArguments(in: body, parameters: resolved.parameters.map(\.binder),
                   deferred: parameters.subtracting(seen))
@@ -103,8 +104,8 @@ enum NativeFunctionPlan: Sendable {
         case .setMap:
             // The IR stores the mapped expression first; evaluation starts with the domain.
             return (entryReads(node.children[1], parameters: parameters).bindings, false)
-        case .letValue:
-            return entryReads(node.children[1], parameters: parameters)
+        case .letValue(_, let eager):
+            return entryReads(node.children[eager ? 0 : 1], parameters: parameters)
         case .add, .subtract, .multiply, .negate,
              .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .not,
              .recordLiteral, .tupleLiteral, .setLiteral,
@@ -143,10 +144,17 @@ enum NativeFunctionPlan: Sendable {
             let no = lower(node.children[2], returningTo: function, visited: visited, functions: functions)
             guard yes != nil || no != nil else { return nil }
             return .condition(node.children[0], yes ?? .result(node.children[1]), no ?? .result(node.children[2]))
-        case .letValue(let binder):
+        case .letValue(let binder, let eager):
+            let initial = node.children[0]
+            if eager, !completed.contains(initial),
+               let initializer = lower(initial, returningTo: function, visited: visited, functions: functions, completed: completed) {
+                let continuation = lower(expression, returningTo: function, visited: visited, functions: functions,
+                    completed: completed.union([initial])) ?? .result(expression)
+                return .resume(operand: initial, before: [], evaluate: initializer, then: continuation)
+            }
             guard let body = lower(node.children[1], returningTo: function, visited: visited, functions: functions) else { return nil }
-            return .binding(binder, node.children[0], body)
-        case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate,
+            return .binding(binder, initial, body, eager: eager)
+        case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .negate,
              .union, .intersection, .setDifference, .not:
             let evaluationOrder = node.operation.evaluatesRightOperandFirst ? Array(node.children.reversed()) : node.children
             for (index, child) in evaluationOrder.enumerated() {

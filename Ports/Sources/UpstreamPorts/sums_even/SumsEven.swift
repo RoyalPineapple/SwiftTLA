@@ -16,7 +16,7 @@ package enum SumsEvenModel {
         #spec(configuration: Configuration.self, named: "MC_sums_even") { config in
             Extends(.naturals)
             Assume(config.maximum >= 0 && IntRange(0, through: config.maximum).allSatisfy { x in
-                (x.expr + x.expr) % 2 == 0
+                (x.expr + x.expr).modulo(2) == 0
             })
         }
     }

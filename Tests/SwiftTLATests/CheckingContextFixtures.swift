@@ -1,8 +1,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Instruments the checker boundary while delegating every transition to generated code.
-struct CheckingContextProbe: StateMachine {
+/// Handwritten checking visitor on a publicly conforming machine, with transitions delegated to generated code.
+struct CheckingContextProbe: GeneratedModelMachine {
     typealias Machine = ConvergingFrontiers.Machine
     typealias Snapshot = Machine.Snapshot
     typealias Action = ConvergingFrontiers.Action
@@ -16,6 +16,7 @@ struct CheckingContextProbe: StateMachine {
     }
 
     let machine: Machine
+    var state: Machine.State { machine.state }
     var snapshot: Snapshot { machine.snapshot }
     func hasSameConfiguration(as other: Self) -> Bool { machine.hasSameConfiguration(as: other.machine) }
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection { try machine.formalProjection(of: snapshot) }

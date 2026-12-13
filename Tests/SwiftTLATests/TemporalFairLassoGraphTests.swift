@@ -91,7 +91,7 @@ struct TemporalFairLassoGraphTests {
 
         let externallyEnabled = try compare(graph, claim: .eventually, hits: [], start: start,
             fairness: [(.progress, true)], admittedEnabledness: [.progress: [0]], "enabled before edge filtering")
-        #expect(externallyEnabled.status == .satisfied)
+        #expect(externallyEnabled.status == .vacuous)
     }
 
     private func compare(
@@ -103,7 +103,9 @@ struct TemporalFairLassoGraphTests {
             admittedEnabledness: admittedEnabledness)
         let production = try graph.checker(fairness: fairness, admittedEnabledness: admittedEnabledness)
             .analyze(claim.condition(hits: hits), initialStates: [initial], renderScope: { $0.rawValue })
-        #expect(production.status == (expected ? .violated : .satisfied), comment)
+        let inhabited = graph.admitsViolation(of: .eventually, hits: [], start: initial, fairness: fairness,
+            admittedEnabledness: admittedEnabledness)
+        #expect(production.status == (expected ? .violated : inhabited ? .satisfied : .vacuous), comment)
         #expect((production.witness != nil) == expected, comment)
         for rule in fairness {
             for state in graph.rows.indices {

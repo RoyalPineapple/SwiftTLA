@@ -89,8 +89,8 @@ private func expectTiedTrace(
     let target = try EdgeListWalk.Machine.makeMachine(.init(node: last + 1), configuration: start.configuration).snapshot
     let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: numbered.successors.count + 1)
     let trace = try graph.trace(to: target)
-    #expect(trace.map { $0.state.state.node - 1 } == states, "\(numbered)")
-    #expect(trace.map(\.action) == [nil] + labels.map(Optional.some), "\(numbered)")
+    try #require(trace.map { $0.state.state.node - 1 } == states, "\(numbered)")
+    try #require(trace.map(\.action) == [nil] + labels.map(Optional.some), "\(numbered)")
     try expectReplay(trace, from: start, to: target, in: numbered, "\(numbered)")
 }
 
@@ -184,5 +184,6 @@ struct ShortestTraceSearchReachabilityTraceTests {
         // The fixed-graph test lists 1 before 2. Listing 2 first must send this path through 2 instead.
         let graph = NumberedGraph(successors: [[2, 1], [3], [3], []], initial: [0])
         try expectTiedTrace(graph, states: [0, 2, 3], labels: [.followEdge1, .followEdge1])
+        print("Semantic probe · shortest-tie · states=0,2,3")
     }
 }

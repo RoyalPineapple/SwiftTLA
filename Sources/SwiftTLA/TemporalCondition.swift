@@ -17,6 +17,15 @@ public enum TemporalCondition<Expression: Sendable>: Sendable {
         }
     }
 
+    /// A top-level conjunction can contribute individual state or action invariants.
+    package var safetyPredicates: [Expression] {
+        switch self {
+        case .always(let predicate): [predicate]
+        case .all(let conditions): conditions.flatMap(\.safetyPredicates)
+        default: []
+        }
+    }
+
     public func map<Result: Sendable>(
         _ transform: (Expression) throws -> Result
     ) rethrows -> TemporalCondition<Result> {

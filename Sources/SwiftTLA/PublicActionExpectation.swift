@@ -74,6 +74,22 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Public
         self.init(name, action, start, .evaluation(error))
     }
 
+    @_documentation(visibility: internal)
+    public static func _formalContracts(_ expectations: [Self], project: (State) throws -> TLAStateProjection,
+                                        call: (Action) throws -> FormalActionCall) throws -> [FormalPublicActionContract] {
+        try expectations.map { try $0._formalContract(state: project, call: call) }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _checkAll<Machine: PublicDispatchMachine>(
+        _ expectations: [Self], make: (State) throws -> Machine
+    ) -> [PublicActionResult]
+    where Machine.State == State, Machine.Action == Action, State: Equatable {
+        expectations.map {
+            $0._check(make: make, send: { try $0.send($1) }, state: { $0.state })
+        }
+    }
+
     /// Projects the same authored operands that the native check passes to public send.
     @_documentation(visibility: internal)
     public func _formalContract(state: (State) throws -> TLAStateProjection,

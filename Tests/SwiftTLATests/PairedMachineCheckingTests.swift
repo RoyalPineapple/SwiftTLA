@@ -1,4 +1,4 @@
-import SwiftTLA
+@testable import SwiftTLA
 import Testing
 
 /// Two machines checked together: the generated pair, its check and its live session.
@@ -8,6 +8,17 @@ struct PairedMachineCheckingTests {
     private func actions<Machine: StateMachine>(_ report: NativeCheckReport<Machine>) -> [Machine.Action]? {
         guard case .counterexample(let witness) = report.outcome else { return nil }
         return witness.trace.compactMap(\.action)
+    }
+
+    private func queueRejections<Machine: StateMachine>(for action: Machine.Action, in machine: Machine) throws -> Int {
+        let observations = CheckingContextObservations()
+        var context = CheckingContext(registers: try machine.initialCheckingRegisters(), observations: observations)
+        let enabled = try machine.visitSuccessors(for: action, checking: &context) { _ in
+            Issue.record("A disabled delivery returned a successor")
+            return false
+        }
+        try #require(!enabled)
+        return observations.queueCapacityRejections
     }
 
     @Test("the pair's reachable states include states with a message waiting")
@@ -80,6 +91,10 @@ struct PairedMachineCheckingTests {
 
         // A request reaches the closed desk, which recalls a book the idle borrower does not hold.
         #expect(actions(strict) == [.desk_requested])
+        #expect(strict.coverage.context.traversal?.queueCapacityRejections == 0)
+        var waiting = try Strict.Interleaving.makeMachine()
+        try waiting.send(.desk_requested)
+        #expect(try queueRejections(for: .deliver_desk_recall, in: waiting) == 0)
 
         // The live pair refuses the step whose message cannot be delivered, and changes nothing.
         var refusing = try Strict.Machine.makeMachine()
@@ -127,6 +142,9 @@ struct PairedMachineCheckingTests {
             return
         }
         #expect(graph.temporalResults[.RecallArrives]?.status == .satisfied)
+        #expect(report.coverage.context.pairQueueCapacity == 2)
+        #expect(report.coverage.propertyResults[.RecallArrives]?.observed == .satisfied)
+        #expect(report.coverage.effectiveFairness?.allSatisfy { !$0.isStrong } == true)
         // The only fairness is the pair's own: each delivery, and deliver-or-discard for the discarding wire.
         #expect(report.effectiveFairness?.map(\.name) == ["deliver_borrower_request", "deliver_desk_recall or discard_desk_recall"])
     }
@@ -196,7 +214,15 @@ struct PairedMachineCheckingTests {
         let report = try EndlessRally.Machine.makeMachine().checkReport(properties: [], checkDeadlock: true, maximumStates: 1_000)
 
         // The outside world also hits. With two balls waiting each way, each delivery would add a third ball.
-        #expect(actions(report) == [.server_serve, .server_hit, .returner_hit, .returner_hit])
+        let blocked: [EndlessRally.Interleaving.Action] = [.server_serve, .server_hit, .returner_hit, .returner_hit]
+        #expect(actions(report) == blocked)
+        #expect(report.coverage.deadlockResult?.observed == .violated)
+        #expect(try #require(report.coverage.context.traversal?.queueCapacityRejections) > 0)
+
+        var waiting = try EndlessRally.Interleaving.makeMachine()
+        for action in blocked { try waiting.send(action) }
+        #expect(try queueRejections(for: .deliver_server_ball, in: waiting) == 1)
+        #expect(try queueRejections(for: .deliver_returner_ball, in: waiting) == 1)
         #expect(report.description.contains("DEADLOCK"))
     }
 

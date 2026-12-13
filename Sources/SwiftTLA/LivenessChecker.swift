@@ -4,16 +4,21 @@ public enum TemporalAnalysisStatus: Equatable, Sendable {
     case satisfied
     case violated
     case unavailable
+    /// No reachable infinite behavior meets the selected fairness conditions.
+    case vacuous
 }
 
 public enum TemporalDiagnosticReason: String, Equatable, Sendable {
     case satisfied
+    case violatingSafetyPrefix = "violating-safety-prefix"
+    case noFairBehavior = "no-fair-behavior"
     case violatingFairLasso = "violating-fair-lasso"
     case missingInitialStateIdentity = "missing-initial-state-identity"
     case invalidGraphTopology = "invalid-graph-topology"
     case incompleteExploration = "incomplete-exploration"
     case viewOmittedSnapshots = "view-omitted-snapshots"
     case traversalContext = "traversal-context"
+    case fairnessUnavailable = "fairness-unavailable"
     case unknownAction = "unknown-action"
 }
 
@@ -36,10 +41,25 @@ public struct FairLassoWitness<State: Hashable & Sendable, Action: Equatable & S
     }
 }
 
+/// A finite state or action invariant violation in the checked graph.
+public struct TemporalSafetyPrefix<State: Hashable & Sendable, Action: Equatable & Sendable>: Equatable, Sendable {
+    public let states: [State]
+    public let actions: [Action]
+    /// A concrete probe reached the failing arrival without admitting it to the retained graph.
+    public let isOutsideRetainedGraph: Bool
+
+    init(states: [State], actions: [Action], isOutsideRetainedGraph: Bool = false) {
+        self.states = states
+        self.actions = actions
+        self.isOutsideRetainedGraph = isOutsideRetainedGraph
+    }
+}
+
 public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & Sendable>: Equatable, Sendable {
     public let status: TemporalAnalysisStatus
     public let reason: TemporalDiagnosticReason
     public let witness: FairLassoWitness<State, Action>?
+    public let safetyPrefix: TemporalSafetyPrefix<State, Action>?
     public let enabledActions: [String: [State: Bool]]
     public let fairComponents: [Set<State>]
     public let rejectedComponents: [Set<State>]
@@ -48,6 +68,7 @@ public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & S
         status: TemporalAnalysisStatus,
         reason: TemporalDiagnosticReason,
         witness: FairLassoWitness<State, Action>? = nil,
+        safetyPrefix: TemporalSafetyPrefix<State, Action>? = nil,
         enabledActions: [String: [State: Bool]] = [:],
         fairComponents: [Set<State>] = [],
         rejectedComponents: [Set<State>] = []
@@ -55,6 +76,7 @@ public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & S
         self.status = status
         self.reason = reason
         self.witness = witness
+        self.safetyPrefix = safetyPrefix
         self.enabledActions = enabledActions
         self.fairComponents = fairComponents
         self.rejectedComponents = rejectedComponents
@@ -72,6 +94,10 @@ public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & S
             witness: witness.map { trace in
                 try .init(prefix: trace.prefix.map(state), cycle: trace.cycle.map(state),
                     prefixActions: trace.prefixActions.map(action), cycleActions: trace.cycleActions.map(action))
+            },
+            safetyPrefix: safetyPrefix.map { prefix in
+                try .init(states: prefix.states.map(state), actions: prefix.actions.map(action),
+                    isOutsideRetainedGraph: prefix.isOutsideRetainedGraph)
             },
             enabledActions: enabledActions.mapValues(values),
             fairComponents: fairComponents.map { try Set($0.map(state)) },
@@ -157,48 +183,91 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         _ property: TemporalCondition<@Sendable (State, State) throws -> Bool>,
         initialStates: [State],
         isComplete: Bool = true,
+        checkSafetyPrefixes: Bool = false,
+        fairnessAvailable: Bool = true,
         renderScope: (Scope) throws -> String
     ) throws -> TemporalAnalysis<State, Action?> {
-        if case .always(let predicate) = property {
-            return try analyzeAlwaysTransition(predicate, initialStates: initialStates,
-                isComplete: isComplete, renderScope: renderScope)
-        }
         if let reason = invalidGraph(initialStates: initialStates, isComplete: isComplete) {
             return .init(status: .unavailable, reason: reason)
         }
-
-        if case .conditional(let predicate, let yes, let no) = property {
-            var yesStates: [State] = []
-            var noStates: [State] = []
-            for state in initialStates {
-                if try predicate(state, state) { yesStates.append(state) }
-                else { noStates.append(state) }
-            }
-            for (condition, initial) in [(yes, yesStates), (no, noStates)] where !initial.isEmpty {
-                let reachable = try traversal.reachable(from: initial)
-                let branch = Self(states: reachable,
-                    transitions: transitions.filter { reachable.contains($0.key) },
-                    fairness: fairness, matches: matches, changes: changes,
-                    actionOrder: actionOrder, stateOrder: stateOrder,
-                    enabledness: enabled.mapValues { $0.filter { reachable.contains($0.key) } })
-                let result = try branch.analyze(condition, initialStates: initial,
-                    isComplete: isComplete, renderScope: renderScope)
-                if result.status != .satisfied { return result }
-            }
-            return try analyze(.always { _, _ in true }, initialStates: initialStates,
-                isComplete: isComplete, renderScope: renderScope)
+        let reachable = try traversal.reachable(from: initialStates)
+        // Only a reachable component can supply a behavior from these roots. With no
+        // fairness, implicit stuttering supplies a behavior from every admitted root.
+        var population: (fair: [Set<State>], rejected: [Set<State>])?
+        func fullPopulation() throws -> (fair: [Set<State>], rejected: [Set<State>]) {
+            if let population { return population }
+            let result = try fairComponents(in: reachable, fairness: fairness, enabled: enabled)
+            population = result
+            return result
         }
-
-        if case .all(let conditions) = property {
-            for condition in conditions {
-                let result = try analyze(condition, initialStates: initialStates,
-                    isComplete: isComplete, renderScope: renderScope)
-                if result.status != .satisfied { return result }
+        func check(_ condition: TemporalCondition<@Sendable (State, State) throws -> Bool>) throws
+            -> TemporalAnalysis<State, Action?> {
+            switch condition {
+            case .always(let predicate):
+                if checkSafetyPrefixes {
+                    return try analyzeSafetyPrefix(predicate, initialStates: initialStates, reachable: reachable)
+                }
+                guard fairnessAvailable else { return .init(status: .unavailable, reason: .fairnessUnavailable) }
+                return try analyzeAlwaysTransition(predicate, initialStates: initialStates, reachable: reachable,
+                    components: fullPopulation(), renderScope: renderScope)
+            case .all(let conditions):
+                var pending: TemporalAnalysis<State, Action?>?
+                for condition in conditions {
+                    let result = try check(condition)
+                    switch result.status {
+                    case .violated: return result
+                    case .unavailable: pending = result
+                    case .vacuous where pending == nil: pending = result
+                    case .satisfied, .vacuous: break
+                    }
+                }
+                if let pending { return pending }
+                if checkSafetyPrefixes { return .init(status: .satisfied, reason: .satisfied) }
+                guard fairnessAvailable else { return .init(status: .unavailable, reason: .fairnessUnavailable) }
+                let components = try fullPopulation()
+                let inhabited = !components.fair.isEmpty
+                return .init(status: inhabited ? .satisfied : .vacuous, reason: inhabited ? .satisfied : .noFairBehavior,
+                    enabledActions: try renderedEnabledness(enabled, renderScope: renderScope),
+                    fairComponents: components.fair, rejectedComponents: components.rejected)
+            case .conditional(let predicate, let yes, let no):
+                guard fairnessAvailable else { return .init(status: .unavailable, reason: .fairnessUnavailable) }
+                var yesStates: [State] = []
+                var noStates: [State] = []
+                for state in initialStates {
+                    if try predicate(state, state) { yesStates.append(state) } else { noStates.append(state) }
+                }
+                var passing: TemporalAnalysis<State, Action?>?
+                for (branch, roots) in [(yes, yesStates), (no, noStates)] where !roots.isEmpty {
+                    // TLC treats a conditional enclosing a temporal formula as one temporal obligation.
+                    let result = try analyze(branch, initialStates: roots, renderScope: renderScope)
+                    switch result.status {
+                    case .violated, .unavailable: return result
+                    case .satisfied: passing = result
+                    case .vacuous where passing == nil: passing = result
+                    case .vacuous: break
+                    }
+                }
+                return passing ?? nonviolatingTemporalAnalysis(hasFairBehavior: false)
+            default:
+                guard fairnessAvailable else { return .init(status: .unavailable, reason: .fairnessUnavailable) }
+                let hasFairBehavior = try fairness.isEmpty || !fullPopulation().fair.isEmpty
+                return try analyzeLiveness(condition, initialStates: initialStates, reachable: reachable,
+                    hasFairBehavior: hasFairBehavior, renderScope: renderScope)
             }
-            return try analyze(.always { _, _ in true }, initialStates: initialStates,
-                isComplete: isComplete, renderScope: renderScope)
         }
+        return try check(property)
+    }
 
+    private func nonviolatingTemporalAnalysis(hasFairBehavior: Bool) -> TemporalAnalysis<State, Action?> {
+        .init(status: hasFairBehavior ? .satisfied : .vacuous,
+            reason: hasFairBehavior ? .satisfied : .noFairBehavior)
+    }
+
+    private func analyzeLiveness(
+        _ property: TemporalCondition<@Sendable (State, State) throws -> Bool>,
+        initialStates: [State], reachable: Set<State>, hasFairBehavior: Bool,
+        renderScope: (Scope) throws -> String
+    ) throws -> TemporalAnalysis<State, Action?> {
         let predicate: @Sendable (State, State) throws -> Bool
         switch property {
         case .eventually(let value), .alwaysEventually(let value), .eventuallyAlways(let value):
@@ -206,8 +275,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         case .leadsTo(_, let target): predicate = target
         case .always, .all, .conditional: preconditionFailure("Transition and compound conditions are checked before state liveness conditions")
         }
-        let negative = try states.filter { try !predicate($0, $0) }
-        let allStates = states
+        let negative = try reachable.filter { try !predicate($0, $0) }
         let search: LassoSearch<State>
 
         switch property {
@@ -216,9 +284,9 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         case .alwaysEventually:
             search = .init(cycleStates: negative)
         case .eventuallyAlways:
-            search = .init(cycleStates: allStates, cycleRequiredStates: negative)
+            search = .init(cycleStates: reachable, cycleRequiredStates: negative)
         case .leadsTo(let trigger, _):
-            let triggers = Set(try states.compactMap { state in
+            let triggers = Set(try reachable.compactMap { state in
                 try trigger(state, state) ? state : nil
             }).intersection(negative)
             let cycleStates = try traversal.reachable(from: Array(triggers), in: negative)
@@ -237,9 +305,10 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             fairness: fairness,
             enabled: enabled
         )
+        let nonviolating = nonviolatingTemporalAnalysis(hasFairBehavior: hasFairBehavior)
         return .init(
-            status: witness == nil ? .satisfied : .violated,
-            reason: witness == nil ? .satisfied : .violatingFairLasso,
+            status: witness == nil ? nonviolating.status : .violated,
+            reason: witness == nil ? nonviolating.reason : .violatingFairLasso,
             witness: witness,
             enabledActions: try renderedEnabledness(enabled, renderScope: renderScope),
             fairComponents: components.fair,
@@ -247,20 +316,40 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         )
     }
 
-    /// Checks an action predicate on every step of each permitted infinite behavior.
+    private func analyzeSafetyPrefix(
+        _ predicate: @Sendable (State, State) throws -> Bool,
+        initialStates: [State], reachable: Set<State>
+    ) throws -> TemporalAnalysis<State, Action?> {
+        var paths = traversal.prefixPaths(in: nil)
+        let roots = initialStates.sorted(by: stateOrder)
+        var shortest: TemporalSafetyPrefix<State, Action?>?
+        for source in reachable.sorted(by: stateOrder) {
+            let badState = try !predicate(source, source)
+            // State predicates are checked at the source without fabricating a stutter step.
+            let badEdge = try badState ? nil : traversal.orderedEdges(from: source).first { edge in
+                try !predicate(source, edge.target)
+            }
+            guard badState || badEdge != nil else { continue }
+            for initial in roots {
+                guard let path = try paths.path(from: initial, to: source) else { continue }
+                let states = badEdge.map { path.0 + [$0.target] } ?? path.0
+                guard shortest.map({ states.count < $0.states.count }) ?? true else { continue }
+                let actions = path.1.map(\.action)
+                shortest = .init(states: states, actions: badEdge.map { actions + [$0.action] } ?? actions)
+            }
+        }
+        if let shortest { return .init(status: .violated, reason: .violatingSafetyPrefix, safetyPrefix: shortest) }
+        return .init(status: .satisfied, reason: .satisfied)
+    }
+
+    /// Checks a nested always predicate on permitted infinite behaviors.
     private func analyzeAlwaysTransition(
         _ predicate: @Sendable (State, State) throws -> Bool,
-        initialStates: [State],
-        isComplete: Bool = true,
+        initialStates: [State], reachable: Set<State>,
+        components: (fair: [Set<State>], rejected: [Set<State>]),
         renderScope: (Scope) throws -> String
     ) throws -> TemporalAnalysis<State, Action?> {
-        if let reason = invalidGraph(initialStates: initialStates, isComplete: isComplete) {
-            return .init(status: .unavailable, reason: reason)
-        }
-        let components = try fairComponents(in: states, fairness: fairness, enabled: enabled)
-
         var prefixes = traversal.prefixPaths(in: nil)
-        let reachable = try prefixes.reachable(from: initialStates)
         let orderedInitialStates = initialStates.sorted(by: stateOrder)
         var witness: FairLassoWitness<State, Action?>?
         for source in reachable.sorted(by: stateOrder) {
@@ -281,10 +370,18 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
                 }
             }
         }
-        return .init(status: witness == nil ? .satisfied : .violated,
-            reason: witness == nil ? .satisfied : .violatingFairLasso, witness: witness,
+        let nonviolating = nonviolatingTemporalAnalysis(hasFairBehavior: !components.fair.isEmpty)
+        return .init(status: witness == nil ? nonviolating.status : .violated,
+            reason: witness == nil ? nonviolating.reason : .violatingFairLasso, witness: witness,
             enabledActions: try renderedEnabledness(enabled, renderScope: renderScope),
             fairComponents: components.fair, rejectedComponents: components.rejected)
+    }
+
+    func hasFairBehavior(initialStates: [State]) throws -> Bool {
+        guard !initialStates.isEmpty else { return false }
+        if fairness.isEmpty { return true }
+        let reachable = try traversal.reachable(from: initialStates)
+        return try !fairComponents(in: reachable, fairness: fairness, enabled: enabled).fair.isEmpty
     }
 
     /// Finds a concrete fair behavior that eventually stops taking an abstract fair action.

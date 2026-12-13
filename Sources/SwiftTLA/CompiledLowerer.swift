@@ -317,7 +317,8 @@ struct CompiledLowerer {
                     parameters: try compiledParameters(definition.parameters, scope: scope, at: "\(path).parameters"),
                     domain: nil,
                     body: try lower(definition.body, at: "\(path).body", scope: scope),
-                    isRecursive: false, capturedBindings: [], referencedOperators: []
+                    isRecursive: false, capturedBindings: [], referencedOperators: [],
+                    evaluatesArgumentsEagerly: definition.evaluatesArgumentsEagerly
                 )
             }
         let localRecursiveNames = Set(spec.recursiveFuncs.map(\.name))
@@ -966,7 +967,7 @@ struct CompiledLowerer {
             switch statement {
             case .rejected(let diagnostic):
                 throw invalidAuthoredPlusCalStatement(diagnostic.rawValue, at: statementPath)
-            case .when(let expression, _):
+            case .when(let expression, _, _):
                 result.append(.when(try lower(expression, at: "\(statementPath).condition", scope: scope)))
             case .assert(let expression):
                 // pcal.trans emits TLC!Assert. Reserve its names before assigning binders.
@@ -1326,7 +1327,7 @@ struct CompiledLowerer {
             let boundScope = try bind(definition.parameters, at: "\(path).parameters", scope: scope)
             let parameters = try compiledParameters(definition.parameters, scope: boundScope, at: "\(path).parameters")
             let body = try lowerWithReferences(definition.body, at: "\(path).body", scope: boundScope)
-            return (id: id, parameters: parameters, body: body)
+            return (id: id, parameters: parameters, body: body, eager: definition.evaluatesArgumentsEagerly)
         }
         let numbers = Dictionary(uniqueKeysWithValues: lowered.enumerated().map { ($1.id, $0) })
         let calls = lowered.map { $0.body.operatorReferences.compactMap { numbers[$0] }.sorted() }
@@ -1336,7 +1337,7 @@ struct CompiledLowerer {
         return lowered.enumerated().map { index, definition in
             CompiledOperatorDefinition(id: definition.id, parameters: definition.parameters, domain: nil,
                 body: definition.body.expression, isRecursive: recursive.contains(index),
-                capturedBindings: [], referencedOperators: [])
+                capturedBindings: [], referencedOperators: [], evaluatesArgumentsEagerly: definition.eager)
         }
     }
 
@@ -1534,6 +1535,8 @@ struct CompiledLowerer {
                 case .multiply(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .multiply, on: &tasks)
                 case .divide(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .divide, on: &tasks)
                 case .modulo(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .modulo, on: &tasks)
+                case .swiftQuotient(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .swiftQuotient, on: &tasks)
+                case .swiftRemainder(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .swiftRemainder, on: &tasks)
                 case .integerDivide(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .integerDivide, on: &tasks)
                 case .equal(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .equal, on: &tasks)
                 case .notEqual(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .notEqual, on: &tasks)
@@ -1832,11 +1835,14 @@ struct CompiledLowerer {
                         on: &tasks
                     )
                     }()
-                case .letValue(let name, let value, let body):
+                case .letValue(let name, let value, let body), .swiftLetValue(let name, let value, let body):
                     try { () throws in
                     let nested = try bind([name], at: "\(path).binder", scope: scope)
                     let binder = try bound(name, in: nested, at: path)
-                    schedule([(value, "\(path).value"), (body, "\(path).body")], at: path, scope: scope, childScopes: [scope, nested], build: { .letValue(binder, $0[0].expression, $0[1].expression) }, on: &tasks)
+                    let eager = expression.isSwiftLetValue
+                    schedule([(value, "\(path).value"), (body, "\(path).body")], at: path, scope: scope,
+                        childScopes: [scope, nested],
+                        build: { .letValue(binder, $0[0].expression, $0[1].expression, eager: eager) }, on: &tasks)
                     }()
                 case .variantSwitch(let subject, let arms):
                     try { () throws in
@@ -1877,7 +1883,8 @@ struct CompiledLowerer {
                     var bindings: [(
                         id: OperatorID,
                         parameters: [BinderID],
-                        hasDomain: Bool
+                        hasDomain: Bool,
+                        eager: Bool
                     )] = []
                     var children: [(expression: StateExpr, path: String)] = []
                     var childScopes: [BindingScope] = []
@@ -1902,7 +1909,7 @@ struct CompiledLowerer {
                         }
                         children.append((operation.body, "\(operationPath).body"))
                         childScopes.append(parameterScope)
-                        bindings.append((id, parameters, hasDomain))
+                        bindings.append((id, parameters, hasDomain, operation.evaluatesArgumentsEagerly))
                     }
                     children.append((body, "\(path).body"))
                     childScopes.append(nested)
@@ -1915,7 +1922,8 @@ struct CompiledLowerer {
                             domain: CompiledExpression?,
                             body: CompiledExpression,
                             references: Set<OperatorID>,
-                            captures: Set<BinderID>
+                            captures: Set<BinderID>,
+                            eager: Bool
                         )] = []
                         for binding in bindings {
                             let domain: LoweredStateExpression?
@@ -1933,7 +1941,8 @@ struct CompiledLowerer {
                                 domain?.expression,
                                 body.expression,
                                 body.operatorReferences.union(domain?.operatorReferences ?? []),
-                                body.bindingReferences.union(domain?.bindingReferences ?? []).intersection(enclosingBindings)
+                                body.bindingReferences.union(domain?.bindingReferences ?? []).intersection(enclosingBindings),
+                                binding.eager
                             ))
                         }
                         guard index == plans.count - 1, let body = plans.last else {
@@ -1956,7 +1965,7 @@ struct CompiledLowerer {
                             declarations: declarations.map {
                                 .init(id: $0.id, parameters: $0.parameters.map { .value($0) }, domain: $0.domain,
                                     body: $0.body, isRecursive: recursive.contains($0.id),
-                                    capturedBindings: $0.captures, referencedOperators: $0.references)
+                                    capturedBindings: $0.captures, referencedOperators: $0.references, evaluatesArgumentsEagerly: $0.eager)
                             }
                         )
                     })
@@ -2327,7 +2336,9 @@ struct CompiledLowerer {
                 case .unchanged(let target):
                     lowered.append(try .unchanged(assignmentTarget(target, scope: scope, at: "\(taskPath).unchanged")))
                 case .authoredGuard(let condition, let offset):
-                    lowered.append(try .guard_(lower(condition, at: "\(taskPath).guard", scope: scope).recordingArm(offset)))
+                    lowered.append(try .guard_(lower(condition, at: "\(taskPath).guard", scope: scope).recordingGuard(.authoredArm(offset))))
+                case .queueCapacityGuard(let condition):
+                    lowered.append(try .guard_(lower(condition, at: "\(taskPath).guard", scope: scope).recordingGuard(.queueCapacity)))
                 case .guard_(let condition):
                     lowered.append(try .guard_(lower(condition, at: "\(taskPath).guard", scope: scope)))
                 case .existsAction(let name, let set, let body):

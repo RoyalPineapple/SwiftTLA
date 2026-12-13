@@ -59,6 +59,7 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
         case subtraction
         case multiplication
         case division
+        case remainder
         case negation
         case summation
     }
@@ -145,10 +146,21 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
 public struct MachineActionEvaluationFailure<Action: Hashable & Sendable>: Error, Equatable, Sendable {
     public let action: Action
     public let reason: NativeMachineEvaluationError
+    package let orderedFailure: NativeAlternativeFailure?
 
     public init(action: Action, reason: NativeMachineEvaluationError) {
+        self.init(action: action, reason: reason, orderedFailure: nil)
+    }
+
+    package init(action: Action, reason: NativeMachineEvaluationError, orderedFailure: NativeAlternativeFailure?) {
         self.action = action
         self.reason = reason
+        self.orderedFailure = orderedFailure
+    }
+
+    /// Equality identifies the failed invocation and reason. A checking run may also retain its evaluation history.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.action == rhs.action && lhs.reason == rhs.reason
     }
 }
 
@@ -635,11 +647,22 @@ public enum _NativeMachineOperations: Sendable {
         try checked(lhs.multipliedReportingOverflow(by: rhs), operation: .multiplication, operands: [lhs, rhs])
     }
 
-    public static func divide(_ dividend: Int, _ divisor: Int) throws -> Int {
+    public static func swiftQuotient(_ dividend: Int, _ divisor: Int) throws -> Int {
         guard divisor != 0 else { throw NativeMachineEvaluationError.divisionByZero }
-        let quotient = try checked(
+        return try checked(
             dividend.dividedReportingOverflow(by: divisor), operation: .division, operands: [dividend, divisor]
         )
+    }
+
+    public static func swiftRemainder(_ dividend: Int, _ divisor: Int) throws -> Int {
+        guard divisor != 0 else { throw NativeMachineEvaluationError.divisionByZero }
+        return try checked(
+            dividend.remainderReportingOverflow(dividingBy: divisor), operation: .remainder, operands: [dividend, divisor]
+        )
+    }
+
+    public static func divide(_ dividend: Int, _ divisor: Int) throws -> Int {
+        let quotient = try swiftQuotient(dividend, divisor)
         // A nonzero remainder with opposite signs rounds the quotient down.
         // Such a quotient cannot be Int.min, so subtracting one is representable.
         return (dividend < 0) != (divisor < 0) && dividend % divisor != 0 ? quotient - 1 : quotient

@@ -180,7 +180,7 @@ private func actionKey(_ action: ActionExpr, environment: [String: String], next
                 parts.append("assign(\(variable),\(state(value)))")
             case .unchanged(let variable):
                 parts.append("unchanged(\(variable))")
-            case .guard_(let condition), .authoredGuard(let condition, _):
+            case .guard_(let condition), .authoredGuard(let condition, _), .queueCapacityGuard(let condition):
                 parts.append("guard(\(state(condition)))")
             case .existsAction(let variable, let set, let body):
                 let setKey = state(set)
@@ -221,7 +221,7 @@ private func scheduleKeyOperands(
         case (.and, .and(let left, let right)), (.or, .or(let left, let right)):
             pending.append(right)
             pending.append(left)
-        case (.and, .guard_(let condition)), (.and, .authoredGuard(let condition, _)):
+        case (.and, .guard_(let condition)), (.and, .authoredGuard(let condition, _)), (.and, .queueCapacityGuard(let condition)):
             var conditions = [condition]
             while let candidate = conditions.popLast() {
                 if case .and(let left, let right) = candidate {
@@ -262,7 +262,7 @@ private enum StateKeyBinding {
     case forall
     case exists
     case choose(_SelectionResultTypeHint?)
-    case letValue
+    case letValue(eager: Bool)
 }
 
 private enum FormalOperatorKeyStyle {
@@ -324,7 +324,9 @@ func stateKey(_ expression: StateExpr, environment: [String: String], next: inou
                     default: "choose"
                     }
                     return "\(kind)(\(values[0]),\(canonical),\(values[1]))"
-                case .letValue: return "letValue(\(canonical),\(values[0]),\(values[1]))"
+                case .letValue(let eager):
+                    let name = eager ? "swiftLetValue" : "letValue"
+                    return "\(name)(\(canonical),\(values[0]),\(values[1]))"
                 }
             })
             tasks.append(.expression(body, environment: extended))
@@ -373,7 +375,8 @@ func stateKey(_ expression: StateExpr, environment: [String: String], next: inou
         case .letOperatorAfterBody(let operators, let index, let body, let environment, let declarations, let domain, let parameters):
             let operation = operators[index]
             let operationBody = parts.removeLast()
-            let declaration = "local(\(operation.name),[\(parameters.joined(separator: ","))],\(domain),\(operationBody))"
+            let kind = operation.evaluatesArgumentsEagerly ? "swiftLocal" : "local"
+            let declaration = "\(kind)(\(operation.name),[\(parameters.joined(separator: ","))],\(domain),\(operationBody))"
             tasks.append(.letOperators(operators, index: index + 1, body: body, environment: environment, declarations: declarations + [declaration]))
         case .expression(let expression, let environment):
             switch expression {
@@ -382,6 +385,8 @@ func stateKey(_ expression: StateExpr, environment: [String: String], next: inou
             case .multiply(let lhs, let rhs): schedule("multiply", [lhs, rhs], environment: environment)
             case .divide(let lhs, let rhs): schedule("divide", [lhs, rhs], environment: environment)
             case .modulo(let lhs, let rhs): schedule("modulo", [lhs, rhs], environment: environment)
+            case .swiftQuotient(let lhs, let rhs): schedule("swiftQuotient", [lhs, rhs], environment: environment)
+            case .swiftRemainder(let lhs, let rhs): schedule("swiftRemainder", [lhs, rhs], environment: environment)
             case .integerDivide(let lhs, let rhs): schedule("integerDivide", [lhs, rhs], environment: environment)
             case .equal(let lhs, let rhs): schedule("equal", [lhs, rhs], environment: environment)
             case .notEqual(let lhs, let rhs): schedule("notEqual", [lhs, rhs], environment: environment)
@@ -530,8 +535,8 @@ func stateKey(_ expression: StateExpr, environment: [String: String], next: inou
                 schedule(arguments, environment: environment) {
                     "recursive(\(name),\($0.joined(separator: ",")))"
                 }
-            case .letValue(let name, let value, let body):
-                tasks.append(.bind(.letValue, variable: name, body: body, environment: environment))
+            case .letValue(let name, let value, let body), .swiftLetValue(let name, let value, let body):
+                tasks.append(.bind(.letValue(eager: expression.isSwiftLetValue), variable: name, body: body, environment: environment))
                 tasks.append(.expression(value, environment: environment))
             case .variantSwitch(let subject, let arms):
                 var descriptions: [String] = []

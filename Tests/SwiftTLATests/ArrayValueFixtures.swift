@@ -160,13 +160,13 @@ enum ArrayPredicateSearchMachine {
                 matches: .value([Bool]()))
 
             Do(Action.filter) {
-                state.kept.set(state.values.filter { divisor in 1 % divisor == 0 })
+                state.kept.set(state.values.filter { divisor in 1.modulo(divisor) == 0 })
             }
             Do(Action.map) {
-                state.matches.set(state.values.filter { $0 != 2 }.map { 1 % $0 == 0 })
+                state.matches.set(state.values.filter { $0 != 2 }.map { 1.modulo($0) == 0 })
             }
             Do(Action.search) {
-                state.found.set(state.values.contains(where: { 1 % $0 == 0 }))
+                state.found.set(state.values.contains(where: { 1.modulo($0) == 0 }))
             }
         }
     }
@@ -210,8 +210,8 @@ enum SequenceModuloDirectionMachine {
         #spec(State.self, actions: Action.self) { state in
             Do(Action.prepareForward) { state.values.set([2, 3, 4]) }
             Do(Action.prepareBackward) { state.values.set([4, 3, 2]) }
-            Do(Action.foldLeft) { state.result.set(state.values.reduce(3) { accumulated, item in item % accumulated }) }
-            Do(Action.foldRight) { state.result.set(state.values.foldRight(3) { item, accumulated in item % accumulated }) }
+            Do(Action.foldLeft) { state.result.set(state.values.reduce(3) { accumulated, item in item.modulo(accumulated) }) }
+            Do(Action.foldRight) { state.result.set(state.values.foldRight(3) { item, accumulated in item.modulo(accumulated) }) }
         }
     }
 }
@@ -256,10 +256,10 @@ enum CheckedSequenceFoldMachine {
         #spec(State.self, actions: Action.self, configuration: Configuration.self) { (scope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: scope, values: .value(config.input))
             Do(Action.direct, when: state.result == 0) {
-                state.result.set(state.values.foldRight(3) { item, accumulated in item % accumulated })
+                state.result.set(state.values.foldRight(3) { item, accumulated in item.modulo(accumulated) })
             }
             Do(Action.captured, when: state.result == 0) {
-                let folded: Expr<Int> = state.values.foldRight(3) { item, accumulated in item % accumulated }
+                let folded: Expr<Int> = state.values.foldRight(3) { item, accumulated in item.modulo(accumulated) }
                 state.result.set(folded)
             }
             Invariant("CorrectFold") { state.result == 0 || state.result == 1 }

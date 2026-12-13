@@ -72,6 +72,7 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     /// Also used by graph consumers that stream through all evaluation failures.
     package var capturesViewEvidence = false
     package var capturesCheckingContextAccess = false
+    package var boundaryTemporalProperties: Set<Property> = []
 
     public init(properties: Set<Property>, checkDeadlock: Bool = true) {
         self.properties = properties

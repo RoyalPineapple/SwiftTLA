@@ -23,12 +23,18 @@ extension ConfiguredInt64 {
         // A copy in a comment, or a longer definition sharing the expected prefix,
         // is not the local arithmetic instance selected by this module.
         let locals = module.localDeclarations
+        let localDefinitions = Set(locals.compactMap { OperatorDeclSyntax($0.declarationNode)?.name.text })
         let helpers = try locals.compactMap { local -> (Self, Range<AbsolutePosition>)? in
             guard let instance = InstanceDeclSyntax(local.declarationNode),
                   instance.module.text == "Integers" else { return nil }
             let name = instance.name.text
             guard name.hasSuffix("Math"), name.count > 4 else { return nil }
-            let wire = ConfiguredInt64(prefix: String(name.dropLast(4)))
+            let prefix = String(name.dropLast(4))
+            let base = ConfiguredInt64(prefix: prefix)
+            var extensions: Set<CompiledOperation> = []
+            if localDefinitions.contains(base.subtract) { extensions.insert(.subtract) }
+            if localDefinitions.contains(base.multiply) { extensions.insert(.multiply) }
+            let wire = ConfiguredInt64(prefix: prefix, extendedArithmetic: extensions)
             let start = local.positionAfterSkippingLeadingTrivia
             let definitions = try wire.definitions.utf8
             let end = start.advanced(by: definitions.count)
@@ -62,8 +68,18 @@ extension ConfiguredInt64 {
     /// The parser supplies argument boundaries, including commas nested in binders.
     /// Collapse each call after its operands and copy every untouched byte verbatim.
     private func decode(_ root: Syntax, bytes: [UInt8], removing helpers: Range<AbsolutePosition>? = nil) throws -> String {
-        let operators = [add: "+", less: "<", lessEqual: "<=", greater: ">", greaterEqual: ">="]
-        let names = Set(operators.keys).union([canAdd, inRange])
+        var operators = [add: "+", less: "<", lessEqual: "<=", greater: ">", greaterEqual: ">="]
+        var guards = [canAdd: "+"]
+        if extendedArithmetic.contains(.subtract) {
+            operators[subtract] = "-"
+            guards[canSubtract] = "-"
+        }
+        if extendedArithmetic.contains(.multiply) {
+            operators[multiply] = "*"
+            guards[canMultiply] = "*"
+        }
+        let names = Set(operators.keys).union(guards.keys).union([inRange])
+        let internalNames: Set<String> = [subtract, canSubtract, multiply, canMultiply, multiplyOutcome]
         let marker = "\"\(Self.tag)\""
         var edits: [SourceEdit] = []
         var pending: [DecodeStep] = [.visit(root)]
@@ -107,7 +123,9 @@ extension ConfiguredInt64 {
                     edits.append(SourceEdit(range: tuple.trimmedRange,
                         replacement: InitialIntFailureObservation.checkedIntegerLiteral(value)))
                 } else if let token = TokenSyntax(node) {
-                    guard token.text != marker, !names.contains(token.text) else { throw Self.invalidCheckingView() }
+                    guard token.text != marker, !names.contains(token.text), !internalNames.contains(token.text) else {
+                        throw Self.invalidCheckingView()
+                    }
                 } else {
                     for child in node.children(viewMode: .sourceAccurate).reversed() { pending.append(.visit(child)) }
                 }
@@ -125,8 +143,10 @@ extension ConfiguredInt64 {
                     replacement = InitialIntFailureObservation.initialIntStatePredicate(named: operands[0])
                 } else if let op = operators[name] {
                     replacement = "(\(operands[0]) \(op) \(operands[1]))"
+                } else if let operation = guards[name] {
+                    replacement = Self.mathematicalArithmeticGuard(operation, operands[0], operands[1])
                 } else {
-                    replacement = Self.mathematicalAdditionGuard(operands[0], operands[1])
+                    throw Self.invalidCheckingView()
                 }
                 edits.removeSubrange(index...)
                 edits.append(SourceEdit(range: call.trimmedRange, replacement: replacement))
@@ -144,11 +164,20 @@ extension ConfiguredInt64 {
         return Int(exactly: Int64(bitPattern: bits))
     }
 
-    private static func mathematicalAdditionGuard(_ lhs: String, _ rhs: String) -> String {
+    private static func mathematicalArithmeticGuard(_ operation: String, _ lhs: String, _ rhs: String) -> String {
         let low = InitialIntFailureObservation.checkedIntegerLiteral(.min)
         let high = InitialIntFailureObservation.checkedIntegerLiteral(.max)
-        let small = "(\(lhs) >= -1000000000 /\\ \(lhs) <= 1000000000 /\\ \(rhs) >= -1000000000 /\\ \(rhs) <= 1000000000)"
-        let exact = "(IF \(rhs) > 0 THEN \(lhs) <= \(high) - (\(rhs)) ELSE IF \(rhs) < 0 THEN \(lhs) >= \(low) - (\(rhs)) ELSE TRUE)"
+        let limit = operation == "*" ? 40_000 : 1_000_000_000
+        let small = "(\(lhs) >= -\(limit) /\\ \(lhs) <= \(limit) /\\ \(rhs) >= -\(limit) /\\ \(rhs) <= \(limit))"
+        let exact: String
+        switch operation {
+        case "+":
+            exact = "(IF \(rhs) > 0 THEN \(lhs) <= \(high) - (\(rhs)) ELSE IF \(rhs) < 0 THEN \(lhs) >= \(low) - (\(rhs)) ELSE TRUE)"
+        case "-":
+            exact = "(IF \(rhs) > 0 THEN \(lhs) >= \(low) + (\(rhs)) ELSE IF \(rhs) < 0 THEN \(lhs) <= \(high) + (\(rhs)) ELSE TRUE)"
+        default:
+            exact = "(\(lhs) * \(rhs) >= \(low) /\\ \(lhs) * \(rhs) <= \(high))"
+        }
         return "(IF \(small) THEN TRUE ELSE \(exact))"
     }
 
