@@ -1,3 +1,4 @@
+import PlusCalSyntax
 import TLAPlusSyntax
 
 package struct PlusCalInitialSelectionNames: Sendable {
@@ -41,6 +42,11 @@ struct RenderedSpecificationDefinition: Sendable, Equatable {
 /// constants, assumptions and definitions before the algorithm, and the properties after it. The official
 /// translator replaces this text with its own translation, so the two can be checked against each other.
 enum PlusCalTranslationSection {
+    /// Marks the compiler's ordered translation declarations as one replaceable PlusCal region.
+    static func markedSections(_ lines: [String]) -> [TLAModuleSource.Section] {
+        [.trivia(.beginTranslation)] + lines.map(TLAModuleSource.Section.rendered) + [.trivia(.endTranslation)]
+    }
+
     struct SpecificationSelection {
         let original: String
         let profile: String
