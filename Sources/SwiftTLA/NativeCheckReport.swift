@@ -558,11 +558,11 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             let foundDeadlock = witness.violations.contains(.deadlock)
             deadlockVerdict = foundDeadlock ? .violated : nil
             if foundDeadlock { lines.append("DEADLOCK" + deadlockIntent) }
-            if let first = witness.trace.first { lines.append(try "\(traceStart) \(describeTraceState(first.state))") }
-            for index in witness.trace.indices.dropFirst() {
-                let edge = witness.trace[index]
-                lines.append(try step(edge.action, edge.state))
-                if let location = witness.branch(at: index) { lines.append("  Authored branch (at build): \(location)") }
+            let transitions = witness.transitions
+            if let initial = transitions.initialSnapshot { lines.append(try "\(traceStart) \(describeTraceState(initial))") }
+            for edge in transitions {
+                lines.append(try step(edge.action, edge.after))
+                if let location = edge.sourceLocation { lines.append("  Authored branch (at build): \(location)") }
             }
         case .incomplete:
             effectiveFairness = nil

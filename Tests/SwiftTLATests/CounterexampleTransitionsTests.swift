@@ -1,4 +1,4 @@
-@_spi(CounterexampleCollections) @testable import SwiftTLA
+@testable import SwiftTLA
 import Testing
 
 struct CounterexampleTransitionsTests {

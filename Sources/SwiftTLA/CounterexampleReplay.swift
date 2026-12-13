@@ -76,9 +76,9 @@ extension SafetyCounterexample {
         }
 
         var current = start
-        for index in trace.indices.dropFirst() {
+        for step in transitions {
             try Task.checkCancellation()
-            let step = trace[index]
+            let index = step.id
             guard let action = step.action else { throw CounterexampleReplayError.malformedTrace(step: index) }
             if let arm = branchIDs[index], let evidence = branchEvidence[index],
                !evidence.yields.contains(where: { $0.retained && $0.arm == arm }) {
@@ -98,7 +98,7 @@ extension SafetyCounterexample {
             guard current.hasSameConfiguration(as: configurationSource) else {
                 throw CounterexampleReplayError.configurationMismatch(step: index)
             }
-            guard current.snapshot == step.state else {
+            guard current.snapshot == step.after else {
                 throw CounterexampleReplayError.snapshotMismatch(step: index)
             }
         }

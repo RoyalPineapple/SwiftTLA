@@ -183,11 +183,10 @@ extension StateMachine {
             throw ExplorationError.replayMismatch(step: 0)
         }
         var current = self
-        for index in witness.trace.indices.dropFirst() {
-            let step = witness.trace[index]
+        for step in witness.transitions {
             guard let action = step.action,
-                  let next = try current.successor(for: action, matching: step.state) else {
-                throw ExplorationError.replayMismatch(step: index)
+                  let next = try current.successor(for: action, matching: step.after) else {
+                throw ExplorationError.replayMismatch(step: step.id)
             }
             current = next
         }
