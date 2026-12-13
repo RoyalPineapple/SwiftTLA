@@ -1354,7 +1354,9 @@ extension NativeSwiftEmitter {
     mutating func actionDomain(_ binding: CompiledActionBinding, state: String) throws -> String {
         if let members = try nominalSetElements(binding.domain, state: state) { return members }
         if let members = binding.literalMembers {
-            return "[\(try members.map { try literal($0, as: program.bindingTypes[binding.binder]!) }.joined(separator: ", "))]"
+            let element = program.bindingTypes[binding.binder]!
+            if members.isEmpty { return "[\(try swiftType(element))]()" }
+            return "[\(try members.map { try literal($0, as: element) }.joined(separator: ", "))]"
         }
         return try expression(binding.domain, state: state)
     }

@@ -117,9 +117,14 @@ struct ParameterizedAtomicStepTests {
         #expect(try CanonicalGraph(native) == expected)
 
         var machine = try Model.Machine.makeMachine()
+        let candidates = combinations.map { source, destination, amount in
+            Model.Action.transfer(source: source, destination: destination, amount: amount)
+        }
+        #expect(try machine.actionCandidates() == candidates)
         let before = machine.snapshot
         let unavailable = Model.Action.blocked(source: 2, admitted: true)
         #expect(try !machine.isEnabled(unavailable))
+        #expect(try machine.successors(for: unavailable).isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(unavailable) }
         #expect(machine.snapshot == before)
         #expect(try machine.isEnabled(.transfer(source: 2, destination: 20, amount: 200)))
