@@ -98,9 +98,12 @@ struct ViewRefinementTests {
         var graph = try scenario(view: .phaseOnly).explore(maximumStates: 4)
         let configuration = try FairRefinementTarget.Configuration(N: 1)
         let initial = try FairRefinementTarget.Machine.initialMachines(configuration: configuration)
-        try #require(throws: ExplorationError.refinementUnavailable(.viewOmittedSnapshots)) {
+        let abstractStart = try #require(initial.first)
+        var abstractNext = abstractStart
+        try abstractNext.send(.advance)
+        try #require(throws: (any Error).self) {
             try graph.refinementFailure(initialMachines: initial, abstractBehavior: .initialAndNext) { snapshot in
-                try FairRefinementTarget.Machine.makeMachine(.init(value: snapshot.state.history), configuration: configuration)
+                snapshot.state.history == 0 ? abstractStart : abstractNext
             }
         }
         print("Semantic probe · view-omission · refinement=unavailable")

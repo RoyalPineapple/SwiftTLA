@@ -833,22 +833,26 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 safetyPrefix: .init(states: trace.steps.map(\.state), actions: trace.steps.dropFirst().map(\.action),
                     isOutsideRetainedGraph: true))
         }
-        let pending = properties.filter { temporalResults[$0.key] == nil }
         if checkingContextAccess?.mayDependOnTraversal == true {
-            for property in pending.keys {
+            for property in properties.keys where temporalResults[property] == nil {
                 temporalResults[property] = .init(status: .unavailable, reason: .traversalContext)
             }
-        } else if !pending.isEmpty {
+        } else if !properties.isEmpty {
             let checker = try fairnessFailure == nil ? temporalChecker() : livenessChecker(fairness: [], enabledness: nil)
             let snapshots = snapshots
             let initialIDs = initialIDs
-            for (property, condition) in pending {
-                let indexed = condition.map { predicate -> @Sendable (Int, Int) throws -> Bool in
+            for (property, condition) in properties {
+                let boundary = temporalResults[property]?.safetyPrefix
+                let selected = boundary == nil ? condition : .all(condition.safetyPredicates.map { .always($0) })
+                let indexed = selected.map { predicate -> @Sendable (Int, Int) throws -> Bool in
                     { source, target in try predicate(snapshots[source], snapshots[target]) }
                 }
                 let result = try checker.analyze(indexed, initialStates: initialIDs, checkSafetyPrefixes: true,
                     fairnessAvailable: fairnessFailure == nil,
                     renderScope: { fairness[$0].name }).map(state: { snapshots[$0] }, action: { $0 })
+                if let boundary {
+                    guard let retained = result.safetyPrefix, retained.states.count <= boundary.states.count else { continue }
+                }
                 // A retained concrete lasso can establish a violation. Proving satisfaction needs
                 // the behaviors of the discarded snapshots as well.
                 if viewOmittedSnapshots, result.status == .satisfied || result.status == .vacuous {

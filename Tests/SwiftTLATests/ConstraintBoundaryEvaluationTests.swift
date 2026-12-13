@@ -20,8 +20,10 @@ extension ConstraintBoundaryEvaluationTests {
             stateLimit: 4, limitActions: false, guardDivision: false))
         let rejectedAction = try DivisionAdmission.Machine.makeMachine(configuration: .init(
             stateLimit: 4, limitActions: true, guardDivision: false))
-        let excludedInitial = try DivisionAdmission.Machine.makeMachine(.init(x: 3), configuration: .init(
+        var excludedInitial = try DivisionAdmission.Machine.makeMachine(configuration: .init(
             stateLimit: 3, limitActions: false, guardDivision: false))
+        for _ in 0..<3 { try excludedInitial.send(.inc) }
+        try #require(excludedInitial.state.x == 3 && !excludedInitial.satisfiesStateConstraint())
         let failure = MachineActionEvaluationFailure(action: DivisionAdmission.Action.divide, reason: .divisionByZero)
         let cases: [(DivisionAdmission.Machine, Set<DivisionAdmission.Machine.Property>)] = [
             (admitted, []), (rejectedAction, []), (excludedInitial, []), (admitted, [.BeforeZeroDivisor])
