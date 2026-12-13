@@ -2150,6 +2150,7 @@ enum ExplorationControl {
             var found = false
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     var failures: [NativeMachineEvaluationError] = []
                     do {
@@ -2168,6 +2169,9 @@ enum ExplorationControl {
                         failures.append(reason)
                     } catch {
                         throw error
+                    }
+                    if !failures.isEmpty, let arrival = context?._arrivalEvaluationFailure(action: action, failures: failures) {
+            throw arrival
                     }
                     for reason in failures {
                         if try !onEvaluationFailure(action, reason) {
