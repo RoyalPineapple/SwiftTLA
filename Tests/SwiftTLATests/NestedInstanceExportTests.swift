@@ -1,0 +1,120 @@
+import Foundation
+import SwiftTLACompilerSupport
+import Testing
+import UpstreamParity
+@testable import SwiftTLA
+
+struct NestedInstanceExportTests {
+    @Test("The renderer rejects invalid names on a compiler-owned instance", arguments: [
+        ("bad alias", "Reference", "Operand"),
+        ("Ref", "bad module", "Operand"),
+        ("Ref", "Reference", "IF")
+    ])
+    func rejectsInvalidResolvedInstanceNames(alias: String, module: String, parameter: String) throws {
+        do {
+            _ = try TLAModuleSource.Section.instance(alias, of: module, bindings: [(parameter, .literal(.int(1)))])
+            Issue.record("The renderer must reject invalid compiler-owned names")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.stage == .rendering)
+            #expect(diagnostic.code == .invalidFormalDeclaration)
+            #expect(diagnostic.path == "instance.\(alias)")
+        }
+    }
+
+    @Test("An external formal bundle preserves the original files and records their origin")
+    func externalBundlePreservesOrigin() throws {
+        let root = TLAModuleFile(name: "ExternalRoot",
+            tla: "---- MODULE ExternalRoot ----\n\\* original formatting\nEXTENDS ExternalMath\n====\n",
+            cfg: "\\* external settings\nCHECK_DEADLOCK FALSE\n")
+        let dependency = TLAModuleFile(name: "ExternalMath",
+            tla: "---- MODULE ExternalMath ----\nDouble(x) == x+x\n====\n")
+        let edge = TLAModuleBundle.ModuleDependency(importingModule: root.name, importedModule: dependency.name,
+            structuralPath: ["ExternalMath"])
+        let bundle = TLAModuleBundle.external(root: root, imports: [dependency], dependencies: [edge])
+        try bundle.validateDeclaredClosure()
+        #expect(bundle.provenance == .external(dependencies: [edge]))
+        #expect(bundle.files == [dependency, root])
+        let selected = bundle.replacingConfiguration("CHECK_DEADLOCK TRUE\n")
+        #expect(selected.provenance == bundle.provenance)
+        #expect(selected.root.tla.utf8.elementsEqual(root.tla.utf8))
+        #expect(selected.imports == bundle.imports)
+    }
+
+    private func program() throws -> CompiledProgram {
+        let left = Var<Int>("left")
+        let right = Var<Int>("right")
+        let leaf = TLASpec("Leaf") {
+            Variable(left, 2)
+            Variable(right, 5)
+            Action("Stay") { left.stays && right.stays }
+        }
+        let inner = Instance("Inner", of: leaf)
+        let middle = TLASpec("Middle") {
+            Variable(left, 2)
+            Variable(right, 5)
+            Action("Stay") { left.stays && right.stays }
+            inner
+            Refinement(_name: "InnerClaim", instance: inner,
+                mappings: [.init(left, from: left), .init(right, from: right)])
+        }
+        let outer = Instance("Outer", of: middle)
+        let primary = Var<Int>("primary")
+        let secondary = Var<Int>("secondary")
+        let source = TLASpec("NestedInstance") {
+            Variable(primary, 2)
+            Variable(secondary, 5)
+            Action("Stay") {
+                primary.becomes(primary + (secondary / secondary - 1)) && secondary.stays
+            }
+            outer
+            Refinement(_name: "OuterClaim", instance: outer,
+                mappings: [.init(left, from: primary), .init(right, from: secondary)])
+        }
+        return try CompiledProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
+    }
+
+    @Test("Nested INSTANCE exports keep qualified properties, the ordered closure and action failure metadata")
+    func productionBundle() throws {
+        let program = try program()
+        let module = try program.renderModule()
+        let rendered = try program.render(validation: nil)
+        let bundle = rendered.tlaBundle
+        try bundle.validateDeclaredClosure()
+        let middle = "NestedInstance__Refinement0"
+        let leaf = middle + "__Refinement0"
+        #expect(bundle.imports.map(\.name) == [middle, leaf])
+        #expect(module.importedOwnership.map(\.structuralPath) == [["Outer"], ["Outer", "Inner"]])
+        #expect(module.dependencies == [
+            .init(importingModule: bundle.root.name, importedModule: middle, structuralPath: ["Outer"]),
+            .init(importingModule: middle, importedModule: leaf, structuralPath: ["Outer", "Inner"])
+        ])
+        #expect(bundle.tla.contains("\nOuter == INSTANCE \(middle) WITH left <- primary, right <- secondary\n"))
+        #expect(bundle.tla.contains("\nOuterClaim == Outer!Spec\n"))
+        let middleSource = try #require(bundle.imports.first?.tla)
+        #expect(middleSource.contains("\nInner == INSTANCE \(leaf) WITH left <- left, right <- right\n"))
+        #expect(middleSource.contains("\nInnerClaim == Inner!Spec\n"))
+        #expect(bundle.cfg.split(whereSeparator: \.isNewline).contains("PROPERTY OuterClaim"))
+        let stay = try #require(rendered.actions.first { $0.sourceName == "Stay" })
+        let failure = try #require(module.actionFailureOperators[stay.emittedBaseName])
+        #expect(bundle.tla.contains("\n\(failure) == "))
+    }
+
+    @Test("Pinned TLC rejects a legal swap of distinct refinement operands", .enabled(if: pinnedTLCIsInstalled))
+    func swappedNestedInstanceOperandsChangeBehavior() throws {
+        let rendered = try program().render(validation: nil)
+        let bundle = rendered.tlaBundle
+        let original = try pinnedTLCRun(bundle: bundle, id: "nested-instance-original")
+        try #require(original.outcome == .completed, "\(original.output)")
+
+        let line = "Outer == INSTANCE NestedInstance__Refinement0 WITH left <- primary, right <- secondary"
+        let wrong = "Outer == INSTANCE NestedInstance__Refinement0 WITH left <- secondary, right <- primary"
+        var lines = bundle.tla.components(separatedBy: "\n")
+        let index = try #require(lines.firstIndex(of: line), "\(bundle.tla)")
+        lines[index] = wrong
+        let mutated = TLAModuleBundle(root: .init(name: bundle.root.name, tla: lines.joined(separator: "\n"), cfg: bundle.cfg),
+            imports: bundle.imports, provenance: bundle.provenance)
+        let result = try pinnedTLCRun(bundle: mutated, id: "nested-instance-swapped")
+        #expect(result.outcome == .safetyViolation || result.outcome == .livenessViolation, "\(result.output)")
+        #expect(result.output.contains("property") || result.output.contains("Temporal properties"), "\(result.output)")
+    }
+}
