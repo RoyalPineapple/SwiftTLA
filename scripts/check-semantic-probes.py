@@ -24,6 +24,9 @@ def cases():
            "Semantic probe · two-formal-keys · TLC=completed")
     yield ("FormalUnicodeKeyTransitionTests/keepsExactUnicodeKeysInTLC",
            "Semantic probe · unicode-keys · TLC=completed")
+    for probe, result in (("unicode-choice", "native=z · TLC=completed"),
+                          ("unicode-choice-reversed", "TLC=safetyViolation")):
+        yield ("UnicodeChoiceTests/choosesByOriginalByteOrder", f"Semantic probe · {probe} · {result}")
     for link, outcome in (("original", "completed"), ("wrong-body", "safetyViolation"), ("rebound", "completed")):
         yield ("LibraryDeclarationTests/configuredCheckedCallUsesLinkedBody",
                f"Semantic probe · linked-{link} · TLC={outcome}")

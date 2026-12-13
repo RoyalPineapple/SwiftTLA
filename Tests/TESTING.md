@@ -89,8 +89,44 @@ and expected results live in `scripts/check-semantic-probes.py`. Each camera
 receiver must complete the original and detect the changed request. The job
 also requires swapped jug labels and missing starts to fail graph comparison,
 the original and redirected read to give different outcomes, superseded success
-and overflow, distinct formal and Unicode keys and three exploration budgets. Missing, skipped and duplicate observations
-fail the job. Other tool-dependent tests remain opt-in.
+and overflow, distinct formal and Unicode keys, Unicode ordered selection,
+three exploration budgets, the expected shortest path through a tie, and the
+two selected fairness outcomes after official PlusCal translation. Missing,
+skipped and duplicate observations fail the job.
+
+### Tool-dependent verification tiers
+
+- **Ordinary.** Run each selected test from `scripts/check-semantic-probes.py`
+  with pinned tools. For suites sharing ordinary and train tests, the selected
+  function names in that registry define the ordinary subset.
+- **Train.** Run the remaining pinned-tool unit cases on the integrated
+  candidate when their subsystem changes. `pinnedTLCIsInstalled` and
+  `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. The suites below
+  give the selection by responsibility.
+  - Algorithm and engine: `ArraySortingAlgorithmTests`,
+    `CompileTimeAlgorithmTLCTests`, `ConformanceAlgorithmTLCTests`,
+    `LivenessAlgorithmTLCTests`, `ShortestTraceSearchPerInputTLCTests`,
+    `ShortestTraceSearchTLCTests`, `SortedMergeTLCTests`,
+    `StronglyConnectedComponentsPerInputTLCTests`.
+  - Execution and export: `ConstantProjectionRefinementTests`,
+    `DictionaryKeyInsertionAndRemovalTLCTests`, `EffectDeliveryTLCTests`,
+    `ExportedTypeOKTLCTests`, `HelperFunctionTLCTests`,
+    `ImportedModuleByNameExportTests`, `KeyTypeParameterTests`,
+    `LibraryDeclarationTests`, `NestedInstanceExportTests`,
+    `PairedMachineTLCTests`, `RecursiveDataTLCTests`,
+    `RecursiveHelperTLCTests`, `SequenceFoldExportTests`.
+  - Temporal and symmetry: `DerivedKeySymmetryTLCTests`,
+    `TemporalFairLassoGraphTLCTests`.
+- **Admission.** Dispatch the complete registered matrix for the candidate.
+  This includes the published upstream comparisons, temporal and symmetry checks,
+  translation witnesses and the required seed rows. The presence of an
+  observation in ordinary CI gives no admission credit by itself.
+
+A hand-derived expectation can catch a defect common to native Swift and the
+formal export. `scripts/local-tlc-compare.sh` compares native Swift with TLC on
+SwiftTLA's generated TLA+ and CFG. A comparison with the published upstream
+module needs an upstream TLC run. The official PlusCal translator supplies a
+separate check on generated algorithm structure and selected behavior.
 
 `ci.yml` also runs `apple-platform-examples` and the corpus export check as
 separate jobs, and `build`, which compiles the products only so a compile error

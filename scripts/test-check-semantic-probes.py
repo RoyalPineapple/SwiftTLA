@@ -8,7 +8,7 @@ import unittest
 
 probes = runpy.run_path(str(Path(__file__).with_name("check-semantic-probes.py")))
 receipts = [result for _, result in probes["cases"]()]
-success = "✔ Test run with 9 tests in 9 suites passed after 39.394 seconds."
+success = "✔ Test run with 10 tests in 10 suites passed after 39.394 seconds."
 
 
 def accepted(lines):
@@ -40,7 +40,7 @@ class SemanticProbeTests(unittest.TestCase):
         self.assertFalse(accepted([*receipts, "Diagnostic quotes a prior run: " + success]))
         self.assertFalse(accepted([*receipts, success + " See previous run."]))
         self.assertFalse(accepted([*receipts, success, success]))
-        self.assertFalse(accepted([*receipts, success.replace("9 tests", "0 tests")]))
+        self.assertFalse(accepted([*receipts, success.replace("10 tests", "0 tests")]))
 
     def test_rejects_unknown_receipt(self):
         self.assertFalse(accepted([*receipts, "Semantic probe · unregistered · TLC=completed", success]))
