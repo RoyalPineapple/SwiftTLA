@@ -205,10 +205,13 @@ struct ShortestTraceSearchModelTests {
         }
     }
 
-    @Test("a check rejects a graph whose edge leads to a state that does not exist")
-    func rejectsMalformedGraphs() throws {
-        let configuration = ShortestTraceSearch.Configuration(
-            stateCount: 1, offsets: [0, 1], targets: [2], initial: [1], goal: 0)
+    @Test("graph assumptions reject missing offsets before indexing and reject invalid edges",
+          arguments: [
+              ShortestTraceSearch.Configuration(stateCount: 1, offsets: [], targets: [], initial: [1], goal: 0),
+              ShortestTraceSearch.Configuration(stateCount: 2, offsets: [0, 2, 1], targets: [1], initial: [1], goal: 0),
+              ShortestTraceSearch.Configuration(stateCount: 1, offsets: [0, 1], targets: [2], initial: [1], goal: 0)
+          ])
+    func rejectsMalformedGraphs(_ configuration: ShortestTraceSearch.Configuration) throws {
         let malformed = ShortestTraceSearch.Machine.ValidationScenario.run(
             "malformed", configuration: configuration, checking: Set(ShortestTraceSearch.Machine.Property.allCases))
         #expect(throws: ExplorationError.assumptionViolated) { try malformed.checkReport(maximumStates: 64) }

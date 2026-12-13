@@ -122,20 +122,20 @@ enum ShortestTraceSearch {
 
             // The offsets describe one run of edges for each state, in state order, and every number
             // in the graph is a state.
-            Assume(
-                config.stateCount >= 0 && config.offsets.count == config.stateCount + 1
-                    && config.offsets[1] == 0 && config.offsets[config.stateCount + 1] == config.targets.count
-                    && IntRange(1, through: config.stateCount).allSatisfy { number in
-                        config.offsets[number] <= config.offsets[number + 1]
-                    }
-                    && IntRange(1, through: config.targets.count).allSatisfy { position in
-                        config.targets[position] >= 1 && config.targets[position] <= config.stateCount
-                    }
-                    && IntRange(1, through: config.initial.count).allSatisfy { position in
-                        config.initial[position] >= 1 && config.initial[position] <= config.stateCount
-                    }
-                    && config.goal >= 0 && config.goal <= config.stateCount
-            )
+            // Keep each overloaded expression small for the minimum Swift compiler.
+            let hasOffsetShape: Expr<Bool> = config.stateCount >= 0 && config.offsets.count == config.stateCount + 1
+            let hasEndpointOffsets: Expr<Bool> = hasOffsetShape
+                && config.offsets[1] == 0 && config.offsets[config.stateCount + 1] == config.targets.count
+            let hasOrderedOffsets: Expr<Bool> = hasEndpointOffsets && IntRange(1, through: config.stateCount).allSatisfy { number in
+                config.offsets[number] <= config.offsets[number + 1]
+            }
+            let hasValidTargets: Expr<Bool> = hasOrderedOffsets && IntRange(1, through: config.targets.count).allSatisfy { position in
+                config.targets[position] >= 1 && config.targets[position] <= config.stateCount
+            }
+            let hasValidStarts: Expr<Bool> = hasValidTargets && IntRange(1, through: config.initial.count).allSatisfy { position in
+                config.initial[position] >= 1 && config.initial[position] <= config.stateCount
+            }
+            Assume(hasValidStarts && config.goal >= 0 && config.goal <= config.stateCount)
 
             Algorithm("ShortestTraceSearch", fairness: .weak) {
                 While(Action.admit, state.admitted < config.initial.count) {
@@ -209,16 +209,22 @@ enum ShortestTraceSearch {
                 }
 
                 Invariant("cursorsStayInRange") {
-                    state.admitted >= 0 && state.admitted <= config.initial.count
-                        && state.head >= 0 && state.head <= state.queue.count
-                        && state.level.count == config.stateCount && state.parent.count == config.stateCount
-                        && state.parentEdge.count == config.stateCount
-                        && state.candidate >= 0 && state.candidate <= config.stateCount
-                        && state.walker >= 0 && state.walker <= config.stateCount
-                        && ((state.head == 0 && state.current == 0)
-                            || (state.head > 0 && state.current == state.queue[state.head]
-                                && state.edge >= config.offsets[state.current]
-                                && state.edge <= config.offsets[state.current + 1]))
+                    let hasCurrentCursor: Expr<Bool> = (state.head == 0 && state.current == 0)
+                        || (state.head > 0 && state.current == state.queue[state.head]
+                            && state.edge >= config.offsets[state.current]
+                            && state.edge <= config.offsets[state.current + 1])
+                    state.admitted >= 0
+                    state.admitted <= config.initial.count
+                    state.head >= 0
+                    state.head <= state.queue.count
+                    state.level.count == config.stateCount
+                    state.parent.count == config.stateCount
+                    state.parentEdge.count == config.stateCount
+                    state.candidate >= 0
+                    state.candidate <= config.stateCount
+                    state.walker >= 0
+                    state.walker <= config.stateCount
+                    hasCurrentCursor
                 }
                 // The queue holds exactly the visited states, each one once.
                 Invariant("queueHoldsEachVisitedStateOnce") {
@@ -243,14 +249,15 @@ enum ShortestTraceSearch {
                 // level after the state it was found from, by an edge of the graph that joins the two.
                 Invariant("levelIsOneMoreThanTheLevelOfTheStateFoundFrom") {
                     IntRange(1, through: config.stateCount).allSatisfy { number in
-                        (state.level[number] == 0 && state.parent[number] == 0 && state.parentEdge[number] == 0)
-                            || (state.level[number] == 1 && state.parent[number] == 0 && state.parentEdge[number] == 0
-                                && config.initial.contains(number))
-                            || (state.level[number] > 1 && state.parent[number] != 0
-                                && state.level[number] == state.level[state.parent[number]] + 1
-                                && state.parentEdge[number] > config.offsets[state.parent[number]]
-                                && state.parentEdge[number] <= config.offsets[state.parent[number] + 1]
-                                && config.targets[state.parentEdge[number]] == number)
+                        let level: Expr<Int> = state.level[number]
+                        let parent: Expr<Int> = state.parent[number]
+                        let edge: Expr<Int> = state.parentEdge[number]
+                        let unseen: Expr<Bool> = level == 0 && parent == 0 && edge == 0
+                        let root: Expr<Bool> = level == 1 && parent == 0 && edge == 0 && config.initial.contains(number)
+                        let foundFromParent: Expr<Bool> = level > 1 && parent != 0 && level == state.level[parent] + 1
+                        let edgeLeavesParent: Expr<Bool> = foundFromParent
+                            && edge > config.offsets[parent] && edge <= config.offsets[parent + 1]
+                        return unseen || root || (edgeLeavesParent && config.targets[edge] == number)
                     }
                 }
                 // Every edge of a state taken from the queue before the current one leads to a visited
@@ -297,15 +304,16 @@ enum ShortestTraceSearch {
                 // and the state it was found from is the entry before it. The last entry is the goal.
                 Invariant("traceFollowsTheStatesFoundFrom") {
                     state.traceEdges.count == state.trace.count
-                        && (state.trace.count == 0 || (state.found && state.trace.count == state.level[config.goal]))
-                        && IntRange(1, through: state.trace.count).allSatisfy { position in
-                            (state.trace[position] == 0 && state.traceEdges[position] == 0)
-                                || (state.trace[position] > 0 && state.level[state.trace[position]] == position
-                                    && state.traceEdges[position] == state.parentEdge[state.trace[position]]
-                                    && (position < state.trace.count || state.trace[position] == config.goal)
-                                    && (position == state.trace.count
-                                        || state.parent[state.trace[position + 1]] == state.trace[position]))
-                        }
+                    state.trace.count == 0 || (state.found && state.trace.count == state.level[config.goal])
+                    IntRange(1, through: state.trace.count).allSatisfy { position in
+                        let traced: Expr<Int> = state.trace[position]
+                        let edge: Expr<Int> = state.traceEdges[position]
+                        let unwritten: Expr<Bool> = traced == 0 && edge == 0
+                        let reached: Expr<Bool> = traced > 0 && state.level[traced] == position
+                            && edge == state.parentEdge[traced]
+                        return unwritten || (reached && (position < state.trace.count || traced == config.goal)
+                            && (position == state.trace.count || state.parent[state.trace[position + 1]] == traced))
+                    }
                 }
                 // The trace is written from the goal back: the entries after the walker's level are written,
                 // the others are not, and the walker is the state the last written entry was found from.
