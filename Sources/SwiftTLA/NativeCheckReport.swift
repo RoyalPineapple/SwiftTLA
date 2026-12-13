@@ -63,6 +63,7 @@ public struct NativeTraversalCoverage: Equatable, Sendable {
     public let retainedTransitions: Int
     /// Whether a different complete snapshot was omitted by VIEW so far. Nil if VIEW evidence is unavailable or unused.
     public let viewOmittedSnapshots: Bool?
+    public let checkingContextAccess: NativeCheckingContextAccess
     public let exclusions: NativeConstraintExclusions
 }
 
@@ -144,6 +145,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         case unreachable
         /// No match among checked representatives or constraint probes. VIEW omitted complete snapshots.
         case notReachedWithinView
+        case notReachedWithinTraversal
         case undetermined
 
         fileprivate var observation: GoalObservation {
@@ -151,6 +153,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             case .reached(_, let boundary): .reached(atConstraintBoundary: boundary)
             case .unreachable: .unreachable
             case .notReachedWithinView: .notReachedWithinView
+            case .notReachedWithinTraversal: .notReachedWithinTraversal
             case .undetermined: .undetermined
             }
         }
@@ -161,6 +164,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         case reached(atConstraintBoundary: Bool?)
         case unreachable
         case notReachedWithinView
+        case notReachedWithinTraversal
         case undetermined
     }
 
@@ -354,6 +358,15 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             if let selectedViewOperator { lines.append("VIEW operator · \(selectedViewOperator)") }
             if let selectedViewName { lines.append("VIEW name · \(selectedViewName)") }
         }
+        let contextAccess = traversal?.checkingContextAccess ?? traversalSummary?.checkingContextAccess
+        let reportsTraversalContext = contextAccess?.readsTraversalContext == true
+        let traceStart = contextAccess?.accessed == true ? "Observed traversal path from" : "From"
+        if contextAccess?.readsRegisters == true {
+            lines.append("Checked transitions read shared checking registers")
+        } else if contextAccess?.writesRegisters == true {
+            lines.append("Checked transitions wrote checking registers")
+        }
+        if contextAccess?.readsLevel == true { lines.append("Checked transitions read the checking level") }
         var goals: [Machine.Property: Goal] = [:]
         let selected = checking.properties.sorted { name($0) < name($1) }
         let selectedGoals = Set(Machine.reachabilityProperties).intersection(checking.properties)
@@ -384,7 +397,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                 ?? " · constraint boundary unclassified"
             appendResult(property, observed: .satisfied,
                 verdict: "REACHED" + (path.count == 1 ? " at start" : "") + classification)
-            if let first = path.first { lines.append(try "From \(describeTraceState(first.state))") }
+            if let first = path.first { lines.append(try "\(traceStart) \(describeTraceState(first.state))") }
             for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }
         }
         for property in selectedGoals { goals[property] = .undetermined }
@@ -407,7 +420,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             let foundDeadlock = witness.violations.contains(.deadlock)
             deadlockVerdict = foundDeadlock ? .violated : nil
             if foundDeadlock { lines.append("DEADLOCK" + deadlockIntent) }
-            if let first = witness.trace.first { lines.append(try "From \(describeTraceState(first.state))") }
+            if let first = witness.trace.first { lines.append(try "\(traceStart) \(describeTraceState(first.state))") }
             for index in witness.trace.indices.dropFirst() {
                 let edge = witness.trace[index]
                 lines.append(try step(edge.action, edge.state))
@@ -447,6 +460,9 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                     case .notReachedWithinView:
                         goals[property] = .notReachedWithinView
                         appendResult(property, observed: .violated, verdict: "NOT REACHED WITHIN VIEW")
+                    case .notReachedWithinTraversal:
+                        goals[property] = .notReachedWithinTraversal
+                        appendResult(property, observed: .violated, verdict: "NOT REACHED WITHIN THIS TRAVERSAL")
                     case nil: appendResult(property, observed: nil, verdict: "UNDETERMINED · missing result")
                     }
                 } else if let result = graph.temporalResults[property] {
@@ -464,14 +480,15 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                         for (action, state) in zip(witness.cycleActions, witness.cycle.dropFirst()) { lines.append(try step(action, state)) }
                     }
                 } else if Machine.invariantProperties.contains(property) {
-                    let scope = searchIdentity == .view ? " within VIEW scope" : ""
+                    let scope = reportsTraversalContext ? " within this traversal" : searchIdentity == .view ? " within VIEW scope" : ""
                     appendResult(property, observed: .satisfied, verdict: "HELD in every checked state" + scope)
                 } else if Machine.refinementProperties.contains(property) {
                     switch graph.refinementVerdict(for: property) {
                     case .satisfied: appendResult(property, observed: .satisfied, verdict: "HELD")
                     case .violated: appendResult(property, observed: .violated, verdict: "VIOLATED")
                     case .unavailable:
-                        appendResult(property, observed: nil, verdict: "UNDETERMINED · VIEW omitted snapshots")
+                        let reason = reportsTraversalContext ? "checking traversal read registers or level" : "VIEW omitted snapshots"
+                        appendResult(property, observed: nil, verdict: "UNDETERMINED · " + reason)
                     }
                 } else {
                     appendResult(property, observed: nil, verdict: "UNDETERMINED · missing result")

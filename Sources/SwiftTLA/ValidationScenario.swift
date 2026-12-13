@@ -71,6 +71,7 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     package private(set) var capturesInvocationScope = false
     /// Also used by graph consumers that stream through all evaluation failures.
     package var capturesViewEvidence = false
+    package var capturesCheckingContextAccess = false
 
     public init(properties: Set<Property>, checkDeadlock: Bool = true) {
         self.properties = properties

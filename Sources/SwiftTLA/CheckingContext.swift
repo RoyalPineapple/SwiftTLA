@@ -1,3 +1,9 @@
+#if canImport(os)
+import os
+#else
+import Synchronization
+#endif
+
 /// A reached checked addition that stopped an ordered assignment.
 public struct NativeOrderedIntAssignmentFailure: Equatable, Sendable {
     /// Zero-based ordinal of the generated action.
@@ -34,6 +40,31 @@ private enum AssignmentFailureObservation: Sendable {
     case alternative(NativeAlternativeFailure)
 }
 
+/// Access to the run-owned context observed during checked successor generation or action constraints.
+public struct NativeCheckingContextAccess: Equatable, Sendable {
+    public internal(set) var readsRegisters = false
+    public internal(set) var writesRegisters = false
+    /// Depth read through CheckingContext. Invariants and VIEW receive a discovery level separately.
+    public internal(set) var readsLevel = false
+
+    package var readsTraversalContext: Bool { readsRegisters || readsLevel }
+    var accessed: Bool { readsTraversalContext || writesRegisters }
+}
+
+final class CheckingContextObservations: Sendable {
+    #if canImport(os)
+    private let access = OSAllocatedUnfairLock(initialState: NativeCheckingContextAccess())
+    #else
+    private let access = Mutex(NativeCheckingContextAccess())
+    #endif
+
+    func record(_ field: WritableKeyPath<NativeCheckingContextAccess, Bool>) {
+        access.withLock { $0[keyPath: field] = true }
+    }
+
+    var observed: NativeCheckingContextAccess { access.withLock { $0 } }
+}
+
 /// Run-owned data that does not participate in model-state identity.
 public struct CheckingContext<Registers: Sendable>: Sendable {
     private var branchYieldBatches: [[NativeBranchYield]]?
@@ -57,8 +88,26 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
         if !yields.isEmpty { branchYieldBatches?.append(yields) }
     }
 
-    public var registers: Registers
-    public private(set) var level: Int = 0
+    private var storedRegisters: Registers
+    private let observations: CheckingContextObservations?
+
+    public var registers: Registers {
+        _read {
+            observations?.record(\.readsRegisters)
+            yield storedRegisters
+        }
+        _modify {
+            observations?.record(\.writesRegisters)
+            yield &storedRegisters
+        }
+    }
+
+    private(set) var currentLevel: Int = 0
+
+    public var level: Int {
+        observations?.record(\.readsLevel)
+        return currentLevel
+    }
     private var assignmentFailures: [AssignmentFailureObservation]?
     fileprivate private(set) var recordsAlternativeFailures = false
 
@@ -76,7 +125,12 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
     }
 
     public init(registers: Registers) {
-        self.registers = registers
+        self.init(registers: registers, observations: nil)
+    }
+
+    init(registers: Registers, observations: CheckingContextObservations?) {
+        storedRegisters = registers
+        self.observations = observations
     }
 
     public mutating func startRecordingOrderedIntAssignmentFailures() {
@@ -106,9 +160,9 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
     }
 
     package mutating func advanceLevel() throws {
-        let (next, overflow) = level.addingReportingOverflow(1)
+        let (next, overflow) = currentLevel.addingReportingOverflow(1)
         guard !overflow else { throw ExplorationError.levelOverflow }
-        level = next
+        currentLevel = next
     }
 }
 

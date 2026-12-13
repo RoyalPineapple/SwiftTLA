@@ -117,7 +117,7 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
     mutating func startLayer(checking context: inout CheckingContext<Machine.CheckingRegisters>,
                              needsSuccessorLevel: Bool) throws {
         try context.advanceLevel()
-        if needsSuccessorLevel && context.level == Int.max { throw ExplorationError.levelOverflow }
+        if needsSuccessorLevel && context.currentLevel == Int.max { throw ExplorationError.levelOverflow }
         try send(.startLayer)
     }
 
@@ -345,6 +345,7 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     package let viewEvidence: ValidationViewEvidence?
     let branchEvidence: ValidationBranchEvidence?
     let traversal: NativeTraversalCoverage?
+    package let checkingContextAccess: NativeCheckingContextAccess?
 }
 
 /// Carries the observed prefix when a report requested traversal scope and reached its state budget.
@@ -536,6 +537,8 @@ public enum MachineValidator {
         var reached: Set<Machine.Property> = []
         var deadlockFound = false
         var exclusions: NativeConstraintExclusions? = checking.capturesInvocationScope ? .init() : nil
+        let observesContext = retainsGraph || checking.capturesInvocationScope || checking.capturesCheckingContextAccess
+        let observations = observesContext ? CheckingContextObservations() : nil
         var firstEvaluationFailure = initialFailure
         var orderedActionFailureHistory: [ValidationActionFailureOccurrence]? =
             !stopOnViolation && !stopOnReachability && !retainsGraph && initialFailure == nil ? [] : nil
@@ -557,7 +560,8 @@ public enum MachineValidator {
         func traversalCoverage() -> NativeTraversalCoverage? {
             exclusions.map { exclusions in
                 .init(identity: usesView ? .view : .fullSnapshot, initialIdentities: initialCount, distinctStates: frontier.state.discovered,
-                      retainedTransitions: edgeCount, viewOmittedSnapshots: viewEvidence?.omittedSnapshots, exclusions: exclusions)
+                      retainedTransitions: edgeCount, viewOmittedSnapshots: viewEvidence?.omittedSnapshots,
+                      checkingContextAccess: observations?.observed ?? .init(), exclusions: exclusions)
             }
         }
 
@@ -598,7 +602,8 @@ public enum MachineValidator {
                     successorCalls: successorCalls),
                   orderedActionFailureHistory: orderedActionFailureHistory,
                   fairnessFailure: retainsGraph ? fairnessFailure : nil,
-                  viewEvidence: viewEvidence, branchEvidence: branchEvidence, traversal: traversalCoverage())
+                  viewEvidence: viewEvidence, branchEvidence: branchEvidence, traversal: traversalCoverage(),
+                  checkingContextAccess: observations?.observed)
         }
 
         func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil) throws {
@@ -615,7 +620,7 @@ public enum MachineValidator {
             try frontier.send(.noInitialStates)
             throw ExplorationError.noInitialStates
         }
-        var context = CheckingContext(registers: try first.initialCheckingRegisters())
+        var context = CheckingContext(registers: try first.initialCheckingRegisters(), observations: observations)
 
         func constraintHolds(_ machine: Machine, initial: Bool = false) throws -> Bool {
             let started = DispatchTime.now().uptimeNanoseconds
@@ -753,7 +758,7 @@ public enum MachineValidator {
 
         while frontier.state.head < frontier.state.discovered {
             try frontier.startLayer(checking: &context, needsSuccessorLevel: true)
-            let successorLevel = context.level + 1
+            let successorLevel = context.currentLevel + 1
             while frontier.state.head < frontier.state.layerEnd {
                 try Task.checkCancellation()
                 let (source, machine) = try frontier.takeSource()

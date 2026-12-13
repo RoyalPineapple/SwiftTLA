@@ -170,7 +170,7 @@ package enum NativeValidationRunner {
                 checking: .init(properties: scenario.checking.properties.subtracting(preparation.safety),
                     checkDeadlock: false),
                 behavior: scenario.behavior, fairness: preparation.fairness, enabledness: enabledness,
-                viewEvidence: batch.viewEvidence)
+                viewEvidence: batch.viewEvidence, checkingContextAccess: batch.checkingContextAccess)
         } else {
             graph = nil
         }
@@ -179,11 +179,16 @@ package enum NativeValidationRunner {
             let name = names[property]!
             let verdict: ValidationVerdict
             if preparation.invariant.contains(property) {
-                verdict = batch.violatedInvariants.contains(property) ? .violated : .satisfied
+                if batch.violatedInvariants.contains(property) {
+                    verdict = .violated
+                } else {
+                    verdict = batch.checkingContextAccess?.readsTraversalContext == true ? .unavailable : .satisfied
+                }
             } else if preparation.reachability.contains(property) {
                 if batch.reachedProperties.contains(property) {
                     verdict = .reached
-                } else if batch.completion != .exhausted || (scenario.usesView && batch.viewEvidence?.omittedSnapshots != false) {
+                } else if batch.completion != .exhausted || batch.checkingContextAccess?.readsTraversalContext == true
+                    || (scenario.usesView && batch.viewEvidence?.omittedSnapshots != false) {
                     verdict = .unavailable
                 } else {
                     verdict = .unreachable
@@ -192,12 +197,14 @@ package enum NativeValidationRunner {
                 switch analysis.status {
                 case .satisfied: verdict = .satisfied
                 case .violated: verdict = .violated
+                case .unavailable where analysis.reason == .traversalContext: verdict = .unavailable
                 case .unavailable: throw NativeValidationRunnerError.unavailable(name)
                 }
             } else if preparation.refinement.contains(property), let graph {
                 switch graph.refinementVerdict(for: property) {
                 case .satisfied: verdict = .satisfied
                 case .violated: verdict = .violated
+                case .unavailable where batch.checkingContextAccess?.readsTraversalContext == true: verdict = .unavailable
                 case .unavailable: throw NativeValidationRunnerError.unavailable(name)
                 }
             } else {
@@ -207,7 +214,8 @@ package enum NativeValidationRunner {
         }
         let deadlock: ValidationVerdict?
         if scenario.checking.checkDeadlock {
-            deadlock = batch.deadlockFound ? .violated : decisive ? .unavailable : .satisfied
+            let completeWithoutContextReads = !decisive && batch.checkingContextAccess?.readsTraversalContext != true
+            deadlock = batch.deadlockFound ? .violated : completeWithoutContextReads ? .satisfied : .unavailable
         } else {
             deadlock = nil
         }
@@ -250,6 +258,7 @@ package enum NativeValidationRunner {
         } : nil
         var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock)
         checking.capturesViewEvidence = preparation.capturesViewEvidence
+        checking.capturesCheckingContextAccess = true
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         let batch = try MachineValidationEvidence.write(
             scenario: scenario, initialMachines: preparation.initialOutcomes.states, caseID: caseID,
@@ -285,6 +294,7 @@ package enum NativeValidationRunner {
         let needsGraph = preparation.needsGraph
         var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock)
         checking.capturesViewEvidence = preparation.capturesViewEvidence
+        checking.capturesCheckingContextAccess = true
         let searchStartedAt = DispatchTime.now().uptimeNanoseconds
         let batch = try scenario.runValidation(
             initialMachines: preparation.initialOutcomes.states, maximumStates: maximumStates,

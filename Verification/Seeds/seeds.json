@@ -1705,8 +1705,8 @@
     "id": "missing-view-goal-claims-unreachable",
     "construct": "Reachability goals under VIEW",
     "file": "Sources/SwiftTLA/ReachabilityGraph.swift",
-    "find": "viewEvidence?.omittedSnapshots == true ? .notReachedWithinView : .unreachable",
-    "replace": ".unreachable",
+    "find": "missing = .notReachedWithinView",
+    "replace": "missing = .unreachable",
     "expect_layer": "tests",
     "expect_test": "ViewWitnessReplayTests/projectedGoalRemainsScoped",
     "why": "The missing goal is marked unreachable even when the phase VIEW skips concrete history 2. Equal phase values do not eliminate the terminal concrete witness."
@@ -1720,5 +1720,15 @@
     "expect_layer": "tests",
     "expect_test": "NativeCheckReportTests/interruptedGoalDiscoveryPath",
     "why": "The reached goal keeps its path but an interrupted capture does not establish whether the match belongs to the constrained graph. The public report and coverage must preserve that unknown classification."
+  },
+  {
+    "id": "traversal-register-read-drops-context-qualification",
+    "construct": "Temporal analysis with shared checking registers",
+    "file": "Sources/SwiftTLA/ReachabilityGraph.swift",
+    "find": "if checkingContextAccess?.readsTraversalContext == true {\n            temporalResults = properties.mapValues",
+    "replace": "if checkingContextAccess?.readsTraversalContext == false {\n            temporalResults = properties.mapValues",
+    "expect_layer": "tests",
+    "expect_test": "CheckingContextTests/reportsSharedInspectionScope",
+    "why": "The graph analyzes progress as if the observed successor relation were independent of the checking registers. Reversing the sibling order changes the actual available transitions."
   }
 ]
