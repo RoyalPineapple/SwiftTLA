@@ -388,6 +388,56 @@ struct PairedSpecificationTests {
         }
     }
 
+    @Test("A declared action without a step has no successor in the generated model")
+    func declaredActionWithoutStepHasNoSuccessor() throws {
+        let source = Self.aliasDeliverySource.replacingOccurrences(
+            of: "case record(value: Int) }", with: """
+                case record(value: Int)
+                            case discard(value: Int)
+                        }
+                """)
+        try #require(source != Self.aliasDeliverySource)
+        let client = """
+            import SwiftTLA
+
+            @main struct Client {
+                static func main() throws {
+                    typealias Log = AliasDeliveryPair.Log
+                    var machine = try Log.Machine.makeMachine()
+                    let original = machine.snapshot
+                    let action = Log.Step.discard(value: 1)
+                    let enabled = try machine.isEnabled(action)
+                    let successors = try machine.successors(for: action)
+                    let candidates = try machine.actionCandidates()
+                    precondition(!enabled && successors.isEmpty && !candidates.contains(action))
+                    do {
+                        _ = try machine.formalCall(for: action)
+                        preconditionFailure("An action without a step has no formal call")
+                    } catch GeneratedMachineError.noMatchingSuccessor {}
+                    do {
+                        try machine.send(action)
+                        preconditionFailure("An action without a step cannot commit")
+                    } catch GeneratedMachineError.noMatchingSuccessor {}
+                    precondition(machine.snapshot == original)
+                    try machine.send(.record(value: 1))
+                    precondition(machine.state.last == 1)
+
+                    var pair = try AliasDeliveryPair.Machine.makeMachine()
+                    let pairStart = pair.interleaving.snapshot
+                    do {
+                        try pair.send(.log(action))
+                        preconditionFailure("The pair has no delivery step for this action")
+                    } catch GeneratedMachineError.noMatchingSuccessor {}
+                    precondition(pair.interleaving.snapshot == pairStart)
+                    try pair.send(.meter(.tick))
+                    precondition(pair.state.log.last == 1)
+                }
+            }
+            """
+        let result = try runExternalGeneratedConsumer(files: [("Model.swift", source), ("Client.swift", client)])
+        try #require(result.status == 0, "\(result.output)")
+    }
+
     @Test("An external client sees the generated delivery reference for a nested action with a Swift type alias")
     func externalClientUsesGeneratedIndexedDeliveryReference() throws {
         let model = """
