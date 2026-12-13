@@ -9,7 +9,7 @@ struct ExplorationDriverTests {
         let target: Probe.Snapshot
     }
 
-    private enum Event: Equatable {
+    private enum Event: Equatable, Sendable {
         case state(Int, Probe.Snapshot, Bool, Int?, Probe.Action?)
         case edge(Int, Probe.Action, Int)
         case invariantFailure(Probe.Property, Probe.Snapshot, Int?, Probe.Action?)
@@ -30,6 +30,66 @@ struct ExplorationDriverTests {
             case .evaluationFailure: self = .evaluationFailure
             }
         }
+    }
+
+    @Test("multiple starts, duplicated arrivals and revisits consume only distinct state slots", arguments: [2, 3])
+    func budgetsDistinctStatesAcrossStartsAndRevisits(maximumStates: Int) throws {
+        let first = Probe(snapshot: .root, includesReturn: true)
+        let second = Probe(snapshot: .middle, includesReturn: true)
+        let initial = [first, second, first]
+        var observed: [Event] = []
+        func run() throws -> MachineValidationSummary<Probe.Property> {
+            try MachineValidator.run(initialMachines: initial, maximumStates: maximumStates,
+                checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) {
+                observed.append(Event($0))
+            }
+        }
+
+        let prefix: [Event] = [
+            .state(0, .root, true, nil, nil),
+            .state(1, .middle, true, nil, nil),
+            .edge(0, .advance, 1),
+            .edge(0, .advance, 1)
+        ]
+        if maximumStates == 2 {
+            #expect(throws: ExplorationError.stateLimitExceeded(2)) { try run() }
+            #expect(observed == prefix)
+        } else {
+            let result = try run()
+            #expect(result.completion == .exhausted)
+            #expect(result.initialStates == 2 && result.states == 3 && result.edges == 4)
+            #expect(result.maximumLevel == 2)
+            #expect(result.timing.successorCalls == 3)
+            #expect(observed == prefix + [
+                .state(2, .terminal, false, 1, .finish),
+                .edge(1, .finish, 2), .edge(1, .returnToRoot, 0), .deadlock(2)
+            ])
+        }
+    }
+
+    @Test("cancelling after a retained edge does not certify the unexplored frontier")
+    func cancellationAfterRetainedEdge() async throws {
+        let task = Task {
+            let first = Probe(snapshot: .root, includesReturn: true)
+            var observed: [Event] = []
+            do {
+                _ = try MachineValidator.run(initialMachines: [first], maximumStates: 3,
+                    checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { event in
+                    observed.append(Event(event))
+                    if observed.count == 3 { withUnsafeCurrentTask { $0?.cancel() } }
+                }
+                Issue.record("Cancellation must terminate the check before reporting exhaustion")
+            } catch is CancellationError {
+                return observed
+            }
+            return observed
+        }
+        let observed = try await task.value
+        #expect(observed == [
+            .state(0, .root, true, nil, nil),
+            .state(1, .middle, false, 0, .advance),
+            .edge(0, .advance, 1), .edge(0, .advance, 1)
+        ])
     }
 
     @Test("the driver preserves callback multiplicity and uses only reported edges", arguments: [true, false])
