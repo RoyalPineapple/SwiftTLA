@@ -61,9 +61,9 @@ func requireDraftSaveInvariants(_ report: NativeCheckReport<DraftSave.Machine>,
             location = SourceLocation(fileID: id, filePath: source.file,
                                       line: source.line, column: source.column)
         }
-        if witness.trace.count >= 2, let arrival = witness.trace.last {
-            let previous = witness.trace[witness.trace.count - 2].state.state
-            let current = arrival.state.state
+        if let arrival = witness.transitions.last {
+            let previous = arrival.before.state
+            let current = arrival.after.state
             if previous.looksSaved != current.looksSaved {
                 message += " \(String(describing: arrival.action)) changed looksSaved from \(previous.looksSaved) to \(current.looksSaved)."
             }

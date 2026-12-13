@@ -446,6 +446,13 @@ destination snapshot. The report numbers the snapshots that appear in its paths.
 Two identical public field descriptions can have different numbers if control
 state differs. A return to the same snapshot reuses its number.
 
+Use `witness.transitions` to inspect each recorded move. Each element gives
+you the complete `before` and `after` snapshots, the optional action and any
+recorded branch evidence. Its `id` is the arrival index in this witness,
+starting at 1. An initial violation has no transitions. Read its snapshot from
+`witness.transitions.initialSnapshot`. A checking path can include a move that
+public dispatch cannot replay.
+
 Use `witness.invariantLocation(for:)` to locate the violated invariant and
 `witness.branch(at:)` to locate the recorded `When` guard when available. These
 are build-time source ranges with UTF-8 byte columns. Shared reports display

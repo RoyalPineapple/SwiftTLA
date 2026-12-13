@@ -105,12 +105,14 @@ final class TicketOfficeTests: XCTestCase {
             return XCTFail("Expected a double booking")
         }
         XCTAssertEqual(demo.traceIndex, 0)
-        for index in witness.trace.indices.dropFirst() {
+        XCTAssertEqual(demo.display?.snapshot, witness.transitions.initialSnapshot)
+        for step in witness.transitions {
             let action = try XCTUnwrap(demo.nextReplayAction)
-            XCTAssertEqual(action, witness.trace[index].action)
+            XCTAssertEqual(action, step.action)
+            XCTAssertEqual(demo.display?.snapshot, step.before)
             try await demo.send(action)
-            XCTAssertEqual(demo.traceIndex, index)
-            XCTAssertEqual(demo.display?.state, witness.trace[index].state.state)
+            XCTAssertEqual(demo.traceIndex, step.id)
+            XCTAssertEqual(demo.display?.snapshot, step.after)
         }
         XCTAssertEqual(demo.display?.state.booked, [1, 2])
         XCTAssertNil(demo.nextReplayAction)

@@ -19,7 +19,7 @@ extension TicketOffice {
         public var state: State { machine.state }
 
         func display() throws -> Display {
-            .init(state: machine.state, enabled: try machine.enabledActions())
+            .init(snapshot: machine.snapshot, enabled: try machine.enabledActions())
         }
 
         public func send(_ action: Action) throws {
