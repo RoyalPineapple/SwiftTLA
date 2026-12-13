@@ -9,7 +9,7 @@ struct PositiveReachabilityTests {
     func reportSelectedGoals() throws {
         let counter = try ConfiguredCounter.Machine.makeMachine(configuration: .init(limit: 2, stopAtLimit: true))
         let report = try counter.checkReport(properties: [.Bounded, .AtLimit], checkDeadlock: false, maximumStates: 10)
-        guard case .reached(let path, false) = report.goals[.AtLimit] else {
+        guard case .reached(let path, false?) = report.goals[.AtLimit] else {
             Issue.record("Expected an interior witness for AtLimit")
             return
         }
