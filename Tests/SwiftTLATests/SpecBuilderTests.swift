@@ -3,6 +3,12 @@ import Testing
 
 @Suite("Specification builder")
 struct SpecBuilderTests {
+  private enum ReservedOptionalValue: String, NoneEncodedOptionalElement, TLAValueType {
+    case none
+
+    static var defaultValue: Self { .none }
+  }
+
   @Test("preserves source order across many declarations")
   func preservesSourceOrderAcrossManyDeclarations() {
     let spec = TLASpec("Ordered") {
@@ -44,6 +50,35 @@ struct SpecBuilderTests {
       } catch {
         Issue.record("Expected CompilationDiagnostic, got \(error)")
       }
+    }
+  }
+
+  @Test("bare typed variables retain their initial values and types in source order")
+  func bareVariablesPreserveInitializers() throws {
+    let count = Var<Int>("count", 7)
+    let ready = Var<Bool>("ready", true)
+    let spec = TLASpec("BareVariables") {
+      count
+      ready
+    }
+
+    #expect(spec.variables.map(\.name) == ["count", "ready"])
+    #expect(spec.variables.map(\.initialization) == [.value(.int(7)), .value(.bool(true))])
+    let compilation = try spec.compile()
+    #expect(compilation.layout.variables.map(\.generatedSwiftType) == ["Int", "Bool"])
+  }
+
+  @Test("a bare variable preserves an invalid authored value's diagnostic")
+  func bareVariablePreservesValueDiagnostic() throws {
+    let invalid = Var<ReservedOptionalValue?>("entry", Optional.some(ReservedOptionalValue.none))
+    let spec = TLASpec("InvalidBareVariable") { invalid }
+    do {
+      _ = try spec.compile()
+      Issue.record("Expected compilation to reject the reserved formal string.")
+    } catch let diagnostic as CompilationDiagnostic {
+      #expect(diagnostic.code == .invalidFormalDeclaration)
+      #expect(diagnostic.path == "variables.entry.initialization")
+      #expect(diagnostic.actual.contains("a wrapped value uses the reserved formal string"))
     }
   }
 

@@ -791,24 +791,7 @@ public enum SpecBuilder {
   public static func buildExpression(_ expr: Algorithm) -> [SpecComponent] { [expr] }
   public static func buildExpression(_ expr: AtomicStep) -> [SpecComponent] { [expr] }
   public static func buildExpression<T: TLAValueType>(_ expr: Var<T>) -> [SpecComponent] {
-    if let issue = expr.sourceIssue {
-      return [VarDecl(expr.name, initialization: .expression(.sourceIssue(issue)))]
-    }
-    guard let initial = expr.initial else {
-      return [VarDecl(
-        expr.name,
-        initialization: .expression(.sourceIssue(.missingVariableInitializer(
-          name: expr.name,
-          type: swiftSurfaceTypeName(for: T.self)
-        ))),
-        generatedSwiftType: swiftSurfaceTypeName(for: T.self)
-      )]
-    }
-    return [VarDecl(
-      expr.name,
-      initialization: .value(initial),
-      generatedSwiftType: swiftSurfaceTypeName(for: T.self)
-    )]
+    [Variable(expr)]
   }
   public static func buildOptional(_ component: [SpecComponent]?) -> [SpecComponent] {
     component ?? []
