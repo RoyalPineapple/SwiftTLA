@@ -29,8 +29,8 @@ extension NativeSwiftEmitter {
             "let \(variable($0.id)): \(try swiftType(program.variableTypes[$0.id]!))"
         }.joined(separator: "\n")
         let registers = program.layout.checkingRegisters
-        let arrivalEvaluation = if program.behavior.constraint != nil || program.behavior.actionConstraint != nil
-            || !program.behavior.invariants.isEmpty {
+        let arrivalEvaluation = if !program.behavior.actions.isEmpty,
+            program.behavior.constraint != nil || program.behavior.actionConstraint != nil || !program.behavior.invariants.isEmpty {
             """
             public func _checkArrivalEvaluation() throws {
                 var context: CheckingContext<CheckingRegisters>?
