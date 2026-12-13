@@ -45,9 +45,9 @@ extension TLAModuleSource.Section {
         }
         let names = bindings.compactMap { TLAModuleSource.syntaxIdentifier($0.0) }
         guard let aliasName = TLAModuleSource.syntaxIdentifier(alias),
-              let moduleName = TLAModuleSource.syntaxIdentifier(module),
+              let moduleName = TLAModuleSource.syntaxModuleName(module),
               names.count == bindings.count else {
-            // An input spelling outside IdentifierSyntax remains verbatim.
+            // External spellings outside their grammar position remain verbatim.
             return legacyInstance()
         }
         var substitutions: [SubstitutionSyntax] = []

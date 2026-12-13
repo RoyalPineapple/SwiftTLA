@@ -42,4 +42,17 @@ struct PlusCalDependencyPlacementTests {
         #expect(result.after == [unrelated])
         #expect(result.translation.filter { !$0.text.isEmpty }.map(\.text) == [instance.text, "Next == Copy!Property"])
     }
+
+    @Test
+    func keepsOnlyTheReferencedLocalDefinitionInTheTranslation() throws {
+        let used = "LOCAL Used == TRUE"
+        let unused = "LOCAL Unused == TRUE"
+        let authoredUnused = "LOCAL Unused  == TRUE"
+        let next = "Next == Used"
+        let result = try PlusCalTranslationSection.split(body: [.rendered(used), .rendered(unused), .rendered(next)],
+            before: [], after: ["LOCAL Used  == TRUE", authoredUnused])
+
+        #expect(result.after == [authoredUnused])
+        #expect(result.translation.filter { !$0.text.isEmpty }.map(\.text) == [used, next])
+    }
 }

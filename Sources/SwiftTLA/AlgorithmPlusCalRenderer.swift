@@ -50,12 +50,15 @@ internal struct AlgorithmPlusCalRenderer {
         if module.defineDeclarations.isEmpty {
             definitions = nil
         } else {
-            let operators: [PlusCalSyntax.DefinitionSyntax] = try module.defineDeclarations.map { source in
-                let declaration = try Parser.parseOperatorDefinition(source: source).requireCompleteSyntax()
-                guard declaration.description == source else { throw incompatibleSyntax("define declaration") }
-                return .operator(declaration)
+            let items = try module.defineDeclarations.map { source in
+                let declarations = try Parser.parseDeclarationList(source: source).requireCompleteSyntax()
+                guard declarations.count == 1, let declaration = declarations.positionedElements.first,
+                      let definition = PlusCalSyntax.DefinitionSyntax(declaration), definition.description == source else {
+                    throw incompatibleSyntax("define declaration")
+                }
+                return definition
             }
-            definitions = try DefinitionBlockSyntax(definitions: DefinitionListSyntax(operators))
+            definitions = try DefinitionBlockSyntax(definitions: DefinitionListSyntax(items))
                 .withBodyTrivia(bodyTrivia(at: 0))
         }
         let procedures = try plan.procedures.map(procedure)
