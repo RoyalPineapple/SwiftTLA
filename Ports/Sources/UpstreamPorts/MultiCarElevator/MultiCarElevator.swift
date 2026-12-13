@@ -1,5 +1,5 @@
 // People call elevators, board together, and leave at their destination. Dispatch picks a closest eligible car.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MultiCarElevator/Elevator.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MultiCarElevator/Elevator.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,15 +8,11 @@ import SwiftTLAMacros
 package enum MultiCarElevator {
     package enum PersonID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p1, p2, p3
-        package static var defaultValue: Self { .p1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum CarID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case e1, e2, e3
-        package static var defaultValue: Self { .e1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

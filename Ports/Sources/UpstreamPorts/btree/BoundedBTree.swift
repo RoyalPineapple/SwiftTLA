@@ -1,5 +1,5 @@
 // The request, search and split phases expose the same twelve state fields as the published B-tree.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/btree/MCbtree.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/btree/MCbtree.tla
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -10,9 +10,7 @@ package enum BoundedBTree {
         case get = "get_value", find = "find_leaf_to_add", which = "which_to_split", add = "add_to_leaf"
         case splitLeaf = "split_leaf", splitInner = "split_inner", rootLeaf = "split_root_leaf"
         case rootInner = "split_root_inner", update = "update_leaf"
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
-        package static var defaultValue: Self { .absent }
     }
     package typealias Index = Pair<Int,Int>
     package typealias Node = OneOf<Int,Atom>

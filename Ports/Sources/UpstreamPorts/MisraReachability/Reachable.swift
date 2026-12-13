@@ -1,5 +1,5 @@
 // A work list discovers all nodes reachable from the starting node.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MisraReachability/Reachable.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MisraReachability/Reachable.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,8 +8,6 @@ import SwiftTLAMacros
 package enum ReachableModel {
     package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, n3, n4
-        package static var defaultValue: Self { .n1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

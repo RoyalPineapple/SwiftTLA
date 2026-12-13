@@ -1,5 +1,5 @@
 // Creatures meet in pairs, change color, and count their meetings.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Chameneos/Chameneos.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Chameneos/Chameneos.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -9,21 +9,15 @@ import SwiftTLAMacros
 package enum ChameneosModel {
     package enum Hue: String, CaseIterable, FiniteTLAValueDomain {
         case blue, red, yellow
-        package static var defaultValue: Self { .blue }
-        package static let finiteValues = allCases
     }
 
     package enum FadedToken: String, CaseIterable, FiniteTLAValueDomain {
         case faded = "Faded"
-        package static var defaultValue: Self { .faded }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum EmptyMeetingPlace: String, CaseIterable, FiniteTLAValueDomain {
         case empty = "MeetingPlaceEmpty"
-        package static var defaultValue: Self { .empty }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

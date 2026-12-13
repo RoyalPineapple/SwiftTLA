@@ -1,5 +1,5 @@
 // A backup transaction manager can take over the decision in a two-phase commit protocol.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/transaction_commit/2PCwithBTM.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/transaction_commit/2PCwithBTM.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,8 +8,6 @@ import SwiftTLAMacros
 package enum BackupTransactionManagerModel {
     package enum Manager: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case rm1, rm2, rm3
-        package static var defaultValue: Self { .rm1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum Phase: String, CaseIterable, FormalCollectionElement {
@@ -34,7 +32,6 @@ package enum BackupTransactionManagerModel {
         @TLAName("BTS") case recoverHiddenDecision
         @TLAName("BTC") case recordBackupCommit
         @TLAName("BTA") case recordBackupAbort
-        case Terminating
     }
 
     package struct Configuration {

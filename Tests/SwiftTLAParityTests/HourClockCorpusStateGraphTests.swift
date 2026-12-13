@@ -25,7 +25,7 @@ struct HourClockCorpusStateGraphTests {
         for declaration in declarations {
             let pin = try #require(declaration.sourceInput)
             let upstreamPath = try #require(upstreamPaths[declaration.id])
-            #expect(pin.path == "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/\(upstreamPath)")
+            #expect(pin.path == "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/\(upstreamPath)")
             #expect(pin.sha256 == declaration.moduleSHA256)
             for (path, digest) in [(declaration.module, declaration.moduleSHA256),
                                    (declaration.configuration, declaration.cfgSHA256)] {

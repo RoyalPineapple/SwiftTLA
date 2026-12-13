@@ -1,5 +1,5 @@
 // Processes vote on a transaction while an unreliable failure detector can suspect a crash.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/nbacg_guer01/nbacg_guer01.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/nbacg_guer01/nbacg_guer01.tla
 
 import SwiftTLA
 import SwiftTLAMacros

@@ -1,5 +1,5 @@
 // Two processes acquire and release a lock that grants exclusive access to a critical section.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/locks_auxiliary_vars/Lock.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/locks_auxiliary_vars/Lock.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -12,8 +12,6 @@ package enum LockModel {
         case one = 1
         case two = 2
 
-        package static var defaultValue: Self { .one }
-        package static let finiteValues = allCases
 
         package var tlaValue: TLAValue { .int(rawValue) }
     }
@@ -25,7 +23,6 @@ package enum LockModel {
         @TLAName("l1") case acquireLock(process: Process)
         @TLAName("cs") case useCriticalSection(process: Process)
         @TLAName("l2") case releaseLock(process: Process)
-        case Terminating
     }
 
     package static var spec: TLASpec {

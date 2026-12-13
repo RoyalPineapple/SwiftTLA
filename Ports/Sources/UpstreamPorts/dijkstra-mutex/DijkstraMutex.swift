@@ -1,5 +1,5 @@
 // Processes coordinate entry to a critical section using Dijkstra’s mutual exclusion algorithm.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/dijkstra-mutex/DijkstraMutex.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/dijkstra-mutex/DijkstraMutex.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -18,8 +18,6 @@ package enum DijkstraMutexModel {
         case three = "p3"
         case four = "p4"
 
-        package static var defaultValue: Self { .one }
-        package static let finiteValues = allCases
 
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
@@ -48,7 +46,6 @@ package enum DijkstraMutexModel {
         @TLAName("Li5") case releaseClaim(process: Process)
         @TLAName("Li6") case withdrawIntent(process: Process)
         @TLAName("ncs") case nonCritical(process: Process)
-        case Terminating
     }
 
     /// The published model's value before a process first writes `temp`.

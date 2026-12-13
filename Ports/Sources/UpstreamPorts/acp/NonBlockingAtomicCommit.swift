@@ -1,5 +1,5 @@
 // This atomic commit protocol adds recovery steps so participants can decide despite failures.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/acp/ACP_NB.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/acp/ACP_NB.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,22 +8,17 @@ import SwiftTLAMacros
 package enum NonBlockingAtomicCommitModel {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p0, p1
-        package static var defaultValue: Self { .p0 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum Vote: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case yes, no, waiting
         package static var defaultValue: Self { .waiting }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum Decision: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case undecided, commit, abort, notsent
-        package static var defaultValue: Self { .undecided }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

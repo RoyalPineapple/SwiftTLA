@@ -53,7 +53,7 @@ struct HourClock2CorpusStateGraphTests {
         #expect(declaration.dependencies.map(\.importingModule) == ["APHourClock2", "HourClock2"])
         #expect(declaration.dependencies.map(\.importedModule) == ["HourClock2", "HourClock"])
         let pin = try #require(declaration.sourceInput)
-        #expect(pin.path == "tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/HourClock/APHourClock2.tla")
+        #expect(pin.path == "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/HourClock/APHourClock2.tla")
         #expect(pin.sha256 == declaration.moduleSHA256)
         for (path, digest) in [(declaration.module, declaration.moduleSHA256),
                                (declaration.configuration, declaration.cfgSHA256),

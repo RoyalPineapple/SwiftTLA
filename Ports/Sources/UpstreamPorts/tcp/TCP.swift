@@ -1,5 +1,5 @@
 // TCP connection establishment, close, and reset between two peers with independent message queues.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/tcp/tcp.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/tcp/tcp.tla
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -7,8 +7,6 @@ import SwiftTLAMacros
 package enum TCPModel {
     package enum Peer: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case a = "A", b = "B", client = "Client", server = "Server"
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .a }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
@@ -24,7 +22,6 @@ package enum TCPModel {
         case closeWait = "CLOSE-WAIT"
         case lastAck = "LAST-ACK"
         case timeWait = "TIME-WAIT"
-        package static let finiteValues = allCases
         package static var defaultValue: Self { .closed }
         package var tlaValue: TLAValue { .string(rawValue) }
     }
@@ -36,8 +33,6 @@ package enum TCPModel {
         case reset = "RST"
         case fin = "FIN"
         case ackOfFin = "ACKofFIN"
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .syn }
         package var tlaValue: TLAValue { .string(rawValue) }
     }
 

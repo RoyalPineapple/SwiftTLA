@@ -33,7 +33,7 @@ Here is a list of specs included in this repository which are validated by the C
 | [Boyer-Moore Majority Vote](specifications/Majority)                                                | Stephan Merz                                        |    ✔     |      ✔      |         |     ✔     |          |
 | [Proof x+x is Even](specifications/sums_even)                                                       | Martin Riener                                       |    ✔     |      ✔      |         |     ✔     |          |
 | [The N-Queens Puzzle](specifications/N-Queens)                                                      | Stephan Merz                                        |    ✔     |             |    ✔    |     ✔     |          |
-| [The Dining Philosophers Problem](specifications/DiningPhilosophers)                                | Jeff Hemphill                                       |    ✔     |             |    ✔    |     ✔     |    ✔     |
+| [The Dining Philosophers Problem](specifications/DiningPhilosophers)                                | Jeff Hemphill, Markus Kuppe                         |    ✔     |      ✔      |   (✔)   |     ✔     |    ✔     |
 | [The Car Talk Puzzle](specifications/CarTalkPuzzle)                                                 | Leslie Lamport                                      |    ✔     |             |         |     ✔     |          |
 | [The Die Hard Problem](specifications/DieHard)                                                      | Leslie Lamport                                      |    ✔     |      ✔      |         |     ✔     |    ✔     |
 | [The Prisoners & Switches Puzzle](specifications/Prisoners)                                         | Leslie Lamport                                      |    ✔     |             |         |     ✔     |          |
@@ -45,6 +45,7 @@ Here is a list of specs included in this repository which are validated by the C
 | [The Coffee Can Bean Problem](specifications/CoffeeCan)                                             | Andrew Helwer                                       |    ✔     |      ✔      |         |     ✔     |    ✔     |
 | [EWD687a: Detecting Termination in Distributed Computations](specifications/ewd687a)                | Stephan Merz, Leslie Lamport, Markus Kuppe          |    ✔     |      ✔      |   (✔)   |     ✔     |          |
 | [The Moving Cat Puzzle](specifications/Moving_Cat_Puzzle)                                           | Florian Schanda                                     |    ✔     |             |         |     ✔     |    ✔     |
+| [Specification Refinement](specifications/SpecificationRefinement)                                  | Hillel Wayne                                        |    ✔     |      ✔      |         |     ✔     |          |
 | [The Boulangerie Algorithm](specifications/Bakery-Boulangerie)                                      | Leslie Lamport, Stephan Merz                        |          |      ✔      |    ✔    |     ✔     |          |
 | [Misra Reachability Algorithm](specifications/MisraReachability)                                    | Leslie Lamport                                      |          |      ✔      |    ✔    |     ✔     |    ✔     |
 | [Byzantizing Paxos by Refinement](specifications/byzpaxos)                                          | Leslie Lamport                                      |          |      ✔      |    ✔    |     ✔     |          |
@@ -108,6 +109,7 @@ Here is a list of specs included in this repository which are validated by the C
 | [DAG-based Consensus](specifications/dag-consensus)                                                 | Giuliano Losa                                       |          |             |    ✔    |     ✔     |          |
 | [German Cache-Coherence Protocol](specifications/GermanProtocol)                                    | Markus Kuppe                                        |          |             |         |     ✔     |    ✔     |
 | [FLASH Cache-Coherence Protocol](specifications/FlashProtocol)                                      | Markus Kuppe                                        |          |             |         |     ✔     |    ✔     |
+| [Stale-View Shrink (Mutual Inclusion)](specifications/StaleViewShrink)                              | Ceri John, Claude AI (Anthropic)                    |          |             |         |     ✔     |          |
 
 
 ## Other Examples

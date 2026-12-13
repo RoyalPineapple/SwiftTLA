@@ -1,6 +1,6 @@
 // Binary search narrows an interval in a sorted sequence until it finds the target or exhausts
 // the interval.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/LoopInvariance/BinarySearch.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/LoopInvariance/BinarySearch.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -27,7 +27,6 @@ package enum BinarySearchModel {
 
     package enum Action: String, CaseIterable, Sendable {
         case probeMidpointOrFinish = "a"
-        case Terminating
     }
 
     package static var spec: TLASpec {

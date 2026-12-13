@@ -1,5 +1,5 @@
 // A boat transports people across a river while each bank must remain safe.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MissionariesAndCannibals/MissionariesAndCannibals.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MissionariesAndCannibals/MissionariesAndCannibals.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -12,8 +12,6 @@ package enum MissionariesAndCannibalsModel {
         case apM1 = "m1_OF_PERSON", apM2 = "m2_OF_PERSON", apM3 = "m3_OF_PERSON"
         case apC1 = "c1_OF_PERSON", apC2 = "c2_OF_PERSON", apC3 = "c3_OF_PERSON"
 
-        package static var defaultValue: Self { .m1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue {
             switch self {
             case .m1, .m2, .m3, .c1, .c2, .c3: .constant(rawValue)
@@ -25,8 +23,6 @@ package enum MissionariesAndCannibalsModel {
     package enum Bank: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case east = "E", west = "W"
 
-        package static var defaultValue: Self { .east }
-        package static let finiteValues = allCases
     }
 
     package struct Configuration {

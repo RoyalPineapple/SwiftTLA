@@ -1,5 +1,5 @@
 // Reads and writes of a register are placed in a serial order between issue and completion.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/AdvancedExamples/InnerSerial.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/AdvancedExamples/InnerSerial.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,8 +8,6 @@ import SwiftTLAMacros
 package enum InnerSerialModel {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p1, p2, r1, a1, v1, v2, done = "Done", initWr = "InitWr"
-        package static var defaultValue: Self { .p1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package struct RegisterValue: Hashable, Sendable, FormalCollectionElement {

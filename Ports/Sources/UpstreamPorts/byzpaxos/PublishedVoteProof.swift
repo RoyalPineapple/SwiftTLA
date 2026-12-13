@@ -1,5 +1,5 @@
 // Acceptors raise their ballot or cast a safe vote. A quorum of matching votes chooses a value.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/byzpaxos/VoteProof.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byzpaxos/VoteProof.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,15 +8,11 @@ import SwiftTLAMacros
 package enum PublishedVoteProofModel {
     package enum Proposal: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case one = "v1", two = "v2"
-        package static var defaultValue: Self { .one }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum Voter: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case a1, a2, a3
-        package static var defaultValue: Self { .a1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

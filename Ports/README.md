@@ -6,7 +6,11 @@ Each model under `Sources/UpstreamPorts` keeps the published action labels. The 
 
 | When your machine needs… | Read | Follow one transition |
 |---|---|---|
+| Several legal starting states | [Hour Clock](Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift) | `initially: .init(hr: 1...12)` gives the checker twelve starts. A tick at 12 wraps to 1. |
 | An ordered queue and distinct participants | [Readers–Writers](Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift) | `.enqueueReadRequest(actor: 2)` appends a request. `grantNextRequest` examines the head. |
+| A read–modify–write operation | [Split counter](Sources/UpstreamPorts/SpecificationRefinement/SplitCounter.swift) and [locked counter](Sources/UpstreamPorts/SpecificationRefinement/LockedCounter.swift) | Let both threads read zero. Each writes one. The lock makes the second reader wait for the first write. |
+| A decision based on old data | [Stale views](Sources/UpstreamPorts/StaleViewShrink/StaleShrink.swift) | Each node chooses how old a snapshot it consults. Compare the wait in ticks with the maximum lag. |
+| Fairness across several actions | [Fork ordering](Sources/UpstreamPorts/DiningPhilosophers/ForkOrdering.swift) | A seat can take its left fork, take its right fork or put both back. One fairness condition groups all three actions for that seat. |
 | A dictionary of per-seat resources | [Dining Philosophers](Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift) | Follow the philosopher’s turn from its local hunger flag to the two neighbouring forks. |
 | A set of positional values | [Paxos Voting](Sources/UpstreamPorts/Paxos/TuringVoting.swift) | Each acceptor records votes as ballot–choice pairs. A second copy of the same pair adds no vote. |
 | A configurable graph | [AP Spanning Tree](Sources/UpstreamPorts/SpanningTree/APSpanTree.swift) | Supply nodes, edges and a root. Follow a relaxation that changes a node’s parent and distance. |
@@ -14,7 +18,33 @@ Each model under `Sources/UpstreamPorts` keeps the published action labels. The 
 
 This directory is a Swift package. It depends on SwiftTLA’s library, macros, and checker products. In this repository the dependency resolves to the parent directory. To use the ports in a separate checkout, set `SWIFTTLA_PACKAGE_PATH` to a checkout of the matching SwiftTLA revision.
 
-From the ports directory, `swift run tlc-validate upstream list` lists the registered comparison cases. `swift run tlc-validate oracle export --case kvsnap --output /tmp/kvsnap-export` writes the generated TLA and selected CFG. Native, generated-TLC, and published-TLC comparisons use the same executable. For local parity, build the checker from this directory with `../scripts/local-validation.sh port-build 4 release`.
+## Writing a port
+
+Start with the [Swift DSL guide](../Documentation/DSLDesign.md) and the [port conventions](Sources/UpstreamPorts/AGENTS.md). Put model variables in `State` and run parameters in `Configuration`. Keep property selection in the peer scenario so several runs can share one model.
+
+- Use `@TLAName` to keep the reference label while giving Swift callers a readable name. In Readers–Writers, `.enqueueReadRequest(actor: 2)` appears as `TryRead` in TLA+.
+- Bind a step when another declaration refers to it. `WeakFairness(each: enqueueReadRequest)` gives each actor a turn under continuous enablement. Both release actions reuse the same `finishActivity` statement macro.
+- Let `@TLAModel` derive a finite enum’s cases and first-case default. Declare a different default explicitly when the model needs one.
+- Express a single update at its target. For example, [Paxos Voting](Sources/UpstreamPorts/Paxos/TuringVoting.swift) inserts a vote with `state.votes[a].insert(Pair<Int, Choice>.literal(b, v))`.
+- Name the steps you write. SwiftTLA supplies the terminal stuttering step when the algorithm can finish. Keep an explicit name when the reference assigns it a different label.
+
+Read the scenario as part of the example. In [Dining Philosophers](Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift), `fiveSeats` checks that nobody starves under weak fairness. The safety run uses the same table with `.initialAndNext` and omits that temporal claim. Passing one tells you nothing about starvation in the other.
+
+## Matching a reference
+
+Use the [pinned inventory](Verification/UpstreamExamples/inventory.json) to find the original module and CFG. The [case manifest](Verification/FiniteGraph/cases.json) ties each comparison to its files, imports and Swift scenario. The [coverage ledger](Verification/UpstreamExamples/coverage.json) also includes configurations without a port. A registered scenario alone establishes no graph match.
+
+At [`e49bb98b`](https://github.com/tlaplus/Examples/tree/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications), the two PlusCal Dining Philosophers cases use `DiningPhilosophersPCal` and `APDiningPhilosophersPCal`. The direct TLA+ version uses strong fairness per seat. Its animation selects the same transitions without the named properties. The animation alias affects upstream display only. Upstream retired the EWD840 JSON export. Case `ewd840-json-0` keeps the [earlier module](https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd840/EWD840_json.tla), CFG and both imports at that revision as a historical regression.
+
+## Inspecting a configuration
+
+From the repository root, build once and run the executable from this package. Exporting writes the generated module, selected CFG and imports without running TLC.
+
+```sh
+cli=$(scripts/local-validation.sh port-build 4 debug)
+(cd Ports && "$cli" upstream list)
+(cd Ports && "$cli" oracle export --case kvsnap --output /tmp/kvsnap-export)
+```
 
 For an exhaustive case with retained native and generated TLC captures, the guarded driver can run both comparisons together:
 

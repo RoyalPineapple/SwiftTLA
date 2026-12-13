@@ -1,5 +1,5 @@
 // Slide one piece one square at a time until the large square reaches the exit.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SlidingPuzzles/SlidingPuzzles.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SlidingPuzzles/SlidingPuzzles.tla
 
 import SwiftTLA
 import SwiftTLAMacros

@@ -1,5 +1,5 @@
 // This version adds the current stage and cycle to the PCR reaction model.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/glowingRaccoon/stages.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/glowingRaccoon/stages.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -38,7 +38,7 @@ package enum GlowingStagesModel {
             let heat = Do(Action.heat, when: state.tee == "Hot" && (state.stage == "init" || state.stage == "extended")) {
                 state.stage.set("denatured")
                 state.tee.set("TooHot")
-                state.primer.set(state.primer + state.hybrid)
+                state.primer += state.hybrid
                 state.template.set(state.template + state.hybrid + 2 * state.dna)
                 state.dna.set(0)
                 state.hybrid.set(0)
@@ -60,7 +60,7 @@ package enum GlowingStagesModel {
                 state.stage.set("extended")
                 state.cycle += 1
                 state.tee.set("Hot")
-                state.dna.set(state.dna + state.hybrid)
+                state.dna += state.hybrid
                 state.hybrid.set(0)
             }
 

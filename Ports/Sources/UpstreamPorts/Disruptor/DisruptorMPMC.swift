@@ -1,5 +1,5 @@
 // Multiple producers claim positions and write into a circular buffer while several readers track their own positions.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Disruptor/Disruptor_MPMC.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Disruptor/Disruptor_MPMC.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,14 +8,10 @@ import SwiftTLAMacros
 package enum DisruptorMPMCModel {
     package enum ThreadID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case w1, w2, r1, r2, r3
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .w1 }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum Empty: String, CaseIterable, FiniteTLAValueDomain {
         case null = "NULL"
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .null }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package typealias Slot = OneOf<Int, Empty>

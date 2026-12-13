@@ -1,5 +1,5 @@
 // Chandy–Misra dining philosophers, around a table of configurable size.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/DiningPhilosophers/DiningPhilosophers.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/DiningPhilosophers/DiningPhilosophersPCal.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -27,11 +27,10 @@ package enum DiningPhilosophersModel {
         @TLAName("Loop") case takeTurn(process: Int)
         @TLAName("Think") case think(process: Int)
         @TLAName("Eat") case eat(process: Int)
-        case Terminating
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DiningPhilosophers") { (model: SpecificationScope, config: Configuration.Fields) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DiningPhilosophersPCal") { (model: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
             Assume(config.tableSize > 0)
             let seats = IntRange(1, through: config.tableSize)
@@ -96,7 +95,7 @@ package enum DiningPhilosophersModel {
 package enum DiningPhilosophersChecks {
     package typealias Run = DiningPhilosophersModel.Machine.ValidationScenario
 
-    package static func fair(_ name: String, seats: Int) -> Run {
+    private static func fair(_ name: String, seats: Int) -> Run {
         .run(name, configuration: .init(tableSize: seats), checking: [.TypeOK, .ExclusiveAccess, .NobodyStarves])
     }
 

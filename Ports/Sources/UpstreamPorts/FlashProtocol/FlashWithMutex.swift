@@ -1,5 +1,5 @@
 // FLASH coordinates cache reads, exclusive writes and invalidations through a home directory.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/FlashProtocol/FlashWithMutex.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/FlashProtocol/FlashWithMutex.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,7 +8,6 @@ import SwiftTLAMacros
 package enum FlashWithMutexModel {
     package enum Symbol: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, d1, d2, undefined = "Undefined"
-        package static let finiteValues = allCases
         package static var defaultValue: Self { .undefined }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
@@ -17,7 +16,6 @@ package enum FlashWithMutexModel {
         case n1, n2, d1, d2, undefined = "Undefined"
         case uniNone = "UNI_None", get = "UNI_Get", getX = "UNI_GetX"
         case put = "UNI_Put", putX = "UNI_PutX", nak = "UNI_Nak"
-        package static let finiteValues = allCases
         package static var defaultValue: Self { .undefined }
         package var tlaValue: TLAValue { .string(rawValue) }
     }

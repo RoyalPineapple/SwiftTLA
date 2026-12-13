@@ -800,7 +800,14 @@ THEOREM InductiveInvariance == VInv /\ [Next]_vars => VInv'
         <5>4. ASSUME NEW dd \in (cc+1)..(e-1), NEW ax \in Q,
                      ~ DidNotVoteIn(ax, dd)'
               PROVE  FALSE
-          BY <5>2, <5>1, <5>4 DEF DidNotVoteIn
+          <6>1. dd \in 0..(e-1)
+            BY <5>4
+          <6>2. DidNotVoteIn(ax, dd)
+            BY <5>2, <5>4
+          <6>3. PICK z \in Value : VotedFor(ax, dd, z)'
+            BY <5>4 DEF DidNotVoteIn
+          <6>4. QED
+            BY <5>1, <5>4, <6>1, <6>2, <6>3 DEF DidNotVoteIn
         <5>5. QED
           BY <5>3, <5>4
       <4>4.  \/ e = 0
@@ -1083,7 +1090,18 @@ THEOREM VT4 == TypeOK /\ VInv2 /\ VInv3  =>
     <3>3. /\ c \in 0 .. (b-1)
           /\ \E a \in Q : ~DidNotVoteIn(a,c)
           /\ \A d \in (c+1)..(b-1), a \in Q : DidNotVoteIn(a, d)
-      BY <3>2, SMTT(30)
+      <4>1. /\ c \in 0..(b-1)
+            /\ \E a \in Q : ~DidNotVoteIn(a, c)
+        BY <3>2 DEF S
+      <4>2. ASSUME NEW d \in (c+1)..(b-1), NEW a \in Q,
+                   ~DidNotVoteIn(a, d)
+            PROVE FALSE
+        <5>1. d \in S
+          BY <4>1, <4>2 DEF S
+        <5>2. QED
+          BY <3>2, <4>1, <4>2, <5>1
+      <4>3. QED
+        BY <4>1, <4>2
     <3>. QED
       BY <3>3
   <2>4. PICK a0 \in Q, v \in Value : VotedFor(a0, c, v)
@@ -1154,7 +1172,7 @@ LiveSpec == Spec /\ LiveAssumption
 (* of module Consensus under our refinement mapping.                       *)
 (***************************************************************************)
 THEOREM Liveness == LiveSpec => C!LiveSpec
-<1> SUFFICES ASSUME NEW Q \in Quorum, NEW b \in Ballot
+<1> SUFFICES ASSUME NEW Q, NEW b, Q \in Quorum, b \in Ballot
              PROVE  Spec /\ LiveAssumption!(Q, b) => C!LiveSpec
   BY Isa DEF LiveSpec, LiveAssumption
 
@@ -1239,9 +1257,10 @@ THEOREM Liveness == LiveSpec => C!LiveSpec
     <3>3. I(Q)
       BY <1>a, <3>1, <3>2, FS_Induction, IsaM("blast")
     <3>. QED  BY <3>3 DEF I
-  <2>1. SUFFICES ASSUME NEW self \in Q
+  <2>1. SUFFICES ASSUME NEW self, self \in Q
                  PROVE  Spec /\ LiveAssumption!(Q, b) => <>[]MB(self)
     BY <2>0, Isa
+  <2> USE <2>1
   <2> DEFINE P ==  LInv1 /\ ~(maxBal[self] = b)
              QQ == LInv1 /\ (maxBal[self] = b)
              A == BallotAction(self, b)
@@ -1317,9 +1336,10 @@ THEOREM Liveness == LiveSpec => C!LiveSpec
     <3>3. QED
       BY <3>2 DEF chosen, ChosenIn
   <2>3. Spec /\ LiveAssumption!(Q, b) => (\A self \in Q : <>[]Voted(self))
-    <3>1. SUFFICES ASSUME NEW self \in Q
+    <3>1. SUFFICES ASSUME NEW self, self \in Q
                    PROVE  Spec /\ LiveAssumption!(Q, b) => <>[]Voted(self)
     BY Isa
+    <3> USE <3>1
     <3>2. Spec /\ LiveAssumption!(Q, b) => <>Voted(self)
       <4>2. [][LNext]_vars /\ WF_vars(BallotAction(self, b))
                => ((LInv2 /\ ~Voted(self)) ~> LInv2 /\ Voted(self))

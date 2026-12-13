@@ -78,6 +78,8 @@ struct SyncTerminationDetectionCorpusExecutionTests {
         #expect(rendered.checkNames == ["TypeOK", "TDCorrect"])
         let baseRendered = try renderCorpusValidation(scenarios[0])
         #expect(rendered.tlaBundle.tla == baseRendered.tlaBundle.tla)
+        #expect(rendered.tlaBundle.cfg.contains("INIT Init\nNEXT Next\n"))
+        #expect(!rendered.tlaBundle.cfg.contains("SPECIFICATION"))
         let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
             from: Data(contentsOf: projectURL("Verification/FiniteGraph/cases.json")))
         let reference = try #require(manifest.cases.first { $0.id == "sync-termination-detection-ap" })

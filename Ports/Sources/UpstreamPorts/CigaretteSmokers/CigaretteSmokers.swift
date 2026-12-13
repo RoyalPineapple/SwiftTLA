@@ -1,5 +1,5 @@
 // Different smokers compete for the ingredients they need to start smoking.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/CigaretteSmokers/CigaretteSmokers.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/CigaretteSmokers/CigaretteSmokers.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -13,8 +13,6 @@ package enum CigaretteSmokersModel {
         case apPaper = "paper_OF_INGREDIENT"
         case apTobacco = "tobacco_OF_INGREDIENT"
 
-        package static var defaultValue: Self { .matches }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue {
             switch self {
             case .matches, .paper, .tobacco: .constant(rawValue)

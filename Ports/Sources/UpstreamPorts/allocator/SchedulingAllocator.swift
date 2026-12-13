@@ -1,5 +1,5 @@
 // A scheduler grants requests for resources and tracks which resources each client holds.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/allocator/SchedulingAllocator.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/allocator/SchedulingAllocator.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,15 +8,11 @@ import SwiftTLAMacros
 package enum SchedulingAllocatorModel {
     package enum Client: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case c1, c2, c3
-        package static var defaultValue: Self { .c1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum Resource: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case r1, r2
-        package static var defaultValue: Self { .r1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
@@ -63,7 +59,7 @@ package enum SchedulingAllocatorModel {
                     let earlierRequests = state.sched.prefix(length: i - 1).map { queued in state.unsat[queued] }
                     Guard(earlierRequests.allSatisfy { request in request.intersection(granted).isEmpty })
                     state.sched.set(If(granted == state.unsat[client], then: state.sched.removing(at: i), else: state.sched))
-                    state.alloc[client].set(state.alloc[client].union(granted))
+                    state.alloc[client].formUnion(granted)
                     state.unsat[client].set(state.unsat[client].subtracting(granted))
                 }
             }

@@ -1,5 +1,5 @@
 // The abstract checker retains a set of pending (level, target, source) observations.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/TLC/TestMCReachability.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/TLC/TestMCReachability.tla
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -51,7 +51,7 @@ package enum AbstractGraphChecker {
                     let fresh = neighbors.subtracting(state.c)
                     state.s.remove(node)
                     state.successors.set(fresh.mapping { target in Triple<Int,Int,Int>.literal(state.levels[node] + 1, target, node) })
-                    state.tree.set(state.tree.union(fresh.mapping { target in Pair<Int,Int>.literal(node,target) }))
+                    state.tree.formUnion(fresh.mapping { target in Pair<Int,Int>.literal(node,target) })
                     state.done.set(neighbors.isEmpty)
                     If(neighbors.isEmpty) { state.counterexample.set([Int]().appending(node)) }
                 }

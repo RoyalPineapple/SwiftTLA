@@ -1,5 +1,5 @@
 // Two gates and a shared counter implement a reusable barrier for a group of processes.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/barriers/Barriers.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/barriers/Barriers.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -31,7 +31,6 @@ package enum BarriersModel {
         @TLAName("a10") case openSecondGate(process: Int)
         @TLAName("a11") case unlockAfterDeparture(process: Int)
         @TLAName("a12") case passSecondGate(process: Int)
-        case Terminating
     }
 
     package static var spec: TLASpec {

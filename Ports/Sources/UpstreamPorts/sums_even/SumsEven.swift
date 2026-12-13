@@ -1,6 +1,6 @@
 // The configured check doubles each natural number in a finite range and checks that the result
 // is even.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/sums_even/sums_even.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/sums_even/sums_even.tla
 
 import SwiftTLA
 import SwiftTLAMacros

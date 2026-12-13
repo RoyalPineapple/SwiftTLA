@@ -1,5 +1,5 @@
 // Correct and faulty nodes add vertices to one block DAG. Both published configurations check the logs.
-// https://github.com/tlaplus/Examples/tree/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/dag-consensus
+// https://github.com/tlaplus/Examples/tree/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/dag-consensus
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -7,8 +7,6 @@ import SwiftTLAMacros
 package enum SailfishConsensus {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, n3, n4
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .n1 }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package typealias Coordinate = OneOf<Member,Int>
@@ -54,6 +52,13 @@ package enum SailfishConsensus {
             }
             FormalDefinition("Quorum", taking: FormalSet<Member>.self) { ids -> Expr<Bool> in
                 If(schedule.count == 3, then: ids.contains(Member.n3) && ids.count >= 2, else: ids.count >= 3)
+            }
+            FormalDefinition("NoLeaderVoteQuorum", taking: Int.self, Member.self) { r, node -> Expr<Bool> in
+                FormalCall(as: Bool.self, "Quorum", state.vs.filter { vertex in
+                    FormalCall(as: Int.self, "Round", vertex) == r
+                        && !FormalCall(as: FormalSet<Vertex>.self, "Children", vertex)
+                            .contains(FormalCall(as: Vertex.self, "LeaderVertex", r - 1))
+                }.mapping { vertex in vertex[1].assuming(Member.self) }.inserting(node))
             }
             FormalDefinition("Ancestors", taking: Vertex.self) { root -> Expr<FormalSet<Vertex>> in
                 LetRec("Above", over: IntRange(0, through: 5), taking: Int.self, { above, k in
@@ -107,16 +112,14 @@ package enum SailfishConsensus {
                                     !FormalCall(as: FormalSet<Vertex>.self, "Children", x).contains(earlier)
                                 }.mapping { x in x[1].assuming(Member.self) }))
                             Guard(v != FormalCall(as: Vertex.self, "LeaderVertex", r) || delivered.contains(prev)
-                                || FormalCall(as: Bool.self, "Quorum", state.vs.filter { x in
-                                    FormalCall(as: Int.self, "Round", x) == r && !FormalCall(as: FormalSet<Vertex>.self, "Children", x).contains(prev)
-                                }.mapping { x in x[1].assuming(Member.self) }.inserting(node)))
+                                || FormalCall(as: Bool.self, "NoLeaderVoteQuorum", r, node))
                             If(r > 2 && FormalCall(as: Bool.self, "Quorum", delivered.filter { x in
                                 FormalCall(as: FormalSet<Vertex>.self, "Children", x).contains(earlier)
                             }.mapping { x in x[1].assuming(Member.self) })) {
                                 state.log[node].set(FormalCall(as: [Vertex].self, "Linearize", earlier))
                             }
                             state.round[node].set(r); state.vs.insert(v)
-                            state.es.set(state.es.union(delivered.mapping { x in Pair<Vertex,Vertex>.literal(v,x) }))
+                            state.es.formUnion(delivered.mapping { x in Pair<Vertex,Vertex>.literal(v,x) })
                         }
                     }
                 }
@@ -130,7 +133,10 @@ package enum SailfishConsensus {
                     } else: {
                         With(Subsets(of: state.vs.filter { x in FormalCall(as: Int.self,"Round",x) == r-1 })) { delivered in
                             Guard(FormalCall(as: Bool.self,"Quorum",delivered.mapping { x in x[1].assuming(Member.self) }))
-                            state.vs.insert(v); state.es.set(state.es.union(delivered.mapping { x in Pair<Vertex,Vertex>.literal(v,x) }))
+                            Guard(v != FormalCall(as: Vertex.self, "LeaderVertex", r)
+                                || delivered.contains(FormalCall(as: Vertex.self, "LeaderVertex", r - 1))
+                                || FormalCall(as: Bool.self, "NoLeaderVoteQuorum", r, node))
+                            state.vs.insert(v); state.es.formUnion(delivered.mapping { x in Pair<Vertex,Vertex>.literal(v,x) })
                         }
                     }
                 }

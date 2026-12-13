@@ -1,5 +1,5 @@
 // Multiple readers may share access while a writer needs exclusive access.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ReadersWriters/ReadersWriters.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/ReadersWriters/ReadersWriters.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -25,7 +25,7 @@ package enum ReadersWritersModel {
     package struct State {
         package var readers: Set<Int> = Set<Int>()
         package var writers: Set<Int> = Set<Int>()
-        @TLAName("waiting") package var requestQueue: [Request] = Array<Request>()
+        @TLAName("waiting") package var requestQueue: [Request] = [Request]()
     }
 
     package enum Action: Hashable, Sendable {
@@ -107,12 +107,12 @@ package enum ReadersWritersModel {
 package enum ReadersWritersChecks {
     package typealias Run = ReadersWritersModel.Machine.ValidationScenario
 
-    package static func safety(actorCount: Int, name: String) -> Run {
+    private static func safety(actorCount: Int, name: String) -> Run {
         .run(name, configuration: .init(actorCount: actorCount, exposeStoppingActor: true),
              checking: [.Safety], behavior: .initialAndNext)
     }
 
-    package static func fair(actorCount: Int, name: String) -> Run {
+    private static func fair(actorCount: Int, name: String) -> Run {
         .run(name, configuration: .init(actorCount: actorCount, exposeStoppingActor: false),
              checking: [.TypeOK, .Safety, .Liveness])
     }
@@ -127,4 +127,10 @@ package enum ReadersWritersChecks {
              configuration: .init(actorCount: 2, exposeStoppingActor: false),
              checking: [.TypeOK, .Safety], expectingViolations: [.Liveness],
              deadlock: nil, behavior: .initialAndNext)
+
+    package static let scenarios = [
+        publishedSafety, safety(actorCount: 2, name: "APReadersWritersTwoActors"),
+        publishedFair, fair(actorCount: 2, name: "MCTwoActors"),
+        unfairTwoActors
+    ]
 }

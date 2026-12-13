@@ -1,5 +1,5 @@
 // A single step chooses one proposed value and later steps cannot choose a different one.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/byzpaxos/Consensus.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byzpaxos/Consensus.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -17,8 +17,6 @@ package enum ConsensusModel {
         case two = "v2"
         case three = "v3"
 
-        package static var defaultValue: Self { .one }
-        package static let finiteValues = allCases
 
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

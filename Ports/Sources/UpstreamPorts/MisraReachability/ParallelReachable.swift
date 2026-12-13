@@ -1,5 +1,5 @@
 // Workers share a frontier. Unpublished discoveries belong to the sequential frontier until transferred.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/MisraReachability/ParReach.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MisraReachability/ParReach.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,15 +8,11 @@ import SwiftTLAMacros
 package enum ParallelReachableModel {
     package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, n3, n4
-        package static var defaultValue: Self { .n1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum Worker: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p1, p2
-        package static var defaultValue: Self { .p1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
@@ -78,7 +74,7 @@ package enum ParallelReachableModel {
                         } else: {
                             With(state.pending[worker]) { node in
                                 state.frontier.insert(node)
-                                state.pending[worker].set(state.pending[worker].removing(node))
+                                state.pending[worker].remove(node)
                             }
                             Goto(Action.Label.publishNextSuccessor)
                         }

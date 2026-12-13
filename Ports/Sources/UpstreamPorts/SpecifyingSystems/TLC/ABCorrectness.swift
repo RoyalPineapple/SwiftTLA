@@ -1,5 +1,5 @@
 // A sender and receiver alternate a bit to distinguish a new message from a retransmission.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/TLC/ABCorrectness.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/TLC/ABCorrectness.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,8 +8,6 @@ import SwiftTLAMacros
 package enum ABCorrectnessModel {
     package enum Datum: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case d1, d2
-        package static var defaultValue: Self { .d1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

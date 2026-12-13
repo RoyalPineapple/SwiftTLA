@@ -1,5 +1,5 @@
 // Two processes use flags and a turn variable to coordinate entry to a critical section.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/locks_auxiliary_vars/Peterson.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/locks_auxiliary_vars/Peterson.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -12,8 +12,6 @@ package enum PetersonModel {
         case one = 1
         case two = 2
 
-        package static var defaultValue: Self { .one }
-        package static let finiteValues = allCases
 
         package var tlaValue: TLAValue { .int(rawValue) }
     }
@@ -30,7 +28,6 @@ package enum PetersonModel {
         @TLAName("a3") case awaitPermissionToEnter(process: Process)
         @TLAName("cs") case criticalSection(process: Process)
         @TLAName("a4") case clearInterestFlag(process: Process)
-        case Terminating
     }
 
     package static var spec: TLASpec {

@@ -1,5 +1,5 @@
 // A holder and a collector exchange messages to redeem a voucher.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/byihive/VoucherRedeem.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byihive/VoucherRedeem.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,14 +8,10 @@ import SwiftTLAMacros
 package enum VoucherRedeemModel {
     package enum Voucher: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case v1, v2, v3
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .v1 }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum Participant: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case holder1, holder2, holder3, collector1, collector2, collector3
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .holder1 }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum MessageKind: String, CaseIterable, Sendable {

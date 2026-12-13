@@ -1,5 +1,5 @@
 // Processes order requests by Lamport timestamps and acknowledge them over pairwise FIFO links.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/lamport_mutex/LamportMutex.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/lamport_mutex/LamportMutex.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -83,7 +83,7 @@ package enum LamportDistributedMutexModel {
             Do(Action.Label.receiveAcknowledgement, over: processes, processes) { receiver, sender in
                 Guard(receiver != sender && !state.network[sender][receiver].isEmpty)
                 Guard(state.network[sender][receiver].head().type == MessageKind.acknowledgement)
-                state.acknowledgements[receiver].set(state.acknowledgements[receiver].inserting(sender))
+                state.acknowledgements[receiver].insert(sender)
                 state.network[sender].set(state.network[sender].updating(receiver, to: state.network[sender][receiver].tail()))
             }
             Do(Action.Label.enter, over: processes) { requester in

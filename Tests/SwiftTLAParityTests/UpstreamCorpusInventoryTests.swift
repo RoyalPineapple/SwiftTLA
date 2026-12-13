@@ -149,7 +149,7 @@ struct UpstreamCorpusInventoryTests {
         let digest = Insecure.SHA1.hash(data: blob).map { String(format: "%02x", $0) }.joined()
         #expect(digest == inventory.membership.gitBlobSHA)
         #expect(inventory.repository == "tlaplus/Examples")
-        #expect(inventory.revision == "ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10")
+        #expect(inventory.revision == "e49bb98b42b19f73a9b9f449e6b6563a44156406")
         #expect(inventory.membership.path == "README.md")
         #expect(inventory.membership.section == "Validated Examples Included Here")
         #expect(inventory.membership.column == "TLC Model")
@@ -168,7 +168,7 @@ struct UpstreamCorpusInventoryTests {
             let name = String(link[0].dropFirst())
             #expect(required.updateValue(name, forKey: path) == nil)
         }
-        #expect(required.count == 78)
+        #expect(required.count == 80)
         #expect(inventory.families.count == required.count)
         #expect(Set(inventory.families.map(\.path)) == Set(required.keys))
         for family in inventory.families {
@@ -181,9 +181,9 @@ struct UpstreamCorpusInventoryTests {
         let inventory = try JSONDecoder().decode(Inventory.self,
             from: Data(contentsOf: directory.appendingPathComponent("inventory.json")))
         let files = inventory.families.flatMap(\.files)
-        #expect(files.count == 733)
-        #expect(files.filter { $0.path.hasSuffix(".tla") }.count == 421)
-        #expect(files.filter { $0.path.hasSuffix(".cfg") }.count == 234)
+        #expect(files.count == 748)
+        #expect(files.filter { $0.path.hasSuffix(".tla") }.count == 427)
+        #expect(files.filter { $0.path.hasSuffix(".cfg") }.count == 241)
         #expect(Set(files.map(\.path)).count == files.count)
         for family in inventory.families {
             #expect(family.files.contains { $0.path == family.path + "/manifest.json" })

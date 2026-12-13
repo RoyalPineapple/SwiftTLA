@@ -1,7 +1,7 @@
 # MCDieHardest reference inputs
 
 `DieHardest.tla`, `MCDieHardest.tla`, and `MCDieHardest.cfg` are unchanged copies from
-`tlaplus/Examples@ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10`, under `specifications/DieHard`.
+`tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406`, under `specifications/DieHard`.
 The shared `../die-harder/DieHarder.tla` copy uses the same revision.
 The license is in `../TLAExamples-LICENSE.md`.
 

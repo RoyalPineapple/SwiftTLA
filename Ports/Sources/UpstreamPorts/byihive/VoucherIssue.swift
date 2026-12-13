@@ -1,5 +1,5 @@
 // A voucher moves from its issuer to a holder through a prepare-and-complete exchange.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/byihive/VoucherIssue.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/byihive/VoucherIssue.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,14 +8,10 @@ import SwiftTLAMacros
 package enum VoucherIssueModel {
     package enum Voucher: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case v1, v2, v3
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .v1 }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum Participant: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case holder1, holder2, holder3, issuer1, issuer2, issuer3
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .holder1 }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum MessageKind: String, CaseIterable, Sendable {

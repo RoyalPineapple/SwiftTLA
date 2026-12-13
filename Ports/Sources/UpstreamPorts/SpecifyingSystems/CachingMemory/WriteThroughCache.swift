@@ -1,5 +1,5 @@
 // The cache queues misses and writes, and refines the internal memory's request and reply protocol.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/CachingMemory/MCWriteThroughCache.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/CachingMemory/MCWriteThroughCache.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -8,14 +8,10 @@ import SwiftTLAMacros
 package enum WriteThroughCacheModel {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p1, p2, a1, a2, a3, v1, v2, noVal = "NoVal"
-        package static var defaultValue: Self { .p1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum OperationKind: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case read = "Rd", write = "Wr"
-        package static var defaultValue: Self { .read }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .string(rawValue) }
     }
 

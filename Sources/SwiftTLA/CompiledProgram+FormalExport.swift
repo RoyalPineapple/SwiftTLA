@@ -54,9 +54,77 @@ extension CompiledProgram {
                 throw CompiledValueType.diagnostic("configuration", "supply the declared parameters exactly once or select a validation")
             }
         }
-        func evaluate(_ expression: CompiledExpression, in bindings: CompiledBindings) throws -> CompiledValue {
-            try CompiledEvaluator(variableValues: [:], operators: .init(), functions: functions, bindings: bindings).evaluate(expression)
+        let rendered = try renderUnlinked(scenario: scenario, configuration: configuration,
+                                          derivingKeySymmetry: derivingKeySymmetry)
+        var result = rendered.specification
+        let bindings = rendered.bindings
+        for refinement in generatedRefinements {
+            var remaining = refinementTargets
+            // A local declaration supplies a qualified path. Other references use their exact authored path.
+            let targetPath = sourceTargetPaths[refinement.targetModelType] ?? refinement.targetModelType
+            guard let target = remaining.removeValue(forKey: targetPath) else {
+                throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
+                    path: "refinements." + refinement.name, expected: targetPath,
+                    actual: remaining.isEmpty ? "no linked target" : remaining.keys.sorted().joined(separator: ", "),
+                    nextSafeAction: "Supply the compiled source of the referenced model, including its enclosing declaration.")
+            }
+            let targetParameters = try target.program.layout.parameters.map { slot in
+                guard let name = target.program.binderNames[slot.binder] else {
+                    throw CompiledValueType.diagnostic("refinements." + refinement.name, "unresolved parameter " + slot.reference.name)
+                }
+                return (slot.reference.name, name)
+            }
+            let fields = target.program.layout.variables.compactMap { slot -> (String, String)? in
+                if slot.declaration.origin == .source { return (slot.declaration.name, slot.formalName) }
+                if target.includesControl, slot.declaration.origin == .programCounter { return (slot.formalName, slot.formalName) }
+                return nil
+            }
+            func substitutions(_ rows: [CompiledGeneratedModelBinding], _ names: [(String, String)]) throws -> [(String, TLAExpressionSource)] {
+                let formal = Dictionary(uniqueKeysWithValues: names)
+                guard rows.count == formal.count, Set(rows.map(\.fieldName)) == Set(formal.keys) else {
+                    throw CompilationDiagnostic(code: .incompleteRefinementMapping, stage: .rendering, path: "refinements." + refinement.name,
+                        expected: "one mapping for each target field", actual: rows.map(\.fieldName).joined(separator: ", "),
+                        nextSafeAction: "Map every abstract field exactly once.")
+                }
+                return try rows.map { (formal[$0.fieldName]!, try generatedModelOperand($0.value)) }
+            }
+            let mappedParameters = try substitutions(refinement.parameters, targetParameters)
+            let mappedState = try substitutions(refinement.state, fields)
+            let values = try refinement.parameters.map { binding in
+                guard let key = TLAStateProjection.Token(validating: binding.fieldName) else {
+                    throw TLAStateProjectionDiagnostic.invalidKey(path: binding.fieldName)
+                }
+                let value = try evaluateExportExpression(binding.value.expression, in: bindings)
+                return TLAStateProjection.Entry(token: key, value: try value.rendered(using: layout))
+            }
+            let abstract = try target.program.render(validation: nil, configuration: TLAStateProjection(validating: values),
+                refinementTargets: remaining, sourceTargetPaths: target.sourceTargetPaths, derivingKeySymmetry: false)
+            result = try result.linkingRefinement(refinement.name, instance: refinement.instanceName,
+                target: abstract, behavior: refinement.behavior, parameters: mappedParameters, state: mappedState)
         }
+        guard let (index, scenario) = selection else { return result }
+        if rendered.assumptionsOnly {
+            result.compiledValidation = (scenario.name, identity)
+            return result
+        }
+        var selected = try result.selectingChecks(.init(properties: scenario.checks, checkDeadlock: scenario.checkDeadlock),
+            formalPropertyNames: Dictionary(uniqueKeysWithValues: layout.properties.map { ($0.id, $0.formalName) }),
+            behavior: scenario.behavior, symmetry: scenario.symmetry.map { "Symm\($0.variableName)" },
+            fairnessProfile: scenario.fairnessProfileIndex.map { behavior.fairnessProfiles[$0].name },
+            view: scenario.view.map { _ in "__SwiftTLAView\(index)" }, postcondition: scenario.postconditionName,
+            publicActions: publicActions)
+        selected.compiledValidation = (scenario.name, identity)
+        return selected
+    }
+
+    private func evaluateExportExpression(_ expression: CompiledExpression, in bindings: CompiledBindings) throws -> CompiledValue {
+        try CompiledEvaluator(variableValues: [:], operators: .init(), functions: functions, bindings: bindings).evaluate(expression)
+    }
+
+    // Release the module and PlusCal rendering temporaries before descending into a refinement target.
+    private func renderUnlinked(
+        scenario: CompiledValidationScenario?, configuration: TLAStateProjection?, derivingKeySymmetry: Bool
+    ) throws -> (specification: RenderedSpecification, bindings: CompiledBindings, assumptionsOnly: Bool) {
         var bindings = CompiledBindings()
         var parameters: [(name: String, value: TLAValue)] = []
         var keys: [String: Set<TLAValue>] = [:]
@@ -67,7 +135,7 @@ extension CompiledProgram {
             }
             let value: CompiledValue
             if let expression = scenario?.bindings[parameter.binder] {
-                value = try evaluate(expression, in: bindings)
+                value = try evaluateExportExpression(expression, in: bindings)
             } else if let token = TLAStateProjection.Token(validating: parameter.reference.name), let stored = configuration?.value(for: token) {
                 value = CompiledValue(formal: stored)
             } else {
@@ -77,7 +145,7 @@ extension CompiledProgram {
             bindings = bindings.binding(value, to: parameter.binder)
             // A key type's set is bound below to exactly the keys the configuration holds, so a domain
             // over keys holds every configured value.
-            guard try type.typeParameter != nil || evaluate(membership, in: bindings) == .boolean(true) else {
+            guard try type.typeParameter != nil || evaluateExportExpression(membership, in: bindings) == .boolean(true) else {
                 throw CompiledValueType.diagnostic("configuration.\(name)", "value outside the declared domain")
             }
             let rendered = try value.rendered(using: layout)
@@ -92,7 +160,7 @@ extension CompiledProgram {
                    _ emit: ([TLAValue]) throws -> Void) throws {
             guard let binding = parameters.first else { try emit(values); return }
             try requireImmutableDomain(binding.domain, path: "export.\(binding.sourceName).domain")
-            let domain = try evaluate(binding.domain, in: scope)
+            let domain = try evaluateExportExpression(binding.domain, in: scope)
             guard case .set(let members) = domain else { throw EvalError.expected(.set, actual: [domain]) }
             for member in CompiledValue.sorted(members) {
                 try visit(parameters.dropFirst(), scope.binding(member, to: binding.binder),
@@ -180,7 +248,7 @@ extension CompiledProgram {
             }
             return supported ? "Symm\(symmetry.variableName)" : nil
         }
-        var result = try RenderedSpecification(_generatedModule: source,
+        let result = try RenderedSpecification(_generatedModule: source,
             compilationIdentity: identity.value, declarations: config.declarations, _generatedConstants: module.constantValues,
             checkDeadlock: config.checkDeadlock, _generatedIntegerBitWidth: Int.bitWidth,
             _generatedIntrinsicInvariants: config.intrinsicInvariants, invariants: config.invariants,
@@ -202,62 +270,7 @@ extension CompiledProgram {
             _generatedActionFailureOperators: module.actionFailureOperators,
             _generatedOrderedActionFailures: module.orderedActionFailures.mapValues { $0.map { ($0.predicate, $0.operation, $0.operands) } },
             _generatedTemporalObligations: obligations)
-        for refinement in generatedRefinements {
-            var remaining = refinementTargets
-            // A local declaration supplies a qualified path. Other references use their exact authored path.
-            let targetPath = sourceTargetPaths[refinement.targetModelType] ?? refinement.targetModelType
-            guard let target = remaining.removeValue(forKey: targetPath) else {
-                throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
-                    path: "refinements." + refinement.name, expected: targetPath,
-                    actual: remaining.isEmpty ? "no linked target" : remaining.keys.sorted().joined(separator: ", "),
-                    nextSafeAction: "Supply the compiled source of the referenced model, including its enclosing declaration.")
-            }
-            let targetParameters = try target.program.layout.parameters.map { slot in
-                guard let name = target.program.binderNames[slot.binder] else {
-                    throw CompiledValueType.diagnostic("refinements." + refinement.name, "unresolved parameter " + slot.reference.name)
-                }
-                return (slot.reference.name, name)
-            }
-            let fields = target.program.layout.variables.compactMap { slot -> (String, String)? in
-                if slot.declaration.origin == .source { return (slot.declaration.name, slot.formalName) }
-                if target.includesControl, slot.declaration.origin == .programCounter { return (slot.formalName, slot.formalName) }
-                return nil
-            }
-            func substitutions(_ rows: [CompiledGeneratedModelBinding], _ names: [(String, String)]) throws -> [(String, TLAExpressionSource)] {
-                let formal = Dictionary(uniqueKeysWithValues: names)
-                guard rows.count == formal.count, Set(rows.map(\.fieldName)) == Set(formal.keys) else {
-                    throw CompilationDiagnostic(code: .incompleteRefinementMapping, stage: .rendering, path: "refinements." + refinement.name,
-                        expected: "one mapping for each target field", actual: rows.map(\.fieldName).joined(separator: ", "),
-                        nextSafeAction: "Map every abstract field exactly once.")
-                }
-                return try rows.map { (formal[$0.fieldName]!, try generatedModelOperand($0.value)) }
-            }
-            let mappedParameters = try substitutions(refinement.parameters, targetParameters)
-            let mappedState = try substitutions(refinement.state, fields)
-            let values = try refinement.parameters.map { binding in
-                guard let key = TLAStateProjection.Token(validating: binding.fieldName) else {
-                    throw TLAStateProjectionDiagnostic.invalidKey(path: binding.fieldName)
-                }
-                return TLAStateProjection.Entry(token: key, value: try evaluate(binding.value.expression, in: bindings).rendered(using: layout))
-            }
-            let abstract = try target.program.render(validation: nil, configuration: TLAStateProjection(validating: values),
-                refinementTargets: remaining, sourceTargetPaths: target.sourceTargetPaths, derivingKeySymmetry: false)
-            result = try result.linkingRefinement(refinement.name, instance: refinement.instanceName,
-                target: abstract, behavior: refinement.behavior, parameters: mappedParameters, state: mappedState)
-        }
-        guard let (index, scenario) = selection else { return result }
-        if config.assumptionsOnly {
-            result.compiledValidation = (scenario.name, identity)
-            return result
-        }
-        var selected = try result.selectingChecks(.init(properties: scenario.checks, checkDeadlock: scenario.checkDeadlock),
-            formalPropertyNames: Dictionary(uniqueKeysWithValues: layout.properties.map { ($0.id, $0.formalName) }),
-            behavior: scenario.behavior, symmetry: scenario.symmetry.map { "Symm\($0.variableName)" },
-            fairnessProfile: scenario.fairnessProfileIndex.map { behavior.fairnessProfiles[$0].name },
-            view: scenario.view.map { _ in "__SwiftTLAView\(index)" }, postcondition: scenario.postconditionName,
-            publicActions: publicActions)
-        selected.compiledValidation = (scenario.name, identity)
-        return selected
+        return (result, bindings, config.assumptionsOnly)
     }
 }
 

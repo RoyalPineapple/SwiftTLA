@@ -1,5 +1,5 @@
 // A replicated log coordinates checkpoint leases. A second configuration deliberately replaces a lease too soon.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/CheckpointCoordination/CheckpointCoordination.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/CheckpointCoordination/CheckpointCoordination.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -9,14 +9,11 @@ package enum CheckpointCoordinationModel {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, n3, noNode = "NoNode"
         package static var defaultValue: Self { .noNode }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum EmptyLease: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case none = "NoCheckpointLease"
-        package static var defaultValue: Self { .none }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
@@ -45,7 +42,7 @@ package enum CheckpointCoordinationModel {
         @TLAName("ReplicatedLog") package var replicatedLog: FormalDictionary<Member, [Member]>
         @TLAName("ExecutionCounter") package var executionCounter: FormalDictionary<Member, Int>
         @TLAName("LastVotePayload") package var lastVotePayload: FormalDictionary<Member, Int>
-        @TLAName("CurrentLease") package var currentLease: Dictionary<Member, Lease>
+        @TLAName("CurrentLease") package var currentLease: [Member: Lease]
         @TLAName("CanTakeCheckpoint") package var canTakeCheckpoint: FormalDictionary<Member, Bool>
         @TLAName("IsTakingCheckpoint") package var isTakingCheckpoint: FormalDictionary<Member, Bool>
         @TLAName("TimeoutCounter") package var timeoutCounter: Int = 1

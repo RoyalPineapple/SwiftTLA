@@ -1,6 +1,6 @@
 # Preserve the pinned upstream module byte for byte, including its whitespace.
 Ports/Verification/FiniteGraph/fixtures/n-queens-four/QueensPluscal.tla whitespace=-blank-at-eol
-Ports/Verification/FiniteGraph/fixtures/dining-philosophers/DiningPhilosophers.tla whitespace=-blank-at-eol
+Ports/Verification/FiniteGraph/fixtures/dining-philosophers/DiningPhilosophersPCal.tla whitespace=-blank-at-eol
 Ports/Verification/FiniteGraph/fixtures/auxiliary-lock/*.tla whitespace=-blank-at-eol,-blank-at-eof
 Ports/Verification/FiniteGraph/fixtures/boulanger/Boulanger.tla whitespace=-blank-at-eol
 Ports/Verification/FiniteGraph/fixtures/boulanger/TLAPS.tla whitespace=-blank-at-eol
@@ -14,6 +14,7 @@ Ports/Verification/FiniteGraph/fixtures/teaching-concurrency/* whitespace=-blank
 Ports/Verification/FiniteGraph/fixtures/single-lane-bridge/* whitespace=-blank-at-eol,-blank-at-eof
 Ports/Verification/FiniteGraph/fixtures/cigarette-smokers/* whitespace=-blank-at-eol,-blank-at-eof
 Ports/Verification/FiniteGraph/fixtures/ewd840/EWD840.tla whitespace=-blank-at-eol
+Ports/Verification/FiniteGraph/fixtures/ewd840/legacy/*.tla whitespace=-blank-at-eol
 Ports/Verification/FiniteGraph/fixtures/ewd840/SequencesExt.tla whitespace=-blank-at-eol
 Ports/Verification/FiniteGraph/fixtures/ewd998/* whitespace=-blank-at-eol,-blank-at-eof
 Ports/Verification/FiniteGraph/fixtures/missionaries-and-cannibals/* whitespace=-blank-at-eol,-blank-at-eof
@@ -96,3 +97,8 @@ Ports/Verification/FiniteGraph/fixtures/test-mc-reachability/* whitespace=-blank
 Ports/Verification/FiniteGraph/fixtures/yoyo/* whitespace=-blank-at-eol
 Ports/Verification/FiniteGraph/fixtures/bounded-btree/* whitespace=-blank-at-eol,-blank-at-eof
 Ports/Verification/FiniteGraph/fixtures/dijkstra-scholten/*.tla -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Ports/Verification/FiniteGraph/fixtures/dining-philosophers/DiningPhilosophers.tla whitespace=-blank-at-eol
+Ports/Verification/FiniteGraph/fixtures/dining-philosophers/DiningPhilosophers_anim.cfg whitespace=-blank-at-eol
+Ports/Verification/FiniteGraph/fixtures/specification-refinement/*.tla whitespace=-blank-at-eol
+Ports/Verification/FiniteGraph/fixtures/slush/SlushLarge.cfg whitespace=-blank-at-eof,-blank-at-eol
+Ports/Verification/FiniteGraph/fixtures/transactional-key-value-store/MCKVSSafety*.cfg whitespace=-blank-at-eof,-blank-at-eol

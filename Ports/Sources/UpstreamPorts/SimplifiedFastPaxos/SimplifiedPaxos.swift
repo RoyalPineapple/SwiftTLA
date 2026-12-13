@@ -1,5 +1,5 @@
 // Replicas collect promises and accept a value once a quorum has voted for it.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SimplifiedFastPaxos/Paxos.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SimplifiedFastPaxos/Paxos.tla
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -8,19 +8,15 @@ package enum SimplifiedPaxosModel {
     package enum Replica: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case r1, r2, r3, r4
         package static let defaultValue = Self.r1
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum Value: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case v1, v2, v3, none, any
         package static let defaultValue = Self.none
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum MessageKind: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case prepare = "P1a", promise = "P1b", proposal = "P2a", vote = "P2b"
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .prepare }
         package var tlaValue: TLAValue { .string(rawValue) }
     }
     package struct Prepare: Hashable, Sendable {

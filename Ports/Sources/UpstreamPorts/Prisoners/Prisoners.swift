@@ -1,5 +1,5 @@
 // Prisoners signal visits with two switches so a designated counter can count the group.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/Prisoners/Prisoners.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Prisoners/Prisoners.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -10,8 +10,6 @@ package enum PrisonersModel {
     package enum PrisonerID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p1, p2, p3, p4
 
-        package static var defaultValue: Self { .p1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

@@ -1,5 +1,5 @@
 // A bounded queue connects input and output channels and forwards values in arrival order.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/SpecifyingSystems/FIFO/InnerFIFOInstanced.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecifyingSystems/FIFO/InnerFIFOInstanced.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -9,8 +9,6 @@ package enum BoundedFIFOModel {
     package enum Datum: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m1, m2, m3
         case ap1 = "m1_OF_MSG", ap2 = "m2_OF_MSG", ap3 = "m3_OF_MSG"
-        package static var defaultValue: Self { .m1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue {
             switch self {
             case .m1, .m2, .m3: .constant(rawValue)
@@ -34,7 +32,7 @@ package enum BoundedFIFOModel {
     package struct State {
         @TLAName("in") package var input: Channel
         @TLAName("out") package var output: Channel
-        @TLAName("q") package var queue: [Datum] = Array<Datum>()
+        @TLAName("q") package var queue: [Datum] = [Datum]()
     }
 
     package enum Action: Hashable, Sendable {

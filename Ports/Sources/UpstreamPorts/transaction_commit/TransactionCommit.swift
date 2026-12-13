@@ -1,5 +1,5 @@
 // Resource managers can prepare, commit, or abort a transaction under a shared decision rule.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/transaction_commit/TCommit.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/transaction_commit/TCommit.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -9,8 +9,6 @@ package enum TransactionCommitModel {
     package enum Manager: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case r1, r2, r3
         case ap1 = "r1_OF_RM", ap2 = "r2_OF_RM", ap3 = "r3_OF_RM"
-        package static var defaultValue: Self { .r1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue {
             switch self {
             case .r1, .r2, .r3: .constant(rawValue)

@@ -1,6 +1,6 @@
 // Removing two beans and replacing them according to their colors constrains the color of the
 // final bean.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/CoffeeCan/CoffeeCan.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/CoffeeCan/CoffeeCan.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -73,7 +73,7 @@ package enum CoffeeCanModel {
 package enum CoffeeCanChecks {
     package typealias Run = CoffeeCanModel.Machine.ValidationScenario
 
-    package static func fair(maximumBeans: Int) -> Run {
+    private static func fair(maximumBeans: Int) -> Run {
         .run("CoffeeCan\(maximumBeans)Beans", configuration: .init(maximumBeans: maximumBeans),
                  checking: [.TypeInvariant, .MonotonicDecrease, .EventuallyTerminates, .LoopInvariant, .TerminationHypothesis])
     }

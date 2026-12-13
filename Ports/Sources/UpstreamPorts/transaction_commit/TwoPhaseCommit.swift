@@ -1,6 +1,6 @@
 // A transaction manager collects prepared messages and tells the participants to commit or
 // abort.
-// https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/transaction_commit/TwoPhase.tla
+// https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/transaction_commit/TwoPhase.tla
 
 import SwiftTLA
 import SwiftTLAMacros
@@ -9,8 +9,6 @@ import SwiftTLAMacros
 package enum TwoPhaseCommitModel {
     package enum Manager: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case r1, r2, r3
-        package static var defaultValue: Self { .r1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
