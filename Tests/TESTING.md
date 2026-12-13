@@ -93,9 +93,15 @@ local links resolve. The `documentation` job runs it on every change, and
 A pull request is prose-only when every file it touches is Markdown outside
 `Ports/`, `Tests/` and `.github/`. For a prose-only pull request the `changes`
 job reports it, the build and test jobs are skipped, and `swift-tests` passes
-only if `documentation` passed and all three suites were skipped for that reason. `validation-pipeline.yml` runs a smoke set
-of TLC comparisons on each pull request and the full matrix nightly and per
-release (see `Documentation/ProductionReadiness.md`). The `swiftlint` job in `ci.yml`
+only if classification, documentation and lint succeed and the three product jobs
+report the expected skips.
+
+Dispatch `ci.yml` with `upstream_examples` enabled to exercise the ports and
+produce the selected PlusCal export. Dispatch `validation-pipeline.yml` separately
+for a focused TLC comparison or a full admission run. See the [commands and
+evidence requirements](../Documentation/ProductionReadiness.md#run-on-demand-checks).
+
+The `swiftlint` job in `ci.yml`
 rejects new SwiftLint violations in `Sources/`, and the required `swift-tests` check depends on it. The same check runs before each commit
 once a clone turns the hook on: `git config core.hooksPath .githooks`.
 

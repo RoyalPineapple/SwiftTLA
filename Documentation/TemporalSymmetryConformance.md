@@ -1,7 +1,8 @@
 # Temporal and symmetry comparison
 
-This hosted check compares bounded SwiftTLA behavior with pinned TLC behavior.
-Each case declares its model, configuration, tool identity, and state limits.
+This hosted check compares complete behavior for selected finite SwiftTLA
+configurations with pinned TLC. The manifest declares the configurations and
+exploration settings. The toolchain lock identifies the common TLC tools.
 
 ## Temporal cases
 
@@ -31,8 +32,7 @@ Each TLC property invocation captures graph events and any counterexample
 together. A completed property graph must agree with the shared graph. Timeouts,
 malformed data, and incomplete comparisons cannot succeed.
 
-These finite configurations provide bounded validation, not a universal proof
-of compiler correctness.
+The validation applies to the finite configurations in this manifest.
 
 Artifacts are grouped by finite model configuration. Each model directory owns
 one `source-input`, one `swift-graph.jsonl`, and the independently captured
@@ -84,17 +84,33 @@ including the cases whose upstream configuration selects `SYMMETRY`; see
 ## Run the hosted comparison
 
 The comparison is the `Temporal and symmetry parity` job of
-`validation-pipeline.yml`. It runs in every full-matrix run: nightly on `main`,
-and on demand for a commit:
+`validation-pipeline.yml`. Dispatch the full matrix for a candidate commit,
+leaving both case selectors and all replay inputs empty.
 
 ```sh
 gh workflow run validation-pipeline.yml \
+  --repo RoyalPineapple/SwiftTLA \
   --ref main \
-  -f swift_tla_sha="$swift_tla_sha"
+  -f swift_tla_sha="$swift_tla_sha" \
+  -f admission_mode=candidate
 ```
 
-The job uses the requested commit. Its artifact name contains the commit, run
-ID, and run attempt.
+For release admission use `admission_mode=admission` under the [release
+procedure](ProductionReadiness.md#qualify-a-release-commit). Focused and
+family dispatches skip this job.
+
+The job verifies checkout of the requested SHA, downloads the prepared
+validator from the same run and verifies its binary digest and toolchain
+identity. It uses the manifest and toolchain lock from that checkout. Download
+`temporal-symmetry-<SHA>-<run ID>-<attempt>` before it expires under the
+repository's Actions retention setting. Check `source-sha.txt`,
+`validator-origin.json` and each `case-outcome.json` before crediting a result.
+The job attempts to upload available output even after a failure.
+
+The manifest's native state limits bound native exploration. TLC invocations
+have a separate process timeout, and the hosted job has a 45-minute limit.
+A job that hits its time limit can leave only partial results. The validator
+process uses the following exit codes.
 
 | Exit | Result |
 | ---: | --- |

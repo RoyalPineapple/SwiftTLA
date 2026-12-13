@@ -90,7 +90,8 @@ func runPlusCalWitness(_ arguments: [String]) throws -> Bool {
         && !translated.contains("\n\(rendered.actions[0].emittedBaseName) ==")
     let difference = try ValidationEvidenceComparison.compareTLCGraphs(caseID: declaration.id,
         generated: graphs[0], reference: graphs[1], actions: rendered.actions, in: comparison,
-        spoolExecutable: validationExecutableURL(), referenceKind: inlined ? "pluscal-next" : "upstream")
+        maximumGeneratedStates: maximumStates, spoolExecutable: validationExecutableURL(),
+        referenceKind: inlined ? "pluscal-next" : "upstream")
     let report: [String: Any] = [
         "schema": "swifttla.pluscal-translator-witness", "caseID": declaration.id,
         "result": difference == nil ? "exact" : "different", "difference": (difference as Any?) ?? NSNull()

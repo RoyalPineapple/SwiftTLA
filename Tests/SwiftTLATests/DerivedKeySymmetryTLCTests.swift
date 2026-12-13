@@ -93,4 +93,24 @@ struct DerivedKeySymmetryTLCTests {
             return
         }
     }
+
+    @Test("TLC reduces each fixed root over the same three-key domain separately",
+          .enabled(if: pinnedTLCIsInstalled), arguments: [0, 1])
+    func comparesEachRootSeparately(index: Int) throws {
+        let keys = Value.first(3)
+        let first = keys[index]
+        let configuration = RootedVisit<Value>.Configuration(keys: Set(keys), first: first)
+        let scenario = RootedVisit<Value>.Machine.ValidationScenario.run(
+            "rooted-\(first)", configuration: configuration, checking: [], deadlock: .violated)
+        let rendered = try CompiledModel(contentsOf: derivedKeySymmetryFixtures, declarationNamed: "RootedVisit")
+            .render(validation: scenario)
+        let result = try Self.compareWithTLC(id: "derived-rooted-\(first)",
+            initial: scenario.initialMachines(), rendered: rendered)
+        guard case .exact(let comparison) = result else {
+            Issue.record("\(first): \(result)")
+            return
+        }
+        // Empty and root-only histories are fixed. The two leaves and their two parents are paired.
+        #expect(comparison.orbits.map(\.members.count).sorted() == [1, 1, 2, 2])
+    }
 }

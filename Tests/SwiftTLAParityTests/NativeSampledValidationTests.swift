@@ -57,14 +57,15 @@ struct NativeSampledValidationTests {
         #expect(report.edges == 6)
     }
 
-    @Test("sampled comparison rejects an invalid earlier behavior")
-    func rejectsInvalidEarlierSample() throws {
+    @Test("sampled comparison rejects an illegal or already failing earlier behavior", arguments: [999, 3])
+    func rejectsInvalidEarlierSample(initialValue: Int) throws {
         let scenario = try sampledScenario()
         let rendered = try compiledFixture(TraceReplayInitialFailure.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario)
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let report = try NativeValidationRunner.run(
             scenario: scenario, caseID: "sampled-earlier", rendered: rendered, maximumStates: 10, to: output)
+        try NativeValidationRunner.verifySampledWitness(scenario: scenario, caseID: "sampled-earlier", report: report, in: output)
         let url = output.appendingPathComponent("sampled-traces.jsonl")
         let original = try Data(contentsOf: url)
         var earlier = try #require(JSONSerialization.jsonObject(with: Data(original.dropLast()))
@@ -72,7 +73,8 @@ struct NativeSampledValidationTests {
         earlier["kind"] = "inconclusive"
         earlier["property"] = ""
         var steps = try #require(earlier["steps"] as? [[String: Any]])
-        steps[0]["state"] = ["x": ["version": 1, "tag": "int", "value": 999]]
+        // The legal start at 3 already violates BelowThree. It cannot end an inconclusive sample.
+        steps[0]["state"] = ["x": ["version": 1, "tag": "int", "value": initialValue]]
         earlier["steps"] = steps
         var forged = try JSONSerialization.data(withJSONObject: earlier, options: [.sortedKeys])
         forged.append(0x0A)
@@ -87,6 +89,69 @@ struct NativeSampledValidationTests {
         #expect(throws: NativeValidationRunnerError.self) {
             try NativeValidationRunner.verifySampledWitness(
                 scenario: scenario, caseID: "sampled-earlier", report: retained, in: output)
+        }
+    }
+
+    @Test("sampled replay allows a failing excluded endpoint and rejects excluded intermediate steps", arguments: [false, true])
+    func respectsSampledConstraints(includeBoundary: Bool) throws {
+        typealias Model = TraceReplaySampledConstraints
+        let caseID = includeBoundary ? "sampled-disallowed-action" : "sampled-excluded-endpoint"
+        let scenario = Model.Machine.ValidationScenario.run(caseID, configuration: .init(includeBoundary: includeBoundary),
+            checking: [.BelowThree], expectingViolations: [.BelowThree], deadlock: nil,
+            checkingMode: .simulation(traces: 2, maximumDepth: 4))
+        let rendered = try compiledFixture(Model.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario)
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: output) }
+        let report = try NativeValidationRunner.run(scenario: scenario, caseID: caseID, rendered: rendered, maximumStates: 10, to: output)
+        let url = output.appendingPathComponent("sampled-traces.jsonl")
+        let evidence = try Data(contentsOf: url).split(separator: 0x0A)
+        try #require(evidence.count == 1)
+        let original = Data(evidence[0])
+        let trace = try JSONDecoder().decode(Trace.self, from: original)
+        try #require(trace.kind == "violation" && trace.property == "BelowThree")
+        try #require(trace.steps.map(\.state["x"]) == [.int(0), .int(1), .int(2), .int(3)])
+        #expect(throws: Never.self) {
+            try NativeValidationRunner.verifySampledWitness(scenario: scenario, caseID: caseID, report: report, in: output)
+        }
+
+        var forged = try #require(JSONSerialization.jsonObject(with: original) as? [String: Any])
+        var steps = try #require(forged["steps"] as? [[String: Any]])
+        let start = try #require(try scenario.initialMachines().first)
+        if includeBoundary {
+            // Replace the first two legal advances with a raw jump to the same admitted state.
+            var context = CheckingContext(registers: try start.initialCheckingRegisters())
+            try context.advanceLevel()
+            let jump = try #require(try start.successors(for: .jump, checking: &context).first)
+            try #require(jump.state.x == 2)
+            try #require(try jump.satisfiesStateConstraint())
+            try #require(try !start.satisfiesActionConstraint(to: jump, checking: &context))
+            let call = try start.formalCall(for: .jump)
+            try #require(call.arguments.isEmpty)
+            steps[2]["action"] = ["name": call.name, "arguments": [String]()]
+            steps.remove(at: 1)
+        } else {
+            // The raw next step exists, but the sample must stop at the failure on the excluded boundary.
+            var boundary = start
+            for _ in 0..<3 { try boundary.send(.advance) }
+            try #require(boundary.state.x == 3)
+            try #require(try !boundary.satisfiesStateConstraint())
+            try boundary.send(.advance)
+            try #require(boundary.state.x == 4)
+            var continued = steps[3]
+            continued["state"] = ["x": ["version": 1, "tag": "int", "value": 4]]
+            steps.append(continued)
+        }
+        forged["steps"] = steps
+        var bytes = try JSONSerialization.data(withJSONObject: forged, options: [.sortedKeys])
+        bytes.append(0x0A)
+        try bytes.write(to: url, options: .atomic)
+        let retained = NativeValidationReport(schema: report.schema, scenario: report.scenario,
+            maximumStates: report.maximumStates, graphComplete: false, initialStates: 1, states: steps.count,
+            edges: steps.count - 1, initialEvaluationFailure: nil, properties: report.properties,
+            deadlock: report.deadlock, deadlockSelected: report.deadlockSelected,
+            postconditionName: report.postconditionName, postcondition: report.postcondition)
+        #expect(throws: NativeValidationRunnerError.self) {
+            try NativeValidationRunner.verifySampledWitness(scenario: scenario, caseID: caseID, report: retained, in: output)
         }
     }
 

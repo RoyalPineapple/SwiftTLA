@@ -154,20 +154,23 @@ package enum NativeValidationRunner {
         if decisive, batch.violatedInvariants.isEmpty && batch.reachedProperties.isEmpty {
             throw NativeValidationRunnerError.unavailable("selected decisive safety witness")
         }
-        var temporalResults: [Scenario.Property: TemporalAnalysis<Scenario.Machine.Snapshot, Scenario.Machine.Action?>] = [:]
-        var refinementFailures: [Scenario.Property: RefinementFailure<Scenario.Machine.Snapshot, Scenario.Machine.Action>] = [:]
+        let graph: ReachabilityGraph<Scenario.Machine>?
         if preparation.needsGraph {
             if let fairnessFailure = preparation.fairnessFailure { throw fairnessFailure }
             guard let enabledness = batch.fairnessEnabledness else {
                 throw NativeValidationRunnerError.unavailable("fairness enabledness")
             }
+            guard !scenario.usesView || batch.viewEvidence != nil else {
+                throw NativeValidationRunnerError.unavailable("concrete VIEW edges")
+            }
             // The properties that need the whole graph: the selected ones that are neither invariants nor goals.
-            let complete = try ReachabilityGraph(machine: preparation.first, capture: capture,
+            graph = try ReachabilityGraph(machine: preparation.first, capture: capture,
                 checking: .init(properties: scenario.checking.properties.subtracting(preparation.safety),
                     checkDeadlock: false),
-                behavior: scenario.behavior, fairness: preparation.fairness, enabledness: enabledness)
-            temporalResults = complete.temporalResults
-            refinementFailures = complete.refinementFailures
+                behavior: scenario.behavior, fairness: preparation.fairness, enabledness: enabledness,
+                viewEvidence: batch.viewEvidence)
+        } else {
+            graph = nil
         }
         var properties: [String: ValidationVerdict] = [:]
         for property in scenario.checking.properties.sorted(by: { names[$0]! < names[$1]! }) {
@@ -177,14 +180,18 @@ package enum NativeValidationRunner {
                 verdict = batch.violatedInvariants.contains(property) ? .violated : .satisfied
             } else if preparation.reachability.contains(property) {
                 verdict = batch.reachedProperties.contains(property) ? .reached : .unreachable
-            } else if let analysis = temporalResults[property] {
+            } else if let analysis = graph?.temporalResults[property] {
                 switch analysis.status {
                 case .satisfied: verdict = .satisfied
                 case .violated: verdict = .violated
                 case .unavailable: throw NativeValidationRunnerError.unavailable(name)
                 }
-            } else if preparation.refinement.contains(property) {
-                verdict = refinementFailures[property] == nil ? .satisfied : .violated
+            } else if preparation.refinement.contains(property), let graph {
+                switch graph.refinementVerdict(for: property) {
+                case .satisfied: verdict = .satisfied
+                case .violated: verdict = .violated
+                case .unavailable: throw NativeValidationRunnerError.unavailable(name)
+                }
             } else {
                 throw ExplorationError.unsupportedValidationProperty(name)
             }
@@ -233,12 +240,14 @@ package enum NativeValidationRunner {
         let observe: ((MachineValidationEvent<Scenario.Machine>) throws -> Void)? = preparation.needsGraph ? { event in
             try capture.observe(event)
         } : nil
+        var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock)
+        checking.capturesViewEvidence = preparation.needsGraph
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         let batch = try MachineValidationEvidence.write(
             scenario: scenario, initialMachines: preparation.initialOutcomes.states, caseID: caseID,
             maximumStates: maximumStates, stopOnViolation: preparation.decisive,
             stopOnReachability: preparation.decisive,
-            checking: .init(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock),
+            checking: checking,
             fairness: preparation.fairness,
             to: directory.appendingPathComponent("machine.bin.gz"), observe: observe)
         let report = try report(scenario: scenario, preparation: preparation, batch: batch,
@@ -266,10 +275,12 @@ package enum NativeValidationRunner {
         let preparation = try prepare(scenario, rendered: rendered)
         var capture = ReachabilityGraphCapture<Scenario.Machine>()
         let needsGraph = preparation.needsGraph
+        var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock)
+        checking.capturesViewEvidence = needsGraph
         let searchStartedAt = DispatchTime.now().uptimeNanoseconds
         let batch = try scenario.runValidation(
             initialMachines: preparation.initialOutcomes.states, maximumStates: maximumStates,
-            checking: .init(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock),
+            checking: checking,
             stopOnViolation: false, stopOnReachability: false, fairness: preparation.fairness) { event in
             if needsGraph { try capture.observe(event) }
         }
@@ -280,29 +291,45 @@ package enum NativeValidationRunner {
             searchNanoseconds: searchFinishedAt - searchStartedAt)
     }
 
-    private struct SampledWitness: Codable {
+    private struct SampledWitness: Codable, Equatable {
         let schema: String
         let caseID: String
-        let kind: String
+        let kind: Kind
         let property: String
         let seed: UInt64
         let traces: Int
         let maximumDepth: Int
         let steps: [Step]
 
-        struct Step: Codable {
-            let action: Action?
-            let state: [String: TLAValue]
+        enum Kind: String, Codable {
+            case inconclusive, violation, deadlock
+            case temporalViolation = "temporal-violation"
         }
 
-        struct Action: Codable {
+        struct Step: Codable, Equatable {
+            let action: Action?
+            let state: [String: TLAValue]
+
+            static func == (lhs: Self, rhs: Self) -> Bool {
+                lhs.action == rhs.action &&
+                    TLARecord(lhs.state.map { .init($0.key, $0.value) }) ==
+                    TLARecord(rhs.state.map { .init($0.key, $0.value) })
+            }
+        }
+
+        struct Action: Codable, Equatable {
             let name: String
             let arguments: [TLAValue]
+
+            static func == (lhs: Self, rhs: Self) -> Bool {
+                lhs.name.utf8.elementsEqual(rhs.name.utf8) && lhs.arguments == rhs.arguments
+            }
         }
     }
 
     private struct SampleGenerator: RandomNumberGenerator {
-        var state: UInt64 = 1
+        static let seed: UInt64 = 1
+        var state = SampleGenerator.seed
 
         mutating func next() -> UInt64 {
             state &+= 0x9e3779b97f4a7c15
@@ -320,10 +347,6 @@ package enum NativeValidationRunner {
         guard scenario.postconditionName == nil else {
             throw NativeValidationRunnerError.unavailable("postcondition requires exhaustive exploration")
         }
-        var generator = SampleGenerator()
-        let initial = try scenario.initialMachines()
-        guard let first = initial.first else { throw ExplorationError.noInitialStates }
-        let names = scenario.formalPropertyNames
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
@@ -331,27 +354,45 @@ package enum NativeValidationRunner {
         try Data().write(to: tracesURL, options: .atomic)
         let tracesFile = try FileHandle(forWritingTo: tracesURL)
         defer { try? tracesFile.close() }
+        let report = try sample(scenario: scenario, caseID: caseID, maximumStates: maximumStates,
+            traces: traces, maximumDepth: maximumDepth) { witness in
+            try tracesFile.write(contentsOf: encoder.encode(witness))
+            try tracesFile.write(contentsOf: Data([0x0A]))
+        }
+        try tracesFile.synchronize()
+        try encoder.encode(report).write(to: directory.appendingPathComponent("report.json"), options: .atomic)
+        return report
+    }
+
+    private static func sample<Scenario: ModelValidationScenario>(
+        scenario: Scenario, caseID: String, maximumStates: Int, traces: Int, maximumDepth: Int,
+        onTrace: @escaping (SampledWitness) throws -> Void
+    ) throws -> NativeValidationReport {
+        var generator = SampleGenerator()
+        let initial = try scenario.initialMachines()
+        guard let first = initial.first else { throw ExplorationError.noInitialStates }
+        let names = scenario.formalPropertyNames
         var sampledTraceCount = 0
         var sampledStateCount = 0
         var sampledEdgeCount = 0
         func retain(_ sampled: NativeSimulationResult<Scenario.Machine>) throws {
-            let kind: String
+            let kind: SampledWitness.Kind
             let property: String
             let trace: [(action: Scenario.Machine.Action?, state: Scenario.Machine.Snapshot)]
             switch sampled {
             case .counterexample(let witness):
-                kind = witness.violations.contains(.deadlock) ? "deadlock" : "violation"
+                kind = witness.violations.contains(.deadlock) ? .deadlock : .violation
                 property = witness.violations.compactMap { violation -> String? in
                     if case .invariant(let selected) = violation { return names[selected] }
                     return nil
-                }.sorted().first ?? (kind == "deadlock" ? "deadlock" : "")
+                }.sorted().first ?? (kind == .deadlock ? "deadlock" : "")
                 trace = witness.trace
             case .temporalCounterexample(let selected, _, let sampledTrace):
-                kind = "temporal-violation"
+                kind = .temporalViolation
                 property = names[selected]!
                 trace = sampledTrace
             case .inconclusive(let sampledTrace, _):
-                kind = "inconclusive"
+                kind = .inconclusive
                 property = ""
                 trace = sampledTrace
             }
@@ -367,16 +408,14 @@ package enum NativeValidationRunner {
                     }))
             }
             let witness = SampledWitness(schema: "swifttla.native-sampled-trace", caseID: caseID,
-                kind: kind, property: property, seed: 1,
+                kind: kind, property: property, seed: SampleGenerator.seed,
                 traces: traces, maximumDepth: maximumDepth, steps: steps)
-            try tracesFile.write(contentsOf: encoder.encode(witness))
-            try tracesFile.write(contentsOf: Data([0x0A]))
+            try onTrace(witness)
             sampledTraceCount += 1
             sampledStateCount += steps.count
             sampledEdgeCount += max(0, steps.count - 1)
         }
         let sampled = try scenario.simulate(initialMachines: initial, using: &generator, onTrace: retain)
-        try tracesFile.synchronize()
         var properties = Dictionary(uniqueKeysWithValues: scenario.checking.properties.map {
             (names[$0]!, ValidationVerdict.unavailable)
         })
@@ -394,7 +433,7 @@ package enum NativeValidationRunner {
         case .inconclusive: break
         }
         let interactions = try scenario.checkPublicActions()
-        let report = NativeValidationReport(
+        return NativeValidationReport(
             publicActions: interactions.isEmpty ? nil : interactions,
             schema: "swifttla.native-validation-report", scenario: scenario.name,
             maximumStates: maximumStates, graphComplete: false,
@@ -403,8 +442,6 @@ package enum NativeValidationRunner {
             properties: properties, deadlock: deadlock,
             deadlockSelected: scenario.checking.checkDeadlock,
             postconditionName: nil, postcondition: nil)
-        try encoder.encode(report).write(to: directory.appendingPathComponent("report.json"), options: .atomic)
-        return report
     }
 
     package static func verifySampledWitness<Scenario: ModelValidationScenario>(
@@ -412,81 +449,67 @@ package enum NativeValidationRunner {
         in directory: URL
     ) throws {
         guard case .simulation(let traces, let maximumDepth) = scenario.checkingMode,
-              !report.graphComplete, report.scenario == scenario.name,
-              report.properties.values.contains(.violated) else {
+              scenario.postconditionName == nil, !report.graphComplete,
+              report.scenario == scenario.name, report.properties.values.contains(.violated) else {
             throw NativeValidationRunnerError.invalidCoverage("sampled native report")
+        }
+        // Sampled initial candidates use system randomness outside the seeded walk.
+        guard !scenario.usesSampledInitialStates else {
+            throw NativeValidationRunnerError.unavailable("sampled initial candidates are outside the replay seed")
         }
         let evidence = try Data(contentsOf: directory.appendingPathComponent("sampled-traces.jsonl"))
         guard evidence.last == 0x0A else {
             throw NativeValidationRunnerError.invalidCoverage("incomplete sampled trace stream")
         }
-        let witnesses = try evidence.split(separator: 0x0A).map {
-            try JSONDecoder().decode(SampledWitness.self, from: Data($0))
+        var records = evidence.split(separator: 0x0A, omittingEmptySubsequences: false).dropLast().makeIterator()
+        let decoder = JSONDecoder()
+        var failedInvariant: String?
+        // The same walk runs rejected probes too. Any model randomness outside the walk must
+        // still reproduce the retained result before the evidence can be accepted.
+        let observed = try sample(scenario: scenario, caseID: caseID, maximumStates: report.maximumStates,
+            traces: traces, maximumDepth: maximumDepth) { witness in
+            switch witness.kind {
+            case .inconclusive: break
+            case .violation: failedInvariant = witness.property
+            case .deadlock, .temporalViolation:
+                throw NativeValidationRunnerError.unavailable("sampled evidence requires a selected invariant failure")
+            }
+            guard let record = records.next(),
+                  try decoder.decode(SampledWitness.self, from: Data(record)) == witness else {
+                throw NativeValidationRunnerError.invalidCoverage("sampled native trace stream")
+            }
         }
-        guard let witness = witnesses.last, witnesses.count <= traces,
-              witnesses.dropLast().allSatisfy({ $0.kind == "inconclusive" && $0.property.isEmpty }),
-              witnesses.allSatisfy({ candidate in
-                  candidate.schema == "swifttla.native-sampled-trace"
-                      && candidate.caseID == caseID && candidate.seed == 1
-                      && candidate.traces == traces && candidate.maximumDepth == maximumDepth
-                      && !candidate.steps.isEmpty
-                      && candidate.steps.count - 1 <= maximumDepth
-                      && candidate.steps.first?.action?.name == nil
-              }),
-              report.initialStates == witnesses.count,
-              report.states == witnesses.reduce(0, { $0 + $1.steps.count }),
-              report.edges == witnesses.reduce(0, { $0 + $1.steps.count - 1 }) else {
+        guard records.next() == nil else {
             throw NativeValidationRunnerError.invalidCoverage("sampled native trace stream")
         }
-        guard witness.kind == "violation" else {
-            throw NativeValidationRunnerError.invalidCoverage("sampled native trace")
-        }
-        let initial = try scenario.initialMachines()
-        guard let first = initial.first else { throw ExplorationError.noInitialStates }
-        func projected(_ machine: Scenario.Machine) throws -> [String: TLAValue] {
-            let projection = try first.formalProjection(of: machine.snapshot)
-            return Dictionary(uniqueKeysWithValues: projection.entries.map {
-                ($0.token.description, $0.value)
-            })
-        }
-        func replay(_ sampled: SampledWitness) throws -> Scenario.Machine {
-            var context = CheckingContext(registers: try first.initialCheckingRegisters())
-            try context.advanceLevel()
-            let starting = try initial.filter { try projected($0) == sampled.steps[0].state }
-            guard starting.count == 1, let start = starting.first,
-                  try start.assumptionsHold(), try start.satisfiesStateConstraint() else {
-                throw NativeValidationRunnerError.invalidCoverage("sampled initial state")
-            }
-            var machine = start
-            for step in sampled.steps.dropFirst() {
-                guard let action = step.action else {
-                    throw NativeValidationRunnerError.invalidCoverage("sampled action")
-                }
-                let matches = try machine.successors(checking: &context).filter { candidate in
-                    let call = try first.formalCall(for: candidate.action)
-                    guard call.name == action.name, call.arguments == action.arguments,
-                          try projected(candidate.machine) == step.state else { return false }
-                    return try candidate.machine.satisfiesStateConstraint()
-                }
-                let distinct = Dictionary(grouping: matches, by: { $0.machine.snapshot })
-                guard distinct.count == 1, let next = distinct.values.first?.first?.machine,
-                      next.hasSameConfiguration(as: first) else {
-                    throw NativeValidationRunnerError.invalidCoverage("sampled transition")
-                }
-                machine = next
-                try context.advanceLevel()
-            }
-            return machine
-        }
-        for earlier in witnesses.dropLast() { _ = try replay(earlier) }
-        let machine = try replay(witness)
+        let invariantChecks = scenario.checking.properties.intersection(Scenario.Machine.invariantProperties)
         let names = scenario.formalPropertyNames
-        guard let property = scenario.checking.properties.first(where: { names[$0] == witness.property }),
-              report.properties[witness.property] == .violated,
-              try machine.violatedInvariants(checking: [property], atLevel: witness.steps.count)
-                  .contains(property) else {
-            throw NativeValidationRunnerError.invalidCoverage("sampled invariant witness")
+        guard let failedInvariant, observed.properties[failedInvariant] == .violated,
+              invariantChecks.contains(where: { names[$0] == failedInvariant }),
+              matchesSampledReport(report, observed) else {
+            throw NativeValidationRunnerError.invalidCoverage("sampled native report")
         }
     }
 
+    private static func matchesSampledReport(_ retained: NativeValidationReport, _ observed: NativeValidationReport) -> Bool {
+        // maximumStates is invocation metadata; the two sample limits are bound by every record.
+        guard retained.schema == observed.schema,
+              retained.scenario == observed.scenario,
+              retained.graphComplete == observed.graphComplete,
+              retained.initialStates == observed.initialStates,
+              retained.states == observed.states,
+              retained.edges == observed.edges,
+              retained.initialEvaluationFailure == observed.initialEvaluationFailure,
+              retained.properties == observed.properties,
+              retained.deadlock == observed.deadlock,
+              retained.deadlockSelected == observed.deadlockSelected,
+              retained.postconditionName == observed.postconditionName,
+              retained.postcondition == observed.postcondition else { return false }
+        if let retainedActions = retained.publicActions, let observedActions = observed.publicActions {
+            return retainedActions.elementsEqual(observedActions) {
+                $0.name == $1.name && $0.verdict == $1.verdict && $0.detail == $1.detail
+            }
+        }
+        return retained.publicActions == nil && observed.publicActions == nil
+    }
 }

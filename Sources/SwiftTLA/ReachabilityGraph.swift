@@ -311,6 +311,12 @@ public enum NativeCheckResult<Machine: StateMachine>: Sendable {
     case exhausted(ReachabilityGraph<Machine>)
 }
 
+fileprivate struct WitnessTopology<Action: Sendable>: Sendable {
+    var offsets: [Int]
+    var targets: [Int]
+    var actions: [Action]
+}
+
 /// Collects a numbered graph and the checking findings from `MachineValidator`'s events.
 /// State numbers are the search's own: discovery order, initial states first.
 package struct ReachabilityGraphCapture<Machine: StateMachine> {
@@ -404,23 +410,40 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
         return completed
     }
 
-    /// The shortest trace to a numbered state over the edges captured so far.
-    fileprivate func trace(to goal: Int, offsets: [Int]) throws -> [(action: Machine.Action?, state: Machine.Snapshot)]? {
-        guard let found = try shortestTrace(offsets: offsets, targets: targets, initial: initialIDs, goal: goal) else {
-            return nil
+    fileprivate func witnessTopology(excluding redirected: Set<Int>) -> WitnessTopology<Machine.Action> {
+        let offsets = completedOffsets
+        guard !redirected.isEmpty else { return .init(offsets: offsets, targets: targets, actions: actions) }
+        var result = WitnessTopology<Machine.Action>(offsets: [0], targets: [], actions: [])
+        for source in snapshots.indices {
+            for position in offsets[source]..<offsets[source + 1] where !redirected.contains(position) {
+                result.targets.append(targets[position])
+                result.actions.append(actions[position])
+            }
+            result.offsets.append(result.targets.count)
         }
-        return [(nil, snapshots[found.start])] + found.edges.map { (actions[$0], snapshots[targets[$0]]) }
+        return result
     }
 
-    fileprivate func trace(to finding: Finding) throws -> [(action: Machine.Action?, state: Machine.Snapshot)] {
-        let offsets = completedOffsets
+    /// The shortest concrete trace to a numbered state over the edges captured so far.
+    private func trace(to goal: Int, topology: WitnessTopology<Machine.Action>) throws
+        -> [(action: Machine.Action?, state: Machine.Snapshot)]? {
+        guard let found = try shortestTrace(offsets: topology.offsets, targets: topology.targets,
+            initial: initialIDs, goal: goal) else {
+            return nil
+        }
+        return [(nil, snapshots[found.start])] + found.edges.map { (topology.actions[$0], snapshots[topology.targets[$0]]) }
+    }
+
+    fileprivate func trace(to finding: Finding, excluding redirected: Set<Int>) throws
+        -> [(action: Machine.Action?, state: Machine.Snapshot)] {
+        let topology = witnessTopology(excluding: redirected)
         switch finding {
         case .deadlock(let state):
-            guard let trace = try trace(to: state, offsets: offsets) else { throw ExplorationError.traceTargetNotReachable }
+            guard let trace = try trace(to: state, topology: topology) else { throw ExplorationError.traceTargetNotReachable }
             return trace
         case .arrival(let snapshot, let arrival, _):
             guard let source = arrival.source, let action = arrival.action else { return [(nil, snapshot)] }
-            guard let prefix = try trace(to: source, offsets: offsets) else { throw ExplorationError.traceTargetNotReachable }
+            guard let prefix = try trace(to: source, topology: topology) else { throw ExplorationError.traceTargetNotReachable }
             return prefix + [(action, snapshot)]
         }
     }
@@ -447,9 +470,8 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
     }
 }
 
-/// A complete reachable graph with native safety and temporal results for one finite configuration.
-/// It is built from the events of the one exhaustive search, `MachineValidator`; with a VIEW its
-/// states are the search's representatives.
+/// A reachable graph with native safety and temporal results for one finite configuration.
+/// A VIEW limits the graph to the search's representatives. Witnesses use observed concrete edges.
 public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     /// One run of the search: the checks, whether a violation or a goal ends it, the fairness whose
     /// enabledness it records, and the receiver of its events.
@@ -476,6 +498,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     private let offsets: [Int]
     private let targets: [Int]
     private let actions: [Machine.Action]
+    private let witnessEdges: WitnessTopology<Machine.Action>
     private let arrivals: [Machine.Snapshot: ReachabilityGraphCapture<Machine>.Arrival]
     public let safetyViolations: [Machine.Snapshot: [SafetyViolation<Machine.Property>]]
     /// States with no executable successor, before constraint filtering or check selection.
@@ -491,10 +514,25 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     let fairnessFailure: (any Error)?
     public let checking: ModelChecks<Machine.Property>
     public let behavior: ModelBehavior
+    /// State identity used by the search that produced this graph.
+    public let searchIdentity: NativeSearchIdentity
+    private let viewOmittedSnapshots: Bool
+
+    package enum RefinementVerdict: Sendable {
+        case satisfied
+        case violated(RefinementFailure<Machine.Snapshot, Machine.Action>)
+        case unavailable
+    }
+
+    /// The verdict for a selected refinement. A concrete failure is decisive even if VIEW omitted other behavior.
+    package func refinementVerdict(for property: Machine.Property) -> RefinementVerdict {
+        if let failure = refinementFailures[property] { return .violated(failure) }
+        return viewOmittedSnapshots ? .unavailable : .satisfied
+    }
 
     public var initialStates: Set<Machine.Snapshot> { Set(initialIDs.map { snapshots[$0] }) }
 
-    /// Snapshot-labeled view for callers; the graph itself keeps state numbers.
+    /// Snapshot-labeled graph edges. Under VIEW, an edge can lead to the target's retained representative.
     public var transitions: [Machine.Snapshot: [(action: Machine.Action, target: Machine.Snapshot)]] {
         Dictionary(uniqueKeysWithValues: snapshots.indices.map { source in
             (snapshots[source], (offsets[source]..<offsets[source + 1]).map { (actions[$0], snapshots[targets[$0]]) })
@@ -638,7 +676,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         case .exhausted:
             return .exhausted(try Self(machine: initialMachine, capture: capture, checking: checking,
                 behavior: behavior, fairness: scopes, enabledness: summary.fairnessEnabledness,
-                fairnessFailure: fairnessFailure ?? summary.fairnessFailure))
+                fairnessFailure: fairnessFailure ?? summary.fairnessFailure, viewEvidence: summary.viewEvidence))
         case .evaluationFailure(let reason):
             // A failing step ends the run; the error names the action, as the step itself throws it.
             if let failure = capture.firstEvaluationFailure { throw failure }
@@ -650,7 +688,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             case .arrival(_, _, let failures): violations = failures
             case .deadlock: violations = [.deadlock]
             }
-            let trace = try capture.trace(to: finding)
+            let trace = try capture.trace(to: finding, excluding: summary.viewEvidence?.redirectedEdges ?? [])
             var witness = SafetyCounterexample<Machine>(violations: violations, trace: trace, checking: checking,
                                                         configurationSource: initialMachine)
             let locations = Machine.authoredBranchLocations
@@ -662,7 +700,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             return .counterexample(witness)
         case .decisiveReachability:
             guard let finding = capture.lastGoal else { throw ExplorationError.configurationMismatch }
-            return .goal(try capture.trace(to: finding))
+            return .goal(try capture.trace(to: finding, excluding: summary.viewEvidence?.redirectedEdges ?? []))
         }
     }
 
@@ -693,7 +731,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         machine: Machine, capture: ReachabilityGraphCapture<Machine>,
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-        enabledness: [[Bool]]?, fairnessFailure: (any Error)? = nil) throws {
+        enabledness: [[Bool]]?, fairnessFailure: (any Error)? = nil,
+        viewEvidence: ValidationViewEvidence? = nil) throws {
         guard !capture.initialIDs.isEmpty else { throw ExplorationError.noInitialStates }
         if let enabledness {
             guard enabledness.count == fairness.count,
@@ -708,6 +747,9 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         offsets = capture.completedOffsets
         targets = capture.targets
         actions = capture.actions
+        witnessEdges = capture.witnessTopology(excluding: viewEvidence?.redirectedEdges ?? [])
+        searchIdentity = viewEvidence == nil ? .fullSnapshot : .view
+        viewOmittedSnapshots = viewEvidence?.omittedSnapshots == true
         arrivals = capture.arrivals
         var violations = capture.violations
         if checking.checkDeadlock {
@@ -734,8 +776,16 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 let indexed = condition.map { predicate -> @Sendable (Int, Int) throws -> Bool in
                     { source, target in try predicate(snapshots[source], snapshots[target]) }
                 }
-                return try checker.analyze(indexed, initialStates: initialIDs,
+                let result = try checker.analyze(indexed, initialStates: initialIDs,
                     renderScope: { fairness[$0].name }).map(state: { snapshots[$0] }, action: { $0 })
+                // A retained concrete lasso can establish a violation. Proving satisfaction needs
+                // the behaviors of the discarded snapshots as well.
+                if result.status == .satisfied, viewOmittedSnapshots {
+                    return .init(status: .unavailable, reason: .viewOmittedSnapshots,
+                        enabledActions: result.enabledActions, fairComponents: result.fairComponents,
+                        rejectedComponents: result.rejectedComponents)
+                }
+                return result
             }
         }
         refinementFailures = try machine.refinementFailures(in: &self, checking: checking.properties)
@@ -756,11 +806,12 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             goal = source
             boundary = (action, target)
         }
-        guard let found = try shortestTrace(offsets: offsets, targets: targets, initial: initialIDs, goal: goal) else {
+        guard let found = try shortestTrace(offsets: witnessEdges.offsets, targets: witnessEdges.targets,
+            initial: initialIDs, goal: goal) else {
             throw ExplorationError.traceTargetNotReachable
         }
         var path: [(action: Machine.Action?, state: Machine.Snapshot)] = [(nil, snapshots[found.start])]
-        path += found.edges.map { (actions[$0], snapshots[targets[$0]]) }
+        path += found.edges.map { (witnessEdges.actions[$0], snapshots[witnessEdges.targets[$0]]) }
         if let boundary { path.append(boundary) }
         return path
     }
@@ -794,9 +845,7 @@ extension ReachabilityGraph {
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         enabledness: [[Bool]]?) throws -> LivenessChecker<Int, Machine.Action, Int> {
         let snapshots = snapshots
-        let offsets = offsets
-        let targets = targets
-        let actions = actions
+        let (offsets, targets, actions) = (witnessEdges.offsets, witnessEdges.targets, witnessEdges.actions)
         let names = Dictionary(uniqueKeysWithValues: Set(actions).map { ($0, String(describing: $0)) })
         let progress: [[Int: Set<Int>]?] = try fairness.map { condition in
             guard let changes = condition.changes else { return nil }
@@ -807,6 +856,7 @@ extension ReachabilityGraph {
                 }))
             })
         }
+        // Enabledness was collected before projection, including edges that VIEW redirected.
         let indexedEnabledness = enabledness.map { selected in
             Dictionary(uniqueKeysWithValues: selected.enumerated().map { scope, values in
                 (scope, Dictionary(uniqueKeysWithValues: values.enumerated().map { ($0.offset, $0.element) }))
@@ -859,6 +909,7 @@ extension ReachabilityGraph {
             successors[machine.snapshot] = result
             return result
         }
+        let (offsets, targets, actions) = (witnessEdges.offsets, witnessEdges.targets, witnessEdges.actions)
         for source in snapshots.indices {
             try Task.checkCancellation()
             let abstract = mapped[source]

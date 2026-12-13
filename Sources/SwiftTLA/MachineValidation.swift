@@ -266,6 +266,15 @@ public struct MachineValidationObservation<Machine: StateMachine>: Sendable {
     }
 }
 
+/// Distinguishes observed complete-state edges from VIEW redirects in the edge stream.
+package struct ValidationViewEvidence: Sendable {
+    var omittedInitial = false
+    /// Zero-based positions in the emitted edge stream.
+    var redirectedEdges: Set<Int> = []
+
+    var omittedSnapshots: Bool { omittedInitial || !redirectedEdges.isEmpty }
+}
+
 public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable {
     public enum Completion: Equatable, Sendable {
         case exhausted
@@ -293,6 +302,7 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     package let orderedActionFailureHistory: [ValidationActionFailureOccurrence]?
     /// A run that retains a graph returns the first failure of a fairness query here instead of throwing it.
     package let fairnessFailure: (any Error)?
+    package let viewEvidence: ValidationViewEvidence?
     let traversal: NativeTraversalCoverage?
 }
 
@@ -476,6 +486,8 @@ public enum MachineValidator {
         if initialFailure != nil { try frontier.send(.recordEvaluationFailure) }
         var initialCount = 0
         var edgeCount = 0
+        var viewEvidence: ValidationViewEvidence? = usesView && (retainsGraph || checking.capturesViewEvidence) ? .init() : nil
+        var viewRepresentatives: [Machine.Snapshot]? = viewEvidence == nil ? nil : []
         var maximumLevel = 0
         var violated: Set<Machine.Property> = []
         var reached: Set<Machine.Property> = []
@@ -542,7 +554,8 @@ public enum MachineValidator {
                     eventNanoseconds: eventNanoseconds,
                     successorCalls: successorCalls),
                   orderedActionFailureHistory: orderedActionFailureHistory,
-                  fairnessFailure: retainsGraph ? fairnessFailure : nil, traversal: traversalCoverage())
+                  fairnessFailure: retainsGraph ? fairnessFailure : nil,
+                  viewEvidence: viewEvidence, traversal: traversalCoverage())
         }
 
         func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil) throws {
@@ -632,6 +645,7 @@ public enum MachineValidator {
             let insertStarted = DispatchTime.now().uptimeNanoseconds
             let id = frontier.recordIdentity(value, at: lookup)
             seenInsertNanoseconds += DispatchTime.now().uptimeNanoseconds - insertStarted
+            viewRepresentatives?.append(snapshot)
             for scope in fairness.indices { fairnessEnabledness[scope].append(false) }
             maximumLevel = max(maximumLevel, level)
             if initial { initialCount += 1 }
@@ -648,6 +662,9 @@ public enum MachineValidator {
                 let snapshot = machine.snapshot
                 let value = admitted ? try identity(machine, 1) : nil
                 let lookup = value.map(stateID)
+                if let id = lookup?.id, let representative = viewRepresentatives?[id], representative != snapshot {
+                    viewEvidence?.omittedInitial = true
+                }
                 if !admitted || lookup?.id == nil {
                     let reached = try checkReachability(machine, atLevel: 1, predecessor: nil, action: nil, identity: value)
                     let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil, identity: value)
@@ -746,6 +763,9 @@ public enum MachineValidator {
                     let value = try identity(successor, successorLevel)
                     let lookup = stateID(value)
                     if let target = lookup.id {
+                        if let representative = viewRepresentatives?[target], representative != snapshot {
+                            viewEvidence?.redirectedEdges.insert(edgeCount)
+                        }
                         edgeCount += 1
                         try emitEvent(.edge(source: source, action: action, target: target))
                         return true

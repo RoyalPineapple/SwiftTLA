@@ -2,7 +2,7 @@ import Foundation
 import Testing
 
 struct AuthoredBranchWitnessTests {
-    @Test("equal native yields keep their own guard range before deduplication")
+    @Test("authored branch reports retain each yield while dispatch distinguishes complete snapshots")
     func equalYields() throws {
         let client = try runExternalGeneratedConsumer(#"""
         import Foundation
@@ -11,17 +11,28 @@ struct AuthoredBranchWitnessTests {
         // 🕰 — addresses below must index the original UTF-8 source.
         @TLAModel
         struct Duplicate {
-            struct State { var value: Int }
-            enum Step: String, CaseIterable, Sendable { case advance }
+            struct State {
+                var value: Int
+                var route: Int
+            }
+            enum Step: String, CaseIterable, Sendable { case advance, alternate }
             static var spec: TLASpec {
-                #spec(State.self, actions: Step.self, initially: .init(value: 0...2)) { state in
+                #spec(State.self, actions: Step.self, initially: .init(value: 0...2, route: 0...2)) { state in
                     Algorithm("advanceValue") {
-                        Loop(Step.advance) {
+                        Do(Step.advance) {
                             Either {
-                                When(state.value < 2) { state.value += 1 } // first
-                                When(state.value < 2) { state.value += 1 } // second
+                                When(state.value < 2) { // first
+                                    state.value += 1
+                                    Goto(Step.advance)
+                                }
+                                When(state.value < 2) { // second
+                                    Guard(state.route != 1)
+                                    state.value += 1
+                                    If(state.route == 2) { Goto(Step.alternate) } else: { Goto(Step.advance) }
+                                }
                             }
                         }
+                        Do(Step.alternate) { Goto(Step.advance) }
                     }
                     Invariant("Safe") { state.value < 2 }
                 }
@@ -29,18 +40,39 @@ struct AuthoredBranchWitnessTests {
         }
         @main struct Client {
             static func main() throws {
-                let start = try Duplicate.makeMachine(.init(value: 0))
-                var context = CheckingContext(registers: try start.initialCheckingRegisters())
-                context.startRecordingBranchYields()
-                let successors = try start.successors(checking: &context)
-                let yields = context.finishRecordingBranchYields()
-                precondition(successors.count == 1 && successors[0].action == .advance)
-                var sent = start
-                try sent.send(.advance)
-                precondition(sent.snapshot == successors[0].machine.snapshot && sent.state.value == 1)
-                precondition(yields.map(\.retained) == [true, false])
-                let origins = yields.compactMap { $0.arm.flatMap { Duplicate.authoredBranchLocations[$0] } }
+                let originsByRoute = try (0...2).map { route in
+                    let start = try Duplicate.makeMachine(.init(value: 0, route: route))
+                    var context = CheckingContext(registers: try start.initialCheckingRegisters())
+                    context.startRecordingBranchYields()
+                    let successors = try start.successors(checking: &context)
+                    let yields = context.finishRecordingBranchYields()
+                    precondition(successors.allSatisfy { $0.action == .advance })
+                    let selected = try start.successors(for: .advance)
+                    precondition(selected.map(\.snapshot) == successors.map(\.machine.snapshot))
+
+                    var sent = start
+                    if route == 2 {
+                        precondition(yields.map(\.retained) == [true, true] && successors.count == 2)
+                        precondition(selected[0].state == selected[1].state && selected[0].state.value == 1)
+                        precondition(selected[0].snapshot != selected[1].snapshot)
+                        let continuations = try selected.map { try $0.enabledActions() }
+                        precondition(continuations == [[.advance], [.alternate]])
+                        do {
+                            try sent.send(.advance)
+                            fatalError("Different hidden control states must be ambiguous")
+                        } catch GeneratedMachineError.ambiguousAction {}
+                        precondition(sent.snapshot == start.snapshot)
+                    } else {
+                        precondition(yields.map(\.retained) == (route == 0 ? [true, false] : [true]))
+                        precondition(successors.count == 1)
+                        try sent.send(.advance)
+                        precondition(sent.snapshot == successors[0].machine.snapshot && sent.state.value == 1)
+                    }
+                    return yields.compactMap { $0.arm.flatMap { Duplicate.authoredBranchLocations[$0] } }
+                }
+                let origins = originsByRoute[0]
                 precondition(origins.count == 2 && origins[0] != origins[1])
+                precondition(originsByRoute[1] == [origins[0]] && originsByRoute[2] == origins)
                 let lines = try String(contentsOfFile: #filePath, encoding: .utf8).components(separatedBy: "\n")
                 for (index, source) in origins.enumerated() {
                     precondition(source.file == #filePath && source.line == source.endLine)
@@ -50,7 +82,7 @@ struct AuthoredBranchWitnessTests {
                     precondition(line.hasSuffix(index == 0 ? "// first" : "// second"))
                 }
                 for initial in 0...2 {
-                    let machine = try Duplicate.makeMachine(.init(value: initial))
+                    let machine = try Duplicate.makeMachine(.init(value: initial, route: 0))
                     let report = try machine.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 10)
                     guard case .counterexample(let witness) = report.outcome else { fatalError(report.description) }
                     precondition(witness.trace.map { $0.state.state.value } == Array(initial...2))
@@ -59,12 +91,12 @@ struct AuthoredBranchWitnessTests {
                     let replayed = try machine.replay(witness)
                     precondition(replayed.state.value == 2)
                 }
-                print("distinct guard ranges, retained incoming edges, and replay verified")
+                print("one yield, equal yields, distinct hidden destinations, and replay verified")
             }
         }
         """#)
         try #require(client.status == 0, "\(client.output)")
-        #expect(client.output.contains("distinct guard ranges, retained incoming edges, and replay verified"))
+        #expect(client.output.contains("one yield, equal yields, distinct hidden destinations, and replay verified"))
     }
 
     @Test("the README midnight mutation links to its build-time guard and moves with the source")

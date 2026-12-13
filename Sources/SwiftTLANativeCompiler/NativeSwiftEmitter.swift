@@ -6,7 +6,6 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 // Resolve scalar types through the library, outside user model declarations.
-let nativeBoolTypeTokens = ["SwiftTLA", ".", "TLAValue", ".", "BooleanLiteralType"]
 let nativeStringTypeTokens = ["SwiftTLA", ".", "TLAValue", ".", "StringLiteralType"]
 let nativeIntType = nativeIntTypeTokens.joined()
 let nativeBoolType = nativeBoolTypeTokens.joined()

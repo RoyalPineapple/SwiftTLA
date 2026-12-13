@@ -134,6 +134,40 @@ private enum CompilerPipelineInitializationModel {
 
 @Suite("Compiler pipeline canonicalization")
 struct CompilerPipelineCanonicalizationTests {
+    @Test("Equal-looking expression occurrences remain distinct while copies keep identity")
+    func preservesCompiledExpressionOccurrenceIdentity() throws {
+        let row = CompiledExpression(operation: .value(.integer(7)), resultType: .int, children: [])
+        let separate = CompiledExpression(operation: row.operation, resultType: row.resultType, children: row.children)
+        let copy = row
+        #expect(row.hasSameOccurrence(as: copy))
+        #expect(!row.hasSameOccurrence(as: separate))
+        var cache = [row: 10]
+        cache[separate] = 20
+        #expect(cache.count == 2)
+        #expect(cache[copy] == 10)
+        #expect(cache[separate] == 20)
+    }
+
+    @Test("Identically rendered literal constructors keep distinct source keys and fingerprints")
+    func separatesLiteralConstructorsWithIdenticalRendering() throws {
+        let pairs: [(TLAValue, TLAValue)] = [
+            (.constant("TRUE"), .bool(true)),
+            (.constant("42"), .int(42)),
+            (.record(TLARecord([])), .function([:])),
+        ]
+        for (lhs, rhs) in pairs {
+            try #require(lhs.description == rhs.description)
+            #expect(alphaKey(StateExpr.value(lhs)) != alphaKey(StateExpr.value(rhs)))
+        }
+
+        // Keep both inputs valid models and traverse the actual compilation fingerprint.
+        let emptyRecord = try canonicalTestSpec(variables: [("value", .value(.record(TLARecord([]))))]).compile()
+        let emptyFunction = try canonicalTestSpec(variables: [("value", .value(.function([:])))]).compile()
+        let anotherEmptyRecord = try canonicalTestSpec(variables: [("value", .value(.record(TLARecord([]))))]).compile()
+        #expect(emptyRecord.identity != emptyFunction.identity)
+        #expect(emptyRecord.identity == anotherEmptyRecord.identity)
+    }
+
     @Test("compiler-generated binders are formal identifiers")
     func generatedBindersUseFormalIdentifiers() {
         let name = generatedBinderName(file: "Module/SpecParser+Algorithm.swift", line: 12, column: 3)

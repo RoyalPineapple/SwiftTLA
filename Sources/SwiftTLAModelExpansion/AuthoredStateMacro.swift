@@ -26,20 +26,20 @@ extension AuthoredStateExpansion {
             // Public default arguments run in the client. Keep the authored expression in the defining module.
             // The helper is named by its field, not by the host's unique-name scheme, so every driver writes the same name.
             let name = "_swiftTLAStateDefault_" + field.name
-            defaultMembers.append("@usableFromInline internal static func \(raw: name)() -> \(raw: field.type) { \(value) }")
+            defaultMembers.append("@usableFromInline internal static func \(raw: name)() -> \(raw: field.emittedType) { \(value) }")
             let call = "\(state.name.text).\(name)()"
             defaultCalls[value] = call
             return call
         }
         func preferredValue(_ expression: String, for field: AuthoredStateField) -> String {
             // Moving a memberwise argument into the generic .value call loses the field's context for literals.
-            ".value((\(expression)) as \(field.type))"
+            ".value((\(expression)) as \(field.emittedType))"
         }
         let parameters = fields.map { field in
-            "\(field.identifier.text): \(field.type)" + (field.initial.map { " = " + defaultValue($0, for: field) } ?? "")
+            "\(field.identifier.text): \(field.emittedType)" + (field.initial.map { " = " + defaultValue($0, for: field) } ?? "")
         }.joined(separator: ", ")
         let assignments = fields.map { "self.\($0.identifier.text) = \($0.identifier.text)" }.joined(separator: "\n")
-        let handles = fields.map { "public let \($0.identifier.text): SwiftTLA.SharedVariable<\($0.type)>" }.joined(separator: "\n")
+        let handles = fields.map { "public let \($0.identifier.text): SwiftTLA.SharedVariable<\($0.emittedType)>" }.joined(separator: "\n")
         func bindings(scoped: Bool, fixed: Bool = false) -> String { fields.map { field in
             let value = fixed ? field.fixedInitial : (field.preferredInitial == nil ? field.initial : nil)
             let argument: String
@@ -80,12 +80,14 @@ extension AuthoredStateExpansion {
         }
         if ranged.isEmpty { members.append("public typealias InitialDomains = Void") }
         else {
-            func domainType(_ field: AuthoredStateField) -> String { usesIntRange(field) ? "ClosedRange<SwiftTLA.TLAValue.IntegerLiteralType>" : "SwiftTLA.FieldInitialValue<\(field.type)>" }
+            func domainType(_ field: AuthoredStateField) -> String {
+                usesIntRange(field) ? "ClosedRange<SwiftTLA.TLAValue.IntegerLiteralType>" : "SwiftTLA.FieldInitialValue<\(field.emittedType)>"
+            }
             let properties = ranged.map { "public let \($0.identifier.text): \(domainType($0))" + ($0.preferredInitial == nil ? "" : "?") }.joined(separator: "\n")
             let parameters = ranged.map { "\($0.identifier.text): \(domainType($0))" + ($0.preferredInitial == nil ? "" : "? = nil") }.joined(separator: ", ")
             let assignments = ranged.map { "self.\($0.identifier.text) = \($0.identifier.text)" }.joined(separator: "\n")
             let initialFields = ranged.map { field in
-                "\(field.identifier.text): SwiftTLA.FieldInitialValue<\(field.type)>" +
+                "\(field.identifier.text): SwiftTLA.FieldInitialValue<\(field.emittedType)>" +
                     (field.preferredInitial.map { " = " + preferredValue(defaultValue($0, for: field), for: field) } ?? "")
             }.joined(separator: ", ")
             members.append("public static func initially(in scope: SwiftTLA.SpecificationScope, \(raw: initialFields)) -> Fields { Fields(\(raw: bindings(scoped: true))) }")

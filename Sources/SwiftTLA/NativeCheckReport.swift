@@ -366,8 +366,12 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                 } else if Machine.invariantProperties.contains(property) {
                     appendResult(property, observed: .satisfied, verdict: "HELD in every checked state")
                 } else if Machine.refinementProperties.contains(property) {
-                    let held = graph.refinementFailures[property] == nil
-                    appendResult(property, observed: held ? .satisfied : .violated, verdict: held ? "HELD" : "VIOLATED")
+                    switch graph.refinementVerdict(for: property) {
+                    case .satisfied: appendResult(property, observed: .satisfied, verdict: "HELD")
+                    case .violated: appendResult(property, observed: .violated, verdict: "VIOLATED")
+                    case .unavailable:
+                        appendResult(property, observed: nil, verdict: "UNDETERMINED · VIEW omitted snapshots")
+                    }
                 } else {
                     appendResult(property, observed: nil, verdict: "UNDETERMINED · missing result")
                 }

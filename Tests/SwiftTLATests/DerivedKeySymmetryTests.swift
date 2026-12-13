@@ -4,6 +4,13 @@ import Testing
 @testable import SwiftTLANativeCompiler
 
 private typealias Value = SwiftTLA.ModelValue
+private typealias RootedMachine = RootedVisit<Value>.Machine
+
+private struct RootedEdge: Hashable {
+    let source: [Value]
+    let action: RootedMachine.Action
+    let target: [Value]
+}
 
 /// The scenario's export over `count` model values, with every invariant selected.
 private func keyedVisitExport(keys count: Int) throws -> TLAModuleBundle {
@@ -49,6 +56,81 @@ struct DerivedKeySymmetryTests {
         #expect(bundle.tla.contains("CONSTANT KeySymmetryClasses"), "\(bundle.tla)")
         #expect(!bundle.tla.contains("Permutations(Key)"), "\(bundle.tla)")
         #expect(try declaredKeySymmetryClasses(bundle) == [["k2", "k3", "k4"]])
+    }
+
+    @Test("each fixed root has its own complete graph and every concrete witness replays", arguments: 1...3)
+    func rootedInputsHaveExactGraphs(count: Int) throws {
+        let keys = Value.first(count)
+        let model = try CompiledModel(contentsOf: derivedKeySymmetryFixtures, declarationNamed: "RootedVisit")
+        for first in keys {
+            let remaining = keys.filter { $0 != first }
+            let run = RootedMachine.ValidationScenario.run("rooted-\(count)-\(first)",
+                configuration: .init(keys: Set(keys), first: first),
+                checking: [.seenIsConfigured], deadlock: .violated)
+            let starts = try run.initialMachines()
+            try #require(starts.count == 1)
+            let initial = try #require(starts.first)
+            let graph = try run.explore(maximumStates: 16)
+            try checkRootedGraph(graph, initial: initial, first: first, remaining: remaining)
+
+            // Of at most two non-root keys, only a pair gives TLC a nontrivial permutation.
+            let classes = try declaredKeySymmetryClasses(model.render(validation: run).tlaBundle)
+            #expect(classes == (remaining.count == 2 ? [remaining.map(\.description)] : nil), "root \(first)")
+        }
+    }
+
+    @Test("two roots over the same key domain cannot share an exploration")
+    func differentRootsCannotShareARun() throws {
+        let keys = Value.first(3)
+        let first = try RootedMachine.makeMachine(configuration: .init(keys: Set(keys), first: keys[0]))
+        let second = try RootedMachine.makeMachine(configuration: .init(keys: Set(keys), first: keys[1]))
+        #expect(first.snapshot == second.snapshot)
+        #expect(throws: ExplorationError.configurationMismatch) {
+            try ReachabilityGraph(initialMachines: [first, second], maximumStates: 16)
+        }
+    }
+
+    private func checkRootedGraph(_ graph: ReachabilityGraph<RootedMachine>, initial: RootedMachine,
+                                  first: Value, remaining: [Value]) throws {
+        let oneMore = remaining.map { [first, $0] }
+        let twoMore = remaining.flatMap { second in
+            remaining.filter { $0 != second }.map { [first, second, $0] }
+        }
+        let histories = Set([[], [first]] + oneMore + twoMore)
+        let expectedEdges = Set(histories.compactMap { history in
+            history.last.map { RootedEdge(source: Array(history.dropLast()), action: .insert(key: $0), target: history) }
+        })
+        let terminals = Set(histories.filter { $0.count == remaining.count + 1 })
+
+        let transitions = graph.transitions
+        #expect(graph.initialStates == [initial.snapshot])
+        #expect(initial.state.last.isEmpty && initial.state.seen.isEmpty)
+        #expect(Set(transitions.keys.map(\.state.last)) == histories, "root \(first)")
+        #expect(transitions.count == histories.count)
+        let edges = transitions.flatMap { source, successors in
+            successors.map { RootedEdge(source: source.state.last, action: $0.action, target: $0.target.state.last) }
+        }
+        #expect(Set(edges) == expectedEdges, "root \(first)")
+        #expect(edges.count == expectedEdges.count)
+        #expect(Set(graph.deadlockedStates.map(\.state.last)) == terminals)
+        #expect(Set(graph.safetyViolations.keys.map(\.state.last)) == terminals)
+        #expect(graph.safetyViolations.values.allSatisfy { $0 == [.deadlock] })
+
+        for snapshot in transitions.keys {
+            #expect(snapshot.state.seen == Set(snapshot.state.last))
+            let trace = try graph.trace(to: snapshot)
+            #expect(trace.count == snapshot.state.last.count + 1)
+            #expect(trace.first?.state == initial.snapshot)
+            #expect(trace.first?.action == nil)
+            var replay = initial
+            for step in trace.dropFirst() {
+                let action = try #require(step.action)
+                try replay.send(action)
+                #expect(replay.snapshot == step.state)
+            }
+            #expect(replay.snapshot == snapshot)
+            #expect(replay.configuration.first == first)
+        }
     }
 
     @Test("a configuration that tells every key apart gets no symmetry")

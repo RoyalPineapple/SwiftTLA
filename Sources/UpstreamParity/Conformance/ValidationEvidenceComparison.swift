@@ -19,6 +19,7 @@ package struct ValidationEvidenceComparisonReport: Codable, Sendable {
 
 package enum ValidationEvidenceComparisonError: Error, Equatable {
     case invalidEvidence(String)
+    case generatedTLCStateLimitExceeded(maximumStates: Int, observedStates: Int)
     case sortingFailed(Int32)
     case spoolingFailed(Int32)
 }
@@ -62,15 +63,33 @@ package enum ValidationEvidenceComparison {
         let caseID: String
         let actions: [RenderedAction]
         let directory: URL
+        private let maximumStates: Int
 
-        package init(oracle: URL, caseID: String, actions: [RenderedAction], directory: URL, executable: URL? = nil) throws {
+        package init(
+            native: URL, oracle: URL, caseID: String, maximumStates: Int,
+            actions: [RenderedAction], directory: URL, executable: URL? = nil
+        ) throws {
             self.input = oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz")
             self.caseID = caseID
             self.actions = actions
             self.directory = directory
+            self.maximumStates = maximumStates
+            let decoder = JSONDecoder()
+            let swift = try decoder.decode(NativeValidationReport.self,
+                from: Data(contentsOf: native.appendingPathComponent("report.json")))
+            let tlc = try decoder.decode(GeneratedTLCOracleReport.self,
+                from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
+            try requireBudget(native: swift.maximumStates, generated: tlc.maximumStates)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             try measured("shared generated TLC spool") {
                 _ = try spoolTLC(input, caseID: caseID, actions: actions, in: directory, executable: executable, kind: "native")
+            }
+        }
+
+        fileprivate func requireBudget(native: Int, generated: Int) throws {
+            guard native == maximumStates, generated == maximumStates else {
+                throw ValidationEvidenceComparisonError.invalidEvidence(
+                    "state limit mismatch: requested \(maximumStates), native \(native), generated TLC \(generated)")
             }
         }
 
@@ -89,8 +108,8 @@ package enum ValidationEvidenceComparison {
 
     package static func compareTLCGraphs(
         caseID: String, generated: URL, reference: URL,
-        actions: [RenderedAction], in directory: URL, spoolExecutable: URL? = nil,
-        prepared: GeneratedSpool? = nil, referenceKind: String = "reference"
+        actions: [RenderedAction], in directory: URL, maximumGeneratedStates: Int,
+        spoolExecutable: URL? = nil, prepared: GeneratedSpool? = nil, referenceKind: String = "reference"
     ) throws -> String? {
         let generatedRoot = directory.appendingPathComponent("generated-graph-spool")
         let referenceRoot = directory.appendingPathComponent("reference-graph-spool")
@@ -104,6 +123,7 @@ package enum ValidationEvidenceComparison {
             try spoolTLC(generated, caseID: caseID, actions: actions,
                 in: generatedRoot, executable: spoolExecutable, kind: "upstream", prepared: prepared)
         }
+        try requireGeneratedStateBudget(generatedGraph, maximumStates: maximumGeneratedStates)
         let referenceGraph = try measured("reference TLC spool") {
             try spoolTLC(reference, caseID: caseID, actions: actions,
                 in: referenceRoot, executable: spoolExecutable, kind: referenceKind)
@@ -150,6 +170,7 @@ package enum ValidationEvidenceComparison {
             from: Data(contentsOf: native.appendingPathComponent("report.json")))
         let tlc = try decoder.decode(GeneratedTLCOracleReport.self,
             from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
+        try prepared?.requireBudget(native: swift.maximumStates, generated: tlc.maximumStates)
         guard swift.schema == "swifttla.native-validation-report",
               tlc.schema == "swifttla.generated-tlc-oracle",
               tlc.caseID == caseID, swift.scenario == tlc.scenario,
@@ -208,6 +229,7 @@ package enum ValidationEvidenceComparison {
                         caseID: caseID, actions: actions, in: tlcRoot,
                         executable: spoolExecutable, kind: "native", prepared: prepared)
                 }
+                try requireGeneratedStateBudget(tlcGraph, maximumStates: tlc.maximumStates)
                 difference = try measured("complete graph") {
                     try Self.compareGraph(swiftGraph: swiftGraph, tlcGraph: tlcGraph,
                         swiftRoot: swiftRoot, tlcRoot: tlcRoot)
@@ -365,6 +387,13 @@ package enum ValidationEvidenceComparison {
             self.edgeCount = edgeCount
             self.binaryEdges = binaryEdges
             self.witness = witness
+        }
+    }
+
+    private static func requireGeneratedStateBudget(_ graph: Spool, maximumStates: Int) throws {
+        guard graph.stateCount <= maximumStates else {
+            throw ValidationEvidenceComparisonError.generatedTLCStateLimitExceeded(
+                maximumStates: maximumStates, observedStates: graph.stateCount)
         }
     }
 

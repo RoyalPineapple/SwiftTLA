@@ -41,7 +41,7 @@ LAYERS = (
     "corpus",
     "in-compiler-validation",
 )
-STATES = ("open", "closed")
+STATES = ("open", "closed", "retired")
 DEFAULT_LEDGER = "Verification/Ledger/constructs.json"
 DEFAULT_STATUS = "Verification/Ledger/STATUS.md"
 GENERATOR_COMMAND = "python3 scripts/check-construct-ledger.py --write-status"
@@ -170,22 +170,18 @@ class TestDecl:
     func: str
     display: str | None
     signature: str
-    line: int
+    position: int
 
 
 @dataclass
 class SuiteDecl:
     type_name: str
     display: str | None
-    tests: dict[str, TestDecl] = field(default_factory=dict)
+    tests: list[TestDecl] = field(default_factory=list)
 
     def find_test(self, name: str) -> TestDecl | None:
-        if name in self.tests:
-            return self.tests[name]
-        for t in self.tests.values():
-            if name == t.display or name == t.signature:
-                return t
-        return None
+        matches = [test for test in self.tests if name in (test.func, test.display, test.signature)]
+        return matches[0] if len(matches) == 1 else None
 
 
 TYPE_DECL = re.compile(
@@ -221,9 +217,6 @@ def index_swift_file(path: str) -> dict[str, SuiteDecl]:
     next_attr = next(attr_iter, None)
     last_suite_attr: int | None = None
 
-    def lineno(pos: int) -> int:
-        return text.count("\n", 0, pos) + 1
-
     i = 0
     n = len(blanked)
     while i < n:
@@ -248,12 +241,12 @@ def index_swift_file(path: str) -> dict[str, SuiteDecl]:
                     params = blanked[open_paren + 1 : j]
                     owner = next((t for t, _ in reversed(stack) if t), None) or "<top-level>"
                     suite = suites.setdefault(owner, SuiteDecl(owner, None))
-                    suite.tests[name] = TestDecl(
+                    suite.tests.append(TestDecl(
                         func=name,
                         display=first_string_argument(text[pos : fm.start()]),
                         signature=function_signature(name, params),
-                        line=lineno(fm.start()),
-                    )
+                        position=fm.start(),
+                    ))
             next_attr = next(attr_iter, None)
         ch = blanked[i]
         if ch == "{":
@@ -300,20 +293,37 @@ class TestIndex:
                 return s
         return None
 
+    def console_owners(self) -> dict[str, list[tuple[str, int]]]:
+        # Parallel console lines lack suite identifiers. Even a test absent
+        # from the ledger can make a printed name ambiguous.
+        owners: dict[str, list[tuple[str, int]]] = {}
+        for directory, subdirs, names in os.walk(self.root):
+            subdirs[:] = [name for name in subdirs if not name.startswith(".")]
+            if "Tests" not in os.path.relpath(directory, self.root).split(os.sep):
+                continue
+            for name in names:
+                if not name.endswith(".swift"):
+                    continue
+                path = os.path.relpath(os.path.join(directory, name), self.root)
+                for suite in (self.file(path) or {}).values():
+                    for test in suite.tests:
+                        owners.setdefault(test.display or test.signature, []).append((path, test.position))
+        return owners
+
 
 # --------------------------------------------------------------------------
 # Test results
 # --------------------------------------------------------------------------
 
-LOG_PREFIX = re.compile(r"^(?:\d{4}-\d\d-\d\dT[\d:.]+Z )?")
-LOG_SUITE_START = re.compile(r"◇ Suite (\"(?:[^\"\\]|\\.)*\"|\S+) started\.")
-LOG_SUITE_END = re.compile(r"(?:✔|✘) Suite (\"(?:[^\"\\]|\\.)*\"|\S+) (?:passed|failed)")
-LOG_TEST_START = re.compile(r"◇ Test (\"(?:[^\"\\]|\\.)*\"|\S+) started\.")
-# A parameterized test prints `with N test cases` before its verdict.
-LOG_TEST_PASS = re.compile(r"✔ Test (\"(?:[^\"\\]|\\.)*\"|\S+) (?:with \d+ test cases? )?passed")
-LOG_TEST_FAIL = re.compile(r"✘ Test (\"(?:[^\"\\]|\\.)*\"|\S+) (?:with \d+ test cases? )?failed")
-LOG_TEST_SKIP = re.compile(r"➜ Test (\"(?:[^\"\\]|\\.)*\"|\S+) skipped")
-LOG_RUN_SUMMARY = re.compile(r"(✔|✘) Test run with (\d+) tests? in (\d+) suites? (passed|failed)")
+# Swift Testing uses portable markers on Linux and SF Symbols (private-use
+# Unicode) on Apple platforms. Anchor the grammar to exclude test-case rows
+# and messages that merely quote a verdict.
+LOG_PREFIX = r"^(?:\d{4}-\d\d-\d\dT[\d:.]+Z +)?[◇✔✘➜\U00100000-\U0010fffd] +"
+LOG_TEST = re.compile(
+    LOG_PREFIX + r'Test ("(?:[^"\\]|\\.)*"|\S+) '
+    r'(?:with \d+ test cases? )?(started|passed|failed|skipped)(?=\.| )'
+)
+LOG_RUN_SUMMARY = re.compile(LOG_PREFIX + r"Test run with \d+ tests? in \d+ suites? (?:passed|failed)\b")
 
 
 def _name(token: str) -> str:
@@ -324,54 +334,56 @@ def _name(token: str) -> str:
 
 @dataclass
 class Results:
-    # (suite name, test name) -> outcome; suite name is the innermost suite
-    # that was open when the result was printed ("" when unknown).
     outcomes: dict[tuple[str, str], str] = field(default_factory=dict)
-    by_test: dict[str, set[str]] = field(default_factory=dict)
+    console_outcomes: dict[tuple[str, int], str] = field(default_factory=dict)
     sources: list[str] = field(default_factory=list)
     summaries: list[str] = field(default_factory=list)
 
     def record(self, suite: str, test: str, outcome: str) -> None:
         key = (suite, test)
-        previous = self.outcomes.get(key)
         # A failure anywhere wins over a pass elsewhere (repeated runs).
-        if previous in ("failed",) and outcome != "failed":
-            return
-        if previous == "passed" and outcome in ("started", "skipped"):
-            return
-        self.outcomes[key] = outcome
-        self.by_test.setdefault(test, set()).add(suite)
+        previous = self.outcomes.get(key)
+        if previous != "failed" and (previous != "passed" or outcome != "skipped"):
+            self.outcomes[key] = outcome
 
-    def lookup(self, suite_names: list[str], test_names: list[str]) -> str:
-        for s in suite_names:
-            for t in test_names:
-                if (s, t) in self.outcomes:
-                    return self.outcomes[(s, t)]
+    def lookup(self, suite_names: list[str], test_names: list[str], location: tuple[str, int]) -> str:
+        available = {self.outcomes[(s, t)] for s in suite_names for t in test_names if (s, t) in self.outcomes}
+        if location in self.console_outcomes:
+            available.add(self.console_outcomes[location])
+        for outcome in ("failed", "passed", "ambiguous", "known issue", "skipped", "started"):
+            if outcome in available:
+                return outcome
         return "not run"
 
 
-def parse_console_log(path: str, results: Results) -> None:
-    stack: list[str] = []
+def parse_console_log(path: str, results: Results, owners: dict[str, list[tuple[str, int]]]) -> None:
+    events: dict[str, list[str]] = {}
     with open(path, encoding="utf-8", errors="replace") as handle:
-        for raw in handle:
-            line = LOG_PREFIX.sub("", raw.rstrip("\n"))
-            if m := LOG_SUITE_START.search(line):
-                stack.append(_name(m.group(1)))
-            elif m := LOG_SUITE_END.search(line):
-                name = _name(m.group(1))
-                if name in stack:
-                    while stack and stack.pop() != name:
-                        pass
-            elif m := LOG_TEST_PASS.search(line):
-                results.record(stack[-1] if stack else "", _name(m.group(1)), "passed")
-            elif m := LOG_TEST_FAIL.search(line):
-                results.record(stack[-1] if stack else "", _name(m.group(1)), "failed")
-            elif m := LOG_TEST_SKIP.search(line):
-                results.record(stack[-1] if stack else "", _name(m.group(1)), "skipped")
-            elif (m := LOG_TEST_START.search(line)) and m.group(1) != "run":
-                results.record(stack[-1] if stack else "", _name(m.group(1)), "started")
-            elif m := LOG_RUN_SUMMARY.search(line):
-                results.summaries.append(f"{os.path.basename(path)}: {m.group(0)}")
+        for line in handle:
+            if summary := LOG_RUN_SUMMARY.match(line):
+                results.summaries.append(f"{os.path.basename(path)}: {summary.group(0)}")
+            elif match := LOG_TEST.match(line):
+                token, outcome = match.groups()
+                if outcome == "passed" and "known issue" in line[match.end():]:
+                    outcome = "known issue"
+                events.setdefault(_name(token), []).append(outcome)
+
+    for name, outcomes in events.items():
+        declarations = owners.get(name, [])
+        # Without a unique source declaration and a unique runtime event,
+        # the console cannot establish which test supplied the result.
+        if len(declarations) != 1:
+            outcome = "ambiguous"
+        elif len(outcomes) == 2 and outcomes[0] == "started" and outcomes[1] != "started":
+            outcome = outcomes[1]
+        elif outcomes in (["started"], ["skipped"]):
+            outcome = outcomes[0]
+        else:
+            outcome = "ambiguous"
+        for location in declarations:
+            previous = results.console_outcomes.get(location)
+            if previous != "failed" and (previous != "passed" or outcome == "failed"):
+                results.console_outcomes[location] = outcome
 
 
 def parse_xunit(path: str, results: Results) -> None:
@@ -387,21 +399,20 @@ def parse_xunit(path: str, results: Results) -> None:
         else:
             outcome = "passed"
         results.record(suite, name, outcome)
-        # Swift Testing xUnit names unnamed tests `name()`; keep a bare form.
-        bare = re.sub(r"\(.*\)$", "", name)
-        if bare != name:
-            results.record(suite, bare, outcome)
 
 
-def load_results(paths: list[str]) -> Results:
+def load_results(paths: list[str], index: TestIndex) -> Results:
     results = Results()
+    owners = None
     for path in paths:
         with open(path, encoding="utf-8", errors="replace") as handle:
             head = handle.read(512).lstrip()
         if head.startswith("<?xml") or head.startswith("<testsuite"):
             parse_xunit(path, results)
         else:
-            parse_console_log(path, results)
+            if owners is None:
+                owners = index.console_owners()
+            parse_console_log(path, results, owners)
         results.sources.append(path)
     return results
 
@@ -464,6 +475,12 @@ def validate_schema(ledger: object, errors: list[str]) -> list[dict]:
         # Names match mechanisms: a layer is claimed only with its evidence.
         if ("ledger-tests" in layers) != bool(tests):
             errors.append(f"{where}: 'ledger-tests' layer must be present exactly when tests are listed")
+        if row.get("state") == "retired":
+            reason = row.get("note")
+            if not isinstance(reason, str) or not reason.strip():
+                errors.append(f"{where}: retired rows require a retirement reason in 'note'")
+            if tests or layers:
+                errors.append(f"{where}: retired rows cannot claim current evidence")
     return [r for r in constructs if isinstance(r, dict)]
 
 
@@ -486,10 +503,13 @@ def check(root: str, ledger_path: str, result_paths: list[str]):
     rows = validate_schema(ledger, errors)
 
     index = TestIndex(root)
-    results = load_results([p for p in result_paths]) if result_paths else None
+    results = load_results(result_paths, index) if result_paths else None
     reports: list[RowReport] = []
     for r in rows:
         rep = RowReport(r)
+        reports.append(rep)
+        if r.get("state") == "retired":
+            continue
         if results is not None:
             rep.passed = 0
         for t in r.get("tests", []):
@@ -514,8 +534,10 @@ def check(root: str, ledger_path: str, result_paths: list[str]):
             rep.found += 1
             if results is not None:
                 suite_names = [suite.type_name] + ([suite.display] if suite.display else [])
-                test_names = [n for n in (decl.display, decl.signature, decl.func) if n]
-                outcome = results.lookup(suite_names, test_names)
+                test_names = [n for n in (decl.display, decl.signature) if n]
+                if suite.find_test(decl.func) is decl:
+                    test_names.append(decl.func)
+                outcome = results.lookup(suite_names, test_names, (t["file"], decl.position))
                 if outcome == "passed":
                     rep.passed += 1
                 else:
@@ -526,7 +548,6 @@ def check(root: str, ledger_path: str, result_paths: list[str]):
                     errors.append(f"{r['id']}: {label} {shown}")
         if r.get("state") == "closed" and not r.get("tests"):
             warnings.append(f"{r['id']}: closed but names no guarding test")
-        reports.append(rep)
     return errors, warnings, reports, results
 
 
@@ -543,6 +564,7 @@ def render_status(reports: list[RowReport], results: Results | None, errors: lis
     total = len(reports)
     mapped = sum(1 for r in reports if r.row.get("tests"))
     closed = [r for r in reports if r.row.get("state") == "closed"]
+    retired = [r for r in reports if r.row.get("state") == "retired"]
     closed_without = [r for r in closed if not r.row.get("tests")]
     lines = [
         "# Construct ledger status",
@@ -568,7 +590,7 @@ def render_status(reports: list[RowReport], results: Results | None, errors: lis
     lines += [
         "## Summary",
         "",
-        f"- Rows: {total} ({len(closed)} closed, {total - len(closed)} open)",
+        f"- Rows: {total} ({len(closed)} closed, {total - len(closed) - len(retired)} open, {len(retired)} retired)",
         f"- Rows naming at least one test: {mapped}",
         f"- Closed rows naming no guarding test: {len(closed_without)}",
         f"- Problems found by this run: {len(errors)}",
@@ -584,6 +606,10 @@ def render_status(reports: list[RowReport], results: Results | None, errors: lis
             lines.append(f"- `{r.row['id']}` {cell(r.row.get('title', ''))}")
     else:
         lines.append("- none")
+    if retired:
+        lines += ["", "## Retired rows", "", "These IDs are retained for historical reference.", ""]
+        for r in retired:
+            lines.append(f"- `{r.row['id']}` {cell(str(r.row.get('note', '')))}")
     lines += [
         "",
         "## All rows",

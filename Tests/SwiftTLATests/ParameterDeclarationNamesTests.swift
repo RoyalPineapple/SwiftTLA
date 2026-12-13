@@ -1,3 +1,4 @@
+import SwiftTLACompilerSupport
 @testable import SwiftTLA
 import Testing
 @testable import SwiftTLAModelExpansion
@@ -115,6 +116,29 @@ import Testing
         #expect(first.description.parameters.first?.name == second.description.parameters.first?.name)
         #expect(first.description.parameters.first?.displayName == "Visit limit")
         #expect(second.description.parameters.first?.displayName == "Maximum visits")
+    }
+
+    @Test("An accepted keyword parameter uses its legal constant in declarations and reads",
+          arguments: ["IF", "LET", "CONSTANTS", "TRUE", "BOOLEAN", "STRING"])
+    func keywordParametersRetainSourceAndFormalNames(name: String) throws {
+        let spec = SpecParser.parseSpecClosure(named: "KeywordParameter", try parseSpecTestClosure("""
+        { scope in
+            let \(name) = scope.parameter(as: Bool.self)
+            Assume(\(name))
+        }
+        """))
+        let compilation = try spec.compile()
+        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let parameter = try #require(program.layout.parameters.first)
+        #expect(parameter.reference.name == name)
+        let physical = try #require(program.binderNames[parameter.binder])
+        #expect(physical != name && isTLADeclarationName(physical))
+
+        let module = try program.renderModule().renderedModuleSource
+        let lines = module.split(separator: "\n")
+        #expect(lines.contains("CONSTANTS \(physical)"))
+        #expect(lines.contains("ASSUME \(physical)"))
+        #expect(!lines.contains("ASSUME \(name)"))
     }
 
     @Test("equal parameter labels preserve distinct declarations")

@@ -44,7 +44,7 @@ func runUpstream(arguments: [String]) -> Never {
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
             let difference = try UpstreamTLCParity.compareRetainedGraphs(
                 id: declaration.id, actions: try declaration.renderModel().actions,
-                in: evidence, to: output,
+                maximumStates: declaration.exploration.maximumStateLimit, in: evidence, to: output,
                 spoolExecutable: validationExecutableURL())
             let result = difference == nil ? "exact" : "different"
             let report: [String: Any] = [
@@ -114,8 +114,8 @@ func runUpstream(arguments: [String]) -> Never {
                 }
                 let report = try UpstreamTLCParity.recompareCached(
                     id: declaration.id, decisive: declaration.comparisonMode == .decisiveCounterexample,
-                    actions: declaration.renderModel().actions, in: directory,
-                    spoolExecutable: validationExecutableURL())
+                    actions: declaration.renderModel().actions, maximumStates: declaration.exploration.maximumStateLimit,
+                    in: directory, spoolExecutable: validationExecutableURL())
                 print("upstream \(declaration.id): \(report.result)")
                 exit(report.result == "exact" ? 0 : 2)
             }
@@ -262,12 +262,14 @@ func runUpstream(arguments: [String]) -> Never {
                               let scenario = try declaration.resolveScenario() else { throw UpstreamCommandError.usage }
                         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
                         let nativeModel = try renderCorpusValidation(scenario, rendered: batch.render(scenario))
-                        prepared = try .init(oracle: generatedOracle, caseID: declaration.id, actions: nativeModel.actions,
+                        let nativeEvidence = URL(fileURLWithPath: arguments[8]).standardizedFileURL
+                        prepared = try .init(native: nativeEvidence, oracle: generatedOracle, caseID: declaration.id,
+                            maximumStates: declaration.exploration.maximumStateLimit, actions: nativeModel.actions,
                             directory: workspace, executable: validationExecutableURL())
                         let comparisons = output.appendingPathComponent("native-comparison")
                         try FileManager.default.createDirectory(at: comparisons, withIntermediateDirectories: false)
                         let native = try ScenarioEvidenceComparison.compare(scenario: scenario, caseID: declaration.id,
-                            native: URL(fileURLWithPath: arguments[8]).standardizedFileURL, oracle: generatedOracle,
+                            native: nativeEvidence, oracle: generatedOracle,
                             rendered: nativeModel, to: comparisons.appendingPathComponent(declaration.id),
                             spoolExecutable: validationExecutableURL(), prepared: prepared)
                         print("compare \(declaration.id): \(native.result)")

@@ -23,7 +23,7 @@ struct ActionDomainTests {
     @Test("Deep set operations preserve argument membership, grouping and the following action")
     func dispatchesNestedSetDomain() throws {
         var machine = try NestedSetActionDomain.Machine.makeMachine(configuration: .init(limit: 3))
-        #expect(Set(try machine.actionCandidates()) == [.select(item: 2), .select(item: 3), .reset])
+        #expect(try machine.actionCandidates() == [.select(item: 2), .select(item: 3), .reset])
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.select(item: 1)) }
         try machine.send(.select(item: 2))
         #expect(machine.state.value == 2)
