@@ -130,12 +130,7 @@ let report = try scenario.checkReport(maximumStates: 256)
 
 The [camera scenario](Examples/ApplePlatformExamples/Sources/AVPipeline/CameraChecks.swift#L8-L15) uses two attempt IDs and two media IDs. The [check](Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/CameraAdoptionProofTests.swift#L31-L54) explored every reachable state, reached all five goals and satisfied the rule for returning to live preview. The 256-state limit is a budget. A search that hits the limit with work left is incomplete.
 
-The [app](Examples/ApplePlatformExamples/Sources/AVPipelineExample/Camera.swift#L7-L21) connects the generated machine to its AVFoundation driver.
-
-```swift
-workflow = try CameraWorkflow.Machine.live()
-    .connect { send in CameraDriver(media: media, send: send) }
-```
+The app connects the generated machine to its AVFoundation driver. The driver checks that a playback notification belongs to the current player and dispatches the close in the same main actor turn. [Camera app](Examples/ApplePlatformExamples/Sources/AVPipelineExample/Camera.swift) · [AVFoundation driver](Examples/ApplePlatformExamples/Sources/AVPipelineExample/CameraDriver.swift)
 
 The app runs the same transition code with [larger limits](Examples/ApplePlatformExamples/Sources/AVPipeline/CameraLiveMachine.swift). The check covers the requests made within the selected bounds. Whether a file actually disappears depends on the [driver](Examples/ApplePlatformExamples/Sources/AVPipelineExample/CameraDriver.swift#L113-L150) and the file system.
 
