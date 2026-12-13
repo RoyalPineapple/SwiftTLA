@@ -39,19 +39,30 @@ package enum PairedModelSource {
                      invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> Reading? {
         let members = declaration.memberBlock.members
         guard let specification = try PairedSpecificationSyntax.find(in: members) else { return nil }
-        guard let pair = declaration.as(EnumDeclSyntax.self)?.name.text,
+        guard let pairDeclaration = declaration.as(EnumDeclSyntax.self),
               !members.contains(where: { $0.decl.is(EnumCaseDeclSyntax.self) }) else {
             throw SourceParseDiagnostic(message: "Declare a pair as a case-less enum that holds its two models.",
                 source: specification.closure)
         }
+        let pair = pairDeclaration.name.text
         let first = try member(specification.first, handle: specification.firstHandle, in: members, pair: pair,
             closure: specification.closure, linked: linked, invariantLocation: invariantLocation)
         let second = try member(specification.second, handle: specification.secondHandle, in: members, pair: pair,
             closure: specification.closure, linked: linked, invariantLocation: invariantLocation)
 
+        let qualifiedPair = SourceTypeResolver.qualifiedName(of: pairDeclaration).split(separator: ".").map(String.init)
+        let pairQualifiers: Set<[String]> = [[], ["Self"], [pair], qualifiedPair]
+        var localNames: Set<String> = [specification.firstHandle, specification.secondHandle, specification.linkHandle]
         var wires: [PairedMachines.Wire] = []
         for item in specification.closure.statements {
-            guard let call = PairedSpecificationSyntax.deliveryCall(item) else { continue }
+            guard let call = PairedSpecificationSyntax.deliveryCall(item) else {
+                if let declaration = item.item.as(VariableDeclSyntax.self) {
+                    localNames.formUnion(declaration.bindings.compactMap {
+                        $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
+                    })
+                }
+                continue
+            }
             let delivery = try PairedSpecificationSyntax.delivery(call, in: specification)
             let fromFirst = delivery.senderHandle == first.handle
             let sender = fromFirst ? first : second, receiver = fromFirst ? second : first
@@ -112,6 +123,18 @@ package enum PairedModelSource {
                 throw SourceParseDiagnostic(message: "A payload wire requires the generated delivery reference.",
                     source: delivery.actionExpression, expected: reference, nextSafeAction: "Replace this reference with \(reference).",
                     replacementExpression: replacement)
+            } else if let base = delivery.actionExpression.base {
+                // A qualified member expression can compute a different action despite sharing a case name.
+                // Bind the qualifier to the receiver declaration before using that name.
+                guard let path = ParserSession.sourceTypePath(base), let root = path.first, !localNames.contains(root),
+                      path.dropLast().last == receiver.typeName,
+                      path.last == actions || (path.last == "Action" && hasActionAlias),
+                      pairQualifiers.contains(Array(path.dropLast(2))) else {
+                    let receiverType = "\(receiver.typeName).\(actions)"
+                    throw SourceParseDiagnostic(message: "Name a declared payload-free action of '\(receiverType)'.",
+                        source: delivery.actionExpression, expected: "a case of \(receiverType)",
+                        nextSafeAction: "Use a contextual action case or qualify it with '\(receiverType)'.")
+                }
             }
             wires.append(.init(from: fromFirst ? .first : .second, effect: delivery.effect, action: label,
                 unaccepted: delivery.discardsUnaccepted ? .discard : .fail))
