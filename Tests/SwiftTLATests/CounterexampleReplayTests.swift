@@ -21,8 +21,10 @@ struct CounterexampleReplayTests {
         try #require(witness.trace.map(\.action) == [nil, .enter, .advance, .advance])
         #expect(witness.trace[0].state.state == witness.trace[1].state.state)
         #expect(witness.trace[0].state != witness.trace[1].state)
-        #expect(report.description.contains("[snapshot 0]"))
-        #expect(report.description.contains("[snapshot 1]"))
+        let visible = start.describeForReport(witness.trace[0].state)
+        #expect(start.describeForReport(witness.trace[1].state) == visible)
+        #expect(report.description.contains("From \(visible) [snapshot 0]"))
+        #expect(report.description.contains(".enter → \(visible) [snapshot 1]"))
 
         let replay = try witness.replay(from: start)
         #expect(replay.dispatch == .publicSend)
@@ -33,18 +35,31 @@ struct CounterexampleReplayTests {
         #expect(replay.yields(at: 0).isEmpty)
         #expect(!replay.hasCompleteYieldEvidence(at: 0))
         #expect(replay.hasCompleteYieldEvidence(at: 2))
+        #expect(!replay.hasCompleteYieldEvidence(at: 3))
         #expect(replay.yields(at: 2).map(\.retained) == [true, false])
         let coalesced = try #require(replay.yields(at: 2).last?.arm)
         for index in 2...3 {
             let yields = replay.yields(at: index)
             let retained = try #require(yields.first(where: \.retained)?.arm)
-            if replay.hasCompleteYieldEvidence(at: index) {
-                #expect(yields.map(\.retained) == [true, false])
-            }
             #expect(retained != coalesced)
             #expect(Machine.authoredBranchLocations[retained] == witness.branch(at: index))
             #expect(Machine.authoredBranchLocations[retained] != Machine.authoredBranchLocations[coalesced])
         }
+    }
+
+    @Test("replay stops at the first incorrect control position even when public fields match")
+    func stopsAtFirstDivergentSnapshot() throws {
+        let start = try Machine.makeMachine(configuration: .init(route: 0))
+        let witness = try counterexample(from: start)
+        try #require(witness.trace.map(\.action) == [nil, .enter, .advance, .advance])
+        #expect(start.state == witness.trace[1].state.state)
+        #expect(start.snapshot != witness.trace[1].state)
+        var attempted: [Machine.Action] = []
+        do {
+            _ = try witness.replay(from: start) { _, action in attempted.append(action) }
+            Issue.record("Expected replay to reject staying at the initial control position")
+        } catch CounterexampleReplayError.snapshotMismatch(step: 1) {}
+        #expect(attempted == [.enter])
     }
 
     @Test("public replay carries checked yields after the action constraint rejects an earlier probe")

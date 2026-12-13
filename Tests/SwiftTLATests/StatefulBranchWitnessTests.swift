@@ -30,6 +30,28 @@ struct StatefulBranchWitnessTests {
             #expect(step == 2)
             #expect(reason as? NativeMachineEvaluationError == .checkingContextRequired)
         }
+
+        let replay = try witness.replay(from: start) { machine, action in
+            if action == .prepare {
+                try machine.send(action)
+                return
+            }
+            var fresh = CheckingContext(registers: try machine.initialCheckingRegisters())
+            fresh.startRecordingBranchYields()
+            let successors = try machine.successors(for: action, checking: &fresh)
+            try #require(successors.count == 1)
+            machine = try #require(successors.first)
+            let freshYields = fresh.finishRecordingBranchYields()
+            let freshArm = try #require(freshYields.first?.arm)
+            #expect(freshYields == [.init(arm: freshArm, retained: true)])
+            #expect(Machine.authoredBranchLocations[freshArm] == arms[0])
+        }
+        #expect(replay.dispatch == .callerSupplied)
+        #expect(replay.machine.snapshot == witness.trace.last?.state)
+        #expect(replay.hasCompleteYieldEvidence(at: 2))
+        let originalArm = try #require(replay.yields(at: 2).first?.arm)
+        #expect(replay.yields(at: 2) == [.init(arm: originalArm, retained: true)])
+        #expect(Machine.authoredBranchLocations[originalArm] == arms[1])
     }
 }
 
