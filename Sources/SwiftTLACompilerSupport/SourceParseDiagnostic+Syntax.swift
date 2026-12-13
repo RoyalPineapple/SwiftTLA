@@ -8,9 +8,11 @@ extension SourceParseDiagnostic {
         source: Node,
         expected: String = "a supported SwiftTLA declaration or expression",
         actual: String = "",
-        nextSafeAction: String = "Rewrite this source fragment using the supported SwiftTLA builder form, then compile again."
+        nextSafeAction: String = "Rewrite this source fragment using the supported SwiftTLA builder form, then compile again.",
+        replacementExpression: String? = nil
     ) {
-        let fragment = source.description.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fragment = replacementExpression == nil
+            ? source.description.trimmingCharacters(in: .whitespacesAndNewlines) : source.trimmedDescription
         self.init(
             code: nil,
             message: message,
@@ -22,7 +24,8 @@ extension SourceParseDiagnostic {
             ),
             expected: expected,
             actual: actual,
-            nextSafeAction: nextSafeAction
+            nextSafeAction: nextSafeAction,
+            replacementExpression: replacementExpression
         )
     }
 }

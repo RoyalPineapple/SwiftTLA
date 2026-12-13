@@ -275,10 +275,25 @@ package final class MacroCompilation: Sendable {
             return (action.swiftIdentifier.filter { $0 != "`" }, positions)
         }
     }
+
+    package var authoredDeliveryPayloadActions: [String] {
+        api.actions.compactMap { action in
+            let bindings = zip(program[action.compiledAction].bindings, action.bindings).filter { $0.1.isPublic }
+            guard !bindings.isEmpty, bindings.allSatisfy({ PairedMachines.isDeliveryPayloadType($0.0.generatedSwiftType) }) else {
+                return nil
+            }
+            return action.swiftIdentifier.filter { $0 != "`" }
+        }
+    }
 }
 
 /// Emits Swift through the same resolved-program visitor used by the source macro.
 package enum SwiftNativeCompiler {
+    static func hostTypeAlias(_ name: String, registered: String?) -> String? {
+        guard name != registered else { return nil }
+        return registered ?? "Machine." + name
+    }
+
     package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
         var emitter = NativeSwiftEmitter(model: compilation)
         if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
@@ -311,8 +326,10 @@ package enum SwiftNativeCompiler {
             }
         }
         let header = compilation.authoredHeader
-        for (role, registered) in [("State", header?.state), ("Action", header?.actions)] where role != registered {
-            declarations.append("public typealias \(raw: role) = \(raw: registered ?? "Machine." + role)")
+        for (role, registered) in [("State", header?.state), ("Action", header?.actions)] {
+            if let target = hostTypeAlias(role, registered: registered) {
+                declarations.append("public typealias \(raw: role) = \(raw: target)")
+            }
         }
         if header?.configuration == nil && !compilation.program.layout.parameters.isEmpty {
             declarations.append("public typealias Configuration = Machine.Configuration")

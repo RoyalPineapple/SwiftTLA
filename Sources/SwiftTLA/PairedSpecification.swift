@@ -54,6 +54,17 @@ public struct PairedDelivery: PairComponent {
     fileprivate let wire: PairedMachines.Wire
 }
 
+/// A generated receiver action and the ordered types of its delivered payload.
+public struct DeliveryAction<Action: Hashable & Sendable, each Value>: Sendable {
+    fileprivate let formalLabel: String
+
+    @_documentation(visibility: internal)
+    public init<Label: RawRepresentable>(_generated label: Label, declaring _: (repeat each Value) -> Action)
+    where Label.RawValue == String {
+        formalLabel = label.rawValue
+    }
+}
+
 @resultBuilder
 public enum PairBuilder {
     public static func buildExpression(_ component: some PairComponent) -> [any PairComponent] { [component] }
@@ -79,14 +90,13 @@ public func Deliver<Receiver: ModelDefinition>(
     wire(effect(), toward: receiver.sender, action: action.rawValue, unaccepted: unaccepted)
 }
 
-/// Delivers an effect with arguments to an action that takes the same arguments: `as: Model.Action.name`.
+/// Delivers an effect with arguments to an action that takes the same arguments: `as: Model.Action.Delivery.name`.
 public func Deliver<Receiver: ModelDefinition, each Value: TLAValueType>(
     _ effect: (repeat Expr<each Value>) -> TransitionEffectCall, to receiver: MachineInPair<Receiver>,
-    as action: (repeat each Value) -> Receiver.Action, unaccepted: UnacceptedDelivery = .fail
+    as action: DeliveryAction<Receiver.Action, repeat each Value>, unaccepted: UnacceptedDelivery = .fail
 ) -> PairedDelivery {
-    let sample = String(describing: action(repeat (each Value).defaultValue))
-    return wire(effect(repeat Expr<each Value>(.variable("_"))), toward: receiver.sender,
-        action: String(sample.prefix { $0 != "(" }), unaccepted: unaccepted)
+    wire(effect(repeat Expr<each Value>(.variable("_"))), toward: receiver.sender,
+        action: action.formalLabel, unaccepted: unaccepted)
 }
 
 // swiftlint:enable identifier_name

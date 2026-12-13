@@ -52,6 +52,7 @@ private struct DeclarationFacts {
     let variants: Set<String>
     let configurationIdentityFields: [String]
     let actionIdentityPayloads: [(name: String, positions: [Int])]
+    let deliveryPayloadActions: [String]
     let terminalActionName: String?
 
     init(_ model: MacroCompilation, types: NativeTypeDeclarations) {
@@ -68,6 +69,7 @@ private struct DeclarationFacts {
         stateIdentityFields = model.authoredStateIdentityFields
         configurationIdentityFields = model.authoredConfigurationIdentityFields
         actionIdentityPayloads = model.authoredActionIdentityPayloads
+        deliveryPayloadActions = model.authoredDeliveryPayloadActions
         terminalActionName = model.terminalActionName
     }
 }
@@ -128,6 +130,9 @@ extension ModelExpansion {
                 }
                 if let implicitTerminal {
                     arguments.append("implicitTerminal: \(String(reflecting: implicitTerminal))")
+                }
+                if !facts.deliveryPayloadActions.isEmpty {
+                    arguments.append("deliveryActions: [\(facts.deliveryPayloadActions.map { String(reflecting: $0) }.joined(separator: ", "))]")
                 }
                 return [AttributeSyntax(stringLiteral: "@_TLAActionPayloads(\(arguments.joined(separator: ", ")))")]
             }
@@ -218,6 +223,14 @@ extension ModelExpansion {
                     return "case `" + entry.name + "` = " + String(reflecting: value)
                 }.joined(separator: "\n")
                 members.append("public enum Label: String, CaseIterable, Sendable { \(raw: cases) }")
+                let deliveryActions = node.arguments?.as(LabeledExprListSyntax.self)?.first(where: {
+                    $0.label?.text == "deliveryActions"
+                })?.expression.as(ArrayExprSyntax.self)?.elements.compactMap {
+                    $0.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
+                } ?? []
+                if let delivery = payloadDeliveryMembers(in: action, selected: Set(deliveryActions)) {
+                    members.append(delivery)
+                }
             }
             return members
         }
@@ -264,6 +277,23 @@ extension ModelExpansion {
     }
 }
 
+private func payloadDeliveryMembers(in action: EnumDeclSyntax, selected: Set<String>) -> DeclSyntax? {
+    guard !selected.isEmpty else { return nil }
+    let actionType = action.name.trimmedDescription
+    let references = SourceDeclarationTypes.payloadDeliveryCases(in: action).compactMap { item -> String? in
+        let name = item.name.sourceIdentifierName
+        guard selected.contains(name), let parameters = item.parameterClause?.parameters else { return nil }
+        let payload = parameters.map { $0.type.trimmedDescription }.joined(separator: ", ")
+        return """
+            public static var `\(name)`: SwiftTLA.DeliveryAction<\(actionType), \(payload)> {
+                .init(_generated: \(actionType).Label.`\(name)`, declaring: \(actionType).`\(name)`)
+            }
+            """
+    }
+    guard !references.isEmpty else { return nil }
+    return "public enum Delivery { \(raw: references.joined(separator: "\n")) }"
+}
+
 private struct ModelDiagnostic: DiagnosticMessage {
     let message: String
     let diagnosticID: MessageID
@@ -275,6 +305,11 @@ private struct ModelDiagnostic: DiagnosticMessage {
     }
 }
 
+private struct UsePayloadDeliveryReference: FixItMessage {
+    let message = "Use the generated payload delivery reference"
+    let fixItID = MessageID(domain: "SwiftTLA", id: "use-payload-delivery-reference")
+}
+
 package func parserDiagnostic(
     _ diagnostic: SourceParseDiagnostic,
     in declaration: some DeclGroupSyntax
@@ -283,9 +318,19 @@ package func parserDiagnostic(
         location: diagnostic.sourceSpan.location
     )
     finder.walk(Syntax(declaration))
+    let node = finder.resolvedNode() ?? Syntax(declaration)
+    var fixes: [FixIt] = []
+    if let replacement = diagnostic.replacementExpression, node.is(MemberAccessExprSyntax.self),
+       node.trimmedDescription == diagnostic.source {
+        let updated = ExprSyntax(stringLiteral: replacement)
+            .with(\.leadingTrivia, node.leadingTrivia)
+            .with(\.trailingTrivia, node.trailingTrivia)
+        fixes.append(FixIt(message: UsePayloadDeliveryReference(), changes: [.replace(oldNode: node, newNode: Syntax(updated))]))
+    }
     return Diagnostic(
-        node: finder.resolvedNode() ?? Syntax(declaration),
-        message: ModelDiagnostic("unsupported-spec-expression", message: diagnostic.renderedMessage)
+        node: node,
+        message: ModelDiagnostic("unsupported-spec-expression", message: diagnostic.renderedMessage),
+        fixIts: fixes
     )
 }
 

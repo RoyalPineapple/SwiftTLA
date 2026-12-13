@@ -1,6 +1,9 @@
 import Foundation
+import SwiftParser
+import SwiftSyntax
 import Testing
 @testable import SwiftTLA
+import SwiftTLAModelExpansion
 import SwiftTLANativeCompiler
 
 /// A pair written in user code: what `#spec(running:_:)` builds at run time, and what the compiler reports.
@@ -36,6 +39,296 @@ struct PairedSpecificationTests {
             "desk_open", "desk_close", "desk_requested", "borrower_request", "borrower_received", "borrower_giveBack",
             "deliver_desk_recall", "discard_desk_recall", "deliver_borrower_request"
         ])
+    }
+
+    @Test("A payload delivery retains the declared receiver action when both cases have the same description")
+    func payloadDeliveryUsesDeclaredActionIdentity() throws {
+        typealias Pair = MisleadingMeterAndLog
+        let record = Pair.Log.Action.record(value: 0)
+        let discard = Pair.Log.Action.discard(value: 0)
+        try #require(record != discard && record.description == discard.description)
+        try #require(Pair.Log.Action.Label.record.rawValue == "StoreReading")
+        try #require(Pair.Log.Action.Label.discard.rawValue == "DiscardReading")
+
+        let source = try syntaxSource(Pair.self, in: "PairedMachineCheckingFixtures.swift")
+        let runtime = Pair.spec
+        try #require(runtime.diagnostics.isEmpty)
+        let sourceWire = try #require(source.sourceAtomicSteps.first { $0.model.label.name == "deliver_meter_reading" })
+        let runtimeWire = try #require(runtime.sourceAtomicSteps.first { $0.model.label.name == "deliver_meter_reading" })
+        #expect(runtimeWire.model.statements == sourceWire.model.statements)
+
+        var application = try Pair.Machine.makeMachine()
+        try application.send(.meter(.tick))
+        #expect(application.state.log.previous == 11)
+        #expect(application.state.log.last == 12)
+    }
+
+    @Test("The source compiler validates the receiver declaration and distinguishes same-typed delivery references")
+    func payloadDeliverySourceOwnerAndIdentity() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("PairedMachineCheckingFixtures.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        let name = "MisleadingMeterAndLog"
+        let record = "as: Log.Action.Delivery.record"
+        try #require(source.contains(record))
+
+        for (reference, diagnostic) in [
+            ("as: Meter.Action.Delivery.record", "Name a payload action of 'Log.Action'"),
+            ("as: OtherPair.Log.Action.Delivery.record", "Name the payload action as Receiver.Action.Delivery.name")
+        ] {
+            do {
+                _ = try CompiledModel(source: source.replacingOccurrences(of: record, with: reference), declarationNamed: name)
+                Issue.record("Expected the source compiler to reject \(reference)")
+            } catch let error as SourceParseDiagnostic {
+                #expect(error.message.contains(diagnostic))
+            }
+        }
+
+        let correct = try CompiledModel(source: source, declarationNamed: name).parsedSpecification
+        let changed = try CompiledModel(source: source.replacingOccurrences(of: record, with: "as: Log.Action.Delivery.discard"),
+            declarationNamed: name).parsedSpecification
+        let correctWire = try #require(correct.sourceAtomicSteps.first { $0.model.label.name == "deliver_meter_reading" })
+        let changedWire = try #require(changed.sourceAtomicSteps.first { $0.model.label.name == "deliver_meter_reading" })
+        #expect(correctWire.model.statements != changedWire.model.statements)
+    }
+
+    @Test("A payload wire can name the receiver's synthesized Action alias for its registered Step")
+    func payloadDeliveryAcceptsSynthesizedActionAlias() throws {
+        let canonicalSource = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAEffects enum ReadingEffect: Hashable, Sendable { case reading(value: Int) }
+
+            @TLAModel enum AliasDeliveryPair {
+                @TLAModel enum Meter {
+                    struct State { var sent = false }
+                    enum Action: String, CaseIterable, Sendable { case tick }
+                    static var spec: TLASpec {
+                        #spec(State.self, actions: Action.self, effects: ReadingEffect.self) { state, effects in
+                            Do(Action.tick, when: !state.sent) {
+                                state.sent.set(true)
+                                effects.reading(value: 1)
+                            }
+                        }
+                    }
+                }
+
+                @TLAModel enum Log {
+                    struct State { var last = 0 }
+                    enum Step: Hashable, Sendable { case record(value: Int) }
+                    typealias Backup = Step
+                    static var spec: TLASpec {
+                        #spec(State.self, actions: Step.self) { state in
+                            Do(Step.Label.record, over: IntRange(1, through: 2)) { value in state.last.set(value) }
+                        }
+                    }
+                }
+
+                static var spec: TLASpec {
+                    #spec(running: Meter.self, Log.self) { meter, log, link in
+                        Deliver(meter.effects.reading, to: log, as: Log.Step.Delivery.record)
+                    }
+                }
+            }
+            """
+        let client = """
+            import SwiftTLA
+
+            @main struct Client {
+                static func main() throws {
+                    let _: DeliveryAction<AliasDeliveryPair.Log.Step, Int> = AliasDeliveryPair.Log.Action.Delivery.record
+                    precondition(AliasDeliveryPair.Log.Action.Label.record.rawValue == "record")
+                    var machine = try AliasDeliveryPair.Machine.makeMachine()
+                    try machine.send(.meter(.tick))
+                    precondition(machine.state.log.last == 1)
+                }
+            }
+            """
+        let authorSpelling = "Log.Step.Delivery.record"
+        let aliasSpelling = "Log.Action.Delivery.record"
+        let aliasSource = canonicalSource.replacingOccurrences(of: authorSpelling, with: aliasSpelling)
+        let baseline = try CompiledModel(source: canonicalSource, declarationNamed: "AliasDeliveryPair").parsedSpecification
+        let generatedAlias = try runExternalGeneratedConsumer(files: [("Model.swift", canonicalSource), ("Client.swift", client)])
+        try #require(generatedAlias.status == 0, "\(generatedAlias.output)")
+        let alias = try CompiledModel(source: aliasSource, declarationNamed: "AliasDeliveryPair").parsedSpecification
+        #expect(alias.sourceAtomicSteps.map(\.model.statements) == baseline.sourceAtomicSteps.map(\.model.statements))
+        let wiredAlias = try runExternalGeneratedConsumer(files: [("Model.swift", aliasSource), ("Client.swift", client)])
+        #expect(wiredAlias.status == 0, "\(wiredAlias.output)")
+
+        for invalid in [
+            aliasSource.replacingOccurrences(of: aliasSpelling, with: "Meter.Action.Delivery.record"),
+            aliasSource.replacingOccurrences(of: aliasSpelling, with: "Log.Backup.Delivery.record"),
+            aliasSource.replacingOccurrences(of: "typealias Backup = Step", with: "enum Action { case unrelated }")
+        ] {
+            do {
+                _ = try CompiledModel(source: invalid, declarationNamed: "AliasDeliveryPair")
+                Issue.record("Expected rejection of an action path outside the receiver's registered or generated type")
+            } catch let error as SourceParseDiagnostic {
+                #expect(error.message.contains("Name a payload action of 'Log.Step'."))
+            }
+        }
+
+        let legacy = aliasSource.replacingOccurrences(of: aliasSpelling, with: "Log.Action.record")
+        do {
+            _ = try CompiledModel(source: legacy, declarationNamed: "AliasDeliveryPair")
+            Issue.record("Expected the synthesized alias's legacy constructor spelling to require migration")
+        } catch let error as SourceParseDiagnostic {
+            #expect(error.source == "Log.Action.record")
+            #expect(error.replacementExpression == aliasSpelling)
+        }
+
+        let occupied = legacy.replacingOccurrences(of: "enum Step: Hashable, Sendable {",
+            with: "enum Step: Hashable, Sendable { enum Delivery {} \n")
+        do {
+            _ = try CompiledModel(source: occupied, declarationNamed: "AliasDeliveryPair")
+            Issue.record("Expected the occupied name to prevent payload delivery reference generation")
+        } catch let error as SourceParseDiagnostic {
+            #expect(error.source == "Log.Action.record")
+            #expect(error.nextSafeAction == "Rename 'Delivery' in 'Log.Step' to make room for the generated payload references.")
+            #expect(error.replacementExpression == nil)
+        }
+    }
+
+    @Test("The payload migration fix targets only the authored reference", arguments: [false, true])
+    func payloadDeliveryMigrationFixPreservesSibling(malformedSibling: Bool) throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("PairedMachineCheckingFixtures.swift")
+        let baseline = try String(contentsOf: file, encoding: .utf8)
+        let legacy = "Receiver.Action.record"
+        let replacement = "Receiver.Action.Delivery.record"
+        let sibling = "Deliver(receiver.effects.acknowledge, to: sender, as: "
+            + (malformedSibling ? ".unknownAction)" : ".accepted)")
+        let source = baseline.replacingOccurrences(of: "as: \(replacement)", with: "as: /* wire */ \(legacy)")
+            .replacingOccurrences(of: "Deliver(receiver.effects.acknowledge, to: sender, as: .accepted)", with: sibling)
+        let range = try #require(source.range(of: legacy))
+        let offset = source[..<range.lowerBound].utf8.count
+        let declaration = try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+            .first { $0.name.text == "QueuePriorityPair" })
+
+        let diagnostic: SourceParseDiagnostic
+        do {
+            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            Issue.record("Expected the old constructor reference to require migration")
+            return
+        } catch let failure as SourceParseDiagnostic {
+            diagnostic = failure
+        }
+        #expect(diagnostic.source == legacy)
+        #expect(diagnostic.sourceSpan.location == .utf8Offset(offset))
+        #expect(diagnostic.sourceSpan.utf8Length == legacy.utf8.count)
+        #expect(diagnostic.nextSafeAction == "Replace this reference with \(replacement).")
+
+        let emitted = parserDiagnostic(diagnostic, in: declaration)
+        #expect(emitted.node.trimmedDescription == legacy)
+        #expect(emitted.position.utf8Offset == offset)
+        try #require(emitted.fixIts.count == 1)
+        let edits = try #require(emitted.fixIts.first?.edits)
+        try #require(edits.count == 1)
+        let edit = try #require(edits.first)
+        #expect(edit.range.lowerBound.utf8Offset == offset)
+        #expect(edit.range.upperBound.utf8Offset == offset + legacy.utf8.count)
+        #expect(edit.replacement == replacement)
+
+        let repaired = source.replacingCharacters(in: range, with: edit.replacement)
+        #expect(repaired.contains("as: /* wire */ \(replacement)"))
+        #expect(repaired.contains(sibling))
+        if malformedSibling {
+            let pair = try #require(Parser.parse(source: repaired).statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+                .first { $0.name.text == "QueuePriorityPair" })
+            do {
+                _ = try TLASpecVerifier.parseAndVerify(pair)
+                Issue.record("Expected to diagnose the independently malformed sibling wire")
+            } catch let failure as SourceParseDiagnostic {
+                #expect(failure.source == sibling)
+                #expect(failure.message.contains("'unknownAction' is not an action of 'Sender'"))
+                #expect(parserDiagnostic(failure, in: pair).fixIts.isEmpty)
+            }
+        } else {
+            let repairedPair = try CompiledModel(source: repaired, declarationNamed: "QueuePriorityPair").parsedSpecification
+            let validPair = try syntaxSource(QueuePriorityPair.self, in: "PairedMachineCheckingFixtures.swift")
+            #expect(repairedPair.sourceAtomicSteps.map(\.model.statements) == validPair.sourceAtomicSteps.map(\.model.statements))
+        }
+    }
+
+    @Test("Swift type checking refuses a delivery action with the wrong owner or payload order")
+    func payloadDeliveryTypeChecksOwnerAndArgumentOrder() throws {
+        let reference = "DeliveryAction<First.LogAction, Int, Bool>"
+        let client = """
+            import SwiftTLA
+
+            enum First { enum LogAction: Hashable, Sendable { case record(value: Int, confirmed: Bool) } }
+            enum Second { enum LogAction: Hashable, Sendable { case record(value: Int, confirmed: Bool) } }
+
+            func connect<Receiver: ModelDefinition>(
+                _ effect: (Expr<Int>, Expr<Bool>) -> TransitionEffectCall,
+                to receiver: MachineInPair<Receiver>,
+                as action: \(reference)
+            ) -> PairedDelivery where Receiver.Action == First.LogAction {
+                Deliver(effect, to: receiver, as: action)
+            }
+
+            @main
+            struct Client {
+                static func main() {}
+            }
+            """
+        let correct = try runExternalGeneratedConsumer(client)
+        try #require(correct.status == 0, "\(correct.output)")
+        let call = try #require(client.range(of: "Deliver(effect, to: receiver, as: action)"))
+        let line = client[..<call.lowerBound].filter { $0 == "\n" }.count + 1
+        let otherOwner = "DeliveryAction<Second.LogAction, Int, Bool>"
+        let reversedPayload = "DeliveryAction<First.LogAction, Bool, Int>"
+        for invalid in [otherOwner, reversedPayload] {
+            let result = try runExternalGeneratedConsumer(client.replacingOccurrences(of: reference, with: invalid))
+            try #require(result.status != 0, "\(invalid)")
+            #expect(result.output.split(separator: "\n").contains {
+                $0.contains("GeneratedConsumer.swift:\(line):") && $0.contains("error:")
+            }, "\(result.output)")
+        }
+    }
+
+    @Test("An external client sees the generated delivery reference for a nested action with a Swift type alias")
+    func externalClientUsesGeneratedIndexedDeliveryReference() throws {
+        let model = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel public enum IndexedLog {
+                public struct State { public var value: Int = 0 }
+                public enum Action: Hashable, Sendable {
+                    public typealias Index = Int
+                    @TLAName("StoreIndexed") case record(index: Index)
+                    case reset
+                }
+
+                public static var spec: TLASpec {
+                    #spec(State.self, actions: Action.self) { state in
+                        Do(Action.Label.record, over: IntRange(1, through: 2)) { index in state.value.set(index) }
+                        Do(Action.Label.reset) { state.value.set(0) }
+                    }
+                }
+            }
+            """
+        let client = """
+            import SwiftTLA
+
+            public func recordAction() -> DeliveryAction<IndexedLog.Action, Int> { IndexedLog.Action.Delivery.record }
+
+            @main
+            struct Client {
+                static func main() throws {
+                    _ = recordAction()
+                    precondition(IndexedLog.Action.Label.record.rawValue == "StoreIndexed")
+                    let start = try IndexedLog.Machine.makeMachine()
+                    var machine = start
+                    try machine.send(.record(index: 2))
+                    precondition(machine.state.value == 2)
+                    try machine.send(.reset)
+                    precondition(machine.snapshot == start.snapshot)
+                }
+            }
+            """
+        let result = try runExternalGeneratedConsumer(files: [("IndexedLog.swift", model), ("Client.swift", client)])
+        #expect(result.status == 0, "\(result.output)")
     }
 
     @Test("a wire that names an effect no step issues is reported with the effects that are issued")

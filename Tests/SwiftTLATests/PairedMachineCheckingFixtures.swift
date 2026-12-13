@@ -275,9 +275,63 @@ enum MeterAndLog {
 
     static var spec: TLASpec {
         #spec(running: Meter.self, Log.self) { meter, log, link in
-            Deliver(meter.effects.reading, to: log, as: Log.Action.record)
+            Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
 
             Reachable("readInOrder") { log.state.previous == 21 && log.state.last == 22 && link.isQuiet }
+        }
+    }
+}
+
+@TLAModel
+enum MisleadingMeterAndLog {
+    @TLAModel
+    enum Meter {
+        struct State { var ticked = false }
+        enum Action: String, CaseIterable, Sendable { case tick }
+
+        static var spec: TLASpec {
+            #spec(State.self, actions: Action.self, effects: MeterEffect.self) { state, effects in
+                Do(Action.tick, when: !state.ticked) {
+                    state.ticked.set(true)
+                    effects.reading(value: 11)
+                    effects.reading(value: 12)
+                }
+            }
+        }
+    }
+
+    @TLAModel
+    enum Log {
+        struct State {
+            var previous: Int = 0
+            var last: Int = 0
+        }
+
+        enum Action: Hashable, Sendable, CustomStringConvertible {
+            @TLAName("StoreReading") case record(value: Int)
+            @TLAName("DiscardReading") case discard(value: Int)
+
+            var description: String { "DiscardReading(value: 0)" }
+        }
+
+        static var spec: TLASpec {
+            #spec(State.self, actions: Action.self) { state in
+                Do(Action.Label.record, over: IntRange(11, through: 12)) { value in
+                    state.previous.set(state.last)
+                    state.last.set(value)
+                }
+                Do(Action.Label.discard, over: IntRange(11, through: 12)) { value in
+                    state.previous.set(state.last)
+                    state.last.set(0 - value)
+                }
+            }
+        }
+    }
+
+    static var spec: TLASpec {
+        #spec(running: Meter.self, Log.self) { meter, log, link in
+            Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
+            Reachable("storedReadings") { link.isQuiet && log.state.previous == 11 && log.state.last == 12 }
         }
     }
 }
@@ -327,7 +381,7 @@ enum QueuePriorityPair {
 
     static var spec: TLASpec {
         #spec(running: Sender.self, Receiver.self) { sender, receiver, link in
-            Deliver(sender.effects.reading, to: receiver, as: Receiver.Action.record)
+            Deliver(sender.effects.reading, to: receiver, as: Receiver.Action.Delivery.record)
             Deliver(receiver.effects.acknowledge, to: sender, as: .accepted)
             Reachable("allReadingsDelivered") { link.isQuiet && receiver.state.latest == 2 }
         }
