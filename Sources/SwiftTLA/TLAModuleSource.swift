@@ -97,7 +97,7 @@ package struct TLAModuleSource: Sendable, Hashable {
             if !constants.isEmpty {
                 result.append(TLAModuleSource.nameSection(.constants, constants))
                 for field in assumptions {
-                    if let id = try? IdentifierSyntax(validating: field.name),
+                    if let id = TLAModuleSource.syntaxIdentifier(field.name),
                        let value = field.value.expressionSyntax {
                         let equality = value.expressionKind == .prefix(.negative)
                             ? ExprSyntax.binary(.reference(id), .equal, value, grouping: .byPrecedence)
@@ -180,9 +180,10 @@ package struct TLAModuleSource: Sendable, Hashable {
     /// The syntax library owns the frame and typed imports. Legacy body sections
     /// stay outside the declaration list and join the frame at the output boundary.
     var frameSyntax: ModuleSyntax? {
-        guard let identifier = try? IdentifierSyntax(validating: name) else { return nil }
+        guard let identifier = Self.syntaxIdentifier(name) else { return nil }
         let declaration = Self.nameDeclaration(.imports, imports)
-        return try? ModuleSyntax(name: identifier, declarations: DeclListSyntax(declaration.map { [$0] } ?? []))
+        // A validated name and at most one typed EXTENDS declaration form a complete frame.
+        return try! ModuleSyntax(name: identifier, declarations: DeclListSyntax(declaration.map { [$0] } ?? []))
     }
 
     package var text: String {
@@ -196,8 +197,8 @@ package struct TLAModuleSource: Sendable, Hashable {
             return trivia.contains { if case .unexpectedBytes = $0 { true } else { false } }
                 ? .rendered(text) : .trivia(trivia)
         } + importSection + body
-        guard let identifier = try? IdentifierSyntax(validating: name) else {
-            // External module names can use spellings that the syntax library reserves.
+        guard let identifier = Self.syntaxIdentifier(name) else {
+            // Textual module names can carry spellings that IdentifierSyntax cannot represent.
             return (["---- MODULE \(name) ----"] + sections.map(\.text)).joined(separator: "\n") + "\n====\n"
         }
         return Self.serialize(identifier, sections: sections)
@@ -281,12 +282,18 @@ package struct TLAModuleSource: Sendable, Hashable {
     }
 
     static func localInstance(_ alias: String, of module: String) -> String {
-        guard let instance = try? InstanceDeclSyntax(alias, module: IdentifierSyntax(validating: module),
-            substitutions: []) else {
-            // The public checking-view reader also handles externally supplied prefixes.
+        guard let aliasName = syntaxIdentifier(alias), let moduleName = syntaxIdentifier(module) else {
+            // The checking-view reader also handles externally supplied prefixes.
             return "LOCAL \(alias) == INSTANCE \(module)"
         }
+        let instance = try! InstanceDeclSyntax(aliasName.text, module: moduleName, substitutions: [])
         return DeclListSyntax([.local(.instance(instance))]).description
+    }
+
+    /// Classifies an incoming spelling before building a declaration. The caller
+    /// retains an opaque spelling when the pinned library cannot represent it.
+    static func syntaxIdentifier(_ spelling: String) -> IdentifierSyntax? {
+        try? IdentifierSyntax(validating: spelling)
     }
 
     enum NameList: String {
@@ -303,7 +310,7 @@ package struct TLAModuleSource: Sendable, Hashable {
         if let declaration = nameDeclaration(kind, names) {
             return .syntax(DeclListSyntax([declaration]))
         }
-        // The syntax library reserves some existing spellings, including WF_ prefixes.
+        // This is the existing spelling boundary for empty lists and opaque names.
         var tokens = [TokenSyntax(.keyword, text: kind.rawValue)]
         for (index, name) in names.enumerated() {
             if index > 0 { tokens.append(TokenSyntax(.punctuation, text: ",")) }
@@ -313,11 +320,13 @@ package struct TLAModuleSource: Sendable, Hashable {
     }
 
     private static func nameDeclaration(_ kind: NameList, _ names: [String]) -> DeclSyntax? {
-        guard !names.isEmpty, let identifiers = try? names.map(IdentifierSyntax.init(validating:)) else { return nil }
+        let identifiers = names.compactMap(syntaxIdentifier)
+        guard !identifiers.isEmpty, identifiers.count == names.count else { return nil }
+        // All three constructors accept a nonempty list of validated identifiers.
         return switch kind {
-        case .imports: try? .extends(ExtendsDeclSyntax(names: identifiers))
-        case .constants: try? .constants(ConstantsDeclSyntax(identifiers))
-        case .variables: try? .variables(VariablesDeclSyntax(identifiers))
+        case .imports: try! .extends(ExtendsDeclSyntax(names: identifiers))
+        case .constants: try! .constants(ConstantsDeclSyntax(identifiers))
+        case .variables: try! .variables(VariablesDeclSyntax(identifiers))
         }
     }
 }

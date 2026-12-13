@@ -54,6 +54,53 @@ struct TypedFormalAssemblyTests {
             """)
     }
 
+    @Test("Ordinary module and declaration-list names reach the typed constructors")
+    func keepsOrdinaryNamesTyped() throws {
+        let module = TLAModuleSource(name: "Host", extends: ["Naturals", "TLC"], body: [])
+        let frame = try #require(module.frameSyntax)
+        #expect(frame.name.text == "Host")
+        #expect(frame.extendsDeclaration?.names.map(\.text) == ["Naturals", "TLC"])
+        #expect(module.text == "---- MODULE Host ----\nEXTENDS Naturals, TLC\n====\n")
+
+        let constants = TLAModuleSource.nameSection(.constants, ["Limit", "Start"])
+        let variables = TLAModuleSource.nameSection(.variables, ["saved", "current"])
+        guard case .syntax(let constantList) = constants, case .constants(_)? = constantList.first,
+              case .syntax(let variableList) = variables, case .variables(_)? = variableList.first else {
+            Issue.record("Expected typed constant and variable declarations")
+            return
+        }
+        #expect(constants.text == "CONSTANTS Limit, Start")
+        #expect(variables.text == "VARIABLES saved, current")
+    }
+
+    @Test("Module spellings outside IdentifierSyntax retain their exact boundary text",
+          arguments: ["WF_", "SF_", "WF_entry", "SF_Library", "External-Name"])
+    func retainsOpaqueModuleSpelling(name: String) throws {
+        let module = TLAModuleSource(name: name, extends: [], body: [])
+        #expect(module.frameSyntax == nil)
+        #expect(module.text == "---- MODULE \(name) ----\n====\n")
+
+        let imports = TLAModuleSource.nameSection(.imports, ["Naturals", name])
+        guard case .rendered = imports else {
+            Issue.record("Expected an opaque name list")
+            return
+        }
+        #expect(imports.text == "EXTENDS Naturals, \(name)")
+        let instance = try TLAModuleSource.Section.instance("Copy", of: name, bindings: [("Input", .reference("Limit"))])
+        #expect(instance.text == "Copy == INSTANCE \(name) WITH Input <- Limit")
+    }
+
+    @Test("An external substitution retains trailing trivia that does not belong to an expression node")
+    func retainsOpaqueSubstitutionTrivia() throws {
+        let external = "1 \\* keep  spacing"
+        let instance = try TLAModuleSource.Section.instance("Copy", of: "Target", bindings: [("Input", .text(external))])
+        guard case .rendered = instance else {
+            Issue.record("Expected the verbatim operand boundary")
+            return
+        }
+        #expect(instance.text == "Copy == INSTANCE Target WITH Input <- " + external)
+    }
+
     @Test("External CFG directives retain trivia between typed directives")
     func mergesReferenceDirectivesWithGeneratedSelection() throws {
         let configuration = TLCConfiguration(start: .declared,

@@ -22,19 +22,18 @@ extension CompiledTLARenderer {
 
 extension TLAModuleSource.Section {
     func forwarding(_ member: String, as definition: String, through alias: String) -> Self {
-        // The only fallible constructor inputs in a parameterless forwarding definition are its names.
-        if let name = try? IdentifierSyntax(validating: member),
-           let qualifier = try? IdentifierSyntax(validating: alias) {
-            let body: ExprSyntax = if case .syntax(let nodes) = self, case .instance(let instance)? = nodes.first {
-                instance.reference(to: name)
-            } else {
-                QualifiedReferenceExprSyntax(qualifier: qualifier, member: name).expression
-            }
-            if let declaration = try? OperatorDeclSyntax(definition, body: body) {
-                return .syntax(DeclListSyntax([.definition(declaration)]))
-            }
+        guard let name = TLAModuleSource.syntaxIdentifier(member),
+              let qualifier = TLAModuleSource.syntaxIdentifier(alias),
+              let declarationName = TLAModuleSource.syntaxIdentifier(definition) else {
+            return .rendered("\(definition) == \(alias)!\(member)")
         }
-        return .rendered("\(definition) == \(alias)!\(member)")
+        let body: ExprSyntax = if case .syntax(let nodes) = self, case .instance(let instance)? = nodes.first {
+            instance.reference(to: name)
+        } else {
+            QualifiedReferenceExprSyntax(qualifier: qualifier, member: name).expression
+        }
+        let declaration = try! OperatorDeclSyntax(declarationName.text, body: body)
+        return .syntax(DeclListSyntax([.definition(declaration)]))
     }
 
     static func instance(_ alias: String, of module: String,
@@ -44,18 +43,20 @@ extension TLAModuleSource.Section {
             return .rendered("\(alias) == INSTANCE \(module)"
                 + (replacements.isEmpty ? "" : " WITH " + replacements.joined(separator: ", ")))
         }
-        do {
-            let module = try IdentifierSyntax(validating: module)
-            var substitutions: [SubstitutionSyntax] = []
-            for (name, operand) in bindings {
-                guard let expression = try Self.substitutionExpression(operand) else { return legacyInstance() }
-                substitutions.append(try SubstitutionSyntax(IdentifierSyntax(validating: name), value: expression))
-            }
-            let instance = try InstanceDeclSyntax(alias, module: module, substitutions: substitutions)
-            return .syntax(DeclListSyntax([.instance(instance)]))
-        } catch SyntaxError.invalidIdentifier, SyntaxError.reservedIdentifier {
+        let names = bindings.compactMap { TLAModuleSource.syntaxIdentifier($0.0) }
+        guard let aliasName = TLAModuleSource.syntaxIdentifier(alias),
+              let moduleName = TLAModuleSource.syntaxIdentifier(module),
+              names.count == bindings.count else {
+            // An input spelling outside IdentifierSyntax remains verbatim.
             return legacyInstance()
         }
+        var substitutions: [SubstitutionSyntax] = []
+        for (name, binding) in zip(names, bindings) {
+            guard let expression = try Self.substitutionExpression(binding.1) else { return legacyInstance() }
+            substitutions.append(SubstitutionSyntax(name, value: expression))
+        }
+        let instance = try InstanceDeclSyntax(aliasName.text, module: moduleName, substitutions: substitutions)
+        return .syntax(DeclListSyntax([.instance(instance)]))
     }
 
     static func substitutionExpression(_ operand: TLAExpressionSource) throws -> ExprSyntax? {
