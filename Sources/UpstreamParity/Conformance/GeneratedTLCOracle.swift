@@ -2,6 +2,7 @@ import Foundation
 import PlusCalParser
 import SwiftTLA
 import TLAPlusParser
+import TLAPlusSyntax
 
 package struct GeneratedTLCOracleReport: Codable, Sendable {
     struct Capture: Codable, Equatable, Sendable {
@@ -75,15 +76,17 @@ package enum GeneratedTLCOracle {
               original.declarations.contains(where: { declaration in
                   guard case .definition(let next) = declaration else { return false }
                   return next.nameToken.text == "Next" && next.parameterSignatures.isEmpty
-                      && next.body.expressionKind == .reference && next.body.trimmedDescription == name
+                      && DeclReferenceExprSyntax(next.body)?.baseName.text == name
               }) else { return false }
-        return !reference.declarations.contains { declaration in
+        func declaresAction(_ declaration: DeclSyntax) -> Bool {
             switch declaration {
             case .definition(let action): action.nameToken.text == name && action.parameterSignatures.isEmpty
             case .instance(let instance): instance.nameToken.text == name
+            case .local(let local): declaresAction(local.declaration)
             default: false
             }
         }
+        return !reference.declarations.contains(where: declaresAction)
     }
 
     /// Identifies every TLC input used by a scenario, independent of the Swift source SHA.

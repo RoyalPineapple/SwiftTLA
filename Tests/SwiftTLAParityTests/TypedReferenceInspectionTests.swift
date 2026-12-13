@@ -67,6 +67,17 @@ struct TypedReferenceInspectionTests {
     #expect(!GeneratedTLCOracle.translatorInlinesNext(action: "Step", generated: disjunction, translated: translated))
   }
 
+  @Test
+  func rejectsNormalizationWhenTranslatedActionIsLocal() {
+    let declarations = "Step == x' = x\nNext == Step"
+    let generated = module(declarations)
+    let translated = module("LOCAL " + declarations)
+    let unrelated = module("LOCAL Other == x' = x\nNext == x' = x")
+
+    #expect(!GeneratedTLCOracle.translatorInlinesNext(action: "Step", generated: generated, translated: translated))
+    #expect(GeneratedTLCOracle.translatorInlinesNext(action: "Step", generated: generated, translated: unrelated))
+  }
+
   private func referenceConfiguration(_ declarations: String) throws -> TLCReferenceConfiguration {
     let input = try JSONSerialization.data(withJSONObject: [
       "declarations": declarations, "invariants": [], "properties": [], "postconditions": [], "checksDeadlock": false,
