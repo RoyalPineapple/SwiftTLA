@@ -48,6 +48,30 @@ struct CompilerBoundaryDiagnosticTests {
         }
     }
 
+    @Test("A local value cannot leak from one operand to its sibling")
+    func aSiblingCannotReadAnExpiredBinding() throws {
+        let specification = TLASpec(name: "ExpiredBinding", variables: [], actions: [], invariants: [])
+        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let outer = BinderID(ordinal: 0)
+        let shadow = BinderID(ordinal: 1)
+        let first = CompiledExpression.letValue(shadow, .value(.integer(2)), .boundValue(shadow))
+        func expression(read: BinderID) -> CompiledExpression {
+            .letValue(outer, .value(.integer(1)), .tupleLiteral([first, .boundValue(read)]))
+        }
+        let pair = CompiledValueType.tuple([.int, .int])
+        let checked = try checker.resolutionScope(expression(read: outer), expected: pair)
+        #expect(checked.resultType == pair)
+        #expect(checked.children[1].children.map(\.operation) == [.letValue(shadow), .boundValue(outer)])
+
+        do {
+            _ = try checker.resolutionScope(expression(read: shadow), expected: pair)
+            Issue.record("The second operand read the first operand's expired declaration")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.path.contains("binding[1]"))
+            #expect(diagnostic.actual == "no declaration for the binder in this scope")
+        }
+    }
+
     @Test func aRequiredCollectionElementTypeRemainsUnresolvedWithoutContext() throws {
         let specification = TLASpec(name: "UnresolvedOperands", variables: [], actions: [], invariants: [])
         let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
