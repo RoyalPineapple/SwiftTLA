@@ -11,7 +11,8 @@ enum NestedConditionals {
     enum Action: String, CaseIterable, Sendable { case advance }
 
     static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
+        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+            let state = State.initially(in: scope, depth: .oneOf(IntRange(0, through: 18)), value: .value(0))
             Algorithm("nested") {
                 Do(Action.advance) {
                     If(state.depth >= 1) {
