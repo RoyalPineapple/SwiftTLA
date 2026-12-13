@@ -158,12 +158,13 @@ package struct TLAModuleSource: Sendable, Hashable {
         guard declaresConfiguredInt64 else { return self }
         guard headerComments == [ConfiguredInt64.declaration] else { throw ConfiguredInt64.invalidCheckingView() }
         let header = moduleLine(in: frameSyntax)
-        let view = try ConfiguredInt64.checkingModuleView(([header] + headerComments + body).joined(separator: "\n"))
-        guard view.hasPrefix(header + "\n") else { throw ConfiguredInt64.invalidCheckingView() }
+        let terminator = "\n====\n"
+        let view = try ConfiguredInt64.checkingModuleView(([header] + headerComments + body).joined(separator: "\n") + terminator)
+        guard view.hasPrefix(header + "\n"), view.hasSuffix(terminator) else { throw ConfiguredInt64.invalidCheckingView() }
         var result = self
         result.headerComments = []
         result.declarations = nil
-        result.content = [.rendered(String(view.dropFirst(header.count + 1)))]
+        result.content = [.rendered(String(view.dropFirst(header.count + 1).dropLast(terminator.count)))]
         return result
     }
 
