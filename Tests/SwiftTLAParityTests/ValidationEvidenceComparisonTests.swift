@@ -659,6 +659,55 @@ struct ValidationEvidenceComparisonTests {
         }
     }
 
+    @Test("paired graph substitutions cannot preserve a cached exact verdict")
+    func cachedUpstreamRejectsGraphSubstitutionOnEitherSide() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sides = ["generated-graph", "reference-graph"]
+        var originals: [String: Data] = [:]
+        for (index, side) in sides.enumerated() {
+            let directory = root.appendingPathComponent(side)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let graph = directory.appendingPathComponent("graph-events.bin.gz")
+            try writeGzip(tlcGraph(edgeCount: 1, source: UInt64(101 + index * 202), target: UInt64(202 + index * 202)), to: graph)
+            originals[side] = try Data(contentsOf: graph)
+            let receipt: [String: Any] = ["caseID": "fixture", "invocation": ["exitStatus": 0]]
+            try JSONSerialization.data(withJSONObject: receipt)
+                .write(to: directory.appendingPathComponent("tlc-process.json"))
+            let digest = try GeneratedTLCOracleReport.Capture(in: directory)
+            try JSONEncoder().encode(digest).write(to: directory.appendingPathComponent("graph-capture.json"))
+        }
+        let prior = UpstreamTLCParityReport(
+            schema: "swifttla.upstream-tlc-parity", caseID: "fixture", result: "exact",
+            graphCompared: true, difference: nil, generatedProperties: [:], referenceProperties: [:],
+            generatedDeadlock: nil, referenceDeadlock: nil, deadlockSelected: false,
+            generatedPostcondition: nil, referencePostcondition: nil, postconditionSelected: false)
+        let report = root.appendingPathComponent("comparison.json")
+        let priorBytes = try JSONEncoder().encode(prior)
+        try priorBytes.write(to: report)
+        #expect(try UpstreamTLCParity.recompareCached(
+            id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root).result == "exact")
+
+        // Independently valid graph streams add a reverse edge while retaining case and run ids,
+        // state keys, action labels, process inputs, status and the original digests.
+        for (index, side) in sides.enumerated() {
+            let graph = root.appendingPathComponent("\(side)/graph-events.bin.gz")
+            try writeGzip(tlcGraph(edgeCount: 1, source: UInt64(101 + index * 202),
+                target: UInt64(202 + index * 202), reverseEdge: true), to: graph)
+        }
+        for side in sides {
+            try priorBytes.write(to: report)
+            #expect(throws: UpstreamTLCParityError.invalidOutcome("retained TLC graph digest: \(side)")) {
+                _ = try UpstreamTLCParity.recompareCached(
+                    id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root)
+            }
+            let retained = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
+            #expect(retained.result != "exact")
+            let original = try #require(originals[side])
+            try original.write(to: root.appendingPathComponent("\(side)/graph-events.bin.gz"))
+        }
+    }
+
     @Test("a cached exact verdict is replaced when retained TLC edges no longer match")
     func cachedUpstreamGraphIsRecompared() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
