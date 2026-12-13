@@ -1,4 +1,4 @@
-/// The first point where a recorded counterexample cannot be reproduced by public dispatch.
+/// The first point where a recorded counterexample cannot be reproduced.
 public enum CounterexampleReplayError: Error, Sendable, CustomStringConvertible {
     case malformedTrace(step: Int)
     case configurationMismatch(step: Int)
@@ -15,15 +15,28 @@ public enum CounterexampleReplayError: Error, Sendable, CustomStringConvertible 
         case .snapshotMismatch(let step): "The complete execution snapshot differs at step \(step)."
         case .disabledAction(let step): "The recorded action is disabled at step \(step)."
         case .ambiguousAction(let step): "The action at step \(step) has several distinct successors. Public send cannot choose the recorded one."
-        case .sendFailed(let step, let reason): "Public send failed at step \(step) with \(reason)."
+        case .sendFailed(let step, let reason): "Dispatch failed at step \(step) with \(reason)."
         case .branchEvidenceMismatch(let step): "The checking run's recorded yields disagree with its recorded arm at step \(step)."
         }
     }
 }
 
-/// A checked execution of the recorded actions through an application's public dispatch.
+/// A generated machine that exposes action dispatch.
+public protocol PublicDispatchMachine: GeneratedModelMachine {
+    mutating func send(_ action: Action) throws
+}
+
+/// The endpoint after checking the snapshots and configuration of a recorded counterexample.
 public struct CounterexampleReplay<Machine: StateMachine>: Sendable {
+    public enum Dispatch: Equatable, Sendable {
+        /// For each recorded action, replay called the machine's public `send` requirement.
+        case publicSend
+        /// The supplied callback determined how each recorded action was handled.
+        case callerSupplied
+    }
+
     public let machine: Machine
+    public let dispatch: Dispatch
     fileprivate let branchEvidence: [Int: ObservedBranchEvidence]
 
     /// Ordered yields recorded for this transition by the original check, including coalesced occurrences where available.
@@ -40,11 +53,18 @@ public struct CounterexampleReplay<Machine: StateMachine>: Sendable {
 }
 
 extension SafetyCounterexample {
-    /// Checks the exact start and compares the complete snapshot and configuration after every send.
-    /// The closure must call the actual application operation, such as `{ try $0.send($1) }`.
-    /// The replay establishes which actions and snapshots public execution can reproduce. The original check
-    /// supplies the property verdict and any authored branch evidence, including evidence from checking-only registers.
+    /// Applies a caller-supplied callback and compares the complete snapshots and configuration.
+    /// A matching result establishes what the callback reproduced. The original check supplies the property verdict
+    /// and authored branch evidence, including evidence from checking-only registers.
     public func replay(from start: Machine, sending send: (inout Machine, Machine.Action) throws -> Void) throws -> CounterexampleReplay<Machine> {
+        try replay(from: start, dispatch: .callerSupplied, applying: send)
+    }
+
+    private func replay(
+        from start: Machine,
+        dispatch: CounterexampleReplay<Machine>.Dispatch,
+        applying apply: (inout Machine, Machine.Action) throws -> Void
+    ) throws -> CounterexampleReplay<Machine> {
         guard let initial = trace.first, initial.action == nil else {
             throw CounterexampleReplayError.malformedTrace(step: 0)
         }
@@ -65,7 +85,7 @@ extension SafetyCounterexample {
                 throw CounterexampleReplayError.branchEvidenceMismatch(step: index)
             }
             do {
-                try send(&current, action)
+                try apply(&current, action)
             } catch GeneratedMachineError.noMatchingSuccessor {
                 throw CounterexampleReplayError.disabledAction(step: index)
             } catch GeneratedMachineError.ambiguousAction {
@@ -82,6 +102,15 @@ extension SafetyCounterexample {
                 throw CounterexampleReplayError.snapshotMismatch(step: index)
             }
         }
-        return CounterexampleReplay(machine: current, branchEvidence: branchEvidence)
+        return CounterexampleReplay(machine: current, dispatch: dispatch, branchEvidence: branchEvidence)
+    }
+}
+
+extension SafetyCounterexample where Machine: PublicDispatchMachine {
+    /// Sends each recorded action through the machine's public `send`.
+    /// The start and every arrival must match the recorded complete snapshot and configuration.
+    /// The original check supplies the property verdict and any authored branch evidence.
+    public func replay(from start: Machine) throws -> CounterexampleReplay<Machine> {
+        try replay(from: start, dispatch: .publicSend) { try $0.send($1) }
     }
 }

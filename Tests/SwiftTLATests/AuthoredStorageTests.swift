@@ -1,20 +1,25 @@
+import Foundation
 import Testing
 import SwiftTLA
 
-/// A generated machine stores and computes with the author's own types: no mirror of an authored record and no
-/// conversion between the author's type and another Swift type for the same value.
+/// The machine stores the author's public types and checks projection from formal collection computations.
 @Suite("Authored storage")
 struct AuthoredStorageTests {
     private typealias Model = AuthoredStorageModel
 
-    @Test("Generated code declares no mirror record and converts no authored value")
-    func generatedCodeUsesTheAuthoredTypes() throws {
+    @Test("Generated code keeps authored records and checks commits to the enum-keyed dictionary")
+    func generatedCodeChecksTheEnumKeyedDictionaryProjection() throws {
         let members = try generatedMemberSources(of: "AuthoredStorageModel", in: "AuthoredStorageFixtures.swift")
         #expect(!members.isEmpty)
         for (name, source) in members {
             #expect(!source.contains("NativeRecord"), "\(name) declares or uses a mirror record")
-            #expect(!source.contains("checkedProjection"), "\(name) converts an authored value")
         }
+        let updates = try #require(members["_Updates"])
+        let application = try #require(updates.split(separator: "\n").first { $0.contains("Snapshot(state: State(") })
+        let fields = application.components(separatedBy: "links:")
+        try #require(fields.count == 2, "\(application)")
+        #expect(!fields[0].contains("checkedProjection("))
+        #expect(fields[1].contains("checkedProjection("))
     }
 
     @Test("Authored string equality uses Swift canonical equivalence and keeps the formal boundary checked")

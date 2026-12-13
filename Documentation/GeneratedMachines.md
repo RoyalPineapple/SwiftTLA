@@ -110,6 +110,39 @@ default must identify one legal snapshot, including its hidden control state.
 Validation explores every legal start in those domains. Without a default,
 `makeMachine()` requires a single legal snapshot.
 
+| Entry point | Starts used |
+| --- | --- |
+| `Machine.makeMachine()` | The authored preferred start, or the unique legal start when there is no preference. |
+| `Machine.makeMachine(state)` | A legal complete start matching that typed state. An inadmissible state throws `invalidInitialState`; multiple matches throw `ambiguousInitialState`. |
+| `Machine.initialMachines()` | The complete permitted starts for the selected configuration. The preferred start does not remove other starts. |
+| `machine.checkReport(…)` | The current complete snapshot, including transitions already taken. |
+| `scenario.checkReport(…)` | The candidates supplied by that scenario. Read `startingSnapshots` and the report scope to see which starts the invocation used. |
+
+The [typed external client](../Tests/Fixtures/ExternalConsumerContracts/Sources/GeneratedTypedSurface/GeneratedTypedSurface.swift)
+chooses value 2 by default, also accepts value 1, and rejects value 3. It checks
+from both configured starts and separately from a machine that has already
+sent two actions. The [DraftSave configuration test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
+starts both modes at the same public state, sends the same actions, and
+observes a different badge. Supply the intended configuration as well as a
+typed start when the model declares both.
+
+### Collection lookups and ordering
+
+| Authored form | What the modeled operation does |
+| --- | --- |
+| `[Element]` sequence field | Uses indices `1...count` inside `#spec`. An out-of-range lookup or replacement fails. An ordinary Swift array read outside the model uses Swift indices. |
+| `ZeroBasedSequence<Element>` | Uses offsets `0..<count`. A value with a gap cannot be stored in this field. |
+| `[Key: Value]` or `FormalDictionary<Key, Value>` | Looks up domain keys, including sparse integer keys. A modeled read of an absent key fails. Use `updateValue(_:forKey:)` to add or replace a mapping and `removeValue(forKey:)` to remove it. |
+| Dictionary literals and collection spelling | The compiler rejects duplicate literal keys in modeled function bindings. Use one spelling of a collection type throughout the model. For example, choose `[Key: Int]` or `FormalDictionary<Key, Int>` consistently for fields of that type. |
+| Sequence folds | `reduce` takes the accumulator first and visits elements from first to last. `foldRight` takes the element first and visits them from last to first. Use an explicit sequence when the order affects the result or the first failure. |
+
+See [authored collection types](DSLDesign.md#authored-collection-types) and
+[folding sequences](DSLDesign.md#folding-sequences) for examples. To reuse a
+modeled helper across files, follow the external [shared-library client](../Tests/Fixtures/SharedLibraryClient/README.md).
+It defines `AdmissionPolicy` in one library source and calls it from `PolicyGate`
+in the model source. The plugin links the library once. The client exercises
+all four Boolean inputs and inspects the named helper in the formal export.
+
 **Example ID:** `generated-machine-direct-action`
 **Fixture:** `Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DirectAction.swift`
 
@@ -147,6 +180,31 @@ evaluation error of a step. After an error the machine holds the state after
 its last completed step. A model with several processes, or without a control
 location, has no such method.
 
+### Work through a step
+
+Start the [ordered-update exercise](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/OrderedUpdateLesson.swift)
+at `(left: 1, right: 2)`. Copying right to left and then left to right yields
+`(2, 2)` because the second operation reads the first write. For a swap, bind
+the old left value before either write. Both `let originalLeft = state.left`
+and `Let(state.left) { originalLeft in … }` yield `(2, 1)` when the last write
+uses the captured value. The inline form limits the name to its closure.
+
+Two true `When` arms in `Either` offer two successors. Public `send` refuses
+that action when the destinations differ. Use `If` and `ElseIf` when the first
+matching arm has priority. The exercise's late `Guard` reads the value already
+written by the step. When that guard fails, the whole snapshot stays at its
+starting value. The [exercise tests](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/OrderedUpdateLessonTests.swift)
+send each action and compare the results.
+
+An independent action can write one field twice. Moving that body unchanged
+into a sequential `Algorithm` yields `plusCalRepeatedAssignment` at the
+algorithm's validation scope. The diagnostic asks for a label between the
+writes. Put the writes in separate `Do` steps when the two control points are
+intended. If the operation must stay atomic, compute the result before its
+single write and preserve the original checks and evaluation order. The
+[PlusCal control test](../Tests/SwiftTLATests/PlusCalTranslatorRuleTests.swift)
+checks the diagnostic and compiles the split form.
+
 ### Text in state
 
 A `String` field in authored state is stored in precomposed form (Unicode NFC).
@@ -155,6 +213,28 @@ as "e" plus a combining accent, are therefore one machine state and one value in
 the TLA+ export. Text read back from the machine is equal in Swift to the text
 that went in, but its bytes can differ. To keep a string byte for byte, build it
 with `FormalString(formalString:)`.
+
+### Browse the Draft Save surface
+
+The [authored model](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSave.swift)
+defines the action and request payloads. The [external interface test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
+uses the corresponding generated types, sends an effectful save through a
+connected session, and sends an edit through the generated actor.
+
+| To do this | Use this typed entry point |
+| --- | --- |
+| Choose acknowledgment semantics and start | `DraftSave.Configuration(acknowledgeEveryEdit:)` and `DraftSave.Machine.makeMachine(configuration:)` or `makeMachine(_:configuration:)` with a `DraftSave.State`. |
+| Read a committed result | `machine.state` for visible fields or `machine.snapshot` for complete execution state. |
+| Apply an editor event | `send(_:)` takes `DraftSave.Action`, including `.edit`, `.save`, `.acknowledged(request: Int)` and `.retire(request: Int)`. |
+| Deliver a save | `machine.connect` creates an actor-bound session. Its receiver accepts `DraftSaveRequest.write(request: Int, revision: Int)`. |
+| Check the badge | `machine.checkReport` takes the generated `.truthfulBadge` property. A safety witness can use `replay(from:)` to send its recorded actions. |
+| Share ownership across tasks | `DraftSave.Machine.Actor` serializes operations on its machine. Read `await actor.state` when you need the actor's current state. |
+
+Follow the [effect and acknowledgment](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSaveClient.swift)
+through the client, the [bounded native check](DraftSaveWalkthrough.md) through
+the walkthrough, and the same [view](../Examples/DraftSaveiOS/Sources/DraftSaveDemoApp.swift)
+through the standalone iOS rehearsal. The [collection table](#collection-lookups-and-ordering)
+covers the same generated `State` contract when models include collections.
 
 ## SwiftUI
 
@@ -368,9 +448,10 @@ state differs. A return to the same snapshot reuses its number.
 
 Use `witness.invariantLocation(for:)` to locate the violated invariant and
 `witness.branch(at:)` to locate the recorded `When` guard when available. These
-are build-time source ranges with UTF-8 byte columns. Open the source revision
-that produced the machine. A moved declaration can change its coordinates
-without changing the formal model.
+are build-time source ranges with UTF-8 byte columns. Shared reports display
+the portable `fileID`. A local tool can use the separate `file` property to
+open the source revision that produced the machine. Moving a declaration can
+change its coordinates without changing the formal model.
 
 A selected `Reachable` goal reports a path, including a match at a constraint boundary, or reports unreachable after exhaustion. An early stop can leave a goal undetermined. Use `scenario.checkReport(maximumStates:)` for configured temporal properties. On exhaustion the report lists the effective fairness scopes. A temporal counterexample shows the prefix and repeating cycle, including implicit stuttering.
 
@@ -389,12 +470,19 @@ step follows the recorded action to its recorded snapshot. A mismatch throws
 Errors evaluating an action propagate. Replay checks that the machine can
 follow the path. The original check supplies the property verdict.
 
-To reproduce a witness through the application, start at the recorded
-configuration and complete initial snapshot. Use
-`try witness.replay(from: start, sending: { try $0.send($1) })` to check the
-configuration and complete snapshot after every public send. If public dispatch
-finds distinct successors, replay reports the ambiguous step. A graph path can
-still exist in that case.
+For a generated `Machine` with actions, start at the recorded configuration
+and complete initial snapshot. `try witness.replay(from: start)` calls the
+machine's public `send` for each action and checks the configuration and
+complete snapshot after each step. A matching result reports
+`dispatch == .publicSend`. If dispatch finds distinct successors, replay
+reports the first ambiguous step even when a graph path exists.
+
+`replay(from:sending:)` runs a supplied callback and reports
+`dispatch == .callerSupplied` when the snapshots and configuration match.
+This form also works with a model exposed as a flat struct.
+For a pair, public replay on `Interleaving` sends the recorded delivery actions
+individually. The application's paired `Machine.send` settles deliveries as
+part of its own call.
 
 The replay result's `yields(at:)` describes what the checker observed. Equal
 destinations can have distinct authored origins even though public dispatch
@@ -415,6 +503,11 @@ When presenting a result, keep the start, selected checks, bounds and
 completion reason alongside it. Keep any captured failure history in order.
 A first-error report or an early witness cannot tell you how many later
 branches would fail.
+
+The [Draft Save walkthrough](DraftSaveWalkthrough.md) shows a delayed
+callback discovered by native checking and reproduced through public send.
+It uses `coverage.oneLineSummary` for the observation and stopping reason.
+The [adoption guide](Adoption.md) covers a shadow pilot and support records.
 
 For independent validation, `machine.formalProjection(of: snapshot)` converts the
 complete native snapshot to a validated `TLAStateProjection`. The macro emits
@@ -455,7 +548,7 @@ for result in try ClockChecks.clockCorrectness.checkPublicActions() {
 let report = try start.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
 print(report)
 if case .counterexample(let witness) = report.outcome {
-    let replay = try witness.replay(from: start, sending: { try $0.send($1) })
+    let replay = try witness.replay(from: start)
     print(replay.machine.state)
 }
 ```

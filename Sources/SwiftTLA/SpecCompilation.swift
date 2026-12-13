@@ -901,7 +901,7 @@ public struct RenderedSpecification: Sendable {
         if !constantNames.isEmpty { additions.append(TLAModuleSource.nameSection(.constants, constantNames.sorted())) }
         if !refinementModule.source.containsInstance(declaration) { additions.append(declaration) }
         if behavior == .specification {
-            additions.append(declaration.forwarding(renderedTarget.configuration.specificationName, as: name, through: linkedInstance))
+            additions.append(try declaration.forwarding(renderedTarget.configuration.specificationName, as: name, through: linkedInstance))
         } else {
             additions.append(try declaration.initialAndNextRefinement(name, through: linkedInstance,
                 targetVariables: targetVariables, bindings: Dictionary(uniqueKeysWithValues: state)))
@@ -3109,7 +3109,7 @@ extension CompiledProgram {
             instances.append(declaration)
             for (offset, replacement) in abstract.moduleReplacements.enumerated() {
                 let forwarded = "\(abstract.moduleName)__Configuration\(offset)"
-                instances.append(declaration.forwarding(replacement.definitionName, as: forwarded,
+                instances.append(try declaration.forwarding(replacement.definitionName, as: forwarded,
                     through: instance.formalName))
                 replacements.append(.init(moduleName: replacement.moduleName,
                     operatorName: replacement.operatorName, definitionName: forwarded))

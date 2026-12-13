@@ -2,6 +2,55 @@ import Foundation
 import Testing
 
 struct AuthoredBranchWitnessTests {
+    @Test("Reports keep portable authored locations and distinguish two arms on the same UTF-8 line")
+    func portableLocationsSurviveMovingTheBuildRoot() throws {
+        let client = #"""
+        import Foundation
+        import SwiftTLA
+        import SwiftTLAMacros
+
+        @TLAModel
+        enum SameLine {
+            struct State { var result: Int = 0 }
+            enum Action: Hashable, Sendable { case choose(value: Int) }
+            static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
+                Do(Action.Label.choose, over: IntRange(1, through: 2)) { value in
+                    Either { /* 🧪 */ When(value == 1) { state.result.set(1) }; When(value == 2) { state.result.set(2) } }
+                }
+                Invariant("Safe") { state.result < 2 }
+            }
+        }
+
+        @main struct Client {
+            static func main() throws {
+                let machine = try SameLine.Machine.makeMachine()
+                let arms = SameLine.Machine.authoredBranchLocations.values.sorted { $0.column < $1.column }
+                precondition(arms.count == 2 && arms[0].line == arms[1].line && arms[0].column != arms[1].column)
+                let source = try String(contentsOfFile: #filePath, encoding: .utf8).components(separatedBy: "\n")
+                for (offset, origin) in arms.enumerated() {
+                    precondition(origin.file == #filePath && origin.fileID == #fileID)
+                    let line = Array(source[origin.line - 1].utf8)
+                    let text = String(decoding: line[(origin.column - 1)..<(origin.endColumn - 1)], as: UTF8.self)
+                    precondition(text == "When(value == \(offset + 1))")
+                }
+                let report = try machine.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 4)
+                guard case .counterexample(let witness) = report.outcome, let rule = witness.invariantLocation(for: .Safe)
+                else { fatalError(report.description) }
+                precondition(witness.branch(at: 1) == arms[1])
+                precondition(report.description.contains(arms[1].description) && report.description.contains(rule.description))
+                precondition(!report.description.contains(#filePath) && rule.fileID == #fileID)
+                print(arms[0], arms[1], rule)
+            }
+        }
+        """#
+        let one = try runExternalGeneratedConsumer(client)
+        let two = try runExternalGeneratedConsumer(client)
+        try #require(one.status == 0, Comment(rawValue: one.output))
+        try #require(two.status == 0, Comment(rawValue: two.output))
+        #expect(one.output.contains("GeneratedConsumer/GeneratedConsumer.swift:"))
+        #expect(one.output == two.output)
+    }
+
     @Test("authored branch reports retain each yield while dispatch distinguishes complete snapshots")
     func equalYields() throws {
         let client = try runExternalGeneratedConsumer(#"""
@@ -124,7 +173,8 @@ struct AuthoredBranchWitnessTests {
                     guard case .counterexample(let witness) = report.outcome, witness.trace.count == 2,
                           let location = witness.branch(at: 1) else { fatalError(report.description) }
                     precondition(source[location.line - 1].trimmingCharacters(in: .whitespaces).hasPrefix("When(state.second == 59, state.minute == 59, state.hour == 23)"))
-                    precondition(location.file == #filePath && report.description.contains(location.description))
+                    precondition(location.file == #filePath && location.fileID == #fileID)
+                    precondition(report.description.contains(location.description) && !report.description.contains(#filePath))
                     let replayed = try machine.replay(witness)
                     precondition(replayed.snapshot == witness.trace[1].state)
                     precondition(report.description.contains(".tick → hour: 24, minute: 0, second: 0"))

@@ -232,7 +232,9 @@ extension ModelExpansion {
                       let endColumn = end.column.as(IntegerLiteralExprSyntax.self)?.literal.text,
                       let line = Int(line), let column = Int(column), let endLine = Int(endLine), let endColumn = Int(endColumn)
                 else { return nil }
-                return AuthoredBranchLocationSpelling.literal(file: path, line: line, column: column, endLine: endLine, endColumn: endColumn)
+                let fileID = context.location(of: first)?.file.as(StringLiteralExprSyntax.self)?.representedLiteralValue
+                return AuthoredBranchLocationSpelling.literal(file: path, line: line, column: column,
+                    endLine: endLine, endColumn: endColumn, fileID: fileID)
             }
             let model = try TLASpecVerifier.parseAndVerify(declaration, linked: linked,
                 armLocation: { arm in

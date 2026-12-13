@@ -279,7 +279,12 @@ public enum RefinementFailure<State: Hashable & Sendable, Action: Hashable & Sen
 
 public enum ReachabilityOutcome<Snapshot: Hashable & Sendable>: Equatable, Sendable {
     case reached(Snapshot)
+    /// Exhaustion without a match within the selected constraints and with no known VIEW omissions.
     case unreachable
+    /// The check found no match and VIEW omitted at least one complete snapshot.
+    case notReachedWithinView
+    /// The check found no match in a traversal that can depend on shared checking registers or the current level.
+    case notReachedWithinTraversal
 }
 
 public enum SafetyViolation<Property: Hashable & Sendable>: Hashable, Sendable {
@@ -287,11 +292,23 @@ public enum SafetyViolation<Property: Hashable & Sendable>: Hashable, Sendable {
     case deadlock
 }
 
+/// What native traversal knew about admission of the decisive safety finding.
+public enum NativeCounterexampleAdmission: Equatable, Sendable {
+    /// The finding was at an already admitted state.
+    case admitted
+    case excludedByActionConstraint
+    case excludedByStateConstraint
+    /// Checking stopped without establishing admission or exclusion of the arrival.
+    case unclassified
+}
+
 /// A decisive safety result. Other selected properties have no established verdict.
 public struct SafetyCounterexample<Machine: StateMachine>: Sendable {
     public let violations: [SafetyViolation<Machine.Property>]
     public let trace: [(action: Machine.Action?, state: Machine.Snapshot)]
     public let checking: ModelChecks<Machine.Property>
+    /// A check can probe a state that the traversal does not admit. This says nothing about public send.
+    public internal(set) var admission: NativeCounterexampleAdmission = .unclassified
     let configurationSource: Machine
     var branchIDs: [Int: Int] = [:]
     var locations: [Int: AuthoredBranchLocation] = [:]
@@ -535,6 +552,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     public let behavior: ModelBehavior
     /// State identity used by the search that produced this graph.
     public let searchIdentity: NativeSearchIdentity
+    /// Observed successor and action-constraint context access, when captured by this traversal.
+    public let checkingContextAccess: NativeCheckingContextAccess?
     private let viewOmittedSnapshots: Bool
 
     package enum RefinementVerdict: Sendable {
@@ -546,7 +565,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     /// The verdict for a selected refinement. A concrete failure is decisive even if VIEW omitted other behavior.
     package func refinementVerdict(for property: Machine.Property) -> RefinementVerdict {
         if let failure = refinementFailures[property] { return .violated(failure) }
-        return viewOmittedSnapshots ? .unavailable : .satisfied
+        return viewOmittedSnapshots || checkingContextAccess?.mayDependOnTraversal == true ? .unavailable : .satisfied
     }
 
     public var initialStates: Set<Machine.Snapshot> { Set(initialIDs.map { snapshots[$0] }) }
@@ -684,9 +703,6 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             summary = try search(checking.retainingGraph, stopOnViolation, stopOnReachability != nil, scopes) {
                 try capture.observe($0)
             }
-        } catch ExplorationError.stateLimitExceeded(maximumStates) {
-            if let onPartialGoals { onPartialGoals(try capture.partialGoalPaths()) }
-            throw ExplorationError.stateLimitExceeded(maximumStates)
         } catch let limit as ObservedNativeStateLimit {
             if let onPartialGoals { onPartialGoals(try capture.partialGoalPaths()) }
             throw limit
@@ -695,7 +711,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         case .exhausted:
             return .exhausted(try Self(machine: initialMachine, capture: capture, checking: checking,
                 behavior: behavior, fairness: scopes, enabledness: summary.fairnessEnabledness,
-                fairnessFailure: fairnessFailure ?? summary.fairnessFailure, viewEvidence: summary.viewEvidence))
+                fairnessFailure: fairnessFailure ?? summary.fairnessFailure, viewEvidence: summary.viewEvidence,
+                checkingContextAccess: summary.checkingContextAccess))
         case .evaluationFailure(let reason):
             // A failing step ends the run; the error names the action, as the step itself throws it.
             if let failure = capture.firstEvaluationFailure { throw failure }
@@ -711,6 +728,11 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 observing: summary.branchEvidence)
             var witness = SafetyCounterexample<Machine>(violations: violations, trace: path.steps, checking: checking,
                                                         configurationSource: initialMachine)
+            if case .deadlock = finding {
+                witness.admission = .admitted
+            } else if let admission = summary.decisiveArrivalExclusion {
+                witness.admission = admission
+            }
             witness.locations = Machine.authoredBranchLocations
             witness.branchEvidence = path.branches
             witness.branchIDs = path.branches.compactMapValues { $0.yields.first(where: \.retained)?.arm }
@@ -727,7 +749,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         enabledness: [[Bool]]?, fairnessFailure: (any Error)? = nil,
-        viewEvidence: ValidationViewEvidence? = nil) throws {
+        viewEvidence: ValidationViewEvidence? = nil, checkingContextAccess: NativeCheckingContextAccess? = nil) throws {
         guard !capture.initialIDs.isEmpty else { throw ExplorationError.noInitialStates }
         if let enabledness {
             guard enabledness.count == fairness.count,
@@ -745,6 +767,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         witnessEdges = capture.witnessTopology(excluding: viewEvidence?.redirectedEdges ?? [])
         searchIdentity = viewEvidence == nil ? .fullSnapshot : .view
         viewOmittedSnapshots = viewEvidence?.omittedSnapshots == true
+        self.checkingContextAccess = checkingContextAccess
         arrivals = capture.arrivals
         var violations = capture.violations
         if checking.checkDeadlock {
@@ -754,8 +777,16 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         deadlockedStates = Set(capture.deadlocked.map { capture.snapshots[$0] })
         let goals = Set(Machine.reachabilityProperties).intersection(checking.properties)
         reachabilityTargets = Dictionary(uniqueKeysWithValues: goals.map { ($0, capture.goalStates[$0] ?? []) })
+        let missing: ReachabilityOutcome<Machine.Snapshot>
+        if viewOmittedSnapshots {
+            missing = .notReachedWithinView
+        } else if checkingContextAccess?.mayDependOnTraversal == true {
+            missing = .notReachedWithinTraversal
+        } else {
+            missing = .unreachable
+        }
         reachabilityResults = Dictionary(uniqueKeysWithValues: goals.map { property in
-            (property, capture.goalWitnesses[property].map { .reached($0.snapshot) } ?? .unreachable)
+            (property, capture.goalWitnesses[property].map { .reached($0.snapshot) } ?? missing)
         })
         self.checking = checking
         self.behavior = behavior
@@ -763,7 +794,11 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         fairnessEnabledness = enabledness
         self.fairnessFailure = fairnessFailure
         let properties = try machine.temporalProperties(checking: checking.properties)
-        if !properties.isEmpty {
+        if checkingContextAccess?.mayDependOnTraversal == true {
+            temporalResults = properties.mapValues { _ in
+                .init(status: .unavailable, reason: .traversalContext, enabledActions: [:], fairComponents: [], rejectedComponents: [])
+            }
+        } else if !properties.isEmpty {
             let checker = try temporalChecker()
             let snapshots = snapshots
             let initialIDs = initialIDs
@@ -787,7 +822,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         checker = nil
     }
 
-    /// A shortest native execution trace, including its initial state.
+    /// A shortest path observed by this traversal, including its initial state.
+    /// A checked step can require run-owned context that an application call does not receive.
     public func trace(to target: Machine.Snapshot) throws -> [(action: Machine.Action?, state: Machine.Snapshot)] {
         guard isReported(target) else { throw ExplorationError.traceTargetNotReachable }
         let goal: Int
@@ -917,7 +953,7 @@ extension ReachabilityGraph {
                 }
             }
         }
-        if !fairness.isEmpty {
+        if !fairness.isEmpty, checkingContextAccess?.mayDependOnTraversal != true {
             // Enabledness includes all abstract successors, even targets absent from the concrete graph.
             for abstract in mapped { _ = try abstractSuccessors(abstract) }
             let projections = mapped.map(\.snapshot)

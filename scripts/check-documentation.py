@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Checks the prose documentation against the repository.
 
-1. Each Swift example with an "Example ID" in Documentation/CounterAndClock.md and
-   Documentation/GeneratedMachines.md equals its source file in the
+1. Each indexed Swift example in the guides equals its source file in the
    GeneratedMachineDocumentation package, which CI compiles and tests.
 2. Local guide links resolve to files and Markdown headings.
 
@@ -15,7 +14,11 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCES = "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/"
 EXAMPLES = {
+    "Documentation/DraftSaveWalkthrough.md": {
+        "draft-save-walkthrough": "DraftSaveWalkthrough.swift",
+    },
     "Documentation/CounterAndClock.md": {
+        "independent-counter": "IndependentCounter.swift",
         "sequential-counter": "SequentialCounter.swift",
         "clock-model": "READMEClockModel.swift",
         "clock-swiftui": "READMEClockView.swift",
@@ -28,7 +31,7 @@ EXAMPLES = {
         "generated-machine-testing": "GeneratedMachineTests.swift",
     },
 }
-LINKED_DOCUMENTS = ["Documentation/GettingStarted.md", *EXAMPLES]
+LINKED_DOCUMENTS = ["Documentation/GettingStarted.md", "Documentation/Adoption.md", *EXAMPLES]
 
 failures = []
 

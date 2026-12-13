@@ -10,6 +10,139 @@ import SwiftSyntax
 
 @Suite("Compiler boundary diagnostics")
 struct CompilerBoundaryDiagnosticTests {
+    @Test(arguments: [
+        (CompiledOperation.add, 1, 2),
+        (.convert, 0, 1),
+        (.negate, 2, 1),
+        (.recordLiteral(["value"]), 0, 1)
+    ])
+    func malformedOperandsAreRejectedBeforeCheckingChildren(_ operation: CompiledOperation, count: Int, expectedCount: Int) throws {
+        let specification = TLASpec(name: "MalformedOperands", variables: [], actions: [], invariants: [])
+        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let malformed = CompiledExpression(operation: operation,
+            children: Array(repeating: .value(.integer(1)), count: count))
+        do {
+            _ = try checker.resolutionScope(malformed, expected: .int)
+            Issue.record("An expression with the wrong operand count was checked")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .unsupportedGeneratedValueShape)
+            #expect(diagnostic.path.contains("expression.\(operation.diagnosticName)"))
+            #expect(diagnostic.actual == "expected \(expectedCount) operands, found \(count)")
+        }
+    }
+
+    @Test func aBinderRequiresADeclarationInItsCheckingScope() throws {
+        let specification = TLASpec(name: "BinderOwnership", variables: [], actions: [], invariants: [])
+        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let local = BinderID(ordinal: 0)
+        let foreign = BinderID(ordinal: 1)
+        let literal = CompiledExpression.value(.integer(1))
+        let checked = try checker.resolutionScope(.letValue(local, literal, .boundValue(local)), expected: .int)
+        #expect(checked.resultType == .int)
+        do {
+            _ = try checker.resolutionScope(.letValue(local, literal, .boundValue(foreign)), expected: .int)
+            Issue.record("An expected type manufactured an undeclared binding")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.path.contains("binding[1]"))
+            #expect(diagnostic.actual == "no declaration for the binder in this scope")
+        }
+    }
+
+    @Test("A local value cannot leak from one operand to its sibling")
+    func aSiblingCannotReadAnExpiredBinding() throws {
+        let specification = TLASpec(name: "ExpiredBinding", variables: [], actions: [], invariants: [])
+        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let outer = BinderID(ordinal: 0)
+        let shadow = BinderID(ordinal: 1)
+        let first = CompiledExpression.letValue(shadow, .value(.integer(2)), .boundValue(shadow))
+        func expression(read: BinderID) -> CompiledExpression {
+            .letValue(outer, .value(.integer(1)), .tupleLiteral([first, .boundValue(read)]))
+        }
+        let pair = CompiledValueType.tuple([.int, .int])
+        let checked = try checker.resolutionScope(expression(read: outer), expected: pair)
+        #expect(checked.resultType == pair)
+        #expect(checked.children[1].children.map(\.operation) == [.letValue(shadow), .boundValue(outer)])
+
+        do {
+            _ = try checker.resolutionScope(expression(read: shadow), expected: pair)
+            Issue.record("The second operand read the first operand's expired declaration")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.path.contains("binding[1]"))
+            #expect(diagnostic.actual == "no declaration for the binder in this scope")
+        }
+    }
+
+    @Test func aRequiredCollectionElementTypeRemainsUnresolvedWithoutContext() throws {
+        let specification = TLASpec(name: "UnresolvedOperands", variables: [], actions: [], invariants: [])
+        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let empty = CompiledExpression.setLiteral([])
+        do {
+            _ = try checker.resolutionScope(empty, expected: nil)
+            Issue.record("An untyped set reached the resolved operand boundary")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .unresolvedGeneratedValueShape)
+            #expect(diagnostic.path == "nativeMachine.resolution")
+        }
+        #expect(try checker.resolutionScope(empty, expected: .set(.int)).resultType == .set(.int))
+    }
+
+    @Test("The resolved conversion checks both endpoint types of an actual projected enum read")
+    func wrongConversionEndpointsAreRejected() throws {
+        let model = try compiledFixture(EvaluatedNumericEnumProjectionFixture.self, in: "EvaluatedNumericEnumProjectionFixture.swift")
+        var pending: [CompiledExpression] = []
+        for action in model.program.behavior.actions {
+            _ = action.map { pending.append($0); return $0 }
+        }
+        var projection: CompiledExpression?
+        while let operand = pending.popLast() {
+            if case .convert = operand.operation, operand.resultType == .int,
+               case .named = operand.computationType {
+                projection = operand
+                break
+            }
+            pending.append(contentsOf: operand.children)
+        }
+        let conversion = try #require(projection)
+        let source = try #require(conversion.children.first)
+        let types = try CompiledTypeContext(enums: model.program.enums, formalNames: [:])
+        var checks: [ResolvedProjectionPair: Bool] = [:]
+        try conversion.validateResolvedConversion(from: source, in: types, checks: &checks)
+
+        let wrongSource = CompiledExpression(operation: source.operation, resultType: .bool, children: source.children)
+        let wrongDestination = CompiledExpression(operation: .convert, resultType: .string, children: [source])
+        for (result, child) in [(conversion, wrongSource), (wrongDestination, source)] {
+            do {
+                try result.validateResolvedConversion(from: child, in: types, checks: &checks)
+                Issue.record("An unsupported conversion escaped the resolver guard")
+            } catch let diagnostic as CompilationDiagnostic {
+                #expect(diagnostic.path == "nativeMachine.conversion")
+                #expect(diagnostic.actual == "cannot convert checked \(child.resultType.swiftType) to \(result.resultType.swiftType)")
+            }
+        }
+    }
+
+    @Test("The model compiler refuses an incompatible arithmetic read or assignment target", arguments: [false, true])
+    func modelCompilationRejectsWrongConversionContext(changeSource: Bool) throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("EvaluatedNumericEnumProjectionFixture.swift")
+        let original = try String(contentsOf: file, encoding: .utf8)
+        let mutant = if changeSource {
+            original.replacingOccurrences(of: "enum Number: Int", with: "enum Number: String")
+                .replacingOccurrences(of: "case one = 1", with: #"case one = "one""#)
+                .replacingOccurrences(of: "case seven = 7", with: #"case seven = "seven""#)
+        } else {
+            original.replacingOccurrences(of: "var sum: Int = 0", with: #"var sum: String = "unset""#)
+        }
+        try #require(mutant != original)
+        do {
+            _ = try CompiledModel(source: mutant, declarationNamed: "EvaluatedNumericEnumProjectionFixture")
+            Issue.record("An arithmetic action with an incompatible source or target type compiled")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .unsupportedGeneratedValueShape)
+            #expect(diagnostic.path.contains("actions.advance"), "\(diagnostic)")
+        }
+    }
+
     @Test("a repeated default-start argument highlights the second argument")
     func duplicateDefaultFieldLocation() throws {
         let source = """

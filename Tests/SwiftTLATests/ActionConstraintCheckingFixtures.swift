@@ -77,3 +77,23 @@ enum ActionConstrainedMixedOutcomeModel {
         }
     }
 }
+
+@TLAModel
+enum FirstStepBoundary {
+    struct Configuration {
+        @TLADomain(Set<Bool>([false, true])) package let excludeAction: Bool
+    }
+
+    struct State { var value: Int = 0 }
+    enum Action: String, CaseIterable, Sendable { case advance }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
+            Do(Action.advance, when: state.value == 0) { state.value.set(1) }
+            Constraint(state.value == 0)
+            ActionConstraint(on: state.value) { _, after in !config.excludeAction || after == 0 }
+            StateView("byValue", state.value)
+            Invariant("AtZero") { state.value == 0 }
+        }
+    }
+}

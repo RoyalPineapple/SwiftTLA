@@ -84,6 +84,7 @@ struct PairedMachineCheckingTests {
         // The live pair refuses the step whose message cannot be delivered, and changes nothing.
         var refusing = try Strict.Machine.makeMachine()
         let before = refusing.state
+        #expect(try refusing.isEnabled(.desk(.requested)))
         #expect(throws: PairedMachineError.undeliveredMessage) { try refusing.send(.desk(.requested)) }
         #expect(refusing.state == before)
 
@@ -148,6 +149,48 @@ struct PairedMachineCheckingTests {
         #expect(next.count == 23)
     }
 
+    @MainActor
+    @Test("When both queues can deliver, the connected send drains the first queue before the reply")
+    func connectedDeliveryMatchesTheCheckedPriorityPath() throws {
+        typealias Pair = QueuePriorityPair
+        let pair = try Pair.Machine.makeMachine()
+        var path = pair.interleaving
+        let report = try pair.checkReport(properties: [], checkDeadlock: false, maximumStates: 512)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("Expected the queue-priority graph to exhaust. \(report)")
+            return
+        }
+
+        let steps: [Pair.Interleaving.Action] = [
+            .sender_begin, .deliver_sender_reading, .deliver_sender_reading, .deliver_receiver_acknowledge
+        ]
+        let expectedQueues: [Set<String>] = [["sender"], ["sender", "receiver"], ["receiver"], []]
+        for (index, action) in steps.enumerated() {
+            let before = path.snapshot
+            try path.send(action)
+            #expect(graph.transitions[before]?.contains { $0.action == action && $0.target == path.snapshot } == true)
+            let description = path.describeForReport(path.snapshot)
+            #expect(Set(["sender", "receiver"].filter { description.contains(" · \($0) sent ") }) == expectedQueues[index])
+            if index == 1 {
+                #expect(try path.isEnabled(.deliver_sender_reading))
+                #expect(try path.isEnabled(.deliver_receiver_acknowledge))
+            }
+        }
+
+        enum Observation: Equatable {
+            case sender(PrioritySenderEffect)
+            case receiver(PriorityReceiverEffect)
+        }
+        var observed: [Observation] = []
+        let session = pair.connect { _ in
+            (sender: { observed.append(.sender($0)) }, receiver: { observed.append(.receiver($0)) })
+        }
+        try session.send(.sender(.begin))
+        #expect(observed == [.receiver(.observedReading(value: 1)), .receiver(.observedReading(value: 2)),
+                             .sender(.observedAcknowledgment)])
+        #expect(session.machine.interleaving.snapshot == path.snapshot)
+    }
+
     @Test("two full queues whose deliveries each need room in the other queue are a deadlock the check reports")
     func fullQueuesDeadlock() throws {
         let report = try EndlessRally.Machine.makeMachine().checkReport(properties: [], checkDeadlock: true, maximumStates: 1_000)
@@ -169,7 +212,10 @@ struct PairedMachineCheckingTests {
 
         // The live pair would deliver forever. It stops at the first repeated state and changes nothing.
         var rally = try EndlessRally.Machine.makeMachine()
+        let before = rally.interleaving.snapshot
+        #expect(try rally.isEnabled(.server(.serve)))
         #expect(throws: PairedMachineError.deliveriesDoNotSettle) { try rally.send(.server(.serve)) }
+        #expect(rally.interleaving.snapshot == before)
         #expect(rally.state.server.serves == 0)
     }
 

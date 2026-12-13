@@ -92,6 +92,59 @@ enum EnumEffectDelivery {
     }
 }
 
+@TLAModel
+enum AlternativeEffectCommit {
+    struct State {
+        var count: Int = 0
+        var limit: Int = 9_223_372_036_854_775_807
+    }
+
+    enum Action: String, CaseIterable, Sendable { case duplicate, overflowFirst, overflowLast }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, effects: DeliveryCommand.self) { state, effects in
+            Do(Action.duplicate) {
+                Either {
+                    When(state.count == 0) {
+                        state.count.set(7)
+                        effects.open(channel: state.count)
+                    }
+                    When(state.count == 0) {
+                        state.count.set(7)
+                        effects.open(channel: state.count)
+                    }
+                }
+            }
+            Do(Action.overflowFirst) {
+                Either {
+                    When(state.count == 0) {
+                        state.count.set(3)
+                        effects.open(channel: state.count)
+                        state.count.set(state.limit + 1)
+                    }
+                    When(state.count == 0) {
+                        state.count.set(7)
+                        effects.open(channel: state.count)
+                    }
+                }
+            }
+            Do(Action.overflowLast) {
+                Either {
+                    When(state.count == 0) {
+                        state.count.set(7)
+                        effects.open(channel: state.count)
+                    }
+                    When(state.count == 0) {
+                        state.count.set(3)
+                        effects.open(channel: state.count)
+                        state.count.set(state.limit + 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// One request as the receiver saw it arrive.
 struct DeliveryRecord: Equatable, Sendable {
     var command: DeliveryCommand

@@ -460,7 +460,7 @@ enum ShortestTraceSearch {
             })
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.GeneratedModelMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine {
         public typealias State = ShortestTraceSearch.State
         public typealias Action = ShortestTraceSearch.Action
         public typealias Configuration = ShortestTraceSearch.Configuration
@@ -528,17 +528,17 @@ enum ShortestTraceSearch {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "ShortestTraceSearch.swift", line: 211, column: 17, endLine: 222, endColumn: 18),
-                .queueHoldsEachVisitedStateOnce: .init(file: "ShortestTraceSearch.swift", line: 224, column: 17, endLine: 232, endColumn: 18),
-                .queueIsInLevelOrder: .init(file: "ShortestTraceSearch.swift", line: 235, column: 17, endLine: 241, endColumn: 18),
-                .levelIsOneMoreThanTheLevelOfTheStateFoundFrom: .init(file: "ShortestTraceSearch.swift", line: 244, column: 17, endLine: 255, endColumn: 18),
-                .expandedStatesHaveEverySuccessorVisited: .init(file: "ShortestTraceSearch.swift", line: 258, column: 17, endLine: 266, endColumn: 18),
-                .readEdgesOfTheCurrentStateLeadToVisitedStates: .init(file: "ShortestTraceSearch.swift", line: 268, column: 17, endLine: 274, endColumn: 18),
-                .foundMeansTheGoalIsVisited: .init(file: "ShortestTraceSearch.swift", line: 275, column: 17, endLine: 277, endColumn: 18),
-                .finishedSearchWithoutTheGoalVisitedEveryReachableState: .init(file: "ShortestTraceSearch.swift", line: 282, column: 17, endLine: 295, endColumn: 18),
-                .traceFollowsTheStatesFoundFrom: .init(file: "ShortestTraceSearch.swift", line: 298, column: 17, endLine: 309, endColumn: 18),
-                .traceIsWrittenFromTheGoalBack: .init(file: "ShortestTraceSearch.swift", line: 312, column: 17, endLine: 320, endColumn: 18),
-                .finishedTraceReachesAnInitialState: .init(file: "ShortestTraceSearch.swift", line: 323, column: 17, endLine: 330, endColumn: 18)]
+            [.cursorsStayInRange: .init(file: "ShortestTraceSearch.swift", line: 211, column: 17, endLine: 222, endColumn: 18, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .queueHoldsEachVisitedStateOnce: .init(file: "ShortestTraceSearch.swift", line: 224, column: 17, endLine: 232, endColumn: 18, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .queueIsInLevelOrder: .init(file: "ShortestTraceSearch.swift", line: 235, column: 17, endLine: 241, endColumn: 18, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .levelIsOneMoreThanTheLevelOfTheStateFoundFrom: .init(file: "ShortestTraceSearch.swift", line: 244, column: 17, endLine: 255, endColumn: 18, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .expandedStatesHaveEverySuccessorVisited: .init(file: "ShortestTraceSearch.swift", line: 258, column: 17, endLine: 266, endColumn: 18, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .readEdgesOfTheCurrentStateLeadToVisitedStates: .init(file: "ShortestTraceSearch.swift", line: 268, column: 17, endLine: 274, endColumn: 18, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .foundMeansTheGoalIsVisited: .init(file: "ShortestTraceSearch.swift", line: 275, column: 17, endLine: 277, endColumn: 18, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .finishedSearchWithoutTheGoalVisitedEveryReachableState: .init(file: "ShortestTraceSearch.swift", line: 282, column: 17, endLine: 295, endColumn: 18, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .traceFollowsTheStatesFoundFrom: .init(file: "ShortestTraceSearch.swift", line: 298, column: 17, endLine: 309, endColumn: 18, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .traceIsWrittenFromTheGoalBack: .init(file: "ShortestTraceSearch.swift", line: 312, column: 17, endLine: 320, endColumn: 18, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .finishedTraceReachesAnInitialState: .init(file: "ShortestTraceSearch.swift", line: 323, column: 17, endLine: 330, endColumn: 18, fileID: "SwiftTLA/ShortestTraceSearch.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = ShortestTraceSearch.Machine

@@ -74,6 +74,25 @@ struct PairedModelSourceTests {
             == "Mark 'Helper' with @TLAModel: a pair runs two models.")
     }
 
+    @Test("pair requests bind both effect families outside the generated receiver alias")
+    func keepsReceiverAliasOutOfParticipantLookup() throws {
+        let members = try compiledFixture(QueuePriorityPair.self, in: "PairedMachineCheckingFixtures.swift").nativeMembers()
+        let aliases = members.compactMap { $0.as(TypeAliasDeclSyntax.self) }.map(\.trimmedDescription)
+        #expect(aliases.contains("public typealias _PairFirstEffectFamily = Sender.State.Effects"))
+        #expect(aliases.contains("public typealias _PairSecondEffectFamily = Receiver.State.Effects"))
+
+        let requests = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "Requests" })
+        let receiver = try #require(requests.memberBlock.members.compactMap { $0.decl.as(TypeAliasDeclSyntax.self) }
+            .first { $0.name.text == "Receiver" })
+        #expect(receiver.initializer.value.trimmedDescription
+            == "(sender: _PairFirstEffectFamily.Receiver, receiver: _PairSecondEffectFamily.Receiver)")
+        for family in ["_PairFirstEffectFamily", "_PairSecondEffectFamily"] {
+            #expect(requests.description.contains("\(family).describe(own)"))
+            #expect(requests.description.contains("\(family).prepare(own)"))
+        }
+    }
+
     @Test("a wire must name an action case of the receiver")
     func unknownAction() throws {
         #expect(message(try Fixture.pair(body: "Deliver(asker.effects.request, to: helper, as: .sleep)"))

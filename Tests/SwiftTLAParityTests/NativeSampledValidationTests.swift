@@ -92,6 +92,87 @@ struct NativeSampledValidationTests {
         }
     }
 
+    @Test("each earlier sampled verdict, label or total can invalidate an unchanged final violation")
+    func rejectsIndependentMutationsBeforeTheFinalSample() throws {
+        typealias Model = SampledEvidenceMutationModel
+        let model = try compiledFixture(Model.self, in: "SampledEvidenceMutationFixtures.swift")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let caseID = "sampled-stream-mutations"
+        func scenario(_ rejectedValue: Int) throws -> Model.Machine.ValidationScenario {
+            try .run(caseID, configuration: .init(rejectedValue: rejectedValue), checking: [], expectingViolations: [.Allowed],
+                deadlock: nil, checkingMode: .simulation(traces: 12, maximumDepth: 1))
+        }
+        let allowed = try scenario(3)
+        let baseline = root.appendingPathComponent("baseline")
+        _ = try NativeValidationRunner.run(scenario: allowed, caseID: caseID, rendered: model.render(validation: allowed),
+            maximumStates: 4, to: baseline)
+        let baselineLines = try Data(contentsOf: baseline.appendingPathComponent("sampled-traces.jsonl")).split(separator: 0x0A)
+        let baselineChoices = try baselineLines.map { line in
+            let sample = try JSONDecoder().decode(Trace.self, from: Data(line))
+            try #require(sample.kind == "inconclusive")
+            let value = try #require(sample.steps.last?.state["value"])
+            guard case .int(let choice) = value else { throw NativeValidationRunnerError.invalidCoverage("expected a grounded choice") }
+            return choice
+        }
+        try #require(baselineChoices.count == 12)
+        let first = try #require(baselineChoices.first)
+        let later = try #require(baselineChoices.firstIndex { $0 != first })
+        let checked = try scenario(baselineChoices[later])
+        let evidence = root.appendingPathComponent("evidence")
+        let report = try NativeValidationRunner.run(scenario: checked, caseID: caseID, rendered: model.render(validation: checked),
+            maximumStates: 4, to: evidence)
+        let stream = evidence.appendingPathComponent("sampled-traces.jsonl")
+        let original = try Data(contentsOf: stream)
+        let lines = original.split(separator: 0x0A)
+        try #require(lines.count == later + 1)
+        let earlier = try #require(lines.first)
+        let final = try JSONDecoder().decode(Trace.self, from: Data(try #require(lines.last)))
+        try #require(final.kind == "violation" && final.property == "Allowed")
+        #expect(final.steps.map(\.state["value"]) == [.int(-1), .int(baselineChoices[later])])
+        try NativeValidationRunner.verifySampledWitness(scenario: checked, caseID: caseID, report: report, in: evidence)
+
+        let originalEarlier = try #require(JSONSerialization.jsonObject(with: Data(earlier)) as? [String: Any])
+        func rejectsEarlier(_ object: [String: Any]) throws {
+            var changed = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+            changed.append(original.dropFirst(earlier.count))
+            #expect(changed.split(separator: 0x0A).last == lines.last)
+            try changed.write(to: stream, options: .atomic)
+            #expect(throws: NativeValidationRunnerError.invalidCoverage("sampled native trace stream")) {
+                try NativeValidationRunner.verifySampledWitness(scenario: checked, caseID: caseID, report: report, in: evidence)
+            }
+        }
+        var verdict = originalEarlier
+        verdict["kind"] = "violation"
+        try rejectsEarlier(verdict)
+
+        var property = originalEarlier
+        property["property"] = "Allowed"
+        try rejectsEarlier(property)
+
+        var wrongArgument = originalEarlier
+        var steps = try #require(wrongArgument["steps"] as? [[String: Any]])
+        try #require(steps.count == 2)
+        var action = try #require(steps[1]["action"] as? [String: Any])
+        action["arguments"] = [try JSONSerialization.jsonObject(with: JSONEncoder().encode(TLAValue.int((first + 1) % 3)))]
+        steps[1]["action"] = action
+        wrongArgument["steps"] = steps
+        try rejectsEarlier(wrongArgument)
+
+        try original.write(to: stream, options: .atomic)
+        let reportData = try JSONEncoder().encode(report)
+        guard var totals = try JSONSerialization.jsonObject(with: reportData) as? [String: Any] else {
+            throw NativeValidationRunnerError.invalidCoverage("expected a sampled totals object")
+        }
+        totals["states"] = report.states + 1
+        let mismatched = try JSONDecoder().decode(NativeValidationReport.self, from: JSONSerialization.data(withJSONObject: totals))
+        #expect(throws: NativeValidationRunnerError.invalidCoverage("sampled native report")) {
+            try NativeValidationRunner.verifySampledWitness(scenario: checked, caseID: caseID, report: mismatched, in: evidence)
+        }
+    }
+
     @Test("sampled replay allows a failing excluded endpoint and rejects excluded intermediate steps", arguments: [false, true])
     func respectsSampledConstraints(includeBoundary: Bool) throws {
         typealias Model = TraceReplaySampledConstraints

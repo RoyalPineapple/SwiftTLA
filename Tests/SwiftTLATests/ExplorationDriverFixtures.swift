@@ -9,6 +9,7 @@ struct ExplorationDriverProbe: StateMachine {
 
     let snapshot: Snapshot
     let includesReturn: Bool
+    var constraintFailureAtMiddle: Int? = nil
 
     static var formalPropertyNames: [Property: String] { [.allowed: "Allowed", .reachedTerminal: "ReachedTerminal"] }
     static var propertyDisplayNames: [Property: String] { formalPropertyNames }
@@ -17,9 +18,16 @@ struct ExplorationDriverProbe: StateMachine {
     static var reachabilityProperties: [Property] { [.reachedTerminal] }
     static var refinementProperties: [Property] { [] }
 
-    func hasSameConfiguration(as other: Self) -> Bool { includesReturn == other.includesReturn }
+    func hasSameConfiguration(as other: Self) -> Bool {
+        includesReturn == other.includesReturn && constraintFailureAtMiddle == other.constraintFailureAtMiddle
+    }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint() throws -> Bool { snapshot != .outside }
+    func satisfiesStateConstraint() throws -> Bool {
+        if snapshot == .middle, let constraintFailureAtMiddle {
+            throw ExplorationError.stateLimitExceeded(constraintFailureAtMiddle)
+        }
+        return snapshot != .outside
+    }
     func initialCheckingRegisters() throws {}
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>] { [:] }
@@ -49,7 +57,8 @@ struct ExplorationDriverProbe: StateMachine {
             throw Failure.unexpectedBoundary
         }
         for (action, target) in callbacks {
-            if try !visit(action, Self(snapshot: target, includesReturn: includesReturn)) { break }
+            let successor = Self(snapshot: target, includesReturn: includesReturn, constraintFailureAtMiddle: constraintFailureAtMiddle)
+            if try !visit(action, successor) { break }
         }
         return !callbacks.isEmpty
     }

@@ -118,6 +118,58 @@ package struct CompiledExpression: Hashable, Sendable {
         self.children = children
     }
 
+    /// Validate the shape before a compiler pass indexes or ignores any child.
+    func validateOperandArity() throws {
+        let expected: Int
+        switch operation {
+        case .value, .integerSet, .stringSet, .typeParameterValues, .stateVariable, .boundValue,
+             .checkingRegister, .checkingLevel, .checkingDiameter, .controlLocation, .operatorReference,
+             .operatorApplication:
+            expected = 0
+        case .setCheckingRegister, .negate, .assertView, .nextState, .convert, .not, .printT, .cardinality,
+             .powerSet, .sequenceSet, .unionAll, .tupleAccess, .tupleLength, .tupleHead, .tupleTail,
+             .recordAccess, .domain, .sequenceFromSet, .sequenceFromFunction, .randomElement, .letIn:
+            expected = 1
+        case .add, .subtract, .multiply, .divide, .modulo, .stutteringStep, .integerDivide, .equal,
+             .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .and, .or, .printReturning,
+             .in, .subset, .union, .intersection, .setDifference, .setFilter, .setMap, .integerRange,
+             .tupleDynamicAccess, .tupleAppend, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .sequenceSelect,
+             .functionLiteral, .functionApply, .forAll, .exists, .choose, .setSum, .functionSet, .randomSubset, .letValue:
+            expected = 2
+        case .ifThenElse, .tupleReplacing, .tupleSwapping, .except, .foldFunction:
+            expected = 3
+        case .recordLiteral(let fields): expected = fields.count
+        case .variantSwitch(let arms): expected = 1 + arms.count
+        case .checkedCall(let annotation, _, _): expected = annotation.parameters.count
+        case .caseExpr(let hasOtherwise):
+            let branches = children.count - (hasOtherwise ? 1 : 0)
+            guard branches >= 2, branches.isMultiple(of: 2) else {
+                throw CompiledValueType.diagnostic("case", "expected at least one condition/value branch")
+            }
+            return
+        case .enabledAction:
+            guard children.count <= 1 else {
+                throw CompiledValueType.diagnostic("expression.enabledAction", "expected at most one operand, found \(children.count)")
+            }
+            return
+        case .setLiteral, .tupleLiteral, .call:
+            return
+        }
+        guard children.count == expected else {
+            throw CompiledValueType.diagnostic("expression.\(operation.diagnosticName)",
+                "expected \(expected) operands, found \(children.count)")
+        }
+    }
+
+    /// Validate the representations on the resolved occurrence and its resolved child.
+    func validateResolvedConversion(from source: Self, in types: CompiledTypeContext,
+                                    checks: inout [ResolvedProjectionPair: Bool]) throws {
+        guard types.canProjectRead(source.resultType, to: resultType, checks: &checks) else {
+            throw CompiledValueType.diagnostic("conversion",
+                "cannot convert checked \(source.resultType.swiftType) to \(resultType.swiftType)")
+        }
+    }
+
     func recordingArm(_ offset: Int?) -> Self {
         var copy = self
         copy.authoredArmOffset = offset

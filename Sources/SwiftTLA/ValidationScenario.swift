@@ -71,6 +71,7 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     package private(set) var capturesInvocationScope = false
     /// Also used by graph consumers that stream through all evaluation failures.
     package var capturesViewEvidence = false
+    package var capturesCheckingContextAccess = false
 
     public init(properties: Set<Property>, checkDeadlock: Bool = true) {
         self.properties = properties
@@ -117,7 +118,8 @@ public protocol ModelValidationScenario: Sendable {
     func externalRunParameters() throws -> TLAStateProjection?
     func formalInteractions() throws -> [FormalPublicActionContract]
     func checkPublicActions() throws -> [PublicActionResult]
-    /// Custom implementations must forward the supplied fairness scopes to native traversal.
+    /// Custom implementations that delegate to native traversal must forward the supplied
+    /// checks and fairness scopes so a report can retain its actual invocation evidence.
     func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
         stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],

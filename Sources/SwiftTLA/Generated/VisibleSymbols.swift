@@ -445,7 +445,7 @@ enum VisibleSymbols {
             })
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.GeneratedModelMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine {
         public typealias State = VisibleSymbols.State
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
@@ -503,11 +503,11 @@ enum VisibleSymbols {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 226, column: 17, endLine: 239, endColumn: 18),
-                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 241, column: 17, endLine: 250, endColumn: 18),
-                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 252, column: 17, endLine: 269, endColumn: 18),
-                .aFoldedModuleShowsWhatItDeclaresAndImports: .init(file: "VisibleSymbols.swift", line: 272, column: 17, endLine: 298, endColumn: 18),
-                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 300, column: 17, endLine: 308, endColumn: 18)]
+            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 226, column: 17, endLine: 239, endColumn: 18, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 241, column: 17, endLine: 250, endColumn: 18, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 252, column: 17, endLine: 269, endColumn: 18, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .aFoldedModuleShowsWhatItDeclaresAndImports: .init(file: "VisibleSymbols.swift", line: 272, column: 17, endLine: 298, endColumn: 18, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 300, column: 17, endLine: 308, endColumn: 18, fileID: "SwiftTLA/VisibleSymbols.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = VisibleSymbols.Machine

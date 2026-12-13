@@ -58,7 +58,7 @@ struct ModuleFrameAssemblyTests {
             }
             #expect(copy.substitutions.map(\.name.text) == ["Source", "Maximum"])
             return TLAModuleSource(name: "Host", headerComments: [], extends: ["Naturals"], declarations: frame,
-                body: [instance, instance.forwarding("Spec", as: "Preserved", through: "Copy")])
+                body: [instance, try instance.forwarding("Spec", as: "Preserved", through: "Copy")])
         }
         let source = try module("z")
         #expect(source.variableNames == ["z", "a"])

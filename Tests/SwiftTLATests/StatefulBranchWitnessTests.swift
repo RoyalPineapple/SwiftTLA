@@ -13,6 +13,8 @@ struct StatefulBranchWitnessTests {
             return
         }
 
+        #expect(report.coverage.context.traversal?.checkingContextAccess.readsRegisters == true)
+        #expect(report.description.contains("Observed traversal path"))
         #expect(witness.violations == [.invariant(.Safe)])
         #expect(witness.trace.map(\.action) == [nil, .prepare, .finish])
         #expect(witness.trace.map(\.state.state.phase) == [0, 1, 2])
@@ -22,12 +24,34 @@ struct StatefulBranchWitnessTests {
         #expect(witness.branch(at: 2) == arms[1])
 
         do {
-            _ = try witness.replay(from: start) { try $0.send($1) }
+            _ = try witness.replay(from: start)
             Issue.record("Public send cannot evaluate a checking-register guard")
         } catch CounterexampleReplayError.sendFailed(let step, let reason) {
             #expect(step == 2)
             #expect(reason as? NativeMachineEvaluationError == .checkingContextRequired)
         }
+
+        let replay = try witness.replay(from: start) { machine, action in
+            if action == .prepare {
+                try machine.send(action)
+                return
+            }
+            var fresh = CheckingContext(registers: try machine.initialCheckingRegisters())
+            fresh.startRecordingBranchYields()
+            let successors = try machine.successors(for: action, checking: &fresh)
+            try #require(successors.count == 1)
+            machine = try #require(successors.first)
+            let freshYields = fresh.finishRecordingBranchYields()
+            let freshArm = try #require(freshYields.first?.arm)
+            #expect(freshYields == [.init(arm: freshArm, retained: true)])
+            #expect(Machine.authoredBranchLocations[freshArm] == arms[0])
+        }
+        #expect(replay.dispatch == .callerSupplied)
+        #expect(replay.machine.snapshot == witness.trace.last?.state)
+        #expect(replay.hasCompleteYieldEvidence(at: 2))
+        let originalArm = try #require(replay.yields(at: 2).first?.arm)
+        #expect(replay.yields(at: 2) == [.init(arm: originalArm, retained: true)])
+        #expect(Machine.authoredBranchLocations[originalArm] == arms[1])
     }
 }
 

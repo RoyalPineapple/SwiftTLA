@@ -95,7 +95,13 @@ extension NativeSwiftEmitter {
         """)
         let effectMembers = pair.members.filter(\.hasEffects)
         if !effectMembers.isEmpty {
-            func family(_ member: PairedModelSurface.Member) -> String { "\(member.typeName).\(member.stateType).Effects" }
+            func family(_ member: PairedModelSurface.Member) -> String {
+                member.role == pair.first.role ? "_PairFirstEffectFamily" : "_PairSecondEffectFamily"
+            }
+            // Resolve the nested model in the pair's scope. Inside Requests, Receiver is the tuple alias.
+            let families = effectMembers.map { member in
+                "public typealias \(family(member)) = \(member.typeName).\(member.stateType).Effects"
+            }.joined(separator: "\n")
             // A tuple element escapes, so a receiver that is a closure can be kept. A model without effects has `Void`.
             let receiver = "(" + pair.members.map {
                 "\($0.role): " + ($0.hasEffects ? "\(family($0)).Receiver" : "Swift.Void")
@@ -113,6 +119,7 @@ extension NativeSwiftEmitter {
                 }.joined(separator: "\n")
             }
             declarations += try nativeDeclarations("""
+            \(families)
             /// The effects of both models that no wire delivers. Each goes to its own model's receiver.
             /// The receivers are a tuple with one element for each model, named after its role.
             public struct \(requests): SwiftTLA.TransitionEffects {

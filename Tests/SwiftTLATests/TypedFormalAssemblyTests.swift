@@ -112,22 +112,25 @@ struct TypedFormalAssemblyTests {
             return
         }
         #expect(imports.text == "EXTENDS Naturals, \(name)")
-        let instance = try TLAModuleSource.Section.instance("Copy", of: name, bindings: [("Input", .reference("Limit"))])
-        guard case .rendered = instance else {
-            Issue.record("Expected an opaque instance target")
-            return
+        #expect(throws: CompilationDiagnostic.self) {
+            try TLAModuleSource.Section.instance("Copy", of: name, bindings: [("Input", .reference("Limit"))])
         }
-        #expect(instance.text == "Copy == INSTANCE \(name) WITH Input <- Limit")
+        let text = "---- MODULE External ----\nCopy == INSTANCE \(name) WITH Input <- Limit\n====\n"
+        let external = TLAModuleBundle.external(root: .init(name: "External", tla: text))
+        #expect(external.replacingConfiguration("CHECK_DEADLOCK FALSE").root.tla.utf8.elementsEqual(text.utf8))
     }
 
     @Test("Contextual module spellings do not become ordinary declaration or substitution names")
-    func keepsModuleNamesOutOfOrdinaryIdentifierPositions() throws {
-        guard case .rendered = TLAModuleSource.nameSection(.constants, ["DOMAIN"]),
-              case .rendered = try TLAModuleSource.Section.instance("DOMAIN", of: "Target", bindings: []),
-              case .rendered = try TLAModuleSource.Section.instance("Copy", of: "Target", bindings: [("DOMAIN", .reference("Limit"))])
-        else {
+    func keepsModuleNamesOutOfOrdinaryIdentifierPositions() {
+        guard case .rendered = TLAModuleSource.nameSection(.constants, ["DOMAIN"]) else {
             Issue.record("Only the module target admits this spelling")
             return
+        }
+        #expect(throws: CompilationDiagnostic.self) {
+            try TLAModuleSource.Section.instance("DOMAIN", of: "Target", bindings: [])
+        }
+        #expect(throws: CompilationDiagnostic.self) {
+            try TLAModuleSource.Section.instance("Copy", of: "Target", bindings: [("DOMAIN", .reference("Limit"))])
         }
     }
 

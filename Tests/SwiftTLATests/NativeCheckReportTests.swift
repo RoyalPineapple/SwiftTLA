@@ -73,7 +73,7 @@ struct NativeCheckReportTests {
         #expect(report.context.traversal?.exclusions.successorStateCandidates == 1)
         #expect(report.context.traversal?.distinctStates == 2)
         #expect(report.context.traversal?.retainedTransitions == 1)
-        guard case .exhausted = report.outcome, case .reached(_, true)? = report.goals[.Target] else {
+        guard case .exhausted = report.outcome, case .reached(_, true?)? = report.goals[.Target] else {
             Issue.record("Expected a checked match at an excluded boundary")
             return
         }
@@ -178,7 +178,7 @@ struct NativeCheckReportTests {
         default: Issue.record("Expected a state limit at one state and a later safety violation at two states")
         }
 
-        guard case .reached(let path, false)? = report.goals[.FirstSuccessor] else {
+        guard case .reached(let path, nil)? = report.goals[.FirstSuccessor] else {
             Issue.record("Expected the first reached successor, without claiming constraint exclusion")
             return
         }
@@ -188,6 +188,7 @@ struct NativeCheckReportTests {
         try machine.send(.stepToOne)
         #expect(machine.snapshot == path.last?.state)
 
+        #expect(report.coverage.goals[.FirstSuccessor] == .reached(atConstraintBoundary: nil))
         #expect(report.propertyResults[.FirstSuccessor]?.observed == .satisfied)
         #expect(report.propertyResults[.FirstSuccessor]?.expected == .violated)
         guard case .undetermined? = report.goals[.Never] else {
@@ -204,10 +205,12 @@ struct NativeCheckReportTests {
         let configuration = try ReachabilityCounter.Configuration(target: 2, exploredThrough: 2)
         var machine = try Machine.makeMachine(configuration: configuration)
         let report = try machine.checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 2)
-        guard case .incomplete = report.outcome, case .reached(let path, false)? = report.goals[.Target] else {
+        guard case .incomplete = report.outcome, case .reached(let path, nil)? = report.goals[.Target] else {
             Issue.record("Expected an observed match before the final candidate could be admitted")
             return
         }
+        #expect(report.coverage.goals[.Target] == .reached(atConstraintBoundary: nil))
+        #expect(report.description.contains("constraint boundary unclassified"))
         #expect(path.map(\.state.state.count) == [0, 1, 2])
         #expect(path.first?.state == machine.snapshot)
         for step in path.dropFirst() {
@@ -268,6 +271,7 @@ struct NativeCheckReportTests {
                 return
             }
             #expect(witness.violations == [.deadlock])
+            #expect(report.coverage.counterexampleAdmission == .admitted)
         }
         #expect(expected.description.contains("Selected requirements · MET WITHIN SCOPE"))
         #expect(unexpected.description.contains("Selected requirements · FAILED"))

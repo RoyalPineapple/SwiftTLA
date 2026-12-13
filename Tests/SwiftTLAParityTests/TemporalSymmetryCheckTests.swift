@@ -36,6 +36,77 @@ struct TemporalSymmetryCheckTests {
     }
   }
 
+  @Test("a two-member quotient preserves the graph without giving a trace a different actor at its join")
+  func symmetryKeepsOneConcretePathIdentity() throws {
+    typealias Model = SymmetryConformanceScope2
+    let generated = try generatedSymmetryConformance(scope: 2, maximumStates: 4)
+    let native = generated.native
+    let raw = try TemporalSymmetryCheck().checkedSymmetryGraph(native)
+    let initial = try #require(try Model.Machine.initialMachines().first)
+    let a: Model.Action = .choose(member: .m0)
+    let b: Model.Action = .choose(member: .m1)
+    let aLabel = try #require(native.rendered.actions.first { $0.arguments == [.constant("m0")] }).renderedName
+    let bLabel = try #require(native.rendered.actions.first { $0.arguments == [.constant("m1")] }).renderedName
+    let swap = try SymmetryPermutation(constantMapping: ["m0": "m1", "m1": "m0"])
+
+    let start = try CanonicalState(initial.formalProjection(of: initial.snapshot))
+    #expect(raw.graph.initialStateKeys == [start.key])
+    #expect(try swap.apply(start).key == start.key)
+    #expect(try initial.isEnabled(a) && initial.isEnabled(b))
+
+    var firstA = initial
+    var firstB = initial
+    try firstA.send(a)
+    try firstB.send(b)
+    #expect(firstA.snapshot != initial.snapshot && firstB.snapshot != initial.snapshot)
+    #expect(try !firstA.isEnabled(a) && firstA.isEnabled(b))
+    #expect(try !firstB.isEnabled(b) && firstB.isEnabled(a))
+    let stateA = try CanonicalState(firstA.formalProjection(of: firstA.snapshot))
+    let stateB = try CanonicalState(firstB.formalProjection(of: firstB.snapshot))
+    #expect(try swap.apply(stateA) == stateB)
+    #expect(try swap.apply(stateB) == stateA)
+    var endA = firstA
+    var endB = firstB
+    try endA.send(b)
+    try endB.send(a)
+    #expect(endA.snapshot == endB.snapshot)
+    #expect(try endA.successors().isEmpty)
+    let end = try CanonicalState(endA.formalProjection(of: endA.snapshot))
+    #expect(try swap.apply(end) == end)
+
+    let expected = try CanonicalGraph(initialStates: [start], states: [start, stateA, stateB, end], edges: [
+      .init(source: start.key, action: aLabel, target: stateA.key),
+      .init(source: start.key, action: bLabel, target: stateB.key),
+      .init(source: stateA.key, action: bLabel, target: end.key),
+      .init(source: stateB.key, action: aLabel, target: end.key)
+    ])
+    #expect(raw.graph == expected)
+
+    let quotient = try GraphRun(isComplete: true,
+      graph: CanonicalGraph(initialStates: [start], states: [start, stateA, end], edges: [
+        .init(source: start.key, action: aLabel, target: stateA.key),
+        .init(source: stateA.key, action: bLabel, target: end.key)
+      ]), observableActions: [aLabel, bLabel], outcome: .deadlock(end.key))
+    let input = try SymmetryOrbitComparisonInput(caseID: "consistent-scope-2", swiftRaw: raw, tlcRaw: raw,
+      tlcReduced: quotient, renderedActions: native.rendered.actions, permutations: [swap], maximumPermutationCount: 2)
+    guard case .exact(let comparison) = try compareSymmetryOrbits(input) else {
+      Issue.record("Expected the independently enumerated quotient to match")
+      return
+    }
+    #expect(comparison.orbits.map(\.members.count).sorted() == [1, 1, 2])
+
+    let concrete = GraphTrace(id: "consistent", steps: [
+      .init(state: start.key, action: nil), .init(state: stateA.key, action: aLabel), .init(state: end.key, action: bLabel)
+    ])
+    try concrete.validate(in: raw.graph)
+    // The second edge would be legal from the other representative of the singleton-chosen orbit.
+    let crossed = GraphTrace(id: "crossed", steps: [
+      .init(state: start.key, action: nil), .init(state: stateA.key, action: aLabel), .init(state: end.key, action: aLabel)
+    ])
+    let wrong = CanonicalEdge(source: stateA.key, action: aLabel, target: end.key)
+    #expect(throws: GraphRunError.traceEdgeMissing(wrong)) { try crossed.validate(in: raw.graph) }
+  }
+
   @Test("expected violations require a counterexample result, never an unavailable check")
   func expectedVerdictsRejectMissingAndOppositeResults() throws {
     let model = try temporalConformanceRun(fairness: .none, maximumStates: 10)

@@ -180,7 +180,7 @@ enum SequenceDirectionMachine {
     }
 
     enum Action: String, CaseIterable, Sendable {
-        case subtractLeft, subtractRight, prepareOverflow, sumLeft, sumRight
+        case subtractLeft, subtractRight, prepareOverflow, prepareReversedOverflow, sumLeft, sumRight
     }
 
     static var spec: TLASpec {
@@ -188,8 +188,30 @@ enum SequenceDirectionMachine {
             Do(Action.subtractLeft) { state.result.set(state.values.reduce(10) { $0 - $1 }) }
             Do(Action.subtractRight) { state.result.set(state.values.foldRight(10) { $0 - $1 }) }
             Do(Action.prepareOverflow) { state.values.set([Int.max, 1, -1]) }
+            Do(Action.prepareReversedOverflow) { state.values.set([-1, 1, Int.max]) }
             Do(Action.sumLeft) { state.result.set(state.values.reduce(0) { sum, item in sum + item }) }
             Do(Action.sumRight) { state.result.set(state.values.foldRight(0) { item, sum in item + sum }) }
+        }
+    }
+}
+
+@TLAModel
+enum SequenceModuloDirectionMachine {
+    struct State {
+        var values: [Int] = [1, 2, 3]
+        var result: Int = -1
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case prepareForward, prepareBackward, foldLeft, foldRight
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.prepareForward) { state.values.set([2, 3, 4]) }
+            Do(Action.prepareBackward) { state.values.set([4, 3, 2]) }
+            Do(Action.foldLeft) { state.result.set(state.values.reduce(3) { accumulated, item in item % accumulated }) }
+            Do(Action.foldRight) { state.result.set(state.values.foldRight(3) { item, accumulated in item % accumulated }) }
         }
     }
 }

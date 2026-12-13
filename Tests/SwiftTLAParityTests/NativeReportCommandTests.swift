@@ -7,6 +7,11 @@ struct NativeReportCommandTests {
     func hiddenHistory() throws {
         let reduced = try report("diagnostic-report-history-byphase", limit: 3, allStarts: true)
         #expect(reduced.hasPrefix("native report diagnostic-report-history-byphase\n"))
+        let summary = try #require(reduced.split(separator: "\n").dropFirst().first)
+        #expect(summary.contains("VIEW phaseKey"))
+        #expect(summary.contains("VIEW omitted snapshots"))
+        #expect(summary.contains("1 starting candidate (configured candidates)"))
+        #expect(summary.contains("search exhausted within 3-state limit"))
         #expect(reduced.contains("Search identity · VIEW\n"))
         #expect(reduced.contains("VIEW name · phaseKey\n"))
         #expect(reduced.contains("Checks are scoped to retained representatives."))
@@ -30,6 +35,9 @@ struct NativeReportCommandTests {
         }
         #expect(full.contains("historyBelowTwo  VIOLATED · expected to hold"))
         #expect(full.hasSuffix("Selected requirements · FAILED"))
+        let observation = try #require(expected.split(separator: "\n").dropFirst().first)
+        #expect(observation.hasPrefix("Property violated"))
+        #expect(observation.hasSuffix("selected requirements MET WITHIN SCOPE"))
         #expect(expected.contains("historyBelowTwo  VIOLATED · expected violation"))
         #expect(expected.hasSuffix("Selected requirements · MET WITHIN SCOPE"))
     }

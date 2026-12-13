@@ -21,18 +21,20 @@ extension CompiledTLARenderer {
 }
 
 extension TLAModuleSource.Section {
-    func forwarding(_ member: String, as definition: String, through alias: String) -> Self {
+    func forwarding(_ member: String, as definition: String, through alias: String) throws -> Self {
         guard let name = TLAModuleSource.syntaxIdentifier(member),
               let qualifier = TLAModuleSource.syntaxIdentifier(alias),
               let declarationName = TLAModuleSource.syntaxIdentifier(definition) else {
-            return .rendered("\(definition) == \(alias)!\(member)")
+            throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,
+                path: "instance.\(alias).forwarding.\(definition)", expected: "a valid formal alias, member and definition name",
+                actual: "\(definition) == \(alias)!\(member)", nextSafeAction: "Use valid formal names for the forwarded definition.")
         }
         let body: ExprSyntax = if case .syntax(let nodes) = self, case .instance(let instance)? = nodes.first {
             instance.reference(to: name)
         } else {
             QualifiedReferenceExprSyntax(qualifier: qualifier, member: name).expression
         }
-        let declaration = try! OperatorDeclSyntax(declarationName.text, body: body)
+        let declaration = try OperatorDeclSyntax(declarationName.text, body: body)
         return .syntax(DeclListSyntax([.definition(declaration)]))
     }
 
@@ -47,8 +49,11 @@ extension TLAModuleSource.Section {
         guard let aliasName = TLAModuleSource.syntaxIdentifier(alias),
               let moduleName = TLAModuleSource.syntaxModuleName(module),
               names.count == bindings.count else {
-            // External spellings outside their grammar position remain verbatim.
-            return legacyInstance()
+            throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,
+                path: "instance.\(alias)",
+                expected: "a valid instance alias, module name and substitution parameter names",
+                actual: "alias '\(alias)', module '\(module)', parameters \(bindings.map(\.0))",
+                nextSafeAction: "Use valid formal names and resolve the module instance again.")
         }
         var substitutions: [SubstitutionSyntax] = []
         for (name, binding) in zip(names, bindings) {

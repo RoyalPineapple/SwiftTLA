@@ -66,15 +66,40 @@ func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = fals
 struct ExternalConsumerBuildMeasurement {
     let wallTime: Duration
     let executableBytes: Int
+    let maximumResidentBytes: UInt64?
 }
+
+/// Opt-in measurements of an isolated external client. Ordinary clients keep their existing compiler flags.
+struct ExternalConsumerBenchmark {
+    let optimized: Bool
+    let executableOutput: URL?
+    let silOutput: URL?
+    var linksSwiftTLA = true
+    var loadsModelPlugins = true
+    var linkMapOutput: URL?
+}
+
+/// Source shared by the standalone timing clients. The process reads its input before timing.
+let externalBenchmarkInput = #"""
+import Foundation
+
+func benchmarkSeed() -> Int {
+    let value = ProcessInfo.processInfo.environment["SWIFTTLA_MEASUREMENT_SEED"] ?? "37"
+    guard let seed = Int(value), (0...255).contains(seed) else {
+        preconditionFailure("SWIFTTLA_MEASUREMENT_SEED must be an integer from 0 to 255")
+    }
+    return seed
+}
+"""#
 
 /// Compiles the files as one module, in the given order. The driver type-checks each file in its own job,
 /// so a declaration from one file is first seen from inside another.
 func runExternalGeneratedConsumer(files: [(name: String, source: String)], packageInternal: Bool = false,
                                   usingCompiler: Bool = false,
                                   linkedLibrary: (module: String, plugin: String)? = nil,
+                                  benchmark: ExternalConsumerBenchmark? = nil,
                                   recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil) throws -> (status: Int32, output: String) {
-    if recordBuild != nil, externalConsumerScratch == nil {
+    if (recordBuild != nil || benchmark != nil), externalConsumerScratch == nil {
         throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "Measure through scripts/local-validation.sh."])
     }
     let fm = FileManager.default
@@ -90,13 +115,14 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
     return try compileAgainstTestProducts(
         inputs: inputs, moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
         usingCompiler: usingCompiler, packageInternal: packageInternal, run: true, linkedLibrary: linkedLibrary,
-        recordBuild: recordBuild)
+        benchmark: benchmark, recordBuild: recordBuild)
 }
 
 private func compileAgainstTestProducts(
     inputs: [URL], moduleName: String, parseAsLibrary: Bool, strict: Bool,
     usingCompiler: Bool, packageInternal: Bool, run: Bool,
     linkedLibrary: (module: String, plugin: String)? = nil,
+    benchmark: ExternalConsumerBenchmark? = nil,
     recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil
 ) throws -> (status: Int32, output: String) {
     try withSerializedExternalPackageBuild {
@@ -108,18 +134,20 @@ private func compileAgainstTestProducts(
         #endif
         let classicModules = products.appendingPathComponent("Modules")
         let modules = fm.fileExists(atPath: classicModules.path) ? classicModules : products
-        var names = ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLA",
+        let linksSwiftTLA = benchmark?.linksSwiftTLA != false
+        var names = linksSwiftTLA ? ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLA",
                      "PlusCalSyntax", "TLCParser", "TLCSyntax", "TLAPlusSyntaxBuilder",
-                     "TLAPlusParser", "TLAPlusSyntax", "Crypto"]
+                     "TLAPlusParser", "TLAPlusSyntax", "Crypto"] : []
         #if os(Linux)
-        names.append("CryptoBoringWrapper")
+        if linksSwiftTLA { names.append("CryptoBoringWrapper") }
         #endif
         if usingCompiler {
             names += ["SwiftTLANativeCompiler", "SwiftTLACompilerSupport", "SwiftBasicFormat", "SwiftDiagnostics",
                       "SwiftParser", "SwiftParserDiagnostics", "SwiftSyntaxBuilder", "SwiftSyntax",
                       "SwiftSyntax509", "SwiftSyntax510", "SwiftSyntax600", "SwiftSyntax601", "SwiftSyntax602"]
         }
-        var plugins = ["SwiftTLADeclarationPlugin", "SwiftTLAModelPlugin"]
+        var plugins = linksSwiftTLA && benchmark?.loadsModelPlugins != false
+            ? ["SwiftTLADeclarationPlugin", "SwiftTLAModelPlugin"] : []
         if let linkedLibrary {
             names.append(linkedLibrary.module)
             plugins.append(linkedLibrary.plugin)
@@ -137,6 +165,7 @@ private func compileAgainstTestProducts(
         try fm.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: directory) }
         let executable = directory.appendingPathComponent("observer")
+        let linkMap = directory.appendingPathComponent("observer.linkmap")
         var driver = [ProcessInfo.processInfo.environment["SWIFT_EXEC"] ?? "swiftc"]
         #if os(macOS)
         #if arch(arm64)
@@ -152,16 +181,17 @@ private func compileAgainstTestProducts(
             ? productContainer.deletingLastPathComponent().deletingLastPathComponent()
             : productContainer.deletingLastPathComponent()
         let checkout = buildRoot.appendingPathComponent("checkouts/swift-crypto/Sources")
-        for target in ["CCryptoBoringSSLShims", "CCryptoBoringSSL"] {
+        let cryptoTargets = linksSwiftTLA ? ["CCryptoBoringSSLShims", "CCryptoBoringSSL"] : []
+        for target in cryptoTargets {
             linkInputs += try externalConsumerObjects(target, products: products, usesSwift: false)
             let headers = checkout.appendingPathComponent("\(target)/include")
             let moduleMap = headers.appendingPathComponent("module.modulemap")
             driver += ["-Xcc", "-I\(headers.path)", "-Xcc", "-fmodule-map-file=\(moduleMap.path)"]
         }
-        let linkerFlags = ["-lstdc++"]
+        var linkerFlags = linksSwiftTLA ? ["-lstdc++"] : []
         #else
         var linkInputs = swiftLinkInputs
-        let linkerFlags: [String] = []
+        var linkerFlags: [String] = []
         #endif
         if usingCompiler {
             var directory = products
@@ -183,20 +213,63 @@ private func compileAgainstTestProducts(
         }
         if parseAsLibrary { driver += ["-parse-as-library"] }
         if strict { driver += ["-warnings-as-errors", "-enable-experimental-feature", "StrictConcurrency"] }
+        if benchmark?.optimized == true { driver.append("-O") }
+        if benchmark?.linkMapOutput != nil {
+            #if os(macOS)
+            linkerFlags += ["-Xlinker", "-map", "-Xlinker", linkMap.path]
+            #else
+            linkerFlags += ["-Xlinker", "-Map", "-Xlinker", linkMap.path]
+            #endif
+        }
+        let compile = driver + ["-swift-version", "5", "-module-name", moduleName, "-I", modules.path]
+        let sources = inputs.map(\.path)
+        let output = ["-o", executable.path] + pluginArguments + sources + linkInputs.map(\.path) + linkerFlags
+        #if os(macOS)
+        let timer = benchmark == nil ? [] : ["/usr/bin/time", "-lp"]
+        let memoryMarker = "maximum resident set size"
+        let memoryUnit: UInt64 = 1
+        #elseif os(Linux)
+        let memoryMarker = "SWIFTTLA_COMPILER_RSS_KIB"
+        let memoryUnit: UInt64 = 1024
+        let timer = benchmark != nil && fm.isExecutableFile(atPath: "/usr/bin/time")
+            ? ["/usr/bin/time", "-f", "%M " + memoryMarker] : []
+        #else
+        let timer: [String] = []
+        let memoryMarker = "maximum resident set size"
+        let memoryUnit: UInt64 = 1
+        #endif
+        for destination in [benchmark?.executableOutput, benchmark?.silOutput, benchmark?.linkMapOutput].compactMap({ $0 }) {
+            guard !fm.fileExists(atPath: destination.path) else {
+                throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: destination.path])
+            }
+        }
         let started = ContinuousClock.now
-        let build = try runExternalConsumerProcess(driver + [
-            "-swift-version", "5", "-module-name", moduleName, "-I", modules.path,
-            "-o", executable.path,
-        ] + pluginArguments + inputs.map(\.path) + linkInputs.map(\.path) + linkerFlags)
+        let build = try runExternalConsumerProcess(timer + compile + output)
         let wallTime = ContinuousClock.now - started
         if build.status == 0, let recordBuild {
             guard let bytes = try executable.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
                 throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: executable.path])
             }
-            recordBuild(.init(wallTime: wallTime, executableBytes: bytes))
+            let maximumResidentBytes = build.output.split(separator: "\n")
+                .first { $0.contains(memoryMarker) }?
+                .split(whereSeparator: \.isWhitespace).first.flatMap { UInt64($0) }.map { $0 * memoryUnit }
+            recordBuild(.init(wallTime: wallTime, executableBytes: bytes, maximumResidentBytes: maximumResidentBytes))
         }
         guard build.status == 0, run else { return build }
-        return try runExternalConsumerProcess([executable.path])
+        let result = try runExternalConsumerProcess([executable.path])
+        if result.status == 0, let benchmark {
+            if let destination = benchmark.executableOutput { try fm.copyItem(at: executable, to: destination) }
+            if let destination = benchmark.linkMapOutput { try fm.copyItem(at: linkMap, to: destination) }
+            if let destination = benchmark.silOutput {
+                let silFile = directory.appendingPathComponent("observer.sil")
+                let sil = try runExternalConsumerProcess(compile + [
+                    "-emit-sil", "-whole-module-optimization", "-o", silFile.path
+                ] + pluginArguments + sources)
+                guard sil.status == 0 else { return sil }
+                try fm.copyItem(at: silFile, to: destination)
+            }
+        }
+        return result
     }
 }
 

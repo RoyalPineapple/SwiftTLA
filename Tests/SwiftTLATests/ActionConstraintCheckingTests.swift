@@ -86,6 +86,42 @@ struct ActionConstraintCheckingTests {
         #expect(result.violatedInvariants == [.BelowTwo])
     }
 
+    @Test("A decisive boundary probe preserves its actual admission status and the public transition")
+    func reportsDecisiveFirstStepBoundary() throws {
+        typealias Machine = FirstStepBoundary.Machine
+        typealias Run = Machine.ValidationScenario
+        let examples: [(excludeAction: Bool, view: Run.View?, admission: NativeCounterexampleAdmission,
+                        actionRejections: Int, stateRejections: Int)] = [
+            (true, nil, .excludedByActionConstraint, 1, 0),
+            (false, .byValue, .excludedByStateConstraint, 0, 1),
+            (false, nil, .unclassified, 0, 0)
+        ]
+        for example in examples {
+            let config = try FirstStepBoundary.Configuration(excludeAction: example.excludeAction)
+            let scenario = Run.run("boundary", configuration: config, checking: [.AtZero], deadlock: nil, view: example.view)
+            let report = try scenario.checkReport(maximumStates: 2)
+            let coverage = report.coverage
+            #expect(coverage.stopReason == .counterexample)
+            #expect(coverage.counterexampleAdmission == example.admission)
+            #expect(coverage.propertyResults[.AtZero]?.observed == .violated)
+            #expect(coverage.context.traversal?.distinctStates == 1)
+            #expect(coverage.context.traversal?.retainedTransitions == 0)
+            #expect(coverage.context.traversal?.exclusions.actionCandidates == example.actionRejections)
+            #expect(coverage.context.traversal?.exclusions.successorStateCandidates == example.stateRejections)
+            guard case .counterexample(let witness) = report.outcome else {
+                Issue.record("Expected an invariant finding at the first successor")
+                continue
+            }
+            #expect(witness.admission == example.admission)
+            #expect(witness.trace.map(\.state.state.value) == [0, 1])
+
+            var application = try Machine.makeMachine(configuration: config)
+            #expect(try application.isEnabled(.advance))
+            try application.send(.advance)
+            #expect(application.snapshot == witness.trace.last?.state)
+        }
+    }
+
     @Test("A later evaluation failure does not hide an earlier permitted transition")
     func retainsSuccessBeforeFailure() throws {
         let initial = try ActionConstrainedMixedOutcomeModel.Machine.makeMachine()

@@ -1,6 +1,7 @@
 import Foundation
 import SwiftTLA
 import Testing
+import UpstreamParity
 @testable import SwiftTLANativeCompiler
 
 /// A Swift `Fold` runs from the last element to the first: `combine(s1, combine(s2, ... combine(sn, base)))`.
@@ -165,6 +166,95 @@ extension SequenceFoldExportTests {
         }
         let failures = lines.filter { $0.hasPrefix("__SwiftTLAOverflowFailure") && $0.contains("_foldObservation_suffix") }
         #expect(failures.count == 4)
+    }
+
+    @Test("Wide sequences require a TLC integer carrier before checking overflow direction", .enabled(if: pinnedTLCIsInstalled))
+    func reversedSequenceExchangesForwardAndBackwardFailure() throws {
+        let bundle = try compiledFixture(SequenceDirectionMachine.self, in: "ArrayValueFixtures.swift").render().tlaBundle
+        func number(_ value: Int) -> String {
+            bundle.usesConfiguredInt64 ? ConfiguredInt64.literal(value) : String(value)
+        }
+        let definitions = """
+            ProbeInput == <<\(number(1)), \(number(2)), \(number(3))>>
+            ProbeForward == <<\(number(Int.max)), \(number(1)), \(number(-1))>>
+            ProbeBackward == <<\(number(-1)), \(number(1)), \(number(Int.max))>>
+            ProbeNext == IF values = ProbeInput THEN prepareOverflow \\/ prepareReversedOverflow
+                         ELSE IF result = \(number(0)) THEN sumLeft \\/ sumRight ELSE FALSE
+            Expected == IF values = ProbeForward THEN ~ENABLED sumLeft /\\ ENABLED sumRight /\\ result \\in {\(number(0)), \(number(Int.max))}
+                        ELSE IF values = ProbeBackward THEN ENABLED sumLeft /\\ ~ENABLED sumRight /\\ result \\in {\(number(0)), \(number(Int.max))}
+                        ELSE values = ProbeInput /\\ result = \(number(0))
+            """
+        let outcome = try runDirectionProbe(bundle, probe: "ReversedCheckedFoldProbe", definitions: definitions)
+        if bundle.usesConfiguredInt64 {
+            #expect(outcome.outcome == .completed, "\(outcome.output)")
+        } else {
+            #expect(outcome.outcome == .failed(exitStatus: 255), "\(outcome.output)")
+            let lines = outcome.output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+            let limitError = "Error: TLC can't handle a number this big."
+            #expect(lines.filter { $0.hasPrefix("Error:") } == [limitError], "\(outcome.output)")
+            let position = try #require(lines.firstIndex(of: limitError), "\(outcome.output)")
+            #expect(lines.dropFirst(position + 1).first == String(Int.max))
+        }
+    }
+
+    @Test("Stock TLC and Swift agree on which modulo fold reaches a zero accumulator",
+          .enabled(if: pinnedTLCIsInstalled))
+    func reversingModuloFoldExchangesCommitAndRefusal() throws {
+        typealias Model = SequenceModuloDirectionMachine
+        let cases: [(Model.Action, Model.Action, Model.Action)] = [
+            (.prepareForward, .foldLeft, .foldRight), (.prepareBackward, .foldRight, .foldLeft)
+        ]
+        for (prepare, succeeds, fails) in cases {
+            var machine = try Model.Machine.makeMachine()
+            try machine.send(prepare)
+            let before = machine.snapshot
+            #expect(throws: NativeMachineEvaluationError.divisionByZero) { try machine.send(fails) }
+            #expect(machine.snapshot == before)
+            try machine.send(succeeds)
+            #expect(machine.state.result == 0)
+        }
+        let model = try compiledFixture(Model.self, in: "ArrayValueFixtures.swift")
+        let module = try model.program.renderModule()
+        let leftFailure = try #require(module.actionFailureOperators["foldLeft"])
+        let rightFailure = try #require(module.actionFailureOperators["foldRight"])
+        let definitions = """
+            ProbeInput == <<1, 2, 3>>
+            ProbeForward == <<2, 3, 4>>
+            ProbeBackward == <<4, 3, 2>>
+            ProbeNext == IF values = ProbeInput THEN prepareForward \\/ prepareBackward
+                         ELSE IF result = -1 THEN foldLeft \\/ foldRight ELSE FALSE
+            Expected == IF values = ProbeForward THEN
+                              ENABLED foldLeft /\\ ~ENABLED foldRight /\\ ~\(leftFailure) /\\ \(rightFailure) /\\ result \\in {-1, 0}
+                        ELSE IF values = ProbeBackward THEN
+                              ~ENABLED foldLeft /\\ ENABLED foldRight /\\ \(leftFailure) /\\ ~\(rightFailure) /\\ result \\in {-1, 0}
+                        ELSE values = ProbeInput /\\ result = -1
+            """
+        let outcome = try runDirectionProbe(model.render().tlaBundle, probe: "ReversedModuloFoldProbe", definitions: definitions)
+        #expect(outcome.outcome == .completed, "\(outcome.output)")
+    }
+
+    private func runDirectionProbe(_ bundle: TLAModuleBundle, probe: String, definitions: String)
+        throws -> (outcome: TLCExecutionOutcome, output: String) {
+        let source = """
+            ---- MODULE \(probe) ----
+            EXTENDS \(bundle.root.name), TLC
+            \(definitions)
+            ExpectedStates == TLCGet("stats").distinct = 5
+            ====
+            """
+        let cfg = """
+            INIT Init
+            NEXT ProbeNext
+            CHECK_DEADLOCK FALSE
+            INVARIANT Expected
+            POSTCONDITION ExpectedStates
+            """
+        var dependencies: [TLAModuleBundle.ModuleDependency] = [
+            .init(importingModule: probe, importedModule: bundle.root.name, structuralPath: [])
+        ]
+        if case .compiled(_, _, let imports) = bundle.provenance { dependencies += imports }
+        return try pinnedTLCRun(modules: bundle.files.map { ($0.name, $0.tla) } + [(probe, source)],
+            root: probe, cfg: cfg, id: probe, dependencies: dependencies)
     }
 }
 

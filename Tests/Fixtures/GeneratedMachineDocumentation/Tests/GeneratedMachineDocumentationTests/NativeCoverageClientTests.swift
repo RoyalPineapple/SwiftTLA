@@ -21,10 +21,12 @@ final class NativeCoverageClientTests: XCTestCase {
         XCTAssertEqual(coverage.context.traversal?.retainedTransitions, 2)
         XCTAssertEqual(coverage.propertyResults[.historyBelowTwo]?.observed, .satisfied)
         XCTAssertEqual(coverage.propertyResults[.historyBelowTwo]?.expected, .satisfied)
-        XCTAssertTrue(coverage.omittedProperties.contains(.historyAtZero))
+        XCTAssertEqual(coverage.omittedProperties, [.historyAtOne, .historyAtTwo, .historyAtZero])
         XCTAssertEqual(coverage.selectionSummary, .metWithinScope)
         XCTAssertTrue(reduced.description.contains("scoped to retained representatives"))
-        XCTAssertTrue(reduced.description.contains("Checks omitted · historyAtZero"))
+        let omittedLine = reduced.description.split(separator: "\n").first { $0.hasPrefix("Checks omitted · ") }
+        XCTAssertEqual(omittedLine,
+            "Checks omitted · historyAtOne, historyAtTwo, historyAtZero, deadlock, postcondition, public action expectations")
 
         for expectsViolation in [false, true] {
             let checked: Set<Machine.Property> = expectsViolation ? [] : [.historyBelowTwo]
@@ -47,6 +49,49 @@ final class NativeCoverageClientTests: XCTestCase {
             XCTAssertEqual(witness.trace.map(\.action), [nil, .advance, .advance])
             XCTAssertEqual(witness.trace.map(\.state.state.history), [0, 1, 2])
         }
+    }
+
+    func testProjectedGoalAbsenceStaysScoped() throws {
+        typealias Machine = ViewedHistoryReport.Machine
+        let projected = try Machine.ValidationScenario.run("phaseGoals", checking: [.historyAtOne],
+            expectingViolations: [.historyAtTwo], deadlock: nil, view: .phaseKey).checkReport(maximumStates: 3)
+        let scoped = projected.coverage
+        XCTAssertEqual(scoped.stopReason, .exhausted)
+        XCTAssertEqual(scoped.searchIdentity, .view)
+        XCTAssertEqual(scoped.context.traversal?.viewOmittedSnapshots, true)
+        XCTAssertEqual(scoped.goals[.historyAtOne], .reached(atConstraintBoundary: false))
+        XCTAssertEqual(scoped.goals[.historyAtTwo], .notReachedWithinView)
+        XCTAssertEqual(scoped.propertyResults[.historyAtTwo]?.expected, .violated)
+        XCTAssertEqual(scoped.selectionSummary, .metWithinScope)
+        XCTAssertTrue(projected.description.contains("historyAtTwo  NOT REACHED WITHIN VIEW"))
+        XCTAssertFalse(projected.description.contains("historyAtTwo  UNREACHABLE"))
+
+        let concrete = Machine.ValidationScenario.run("fullGoals", checking: [.historyAtOne],
+            expectingViolations: [.historyAtTwo], deadlock: nil)
+        let full = try concrete.checkReport(maximumStates: 3)
+        let complete = full.coverage
+        XCTAssertEqual(complete.stopReason, .exhausted)
+        XCTAssertEqual(complete.searchIdentity, .fullSnapshot)
+        XCTAssertNil(complete.context.traversal?.viewOmittedSnapshots)
+        XCTAssertEqual(complete.goals[.historyAtTwo], .reached(atConstraintBoundary: false))
+        XCTAssertEqual(complete.propertyResults[.historyAtTwo]?.observed, .satisfied)
+        XCTAssertEqual(complete.selectionSummary, .failed)
+        guard case .reached(let path, _)? = full.goals[.historyAtTwo] else {
+            return XCTFail("Expected a concrete path to history 2")
+        }
+        var replay = try Machine.makeMachine()
+        XCTAssertEqual(path.first?.state, replay.snapshot)
+        XCTAssertEqual(path.map(\.state.state.history), [0, 1, 2])
+        for step in path.dropFirst() {
+            try replay.send(XCTUnwrap(step.action))
+            XCTAssertEqual(replay.snapshot, step.state)
+        }
+
+        let interrupted = try concrete.checkReport(maximumStates: 1)
+        XCTAssertEqual(interrupted.coverage.stopReason, .stateLimit)
+        XCTAssertEqual(interrupted.coverage.goals[.historyAtOne], .reached(atConstraintBoundary: nil))
+        XCTAssertEqual(interrupted.coverage.goals[.historyAtTwo], .undetermined)
+        XCTAssertTrue(interrupted.description.contains("constraint boundary unclassified"))
     }
 
     func testMidnightSeparatesAnInteractionFailureFromTheSearchStop() throws {
@@ -89,13 +134,27 @@ final class NativeCoverageClientTests: XCTestCase {
     }
 
     func testClockDefaultDescriptionBoundsTheStartPreview() throws {
+        let clock = try ClockModel.Machine.makeMachine(.init(hour: 16, minute: 19, second: 59))
+        let current = try clock.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 1)
+        XCTAssertEqual(current.coverage.context.startingSelection, .currentSnapshot)
+        XCTAssertEqual(current.coverage.startingCandidates, 1)
+        XCTAssertEqual(current.startingSnapshots, [clock.snapshot])
+        XCTAssertEqual(try current.startingSnapshotDescriptions(), [clock.describeForReport(clock.snapshot)])
+
         let report = try ClockChecks.clockSafety.checkReport(maximumStates: 1)
         XCTAssertEqual(report.coverage.stopReason, .stateLimit)
+        XCTAssertEqual(report.coverage.context.startingSelection, .configuredCandidates)
         XCTAssertEqual(report.coverage.startingCandidates, 86_400)
         XCTAssertEqual(report.coverage.context.traversal?.initialIdentities, 1)
+        XCTAssertEqual(report.startingSnapshots.count, 86_400)
+        let seconds = Set(report.startingSnapshots.map {
+            ($0.state.hour * 60 + $0.state.minute) * 60 + $0.state.second
+        })
+        XCTAssertEqual(seconds, Set(0..<86_400))
         XCTAssertTrue(report.description.contains("… 86397 more"))
         XCTAssertLessThan(report.description.utf8.count, 4_096)
-        XCTAssertEqual(try report.startingSnapshotDescriptions(upTo: 5).count, 5)
+        let detail = try report.startingSnapshotDescriptions(upTo: 5)
+        XCTAssertEqual(detail, report.startingSnapshots.prefix(5).map(clock.describeForReport))
         XCTAssertEqual(try report.startingSnapshotDescriptions(upTo: 0), [])
     }
 }

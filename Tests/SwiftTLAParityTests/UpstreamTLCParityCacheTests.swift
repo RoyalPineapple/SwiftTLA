@@ -72,7 +72,7 @@ struct UpstreamTLCParityCacheTests {
         try FileManager.default.createDirectory(at: graph, withIntermediateDirectories: true)
         let bundle = TLAModuleBundle.external(root: .init(
             name: "Fixture", tla: "---- MODULE Fixture ----\nInit == TRUE\n====",
-            cfg: "SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\n"))
+            cfg: "SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\nCONSTRAINT StateConstraint\n"))
         let pin = try testReferencePin()
         let identity = try GeneratedTLCOracle.inputIdentity(
             bundle: bundle, pin: pin, arguments: ["-workers", "1", "-fp", "1"])
@@ -111,8 +111,9 @@ struct UpstreamTLCParityCacheTests {
             from: oracle, to: output, id: "fixture", bundle: bundle, maximumStates: 100, pin: pin))
         #expect(try Data(contentsOf: output.appendingPathComponent("tlc-process.json"))
             == Data(contentsOf: receiptURL))
-        let changed = TLAModuleBundle.external(root: .init(
-            name: "Fixture", tla: bundle.tla, cfg: "SPECIFICATION Spec\nCHECK_DEADLOCK TRUE\n"))
+        // The follow-up graph retains its state constraint. Its receipt cannot
+        // stand in for the checked phase that selected the stopping invariant.
+        let changed = bundle.replacingConfiguration(bundle.cfg + "INVARIANT SafetyInvariant\n")
         let stale = root.appendingPathComponent("stale")
         #expect(throws: UpstreamTLCParityError.inputMismatch("fixture")) {
             _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture", bundle: changed, maximumStates: 100, pin: pin)
@@ -124,6 +125,44 @@ struct UpstreamTLCParityCacheTests {
                 bundle: bundle, maximumStates: 99, pin: pin)
         }
         #expect(!FileManager.default.fileExists(atPath: stale.path))
+
+        var checkedReceipt = receipt
+        checkedReceipt["configuration"] = changed.cfg
+        checkedReceipt["inputs"] = bundleInputJSON(changed)
+        try JSONSerialization.data(withJSONObject: checkedReceipt).write(to: receiptURL)
+        #expect(throws: UpstreamTLCParityError.invalidOutcome("cached generated oracle receipt: fixture")) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture",
+                bundle: bundle, maximumStates: 100, pin: pin)
+        }
+        try JSONSerialization.data(withJSONObject: receipt).write(to: receiptURL)
+
+        // A later property process can stop after TLC returned a complete graph.
+        // The surviving phase alone does not satisfy the whole-oracle interface.
+        let phaseOnly = root.appendingPathComponent("phase-only")
+        try FileManager.default.createDirectory(at: phaseOnly, withIntermediateDirectories: false)
+        try FileManager.default.copyItem(at: graph, to: phaseOnly.appendingPathComponent("tlc-graph"))
+        #expect(throws: CocoaError.self) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: phaseOnly, to: stale, id: "fixture",
+                bundle: bundle, maximumStates: 100, pin: pin, requireMatch: false)
+        }
+        #expect(!FileManager.default.fileExists(atPath: stale.path))
+
+        var conflicting = receipt
+        conflicting["invocation"] = ["exitStatus": 0,
+            "arguments": ["-dump", "class,\(pin.bridgeClass)", "-workers", "1", "-fp", "1", "-workers", "2"]]
+        try JSONSerialization.data(withJSONObject: conflicting).write(to: receiptURL)
+        #expect(throws: UpstreamTLCParityError.invalidOutcome("cached generated oracle receipt: fixture")) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture",
+                bundle: bundle, maximumStates: 100, pin: pin)
+        }
+        try JSONSerialization.data(withJSONObject: receipt).write(to: receiptURL)
+        let eventsURL = graph.appendingPathComponent("graph-events.bin.gz")
+        try FileManager.default.removeItem(at: eventsURL)
+        #expect(throws: UpstreamTLCParityError.invalidOutcome("missing generated oracle graph: fixture")) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture",
+                bundle: bundle, maximumStates: 100, pin: pin)
+        }
+        try Data([0x1f, 0x8b]).write(to: eventsURL)
         try FileManager.default.removeItem(at: oracle.appendingPathComponent("evidence-origin.json"))
         var freshReport = try JSONDecoder().decode(GeneratedTLCOracleReport.self,
             from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))

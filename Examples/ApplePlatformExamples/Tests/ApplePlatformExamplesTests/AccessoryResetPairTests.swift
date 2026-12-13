@@ -20,7 +20,8 @@ final class AccessoryResetPairTests: XCTestCase {
         XCTAssertEqual(Array(steps.suffix(2)), [.deliver_accessory_requestLink, .hub_reset])
 
         // The interleaving exposes the delivery as a public action. The app pair delivers it during send.
-        let replay = try witness.replay(from: broken.interleaving) { try $0.send($1) }
+        let replay = try witness.replay(from: broken.interleaving)
+        XCTAssertEqual(replay.dispatch, .publicSend)
         let events: [App.Action] = [.hub(.powerOn), .accessory(.connect), .hub(.reset)]
         for event in events { try broken.send(event) }
         XCTAssertEqual(broken.interleaving.snapshot, replay.machine.snapshot)
@@ -55,14 +56,20 @@ final class AccessoryResetPairTests: XCTestCase {
         var app = try AccessoryResetPair.Machine.makeMachine()
         let state = app.state
         let snapshot = app.interleaving.snapshot
+        XCTAssertTrue(try app.isEnabled(.accessory(.connect)))
+        XCTAssertEqual(waitingRoles(app.interleaving), [])
 
         // The accessory step can enqueue before the unpowered hub refuses delivery.
         var pending = app.interleaving
         try pending.send(.accessory_connect)
+        XCTAssertFalse(pending.state.hubPowered)
+        XCTAssertTrue(pending.state.accessoryConnected)
+        XCTAssertEqual(waitingRoles(pending), ["accessory"])
         XCTAssertFalse(try pending.isEnabled(.deliver_accessory_requestLink))
         try pending.send(.hub_powerOn)
         XCTAssertTrue(try pending.isEnabled(.deliver_accessory_requestLink))
         try pending.send(.deliver_accessory_requestLink)
+        XCTAssertEqual(waitingRoles(pending), [])
         XCTAssertFalse(try pending.isEnabled(.deliver_accessory_requestLink))
 
         XCTAssertThrowsError(try app.send(.accessory(.connect))) { error in
@@ -70,5 +77,35 @@ final class AccessoryResetPairTests: XCTestCase {
         }
         XCTAssertEqual(app.state, state)
         XCTAssertEqual(app.interleaving.snapshot, snapshot)
+        XCTAssertEqual(waitingRoles(app.interleaving), [])
+    }
+
+    func testSettledResetMatchesTheInterleavingAcrossThePendingNotice() throws {
+        var app = try AccessoryResetPair.Machine.makeMachine()
+        try app.send(.hub(.installResetNotice))
+        try app.send(.hub(.powerOn))
+        try app.send(.accessory(.connect))
+        XCTAssertEqual(waitingRoles(app.interleaving), [])
+
+        var path = app.interleaving
+        try path.send(.hub_reset)
+        XCTAssertFalse(path.state.hubPowered)
+        XCTAssertTrue(path.state.accessoryConnected)
+        XCTAssertEqual(waitingRoles(path), ["hub"])
+        // The intermediate state fails the every-step rule. This invariant is scoped to quiet arrivals.
+        XCTAssertTrue(try path.violatedInvariants(checking: [.AccessoryNeedsPower], atLevel: 2).isEmpty)
+
+        try path.send(.deliver_hub_linkLost)
+        XCTAssertEqual(waitingRoles(path), [])
+        XCTAssertFalse(path.state.accessoryConnected)
+        XCTAssertTrue(try path.violatedInvariants(checking: [.AccessoryNeedsPower], atLevel: 3).isEmpty)
+
+        try app.send(.hub(.reset))
+        XCTAssertEqual(app.interleaving.snapshot, path.snapshot)
+    }
+
+    private func waitingRoles(_ machine: AccessoryResetPair.Interleaving) -> Set<String> {
+        let description = machine.describeForReport(machine.snapshot)
+        return Set(["hub", "accessory"].filter { description.contains(" · \($0) sent ") })
     }
 }

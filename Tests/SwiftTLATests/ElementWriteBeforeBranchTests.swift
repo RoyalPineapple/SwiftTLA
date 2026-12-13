@@ -117,4 +117,28 @@ struct ElementWriteBeforeBranchTests {
         #expect(bufferAddress(machine.state.counts) == before)
         #expect(machine.state.counts == [2, 0])
     }
+
+    @Test("A failed or disabled step restores the written element while a Swift copy shares its buffer",
+          arguments: [2, 3])
+    func restoresAliasedBufferAfterRejectedWrite(limit: Int) throws {
+        var machine = try ElementWriteBeforeBranch.Machine.makeMachine(configuration: .init(width: 2, input: [1, 1, 1], limit: limit))
+        try machine.send(.tally)
+        try machine.send(.tally)
+        let alias = machine.state.counts
+        let before = machine.snapshot
+        #expect(alias == [2, 0])
+        #expect(bufferAddress(machine.state.counts) == bufferAddress(alias))
+        // The third step writes 3. It then hits the late guard at limit 2 or division by zero at limit 3.
+        if limit == 2 {
+            #expect(try machine.successors(for: .tally).isEmpty)
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.tally) }
+        } else {
+            #expect(throws: NativeMachineEvaluationError.divisionByZero) { try machine.send(.tally) }
+            #expect(throws: NativeMachineEvaluationError.divisionByZero) { _ = try machine.successors(for: .tally) }
+        }
+        #expect(machine.snapshot == before)
+        #expect(machine.state.counts == [2, 0])
+        #expect(alias == [2, 0])
+        withExtendedLifetime(alias) {}
+    }
 }

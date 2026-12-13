@@ -35,7 +35,7 @@ use pinned external tools and reference inputs.
 | Independent validation (`validation-pipeline.yml`) | On demand for an explicit full SHA. | All registered cases and temporal/symmetry conformance in an unfiltered run. A single case or family selection runs a candidate diagnostic. Release admission requires the full matrix with `admission_mode=admission`. |
 
 There is no scheduled run or automatic pull request comparison matrix. Ordinary
-CI still runs its focused camera parity test with pinned TLC. The
+CI requires the [small reference suite](../Tests/TESTING.md) with pinned TLC. The
 `canonical-corpus-export` job reports success on ordinary CI after printing that
 the export was not requested. An upstream dispatch actually exports Bakery,
 Boulanger and KVsnap, uploads `canonical-corpus-<SHA>`, and checks the manifest's
@@ -147,6 +147,45 @@ gh workflow run validation-pipeline.yml \
 
 Requirements for an exhaustive comparison need completed graph evidence.
 Unavailable or warning-only results leave the corresponding requirement open.
+
+## Native graph profiling
+
+Run the published three-node EWD840 graph diagnostic from the checkout being
+measured. Keep the revision, build configuration, hardware and output together.
+
+```sh
+SWIFTTLA_UPSTREAM_EXAMPLES=1 SWIFTTLA_NATIVE_GRAPH_PHASE_BENCHMARK=1 \
+  scripts/local-validation.sh swiftpm-test NativeGraphPhaseBenchmarkTests/ewd840GraphPhases
+```
+
+The probe checks the 192 starts and 302 complete states, plus each edge of the
+recovered trace. It times graph acquisition once and records three samples for
+trace recovery, fairness preparation, liveness analysis and generated refinement.
+The liveness time includes fair-component computation and reports the component
+counts. The refinement time includes abstract initialization, the generated
+state mapping, abstract transitions and the abstract fairness query. Both start
+with a fresh copy of the same explored graph. Concrete initialization and
+compilation are outside those timers.
+
+Reported storage is the inline payload for graph labels, offsets and targets,
+and the shortest-trace search's two predecessor arrays. It excludes spare
+capacity, heap-backed action payloads and other graph or search storage. It is
+distinct from peak process memory. To inspect retained graph bytes and the
+instrumented frontier and encoding phases, pass an existing native profile to
+`scripts/native-validation-profile.py` with its matching `--graph`. Supplying
+`--report` also checks completion, counts and the state budget against the
+graph beside that report. The tool checks the graph envelope and its digest.
+A profile has no graph-origin digest of its own. Preserve the producing run's
+artifact provenance for claims about the measurements. Process and enclosing
+job deadlines are separate inputs to the profile tool.
+
+For the existing 500,000-state synthetic liveness and witness benchmark, run
+the following command. Both benchmarks are optional local measurements.
+
+```sh
+SWIFTTLA_LIVENESS_BENCHMARK=1 \
+  scripts/local-validation.sh swiftpm-test LivenessTraversalBenchmarkTests/largeTransitionWitness
+```
 
 ## Release record
 

@@ -19,6 +19,9 @@ enum ViewLassoCounter {
             advance
             WeakFairness(advance, on: state.history)
             Eventually("reachesEnd", state.history == 2)
+            Reachable("atEnd") { state.history == 2 }
+            Reachable("atMiddle") { state.history == 1 }
+            Invariant("beforeEnd") { state.history < 2 }
             StateView("phaseOnly", state.phase)
             StateView("includingHistory", state.history)
         }

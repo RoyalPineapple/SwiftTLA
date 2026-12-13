@@ -117,6 +117,7 @@ private final class ProgramResolver {
         }
         let projections = Set(projectionChecks.compactMap { pair, allowed in allowed ? pair : nil })
         let resolvedFunctions = try functions.map { try require($0) }
+        try validateResolvedCalls(resolvedFunctions)
         for (index, function) in resolvedFunctions.enumerated() {
             for (offset, parameter) in function.parameters.enumerated() where !parameter.type.resolved {
                 throw CompiledValueType.unresolvedDiagnostic(parameter.type, at: "function[\(index)].parameter[\(offset)]")
@@ -180,6 +181,19 @@ private final class ProgramResolver {
             }
         }
         return program
+    }
+
+    private func validateResolvedCalls(_ declarations: [ResolvedFunction]) throws {
+        for expression in resolvedExpressions.values {
+            guard case .call(let id) = expression.operation else { continue }
+            guard declarations.indices.contains(id.ordinal) else {
+                throw CompiledValueType.diagnostic("call[\(id.ordinal)]", "no resolved declaration for the call")
+            }
+            let expected = declarations[id.ordinal].parameters.count
+            guard expression.children.count == expected else {
+                throw CompiledValueType.diagnostic("call[\(id.ordinal)]", "expected \(expected) operands, found \(expression.children.count)")
+            }
+        }
     }
 
     /// A function can carry its author's name only when the rename cannot change or break the module:
@@ -336,17 +350,19 @@ private final class ProgramResolver {
                    let parameter = captures[.init(callbacks: [], binder: binder)] {
                     operation = .boundValue(parameter)
                 }
+                if case .boundValue(let binder) = operation, binderNames[binder] == nil {
+                    throw CompiledValueType.diagnostic("resolution.binding[\(binder.ordinal)]", "no declaration for the resolved binder")
+                }
                 if case .assertView = operation, let source = children.first {
                     _ = types.canProjectRead(source.resultType, to: node.resultType, checks: &projectionChecks)
                 }
                 if case .convert = operation, let source = children.first {
-                    guard types.canProjectRead(source.resultType, to: node.resultType, checks: &projectionChecks) else {
-                        throw CompiledValueType.diagnostic("conversion", "the checked expression requires an unsupported conversion")
-                    }
+                    try node.validateResolvedConversion(from: source, in: types, checks: &projectionChecks)
                 }
                 resolvedExpressions[site] = .init(operation: operation, resultType: node.resultType, children: children)
                 continue
             }
+            try node.validateOperandArity()
             if case .letIn(let operators) = node.operation, declaresAuthoredLocals(function) {
                 localOperators.formUnion(operators)
                 if let function {
@@ -358,7 +374,6 @@ private final class ProgramResolver {
             }
             let call: ResolvedFunctionID?
             if case .checkedCall(let annotation, let origin, let operatorParameters) = node.operation {
-                guard node.children.count == annotation.parameters.count else { return try require(nil) }
                 if let origin, operatorParameters.contains(origin), !annotation.callbackArguments.isEmpty {
                     throw CompiledValueType.diagnostic("callback", "operator-valued callback parameters are unsupported")
                 }

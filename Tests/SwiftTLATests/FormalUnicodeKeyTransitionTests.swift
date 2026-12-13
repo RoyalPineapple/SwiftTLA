@@ -34,6 +34,7 @@ struct FormalUnicodeKeyTransitionTests {
     func keepsExactUnicodeKeysInTLC() throws {
         let (distinct, stdout) = try pinnedTLCDistinctStates(renderModel(), id: "formal-unicode-key-transition",
                                                           checking: ["ReadsBothKeys"])
-        #expect(distinct == 2, "\(stdout)")
+        try #require(distinct == 2, "\(stdout)")
+        print("Semantic probe · unicode-keys · TLC=completed")
     }
 }

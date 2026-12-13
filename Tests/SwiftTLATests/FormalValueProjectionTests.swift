@@ -43,6 +43,13 @@ struct FormalValueProjectionTests {
         let sparse = TLAValue.function([.int(0): .int(7), .int(2): .int(9)])
         #expect([Int: Int](formalValue: sparse) == [0: 7, 2: 9])
         #expect(ZeroBasedSequence<Int>(formalValue: sparse) == nil)
+        #expect(throws: TLAStateProjectionDiagnostic.self) {
+            let _: ZeroBasedSequence<Int> = try _NativeMachineOperations.checkedProjection([0: 7, 2: 9])
+        }
+        let dense: ZeroBasedSequence<Int> = try _NativeMachineOperations.checkedProjection([0: 7, 1: 9])
+        #expect(dense.tlaValue == .function([.int(0): .int(7), .int(1): .int(9)]))
+        #expect(dense.element(at: 0) == 7)
+        #expect(dense.element(at: 1) == 9)
     }
 
     @Test("typed projections reject element decoders that change formal values")

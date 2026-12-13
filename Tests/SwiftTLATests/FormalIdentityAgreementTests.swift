@@ -87,6 +87,24 @@ struct FormalIdentityAgreementTests {
         ])
     }
 
+    @Test("Functions keep scalar kinds distinct and tuple coordinates ordered")
+    func mixedFormalCoordinates() {
+        let boolean = TLAValue.bool(true)
+        let integer = TLAValue.int(1)
+        let string = TLAValue.string("one")
+        let name = TLAValue.constant("one")
+        let first = TLAValue.tuple([boolean, integer])
+        let reversed = TLAValue.tuple([integer, boolean])
+        let domain: Set<TLAValue> = [boolean, integer, string, name, first, reversed]
+        #expect(domain.count == 6)
+        let mappings = Dictionary(uniqueKeysWithValues: domain.sorted().enumerated().map { ($0.element, TLAValue.int($0.offset)) })
+        let reordered = Dictionary(uniqueKeysWithValues: mappings.sorted { $0.key > $1.key }.map { ($0.key, $0.value) })
+        #expect(TLAValue.function(mappings) == .function(reordered))
+        #expect(Set(mappings.keys) == domain)
+        #expect(mappings[first] != mappings[reversed])
+        #expect(TLAValue.tuple([]) != .function([:]))
+    }
+
     @Test("records compare every field, including nested records and unions")
     func records() {
         let other = Signed.Signature(data: "h1", signedWith: "prv2")

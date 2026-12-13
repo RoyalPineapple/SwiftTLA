@@ -353,7 +353,7 @@ enum DependencyOrder {
             })
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.GeneratedModelMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine {
         public typealias State = DependencyOrder.State
         public typealias Action = DependencyOrder.Action
         public typealias Configuration = DependencyOrder.Configuration
@@ -405,13 +405,13 @@ enum DependencyOrder {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "DependencyOrder.swift", line: 163, column: 17, endLine: 169, endColumn: 18),
-                .orderHoldsEachPlacedDeclarationOnce: .init(file: "DependencyOrder.swift", line: 171, column: 17, endLine: 178, endColumn: 18),
-                .everyDependencyComesFirst: .init(file: "DependencyOrder.swift", line: 180, column: 17, endLine: 187, endColumn: 18),
-                .eachPlacedDeclarationIsTheFirstReadyOne: .init(file: "DependencyOrder.swift", line: 189, column: 17, endLine: 199, endColumn: 18),
-                .everyDeclarationBeforeLowestIsPlaced: .init(file: "DependencyOrder.swift", line: 202, column: 17, endLine: 204, endColumn: 18),
-                .pathFollowsTheFirstUnplacedDependency: .init(file: "DependencyOrder.swift", line: 207, column: 17, endLine: 227, endColumn: 18),
-                .finishedRunHasAnOrderOrACycle: .init(file: "DependencyOrder.swift", line: 230, column: 17, endLine: 243, endColumn: 18)]
+            [.cursorsStayInRange: .init(file: "DependencyOrder.swift", line: 163, column: 17, endLine: 169, endColumn: 18, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .orderHoldsEachPlacedDeclarationOnce: .init(file: "DependencyOrder.swift", line: 171, column: 17, endLine: 178, endColumn: 18, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .everyDependencyComesFirst: .init(file: "DependencyOrder.swift", line: 180, column: 17, endLine: 187, endColumn: 18, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .eachPlacedDeclarationIsTheFirstReadyOne: .init(file: "DependencyOrder.swift", line: 189, column: 17, endLine: 199, endColumn: 18, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .everyDeclarationBeforeLowestIsPlaced: .init(file: "DependencyOrder.swift", line: 202, column: 17, endLine: 204, endColumn: 18, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .pathFollowsTheFirstUnplacedDependency: .init(file: "DependencyOrder.swift", line: 207, column: 17, endLine: 227, endColumn: 18, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .finishedRunHasAnOrderOrACycle: .init(file: "DependencyOrder.swift", line: 230, column: 17, endLine: 243, endColumn: 18, fileID: "SwiftTLA/DependencyOrder.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = DependencyOrder.Machine

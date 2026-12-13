@@ -6,7 +6,31 @@ shows the dependencies for an app and for a tool that exports TLA+.
 
 ## Write and run your first action
 
-This counter starts at zero. The `.advance` action adds one and then stops.
+Start with an independent `Do`. The counter starts at zero and `.advance`
+adds one whenever `value < 5`. Sending it five times reaches five.
+
+<!-- **Example ID:** `independent-counter` -->
+
+```swift
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAModel
+enum IndependentCounter {
+    struct State { var value: Int = 0 }
+    enum Action: String, CaseIterable, Sendable { case advance }
+
+    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
+        Do(Action.advance, when: state.value < 5) {
+            state.value += 1
+        }
+    }
+}
+```
+
+Put the same increment in an `Algorithm` when its control position also
+decides whether it can run. Here `Stop()` finishes the algorithm after the
+first increment.
 
 <!-- **Example ID:** `sequential-counter` -->
 

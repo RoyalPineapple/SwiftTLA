@@ -1,0 +1,32 @@
+import SwiftTLA
+import Testing
+
+struct OrderedUpdateLessonTests {
+    @Test("Named and inline captures preserve the same pre-write value")
+    func capturesPreserveAValueAcrossAWritingStep() throws {
+        let start = try OrderedUpdateLesson.Machine.makeMachine()
+        var copy = start
+        try copy.send(.copy)
+        #expect(copy.state.left == 2 && copy.state.right == 2)
+
+        for action in [OrderedUpdateLesson.Action.swapWithNamedCapture, .swapWithInlineCapture] {
+            var swap = start
+            try swap.send(action)
+            #expect(swap.state.left == 2 && swap.state.right == 1)
+        }
+    }
+
+    @Test("Two enabled alternatives differ from priority and a late guard refuses the entire step")
+    func priorityAndRollback() throws {
+        var machine = try OrderedUpdateLesson.Machine.makeMachine()
+        let before = machine.snapshot
+        let choices = try machine.successors(for: .alternatives)
+        #expect(choices.map(\.state.left).sorted() == [3, 4])
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try machine.send(.alternatives) }
+        #expect(machine.snapshot == before)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.refused) }
+        #expect(machine.snapshot == before)
+        try machine.send(.priority)
+        #expect(machine.state.left == 3 && machine.state.right == 2)
+    }
+}

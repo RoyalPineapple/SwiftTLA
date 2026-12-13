@@ -325,16 +325,17 @@ extension ArrayValueTests {
         #expect(machine.state.result == -8)
     }
 
-    @Test("reduce fails on the first overflowing prefix while foldRight succeeds on the same input")
-    func firstOverflowInSequenceOrder() throws {
+    @Test("Reversing the inputs exchanges the successful fold and the first overflow", arguments: [false, true])
+    func firstOverflowInSequenceOrder(reversed: Bool) throws {
         var machine = try SequenceDirectionMachine.Machine.makeMachine()
-        try machine.send(.prepareOverflow)
+        try machine.send(reversed ? .prepareReversedOverflow : .prepareOverflow)
         let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
-            try machine.send(.sumLeft)
+        let operands: [Int] = reversed ? [1, Int.max] : [Int.max, 1]
+        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: operands)) {
+            try machine.send(reversed ? .sumRight : .sumLeft)
         }
         #expect(machine.snapshot == before)
-        try machine.send(.sumRight)
+        try machine.send(reversed ? .sumLeft : .sumRight)
         #expect(machine.state.result == Int.max)
     }
 }

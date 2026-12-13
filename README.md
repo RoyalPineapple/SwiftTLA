@@ -24,6 +24,7 @@ In a test, you choose a sequence of actions. In an exhaustive check, SwiftTLA st
 
 | What would you like to find out? | Explore the Swift |
 |---|---|
+| Can a late save acknowledgment hide a newer edit? | [Draft Save · find and replay the failure](Documentation/DraftSaveWalkthrough.md) · [Try a shadow pilot](Documentation/Adoption.md) |
 | Can the camera ask to save a clip I discarded? | [Camera · callbacks and effects](#camera) |
 | Can two people buy the last seat from the same Swift actor? | [Ticket Office · actor reentrancy](#ticket-office) |
 | Which sequence leaves an accessory connected to a powered-off hub? | [Replay a counterexample](#replay-a-counterexample) |

@@ -154,8 +154,9 @@ package struct NativeModelRun: Sendable {
       }
       return trace
     }
-    var properties = Dictionary(uniqueKeysWithValues: invariantNames.map { ($0, PropertyResult.satisfied) })
-    var deadlock: PropertyResult? = native.checking.checkDeadlock || checkingDeadlock ? .satisfied : nil
+    let noFinding: PropertyResult = native.checkingContextAccess?.mayDependOnTraversal == true ? .unavailable : .satisfied
+    var properties = Dictionary(uniqueKeysWithValues: invariantNames.map { ($0, noFinding) })
+    var deadlock: PropertyResult? = native.checking.checkDeadlock || checkingDeadlock ? noFinding : nil
     var paths: [Machine.Snapshot: GraphTrace] = [:]
     func trace(to snapshot: Machine.Snapshot) throws -> GraphTrace {
       if let cached = paths[snapshot] { return cached }
@@ -171,6 +172,7 @@ package struct NativeModelRun: Sendable {
       switch result {
       case .reached(let snapshot): properties[name] = .reached(try trace(to: snapshot))
       case .unreachable: properties[name] = .unreachable
+      case .notReachedWithinView, .notReachedWithinTraversal: properties[name] = .unavailable
       }
     }
     let failures = try native.safetyViolations.sorted { try stateKey($0.key) < stateKey($1.key) }
@@ -182,12 +184,12 @@ package struct NativeModelRun: Sendable {
           guard invariantNames.contains(name) else {
             throw EvidenceFormatError.invalidField(record: name, field: "undeclared native invariant")
           }
-          if properties[name] == .satisfied { properties[name] = .violated(try trace(to: snapshot)) }
+          if properties[name] == noFinding { properties[name] = .violated(try trace(to: snapshot)) }
         case .deadlock:
           guard native.checking.checkDeadlock else {
             throw EvidenceFormatError.invalidField(record: rendered.tlaBundle.root.name, field: "unexpected deadlock check")
           }
-          if deadlock == .satisfied { deadlock = .violated(try trace(to: snapshot)) }
+          if deadlock == noFinding { deadlock = .violated(try trace(to: snapshot)) }
         }
       }
     }

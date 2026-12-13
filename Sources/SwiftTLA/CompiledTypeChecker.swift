@@ -158,6 +158,13 @@ private enum BoundValueCheck {
     case domain(CompiledExpression)
 }
 
+private struct SavedValueBinding {
+    let id: BinderID
+    let type: CompiledValueType?
+    let source: CompiledExpression?
+    let domain: Set<CompiledValue>?
+}
+
 private enum ExpressionCheckTask {
     case check(CompiledExpression, expected: CompiledValueType)
     case nextUnionAlternative
@@ -213,6 +220,7 @@ private enum ExpressionCheckTask {
     case bind(BinderID)
     case letBody(BinderID, CompiledExpression, expected: CompiledValueType)
     case finishLetBody(BinderID, CompiledExpression, original: CompiledValueType?, expected: CompiledValueType)
+    case restoreValueBinding(SavedValueBinding)
     case finishArgument(BinderID, ArgumentRefinement)
     case finishBindingDomain(BinderID)
     case bindDomain(BinderID, retainElement: Bool)
@@ -964,12 +972,14 @@ package struct CompiledTypeChecker: Sendable {
                 return result.union(values)
             }
         case .union:
+            guard expression.children.count == 2 else { return nil }
             let lhs = expression.children[0]
             let rhs = expression.children[1]
 
             guard let lhs = literalDomain(lhs), let rhs = literalDomain(rhs) else { return nil }
             return lhs.union(rhs)
         case .intersection:
+            guard expression.children.count == 2 else { return nil }
             let lhs = expression.children[0]
             let rhs = expression.children[1]
 
@@ -977,11 +987,9 @@ package struct CompiledTypeChecker: Sendable {
             if let lhs = literalDomain(lhs) { return lhs }
             return literalDomain(rhs)
         case .setDifference:
-            let lhs = expression.children[0]
-             return literalDomain(lhs)
+            return expression.children.first.flatMap(literalDomain)
         case .setFilter(_):
-            let domain = expression.children[0]
-             return literalDomain(domain)
+            return expression.children.first.flatMap(literalDomain)
         default: return nil
         }
     }
@@ -1137,6 +1145,7 @@ package struct CompiledTypeChecker: Sendable {
     }
 
     private mutating func checkOperand(_ expression: CompiledExpression, expected: CompiledValueType = .unknown) throws -> CompiledExpression {
+        try expression.validateOperandArity()
         switch expression.operation {
         case .value where expected.unionAlternatives != nil:
             return try checkWorklist(startingWith: .check(expression, expected: expected))
@@ -1179,7 +1188,9 @@ package struct CompiledTypeChecker: Sendable {
 
     private mutating func checkBoundValue(_ id: BinderID, expected: CompiledValueType) throws -> BoundValueCheck {
         let result: CompiledValueType
-        let existing = bindings[id] ?? .unknown
+        guard let existing = bindings[id] else {
+            throw CompiledValueType.diagnostic("binding[\(id.ordinal)]", "no declaration for the binder in this scope")
+        }
         // A use-site projection does not replace the binder's chosen native
         // representation. Later raw scalar reads must not erase enum identity.
         if inputs.types.canProjectRead(existing, to: expected) {
@@ -1327,6 +1338,7 @@ package struct CompiledTypeChecker: Sendable {
                 switch task {
                 case .check(let expression, let expected):
                     try { () throws in
+                    try expression.validateOperandArity()
                     if let alternatives = expected.unionAlternatives {
                         switch expression.operation {
                         case .value, .functionLiteral, .setLiteral, .recordLiteral, .union, .intersection, .setDifference:
@@ -1341,11 +1353,7 @@ package struct CompiledTypeChecker: Sendable {
                         }
                     }
                     switch expression.operation {
-                    case .caseExpr(let hasOtherwise):
-                        let branchOperands = expression.children.count - (hasOtherwise ? 1 : 0)
-                        guard branchOperands >= 2, branchOperands.isMultiple(of: 2) else {
-                            throw CompiledValueType.diagnostic("case", "expected at least one condition/value branch")
-                        }
+                    case .caseExpr:
                         ancestors.append(expression)
                         operandFrames.append([:])
                         pending.append(.caseOperands(index: 0, type: expected, expected: expected))
@@ -1696,9 +1704,12 @@ package struct CompiledTypeChecker: Sendable {
 
                         ancestors.append(expression)
                         operandFrames.append([:])
+                        let outer = SavedValueBinding(id: id, type: bindings[id],
+                            source: bindingSources[id], domain: bindingDomains[id])
                         bindingSources[id] = .setLiteral([value])
                         bindingDomains[id] = literalValues(value)
                         pending.append(contentsOf: [
+                            .restoreValueBinding(outer),
                             .finish(expected: expected),
                             .retainOperand(1), .letBody(id, body, expected: expected),
                             .bind(id),
@@ -1800,6 +1811,9 @@ package struct CompiledTypeChecker: Sendable {
                         pending.append(contentsOf: [.domainArgument(isFunction: true, expected: expected),
                             .retainOperand(1), .check(expression.children[1], expected: .set(.unknown))])
                     case .enabledAction(let id):
+                        guard inputs.semantics.behavior.actions.indices.contains(id.ordinal) else {
+                            throw CompiledValueType.diagnostic("isEnabled", "no action declaration for identity \(id.ordinal)")
+                        }
                         ancestors.append(expression)
                         operandFrames.append([:])
                         if expression.children.isEmpty {
@@ -2468,6 +2482,10 @@ package struct CompiledTypeChecker: Sendable {
                         pending.append(.letBody(id, body, expected: expected))
                     }
                     }()
+                case .restoreValueBinding(let outer):
+                    bindings[outer.id] = outer.type
+                    bindingSources[outer.id] = outer.source
+                    bindingDomains[outer.id] = outer.domain
                 case .boundValue(let id, let check, let expected):
                     try { () throws in
                     ancestors.append(.boundValue(id))
@@ -2999,7 +3017,9 @@ package struct CompiledTypeChecker: Sendable {
             let type = try literal(value, expected: expected)
             return .init(type: type, computationType: type)
         case .stateVariable(let id):
-            let existing = variables[id] ?? .unknown
+            guard let existing = variables[id] else {
+                throw CompiledValueType.diagnostic("variable[\(id.ordinal)]", "no declaration for the state variable")
+            }
             if inputs.types.canProjectRead(existing, to: expected) { return .init(type: expected, computationType: existing) }
             else { result = try CompiledValueType.merge(existing, expected); variables[id] = result }
         case .controlLocation: result = .controlLocation

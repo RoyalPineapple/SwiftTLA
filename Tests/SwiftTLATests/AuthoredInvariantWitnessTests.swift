@@ -27,9 +27,12 @@ struct AuthoredInvariantWitnessTests {
 
         let source = try String(contentsOfFile: #filePath, encoding: .utf8)
         let declaration = try #require(witness.invariantLocation(for: .Safe))
+        #expect(declaration.fileID == #fileID)
+        #expect(!report.description.contains(#filePath))
         #expect(witness.invariantLocation(for: .Nonnegative) == nil)
         #expect(try text(at: declaration, in: source) == #"Invariant("Safe", label: "Below two") { state.result < 2 }"#)
         let arm = try #require(witness.branch(at: 1))
+        #expect(arm.fileID == declaration.fileID)
         #expect(witness.branch(at: 0) == nil)
         #expect(try text(at: arm, in: source) == "When(selection == 2)")
     }
@@ -52,6 +55,25 @@ struct AuthoredInvariantWitnessTests {
         #expect(movedMembers.contains(".Safe: .init(file: \(path), line: \(range.line + 2),"))
     }
 
+    @Test("Tooling can distinguish modules explicitly while source-only reports omit the local path")
+    func sourceOnlyFileIDs() throws {
+        let source = try String(contentsOfFile: #filePath, encoding: .utf8)
+        for (root, id) in [("/build/one", "Fixture/Model.swift"), ("/build/two", "Other/Model.swift")] {
+            let path = root + "/Model.swift"
+            let model = try CompiledModel(source: source, declarationNamed: "InvariantSourceModel", fileName: path, fileID: id)
+            let members = try model.nativeMembers().map(\.description).joined(separator: "\n")
+            #expect(members.contains(".init(file: \(String(reflecting: path)),"))
+            #expect(members.contains("fileID: \(String(reflecting: id))"))
+        }
+        let synthetic = try CompiledModel(source: source, declarationNamed: "InvariantSourceModel")
+        #expect(try synthetic.nativeMembers().map(\.description).joined().contains("fileID: \"InvariantSourceModel/<source>\""))
+
+        let explicit = AuthoredBranchLocation(file: "/build/one/Model.swift", line: 5, column: 8,
+            endLine: 5, endColumn: 14, fileID: "/build/two/Model.swift")
+        #expect(explicit.file == "/build/one/Model.swift")
+        #expect(explicit.description == "Model.swift:5:8")
+    }
+
     @Test("the pair and each member contribute their own invariant coordinates to the checked interleaving")
     func locatesPairAndMemberInvariants() throws {
         typealias Pair = LendingDeskWithoutRecall
@@ -59,8 +81,12 @@ struct AuthoredInvariantWitnessTests {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("PairedMachineCheckingFixtures.swift")
         let source = try String(contentsOf: fixture, encoding: .utf8)
-        let original = try CompiledModel(source: source, declarationNamed: "LendingDeskWithoutRecall", fileName: fixture.path)
-        let moved = try CompiledModel(source: "\n\n" + source, declarationNamed: "LendingDeskWithoutRecall", fileName: fixture.path)
+        let module = #fileID.prefix { $0 != "/" }
+        let fileID = "\(module)/\(fixture.lastPathComponent)"
+        let original = try CompiledModel(source: source, declarationNamed: "LendingDeskWithoutRecall",
+            fileName: fixture.path, fileID: fileID)
+        let moved = try CompiledModel(source: "\n\n" + source, declarationNamed: "LendingDeskWithoutRecall",
+            fileName: fixture.path, fileID: fileID)
         #expect(original.program.identity == moved.program.identity)
 
         let cases: [(Machine.Property, String, String)] = [
@@ -83,8 +109,10 @@ struct AuthoredInvariantWitnessTests {
             #expect(try text(at: range, in: source, file: fixture.path) == spelling)
             let file = String(reflecting: range.file)
             let columns = "column: \(range.column), endLine: "
-            #expect(originalMembers.contains(".\(name): .init(file: \(file), line: \(range.line), \(columns)\(range.endLine), endColumn: \(range.endColumn))"))
-            #expect(movedMembers.contains(".\(name): .init(file: \(file), line: \(range.line + 2), \(columns)\(range.endLine + 2), endColumn: \(range.endColumn))"))
+            #expect(range.fileID == fileID)
+            let end = "endColumn: \(range.endColumn), fileID: \(String(reflecting: fileID)))"
+            #expect(originalMembers.contains(".\(name): .init(file: \(file), line: \(range.line), \(columns)\(range.endLine), \(end)"))
+            #expect(movedMembers.contains(".\(name): .init(file: \(file), line: \(range.line + 2), \(columns)\(range.endLine + 2), \(end)"))
         }
 
         let report = try Pair.Machine.makeMachine().checkReport(

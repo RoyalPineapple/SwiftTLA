@@ -134,11 +134,17 @@ private func checkSparseDictionarySurface() throws {
   guard preferred.state == SparseDictionarySurface.State.initial else {
     throw FixtureError.invalidTransition
   }
+  do {
+    _ = try Machine.makeMachine(.init(values: [0: 7, 2: 9], flags: initialFlags, value: 3))
+    throw FixtureError.invalidTransition
+  } catch GeneratedMachineError.invalidInitialState {
+    // The requested value is outside the configured initial domain.
+  }
   try preferred.send(.update)
   try selected.send(.update)
   let updated: SparseDictionarySurface.Slots = preferred.state.values
   guard updated == [0: 7, 2: 2], selected.state.values == [0: 7, 2: 1],
-        preferred.state.flags == initialFlags, selected.state.flags == initialFlags else {
+        updated[1] == nil, preferred.state.flags == initialFlags, selected.state.flags == initialFlags else {
     throw FixtureError.invalidTransition
   }
 
@@ -148,6 +154,18 @@ private func checkSparseDictionarySurface() throws {
   guard let flagsToken = TLAStateProjection.Token(validating: "flags"),
         copied == [0: true, 2: true], preferred.state.values == updated,
         projection.value(for: flagsToken) == copied.tlaValue else {
+    throw FixtureError.invalidTransition
+  }
+
+  let current = try preferred.checkReport(properties: [], checkDeadlock: false, maximumStates: 16)
+  let scenario = Machine.ValidationScenario.run("allDictionaryStarts", checking: [], deadlock: nil)
+  let configured = try scenario.checkReport(maximumStates: 16)
+  guard current.coverage.stopReason == .exhausted, configured.coverage.stopReason == .exhausted,
+        current.context.startingSelection == .currentSnapshot, current.startingSnapshots == [preferred.snapshot],
+        configured.context.startingSelection == .configuredCandidates,
+        Set(configured.startingSnapshots) == Set(starts.map(\.snapshot)),
+        !configured.startingSnapshots.contains(preferred.snapshot),
+        try Machine.makeMachine().state == SparseDictionarySurface.State.initial else {
     throw FixtureError.invalidTransition
   }
 }

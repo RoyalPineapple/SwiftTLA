@@ -1680,5 +1680,95 @@
     "expect_layer": "tests",
     "expect_test": "AuthoredBranchWitnessTests/equalYields",
     "why": "Dispatch still commits the one semantic successor, but the run loses the second equal yield and its authored arm. The public client requires both yield records and their independently traced source ranges."
+  },
+  {
+    "id": "every-instance-hash-is-a-custom-witness",
+    "construct": "classification of Swift Hashable witnesses",
+    "file": "Sources/SwiftTLANativeCompiler/ModelSourceCompiler.swift",
+    "find": "switch function.name.text {\n            case \"hash\":",
+    "replace": "if function.name.text == \"hash\" && !isStatic { return true }\n            switch function.name.text {\n            case \"hash\":",
+    "expect_layer": "tests",
+    "expect_test": "DictionaryKeyIdentityTests/sourceExportAcceptsHarmlessOverloadsAndDistinctSiblingTypes",
+    "why": "Treating an unrelated instance method as the Hashable witness rejects an ordinary dictionary that has distinct formal keys. The macro fixture has both hash(seed:) and overloads of hash(into:) with different parameter shapes."
+  },
+  {
+    "id": "custom-record-witness-matches-a-sibling-by-leaf-name",
+    "construct": "qualified identity of the declaration owning a custom Swift witness",
+    "file": "Sources/SwiftTLANativeCompiler/ModelSourceCompiler.swift",
+    "find": "if customEquality.records.contains(record.declarationName) {",
+    "replace": "if customEquality.records.contains(record.declarationName)\n                || customEquality.records.contains(where: { $0.split(separator: \".\").last == Substring(record.shortName) }) {",
+    "expect_layer": "tests",
+    "expect_test": "DictionaryKeyIdentityTests/sourceExportAcceptsHarmlessOverloadsAndDistinctSiblingTypes",
+    "why": "A genuine witness on Action.Key is attributed to the ordinary dictionary's different key declaration. The snapshot fixture requires the two ordinary dictionary keys to stay distinct even though Action.Key merges the corresponding values."
+  },
+  {
+    "id": "resolved-instance-name-falls-back-to-raw-source",
+    "construct": "compiler-owned instance name validation",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer+Instances.swift",
+    "find": "throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,\n                path: \"instance.\\(alias)\",\n                expected: \"a valid instance alias, module name and substitution parameter names\",\n                actual: \"alias '\\(alias)', module '\\(module)', parameters \\(bindings.map(\\.0))\",\n                nextSafeAction: \"Use valid formal names and resolve the module instance again.\")",
+    "replace": "return legacyInstance()",
+    "expect_layer": "tests",
+    "expect_test": "NestedInstanceExportTests/rejectsInvalidResolvedInstanceNames",
+    "why": "The original string fallback writes invalid compiler-owned names as if they were an external expression. The renderer must reject invalid aliases, module names and substitution identifiers before producing a declaration."
+  },
+  {
+    "id": "let-value-binding-leaks-to-sibling-operand",
+    "construct": "lexical value binding lifetime during operand checking",
+    "file": "Sources/SwiftTLA/CompiledTypeChecker.swift",
+    "find": "                case .restoreValueBinding(let outer):\n                    bindings[outer.id] = outer.type\n                    bindingSources[outer.id] = outer.source\n                    bindingDomains[outer.id] = outer.domain",
+    "replace": "                case .restoreValueBinding: break",
+    "expect_layer": "tests",
+    "expect_test": "CompilerBoundaryDiagnosticTests/aSiblingCannotReadAnExpiredBinding",
+    "why": "The finished LET leaves a type behind for an out-of-scope declaration. The next tuple operand can use that declaration even though its binding existed only in the first operand."
+  },
+  {
+    "id": "invalid-refinement-name-is-emitted-as-opaque-definition",
+    "construct": "compiler-owned forwarding declaration names",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer+Instances.swift",
+    "find": "throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,\n                path: \"instance.\\(alias).forwarding.\\(definition)\", expected: \"a valid formal alias, member and definition name\",\n                actual: \"\\(definition) == \\(alias)!\\(member)\", nextSafeAction: \"Use valid formal names for the forwarded definition.\")",
+    "replace": "return .rendered(\"\\(definition) == \\(alias)!\\(member)\")",
+    "expect_layer": "tests",
+    "expect_test": "NestedInstanceExportTests/linkingRejectsInvalidRefinementName",
+    "why": "A generated spec refinement can otherwise return invalid text such as TRUE == Linked!Spec even though it has no legal formal declaration name."
+  },
+  {
+    "id": "missing-view-goal-claims-unreachable",
+    "construct": "Reachability goals under VIEW",
+    "file": "Sources/SwiftTLA/ReachabilityGraph.swift",
+    "find": "missing = .notReachedWithinView",
+    "replace": "missing = .unreachable",
+    "expect_layer": "tests",
+    "expect_test": "ViewWitnessReplayTests/projectedGoalRemainsScoped",
+    "why": "The missing goal is marked unreachable even when the phase VIEW skips concrete history 2. Equal phase values do not eliminate the terminal concrete witness."
+  },
+  {
+    "id": "interrupted-goal-claims-admitted",
+    "construct": "Goal arrivals before the state limit",
+    "file": "Sources/SwiftTLA/NativeCheckReport.swift",
+    "find": "lines.append(\"INCOMPLETE · another distinct state exceeded the \\(maximumStates)-state limit\")\n            for property in selected {\n                if let path = partialGoalPaths[property] {\n                    try appendReachedGoal(property, path: path, boundary: nil)",
+    "replace": "lines.append(\"INCOMPLETE · another distinct state exceeded the \\(maximumStates)-state limit\")\n            for property in selected {\n                if let path = partialGoalPaths[property] {\n                    try appendReachedGoal(property, path: path, boundary: false)",
+    "expect_layer": "tests",
+    "expect_test": "NativeCheckReportTests/interruptedGoalDiscoveryPath",
+    "why": "The reached goal keeps its path but an interrupted capture does not establish whether the match belongs to the constrained graph. The public report and coverage must preserve that unknown classification."
+  },
+  {
+    "id": "traversal-register-read-drops-context-qualification",
+    "construct": "Temporal analysis with shared checking registers",
+    "file": "Sources/SwiftTLA/ReachabilityGraph.swift",
+    "find": "if checkingContextAccess?.mayDependOnTraversal == true {\n            temporalResults = properties.mapValues",
+    "replace": "if checkingContextAccess?.mayDependOnTraversal == false {\n            temporalResults = properties.mapValues",
+    "expect_layer": "tests",
+    "expect_test": "CheckingContextTests/reportsSharedInspectionScope",
+    "why": "The graph analyzes progress as if the observed successor relation were independent of the checking registers. Reversing the sibling order changes the actual available transitions."
+  },
+  {
+    "id": "constraint-error-claims-outer-state-cap",
+    "construct": "Observed native traversal stopping reason",
+    "file": "Sources/SwiftTLA/NativeCheckReport.swift",
+    "find": "} catch let limit as ObservedNativeStateLimit where limit.maximumStates == maximumStates {",
+    "replace": "} catch ExplorationError.stateLimitExceeded(maximumStates) {\n            outcome = .incomplete\n        } catch let limit as ObservedNativeStateLimit where limit.maximumStates == maximumStates {",
+    "expect_layer": "tests",
+    "expect_test": "NativeReportOutcomeTests/distinguishesOuterBudgetFromConstraintError",
+    "why": "A constraint can throw a dependency's state limit error before the outer frontier attempts admission. A matching numeric limit does not establish that the outer search stopped at its cap."
   }
 ]

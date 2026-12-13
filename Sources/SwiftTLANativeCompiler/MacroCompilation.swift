@@ -22,8 +22,8 @@ package struct GeneratedSurface: Sendable {
     package var sharedTypeNames: Set<String> = []
     /// The author's Swift type of each field of each record the model declares, by the record's type.
     package var authoredRecordFields: [CompiledValueType: [String: AuthoredSwiftType]] = [:]
-    /// The qualified names of the model's enums and structs that declare their own `==` or `hash(into:)`.
-    package var customEqualityTypes: Set<String> = []
+    /// The resolved types of local declarations with a possible authored `==` or `hash(into:)` witness.
+    package var customEqualityTypes: Set<CompiledValueType> = []
     package var isParameterlessRefinementTarget = false
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]
@@ -78,8 +78,7 @@ package final class MacroCompilation: Sendable {
             case .nominalRecord(let name, _): name
             default: nil
             }
-            if let name, surface.customEqualityTypes.contains(name)
-                || surface.customEqualityTypes.contains(String(name.split(separator: ".").last ?? "")) {
+            if let name, surface.customEqualityTypes.contains(type) {
                 throw CompilationDiagnostic(code: .customEqualityInModelState, stage: .validation,
                     path: "types.\(name)", expected: "a type that compares by its formal identity",
                     actual: "\(name) writes its own == or hash(into:)",
@@ -170,7 +169,11 @@ package final class MacroCompilation: Sendable {
             let members: [CompiledValueType]
             switch type {
             case .set(let element): members = [element]
-            case .dictionary(let key, let value): members = [key, value]
+            case .dictionary(let key, let value):
+                // Swift witnesses on an authored type can be supplied by an extension outside this macro's input.
+                // The generated formal dictionary uses the resolved key identity and projects back to State.
+                guard !NativeTypeDeclarations.containsNominal(key) else { continue }
+                members = [key, value]
             default: continue
             }
             if members.allSatisfy({ swiftEqualityIsFormal($0, program: program, surface: surface) }) { swift.insert(type) }
@@ -184,11 +187,11 @@ package final class MacroCompilation: Sendable {
         case .int, .bool, .string: return true
         case .named(let name):
             // Two cases with one formal value are distinct Swift values.
-            guard !surface.customEqualityTypes.contains(name), let cases = program.enums.cases[name] else { return false }
+            guard !surface.customEqualityTypes.contains(type), let cases = program.enums.cases[name] else { return false }
             return Set(cases.map(\.value)).count == cases.count
-        case .nominalRecord(let name, let fields):
+        case .nominalRecord(_, let fields):
             // A Swift `String` compares canonically equivalent spellings as equal.
-            guard !surface.customEqualityTypes.contains(name), let authored = surface.authoredRecordFields[type],
+            guard !surface.customEqualityTypes.contains(type), let authored = surface.authoredRecordFields[type],
                   !authored.values.contains(.swiftString) else { return false }
             return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface) }
         case .array(let element), .set(let element):
@@ -292,8 +295,10 @@ package enum SwiftNativeCompiler {
                 """)
         }
         guard compilation.namespace else { return members + declarations }
+        let machineConformance = compilation.api.actions.isEmpty
+            ? "SwiftTLA.GeneratedModelMachine" : "SwiftTLA.PublicDispatchMachine"
         if let pair = compilation.pair {
-            let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): SwiftTLA.GeneratedModelMachine") {
+            let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: machineConformance)") {
                 for member in members { member }
             }
             return try [DeclSyntax(machine)] + emitter.pairedMembers(pair)
@@ -316,8 +321,8 @@ package enum SwiftNativeCompiler {
             declarations.append("public typealias Effects = \(raw: effects).Declaration")
             aliases.append("public typealias Effects = \(raw: owner).Effects")
         }
-        let conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel, SwiftTLA.GeneratedModelMachine" :
-            (compilation.program.layout.parameters.isEmpty ? "SwiftTLA.GeneratedModelMachine" : "SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.GeneratedModelMachine")
+        let conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel, \(machineConformance)" :
+            (compilation.program.layout.parameters.isEmpty ? machineConformance : "SwiftTLA.ConfiguredGeneratedModel, \(machineConformance)")
         let machine = try StructDeclSyntax("public struct Machine: \(raw: conformance)") {
             for alias in aliases { alias }
             for member in members { member }
