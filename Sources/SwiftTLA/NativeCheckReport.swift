@@ -604,7 +604,10 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                         temporalReason: result.reason)
                     if let prefix = result.safetyPrefix {
                         if prefix.isOutsideRetainedGraph { lines.append("The failing arrival is outside the retained graph") }
-                        if let first = prefix.states.first { lines.append(try "Prefix from \(describeTraceState(first))") }
+                        if let first = prefix.states.first {
+                            let label = contextAccess?.accessed == true ? "Observed traversal prefix from" : "Prefix from"
+                            lines.append(try "\(label) \(describeTraceState(first))")
+                        }
                         for (action, state) in zip(prefix.actions, prefix.states.dropFirst()) { lines.append(try step(action, state)) }
                     }
                     if let witness = result.witness {

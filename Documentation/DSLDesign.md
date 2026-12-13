@@ -1143,6 +1143,30 @@ use successors before constraint filtering. Invariant checks include all initial
 states and generated successors, including excluded candidates. These rules
 match the [pinned TLC checker](https://github.com/tlaplus/tlaplus/blob/867aefb69ffc2452031292587b389d1fc3eb43ff/tlatools/org.lamport.tlatools/src/tlc2/tool/ModelChecker.java#L406-L451).
 
+
+Top-level `Always` and `alwaysStep` obligations also inspect excluded arrivals.
+A violation there retains a finite prefix to the actual arrival. Genuine
+liveness checks use the admitted graph and the raw enabledness of each fair
+action. An excluded successor therefore can keep a fair action enabled while
+providing no admitted progress. A check with no reachable fair behavior reports
+vacuity.
+
+The configured formal export checks `__SwiftTLAEvaluationOK` at states that
+TLC probes, including excluded arrivals. Native checking uses the generated
+visitor at those arrivals. If both an action evaluation and a selected invariant
+fail at one arrival, the decisive native check reports the evaluation failure.
+The arriving candidate supplies the checking level and the run's current register
+values. Writes made during this native probe stay in its isolated context.
+This preserves the traversal's real action and constraint effects.
+
+Formal failure predicates cover fallible expressions whose reached guards and
+bindings the renderer can represent without replaying checking effects. A
+failure behind a nonrepeatable register write has no general generated-TLC
+correspondence. Native action evaluation can still report that failure. A
+native boundary error identifies the action and evaluation reason. Some errors,
+such as checked integer overflow, include their operands. Site identities and
+preceding assignment bindings require the separate ordered failure evidence.
+
 A constrained graph can omit the final state of a valid invariant counterexample.
 The result must retain that state and its incoming transition separately from
 the constrained graph. A backend that cannot represent this witness must fail

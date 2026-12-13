@@ -23,6 +23,28 @@ TLC receives the TLA+ exported from that same model. Each comparison requires:
 Safety counterexamples remain finite. Liveness counterexamples retain their
 closed cycles. Counterexamples need not be identical between engines.
 
+
+The native checker reports vacuity when the selected fairness conditions admit
+no reachable infinite behavior. TLC may return success for the corresponding
+universal temporal formula. These observations are distinct in comparison, and
+vacuity cannot meet a positive native expectation. State invariants and
+top-level action invariants can still have finite counterexamples when the fair
+behavior population is empty.
+
+A native temporal safety report can retain a concrete terminal arrival excluded
+from the graph. The streaming parity runner carries that verdict alongside the
+admitted graph. The graph-only comparison requires every witness endpoint and
+edge to occur in its independently captured graph, so it leaves an excluded
+terminal witness unqualified. The boundary probes test the actual arrivals
+against pinned TLC separately.
+
+A configured `VIEW` selects the visited-state identity in both backends. If the
+native checker observes omitted snapshots, the retained graph can support
+concrete counterexamples while temporal and refinement satisfaction remain
+unavailable. The raw TLC exit result is an observation of that configured check.
+Comparison cannot qualify it as a stronger positive result by agreeing on the
+same projected graph.
+
 Each finite configuration captures its complete TLC graph once in a property-free
 pass. All property comparisons reuse that graph, bound to its original module,
 exploration bounds, arguments, environment, and tool pin. A failed shared capture

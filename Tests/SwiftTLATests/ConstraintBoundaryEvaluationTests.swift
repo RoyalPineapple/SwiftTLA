@@ -91,7 +91,7 @@ extension ConstraintBoundaryEvaluationTests {
 
 func requireExcludedTerminal(_ output: String, wireIntegers: Bool) throws {
     let start = try #require(output.range(of: "\nState ", options: .backwards), "\(output)")
-    let terminal = output[start.upperBound...].filter { !$0.isWhitespace }
+    let lines = output[start.upperBound...].split(whereSeparator: \.isNewline).map { $0.filter { !$0.isWhitespace } }
     let value = wireIntegers ? #"<<"__SwiftTLA_UTF8_V1__INT64",0,0,0,3>>"# : "3"
-    try #require(terminal.contains("x=\(value)"), "\(output)")
+    try #require(lines.contains("x=\(value)") || lines.contains("/\\x=\(value)"), "\(output)")
 }

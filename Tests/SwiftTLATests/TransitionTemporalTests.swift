@@ -92,6 +92,25 @@ struct TransitionTemporalTests {
         #expect(mixed.witness == nil)
     }
 
+    @Test("A vacuous initial branch cannot erase an independent fair behavior")
+    func distinguishesFairStarts() throws {
+        let checker = LivenessChecker<Int, Int, Int>(states: [0, 1, 2],
+            transitions: [0: [.init(source: 0, action: 0, target: 1)]],
+            fairness: [(1, false)], matches: { $0 == $1 },
+            actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 },
+            enabledness: [1: [0: true, 1: true, 2: false]])
+        let vacuous: TemporalCondition<@Sendable (Int, Int) throws -> Bool> = .eventually { _, _ in false }
+        let conditional: TemporalCondition<@Sendable (Int, Int) throws -> Bool> = .conditional(
+            { state, _ in state == 0 }, then: vacuous, else: .eventually { state, _ in state == 2 })
+        let omitted = try checker.analyze(conditional, initialStates: [0], renderScope: String.init)
+        #expect(omitted.status == .vacuous)
+        let inhabited = try checker.analyze(conditional, initialStates: [0, 2], renderScope: String.init)
+        #expect(inhabited.status == .satisfied)
+        let failure = try checker.analyze(vacuous, initialStates: [0, 2], renderScope: String.init)
+        #expect(failure.status == .violated)
+        #expect(failure.witness?.prefix == [2] && failure.witness?.cycle == [2, 2])
+    }
+
     @Test("Incomplete transition graphs stay unavailable and predicate failures propagate")
     func preservesFailures() throws {
         let result = try checker().analyze(.always { _, _ in throw PredicateError.evaluated },
