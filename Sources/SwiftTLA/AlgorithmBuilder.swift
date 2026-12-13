@@ -188,27 +188,29 @@ public struct StatementMacro<Arguments: Sendable>: Sendable {
     }
 
     public func callAsFunction() -> [StepStatement] where Arguments == Void {
-        expand([])
+        expand()
     }
 
     /// Arguments retain the declaration's types through substitution.
     /// Assigned parameters still require variable expressions.
     public func callAsFunction(_ argument: some TypedExpression<Arguments>) -> [StepStatement]
     where Arguments: TLAValueType {
-        expand([argument.stateExpr])
+        expand(argument)
     }
 
     public func callAsFunction<First: TLAValueType, Second: TLAValueType>(
         _ first: some TypedExpression<First>, _ second: some TypedExpression<Second>
     ) -> [StepStatement] where Arguments == (First, Second) {
-        expand([first.stateExpr, second.stateExpr])
+        expand(first, second)
     }
 
-    private func expand(_ arguments: [StateExpr]) -> [StepStatement] {
-        let arguments = Dictionary(uniqueKeysWithValues: zip(parameterNames, arguments))
-        return statements.map {
-            StepStatement(model: $0.expandingStatementMacro(arguments))
+    private func expand<each Argument: TypedExpression>(_ arguments: repeat each Argument) -> [StepStatement] {
+        var values: [StateExpr] = []
+        for argument in repeat each arguments {
+            values.append(argument.stateExpr)
         }
+        return AlgorithmStatementModel.expandingStatementMacro(statements, parameters: parameterNames, arguments: values)
+            .map { StepStatement(model: $0) }
     }
 }
 
@@ -592,7 +594,7 @@ public struct StepStatement: Sendable {
 @resultBuilder
 public enum AlgorithmBuilder {
     public static func buildBlock(_ components: [AlgorithmElement]...) -> [AlgorithmElement] {
-        components.flatMap { $0 }
+        buildArray(components)
     }
 
     public static func buildPartialBlock(first component: [AlgorithmElement]) -> [AlgorithmElement] {
@@ -686,7 +688,7 @@ public func StateConstraint(_ expression: some TypedExpression<Bool>) -> Algorit
 @resultBuilder
 public enum DoBuilder {
     public static func buildBlock(_ statements: [StepStatement]...) -> [StepStatement] {
-        statements.flatMap { $0 }
+        buildArray(statements)
     }
 
     public static func buildOptional(_ component: [StepStatement]?) -> [StepStatement] {
@@ -706,7 +708,7 @@ public enum DoBuilder {
     }
 
     public static func buildExpression(_ conditional: ConditionalStep) -> [StepStatement] {
-        [conditional.ending(with: [])]
+        buildExpression(conditional.ending(with: []))
     }
 
     public static func buildExpression(_ statement: StepStatement) -> [StepStatement] {
@@ -1130,7 +1132,7 @@ public func Procedure<Name: CaseIterable & RawRepresentable & Sendable>(
     _ name: Name,
     @AlgorithmBuilder _ body: () -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    procedure(name: name.rawValue, parameters: [], components: body())
+    procedure(name: name.rawValue, body: body)
 }
 
 public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: TLAValueType>(
@@ -1138,7 +1140,7 @@ public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: T
     parameters: Value.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<Value>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    procedure(name: name.rawValue, parameterTypes: parameters, body: body)
+    procedure(name: name.rawValue, body: body, parameters)
 }
 
 public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: TLAValueType>(
@@ -1146,7 +1148,7 @@ public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: T
     parameters: Value.Type,
     @AlgorithmBuilder scoped body: (ProcedureParameter<Value>, ProcedureScope) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    let parameterName = "parameter0"
+    let parameterName = AlgorithmProcedureParameterModel.rootName(at: 0)
     let scope = ProcedureScope()
     let body = body(ProcedureParameter(name: parameterName), scope)
     return procedure(
@@ -1163,12 +1165,12 @@ private func procedureParameter<Value: TLAValueType>(
 }
 
 private func procedure<each Value: TLAValueType>(
-    name: String, parameterTypes: repeat (each Value).Type,
-    body: (repeat ProcedureParameter<each Value>) -> [AlgorithmElement]
+    name: String, body: (repeat ProcedureParameter<each Value>) -> [AlgorithmElement],
+    _ parameterTypes: repeat (each Value).Type
 ) -> AlgorithmElement {
     var parameters: [AlgorithmProcedureParameterModel] = []
     func appendParameter<Element: TLAValueType>(_ type: Element.Type) -> ProcedureParameter<Element> {
-        let name = "parameter\(parameters.count)"
+        let name = AlgorithmProcedureParameterModel.rootName(at: parameters.count)
         parameters.append(procedureParameter(type, named: name))
         return ProcedureParameter(name: name)
     }
@@ -1193,21 +1195,21 @@ public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, First: T
     _ name: Name, parameters: First.Type, _ second: Second.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<First>, ProcedureParameter<Second>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    procedure(name: name.rawValue, parameterTypes: parameters, second, body: body)
+    procedure(name: name.rawValue, body: body, parameters, second)
 }
 
 public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, A: TLAValueType, B: TLAValueType, C: TLAValueType>(
     _ name: Name, parameters: A.Type, _ b: B.Type, _ c: C.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<A>, ProcedureParameter<B>, ProcedureParameter<C>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    procedure(name: name.rawValue, parameterTypes: parameters, b, c, body: body)
+    procedure(name: name.rawValue, body: body, parameters, b, c)
 }
 
 public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, A: TLAValueType, B: TLAValueType, C: TLAValueType, D: TLAValueType>(
     _ name: Name, parameters: A.Type, _ b: B.Type, _ c: C.Type, _ d: D.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<A>, ProcedureParameter<B>, ProcedureParameter<C>, ProcedureParameter<D>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
-    procedure(name: name.rawValue, parameterTypes: parameters, b, c, d, body: body)
+    procedure(name: name.rawValue, body: body, parameters, b, c, d)
 }
 
 /// Binds a nondeterministically chosen member of a bounded formal set for one

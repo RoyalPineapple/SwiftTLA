@@ -105,8 +105,11 @@ extension AlgorithmStatementModel {
         }
     }
 
-    package func expandingStatementMacro(_ arguments: [String: StateExpr]) -> Self {
-        substitutingVariables(arguments, assignmentTargets: .reject(.statementMacroAssignmentTarget))
+    package static func expandingStatementMacro(
+        _ statements: [Self], parameters: [String], arguments: [StateExpr]
+    ) -> [Self] {
+        let replacements = Dictionary(uniqueKeysWithValues: zip(parameters, arguments))
+        return statements.map { $0.substitutingVariables(replacements, assignmentTargets: .reject(.statementMacroAssignmentTarget)) }
     }
 
     func substitutingVariable(
