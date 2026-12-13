@@ -84,6 +84,7 @@ struct PairedMachineCheckingTests {
         // The live pair refuses the step whose message cannot be delivered, and changes nothing.
         var refusing = try Strict.Machine.makeMachine()
         let before = refusing.state
+        #expect(try refusing.isEnabled(.desk(.requested)))
         #expect(throws: PairedMachineError.undeliveredMessage) { try refusing.send(.desk(.requested)) }
         #expect(refusing.state == before)
 

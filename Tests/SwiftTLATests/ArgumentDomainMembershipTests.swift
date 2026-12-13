@@ -72,17 +72,25 @@ struct ArgumentDomainMembershipTests {
     func acceptsExactlyTheDomain(limit: Int, skip: Int) throws {
         for wide in [true, false] {
             let machine = try Shapes.Machine.makeMachine(configuration: .init(limit: limit, skip: skip, wide: wide))
-            // The candidate list builds every domain. It is the answer the argument check gave before.
             let built = Set(try machine.actionCandidates()).subtracting([.probeUnion])
+            let yielded = Dictionary(grouping: try machine.successors()) { $0.action }
+            var context = CheckingContext(registers: try machine.initialCheckingRegisters())
             var members = 0
             for (action, number, member) in shapedActions(limit: limit, skip: skip, wide: wide) {
+                let expected = member ? [number] : []
                 #expect(built.contains(action) == member, "\(action)")
                 #expect(try machine.isEnabled(action) == member, "\(action)")
-                #expect(try machine.successors(for: action).map(\.state.last) == (member ? [number] : []), "\(action)")
+                #expect(yielded[action, default: []].map { $0.machine.state.last } == expected, "\(action)")
+                var visited: [Shapes.Machine.Snapshot] = []
+                #expect(try machine.visitSuccessors(for: action, checking: &context) {
+                    visited.append($0.snapshot)
+                    return true
+                } == member, "\(action)")
+                #expect(visited.map(\.state.last) == expected, "\(action)")
                 var sent = machine
                 if member {
                     try sent.send(action)
-                    #expect(sent.state.last == number, "\(action)")
+                    #expect(sent.snapshot == visited.first, "\(action)")
                     members += 1
                 } else {
                     #expect(throws: GeneratedMachineError.noMatchingSuccessor, "\(action)") { try sent.send(action) }
@@ -92,6 +100,32 @@ struct ArgumentDomainMembershipTests {
             // Every member of every domain was probed.
             #expect(members == built.count)
         }
+    }
+
+    @Test("The first argument above a huge upper bound stays outside the action")
+    func hugeRangeChecksTheFirstExcludedArgument() throws {
+        let machine = try Shapes.Machine.makeMachine(configuration: .init(limit: .max - 1, skip: 7, wide: true))
+        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
+        let last = Shapes.Action.inRange(value: .max - 1)
+        let afterLast = Shapes.Action.inRange(value: .max)
+        #expect(try machine.isEnabled(last))
+        #expect(try !machine.isEnabled(afterLast))
+        var visited: [Shapes.Machine.Snapshot] = []
+        #expect(try machine.visitSuccessors(for: last, checking: &context) {
+            visited.append($0.snapshot)
+            return true
+        })
+        #expect(try !machine.visitSuccessors(for: afterLast, checking: &context) { _ in
+            Issue.record("An excluded argument reached the successor visitor")
+            return true
+        })
+        #expect(visited.map(\.state.last) == [1])
+        var sent = machine
+        try sent.send(last)
+        #expect(sent.snapshot == visited.first)
+        let beforeRejection = sent.snapshot
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sent.send(afterLast) }
+        #expect(sent.snapshot == beforeRejection)
     }
 
     @Test("a shaped domain over a range up to Int.max is decided from the argument")
@@ -129,15 +163,19 @@ struct ArgumentDomainMembershipTests {
     func keepsOperandFailure() throws {
         let machine = try Shapes.Machine.makeMachine(configuration: .init(limit: 3, skip: 0, wide: true))
         // Building the domain divides by zero. The check gave that error before, for every argument.
-        #expect(throws: (any Error).self) { try machine.actionCandidates() }
+        #expect(throws: NativeMachineEvaluationError.divisionByZero) { try machine.actionCandidates() }
+        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
         for value in [1, 4] {
-            var sent = machine
-            do {
-                try sent.send(.inFailingUnion(value: value))
-                Issue.record("send(\(value)) evaluated no failing operand")
-            } catch {
-                #expect(error is NativeMachineEvaluationError, "\(error)")
+            let action = Shapes.Action.inFailingUnion(value: value)
+            #expect(throws: NativeMachineEvaluationError.divisionByZero) { try machine.isEnabled(action) }
+            #expect(throws: NativeMachineEvaluationError.divisionByZero) {
+                try machine.visitSuccessors(for: action, checking: &context) { _ in
+                    Issue.record("A failing argument domain reached the successor visitor")
+                    return true
+                }
             }
+            var sent = machine
+            #expect(throws: NativeMachineEvaluationError.divisionByZero) { try sent.send(action) }
             #expect(sent.snapshot == machine.snapshot)
         }
         var other = machine

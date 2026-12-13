@@ -124,6 +124,13 @@ struct GuardedStepExecutionTests {
         let successors = try machine.successors(for: .choose)
         #expect(try machine.isEnabled(.choose) == (ready == 1))
         #expect(Set(successors.map { $0.state.value }) == (ready == 1 ? [1, 2] : []))
+        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
+        var visited: [GuardedAlgorithm.Machine.Snapshot] = []
+        #expect(try machine.visitSuccessors(for: .choose, checking: &context) {
+            visited.append($0.snapshot)
+            return true
+        } == (ready == 1))
+        #expect(visited == successors.map(\.snapshot))
         #expect(throws: ready == 1 ? GeneratedMachineError.ambiguousAction : .noMatchingSuccessor) {
             try machine.send(.choose)
         }
