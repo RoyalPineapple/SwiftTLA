@@ -86,6 +86,8 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
     /// The scope and findings of this invocation, without the graph or witness payloads.
     public struct Coverage: Sendable {
         public let stopReason: StopReason
+        /// Nil unless traversal stopped on a decisive safety finding.
+        public let counterexampleAdmission: NativeCounterexampleAdmission?
         public let searchIdentity: NativeSearchIdentity
         public let selectedViewOperator: String?
         public let selectedViewName: String?
@@ -268,7 +270,12 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         case .counterexample: .counterexample
         case .incomplete: .stateLimit
         }
-        return .init(stopReason: stopReason, searchIdentity: searchIdentity,
+        let counterexampleAdmission: NativeCounterexampleAdmission? = if case .counterexample(let witness) = outcome {
+            witness.admission
+        } else {
+            nil
+        }
+        return .init(stopReason: stopReason, counterexampleAdmission: counterexampleAdmission, searchIdentity: searchIdentity,
             selectedViewOperator: selectedViewOperator, selectedViewName: selectedViewName,
             startingCandidates: startingSnapshots.count, maximumStates: maximumStates, context: context,
             propertyResults: propertyResults, goals: goals.mapValues(\.observation),
@@ -406,6 +413,13 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         switch outcome {
         case .counterexample(let witness):
             lines.append("COUNTEREXAMPLE")
+            let admission = switch witness.admission {
+            case .admitted: "admitted snapshot"
+            case .excludedByActionConstraint: "excluded by action constraint"
+            case .excludedByStateConstraint: "excluded by state constraint"
+            case .unclassified: "unclassified by traversal"
+            }
+            lines.append("Counterexample arrival · " + admission)
             effectiveFairness = nil
             for property in selected {
                 if let path = partialGoalPaths[property] {

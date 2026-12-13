@@ -292,11 +292,23 @@ public enum SafetyViolation<Property: Hashable & Sendable>: Hashable, Sendable {
     case deadlock
 }
 
+/// What native traversal knew about admission of the decisive safety finding.
+public enum NativeCounterexampleAdmission: Equatable, Sendable {
+    /// The finding was at an already admitted state.
+    case admitted
+    case excludedByActionConstraint
+    case excludedByStateConstraint
+    /// Checking stopped without establishing admission or exclusion of the arrival.
+    case unclassified
+}
+
 /// A decisive safety result. Other selected properties have no established verdict.
 public struct SafetyCounterexample<Machine: StateMachine>: Sendable {
     public let violations: [SafetyViolation<Machine.Property>]
     public let trace: [(action: Machine.Action?, state: Machine.Snapshot)]
     public let checking: ModelChecks<Machine.Property>
+    /// A check can probe a state that the traversal does not admit. This says nothing about public send.
+    public internal(set) var admission: NativeCounterexampleAdmission = .unclassified
     let configurationSource: Machine
     var branchIDs: [Int: Int] = [:]
     var locations: [Int: AuthoredBranchLocation] = [:]
@@ -719,6 +731,11 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 observing: summary.branchEvidence)
             var witness = SafetyCounterexample<Machine>(violations: violations, trace: path.steps, checking: checking,
                                                         configurationSource: initialMachine)
+            if case .deadlock = finding {
+                witness.admission = .admitted
+            } else if let admission = summary.decisiveArrivalExclusion {
+                witness.admission = admission
+            }
             witness.locations = Machine.authoredBranchLocations
             witness.branchEvidence = path.branches
             witness.branchIDs = path.branches.compactMapValues { $0.yields.first(where: \.retained)?.arm }

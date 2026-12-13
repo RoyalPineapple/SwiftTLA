@@ -271,6 +271,7 @@ struct NativeCheckReportTests {
                 return
             }
             #expect(witness.violations == [.deadlock])
+            #expect(report.coverage.counterexampleAdmission == .admitted)
         }
         #expect(expected.description.contains("Selected requirements · MET WITHIN SCOPE"))
         #expect(unexpected.description.contains("Selected requirements · FAILED"))

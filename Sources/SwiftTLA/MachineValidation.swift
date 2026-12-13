@@ -345,6 +345,7 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     package let viewEvidence: ValidationViewEvidence?
     let branchEvidence: ValidationBranchEvidence?
     let traversal: NativeTraversalCoverage?
+    let decisiveArrivalExclusion: NativeCounterexampleAdmission?
     package let checkingContextAccess: NativeCheckingContextAccess?
 }
 
@@ -536,6 +537,7 @@ public enum MachineValidator {
         var violated: Set<Machine.Property> = []
         var reached: Set<Machine.Property> = []
         var deadlockFound = false
+        var decisiveArrivalExclusion: NativeCounterexampleAdmission?
         var exclusions: NativeConstraintExclusions? = checking.capturesInvocationScope ? .init() : nil
         let observesContext = retainsGraph || checking.capturesInvocationScope || checking.capturesCheckingContextAccess
         // Generated setters evaluate their RHS before borrowing the register for assignment.
@@ -606,7 +608,7 @@ public enum MachineValidator {
                   orderedActionFailureHistory: orderedActionFailureHistory,
                   fairnessFailure: retainsGraph ? fairnessFailure : nil,
                   viewEvidence: viewEvidence, branchEvidence: branchEvidence, traversal: traversalCoverage(),
-                  checkingContextAccess: observations?.observed)
+                  decisiveArrivalExclusion: decisiveArrivalExclusion, checkingContextAccess: observations?.observed)
         }
 
         func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil) throws {
@@ -720,6 +722,7 @@ public enum MachineValidator {
                     let reached = try checkReachability(machine, atLevel: 1, predecessor: nil, action: nil, identity: value)
                     let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil, identity: value)
                     if failed && stopOnViolation {
+                        if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
                         try frontier.send(.initialViolation)
                         return summary(.decisiveViolation)
                     }
@@ -805,7 +808,11 @@ public enum MachineValidator {
                         let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action)
                         let failed = try checkInvariants(successor, atLevel: successorLevel,
                             predecessor: source, action: action)
-                        if failed && stopOnViolation { decision = .decisiveViolation; return false }
+                        if failed && stopOnViolation {
+                            decisiveArrivalExclusion = .excludedByActionConstraint
+                            decision = .decisiveViolation
+                            return false
+                        }
                         if reached && stopOnReachability { decision = .decisiveReachability; return false }
                         return true
                     }
@@ -817,7 +824,11 @@ public enum MachineValidator {
                             let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action)
                             let failed = try checkInvariants(successor, atLevel: successorLevel,
                                 predecessor: source, action: action)
-                            if failed && stopOnViolation { decision = .decisiveViolation; return false }
+                            if failed && stopOnViolation {
+                                decisiveArrivalExclusion = .excludedByStateConstraint
+                                decision = .decisiveViolation
+                                return false
+                            }
                             if reached && stopOnReachability { decision = .decisiveReachability; return false }
                             return true
                         }
