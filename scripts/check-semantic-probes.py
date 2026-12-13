@@ -45,6 +45,11 @@ def cases():
                f"Semantic probe · constrained-{selection} · TLC={outcome}")
     yield ("ConstraintBoundaryEvaluationTests/configuredTLCBoundaryFailure",
            "Semantic probe · evaluation-constraint-boundary · TLC=evaluation invariant at x=3")
+    yield ("TemporalSafetyBoundaryTests/reportsConcreteExcludedArrival",
+           "Semantic probe · temporal-safety-boundary · native=violated at x=3")
+    for shape in ("BoundedState", "BoundedStep"):
+        yield ("TemporalSafetyBoundaryTests/configuredTLCBoundarySafety",
+               f"Semantic probe · temporal-safety-boundary · TLC={shape} violated at x=3")
     yield ("ConstrainedFairnessTests/doesNotCreditEmptyFairPopulation",
            "Semantic probe · constrained-fairness · temporal=vacuous")
     yield ("ViewRefinementTests/directQueryRejectsOmittedBehavior",

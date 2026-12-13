@@ -6,8 +6,10 @@ import runpy
 import unittest
 
 
-probes = runpy.run_path(str(Path(__file__).with_name("check-semantic-probes.py")))
-receipts = [result for _, result in probes["cases"]()]
+script = Path(__file__).resolve().with_name("check-semantic-probes.py")
+probes = runpy.run_path(str(script))
+cases = list(probes["cases"]())
+receipts = [result for _, result in cases]
 success = "✔ Test run with 10 tests in 10 suites passed after 39.394 seconds."
 
 
@@ -19,6 +21,15 @@ def accepted(lines):
 class SemanticProbeTests(unittest.TestCase):
     def test_unique_receipt_declarations(self):
         self.assertEqual(len(receipts), len(set(receipts)))
+
+    def test_classifies_each_pinned_suite(self):
+        tests = script.parent.parent / "Tests"
+        inventory = (tests / "TESTING.md").read_text()
+        ordinary = {test.split("/", 1)[0] for test, _ in cases}
+        for source in (tests / "SwiftTLATests").rglob("*.swift"):
+            if ".enabled(if: pinnedTLCIsInstalled)" in source.read_text():
+                with self.subTest(suite=source.stem):
+                    self.assertTrue(source.stem in ordinary or f"`{source.stem}`" in inventory)
 
     def test_complete_reordered_log(self):
         self.assertTrue(accepted([*reversed(receipts), success]))

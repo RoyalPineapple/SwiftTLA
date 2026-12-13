@@ -90,9 +90,11 @@ receiver must complete the original and detect the changed request. The job
 also requires swapped jug labels and missing starts to fail graph comparison,
 the original and redirected read to give different outcomes, superseded success
 and overflow, distinct formal and Unicode keys, Unicode ordered selection,
-three exploration budgets, the expected shortest path through a tie, and the
-two selected fairness outcomes after official PlusCal translation. Missing,
-skipped and duplicate observations fail the job.
+three exploration budgets and the expected shortest path through a tie.
+It checks both fairness outcomes after official PlusCal translation, vacuity,
+constraints at reached boundaries, signed arithmetic and overflow, bounded
+queues, traversal-dependent writes, VIEW and refinement. Missing, skipped
+and duplicate observations fail the job.
 
 ### Tool-dependent verification tiers
 
@@ -116,7 +118,8 @@ skipped and duplicate observations fail the job.
     `PairedMachineTLCTests`, `RecursiveDataTLCTests`,
     `RecursiveHelperTLCTests`, `SequenceFoldExportTests`.
   - Temporal and symmetry: `DerivedKeySymmetryTLCTests`,
-    `TemporalFairLassoGraphTLCTests`.
+    `TemporalFairLassoGraphTLCTests`, and the independent TLC comparisons
+    in `FairProgressMatrixTests/formalSelections` (`FairProgressMatrixTests`).
 - **Admission.** Dispatch the complete registered matrix for the candidate.
   This includes the published upstream comparisons, temporal and symmetry checks,
   translation witnesses and the required seed rows. The presence of an
