@@ -283,6 +283,58 @@ enum MeterAndLog {
 }
 
 @TLAEffects
+enum PrioritySenderEffect: Hashable, Sendable {
+    case reading(value: Int)
+    case observedAcknowledgment
+}
+
+@TLAEffects
+enum PriorityReceiverEffect: Hashable, Sendable {
+    case acknowledge
+    case observedReading(value: Int)
+}
+
+@TLAModel
+enum QueuePriorityPair {
+    @TLAModel
+    enum Sender {
+        struct State { var started = false }
+        enum Action: String, CaseIterable, Sendable { case begin, accepted }
+
+        static let spec: TLASpec = #spec(State.self, actions: Action.self, effects: PrioritySenderEffect.self) { state, effects in
+            Do(Action.begin, when: !state.started) {
+                state.started.set(true)
+                effects.reading(value: 1)
+                effects.reading(value: 2)
+            }
+            Do(Action.accepted) { effects.observedAcknowledgment() }
+        }
+    }
+
+    @TLAModel
+    enum Receiver {
+        struct State { var latest = 0 }
+        enum Action: Hashable, Sendable { case record(value: Int) }
+
+        static let spec: TLASpec = #spec(State.self, actions: Action.self, effects: PriorityReceiverEffect.self) { state, effects in
+            Do(Action.Label.record, over: IntRange(1, through: 2)) { value in
+                state.latest.set(value)
+                effects.observedReading(value: value)
+                If(value == 1) { effects.acknowledge() }
+            }
+        }
+    }
+
+    static var spec: TLASpec {
+        #spec(running: Sender.self, Receiver.self) { sender, receiver, link in
+            Deliver(sender.effects.reading, to: receiver, as: Receiver.Action.record)
+            Deliver(receiver.effects.acknowledge, to: sender, as: .accepted)
+            Reachable("allReadingsDelivered") { link.isQuiet && receiver.state.latest == 2 }
+        }
+    }
+}
+
+@TLAEffects
 enum RallyEffect: Hashable, Sendable {
     case ball
 }
