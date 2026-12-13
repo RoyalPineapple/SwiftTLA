@@ -82,44 +82,90 @@ struct ParameterizedAtomicStepTests {
         }
     }
 
-    @Test("three action arguments retain every Cartesian invocation and generated value")
+    @Test("unequal action domains preserve positional bindings and an empty domain contributes no actions")
     func exploresThreeArgumentCartesianActions() throws {
-        let native = try ReachabilityGraph(initialMachines: ThreeArgumentActionModel.Machine.initialMachines(), maximumStates: 9)
+        typealias Model = ThreeArgumentActionModel
+        let steps = Model.spec.sourceAtomicSteps
+        let transfer = try #require(steps.first { $0.model.label.name == "transfer" })
+        #expect(transfer.bindings.map(\.name) == ["source", "destination", "amount"])
+        #expect(transfer.bindings.map(\.domain) == [
+            .value(.set([.int(2)])), .value(.set([.int(10), .int(20)])), .value(.set([.int(100), .int(200), .int(300)]))
+        ])
+        let write = AlgorithmStatementModel.set(target: .root("value"),
+            value: .add(.subtract(.variable("amount"), .variable("destination")), .variable("source")))
+        #expect(transfer.model.statements.last == write)
+        let blocked = try #require(steps.first { $0.model.label.name == "blocked" })
+        #expect(blocked.bindings.map(\.name) == ["source", "admitted"])
+        #expect(blocked.bindings.map(\.generatedSwiftType) == ["Int", "Bool"])
+        #expect(blocked.bindings.map(\.domain) == [.value(.set([.int(2)])), .value(.set([]))])
+
+        let native = try ReachabilityGraph(initialMachines: Model.Machine.initialMachines(), maximumStates: 7)
         let zero = CanonicalState(bindings: ["value": .integer(0)])
-        let combinations = [1, 2].flatMap { source in
-            [10, 20].flatMap { destination in
-                [100, 200].map { amount in (source, destination, amount) }
-            }
+        let combinations = [10, 20].flatMap { destination in
+            [100, 200, 300].map { amount in (2, destination, amount) }
         }
         let expected = try CanonicalGraph(
             initialStates: [zero],
             states: [zero] + combinations.map { source, destination, amount in
-                CanonicalState(bindings: ["value": .integer(source + destination + amount)])
+                CanonicalState(bindings: ["value": .integer(amount - destination + source)])
             },
             edges: combinations.map { source, destination, amount in
-                let target = CanonicalState(bindings: ["value": .integer(source + destination + amount)])
+                let target = CanonicalState(bindings: ["value": .integer(amount - destination + source)])
                 return CanonicalEdge(source: zero.key,
                     action: "transfer(\(source), \(destination), \(amount))", target: target.key)
             })
         #expect(try CanonicalGraph(native) == expected)
 
-        var machine = try ThreeArgumentActionModel.Machine.makeMachine()
+        var machine = try Model.Machine.makeMachine()
+        let before = machine.snapshot
+        let unavailable = Model.Action.blocked(source: 2, admitted: true)
+        #expect(try !machine.isEnabled(unavailable))
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(unavailable) }
+        #expect(machine.snapshot == before)
         #expect(try machine.isEnabled(.transfer(source: 2, destination: 20, amount: 200)))
         try machine.send(.transfer(source: 2, destination: 20, amount: 200))
-        #expect(machine.state.value == 222)
+        #expect(machine.state.value == 182)
 
         let rendered = try compiledFixture(ThreeArgumentActionModel.self, in: "ThreeArgumentActionFixtures.swift").render()
         #expect(rendered.tlaBundle.tla.contains("transfer(source, destination, amount) =="))
-        #expect(rendered.actions.count == 8)
+        #expect(rendered.actions.count == 6)
         #expect(rendered.actions.allSatisfy { $0.sourceName == "transfer" })
         #expect(Set(rendered.actions.map(\.arguments)) == Set(combinations.map { source, destination, amount in
             [.int(source), .int(destination), .int(amount)]
         }))
     }
 
+    @Test("direct Do construction preserves the nullary form and the unary default binder")
+    func constructsNullaryAndUnaryActions() {
+        enum Label: String, CaseIterable, Sendable { case select }
+        let unbound = Do(Label.select) { Skip() }
+        #expect(unbound.bindings.isEmpty)
+        #expect(unbound.model.statements == [.skip])
+
+        let bound = Do(Label.select, over: Set<Int>([7])) { value in Assert(value > 0) }
+        #expect(bound.bindings == [.init(name: "member", domain: .value(.set([.int(7)])), generatedSwiftType: "Int")])
+        #expect(bound.model.statements == [.assert(.greaterThan(.variable("member"), .value(.int(0))))])
+    }
+
+    @Test("invalid Do domains and binder counts report the authored grammar", arguments: [
+        ("Do(Step.select, over: Set<Int>([0]), Set<Int>([1]), Set<Int>([2]), Set<Int>([3])) { first, second, third, fourth in Skip() }",
+         "Parameterized Do requires a typed label and one through three domains after over:."),
+        ("Do(Step.select, over: Set<Int>([0])) { Skip() }",
+         "Name each Do argument once in its closure, with one name per domain."),
+        ("Do(Step.select, over: []) { member in Skip() }",
+         "Do requires a typed finite set with a resolved element type for each domain.")
+    ])
+    func explainsInvalidDomains(_ body: String, _ diagnostic: String) throws {
+        let source = SpecParser.parseSpecClosure(named: "InvalidDomains", try parseSpecTestClosure("""
+        { scope in
+            \(body)
+        }
+        """), sourceTypes: .init(enums: [parserTestEnum("Step", cases: ["select": .string("select")])]))
+        #expect(source.diagnostics.map(\.message) == [diagnostic])
+    }
+
     @Test("parameterized steps reject malformed domains, bindings, and scheduled placement", arguments: [
         "Do(Step.select, over: 1) { member in Skip() }",
-        "Do(Step.select, over: Set<Int>([0])) { Skip() }",
         "Do(Step.select, over: Set<Int>([0])) { _ in Skip() }",
         "Do(Step.select, over: Set<Int>([0]), Set<Int>([1])) { member, member in Skip() }",
         "Do(Step.select, over: Set<Int>([0])) { first, second in Skip() }",
@@ -127,7 +173,6 @@ struct ParameterizedAtomicStepTests {
         "Do(Step.select, over: Set<Int>([0]), Set<Int>([1]), Set<Int>([2])) { first, second, first in Skip() }",
         "Do(Step.select, over: Set<Int>([0]), Set<Int>([1]), selected) { first, second, third in Skip() }",
         "Do(Step.select, over: selected) { member in Skip() }",
-        "Do(Step.select, over: []) { member in Skip() }",
         "Do(Step.select, over: Set<Int>([0])) { member in Stop() }",
         "Algorithm(\"Scheduled\") { Do(Step.select, over: Set<Int>([0])) { member in Skip() } }"
     ])
