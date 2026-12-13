@@ -96,6 +96,7 @@ private struct DraftSaveDemo: View {
     }
 
     private func check(repaired: Bool) {
+        guard !checking else { return }
         checking = true
         checkResult = ""
         Task {

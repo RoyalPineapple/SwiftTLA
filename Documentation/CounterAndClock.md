@@ -206,11 +206,11 @@ struct ClockView: View {
 
     var body: some View {
         VStack {
-            if let machine {
-                Text("Time: \(machine.state.hour):\(machine.state.minute):\(machine.state.second)")
+            if let state = machine?.state {
+                Text("Time: \(state.hour):\(state.minute):\(state.second)")
                 Button("Tick") {
                     do {
-                        var machine = machine
+                        guard var machine else { return }
                         try machine.send(.tick)
                         self.machine = machine
                         diagnostic = ""
@@ -240,8 +240,9 @@ struct ClockView: View {
 }
 ```
 
-`machine` is the generated machine stored by the view. A failed action throws and
-leaves the machine state unchanged. This view stores the diagnostic for display.
+`machine` is the generated machine stored by the view. The button loads the current
+machine when pressed and stores it after a successful send. A failed action throws,
+leaves the machine state unchanged, and gives the view a diagnostic to display.
 Use the generated actor for shared asynchronous state. It stores the same
 generated machine behind actor isolation.
 
