@@ -123,6 +123,7 @@ final class CameraAdoptionProofTests: XCTestCase {
         final class Writer: CameraEffects {
             var stopped: [Int] = []
             var discarded: [Int] = []
+            var kept: [Int] = []
             var phaseWhenStopped: CameraWorkflow.Phase?
             var phase: () -> CameraWorkflow.Phase? = { nil }
             func startCapture() {}
@@ -132,7 +133,7 @@ final class CameraAdoptionProofTests: XCTestCase {
             func removeItem(item: Int) {}
             func startWriter(attempt: Int) {}
             func stopWriter(attempt: Int) { stopped.append(attempt); phaseWhenStopped = phase() }
-            func keepClip(attempt: Int) {}
+            func keepClip(attempt: Int) { kept.append(attempt) }
             func discardClip(attempt: Int) { discarded.append(attempt) }
         }
         let writer = Writer()
@@ -157,7 +158,20 @@ final class CameraAdoptionProofTests: XCTestCase {
         XCTAssertEqual(writer.stopped, [7])
         XCTAssertEqual(writer.phaseWhenStopped, .cancelling)
         try await send(.writerFinished(attempt: 7))
+        XCTAssertEqual(session.machine.state.phase, .discarding)
+        XCTAssertEqual(session.machine.state.currentAttempt, 7)
         XCTAssertEqual(writer.discarded, [7])
+
+        let discarding = session.machine.snapshot
+        do {
+            try await send(.writerFinished(attempt: 7))
+            XCTFail("Accepted writer 7 a second time while discarding its clip")
+        } catch GeneratedMachineError.noMatchingSuccessor {}
+        XCTAssertEqual(session.machine.snapshot, discarding)
+        XCTAssertEqual(writer.stopped, [7])
+        XCTAssertEqual(writer.discarded, [7])
+        XCTAssertEqual(writer.kept, Array(1...6))
+
         try await send(.discardCompleted(result: .init(.succeeded, attempt: 7)))
         try session.send(.record)
         let before = session.machine.snapshot
