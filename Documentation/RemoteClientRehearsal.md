@@ -15,9 +15,13 @@ paired machine.
 Run the CI workflow manually on the candidate branch with `remote_clients`
 enabled. Its macOS and Ubuntu jobs each assemble the external client in an
 empty directory and resolve the selected Git SHA from the public remote.
-Each job requires the selected tests and checks the actual SwiftTLA checkout and dependency lock before and after execution. It retains the manifest, dependency resolution, toolchain and results for 14 days. Record the workflow attempt
-and revision before relying on the result. The [iOS rehearsal](../Examples/DraftSaveiOS/README.md)
-uses a separate app and Xcode.
+Each job runs the accessory tests and Ticket Office walkthrough in Release,
+checks the actual SwiftTLA checkout and lockfile before and after execution,
+and retains the manifest, toolchain, logs, and formal exports for 14 days.
+Enable `remote_clients_swift_62` to add the Swift 6.2 macOS job to the same run
+alongside the current toolchains. Record the exact SHA and workflow attempt.
+The [iOS rehearsal](../Examples/DraftSaveiOS/README.md) uses a separate app and
+Xcode.
 
 ## Prepare the client
 
@@ -55,7 +59,7 @@ swift package resolve
 python3 "$repo/scripts/prepare-remote-client.py" --verify "$revision" "$client"
 ```
 
-Run the portable test suite on a hosted macOS runner.
+For a focused Debug diagnosis on a hosted macOS runner, run the portable test suite.
 
 ```bash
 swift test -j 1 --disable-automatic-resolution --filter AccessoryResetPairTests
