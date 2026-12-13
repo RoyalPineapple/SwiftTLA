@@ -6,8 +6,8 @@ import Testing
 @testable import SwiftTLACompilerSupport
 @testable import SwiftTLANativeCompiler
 
-/// Recursive data: a model holds an `indirect enum` or a struct that contains itself through a collection, builds
-/// it in its steps and reads it with recursive helper functions that `switch` over it with payload bindings.
+/// A model can hold an `indirect enum`, build it in its steps, and read it with recursive helper functions that
+/// `switch` over its payloads. A value record that contains itself through a collection is rejected.
 ///
 /// The TLA+ encoding is TLA+'s own for trees: an enum case with a payload is a record tagged with the case name,
 /// `[tag |-> "node", values |-> <<l, k, r>>]`, a case without a payload is the tag alone, a `switch` is a `CASE`
@@ -222,19 +222,17 @@ struct RecursiveDataContractTests {
         }
     }
 
-    // MARK: - Recursive structs (not supported yet)
-
-    /// A struct that holds itself through an array is not supported yet: `CompiledValueType.nominalRecord` expands a
-    /// record's fields in place, so it has no back-reference. The expected export is written by hand; the known issue
-    /// is the compiler's "recursive Swift record requires a finite nonrecursive field shape". When the struct is
-    /// supported, this test fails until `withKnownIssue` is removed.
-    @Test("a struct that holds an array of itself exports as a nested record with a RECURSIVE TypeOK predicate")
-    func nestedNodeExport() throws {
-        withKnownIssue("recursive structs are not supported yet") {
-            let tla = try CompiledModel(source: RecursiveDataProbeSource.nestedNode,
-                declarationNamed: RecursiveDataProbeSource.nestedNodeName).render().tlaBundle.root.tla
-            #expect(tla.contains("root = [value |-> 0, children |-> <<>>]"), "\(tla)")
-            #expect(tla.contains("RECURSIVE __SwiftTLATypeOKIsNode(_)"), "\(tla)")
+    @Test("a Swift record that contains itself through an array is rejected during compilation")
+    func rejectsRecursiveRecordShape() throws {
+        do {
+            _ = try CompiledModel(source: RecursiveDataProbeSource.nestedNode,
+                declarationNamed: RecursiveDataProbeSource.nestedNodeName)
+            Issue.record("Expected compilation to reject the recursive Node record")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .unsupportedGeneratedValueShape)
+            #expect(diagnostic.stage == .lowering)
+            #expect(diagnostic.path == "nativeMachine.types.Node")
+            #expect(diagnostic.actual == "recursive Swift record requires a finite nonrecursive field shape")
         }
     }
 }
