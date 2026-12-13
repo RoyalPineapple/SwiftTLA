@@ -157,6 +157,7 @@ package enum TLASpecVerifier {
         generated.payloadLabels = surface.payloadLabels
         generated.effectsType = surface.hasEffects ? PairedModelSurface.requestsName : nil
         generated.pair = surface
+        generated.invariantLocations = pair.invariantLocations
         return (try MacroCompilation(program: try CompiledProgram(inputs: resolver.resolve(in: compilation)),
             surface: generated), evidence)
     }
@@ -167,7 +168,7 @@ package enum TLASpecVerifier {
         invariantLocation: ((FunctionCallExprSyntax) -> String?)?,
         compile: (TLASpec) throws -> (CompiledSpecification, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
-        if let pair = try PairedModelSource.read(in: declaration, linked: linked) {
+        if let pair = try PairedModelSource.read(in: declaration, linked: linked, invariantLocation: invariantLocation) {
             return try pairedModel(pair, compile: compile)
         }
         let read = try parsedModel(declaration, linked: linked, armLocation: armLocation,

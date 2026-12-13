@@ -119,6 +119,7 @@ enum LendingDeskWithoutRecall {
                 Do(Action.requested) {
                     If(state.phase == .open) { effects.lend() } else: { effects.recall() }
                 }
+                Invariant("HasKnownPhase") { state.phase == .closed || state.phase == .open }
                 Reachable("canOpen") { state.phase == .open }
             }
         }
@@ -145,6 +146,7 @@ enum LendingDeskWithoutRecall {
                     state.phase.set(Phase.idle)
                     effects.dropOff()
                 }
+                Invariant("HasKnownPhase") { state.phase == .idle || state.phase == .waiting || state.phase == .holding }
                 Reachable("canHold") { state.phase == .holding }
             }
         }
@@ -159,6 +161,7 @@ enum LendingDeskWithoutRecall {
             Always("HeldBookNeedsOpenDesk") {
                 !link.isQuiet || borrower.state.phase == .idle || desk.state.phase == .open
             }
+            Invariant("DeskHasKnownPhase") { desk.state.phase == .closed || desk.state.phase == .open }
         }
     }
 }
