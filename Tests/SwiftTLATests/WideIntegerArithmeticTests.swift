@@ -87,6 +87,10 @@ struct WideIntegerArithmeticTests {
         """
         try #require(root.tla.components(separatedBy: "\n====").count == 2)
         let source = root.tla.replacingOccurrences(of: "\n====", with: "\n\(controls)\n====")
+        guard case let .compiled(_, _, dependencies) = bundle.provenance else {
+            Issue.record("The product limits must exercise the compiler's own module closure")
+            return
+        }
         let modules = bundle.files.map { ($0.name, $0.name == root.name ? source : $0.tla) }
         for initial in ["QualifiedLimits", "TooLarge", "TooSmall"] {
             let config = """
@@ -96,7 +100,7 @@ struct WideIntegerArithmeticTests {
             INVARIANT TypeOK __SwiftTLAEvaluationOK ProductAtLimit
             """
             let (outcome, output) = try pinnedTLCRun(modules: modules, root: root.name, cfg: config,
-                id: "wide-product-\(initial)", dependencies: bundle.dependencies)
+                id: "wide-product-\(initial)", dependencies: dependencies)
             if initial == "QualifiedLimits" {
                 #expect(outcome == .completed, "\(output)")
                 #expect(output.contains(" 4 distinct states found"), "\(output)")
