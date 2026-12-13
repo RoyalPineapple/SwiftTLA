@@ -350,12 +350,18 @@ struct PairedSpecificationTests {
 
     @Test("The compiler implementation initializer cannot supply an authored payload wire")
     func payloadDeliveryRejectsFabricatedReferenceInAuthoredSource() throws {
-        let source = Self.aliasDeliverySource.replacingOccurrences(of: "case record(value: Int) }", with: """
-            case record(value: Int)
-                        case discard(value: Int)
-                    }
-            """)
-        try #require(source != Self.aliasDeliverySource)
+        let record = "Do(Step.Label.record, over: IntRange(1, through: 2)) { value in state.last.set(value) }"
+        let source = Self.aliasDeliverySource
+            .replacingOccurrences(of: "case record(value: Int) }", with: """
+                case record(value: Int)
+                            case discard(value: Int)
+                        }
+                """)
+            .replacingOccurrences(of: record, with: """
+                \(record)
+                                Do(Step.Label.discard, over: IntRange(1, through: 2)) { value in state.last.set(value + 10) }
+                """)
+        try #require(source.contains("Do(Step.Label.discard"))
         let constructor = "DeliveryAction<Log.Step, Int>(_generated: Log.Step.Label.record, declaring: Log.Step.discard)"
         let client = """
             import SwiftTLA
@@ -364,6 +370,7 @@ struct PairedSpecificationTests {
                 static func main() {
                     typealias Log = AliasDeliveryPair.Log
                     let _: DeliveryAction<Log.Step, Int> = Log.Step.Delivery.record
+                    let _: DeliveryAction<Log.Step, Int> = Log.Step.Delivery.discard
                     let _ = \(constructor)
                 }
             }
