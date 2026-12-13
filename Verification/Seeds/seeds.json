@@ -1675,8 +1675,8 @@
     "id": "equal-native-yields-retain-only-committed-occurrence",
     "construct": "authored arm provenance before successor deduplication",
     "file": "Sources/SwiftTLA/CheckingContext.swift",
-    "find": "branchYields?.append(contentsOf: yields)",
-    "replace": "branchYields?.append(contentsOf: yields.filter(\\.retained))",
+    "find": "branchYieldBatches?.append(yields)",
+    "replace": "branchYieldBatches?.append(yields.filter(\\.retained))",
     "expect_layer": "tests",
     "expect_test": "AuthoredBranchWitnessTests/equalYields",
     "why": "Dispatch still commits the one semantic successor, but the run loses the second equal yield and its authored arm. The public client requires both yield records and their independently traced source ranges."

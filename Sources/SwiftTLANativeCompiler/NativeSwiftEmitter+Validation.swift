@@ -16,7 +16,12 @@ extension NativeSwiftEmitter {
         let displayProjections = zip(identifiers, displayNames).map {
             ".\($0.0): \(String(reflecting: $0.1))"
         }.joined(separator: ",\n")
-        return try nativeDeclarations("""
+        let locations = properties.compactMap { property -> String? in
+            guard property.declaration.kind == .invariant,
+                  let location = model.surface.invariantLocations[property.declaration.name] else { return nil }
+            return ".\(propertyCases[property.id]!): \(location)"
+        }
+        var declarations = try nativeDeclarations("""
         public enum Property: Hashable, CaseIterable, Sendable {
             \(cases)
         }
@@ -27,6 +32,14 @@ extension NativeSwiftEmitter {
             [\(identifiers.isEmpty ? ":" : displayProjections)]
         }
         """)
+        if !locations.isEmpty {
+            declarations += try nativeDeclarations("""
+            public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+                [\(locations.joined(separator: ",\n"))]
+            }
+            """)
+        }
+        return declarations
     }
 
     private func viewAdmissionSource() -> String {

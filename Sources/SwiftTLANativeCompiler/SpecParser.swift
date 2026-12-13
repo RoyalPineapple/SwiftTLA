@@ -100,6 +100,7 @@ package struct DeclarationLocations: Sendable {
 /// state and what it has read so far, which `parse(_:)` returns as a `ParsedSource` value.
 package final class ParserSession {
     let armLocation: ((FunctionCallExprSyntax) -> String?)?
+    let invariantLocation: ((FunctionCallExprSyntax) -> String?)?
     let effectBinding: String?
     let sourceModelTypeName: String?
     var symmetryDeclarations: [SymmetrySetDecl] = []
@@ -107,6 +108,7 @@ package final class ParserSession {
     var declarationLocations = DeclarationLocations()
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     var branchLocations: [Int: String] = [:]
+    var invariantLocations: [String: String] = [:]
     private var armKeys: [[Int]: Int] = [:]
 
     /// The key of a choice arm in the generated machine's location table: its ordinal among the model's arms in
@@ -139,6 +141,9 @@ package final class ParserSession {
         let kind = reachability ? "reachabilityProperties" : "invariants"
         declarationLocations.properties["\(kind).\(name)", default: []].append(
             call.positionAfterSkippingLeadingTrivia.utf8Offset)
+        if !reachability, let location = invariantLocation?(call) {
+            invariantLocations[name] = location
+        }
     }
 
     func recordTemporalDeclaration(named name: String, at call: FunctionCallExprSyntax) {
@@ -491,6 +496,7 @@ package final class ParserSession {
         configurationReceiver: String? = nil, configurationFields: [AuthoredStateField] = [],
         authoredState: AuthoredStateBinding = .init(),
         armLocation: ((FunctionCallExprSyntax) -> String?)? = nil,
+        invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil,
         constants: [ConstantDecl] = [], allowsUnboundValueNames: Bool = true, scope: TypedFacadeScope = .empty
     ) {
         self.importedModules = importedModules
@@ -503,6 +509,7 @@ package final class ParserSession {
         self.configurationFields = configurationFields
         self.authoredState = authoredState
         self.armLocation = armLocation
+        self.invariantLocation = invariantLocation
         self.constants = constants
         self.allowsUnboundValueNames = allowsUnboundValueNames
         sourceScope = scope
@@ -3444,6 +3451,8 @@ package enum SpecParser {
         package var observesTransitionEffects = false
         /// The source location of a choice arm, written into the generated machine.
         package var armLocation: ((FunctionCallExprSyntax) -> String?)?
+        /// The authored declaration range of an invariant, written into the generated machine.
+        package var invariantLocation: ((FunctionCallExprSyntax) -> String?)?
         /// The helper functions the closure calls, each after the helpers it calls.
         package var helperFunctions = ModelHelperFunctions.empty
 
@@ -3465,6 +3474,7 @@ package enum SpecParser {
         package let preferredStart: [(field: String, type: CompiledValueType)]?
         /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
         package let branchLocations: [Int: String]
+        package let invariantLocations: [String: String]
         package let declarationLocations: DeclarationLocations
     }
 
@@ -3483,7 +3493,8 @@ package enum SpecParser {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
                 linkedLibraries: libraries, modelTypeName: input.modelTypeName, effectBinding: input.effectBinding,
                 configurationReceiver: input.configurationReceiver, configurationFields: configurationFields,
-                authoredState: authoredState, armLocation: input.armLocation)
+                authoredState: authoredState, armLocation: input.armLocation,
+                invariantLocation: input.invariantLocation)
         }
         let authoredState = try input.authoredState.map {
             let parser = session()
@@ -3516,7 +3527,8 @@ package enum SpecParser {
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
             authoredStateFields: authoredState.fields,
             preferredStart: authoredState.preferredStart?.map { ($0.field, $0.type) },
-            branchLocations: parser.branchLocations, declarationLocations: parser.declarationLocations)
+            branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
+            declarationLocations: parser.declarationLocations)
     }
 
     package static func parseSpecClosure(

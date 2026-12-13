@@ -21,6 +21,8 @@ public protocol StateMachine: Sendable {
     /// Reconstructs an independently sampled initial state at the formal JSON boundary.
     func selectedInitialMachine(from formalJSON: TLAJSONStateProjection) throws -> Self?
     static var authoredBranchLocations: [Int: AuthoredBranchLocation] { get }
+    /// Build-time declaration ranges for authored invariants that have source metadata.
+    static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { get }
     var configurationForReport: String? { get }
     func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String]
     func describeForReport(_ snapshot: Snapshot) throws -> String
@@ -72,6 +74,7 @@ public protocol StateMachine: Sendable {
 extension StateMachine {
     public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String] { [] }
     public static var authoredBranchLocations: [Int: AuthoredBranchLocation] { [:] }
+    public static var authoredInvariantLocations: [Property: AuthoredBranchLocation] { [:] }
 
     @_documentation(visibility: internal)
     public func _visitFormalProjection<Sink: _NativeProjectionSink>(of snapshot: Snapshot, into sink: inout Sink) throws -> Bool { false }
@@ -292,10 +295,17 @@ public struct SafetyCounterexample<Machine: StateMachine>: Sendable {
     let configurationSource: Machine
     var branchIDs: [Int: Int] = [:]
     var locations: [Int: AuthoredBranchLocation] = [:]
+    var branchEvidence: [Int: ObservedBranchEvidence] = [:]
 
     /// Zero is the starting snapshot. A transition can lack an unambiguous authored arm.
     public func branch(at step: Int) -> AuthoredBranchLocation? {
         branchIDs[step].flatMap { locations[$0] }
+    }
+
+    /// The authored declaration of an invariant violated in this counterexample.
+    public func invariantLocation(for property: Machine.Property) -> AuthoredBranchLocation? {
+        guard violations.contains(.invariant(property)) else { return nil }
+        return Machine.authoredInvariantLocations[property]
     }
 
     public var unevaluatedProperties: Set<Machine.Property> {
@@ -315,6 +325,7 @@ fileprivate struct WitnessTopology<Action: Sendable>: Sendable {
     var offsets: [Int]
     var targets: [Int]
     var actions: [Action]
+    var branches: [Int: ObservedBranchEvidence] = [:]
 }
 
 /// Collects a numbered graph and the checking findings from `MachineValidator`'s events.
@@ -410,12 +421,14 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
         return completed
     }
 
-    fileprivate func witnessTopology(excluding redirected: Set<Int>) -> WitnessTopology<Machine.Action> {
+    fileprivate func witnessTopology(excluding redirected: Set<Int>, branches: [Int: ObservedBranchEvidence] = [:])
+        -> WitnessTopology<Machine.Action> {
         let offsets = completedOffsets
-        guard !redirected.isEmpty else { return .init(offsets: offsets, targets: targets, actions: actions) }
+        guard !redirected.isEmpty else { return .init(offsets: offsets, targets: targets, actions: actions, branches: branches) }
         var result = WitnessTopology<Machine.Action>(offsets: [0], targets: [], actions: [])
         for source in snapshots.indices {
             for position in offsets[source]..<offsets[source + 1] where !redirected.contains(position) {
+                if let evidence = branches[position] { result.branches[result.targets.count] = evidence }
                 result.targets.append(targets[position])
                 result.actions.append(actions[position])
             }
@@ -424,28 +437,34 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
         return result
     }
 
-    /// The shortest concrete trace to a numbered state over the edges captured so far.
-    private func trace(to goal: Int, topology: WitnessTopology<Machine.Action>) throws
-        -> [(action: Machine.Action?, state: Machine.Snapshot)]? {
-        guard let found = try shortestTrace(offsets: topology.offsets, targets: topology.targets,
-            initial: initialIDs, goal: goal) else {
-            return nil
-        }
-        return [(nil, snapshots[found.start])] + found.edges.map { (topology.actions[$0], snapshots[topology.targets[$0]]) }
-    }
-
-    fileprivate func trace(to finding: Finding, excluding redirected: Set<Int>) throws
-        -> [(action: Machine.Action?, state: Machine.Snapshot)] {
-        let topology = witnessTopology(excluding: redirected)
+    fileprivate func trace(to finding: Finding, excluding redirected: Set<Int>, observing evidence: ValidationBranchEvidence? = nil) throws
+        -> (steps: [(action: Machine.Action?, state: Machine.Snapshot)], branches: [Int: ObservedBranchEvidence]) {
+        let topology = witnessTopology(excluding: redirected, branches: evidence?.edges ?? [:])
+        let goal: Int
+        let final: (action: Machine.Action, state: Machine.Snapshot)?
         switch finding {
         case .deadlock(let state):
-            guard let trace = try trace(to: state, topology: topology) else { throw ExplorationError.traceTargetNotReachable }
-            return trace
+            goal = state
+            final = nil
         case .arrival(let snapshot, let arrival, _):
-            guard let source = arrival.source, let action = arrival.action else { return [(nil, snapshot)] }
-            guard let prefix = try trace(to: source, topology: topology) else { throw ExplorationError.traceTargetNotReachable }
-            return prefix + [(action, snapshot)]
+            guard let source = arrival.source, let action = arrival.action else { return ([(nil, snapshot)], [:]) }
+            goal = source
+            final = (action, snapshot)
         }
+        guard let found = try shortestTrace(offsets: topology.offsets, targets: topology.targets,
+            initial: initialIDs, goal: goal) else { throw ExplorationError.traceTargetNotReachable }
+
+        var steps: [(action: Machine.Action?, state: Machine.Snapshot)] = [(nil, snapshots[found.start])]
+        var branches: [Int: ObservedBranchEvidence] = [:]
+        for edge in found.edges {
+            if let evidence = topology.branches[edge] { branches[steps.count] = evidence }
+            steps.append((topology.actions[edge], snapshots[topology.targets[edge]]))
+        }
+        if let final {
+            if let evidence = evidence?.decisiveArrival { branches[steps.count] = evidence }
+            steps.append((final.action, final.state))
+        }
+        return (steps, branches)
     }
 
     fileprivate func partialGoalPaths() throws -> ReachabilityGraph<Machine>.PartialGoalPaths {
@@ -688,43 +707,19 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             case .arrival(_, _, let failures): violations = failures
             case .deadlock: violations = [.deadlock]
             }
-            let trace = try capture.trace(to: finding, excluding: summary.viewEvidence?.redirectedEdges ?? [])
-            var witness = SafetyCounterexample<Machine>(violations: violations, trace: trace, checking: checking,
+            let path = try capture.trace(to: finding, excluding: summary.viewEvidence?.redirectedEdges ?? [],
+                observing: summary.branchEvidence)
+            var witness = SafetyCounterexample<Machine>(violations: violations, trace: path.steps, checking: checking,
                                                         configurationSource: initialMachine)
-            let locations = Machine.authoredBranchLocations
-            if !locations.isEmpty {
-                witness.locations = locations
-                witness.branchIDs = try authoredArms(along: trace, from: initialMachines)
-            }
+            witness.locations = Machine.authoredBranchLocations
+            witness.branchEvidence = path.branches
+            witness.branchIDs = path.branches.compactMapValues { $0.yields.first(where: \.retained)?.arm }
             if let onPartialGoals { onPartialGoals(try capture.partialGoalPaths()) }
             return .counterexample(witness)
         case .decisiveReachability:
             guard let finding = capture.lastGoal else { throw ExplorationError.configurationMismatch }
-            return .goal(try capture.trace(to: finding, excluding: summary.viewEvidence?.redirectedEdges ?? []))
+            return .goal(try capture.trace(to: finding, excluding: summary.viewEvidence?.redirectedEdges ?? []).steps)
         }
-    }
-
-    /// The authored arm of each step of a trace, by executing the trace again from its initial machine.
-    /// A step whose successors do not match one to one with the recorded branch yields has no arm.
-    private static func authoredArms(
-        along trace: [(action: Machine.Action?, state: Machine.Snapshot)],
-        from initialMachines: [Machine]) throws -> [Int: Int] {
-        guard let start = trace.first, let first = initialMachines.first,
-              var machine = initialMachines.first(where: { $0.snapshot == start.state }) else { return [:] }
-        var context = CheckingContext(registers: try first.initialCheckingRegisters())
-        var arms: [Int: Int] = [:]
-        for index in trace.indices.dropFirst() {
-            try context.advanceLevel()
-            context.startRecordingBranchYields()
-            let successors = try? machine.successors(checking: &context)
-            let origins = context.finishRecordingBranchYields().filter(\.retained)
-            guard let successors, let position = successors.firstIndex(where: {
-                $0.action == trace[index].action && $0.machine.snapshot == trace[index].state
-            }) else { break }
-            if origins.count == successors.count, let arm = origins[position].arm { arms[index] = arm }
-            machine = successors[position].machine
-        }
-        return arms
     }
 
     package init(

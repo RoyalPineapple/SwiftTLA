@@ -1,4 +1,4 @@
-/// Build-time source range of an authored When guard. Columns count UTF-8 bytes.
+/// Build-time source range of an authored declaration or When guard. Columns count UTF-8 bytes.
 public struct AuthoredBranchLocation: Hashable, Sendable, CustomStringConvertible {
     public let file: String
     public let line: Int

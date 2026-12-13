@@ -502,6 +502,13 @@ enum VisibleSymbols {
                 .finishedRunHasTheSymbolsOrTheFirstClash: "finishedRunHasTheSymbolsOrTheFirstClash",
                 .terminates: "terminates"]
         }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 226, column: 17, endLine: 239, endColumn: 18),
+                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 241, column: 17, endLine: 250, endColumn: 18),
+                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 252, column: 17, endLine: 269, endColumn: 18),
+                .aFoldedModuleShowsWhatItDeclaresAndImports: .init(file: "VisibleSymbols.swift", line: 272, column: 17, endLine: 298, endColumn: 18),
+                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 300, column: 17, endLine: 308, endColumn: 18)]
+        }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = VisibleSymbols.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {

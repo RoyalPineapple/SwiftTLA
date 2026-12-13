@@ -13,9 +13,20 @@ package enum PairedModelSource {
         let machines: PairedMachines
         let first: Member
         let second: Member
+        let ownInvariantLocations: [String: String]
 
         /// The enums of both members. A type of the pair is named through its model: `Asker.Phase`.
         var enums: [SourceEnum] { first.enums + second.enums }
+
+        var invariantLocations: [String: String] {
+            var locations = ownInvariantLocations
+            for member in [first, second] {
+                for (name, location) in member.model.parsed.invariantLocations {
+                    locations[PairedMachines.stepName(role: member.handle, label: name)] = location
+                }
+            }
+            return locations
+        }
     }
 
     /// The pair written in `declaration`, or nil when its `spec` is an ordinary one.
@@ -24,7 +35,8 @@ package enum PairedModelSource {
         try read(in: declaration, linked: LinkedDeclarations(linked))?.machines
     }
 
-    static func read(in declaration: some DeclGroupSyntax, linked: LinkedDeclarations) throws -> Reading? {
+    static func read(in declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
+                     invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> Reading? {
         let members = declaration.memberBlock.members
         guard let specification = try PairedSpecificationSyntax.find(in: members) else { return nil }
         guard let pair = declaration.as(EnumDeclSyntax.self)?.name.text,
@@ -33,9 +45,9 @@ package enum PairedModelSource {
                 source: specification.closure)
         }
         let first = try member(specification.first, handle: specification.firstHandle, in: members, pair: pair,
-            closure: specification.closure, linked: linked)
+            closure: specification.closure, linked: linked, invariantLocation: invariantLocation)
         let second = try member(specification.second, handle: specification.secondHandle, in: members, pair: pair,
-            closure: specification.closure, linked: linked)
+            closure: specification.closure, linked: linked, invariantLocation: invariantLocation)
 
         var wires: [PairedMachines.Wire] = []
         for item in specification.closure.statements {
@@ -67,11 +79,12 @@ package enum PairedModelSource {
             first: .init(role: first.handle, model: first.specification),
             second: .init(role: second.handle, model: second.specification),
             wires: wires, capacity: specification.capacity ?? PairedMachines.defaultCapacity)
-        let read = try Rules(specification: specification, first: first, second: second, quiet: wired.isQuiet)
+        let read = try Rules(specification: specification, first: first, second: second, quiet: wired.isQuiet,
+            invariantLocation: invariantLocation)
         return Reading(machines: PairedMachines(name: wired.name, first: wired.first, second: wired.second,
             wires: wired.wires, capacity: wired.capacity, invariants: read.invariants,
             reachabilityProperties: read.reachabilityProperties, temporalProperties: read.temporalProperties),
-            first: first, second: second)
+            first: first, second: second, ownInvariantLocations: read.invariantLocations)
     }
 
     // MARK: Rules over both machines
@@ -87,10 +100,12 @@ package enum PairedModelSource {
     /// combined model's variable, so that the expression decoder for a single model reads the rule unchanged.
     private struct Rules {
         var invariants: [NamedStatePredicate] = []
+        var invariantLocations: [String: String] = [:]
         var reachabilityProperties: [NamedStatePredicate] = []
         var temporalProperties: [NamedTemporal] = []
 
-        init(specification: PairedSpecificationSyntax.Specification, first: Member, second: Member, quiet: StateExpr) throws {
+        init(specification: PairedSpecificationSyntax.Specification, first: Member, second: Member, quiet: StateExpr,
+             invariantLocation: ((FunctionCallExprSyntax) -> String?)?) throws {
             // The two models may each declare a type with the same name, so the pair names a type through its model.
             let parser = ParserSession(sourceTypes: SourceTypeMetadata(enums: first.enums + second.enums))
             var scope = ParserSession.TypedFacadeScope.empty
@@ -163,6 +178,9 @@ package enum PairedModelSource {
                 switch kind {
                 case "Always", "Invariant":
                     invariants.append(.init(name: name, body: try predicate(), reference: .init(name: name)))
+                    if let original = source.item.as(FunctionCallExprSyntax.self), let location = invariantLocation?(original) {
+                        invariantLocations[name] = location
+                    }
                 case "Reachable":
                     reachabilityProperties.append(.init(name: name, body: try predicate(), reference: .init(name: name)))
                 case "LeadsTo":
@@ -220,9 +238,10 @@ package enum PairedModelSource {
     }
 
     private static func member(_ name: String, handle: String, in members: MemberBlockItemListSyntax, pair: String,
-                               closure: ClosureExprSyntax, linked: LinkedDeclarations) throws -> Member {
+                               closure: ClosureExprSyntax, linked: LinkedDeclarations,
+                               invariantLocation: ((FunctionCallExprSyntax) -> String?)?) throws -> Member {
         let declaration = try PairedSpecificationSyntax.nestedModel(named: name, in: members, pair: pair, at: closure)
-        let model = try TLASpecVerifier.parsedModel(declaration, linked: linked)
+        let model = try TLASpecVerifier.parsedModel(declaration, linked: linked, invariantLocation: invariantLocation)
         let enums = try SourceDeclarationTypes.collectEnumVariables(from: model.members, prefix: name + ".")
         var specification = model.specification
         // Both models may declare a type with the same name, so the combined model names each type through its model.

@@ -472,6 +472,15 @@ enum BipartiteMatching {
                 .finishedRunMatchesEveryLeftVertex: "finishedRunMatchesEveryLeftVertex",
                 .terminates: "terminates"]
         }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.cursorsStayInRange: .init(file: "BipartiteMatching.swift", line: 184, column: 17, endLine: 208, endColumn: 18),
+                .matchingIsAPartialInjectionOfCandidates: .init(file: "BipartiteMatching.swift", line: 212, column: 17, endLine: 224, endColumn: 18),
+                .leftVerticesBeforeTheRootAreMatched: .init(file: "BipartiteMatching.swift", line: 227, column: 17, endLine: 233, endColumn: 18),
+                .searchFollowsAlternatingPaths: .init(file: "BipartiteMatching.swift", line: 237, column: 17, endLine: 250, endColumn: 18),
+                .augmentationWalksBackToTheRoot: .init(file: "BipartiteMatching.swift", line: 253, column: 17, endLine: 259, endColumn: 18),
+                .failureIsAHallViolation: .init(file: "BipartiteMatching.swift", line: 264, column: 17, endLine: 282, endColumn: 18),
+                .finishedRunMatchesEveryLeftVertex: .init(file: "BipartiteMatching.swift", line: 284, column: 17, endLine: 289, endColumn: 18)]
+        }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = BipartiteMatching.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
