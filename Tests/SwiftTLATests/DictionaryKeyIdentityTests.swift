@@ -1,6 +1,8 @@
+import Foundation
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
+import SwiftTLANativeCompiler
 
 struct DictionaryKeyIdentityTests {
     @Test func aDictionaryUsedAsAKeyHasOrderIndependentFormalIdentity() {
@@ -58,6 +60,7 @@ struct DictionaryKeyIdentityTests {
         let first = Model.Key(id: 1, group: false)
         let second = Model.Key(id: 2, group: false)
         let otherGroup = Model.Key(id: 3, group: true)
+        #expect(Model.Action.Key(id: 1, group: false) == Model.Action.Key(id: 2, group: false))
         let left = try Model.Machine.makeMachine(.init(values: [first: 7]))
         let right = try Model.Machine.makeMachine(.init(values: [second: 7]))
         // Model state compares formally, so Swift equality distinguishes the keys as the snapshot does.
@@ -78,6 +81,36 @@ struct DictionaryKeyIdentityTests {
         #expect(graph.transitions.allSatisfy { source, edges in
             edges.count == 1 && edges[0].action == .stay && edges[0].target == source
         })
+    }
+
+    @Test func sourceExportAcceptsHarmlessOverloadsAndDistinctSiblingTypes() throws {
+        let model = try CompiledModel(source: dictionarySnapshotSource(), declarationNamed: "DictionarySnapshotIdentityModel")
+        _ = try model.render()
+    }
+
+    @Test(arguments: [
+        "static func == (lhs: Self, rhs: Self) -> Bool { lhs.group == rhs.group }",
+        "func hash(into hasher: inout Swift.Hasher) { hasher.combine(group) }",
+        "typealias KeyHasher = Hasher; func hash(into hasher: inout KeyHasher) { hasher.combine(group) }"
+    ])
+    func sourceExportRejectsDictionaryKeyWitnesses(_ witness: String) throws {
+        let anchor = "func hash(seed: Int) -> Int { seed }"
+        let source = try dictionarySnapshotSource()
+        try #require(source.components(separatedBy: anchor).count == 2)
+        let changed = source.replacingOccurrences(of: anchor, with: witness)
+        do {
+            _ = try CompiledModel(source: changed, declarationNamed: "DictionarySnapshotIdentityModel")
+            Issue.record("Expected the dictionary key's custom identity witness to be rejected")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .customEqualityInModelState)
+            #expect(diagnostic.path == "types.DictionarySnapshotIdentityModel.Key")
+        }
+    }
+
+    private func dictionarySnapshotSource() throws -> String {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("DictionaryKeyIdentityFixtures.swift")
+        return try String(contentsOf: fixture, encoding: .utf8)
     }
 
     @Test func authoredStringDictionaryPreservesKeysAcrossStorage() throws {

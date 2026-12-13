@@ -29,11 +29,25 @@ enum DictionarySnapshotIdentityModel {
         let id: Int
         let group: Bool
 
+        func hash(seed: Int) -> Int { seed }
+        func hash(into seed: Int) -> Int { seed }
+        func hash(into keys: inout [Self]) { keys.append(self) }
+        static func == (lhs: Self, rhs: [Self]) -> Bool { rhs.contains { $0.id == lhs.id } }
     }
 
     struct State { var values: [Key: Int] }
 
-    enum Action: String, CaseIterable, Sendable { case stay }
+    enum Action: String, CaseIterable, Sendable {
+        case stay
+
+        struct Key: Hashable {
+            let id: Int
+            let group: Bool
+
+            static func == (lhs: Self, rhs: Self) -> Bool { lhs.group == rhs.group }
+            func hash(into hasher: inout Hasher) { hasher.combine(group) }
+        }
+    }
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, initially: .init(values: .oneOf(SetExpr<[Key: Int]>.literal(
