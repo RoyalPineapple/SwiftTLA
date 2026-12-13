@@ -1547,7 +1547,11 @@ extension NativeSwiftEmitter {
                     visitorValidations.append("guard \(membership!) else { return [] }")
                     commitValidations.append("guard \(membership!) else { throw GeneratedMachineError.noMatchingSuccessor }")
                     invocation.append("\(name): \(name)")
-                    loops += "for \(name) in \(domain) {\n"
+                    // A replay seed permutes candidate positions. A computed Set has
+                    // process-local iteration order, while literal rows already have an order.
+                    let candidates = binding.literalMembers == nil
+                        ? "(\(domain)).sorted(by: \(try ordering(type)))" : domain
+                    loops += "for \(name) in \(candidates) {\n"
                     closing += "}\n"
                 } else {
                     guard let members = binding.literalMembers, members.count == 1, let value = members.first else {

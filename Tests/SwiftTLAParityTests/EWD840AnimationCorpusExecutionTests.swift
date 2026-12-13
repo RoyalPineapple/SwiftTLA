@@ -67,6 +67,19 @@ struct EWD840AnimationCorpusExecutionTests {
         }
     }
 
+    @Test("A replay seed sees the same candidate positions across process hash seeds")
+    func configuredRangeOrder() throws {
+        let starts = try EWD840AnimationModel.Machine.initialMachines(configuration: .init(nodeCount: 4))
+        let machine = try #require(starts.first)
+        let actions = try machine.actionCandidates()
+        #expect(actions == [
+            .animInitiateProbe,
+            .animPassToken(i: 0), .animPassToken(i: 1), .animPassToken(i: 2), .animPassToken(i: 3),
+            .animSendMsg(i: 0), .animSendMsg(i: 1), .animSendMsg(i: 2), .animSendMsg(i: 3),
+            .animDeactivate(i: 0), .animDeactivate(i: 1), .animDeactivate(i: 2), .animDeactivate(i: 3)
+        ])
+    }
+
     @Test("the published nine-node simulation finds its selected safety witness")
     func sampledExpectedFailure() throws {
         let scenario = EWD840AnimationChecks.ewd840_anim
