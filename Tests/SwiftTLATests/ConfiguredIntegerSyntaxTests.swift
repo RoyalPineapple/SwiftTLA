@@ -26,10 +26,11 @@ struct ConfiguredIntegerSyntaxTests {
         func module(_ definitions: String) -> String {
             "---- MODULE Model ----\n\(ConfiguredInt64.declaration)\n\(definitions)\nResult == TRUE\n====\n"
         }
-        let view = try ConfiguredInt64.checkingModuleView(module(wire.definitions))
+        let definitions = try wire.definitions
+        let view = try ConfiguredInt64.checkingModuleView(module(definitions))
         #expect(view == "---- MODULE Model ----\n\nResult == TRUE\n====\n")
-        for changed in ["(*\n\(wire.definitions)\n*)", wire.definitions + " /\\ FALSE",
-                        wire.definitions + "\n" + wire.definitions] {
+        for changed in ["(*\n\(definitions)\n*)", definitions + " /\\ FALSE",
+                        definitions + "\n" + definitions] {
             #expect(throws: CompilationDiagnostic.self) {
                 try ConfiguredInt64.checkingModuleView(module(changed))
             }

@@ -86,14 +86,14 @@ package struct TLAModuleSource: Sendable, Hashable {
     /// The compiler selects symbols and their order. The formal file and the PlusCal
     /// translation consume the same declaration group, without scanning a module.
     struct Declarations: Sendable, Hashable {
-        let wire: String?
+        let wire: Section?
         let constants: [String]
         let assumptions: [TLARecord.Field]
         let symmetry: [String]
         let variables: [String]
 
         var sections: [Section] {
-            var result = wire.map { [Section.rendered($0), .trivia([])] } ?? [.trivia([])]
+            var result = wire.map { [$0, .trivia([])] } ?? [.trivia([])]
             if !constants.isEmpty {
                 result.append(TLAModuleSource.nameSection(.constants, constants))
                 for field in assumptions {

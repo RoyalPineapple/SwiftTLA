@@ -3410,7 +3410,7 @@ private extension CompiledModuleMetadata {
             symmetryDefinitions.append("Symm\(symmetry.variableName) == \(permutations)")
         }
         let declarations = TLAModuleSource.Declarations(
-            wire: renderer.configuredInt64?.definitions,
+            wire: try renderer.configuredInt64.map { .syntax(try $0.definitionSyntax()) },
             constants: constantNames(including: try layout.parameters.map { try renderer.binderName($0.binder) }),
             assumptions: constants.sorted(by: { $0.name < $1.name }).map {
                 .init($0.name, RenderedSpecification.renamingModelValues($0.value, names: modelValueSymbols))

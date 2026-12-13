@@ -23,14 +23,14 @@ extension ConfiguredInt64 {
         // A copy in a comment, or a longer definition sharing the expected prefix,
         // is not the local arithmetic instance selected by this module.
         let locals = module.localDeclarations
-        let helpers = locals.compactMap { local -> (Self, Range<AbsolutePosition>)? in
+        let helpers = try locals.compactMap { local -> (Self, Range<AbsolutePosition>)? in
             guard let instance = InstanceDeclSyntax(local.declarationNode),
                   instance.moduleToken.text == "Integers" else { return nil }
             let name = instance.nameToken.text
             guard name.hasSuffix("Math"), name.count > 4 else { return nil }
             let wire = ConfiguredInt64(prefix: String(name.dropLast(4)))
             let start = local.positionAfterSkippingLeadingTrivia
-            let definitions = wire.definitions.utf8
+            let definitions = try wire.definitions.utf8
             let end = start.advanced(by: definitions.count)
             guard end.utf8Offset <= bytes.count,
                   bytes[start.utf8Offset..<end.utf8Offset].elementsEqual(definitions),
