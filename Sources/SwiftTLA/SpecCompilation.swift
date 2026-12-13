@@ -236,7 +236,7 @@ struct DirectModuleAction: Sendable, Equatable {
     let sourceName: String
     let renderedName: String
     let renderedParameters: [String]
-    let renderedBody: String
+    let renderedBody: TLAExpressionSource
     let calls: [RenderedAction]
     let symbolicInvocation: TLAExpressionSource?
 }
@@ -3287,7 +3287,7 @@ private extension CompiledModuleMetadata {
             }
             var renderer = renderer
             let guardDefinitions = try renderer.outlineGuards(for: compiled)
-            let renderedBody = try renderer.action(compiled.body)
+            let renderedBody = try renderer.actionSource(compiled.body)
             return DirectModuleAction(
                 guardDefinitions: guardDefinitions,
                 sourceName: declaration.declaration.name,
@@ -3460,10 +3460,8 @@ private extension CompiledModuleMetadata {
             let detailedFailureStart = evaluationFailureDeclarations.count
             let parameters = renderedAction.renderedParameters.joined(separator: ", ")
             let emittedName = renderedAction.renderedName
-            let header = parameters.isEmpty ? emittedName : "\(emittedName)(\(parameters))"
-            let definition = "\(header) == \(renderedAction.renderedBody)"
             lines += renderedAction.guardDefinitions.map(Section.rendered)
-            lines.append(.rendered(definition))
+            lines.append(try .definition(emittedName, parameters: renderedAction.renderedParameters, body: renderedAction.renderedBody))
             let choiceFailure = try renderer.choiceFailure(behavior.actions[index].body)
             if let failure = choiceFailure {
                 var failureName = "__SwiftTLAChoiceFailure\(index)"
