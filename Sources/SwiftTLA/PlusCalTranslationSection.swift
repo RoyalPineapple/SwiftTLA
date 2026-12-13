@@ -1,4 +1,5 @@
 import PlusCalSyntax
+import TLAPlusParser
 import TLAPlusSyntax
 
 package struct PlusCalInitialSelectionNames: Sendable {
@@ -95,10 +96,10 @@ enum PlusCalTranslationSection {
         definitions: [RenderedSpecificationDefinition] = [],
         selecting specification: SpecificationSelection? = nil,
         initialSelection: InitialSelection? = nil) throws -> (translation: [Section], after: [String]) {
-        var body = body.filter { !$0.text.isEmpty }
+        var body = try body.filter(InspectedSection.hasContent).map(InspectedSection.init)
         if let specification {
-            guard let baseline = body.firstIndex(where: { definedName(in: $0) == specification.original }),
-                  let profile = body.firstIndex(where: { definedName(in: $0) == specification.profile }), baseline != profile,
+            guard let baseline = body.firstIndex(where: { $0.names == [specification.original] }),
+                  let profile = body.firstIndex(where: { $0.names == [specification.profile] }), baseline != profile,
                   let definition = definitions.first(where: { $0.name == specification.profile }) else {
                 throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
                     path: "plusCal.fairnessProfile", expected: "distinct base and selected specification definitions",
@@ -107,29 +108,39 @@ enum PlusCalTranslationSection {
             }
             // The profile is already encoded in the PlusCal labels. The translator replaces the
             // embedded translation and writes its selected behavior under this same name.
-            body[baseline] = try definition.source(named: "Spec")
+            body[baseline] = try InspectedSection(definition.source(named: "Spec"))
             body.remove(at: profile)
         }
-        var after = after
+        let before = try before.map { try InspectedSection(.rendered($0)) }
+        var after = try after.map { try InspectedSection(.rendered($0)) }
         if let selection = initialSelection {
             let specificationName = specification?.profile ?? selection.specification
-            guard let initial = body.firstIndex(where: { definedName(in: $0) == "Init" }),
+            guard let initial = body.firstIndex(where: { $0.names == ["Init"] }),
                   let definition = definitions.first(where: { $0.name == specificationName }) else {
                 throw invalidInitialSelection()
             }
             // These declarations must survive replacement of the compiler's translation. The
             // selected predicate follows its authored invariant, which remains outside as well.
-            after.append(try RenderedSpecificationDefinition.initialization(named: selection.names.initial,
-                predicates: selection.selectedPredicates).text)
-            after.append(try definition.source(named: selection.names.specification, startingWith: selection.names.initial).text)
-            body[initial] = try RenderedSpecificationDefinition.initialization(predicates: selection.ordinaryPredicates)
+            after.append(try InspectedSection(RenderedSpecificationDefinition.initialization(named: selection.names.initial,
+                predicates: selection.selectedPredicates)))
+            after.append(try InspectedSection(definition.source(named: selection.names.specification,
+                startingWith: selection.names.initial)))
+            body[initial] = try InspectedSection(
+                RenderedSpecificationDefinition.initialization(predicates: selection.ordinaryPredicates))
         }
         while true {
-            let translation = lines(body: body, outside: before + after)
-            let used = identifiers(in: translation.map(\.text))
-            let referenced = after.filter { declaration in definedName(declaration).map(used.contains) ?? false }
-            guard !referenced.isEmpty else { return (translation, after) }
-            after.removeAll(where: referenced.contains)
+            let translation = retained(body: body, outside: before + after)
+            let used = translation.reduce(into: Set<String>()) { $0.formUnion($1.references) }
+            let remaining = after.filter { $0.names.isDisjoint(with: used) }
+            if remaining.count == after.count {
+                var sections: [Section] = []
+                for declaration in translation {
+                    if !sections.isEmpty { sections.append(.rendered("")) }
+                    sections.append(declaration.section)
+                }
+                return (sections, remaining.map { $0.section.text })
+            }
+            after = remaining
         }
     }
 
@@ -139,55 +150,103 @@ enum PlusCalTranslationSection {
             nextSafeAction: "Compile the PlusCal export from the model with the selected initial predicate.")
     }
 
-    private static func identifiers(in lines: [String]) -> Set<String> {
-        var result: Set<String> = []
-        for line in lines {
-            for word in line.split(whereSeparator: { !($0.isLetter || $0.isNumber || $0 == "_") }) {
-                result.insert(String(word))
-            }
-        }
-        return result
-    }
-
     /// - Parameters:
     ///   - body: the rendered declarations of the formal module.
     ///   - outside: the declarations that the PlusCal file states before or after the translation.
-    private static func lines(body: [Section], outside: [String]) -> [Section] {
-        let outsideText = Set(outside)
-        let outsideNames = Set(outside.compactMap(definedName))
-        let kept = body.filter { section in
-            !(definedName(in: section).map(outsideNames.contains) ?? false) && !outsideText.contains(section.text)
+    private static func retained(body: [InspectedSection], outside: [InspectedSection]) -> [InspectedSection] {
+        let outsideText = Set(outside.map { $0.section.text })
+        let outsideNames = outside.reduce(into: Set<String>()) { $0.formUnion($1.names) }
+        return body.filter {
+            ($0.names.isEmpty || !$0.names.isSubset(of: outsideNames)) && !outsideText.contains($0.section.text)
         }
-        var lines: [Section] = []
-        for declaration in kept {
-            if !lines.isEmpty { lines.append(.rendered("")) }
-            lines.append(declaration)
-        }
-        return lines
     }
 
-    private static func definedName(in section: Section) -> String? {
-        switch section {
-        case .syntax(let declarations):
-            switch declarations.first {
-            case .definition(let definition)?: return definition.nameToken.text
-            case .instance(let instance)?: return instance.nameToken.text
-            default: return nil
+    private struct InspectedSection {
+        let section: Section
+        let names: Set<String>
+        let references: Set<String>
+
+        init(_ section: Section) throws {
+            self.section = section
+            switch section {
+            case .syntax(let declarations):
+                (names, references) = Self.inspect(declarations.positionedElements)
+            case .syntaxFragment(_, let node):
+                names = []
+                references = Self.references(in: [node])
+            case .trivia:
+                names = []
+                references = []
+            case .rendered(let legacy):
+                let parsed = TLAPlusParser.Parser.parseDeclarationList(source: legacy)
+                do {
+                    let declarations = try parsed.requireCompleteSyntax()
+                    (names, references) = Self.inspect(declarations.positionedElements)
+                } catch is ParseDiagnostic {
+                    (names, references) = Self.recovered(parsed.root)
+                } catch FragmentParseError.incompleteSyntax {
+                    (names, references) = Self.recovered(parsed.root)
+                }
             }
-        case .rendered(let legacy):
-            return definedName(legacy)
-        case .syntaxFragment, .trivia:
-            return nil
         }
-    }
 
-    /// The operator that a declaration defines: the identifier before its parameters and `==`.
-    private static func definedName(_ declaration: String) -> String? {
-        let head = declaration.prefix { $0 != "\n" }
-        guard let definition = head.range(of: " ==") else { return nil }
-        let name = head[..<definition.lowerBound].prefix { $0 != "(" }
-        guard let first = name.first, first.isLetter || first == "_",
-              name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else { return nil }
-        return String(name)
+        static func hasContent(_ section: Section) -> Bool {
+            switch section {
+            case .syntax(let declarations): !declarations.isEmpty
+            case .syntaxFragment(let prefix, let node): !prefix.isEmpty || node.totalLength.utf8Length != 0
+            case .trivia(let trivia): !trivia.description.isEmpty
+            case .rendered(let legacy): !legacy.isEmpty
+            }
+        }
+
+        private static func inspect(_ declarations: [Syntax]) -> (Set<String>, Set<String>) {
+            (Set(declarations.compactMap(name)), references(in: declarations))
+        }
+
+        private static func name(_ declaration: Syntax) -> String? {
+            switch declaration.kind {
+            case .operatorDeclaration, .instanceDeclaration, .functionDeclaration:
+                return declaration.children(viewMode: .sourceAccurate).first.flatMap(identifier)
+            case .localDeclaration:
+                return declaration.children(viewMode: .sourceAccurate).last.flatMap(name)
+            default:
+                return nil
+            }
+        }
+
+        private static func identifier(_ node: Syntax) -> String? {
+            guard let token = TokenSyntax(node), token.tokenKind == .identifier else { return nil }
+            return token.text
+        }
+
+        private static func references(in nodes: [Syntax]) -> Set<String> {
+            var pending = nodes
+            var references: Set<String> = []
+            while let node = pending.popLast() {
+                if let reference = DeclReferenceExprSyntax(node), reference.baseName.tokenKind == .identifier {
+                    references.insert(reference.baseName.text)
+                } else if let qualified = QualifiedReferenceExprSyntax(node) {
+                    if let qualifier = identifier(qualified.qualifier) {
+                        references.insert(qualifier)
+                    } else {
+                        pending.append(qualified.qualifier)
+                    }
+                } else {
+                    pending.append(contentsOf: node.children(viewMode: .sourceAccurate))
+                }
+            }
+            return references
+        }
+
+        // The library cannot strictly parse every legacy declaration. Keep the
+        // original section and conservatively recognize names from the recovered
+        // declaration headers and identifier tokens. Trivia and literal contents
+        // never supply identifiers.
+        private static func recovered(_ fragment: Syntax) -> (Set<String>, Set<String>) {
+            let declarations = fragment.children(viewMode: .sourceAccurate)
+                .first(where: { $0.kind == .declarationList })?.children(viewMode: .sourceAccurate) ?? []
+            let identifiers = fragment.tokens(viewMode: .sourceAccurate).filter { $0.tokenKind == .identifier }.map(\.text)
+            return (Set(declarations.compactMap(name)), Set(identifiers))
+        }
     }
 }
