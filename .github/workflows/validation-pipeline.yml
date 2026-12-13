@@ -403,7 +403,7 @@ jobs:
           case "$REPLAY_ARTIFACT_NAME" in
             dsl-native-*)
               if [ -f ".build/replay-evidence/native/$CASE_ID/machine.bin.gz" ]; then
-                test -f ".build/replay-evidence/oracle/$CASE_ID/tlc-graph/graph-events.bin.gz"
+                python3 scripts/validation-provenance.py verify-graph "$CASE_ID" ".build/replay-evidence/oracle/$CASE_ID"
               else
                 test -f ".build/replay-evidence/native/$CASE_ID/report.json"
                 test -f ".build/replay-evidence/oracle/$CASE_ID/tlc/tlc-process.json"
@@ -414,11 +414,7 @@ jobs:
               oracle=".build/replay-evidence/oracle/$CASE_ID"
               if [ ! -f "$generated/graph-events.bin.gz" ] &&
                   [ ! -f ".build/replay-evidence/upstream/$CASE_ID/generated-full-graph/graph-events.bin.gz" ]; then
-                test -f "$oracle/tlc-graph/graph-events.bin.gz"
-                test -f "$generated/oracle.json"
-                cmp -s "$generated/oracle.json" "$oracle/oracle.json"
-                cmp -s "$generated/tlc-process.json" "$oracle/tlc-graph/tlc-process.json"
-                test ! -L "$oracle/tlc-graph/graph-events.bin.gz"
+                python3 scripts/validation-provenance.py verify-graph "$CASE_ID" "$oracle" "$generated"
                 ln "$oracle/tlc-graph/graph-events.bin.gz" "$generated/graph-events.bin.gz" ||
                   cp "$oracle/tlc-graph/graph-events.bin.gz" "$generated/graph-events.bin.gz"
               fi
