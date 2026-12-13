@@ -287,7 +287,8 @@ package struct TLAModuleSource: Sendable, Hashable {
             return "LOCAL \(alias) == INSTANCE \(module)"
         }
         let instance = try! InstanceDeclSyntax(aliasName.text, module: moduleName, substitutions: [])
-        return DeclListSyntax([.local(.instance(instance))]).description
+        let local = try! LocalDeclSyntax(declaration: .instance(instance))
+        return DeclListSyntax([.local(local)]).description
     }
 
     /// Classifies an incoming spelling before building a declaration. The caller
