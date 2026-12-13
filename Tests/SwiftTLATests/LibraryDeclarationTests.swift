@@ -174,6 +174,49 @@ struct LibraryDeclarationTests {
         }
     }
 
+    private enum DeepLinkedLibrary: TLALinked {
+        static var tlaSwiftName: String { "CounterLibrary" }
+        static var tlaLinkage: TLALinkage {
+            let expression = String(repeating: "(", count: 24) + "0" + String(repeating: ")", count: 24)
+            return .librarySource("""
+                enum CounterLibrary {
+                    private static func padding() -> Int { \(expression) }
+                    static func advance(_ value: Int) -> Int { value + 1 }
+                }
+                """)
+        }
+    }
+
+    private enum RecoveredLinkedLibrary: TLALinked {
+        static var tlaSwiftName: String { "CounterLibrary" }
+        static var tlaLinkage: TLALinkage {
+            .librarySource("enum CounterLibrary { static func advance(_ value: Int) -> Int { value + 1 } } let truncated =")
+        }
+    }
+
+    @Test("A reached linked namespace retains the declaration after a deep unused helper")
+    func readsCompleteLinkedLibrarySource() throws {
+        let model = try CompiledModel(source: Self.source(), declarationNamed: "LibraryCounter",
+            linked: TLAStandardLibrary.linked + [DeepLinkedLibrary.self])
+        let library = try #require(try model.render().tlaBundle.imports.first { $0.name == "CounterLibrary" })
+        #expect(library.tla.contains("advance("))
+        #expect(!library.tla.contains("padding("))
+    }
+
+    @Test("A reached linked source must parse completely, including text after its namespace")
+    func rejectsRecoveredLinkedLibrarySource() throws {
+        let linked = TLAStandardLibrary.linked + [RecoveredLinkedLibrary.self]
+        _ = try CompiledModel(source: Self.source(write: "state.count.set(1)"), declarationNamed: "LibraryCounter", linked: linked)
+        do {
+            _ = try CompiledModel(source: Self.source(), declarationNamed: "LibraryCounter", linked: linked)
+            Issue.record("A linked library parsed from a partial file")
+        } catch let diagnostic as SourceParseDiagnostic {
+            #expect(diagnostic.message.contains("CounterLibrary"))
+            #expect(diagnostic.message.contains("malformed Swift source"))
+            #expect(diagnostic.source == "CounterLibrary.advance(state.count)")
+        }
+    }
+
     @Test("distinct linked libraries with the same name are ambiguous independent of link order")
     func rejectsAmbiguousLibraryCalls() throws {
         let orders: [[any TLALinked.Type]] = [[Self.first, Self.second], [Self.second, Self.first]]

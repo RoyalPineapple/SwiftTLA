@@ -2,6 +2,7 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
+import SwiftTLACompilerSupport
 import SwiftTLANativeCompiler
 import Testing
 
@@ -45,6 +46,20 @@ struct AuthoredSourceParsingTests {
         } catch {
             #expect(String(describing: error).contains("Swift source nesting limit of 256"), "\(error)")
         }
+    }
+
+    @Test("Resolved type spelling retains twenty-four levels of nested array shape")
+    func resolvesNestedTypeSpelling() throws {
+        var resolved = try SourceTypeResolver().resolve(String(repeating: "[", count: 24) + "Int"
+            + String(repeating: "]", count: 24))
+        for _ in 0..<24 {
+            guard case .array(let element) = resolved else {
+                Issue.record("Lost an authored array wrapper")
+                return
+            }
+            resolved = element
+        }
+        #expect(resolved == .int)
     }
 
     @Test("An attached declaration recovered by SwiftParser cannot reach lowering")
