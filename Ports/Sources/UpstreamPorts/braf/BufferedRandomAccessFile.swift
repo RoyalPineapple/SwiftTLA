@@ -74,7 +74,7 @@ package enum BufferedRandomAccessFileModel {
             Do(Action.Label.seek, over: offsets) { offset in
                 If(offset < state.bufferStart || offset >= state.bufferStart + bufferSize) {
                     Guard(!state.dirty)
-                    state.bufferStart.set((offset / bufferSize) * bufferSize)
+                    state.bufferStart.set(offset.integerDivided(by: bufferSize) * bufferSize)
                     state.buffer.set(FileArray.expression(elems: SequenceMapping(length: bufferSize) { i in
                         If(state.bufferStart + i <= state.file.elems.count, then: state.file.elems[state.bufferStart + i], else: Byte.arbitrary)
                     }))

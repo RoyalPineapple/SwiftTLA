@@ -61,9 +61,9 @@ package enum CoffeeCanModel {
             })
             Eventually("EventuallyTerminates", Termination.enabled)
             Temporal("LoopInvariant", .alwaysStep(on: state.can) { before, after in
-                (before.white % 2 == 0) == (after.white % 2 == 0)
+                (before.white.modulo(2) == 0) == (after.white.modulo(2) == 0)
             })
-            Temporal("TerminationHypothesis", .conditional(state.can.white % 2 == 0,
+            Temporal("TerminationHypothesis", .conditional(state.can.white.modulo(2) == 0,
                 then: .eventually(state.can.black == 1 && state.can.white == 0),
                 else: .eventually(state.can.black == 0 && state.can.white == 1)))
         }

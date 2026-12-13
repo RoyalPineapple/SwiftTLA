@@ -30,7 +30,7 @@ package enum ByzantineBroadcastModel {
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "bcastByz") { (scope: SpecificationScope, config: Configuration.Fields) in
             Assume(config.processCount > 0 && config.threshold >= config.faultLimit && config.faultLimit >= 0
-                && config.threshold <= (config.processCount - 1) / 3)
+                && config.threshold <= (config.processCount - 1).integerDivided(by: 3))
             let processes = IntRange(1, through: config.processCount)
             let echo: FormalString = "ECHO"
             let initialPhases = If(config.noBroadcast, then: Set<FormalString>(["V0"]), else: Set<FormalString>(["V0", "V1"]))

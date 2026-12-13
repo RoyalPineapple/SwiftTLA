@@ -22,11 +22,11 @@ package enum TwoPhaseModel {
         #spec(State.self, actions: Action.self, named: "TwoPhase") { state in
 
             Do(Action.produce, when: state.p == state.c) {
-                state.p.set((state.p + 1) % 2)
+                state.p.set((state.p + 1).modulo(2))
                 state.x.set(state.x)
             }
             Do(Action.consume, when: state.p != state.c) {
-                state.c.set((state.c + 1) % 2)
+                state.c.set((state.c + 1).modulo(2))
                 state.x.set(state.x)
             }
 

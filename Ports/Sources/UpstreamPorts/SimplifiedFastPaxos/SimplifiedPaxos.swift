@@ -83,7 +83,7 @@ package enum SimplifiedPaxosModel {
                 lastVoteValue: .value(FormalDictionary<Replica, Value>.mapping(over: replicas) { _ in Value.none }))
 
             Assume(!values.contains(Value.any) && !values.contains(Value.none))
-            Assume(quorums.allSatisfy { q in q.isSubset(of: replicas) && replicas.count / 2 < q.count })
+            Assume(quorums.allSatisfy { q in q.isSubset(of: replicas) && replicas.count.integerDivided(by: 2) < q.count })
             Assume(quorums.allSatisfy { q in quorums.allSatisfy { r in !q.intersection(r).isEmpty } })
 
             let prepares = state.messages.filter { m in m.recordFields == Set<String>(["type", "ballot"]) }.mapping { m in m.assuming(Prepare.self) }

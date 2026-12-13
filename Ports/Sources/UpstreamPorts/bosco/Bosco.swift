@@ -38,8 +38,8 @@ package enum BoscoModel {
             let tolerance = config.tolerance
             let faultyCount = config.faultyCount
             Assume(faultyCount >= 0 && tolerance >= faultyCount && population > 3 * tolerance)
-            let decideAt = (population + 3 * tolerance) / 2 + 1
-            let proposeAt = (population - tolerance) / 2 + 1
+            let decideAt = (population + 3 * tolerance).integerDivided(by: 2) + 1
+            let proposeAt = (population - tolerance).integerDivided(by: 2) + 1
             let senders = IntRange(1, through: population)
             let correct = IntRange(1, through: population - faultyCount)
             let faulty = IntRange(population - faultyCount + 1, through: population)

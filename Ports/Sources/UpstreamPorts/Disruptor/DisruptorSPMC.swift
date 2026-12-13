@@ -78,7 +78,7 @@ package enum DisruptorSPMCModel {
 
             Do(Action.Label.beginWrite, over: writers) { writer in
                 let sequence = state.published + 1
-                let slotIndex = sequence % bufferSize
+                let slotIndex = sequence.modulo(bufferSize)
                 Guard(readers.allSatisfy { reader in state.readPosition[reader] >= sequence - bufferSize })
                 Guard(state.phase[writer] == Phase.advance)
                 state.phase[writer].set(Phase.access)
@@ -87,7 +87,7 @@ package enum DisruptorSPMCModel {
             }
             Do(Action.Label.endWrite, over: writers) { writer in
                 let sequence = state.published + 1
-                let slotIndex = sequence % bufferSize
+                let slotIndex = sequence.modulo(bufferSize)
                 Guard(state.phase[writer] == Phase.access)
                 state.phase[writer].set(Phase.advance)
                 state.buffer.writers[slotIndex].remove(writer)
@@ -95,7 +95,7 @@ package enum DisruptorSPMCModel {
             }
             let beginRead = Do(Action.Label.beginRead, over: readers) { reader in
                 let sequence = state.readPosition[reader] + 1
-                let slotIndex = sequence % bufferSize
+                let slotIndex = sequence.modulo(bufferSize)
                 Guard(state.phase[reader] == Phase.advance && state.published >= sequence)
                 state.phase[reader].set(Phase.access)
                 state.buffer.readers[slotIndex].insert(reader)
@@ -103,7 +103,7 @@ package enum DisruptorSPMCModel {
             }
             let endRead = Do(Action.Label.endRead, over: readers) { reader in
                 let sequence = state.readPosition[reader] + 1
-                let slotIndex = sequence % bufferSize
+                let slotIndex = sequence.modulo(bufferSize)
                 Guard(state.phase[reader] == Phase.access)
                 state.phase[reader].set(Phase.advance)
                 state.buffer.readers[slotIndex].remove(reader)

@@ -32,7 +32,7 @@ package enum TokenRingModel {
             let state = State.initially(in: scope, counters: .oneOf(Functions(from: nodes, to: values)))
 
             let createToken = Do(Action.Label.createToken, when: state.counters[0] == state.counters[config.nodeCount - 1]) {
-                state.counters[0].set((state.counters[config.nodeCount - 1] + 1) % config.counterModulus)
+                state.counters[0].set((state.counters[config.nodeCount - 1] + 1).modulo(config.counterModulus))
             }
             let passToken = Do(Action.Label.passToken, over: 1..<config.nodeCount) { i in
                 Guard(state.counters[i] != state.counters[i - 1])
@@ -43,7 +43,7 @@ package enum TokenRingModel {
             Invariant("TypeOK") { Functions(from: nodes, to: values).contains(state.counters) }
             let uniqueToken = IntRange(0, through: config.nodeCount).contains { split in
                 (0..<split).allSatisfy { i in state.counters[i] == state.counters[0] }
-                    && (split..<config.nodeCount).allSatisfy { i in state.counters[i] == (state.counters[0] - 1) % config.counterModulus }
+                    && (split..<config.nodeCount).allSatisfy { i in state.counters[i] == (state.counters[0] - 1).modulo(config.counterModulus) }
             }
             EventuallyAlways("Stab", uniqueToken)
         }
