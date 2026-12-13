@@ -703,9 +703,6 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             summary = try search(checking.retainingGraph, stopOnViolation, stopOnReachability != nil, scopes) {
                 try capture.observe($0)
             }
-        } catch ExplorationError.stateLimitExceeded(maximumStates) {
-            if let onPartialGoals { onPartialGoals(try capture.partialGoalPaths()) }
-            throw ExplorationError.stateLimitExceeded(maximumStates)
         } catch let limit as ObservedNativeStateLimit {
             if let onPartialGoals { onPartialGoals(try capture.partialGoalPaths()) }
             throw limit

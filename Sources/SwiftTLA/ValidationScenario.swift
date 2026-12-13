@@ -118,7 +118,8 @@ public protocol ModelValidationScenario: Sendable {
     func externalRunParameters() throws -> TLAStateProjection?
     func formalInteractions() throws -> [FormalPublicActionContract]
     func checkPublicActions() throws -> [PublicActionResult]
-    /// Custom implementations must forward the supplied fairness scopes to native traversal.
+    /// Custom implementations that delegate to native traversal must forward the supplied
+    /// checks and fairness scopes so a report can retain its actual invocation evidence.
     func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
         stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],

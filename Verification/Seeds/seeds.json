@@ -1750,5 +1750,15 @@
     "expect_layer": "tests",
     "expect_test": "CheckingContextTests/reportsSharedInspectionScope",
     "why": "The graph analyzes progress as if the observed successor relation were independent of the checking registers. Reversing the sibling order changes the actual available transitions."
+  },
+  {
+    "id": "constraint-error-claims-outer-state-cap",
+    "construct": "Observed native traversal stopping reason",
+    "file": "Sources/SwiftTLA/NativeCheckReport.swift",
+    "find": "} catch let limit as ObservedNativeStateLimit where limit.maximumStates == maximumStates {",
+    "replace": "} catch ExplorationError.stateLimitExceeded(maximumStates) {\n            outcome = .incomplete\n        } catch let limit as ObservedNativeStateLimit where limit.maximumStates == maximumStates {",
+    "expect_layer": "tests",
+    "expect_test": "NativeReportOutcomeTests/distinguishesOuterBudgetFromConstraintError",
+    "why": "A constraint can throw a dependency's state limit error before the outer frontier attempts admission. A matching numeric limit does not establish that the outer search stopped at its cap."
   }
 ]

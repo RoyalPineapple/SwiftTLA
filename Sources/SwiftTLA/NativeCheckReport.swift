@@ -391,8 +391,6 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             case .counterexample(let witness): outcome = .counterexample(witness)
             case .exhausted(let graph): outcome = .exhausted(graph)
             }
-        } catch ExplorationError.stateLimitExceeded(maximumStates) {
-            outcome = .incomplete
         } catch let limit as ObservedNativeStateLimit where limit.maximumStates == maximumStates {
             outcome = .incomplete
             traversal = limit.traversal
