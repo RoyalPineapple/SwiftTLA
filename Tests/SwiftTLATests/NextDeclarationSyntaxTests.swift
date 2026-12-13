@@ -6,9 +6,9 @@ struct NextDeclarationSyntaxTests {
     func nextDefinitions() throws {
         typealias Section = TLAModuleSource.Section
         #expect(try Section.next(invocations: [.reference("Next")]) == nil)
-        let empty = try #require(Section.next(invocations: []))
-        let one = try #require(Section.next(invocations: [.reference("Tick")]))
-        let both = try #require(Section.next(invocations: [.reference("Tick"), .reference("Reset")]))
+        let empty = try #require(try Section.next(invocations: []))
+        let one = try #require(try Section.next(invocations: [.reference("Tick")]))
+        let both = try #require(try Section.next(invocations: [.reference("Tick"), .reference("Reset")]))
         for section in [empty, one, both] {
             guard case .syntax = section else {
                 Issue.record("Lost typed action relation")
