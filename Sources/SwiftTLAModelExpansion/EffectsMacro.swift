@@ -117,6 +117,13 @@ extension EffectsExpansion {
         var dispatch = isProtocol ? "switch request { \(deliveries.joined(separator: "\n")) }" : "delegate(request)"
         // A session calls a request on its own actor. A main-actor protocol needs a session on the main actor.
         if onMainActor { dispatch = "_Concurrency.MainActor.assumeIsolated { \(dispatch) }" }
+        let isolatedPreparation = onMainActor ? """
+            \(access)static func prepare(_ row: SwiftTLA.TransitionEffectObservation,
+                                          isolation: any _Concurrency.Actor) throws -> @Sendable (\(receiverParameter)) -> Void {
+                guard isolation === _Concurrency.MainActor.shared else { throw SwiftTLA.TransitionEffectError.wrongActor }
+                return try prepare(row)
+            }
+        """ : ""
         return [DeclSyntax(stringLiteral: """
         \(access)struct \(name)Requests: SwiftTLA.TransitionEffects {
             \(access)init() {}
@@ -137,6 +144,7 @@ extension EffectsExpansion {
                 let request = try decode(row)
                 return { delegate in \(dispatch) }
             }
+            \(isolatedPreparation)
         }
         """)]
     }

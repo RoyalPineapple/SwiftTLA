@@ -10,10 +10,19 @@ public protocol TransitionEffects: Sendable {
     static func describe(_ row: TransitionEffectObservation) throws -> String
     /// One request, ready to deliver. A session calls the result on its own actor.
     static func prepare(_ row: TransitionEffectObservation) throws -> @Sendable (Receiver) -> Void
+    /// Validates delivery on the session's actor before returning a request.
+    static func prepare(_ row: TransitionEffectObservation, isolation: any Actor) throws -> @Sendable (Receiver) -> Void
+}
+
+extension TransitionEffects {
+    public static func prepare(_ row: TransitionEffectObservation, isolation _: any Actor) throws -> @Sendable (Receiver) -> Void {
+        try prepare(row)
+    }
 }
 
 public enum TransitionEffectError: Error, Sendable {
     case invalidRequest
+    case wrongActor
 }
 
 /// A validated trace value. Labels are part of the method signature.

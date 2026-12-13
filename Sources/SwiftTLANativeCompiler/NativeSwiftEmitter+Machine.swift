@@ -279,7 +279,7 @@ extension NativeSwiftEmitter {
                 ) -> SwiftTLA.TransitionEffectSession<Self, Action, \(effects)> {
                     .connect(machine: self, performing: { machine, action in
                         try machine.send(action)
-                        return try Self._effectObservations(in: machine._execution).map(\(effects).prepare)
+                        return try Self._effectObservations(in: machine._execution).map { try \(effects).prepare($0, isolation: isolation) }
                     }, receiving: makeReceiver, isolation: isolation)
                 }
                 """)
