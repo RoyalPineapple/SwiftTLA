@@ -78,6 +78,20 @@ struct TransitionTemporalTests {
             initialStates: [0, 10], renderScope: String.init).status == .satisfied)
     }
 
+    @Test("An unavailable fairness scope preserves finite safety and withholds genuine temporal verdicts")
+    func reportsSafetyWithoutFairnessResolution() throws {
+        let eventually: TemporalCondition<@Sendable (Int, Int) throws -> Bool> = .eventually { value, _ in value == 2 }
+        let result = try checker().analyze(eventually, initialStates: [0], checkSafetyPrefixes: true,
+            fairnessAvailable: false, renderScope: String.init)
+        #expect(result.status == .unavailable && result.reason == .fairnessUnavailable)
+
+        let mixed = try checker().analyze(.all([eventually, .always { before, after in before == after }]),
+            initialStates: [0], checkSafetyPrefixes: true, fairnessAvailable: false, renderScope: String.init)
+        #expect(mixed.status == .violated && mixed.reason == .violatingSafetyPrefix)
+        #expect(mixed.safetyPrefix?.states == [0, 1])
+        #expect(mixed.witness == nil)
+    }
+
     @Test("Incomplete transition graphs stay unavailable and predicate failures propagate")
     func preservesFailures() throws {
         let result = try checker().analyze(.always { _, _ in throw PredicateError.evaluated },

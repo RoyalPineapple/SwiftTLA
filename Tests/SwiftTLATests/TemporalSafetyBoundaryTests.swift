@@ -1,3 +1,4 @@
+import Foundation
 import SwiftTLA
 import Testing
 import UpstreamParity
@@ -31,9 +32,18 @@ struct TemporalSafetyBoundaryTests {
         }
         let scenario = Machine.ValidationScenario.run("temporalSafetyBoundary", checking: properties, deadlock: nil)
         let source = try compiledFixture(TemporalSafetyAtBoundary.self, in: "ConstraintBoundaryEvaluationFixtures.swift")
-        let comparison = try NativeValidationRunner.check(scenario: scenario,
-            rendered: source.render(validation: scenario), maximumStates: 5)
-        try #require(comparison.report.properties == ["BoundedState": .violated, "BoundedStep": .violated])
+        let rendered = try source.render(validation: scenario)
+        let comparison = try NativeValidationRunner.check(scenario: scenario, rendered: rendered, maximumStates: 5)
+        let expected: [String: ValidationVerdict] = ["BoundedState": .violated, "BoundedStep": .violated]
+        try #require(comparison.report.properties == expected)
+        let retained = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: retained) }
+        let persisted = try NativeValidationRunner.run(scenario: scenario, caseID: "temporal-safety-boundary", rendered: rendered,
+            maximumStates: 5, to: retained)
+        try #require(persisted.graphComplete && persisted.states == 3 && persisted.edges == 2)
+        try #require(persisted.properties == expected)
+        let graphOnly = try NativeScenarioRun(scenario, rendered: rendered, maximumStates: 5)
+        try #require(graphOnly.native.checks.properties == ["BoundedState": .unavailable, "BoundedStep": .unavailable])
         print("Semantic probe · temporal-safety-boundary · native=violated at x=3")
     }
 
