@@ -17,7 +17,7 @@ on:
         default: ubuntu-24.04
         options: [ubuntu-24.04, macos-15]
       remote_clients:
-        description: Also exercise the published Git revision in fresh external SwiftPM clients
+        description: Exercise the published Git revision in fresh external Release SwiftPM clients
         type: boolean
         default: false
       remote_clients_swift_62:
@@ -30,7 +30,7 @@ on:
         default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && inputs.remote_clients && '-remote-clients' || '' }}
   cancel-in-progress: true
 
 # Read-only token. `actions: read` lets the semantic probes download the pinned TLC
@@ -170,6 +170,7 @@ jobs:
           evidence="$RUNNER_TEMP/remote-evidence"
           mkdir "$evidence"
           client="$RUNNER_TEMP/AccessoryResetClient"
+          python3 scripts/test-prepare-remote-client.py
           python3 scripts/prepare-remote-client.py "$SWIFT_TLA_SHA" "$client"
           cd "$client"
           swift_command=(swift)
@@ -179,9 +180,13 @@ jobs:
           fi
           "${swift_command[@]}" --version | tee "$evidence/swift.txt"
           "${swift_command[@]}" -print-target-info > "$evidence/target.json"
-          launch=("${swift_command[@]}" test -j 1)
+          printf 'revision=%s\nrunner=%s\narchitecture=%s\nconfiguration=release\n' \
+            "$SWIFT_TLA_SHA" "$RUNNER_OS" "$(uname -m)" > "$evidence/build-context.txt"
+          launch=("${swift_command[@]}")
+          jobs=1
           if [[ "$RUNNER_OS" == Linux ]]; then
-            launch=(bash "$repo/scripts/run-with-swift-resource-monitor.sh" swift test -j 3)
+            launch=(bash "$repo/scripts/run-with-swift-resource-monitor.sh" swift)
+            jobs=3
           else
             xcodebuild -version > "$evidence/xcode.txt"
             xcrun --sdk macosx --show-sdk-version > "$evidence/sdk.txt"
@@ -191,16 +196,38 @@ jobs:
             grep -Fx 'Build version 17A400' "$evidence/xcode.txt"
             grep -Eq '(^|[[:space:]])Apple Swift version 6\.2(\.0)?([[:space:]]|$)' "$evidence/swift.txt"
           fi
-          "${swift_command[@]}" package resolve 2>&1 | tee "$evidence/resolution.log"
-          python3 "$repo/scripts/prepare-remote-client.py" --verify "$SWIFT_TLA_SHA" "$client"
-          test "$(git -C .build/checkouts/SwiftTLA rev-parse HEAD)" = "$SWIFT_TLA_SHA"
+          { time "${swift_command[@]}" package resolve; } 2>&1 | tee "$evidence/resolution.log"
+          verify=(python3 "$repo/scripts/prepare-remote-client.py" --verify --checkout .build/checkouts/SwiftTLA)
+          "${verify[@]}" "$SWIFT_TLA_SHA" "$client"
           cp Package.swift Package.resolved "$evidence/"
-          "${launch[@]}" --disable-automatic-resolution --filter AccessoryResetPairTests 2>&1 | tee "$evidence/tests.log"
-          cmp Package.resolved "$evidence/Package.resolved"
-          test "$(git -C .build/checkouts/SwiftTLA rev-parse HEAD)" = "$SWIFT_TLA_SHA"
+          build_flags=(-c release -j "$jobs" --disable-automatic-resolution)
+          { time "${launch[@]}" test "${build_flags[@]}" --filter AccessoryResetPairTests; } 2>&1 | tee "$evidence/tests.log"
           for test in MissingResetNoticeReplaysAndInstallingItRepairsThePair RejectedDeliveryLeavesBothParticipantsAndTheirQueuesUntouched SettledResetMatchesTheInterleavingAcrossThePendingNotice; do
             grep -E "Test Case .*test${test}.* passed" "$evidence/tests.log"
           done
+          { time "${launch[@]}" run "${build_flags[@]}" TicketOfficeWalkthrough; } 2>&1 | tee "$evidence/walkthrough.log"
+          for config in without-reservation with-reservation; do
+            test -n "$(find "TicketOfficeExports/$config" -name '*.tla' -type f -size +0c -print -quit)"
+            test -n "$(find "TicketOfficeExports/$config" -name '*.cfg' -type f -size +0c -print -quit)"
+          done
+          cp -R TicketOfficeExports "$evidence/"
+          model_source=Sources/TicketOfficeWalkthrough/TicketOffice.swift
+          cp "$model_source" "$RUNNER_TEMP/TicketOffice.swift"
+          trap 'cp "$RUNNER_TEMP/TicketOffice.swift" "$model_source"' EXIT
+          python3 -c 'from pathlib import Path; import sys
+          file = Path(sys.argv[1])
+          text = file.read_text()
+          assert text.count("state.booked.count") == 1
+          file.write_text(text.replace("state.booked.count", "state.bookd.count"))' "$model_source"
+          if "${launch[@]}" build "${build_flags[@]}" --product TicketOfficeWalkthrough > "$evidence/misspelled-field.log" 2>&1; then
+            echo 'The misspelled field compiled'
+            exit 1
+          fi
+          grep -E 'TicketOffice\.swift:[0-9]+:[0-9]+: error:.*bookd' "$evidence/misspelled-field.log"
+          cp "$RUNNER_TEMP/TicketOffice.swift" "$model_source"
+          trap - EXIT
+          { time "${launch[@]}" run "${build_flags[@]}" TicketOfficeWalkthrough; } 2>&1 | tee "$evidence/walkthrough-restored.log"
+          "${verify[@]}" --unchanged-lockfile "$evidence/Package.resolved" "$SWIFT_TLA_SHA" "$client"
       - name: Retain the remote dependency, platform and client evidence
         if: always()
         uses: actions/upload-artifact@v6

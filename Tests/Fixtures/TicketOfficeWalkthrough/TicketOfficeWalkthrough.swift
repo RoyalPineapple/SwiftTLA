@@ -50,9 +50,14 @@ struct TicketOfficeWalkthrough {
 
         let repaired = try check(TicketOffice.Machine.makeMachine(configuration: withReservation))
         print(repaired)
-        guard case .exhausted = repaired.outcome,
+        guard case .exhausted(let graph) = repaired.outcome,
               repaired.propertyResults[.oneSeat]?.observed == .satisfied else {
             throw WalkthroughFailure(description: "Expected oneSeat to hold after an exhausted search.")
+        }
+        let transitions = graph.transitions
+        let edgeCount = transitions.values.reduce(0) { $0 + $1.count }
+        guard transitions.count == 5, edgeCount == 6 else {
+            throw WalkthroughFailure(description: "Expected five reachable snapshots and six transitions.")
         }
 
         let protectedOffice = try TicketOffice.PurchaseSession(configuration: withReservation)
