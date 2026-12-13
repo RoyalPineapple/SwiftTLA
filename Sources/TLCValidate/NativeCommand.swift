@@ -32,7 +32,9 @@ func runNative(arguments: [String]) -> Never {
             exit(0)
         }
         if arguments.first == "check" { runNativeCheck(arguments: arguments) }
-        if arguments.first == "report" { runNativeReport(arguments: arguments) }
+        if arguments.first == "report" {
+            exit(runNativeReport(arguments: arguments, output: { print($0) }, diagnostic: writeDiagnostic))
+        }
         guard arguments.count == 7, arguments[0] == "run", arguments[1] == "--case",
               arguments[3] == "--output", arguments[5] == "--maximum-states",
               let maximumStates = Int(arguments[6]), maximumStates > 0 else {
@@ -123,7 +125,7 @@ private func runNativeCheck(arguments: [String]) -> Never {
     }
 }
 
-private func runNativeReport(arguments: [String]) -> Never {
+package func runNativeReport(arguments: [String], output: (String) -> Void, diagnostic: (String) -> Void) -> Int32 {
     do {
         let allStarts = arguments.count == 6 && arguments[5] == "--all-starts"
         guard arguments.count == 5 || allStarts, arguments[1] == "--case", arguments[3] == "--maximum-states",
@@ -134,20 +136,20 @@ private func runNativeReport(arguments: [String]) -> Never {
         for (id, scenario) in try nativeSearchScenarios(arguments[2]) {
             do {
                 let report = try scenario.checkReport(maximumStates: maximumStates)
-                print("native report \(id)\n\(report)")
+                output("native report \(id)\n\(report)")
                 if allStarts {
-                    print("All starting candidates")
-                    for snapshot in try report.startingSnapshotDescriptions() { print(snapshot) }
+                    output("All starting candidates")
+                    for snapshot in try report.startingSnapshotDescriptions() { output(snapshot) }
                 }
             } catch {
                 failures += 1
-                writeDiagnostic("native report \(id): \(error)\n")
+                diagnostic("native report \(id): \(error)\n")
             }
         }
-        exit(failures == 0 ? 0 : 2)
+        return failures == 0 ? 0 : 2
     } catch {
-        writeDiagnostic("native: \(error)\n")
-        exit(2)
+        diagnostic("native: \(error)\n")
+        return 2
     }
 }
 

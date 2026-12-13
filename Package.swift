@@ -162,6 +162,7 @@ if hasPorts {
         .testTarget(name: "SwiftTLAParityTests", dependencies: [
             "SwiftTLA",
             "SwiftTLAMacros",
+            "SwiftTLAPortChecker",
             "UpstreamPorts", "UpstreamFormalModules",
             "UpstreamParity",
             "SwiftTLAModelExpansion", "PortTestScope",

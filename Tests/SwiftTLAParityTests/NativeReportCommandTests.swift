@@ -1,0 +1,76 @@
+import SwiftTLAPortChecker
+import Testing
+import UpstreamParity
+
+struct NativeReportCommandTests {
+    @Test("The native report command discloses VIEW coverage and distinguishes an expected full-state violation")
+    func hiddenHistory() throws {
+        let reduced = try report("diagnostic-report-history-byphase", limit: 3, allStarts: true)
+        #expect(reduced.hasPrefix("native report diagnostic-report-history-byphase\n"))
+        #expect(reduced.contains("Search identity · VIEW\n"))
+        #expect(reduced.contains("VIEW name · phaseKey\n"))
+        #expect(reduced.contains("Checks are scoped to retained representatives."))
+        #expect(reduced.contains("Search exhausted\n"))
+        #expect(reduced.contains("historyBelowTwo  HELD in every checked state within VIEW scope · expected to hold"))
+        #expect(reduced.contains("Checks omitted · historyAtZero"))
+        #expect(reduced.contains("Starting candidates · 1 · configured candidates\n"))
+        #expect(reduced.contains("Scope: 3-state limit · deadlock checking off\n"))
+        #expect(reduced.contains("Traversal counts · 1 initial identities · 2 distinct states · 2 retained transitions\n"))
+        #expect(reduced.contains("Traversal fairness · none\n"))
+        #expect(reduced.contains("Selected requirements · MET WITHIN SCOPE\n"))
+        #expect(reduced.hasSuffix("All starting candidates\nhistory: 0, phase: 0"))
+
+        let full = try report("diagnostic-report-history-full", limit: 3)
+        let expected = try report("diagnostic-report-history-expected", limit: 3)
+        for result in [full, expected] {
+            #expect(result.contains("Search identity · full snapshot\n"))
+            #expect(result.contains("COUNTEREXAMPLE\n"))
+            #expect(result.contains(".advance → history: 1, phase: 1"))
+            #expect(result.contains(".advance → history: 2, phase: 0"))
+        }
+        #expect(full.contains("historyBelowTwo  VIOLATED · expected to hold"))
+        #expect(full.hasSuffix("Selected requirements · FAILED"))
+        #expect(expected.contains("historyBelowTwo  VIOLATED · expected violation"))
+        #expect(expected.hasSuffix("Selected requirements · MET WITHIN SCOPE"))
+    }
+
+    @Test("The native report command separates a wrong midnight outcome from exhaustion and the state limit")
+    func midnight() throws {
+        let id = "diagnostic-report-clock-midnight"
+        let exhausted = try report(id, limit: 3)
+        #expect(exhausted.contains("Search exhausted\n"))
+        #expect(exhausted.contains("validTime  HELD in every checked state · expected to hold"))
+        #expect(exhausted.contains("Scope: 3-state limit · deadlock checking off\n"))
+        #expect(exhausted.contains("Traversal counts · 1 initial identities · 2 distinct states · 1 retained transitions\n"))
+
+        let limited = try report(id, limit: 1)
+        #expect(limited.contains("INCOMPLETE · another distinct state exceeded the 1-state limit\n"))
+        #expect(limited.contains("validTime  UNDETERMINED · state limit · expected to hold"))
+        #expect(limited.contains("Scope: 1-state limit · deadlock checking off\n"))
+        #expect(limited.contains("Traversal counts · 1 initial identities · 1 distinct states · 0 retained transitions\n"))
+
+        for result in [exhausted, limited] {
+            #expect(result.contains("Search identity · full snapshot\n"))
+            #expect(result.contains("Start: hour: 23, minute: 59, second: 59\n"))
+            let rollover = try #require(result.split(separator: "\n").first { $0.hasPrefix("midnightRollover  failed") })
+            #expect(rollover.contains("expected"))
+            #expect(rollover.contains("hour: 0, minute: 0, second: 0"))
+            #expect(rollover.contains("observed"))
+            #expect(rollover.contains("hour: 23, minute: 0, second: 0"))
+            #expect(result.hasSuffix("Selected requirements · FAILED"))
+            #expect(!result.contains("COUNTEREXAMPLE"))
+        }
+    }
+
+    private func report(_ id: String, limit: Int, allStarts: Bool = false) throws -> String {
+        var output: [String] = []
+        var diagnostics: [String] = []
+        let arguments = ["report", "--case", id, "--maximum-states", String(limit)] + (allStarts ? ["--all-starts"] : [])
+        let status = PortCatalog.$current.withValue(nativeReportCommandCatalog) {
+            runNativeReport(arguments: arguments, output: { output.append($0) }, diagnostic: { diagnostics.append($0) })
+        }
+        try #require(status == 0, "\(diagnostics)")
+        try #require(diagnostics.isEmpty)
+        return output.joined(separator: "\n")
+    }
+}
