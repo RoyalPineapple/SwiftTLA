@@ -1680,5 +1680,25 @@
     "expect_layer": "tests",
     "expect_test": "AuthoredBranchWitnessTests/equalYields",
     "why": "Dispatch still commits the one semantic successor, but the run loses the second equal yield and its authored arm. The public client requires both yield records and their independently traced source ranges."
+  },
+  {
+    "id": "every-instance-hash-is-a-custom-witness",
+    "construct": "classification of Swift Hashable witnesses",
+    "file": "Sources/SwiftTLANativeCompiler/ModelSourceCompiler.swift",
+    "find": "switch function.name.text {\n            case \"hash\":",
+    "replace": "if function.name.text == \"hash\" && !isStatic { return true }\n            switch function.name.text {\n            case \"hash\":",
+    "expect_layer": "tests",
+    "expect_test": "DictionaryKeyIdentityTests/sourceExportAcceptsHarmlessOverloadsAndDistinctSiblingTypes",
+    "why": "Treating an unrelated instance method as the Hashable witness rejects an ordinary dictionary that has distinct formal keys. The macro fixture has both hash(seed:) and overloads of hash(into:) with different parameter shapes."
+  },
+  {
+    "id": "custom-record-witness-matches-a-sibling-by-leaf-name",
+    "construct": "qualified identity of the declaration owning a custom Swift witness",
+    "file": "Sources/SwiftTLANativeCompiler/ModelSourceCompiler.swift",
+    "find": "if customEquality.records.contains(record.declarationName) {",
+    "replace": "if customEquality.records.contains(record.declarationName)\n                || customEquality.records.contains(where: { $0.split(separator: \".\").last == Substring(record.shortName) }) {",
+    "expect_layer": "tests",
+    "expect_test": "DictionaryKeyIdentityTests/sourceExportAcceptsHarmlessOverloadsAndDistinctSiblingTypes",
+    "why": "A genuine witness on Action.Key is attributed to the ordinary dictionary's different key declaration. The snapshot fixture requires the two ordinary dictionary keys to stay distinct even though Action.Key merges the corresponding values."
   }
 ]

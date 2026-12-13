@@ -236,17 +236,17 @@ package enum TLASpecVerifier {
             .filter { SourceDeclarationTypes.inheritedTypeNames(in: $0.inheritanceClause).contains("FormalCollectionElement") }
             .map { SourceTypeResolver.qualifiedName(of: $0) }
         surface.sourceSetIdentities = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities)
-        surface.customEqualityTypes = customEqualityTypes(in: declaration)
+        let customEquality = CustomEqualityFinder.declarations(in: read.members, actionNamespace: source.header?.actions)
+        surface.customEqualityTypes = Set(customEquality.enums.flatMap { [CompiledValueType.named($0), .named($0 + "?")] })
         surface.sharedTypeNames = read.sharedTypeNames
         for name in metadata.structs.keys { _ = try? resolver.resolve(name) }
         let sourceIdentities = surface.sourceSetIdentities
-        let customEqualityTypes = surface.customEqualityTypes
         for (type, record) in resolver.authoredRecords {
             surface.authoredRecordFields[type] = record.fields
             guard case .nominalRecord(let name, _) = type else { continue }
             if sourceIdentities.contains(record.declarationName) { surface.sourceSetIdentities.insert(name) }
-            if customEqualityTypes.contains(record.declarationName) || customEqualityTypes.contains(record.shortName) {
-                surface.customEqualityTypes.insert(name)
+            if customEquality.records.contains(record.declarationName) {
+                surface.customEqualityTypes.insert(type)
             }
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
@@ -264,13 +264,6 @@ package enum TLASpecVerifier {
     }
 
     // MARK: - Helpers
-
-    /// The enums and structs nested in `declaration` that write their own `==` or `hash(into:)`.
-    private static func customEqualityTypes(in declaration: some DeclGroupSyntax) -> Set<String> {
-        let finder = CustomEqualityFinder(viewMode: .sourceAccurate)
-        finder.walk(declaration.memberBlock)
-        return finder.names
-    }
 
     /// The overloads that let Swift type-check the model's helper calls in `#spec`. Read from syntax alone, so the
     /// macro emits them even when the model does not compile.
@@ -501,25 +494,60 @@ extension RenderedSpecification {
     }
 }
 
-/// Collects the enums and structs that write their own `==` or `hash(into:)`.
-private final class CustomEqualityFinder: SyntaxVisitor {
-    var names: Set<String> = []
-    func record(_ declaration: some NamedDeclSyntax & DeclGroupSyntax) {
-        let custom = declaration.memberBlock.members.contains { member in
-            guard let function = member.decl.as(FunctionDeclSyntax.self) else { return false }
-            // A static `equal` and `hash(_:into:)` declare the formal identity; only Swift's own members are custom.
-            let isStatic = function.modifiers.contains { $0.name.text == "static" }
-            return function.name.text == "==" || (function.name.text == "hash" && !isStatic)
+private enum CustomEqualityFinder {
+    /// Model declarations and action payload declarations are the two local scopes read by the type resolver.
+    static func declarations(in members: MemberBlockItemListSyntax, actionNamespace: String?) -> (enums: Set<String>, records: Set<String>) {
+        var enums: Set<String> = []
+        var records: Set<String> = []
+        func collect(in members: MemberBlockItemListSyntax, enumPrefix: String) {
+            for member in members {
+                if let record = member.decl.as(StructDeclSyntax.self), hasPossibleWitness(in: record.memberBlock.members) {
+                    records.insert(SourceTypeResolver.qualifiedName(of: record))
+                }
+                guard let enumeration = member.decl.as(EnumDeclSyntax.self) else { continue }
+                if hasPossibleWitness(in: enumeration.memberBlock.members) {
+                    enums.insert(enumPrefix + enumeration.name.text)
+                    enums.insert(enumPrefix + enumeration.name.sourceIdentifierName)
+                }
+                if enumPrefix.isEmpty, enumeration.name.text == actionNamespace {
+                    collect(in: enumeration.memberBlock.members, enumPrefix: enumeration.name.text + ".")
+                }
+            }
         }
-        // Both spellings: a conservative match only keeps a collection in its formal form.
-        if custom { names.formUnion([SourceTypeResolver.qualifiedName(of: declaration), declaration.name.text]) }
+        collect(in: members, enumPrefix: "")
+        return (enums, records)
     }
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node)
-        return .visitChildren
+
+    private static func hasPossibleWitness(in members: MemberBlockItemListSyntax) -> Bool {
+        members.contains { member in
+            guard let function = member.decl.as(FunctionDeclSyntax.self),
+                  function.signature.effectSpecifiers?.asyncSpecifier == nil else { return false }
+            let signature = function.signature
+            let parameters = signature.parameterClause.parameters
+            let isStatic = function.modifiers.contains { $0.name.text == "static" || $0.name.text == "class" }
+            switch function.name.text {
+            case "hash":
+                guard !isStatic, parameters.count == 1, let parameter = parameters.first, parameter.firstName.text == "into",
+                      let type = parameter.type.as(AttributedTypeSyntax.self),
+                      type.specifiers.contains(where: { $0.as(SimpleTypeSpecifierSyntax.self)?.specifier.text == "inout" })
+                else { return false }
+                return canNameNominalType(type.baseType)
+            case "==":
+                return isStatic && parameters.count == 2 && parameters.allSatisfy { canNameNominalType($0.type) }
+            default:
+                return false
+            }
+        }
     }
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node)
-        return .visitChildren
+
+    /// Named types can be aliases or generic parameters, including qualified spellings. Rule out shapes
+    /// that cannot be the enclosing enum/record or Swift's Hasher without resolving those names.
+    private static func canNameNominalType(_ type: TypeSyntax) -> Bool {
+        switch type.kind {
+        case .arrayType, .dictionaryType, .functionType, .metatypeType, .optionalType, .implicitlyUnwrappedOptionalType:
+            return false
+        default:
+            return true
+        }
     }
 }

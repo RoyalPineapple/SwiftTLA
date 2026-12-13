@@ -22,8 +22,8 @@ package struct GeneratedSurface: Sendable {
     package var sharedTypeNames: Set<String> = []
     /// The author's Swift type of each field of each record the model declares, by the record's type.
     package var authoredRecordFields: [CompiledValueType: [String: AuthoredSwiftType]] = [:]
-    /// The qualified names of the model's enums and structs that declare their own `==` or `hash(into:)`.
-    package var customEqualityTypes: Set<String> = []
+    /// The resolved types of local declarations with a possible authored `==` or `hash(into:)` witness.
+    package var customEqualityTypes: Set<CompiledValueType> = []
     package var isParameterlessRefinementTarget = false
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]
@@ -78,8 +78,7 @@ package final class MacroCompilation: Sendable {
             case .nominalRecord(let name, _): name
             default: nil
             }
-            if let name, surface.customEqualityTypes.contains(name)
-                || surface.customEqualityTypes.contains(String(name.split(separator: ".").last ?? "")) {
+            if let name, surface.customEqualityTypes.contains(type) {
                 throw CompilationDiagnostic(code: .customEqualityInModelState, stage: .validation,
                     path: "types.\(name)", expected: "a type that compares by its formal identity",
                     actual: "\(name) writes its own == or hash(into:)",
@@ -184,11 +183,11 @@ package final class MacroCompilation: Sendable {
         case .int, .bool, .string: return true
         case .named(let name):
             // Two cases with one formal value are distinct Swift values.
-            guard !surface.customEqualityTypes.contains(name), let cases = program.enums.cases[name] else { return false }
+            guard !surface.customEqualityTypes.contains(type), let cases = program.enums.cases[name] else { return false }
             return Set(cases.map(\.value)).count == cases.count
-        case .nominalRecord(let name, let fields):
+        case .nominalRecord(_, let fields):
             // A Swift `String` compares canonically equivalent spellings as equal.
-            guard !surface.customEqualityTypes.contains(name), let authored = surface.authoredRecordFields[type],
+            guard !surface.customEqualityTypes.contains(type), let authored = surface.authoredRecordFields[type],
                   !authored.values.contains(.swiftString) else { return false }
             return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface) }
         case .array(let element), .set(let element):
