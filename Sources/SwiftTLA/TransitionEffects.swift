@@ -22,7 +22,11 @@ extension TransitionEffects {
 
 public enum TransitionEffectError: Error, Sendable {
     case invalidRequest
-    case wrongActor
+}
+
+/// The connected session's actor cannot deliver a reached effect to its receiver.
+public struct TransitionEffectIsolationMismatch: Error, Sendable {
+    public init() {}
 }
 
 /// A validated trace value. Labels are part of the method signature.

@@ -97,7 +97,7 @@ actor RecorderWorker {
         recordBoundary("single-worker connected")
         do {
             try session.send(.cancel)
-        } catch TransitionEffectError.wrongActor {
+        } catch is TransitionEffectIsolationMismatch {
             guard session.machine.snapshot == before else { throw ContractError.failed }
             recordBoundary("single-worker refused before commit")
             return
@@ -122,7 +122,7 @@ actor RecorderWorker {
         recordBoundary("paired-worker connected")
         do {
             try session.send(.sender(.cancel))
-        } catch TransitionEffectError.wrongActor {
+        } catch is TransitionEffectIsolationMismatch {
             guard received.isEmpty, session.machine.interleaving.snapshot == before else { throw ContractError.failed }
             recordBoundary("paired-worker refused before commit")
             return

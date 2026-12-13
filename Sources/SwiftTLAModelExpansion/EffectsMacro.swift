@@ -120,7 +120,7 @@ extension EffectsExpansion {
         let isolatedPreparation = onMainActor ? """
             \(access)static func prepare(_ row: SwiftTLA.TransitionEffectObservation,
                                           isolation: any _Concurrency.Actor) throws -> @Sendable (\(receiverParameter)) -> Void {
-                guard isolation === _Concurrency.MainActor.shared else { throw SwiftTLA.TransitionEffectError.wrongActor }
+                guard isolation === _Concurrency.MainActor.shared else { throw SwiftTLA.TransitionEffectIsolationMismatch() }
                 return try prepare(row)
             }
         """ : ""
