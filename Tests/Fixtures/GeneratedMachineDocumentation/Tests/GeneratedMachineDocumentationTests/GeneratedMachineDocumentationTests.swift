@@ -245,6 +245,11 @@ struct GeneratedMachineDocumentationTests {
         }
         let report = try clock.checkReport(properties: [.ValidHour], checkDeadlock: false, maximumStates: 2)
         #expect(report.description.contains(".tick → hour: 24"))
+        #expect(report.searchIdentity == .fullSnapshot)
+        #expect(report.context.startingSelection == .currentSnapshot)
+        #expect(report.startingSnapshots == [clock.snapshot])
+        #expect(report.propertyResults[.ValidHour]?.observed == .violated)
+        #expect(report.selectionSummary == .failed)
         guard case .counterexample(let witness) = report.outcome else {
             Issue.record("Expected one tick from 23 to violate ValidHour")
             return
@@ -252,6 +257,19 @@ struct GeneratedMachineDocumentationTests {
         #expect(witness.violations == [.invariant(.ValidHour)])
         #expect(witness.trace.map(\.action) == [nil, .tick])
         #expect(try clock.replay(witness).state.hour == 24)
+
+        let location = try #require(witness.invariantLocation(for: .ValidHour))
+        let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("HourRangeFixture.swift")
+        #expect(URL(fileURLWithPath: location.file).standardizedFileURL == source.standardizedFileURL)
+        let lines = try String(contentsOf: source, encoding: .utf8).components(separatedBy: "\n")
+        let line = try #require(lines.firstIndex { $0.contains("Invariant(\"ValidHour\")") })
+        #expect(location.line == line + 1)
+        #expect(report.description.contains("Authored invariant (at build): \(location)"))
+
+        let replay = try witness.replay(from: clock, sending: { try $0.send($1) })
+        #expect(clock.state.hour == 23)
+        #expect(replay.machine.snapshot == witness.trace.last?.state)
+        #expect(try replay.machine.violatedInvariants(checking: [.ValidHour], atLevel: 2) == [.ValidHour])
     }
 
     @Test("the README clock report identifies the midnight start and the ten-state limit")

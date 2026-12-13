@@ -365,6 +365,9 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                     let violated = witness.violations.contains(.invariant(property))
                     appendResult(property, observed: violated ? .violated : nil,
                         verdict: violated ? "VIOLATED" : "UNDETERMINED · safety check stopped")
+                    if let location = witness.invariantLocation(for: property) {
+                        lines.append("  Authored invariant (at build): \(location)")
+                    }
                 }
             }
             let foundDeadlock = witness.violations.contains(.deadlock)
