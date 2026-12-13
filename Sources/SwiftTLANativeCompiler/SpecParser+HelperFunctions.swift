@@ -271,7 +271,7 @@ extension ParserSession {
 
     /// `name(arguments)`, where `name` is a helper the model calls, or a closure parameter of the helper being read.
     func decodeHelperFunctionCall(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
-        guard !recordLinkedLibraryAmbiguity(call, scope: scope) else { return nil }
+        guard !recordLinkedLibraryIssue(call, scope: scope) else { return nil }
         if let (library, function) = linkedLibraryFunction(call, scope: scope) {
             do {
                 let signature = try helperSignature(function)

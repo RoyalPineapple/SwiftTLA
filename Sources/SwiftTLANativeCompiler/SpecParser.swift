@@ -2,7 +2,6 @@ import SwiftTLACompilerSupport
 import SwiftTLA
 import SwiftTLAStandardLibraries
 import SwiftSyntax
-import SwiftParser
 import SwiftBasicFormat
 import Foundation
 
@@ -469,22 +468,23 @@ package final class ParserSession {
     }
     let importedModules: [String: TLASpec]
     package enum LinkedLibrary {
+        case source(String, formalModule: TLASpec?)
         case declaration(EnumDeclSyntax, formalModule: TLASpec?)
         case ambiguous([String])
+        case invalid(String)
     }
 
     static func readLinkedLibraries(_ sources: [String: LinkedDeclarations.LibrarySource]) -> [String: LinkedLibrary] {
-        sources.compactMapValues {
+        sources.mapValues {
             switch $0 {
             case .declaration(let source, let formalModule):
-                return Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self)
-                    .map { .declaration($0, formalModule: formalModule) }
+                return .source(source, formalModule: formalModule)
             case .ambiguous(let names): return .ambiguous(names)
             }
         }
     }
 
-    let linkedLibraries: [String: LinkedLibrary]
+    var linkedLibraries: [String: LinkedLibrary]
     var linkedLibraryDiagnostic: SourceParseDiagnostic?
     var reachedLibraryFunctions: [String: [String: FunctionCallExprSyntax]] = [:]
     var specBindings = SpecBindings()

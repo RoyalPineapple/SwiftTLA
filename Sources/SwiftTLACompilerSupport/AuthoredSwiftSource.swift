@@ -2,6 +2,9 @@ import Dispatch
 import Foundation
 import SwiftParser
 import SwiftSyntax
+#if canImport(Darwin)
+import Darwin
+#endif
 #if canImport(os)
 import os
 #else
@@ -30,6 +33,17 @@ package enum AuthoredSwiftSource {
         return file
     }
 
+    package static func parseType(_ source: String) throws -> TypeSyntax {
+        switch source {
+        case "Bool", "Int", "String": return TypeSyntax(IdentifierTypeSyntax(name: .identifier(source)))
+        default: break
+        }
+        let type = parseOnDedicatedStack(source, as: .type).cast(TypeSyntax.self)
+        try requireComplete(type)
+        guard type.description.utf8.elementsEqual(source.utf8) else { throw Error.malformed }
+        return type
+    }
+
     package static func requireComplete(_ syntax: some SyntaxProtocol) throws {
         if syntax.hasMaximumNestingLevelOverflow { throw Error.nestingLimit }
         if syntax.hasError { throw Error.malformed }
@@ -50,24 +64,38 @@ package enum AuthoredSwiftSource {
         return reparsed
     }
 
-    private enum Grammar: Sendable { case file, expression, declaration }
+    private enum Grammar: Sendable, Equatable { case file, expression, declaration, type }
 
     private static func parseOnDedicatedStack(_ source: String, as grammar: Grammar) -> Syntax {
-        let result = ParseResult()
-        let thread = Thread {
-            var parser = Parser(source, maximumNestingLevel: maximumNestingLevel)
-            let syntax: Syntax = switch grammar {
-            case .file: Syntax(SourceFileSyntax.parse(from: &parser))
-            case .expression: Syntax(ExprSyntax.parse(from: &parser))
-            case .declaration: Syntax(DeclSyntax.parse(from: &parser))
-            }
-            result.complete(with: syntax)
+        #if canImport(Darwin)
+        // Each token consumes at least one source byte. A short type fragment has
+        // a smaller maximum depth than an arbitrary declaration or expression.
+        let required = grammar == .type && source.utf8.count <= 64 ? 4 << 20 : 12 << 20
+        let caller = pthread_self()
+        let bottom = UInt(bitPattern: pthread_get_stackaddr_np(caller)) - UInt(pthread_get_stacksize_np(caller))
+        var local = UInt8(0)
+        if withUnsafePointer(to: &local, { UInt(bitPattern: $0) >= bottom + UInt(required) }) {
+            return parseSyntax(source, grammar)
         }
+        #endif
+
+        let result = ParseResult()
+        let thread = Thread { result.complete(with: parseSyntax(source, grammar)) }
         // SwiftParser's nesting bound limits recursion depth. Its Debug frames can still exceed
         // the stack of a cooperative executor worker before reaching that bound.
         thread.stackSize = 16 << 20
         thread.start()
         return result.wait()
+    }
+
+    private static func parseSyntax(_ source: String, _ grammar: Grammar) -> Syntax {
+        var parser = Parser(source, maximumNestingLevel: maximumNestingLevel)
+        return switch grammar {
+        case .file: Syntax(SourceFileSyntax.parse(from: &parser))
+        case .expression: Syntax(ExprSyntax.parse(from: &parser))
+        case .declaration: Syntax(DeclSyntax.parse(from: &parser))
+        case .type: Syntax(TypeSyntax.parse(from: &parser))
+        }
     }
 
     private final class ParseResult: Sendable {

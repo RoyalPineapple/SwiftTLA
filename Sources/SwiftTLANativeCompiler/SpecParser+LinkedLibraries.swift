@@ -3,6 +3,22 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 extension ParserSession {
+    private func resolveLinkedLibrary(named name: String) -> LinkedLibrary? {
+        guard case .source(let source, let formalModule) = linkedLibraries[name] else { return linkedLibraries[name] }
+        let resolved: LinkedLibrary
+        do {
+            let file = try AuthoredSwiftSource.parse(source)
+            guard file.statements.count == 1, let library = file.statements.first?.item.as(EnumDeclSyntax.self) else {
+                throw AuthoredSwiftSource.Error.malformed
+            }
+            resolved = .declaration(library, formalModule: formalModule)
+        } catch {
+            resolved = .invalid(String(describing: error))
+        }
+        linkedLibraries[name] = resolved
+        return resolved
+    }
+
     private func linkedLibraryReceiver(
         _ call: FunctionCallExprSyntax, scope: TypedFacadeScope
     ) -> (name: String, entry: LinkedLibrary, function: String)? {
@@ -12,20 +28,27 @@ extension ParserSession {
         guard !scope.containsBinding(named: name), !sourceScope.containsBinding(named: name),
               sourceTypes.aliases[name] == nil, sourceTypes.structs[name] == nil,
               !sourceTypes.enums.contains(where: { $0.typeName == name }),
-              let entry = linkedLibraries[name] else { return nil }
+              let entry = resolveLinkedLibrary(named: name) else { return nil }
         return (name, entry, callee.declName.baseName.sourceIdentifierName)
     }
 
-    func recordLinkedLibraryAmbiguity(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> Bool {
-        guard let receiver = linkedLibraryReceiver(call, scope: scope),
-              case .ambiguous(let names) = receiver.entry else { return false }
-        if linkedLibraryDiagnostic == nil {
-            linkedLibraryDiagnostic = SourceParseDiagnostic(
+    func recordLinkedLibraryIssue(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> Bool {
+        guard let receiver = linkedLibraryReceiver(call, scope: scope) else { return false }
+        let diagnostic: SourceParseDiagnostic
+        switch receiver.entry {
+        case .ambiguous(let names):
+            diagnostic = SourceParseDiagnostic(
                 message: "Ambiguous linked Swift library '\(receiver.name)'.", source: call,
                 expected: "one linked library named '\(receiver.name)'", actual: names.joined(separator: ", "),
                 nextSafeAction: "Link only the intended library or give the libraries distinct Swift names."
             )
+        case .invalid(let message):
+            diagnostic = SourceParseDiagnostic(
+                message: "Invalid linked Swift library '\(receiver.name)'. \(message)", source: call)
+        default:
+            return false
         }
+        linkedLibraryDiagnostic = linkedLibraryDiagnostic ?? diagnostic
         return true
     }
 
@@ -48,7 +71,7 @@ extension ParserSession {
 
     /// Keep a declared formal module and add its authored operators before the explicit instance is created.
     func explicitFormalLibrary(named name: String, source: ExprSyntax) -> TLASpec? {
-        guard let entry = linkedLibraries[name] else { return nil }
+        guard let entry = resolveLinkedLibrary(named: name) else { return nil }
         switch entry {
         case .ambiguous(let names):
             linkedLibraryDiagnostic = linkedLibraryDiagnostic ?? SourceParseDiagnostic(
@@ -57,7 +80,11 @@ extension ParserSession {
                 nextSafeAction: "Link only the intended library or give the libraries distinct Swift names."
             )
             return nil
-        case .declaration(_, formalModule: nil):
+        case .invalid(let message):
+            linkedLibraryDiagnostic = linkedLibraryDiagnostic ?? SourceParseDiagnostic(
+                message: "Invalid linked Swift library '\(name)'. \(message)", source: source)
+            return nil
+        case .source, .declaration(_, formalModule: nil):
             return nil
         case .declaration(let syntax, formalModule: .some(let base)):
             guard importedModules[name] == nil else {
