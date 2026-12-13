@@ -42,9 +42,11 @@ struct RenderedSpecificationDefinition: Sendable, Equatable {
 /// constants, assumptions and definitions before the algorithm, and the properties after it. The official
 /// translator replaces this text with its own translation, so the two can be checked against each other.
 enum PlusCalTranslationSection {
+    typealias Section = TLAModuleSource.Section
+
     /// Marks the compiler's ordered translation declarations as one replaceable PlusCal region.
-    static func markedSections(_ lines: [String]) -> [TLAModuleSource.Section] {
-        [.trivia(.beginTranslation)] + lines.map(TLAModuleSource.Section.rendered) + [.trivia(.endTranslation)]
+    static func markedSections(_ sections: [Section]) -> [Section] {
+        [.trivia(.beginTranslation)] + sections + [.trivia(.endTranslation)]
     }
 
     struct SpecificationSelection {
@@ -69,14 +71,14 @@ enum PlusCalTranslationSection {
     ///   - after: the declarations that the PlusCal file states after the translation.
     ///   - definitions: the emitted behavior specifications, before choosing a profile or start.
     static func split(
-        body: [String], before: [String], after: [String],
+        body: [Section], before: [String], after: [String],
         definitions: [RenderedSpecificationDefinition] = [],
         selecting specification: SpecificationSelection? = nil,
-        initialSelection: InitialSelection? = nil) throws -> (translation: [String], after: [String]) {
-        var body = body.filter { !$0.isEmpty }
+        initialSelection: InitialSelection? = nil) throws -> (translation: [Section], after: [String]) {
+        var body = body.filter { !$0.text.isEmpty }
         if let specification {
-            guard let baseline = body.firstIndex(where: { definedName($0) == specification.original }),
-                  let profile = body.firstIndex(where: { definedName($0) == specification.profile }), baseline != profile,
+            guard let baseline = body.firstIndex(where: { definedName($0.text) == specification.original }),
+                  let profile = body.firstIndex(where: { definedName($0.text) == specification.profile }), baseline != profile,
                   let definition = definitions.first(where: { $0.name == specification.profile }) else {
                 throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
                     path: "plusCal.fairnessProfile", expected: "distinct base and selected specification definitions",
@@ -85,13 +87,13 @@ enum PlusCalTranslationSection {
             }
             // The profile is already encoded in the PlusCal labels. The translator replaces the
             // embedded translation and writes its selected behavior under this same name.
-            body[baseline] = try definition.source(named: "Spec")
+            body[baseline] = try .rendered(definition.source(named: "Spec"))
             body.remove(at: profile)
         }
         var after = after
         if let selection = initialSelection {
             let specificationName = specification?.profile ?? selection.specification
-            guard let initial = body.firstIndex(where: { definedName($0) == "Init" }),
+            guard let initial = body.firstIndex(where: { definedName($0.text) == "Init" }),
                   let definition = definitions.first(where: { $0.name == specificationName }) else {
                 throw invalidInitialSelection()
             }
@@ -100,11 +102,11 @@ enum PlusCalTranslationSection {
             after.append(try RenderedSpecificationDefinition.initialization(named: selection.names.initial,
                 predicates: selection.selectedPredicates))
             after.append(try definition.source(named: selection.names.specification, startingWith: selection.names.initial))
-            body[initial] = try RenderedSpecificationDefinition.initialization(predicates: selection.ordinaryPredicates)
+            body[initial] = try .rendered(RenderedSpecificationDefinition.initialization(predicates: selection.ordinaryPredicates))
         }
         while true {
             let translation = lines(body: body, outside: before + after)
-            let used = identifiers(in: translation)
+            let used = identifiers(in: translation.map(\.text))
             let referenced = after.filter { declaration in definedName(declaration).map(used.contains) ?? false }
             guard !referenced.isEmpty else { return (translation, after) }
             after.removeAll(where: referenced.contains)
@@ -130,15 +132,16 @@ enum PlusCalTranslationSection {
     /// - Parameters:
     ///   - body: the rendered declarations of the formal module.
     ///   - outside: the declarations that the PlusCal file states before or after the translation.
-    private static func lines(body: [String], outside: [String]) -> [String] {
+    private static func lines(body: [Section], outside: [String]) -> [Section] {
         let outsideText = Set(outside)
         let outsideNames = Set(outside.compactMap(definedName))
-        let kept = body.filter { declaration in
-            !outsideText.contains(declaration) && !(definedName(declaration).map(outsideNames.contains) ?? false)
+        let kept = body.filter { section in
+            let declaration = section.text
+            return !outsideText.contains(declaration) && !(definedName(declaration).map(outsideNames.contains) ?? false)
         }
-        var lines: [String] = []
+        var lines: [Section] = []
         for declaration in kept {
-            if !lines.isEmpty { lines.append("") }
+            if !lines.isEmpty { lines.append(.rendered("")) }
             lines.append(declaration)
         }
         return lines

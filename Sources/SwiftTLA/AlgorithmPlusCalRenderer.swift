@@ -12,7 +12,7 @@ internal struct AuthoredPlusCalModule: Sendable {
     let postTranslationDeclarations: [String]
     let refinements: [String]
     /// Our translation of the algorithm, placed where the official translator puts its own.
-    let translation: [String]
+    let translation: [TLAModuleSource.Section]
 
     var supportDeclarations: [String] {
         constants + preludeDeclarations

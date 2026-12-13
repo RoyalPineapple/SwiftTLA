@@ -1,4 +1,5 @@
 import Testing
+import TLAPlusSyntax
 @testable import SwiftTLA
 import SwiftTLAMacros
 
@@ -62,15 +63,18 @@ struct PlusCalFileLayoutTests {
 
     @Test("A declaration after the translation that the translation uses stays in the translation")
     func usedDeclarationStaysInTranslation() throws {
-        let body = [
+        var body = [
             "CONSTANT N", "ASSUME N > 0", "", "VARIABLES x", "", "Limit == N", "", "Inv == x \\in 0..N", "",
             "Init ==\n  /\\ x = 0\n  /\\ Inv", "", "Next ==\n  \\/ x' = Limit\n  \\/ x' = 0", "", "Other == x = 0"
-        ]
+        ].map(TLAModuleSource.Section.rendered)
+        let x = try IdentifierSyntax(validating: "x")
+        body[3] = try .syntax(DeclListSyntax([.variables(VariablesDeclSyntax([x]))]))
         let sections = try PlusCalTranslationSection.split(body: body,
             before: ["CONSTANT N", "ASSUME N > 0", "Limit == 1 + (N - 1)"],
             after: ["Inv == x \\in 0..N", "Other == x = 0"])
         #expect(sections.after == ["Other == x = 0"])
-        #expect(sections.translation.joined(separator: "\n") == """
+        #expect(sections.translation.first == body[3])
+        #expect(sections.translation.map(\.text).joined(separator: "\n") == """
             VARIABLES x
 
             Inv == x \\in 0..N
@@ -105,5 +109,43 @@ struct PlusCalFileLayoutTests {
         #expect(after[start..<spec].contains { $0.contains("AllowedInitial") })
         #expect(after[spec + 1] == "  /\\ __SwiftTLASelectedInit")
         #expect(plusCal.cfg.hasPrefix("SPECIFICATION __SwiftTLASelectedSpec\n"))
+    }
+
+    @Test("typed PlusCal assignment selectors preserve contextual field names and ordinary lookalikes")
+    func contextualAssignmentSelectors() throws {
+        let compiled = try compiledFixture(ContextualPlusCalSelectors.self, in: "PlusCalFileLayoutTests.swift")
+        let source = try compiled.render().plusCalBundle().root.tla
+        let boundary = try #require(source.range(of: "\\* BEGIN TRANSLATION"))
+        let authored = source[..<boundary.lowerBound]
+        #expect(authored.contains("payload.DOMAIN := 1;"))
+        #expect(authored.contains("payload.WF_ := 2;"))
+        #expect(authored.contains("payload.SwiftTLA_PlusCalField_DOMAIN := 3;"))
+    }
+}
+
+@TLAModel
+private enum ContextualPlusCalSelectors {
+    struct Payload: Hashable, Sendable {
+        let DOMAIN: Int
+        let WF_: Int
+        let SwiftTLA_PlusCalField_DOMAIN: Int
+    }
+
+    struct State { var payload: Payload }
+    enum Action: String, CaseIterable, Sendable { case writeDomain, writeFairness, writeLookalike }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+            let state = State.initially(in: scope,
+                payload: .value(Payload(DOMAIN: 0, WF_: 0, SwiftTLA_PlusCalField_DOMAIN: 0)))
+            Algorithm("ContextualPlusCalSelectors") {
+                Do(Action.writeDomain) { Assign(state.payload.DOMAIN, to: 1) }
+                Do(Action.writeFairness) { Assign(state.payload.WF_, to: 2) }
+                Do(Action.writeLookalike) {
+                    Assign(state.payload.SwiftTLA_PlusCalField_DOMAIN, to: 3)
+                    Stop()
+                }
+            }
+        }
     }
 }
