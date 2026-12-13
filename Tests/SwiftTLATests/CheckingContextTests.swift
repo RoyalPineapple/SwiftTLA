@@ -172,14 +172,16 @@ struct CheckingContextTests {
         #expect(report.description.contains("Observed traversal path"))
     }
 
-    @Test("BFS shares registers across states, uses shortest discovery levels, and resets between runs")
+    @Test("Handwritten inout accesses stay conservatively scoped even with public generated-machine conformance")
     func threadsRunContext() throws {
         let initial = CheckingContextProbe(machine: try ConvergingFrontiers.Machine.makeMachine(.init(node: 1)))
         for _ in 0..<2 {
             let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 130)
-            #expect(graph.checkingContextAccess?.registerMutationMayRead == true)
+            try #require(graph.checkingContextAccess?.registerMutationMayRead == true)
+            #expect(graph.checkingContextAccess?.writesRegisters == true)
             #expect(graph.transitions.count == 130)
             #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 130)
         }
+        print("Semantic probe · handwritten-register-mutation · traversal-dependent")
     }
 }
