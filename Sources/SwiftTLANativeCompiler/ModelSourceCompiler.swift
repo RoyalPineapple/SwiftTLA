@@ -234,6 +234,7 @@ package enum TLASpecVerifier {
             for member in action.memberBlock.members {
                 guard let cases = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
                 for element in cases.elements {
+                    surface.authoredActionCases.insert(element.name.sourceIdentifierName)
                     guard let parameters = element.parameterClause?.parameters else { continue }
                     surface.payloadLabels[element.name.sourceIdentifierName] = parameters.map { $0.firstName?.sourceIdentifierName ?? "_" }
                 }

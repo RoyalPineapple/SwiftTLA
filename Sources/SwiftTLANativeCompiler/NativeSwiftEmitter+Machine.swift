@@ -1498,7 +1498,12 @@ extension NativeSwiftEmitter {
     }
 
     mutating func dispatchDeclarations(configurationArguments: String, bodies: [ActionID: StepBody]) throws -> [DeclSyntax] {
+        let modeledCases = Set(model.api.actions.map {
+            $0.swiftIdentifier.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
+        })
+        let hasUnmodeledCases = !model.surface.authoredActionCases.isSubset(of: modeledCases)
         guard !model.api.actions.isEmpty else {
+            let formalBody = hasUnmodeledCases ? " throw GeneratedMachineError.noMatchingSuccessor " : ""
             return try nativeDeclarations("""
             public func actionCandidates() throws -> [Action] { [] }
             public func enabledActions() throws -> [Action] { [] }
@@ -1508,7 +1513,7 @@ extension NativeSwiftEmitter {
             private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                           _ visit: (Action, Self) throws -> \(nativeBoolType),
                                           onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) { false }
-            public func formalCall(for action: Action) throws -> FormalActionCall {}
+            public func formalCall(for action: Action) throws -> FormalActionCall {\(formalBody)}
             """)
         }
         let fragments = NativeExpressionFragments()
@@ -1629,6 +1634,10 @@ extension NativeSwiftEmitter {
             let actionValue = ".\(api.swiftIdentifier)" + (actionArguments.isEmpty ? "" : "(\(actionArguments.joined(separator: ", ")))")
             candidateEnumeration.append("do {\n" + loops + "try visit(\(actionValue))\n" + closing + "}\n")
         }
+        if hasUnmodeledCases {
+            formalCases.append("default: throw GeneratedMachineError.noMatchingSuccessor")
+            visitorCases.append("default: return []")
+        }
         let formalForwarder = model.supportsPublicActions ? """
             try Self._formalCall(for: action)
         }
@@ -1638,7 +1647,7 @@ extension NativeSwiftEmitter {
         private mutating func _commitSelected(_ action: Action) throws -> \(nativeBoolType) {
             switch action {
                 \(commitCases.joined(separator: "\n"))
-                \(commitCases.count == model.api.actions.count ? "" : "default: return false")
+                \(!hasUnmodeledCases && commitCases.count == model.api.actions.count ? "" : "default: return false")
             }
         }
         """

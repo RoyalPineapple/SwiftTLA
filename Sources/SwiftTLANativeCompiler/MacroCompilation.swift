@@ -13,6 +13,8 @@ package struct GeneratedSurface: Sendable {
     package var hasPublicActionDeclarations = false
     /// The Swift spelling of each action, keyed by its formal name.
     package var authoredActionNames: [String: String] = [:]
+    /// Swift enum cases in the registered action type, including cases with no modeled step.
+    package var authoredActionCases: Set<String> = []
     package var payloadLabels: [String: [String]] = [:]
     package var constrainedConfigurationFields: Set<String> = []
     /// The author's Swift type of each configuration field, by field name.
