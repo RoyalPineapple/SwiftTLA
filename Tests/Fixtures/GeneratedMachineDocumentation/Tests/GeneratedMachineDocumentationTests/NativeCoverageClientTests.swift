@@ -21,10 +21,12 @@ final class NativeCoverageClientTests: XCTestCase {
         XCTAssertEqual(coverage.context.traversal?.retainedTransitions, 2)
         XCTAssertEqual(coverage.propertyResults[.historyBelowTwo]?.observed, .satisfied)
         XCTAssertEqual(coverage.propertyResults[.historyBelowTwo]?.expected, .satisfied)
-        XCTAssertTrue(coverage.omittedProperties.contains(.historyAtZero))
+        XCTAssertEqual(coverage.omittedProperties, [.historyAtOne, .historyAtTwo, .historyAtZero])
         XCTAssertEqual(coverage.selectionSummary, .metWithinScope)
         XCTAssertTrue(reduced.description.contains("scoped to retained representatives"))
-        XCTAssertTrue(reduced.description.contains("Checks omitted · historyAtZero"))
+        let omittedLine = reduced.description.split(separator: "\n").first { $0.hasPrefix("Checks omitted · ") }
+        XCTAssertEqual(omittedLine,
+            "Checks omitted · historyAtOne, historyAtTwo, historyAtZero, deadlock, postcondition, public action expectations")
 
         for expectsViolation in [false, true] {
             let checked: Set<Machine.Property> = expectsViolation ? [] : [.historyBelowTwo]
