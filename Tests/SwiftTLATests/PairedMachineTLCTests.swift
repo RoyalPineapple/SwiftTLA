@@ -108,10 +108,10 @@ struct PairedMachineTLCTests {
                     checkDeadlock: false, maximumStates: 256)
                 guard case .counterexample(let witness) = broken.outcome,
                       witness.violations == [.invariant(.AccessoryNeedsPower)],
-                      let last = witness.trace.last else { fatalError(broken.description) }
+                      let last = witness.transitions.last else { fatalError(broken.description) }
                 precondition(last.action == .hub_reset, broken.description)
-                precondition(!last.state.state.hubPowered && !last.state.state.hubSendsResetNotice
-                    && last.state.state.accessoryConnected, broken.description)
+                precondition(!last.after.state.hubPowered && !last.after.state.hubSendsResetNotice
+                    && last.after.state.accessoryConnected, broken.description)
 
                 let repaired = try initial.checkReport(properties: [.InstalledNoticeKeepsAccessorySafe, .ResetNoticeInstalled],
                     checkDeadlock: false, maximumStates: 256)

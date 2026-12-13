@@ -19,7 +19,7 @@ struct PairedQueueCapacityTests {
                 return
             }
             try #require(blocked == 0)
-            try #require(violation.trace.compactMap(\.action) == [push, push, push])
+            try #require(violation.transitions.map(\.action) == [push, push, push])
             try #require(report.coverage.propertyResults[property]?.observed == .violated)
             print("Semantic probe · pair-capacity-\(capacity) · three pushes · violated")
         }

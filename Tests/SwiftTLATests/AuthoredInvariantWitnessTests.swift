@@ -21,7 +21,7 @@ struct AuthoredInvariantWitnessTests {
         #expect(witness.violations == [.invariant(.Safe)])
         #expect(Machine.propertyDisplayNames[.Safe] == "Below two")
         #expect(witness.trace.map(\.state.state.result) == [0, 2])
-        let action = try #require(witness.trace.last?.action)
+        let action = try #require(witness.transitions.last?.action)
         #expect(action == .choose(selection: 2))
         #expect(try initial.formalCall(for: action) == FormalActionCall(name: "choose", arguments: [.int(2)]))
 

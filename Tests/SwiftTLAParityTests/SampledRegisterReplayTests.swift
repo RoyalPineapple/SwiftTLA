@@ -60,7 +60,7 @@ struct SampledRegisterReplayTests {
         }
         try #require(observed.exclusions.actionCandidates == 1)
         #expect(witness.violations == [.invariant(.BelowThree)])
-        let selected = try #require(witness.trace.dropFirst().first?.action)
+        let selected = try #require(witness.transitions.first?.action)
         try #require([Model.Action.left, .right].contains(selected))
         #expect(witness.trace.map(\.state.state.count) == [0, selected == .left ? 1 : 2, 3])
 
