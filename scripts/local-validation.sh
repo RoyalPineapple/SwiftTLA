@@ -14,7 +14,7 @@ usage() {
 usage: scripts/local-validation.sh static
        scripts/local-validation.sh port-build [1|4] [debug|release]
        scripts/local-validation.sh swiftpm-test <test-filter> [1|4] [attachments-directory]
-       scripts/local-validation.sh xcode-test <test-identifier>
+       scripts/local-validation.sh xcode-test <test-identifier> [release]
        /path/to/SwiftTLA/scripts/local-validation.sh draft-save-ios <swifttla-sha> <simulator-udid>
 EOF
     exit 64
@@ -55,8 +55,13 @@ case "$mode" in
         fi
         ;;
     xcode-test)
-        [[ $# -eq 2 && -n "${2:-}" && "${2:-}" != -* ]] || usage
+        [[ $# -ge 2 && $# -le 3 && -n "${2:-}" && "${2:-}" != -* ]] || usage
         selector="$2"
+        xcode_configuration=()
+        if [[ $# -eq 3 ]]; then
+            [[ "$3" == release ]] || usage
+            xcode_configuration=(-configuration Release)
+        fi
         ;;
     draft-save-ios)
         [[ $# -eq 3 ]] || usage
@@ -402,7 +407,7 @@ run_guarded() {
             (
                 cd "$package_dir"
                 xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -scheme "$package_scheme" -destination 'platform=macOS' \
-                    "-only-testing:$selector" -parallel-testing-enabled NO \
+                    "-only-testing:$selector" ${xcode_configuration[@]+"${xcode_configuration[@]}"} -parallel-testing-enabled NO \
                     -parallel-testing-worker-count 1 -jobs 1 \
                     -derivedDataPath "$scratch_dir/DerivedData"
             ) &

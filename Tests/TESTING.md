@@ -23,6 +23,17 @@ that cache lock. Other worktrees can run concurrently within
 the host capacity and memory guards. Per-run scratch files stay outside the
 working tree.
 
+For the external documentation package's nested-conditional probe, run from
+`Tests/Fixtures/GeneratedMachineDocumentation`. The usual invocation uses the
+scheme's default test configuration. Use the explicit `release` argument to
+compare against optimized compilation with the same guard, package lock, worker
+count and test selection.
+
+```sh
+../../../scripts/local-validation.sh xcode-test GeneratedMachineDocumentationTests/NestedConditionalClientTests
+../../../scripts/local-validation.sh xcode-test GeneratedMachineDocumentationTests/NestedConditionalClientTests release
+```
+
 For the prepared independent Draft Save iOS client, use the checkout's absolute
 `scripts/local-validation.sh` path with `draft-save-ios <swifttla-sha> <simulator-udid>`
 from the app's root. Follow the [iOS rehearsal](../Examples/DraftSaveiOS/README.md)
