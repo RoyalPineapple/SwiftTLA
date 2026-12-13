@@ -399,8 +399,7 @@ public struct CompiledModel: Sendable {
         try SwiftNativeCompiler.members(for: compilation)
     }
 
-    // Keep the existing typed-client check. A declaration slice has no Swift module or enclosing type;
-    // this check is separate from selecting a refinement target using retained source ownership.
+    // Match every enclosing type present in the source. A detached declaration slice only supplies the model's leaf.
     private func emitsMachine<M>(_ machine: M.Type) -> Bool {
         // A generic model's machine reflects with its type arguments, `M<SwiftTLA.ModelValue>.Machine`; the
         // compiled name has none.
@@ -413,7 +412,7 @@ public struct CompiledModel: Sendable {
             default: if depth == 0 { name.append(character) }
             }
         }
-        return name.hasSuffix("." + compilation.machineTypeName)
+        return name.hasSuffix("." + sourceMachinePath)
     }
 
     private static func typePath(containing declaration: Syntax) -> String {
