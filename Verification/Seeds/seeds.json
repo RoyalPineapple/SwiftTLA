@@ -1722,6 +1722,16 @@
     "why": "The finished LET leaves a type behind for an out-of-scope declaration. The next tuple operand can use that declaration even though its binding existed only in the first operand."
   },
   {
+    "id": "invalid-refinement-name-is-emitted-as-opaque-definition",
+    "construct": "compiler-owned forwarding declaration names",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer+Instances.swift",
+    "find": "throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,\n                path: \"instance.\\(alias).forwarding.\\(definition)\", expected: \"a valid formal alias, member and definition name\",\n                actual: \"\\(definition) == \\(alias)!\\(member)\", nextSafeAction: \"Use valid formal names for the forwarded definition.\")",
+    "replace": "return .rendered(\"\\(definition) == \\(alias)!\\(member)\")",
+    "expect_layer": "tests",
+    "expect_test": "NestedInstanceExportTests/linkingRejectsInvalidRefinementName",
+    "why": "A generated spec refinement can otherwise return invalid text such as TRUE == Linked!Spec even though it has no legal formal declaration name."
+  },
+  {
     "id": "missing-view-goal-claims-unreachable",
     "construct": "Reachability goals under VIEW",
     "file": "Sources/SwiftTLA/ReachabilityGraph.swift",
