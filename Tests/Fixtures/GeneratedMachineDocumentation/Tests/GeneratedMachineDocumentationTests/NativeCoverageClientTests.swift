@@ -134,13 +134,27 @@ final class NativeCoverageClientTests: XCTestCase {
     }
 
     func testClockDefaultDescriptionBoundsTheStartPreview() throws {
+        let clock = try ClockModel.Machine.makeMachine(.init(hour: 16, minute: 19, second: 59))
+        let current = try clock.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 1)
+        XCTAssertEqual(current.coverage.context.startingSelection, .currentSnapshot)
+        XCTAssertEqual(current.coverage.startingCandidates, 1)
+        XCTAssertEqual(current.startingSnapshots, [clock.snapshot])
+        XCTAssertEqual(try current.startingSnapshotDescriptions(), [try clock.describeForReport(clock.snapshot)])
+
         let report = try ClockChecks.clockSafety.checkReport(maximumStates: 1)
         XCTAssertEqual(report.coverage.stopReason, .stateLimit)
+        XCTAssertEqual(report.coverage.context.startingSelection, .configuredCandidates)
         XCTAssertEqual(report.coverage.startingCandidates, 86_400)
         XCTAssertEqual(report.coverage.context.traversal?.initialIdentities, 1)
+        XCTAssertEqual(report.startingSnapshots.count, 86_400)
+        let seconds = Set(report.startingSnapshots.map {
+            ($0.state.hour * 60 + $0.state.minute) * 60 + $0.state.second
+        })
+        XCTAssertEqual(seconds, Set(0..<86_400))
         XCTAssertTrue(report.description.contains("… 86397 more"))
         XCTAssertLessThan(report.description.utf8.count, 4_096)
-        XCTAssertEqual(try report.startingSnapshotDescriptions(upTo: 5).count, 5)
+        let detail = try report.startingSnapshotDescriptions(upTo: 5)
+        XCTAssertEqual(detail, try report.startingSnapshots.prefix(5).map(clock.describeForReport))
         XCTAssertEqual(try report.startingSnapshotDescriptions(upTo: 0), [])
     }
 }
