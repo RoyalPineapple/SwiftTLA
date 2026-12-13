@@ -39,10 +39,10 @@ struct ConfiguredInt64DefinitionsTests {
         try #require(declarations.count == 9)
         #expect(declarations.syntaxTextBytes.elementsEqual(Self.baseline.utf8))
         #expect(try wire.definitions.utf8.elementsEqual(Self.baseline.utf8))
-        guard case .local(.instance(let math)) = declarations[0],
-              case .local(.instance(let sequences)) = declarations[1],
-              case .local(.definition(let add)) = declarations[2],
-              case .local(.definition(let range)) = declarations[8] else {
+        guard case .local(let mathLocal) = declarations[0], case .instance(let math) = mathLocal.declaration,
+              case .local(let seqLocal) = declarations[1], case .instance(let sequences) = seqLocal.declaration,
+              case .local(let addLocal) = declarations[2], case .definition(let add) = addLocal.declaration,
+              case .local(let rangeLocal) = declarations[8], case .definition(let range) = rangeLocal.declaration else {
             Issue.record("Expected named LOCAL instances and LOCAL operator declarations")
             return
         }

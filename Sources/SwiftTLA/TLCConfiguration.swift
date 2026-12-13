@@ -2,6 +2,21 @@ import TLCParser
 import TLCSyntax
 import TLAPlusSyntax
 
+extension DirectiveSyntax {
+    init(_ kind: DirectiveKind, name: String) throws {
+        try self.init(kind, values: [ConfigValueSyntax(identifier: name)])
+    }
+}
+
+extension ConfigurationSyntax {
+    package var completeDirectives: [DirectiveSyntax]? {
+        guard diagnostics.isEmpty else { return nil }
+        let directives = self.directives
+        guard directives.count == children(viewMode: .all).dropLast().count else { return nil }
+        return directives
+    }
+}
+
 struct TLCModuleReplacement: Equatable, Sendable {
     let moduleName: String
     let operatorName: String
@@ -29,10 +44,10 @@ package enum TLCStart: Equatable, Sendable {
         }
     }
 
-    var directives: [(kind: DirectiveKind, name: String)] {
+    func directives() throws -> [DirectiveSyntax] {
         switch self {
-        case .specification(let name): [(.specification, name)]
-        case .initialAndNext(let initial, let next): [(.initial, initial), (.next, next)]
+        case .specification(let name): [try .init(.specification, name: name)]
+        case .initialAndNext(let initial, let next): [try .init(.initial, name: initial), try .init(.next, name: next)]
         case .declared: []
         }
     }
@@ -255,7 +270,7 @@ package struct TLCConfiguration: Equatable, Sendable {
             pending = .newline
         }
         func append(_ kind: DirectiveKind, name: String) throws {
-            try append(DirectiveSyntax(kind, values: [.init(identifier: name)]))
+            try append(DirectiveSyntax(kind, name: name))
         }
         func writeTypedSection() throws {
             sections.append(try ConfigurationSyntax(reusing: directives, endOfFileTrivia: pending).description)
@@ -267,11 +282,9 @@ package struct TLCConfiguration: Equatable, Sendable {
             let source = external.joined(separator: "\n") + "\n"
             external.removeAll(keepingCapacity: true)
             let parsed = TLCParser.Parser.parse(source: source)
-            let imported = parsed.directives
             // These declarations come from the reference tool. Keep unsupported directive
             // grammar at that boundary, with the original spacing and order.
-            guard parsed.diagnostics.isEmpty,
-                  imported.count + 1 == parsed.children(viewMode: .all).count else {
+            guard let imported = parsed.completeDirectives else {
                 try writeTypedSection()
                 sections.append(source)
                 return
@@ -286,7 +299,7 @@ package struct TLCConfiguration: Equatable, Sendable {
         }
 
         if !assumptionsOnly {
-            for directive in start.directives { try append(directive.kind, name: directive.name) }
+            for directive in try start.directives() { try append(directive) }
             try append(DirectiveSyntax(.checkDeadlock, values: [.init(boolean: checkDeadlock)]))
         }
         for declaration in declarations {

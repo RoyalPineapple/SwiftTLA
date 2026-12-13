@@ -23,7 +23,7 @@ let package = Package(
         .library(name: "SwiftTLANativeCompiler", targets: ["SwiftTLANativeCompiler"])
     ],
     dependencies: [
-        .package(url: "https://github.com/RoyalPineapple/TLAPlusSyntax.git", exact: "0.0.8"),
+        .package(url: "https://github.com/RoyalPineapple/TLAPlusSyntax.git", exact: "0.1.0"),
         .package(url: "https://github.com/swiftlang/swift-syntax", from: "602.0.0"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "3.12.3")
     ],
@@ -123,6 +123,7 @@ let package = Package(
                 "SwiftTLANativeCompiler",
                 crypto,
                 .product(name: "PlusCalParser", package: "TLAPlusSyntax"),
+                .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
                 .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
                 .product(name: "TLCParser", package: "TLAPlusSyntax"),
                 .product(name: "SwiftParser", package: "swift-syntax"),

@@ -12,10 +12,10 @@ package struct TLCReferenceConfiguration: Decodable, Sendable {
 
   func selectsBehavior() throws -> Bool {
     let configuration = TLCParser.Parser.parse(source: declarations)
-    guard configuration.diagnostics.isEmpty else {
+    guard let directives = configuration.completeDirectives else {
       throw EvidenceFormatError.invalidField(record: "TLC reference configuration", field: "declarations")
     }
-    return configuration.directives.contains { directive in
+    return directives.contains { directive in
       switch directive.directiveKind {
       case .initial, .next, .specification: true
       default: false

@@ -19,7 +19,8 @@ extension ConfiguredInt64 {
         func indented(_ spaces: Int) -> Trivia { .newline + .spaces(spaces) }
 
         func instance(_ name: IdentifierSyntax, of module: String) throws -> DeclSyntax {
-            try .local(.instance(InstanceDeclSyntax(name.text, module: IdentifierSyntax(validating: module), substitutions: [])))
+            let declaration = try InstanceDeclSyntax(name.text, module: ModuleNameSyntax(validating: module), substitutions: [])
+            return try .local(LocalDeclSyntax(declaration: .instance(declaration)))
         }
 
         func call(_ reference: ExprSyntax, _ arguments: [ExprSyntax]) throws -> ExprSyntax {
@@ -49,7 +50,7 @@ extension ConfiguredInt64 {
             let declaration = try multiline
                 ? OperatorDeclSyntax(name, parameters: parameters, body: body, bodyTrivia: indented(4))
                 : OperatorDeclSyntax(name, parameters: parameters, body: body)
-            return .local(.definition(declaration))
+            return try .local(LocalDeclSyntax(declaration: .definition(declaration)))
         }
 
         // Low limbs are unsigned. Their sums, including carry, fit in a TLC IntValue.

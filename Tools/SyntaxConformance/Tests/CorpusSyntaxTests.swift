@@ -21,6 +21,40 @@ struct CorpusSyntaxTests {
         ])
     }
 
+    @Test(arguments: ["compiler", "translator"])
+    func retainedHourClockHasOnePositionedLabeledLoop(origin: String) throws {
+        let url = try fixtureRoot().appendingPathComponent("pluscal/hour-clock/\(origin)/HourClock.tla")
+        let bytes = try Array(Data(contentsOf: url))
+        let module = try TLAPlusParser.Parser.parse(source: bytes).requireSingleCompleteModule()
+        #expect(module.name.text == "HourClock")
+        #expect(module.nameToken.text == "HourClock")
+        #expect(module.extendsDeclaration?.names.map(\.text) == ["Integers", "Naturals", "Sequences", "FiniteSets"])
+
+        let document = PlusCalParser.Parser.parse(source: bytes)
+        let algorithm = try document.requireSingleCompleteAlgorithm()
+        let statements = try #require(algorithm.statements)
+        try #require(statements.count == 1)
+        guard case .labeled(let labeled)? = statements.first, case .whileLoop(let loop) = labeled.statement,
+              case .ifStatement(let conditional)? = loop.statements.first else {
+            Issue.record("Expected the retained clock's labeled while with an if statement")
+            return
+        }
+        #expect(labeled.label.text == "HCnxt")
+        #expect(labeled.labelToken.text == "HCnxt")
+        #expect(algorithm.loop?.id == loop.id)
+        guard case .with(let advance)? = conditional.thenStatements.last,
+              case .with(let reset)? = conditional.elseStatements?.first,
+              case .assignment(let writeAdvance)? = advance.statements.first,
+              case .assignment(let writeReset)? = reset.statements.first else {
+            Issue.record("Expected a captured assignment in each clock branch")
+            return
+        }
+        #expect([writeAdvance.target.text, writeReset.target.text] == ["hr", "hr"])
+        let values = [writeAdvance.value, writeReset.value].compactMap { DeclReferenceExprSyntax($0)?.baseName.text }
+        #expect(values == ["__atomic_0", "__atomic_1"])
+        #expect(document.syntaxTextBytes == bytes)
+    }
+
     @Test(
         .enabled(if: ProcessInfo.processInfo.environment["SWIFTTLA_SYNTAX_EXPORTS"] != nil)
     )

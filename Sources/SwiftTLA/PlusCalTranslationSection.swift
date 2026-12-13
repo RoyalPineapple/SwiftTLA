@@ -204,13 +204,12 @@ enum PlusCalTranslationSection {
         }
 
         private static func name(_ declaration: Syntax) -> String? {
-            switch declaration.kind {
-            case .operatorDeclaration, .instanceDeclaration, .functionDeclaration:
-                return declaration.children(viewMode: .sourceAccurate).first.flatMap(identifier)
-            case .localDeclaration:
-                return declaration.children(viewMode: .sourceAccurate).last.flatMap(name)
-            default:
-                return nil
+            switch PlusCalSyntax.DefinitionSyntax(declaration) {
+            case .operator(let definition)?: identifier(definition.nameToken._syntaxNode)
+            case .instance(let definition)?: identifier(definition.nameToken._syntaxNode)
+            case .function(let definition)?: identifier(definition.nameToken._syntaxNode)
+            case .local(let local)?: name(local.declarationNode)
+            default: nil
             }
         }
 

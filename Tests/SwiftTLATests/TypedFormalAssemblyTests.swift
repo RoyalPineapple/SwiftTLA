@@ -1,5 +1,6 @@
 import Testing
 import TLCParser
+import TLAPlusParser
 import TLAPlusSyntax
 @testable import SwiftTLA
 
@@ -73,8 +74,33 @@ struct TypedFormalAssemblyTests {
         #expect(variables.text == "VARIABLES saved, current")
     }
 
-    @Test("Module spellings outside IdentifierSyntax retain their exact boundary text",
-          arguments: ["WF_", "SF_", "WF_entry", "SF_Library", "External-Name"])
+    @Test("Contextual module names stay typed in headers, EXTENDS and INSTANCE targets",
+          arguments: ["WF_", "SF_", "DOMAIN", "MODULE", "WITH", "BOOLEAN"])
+    func keepsContextualModuleNamesTyped(name: String) throws {
+        let module = TLAModuleSource(name: name, extends: [], body: [])
+        let frame = try #require(module.frameSyntax)
+        #expect(frame.name.text == name)
+        #expect(module.text == "---- MODULE \(name) ----\n====\n")
+        let parsedModule = try TLAPlusParser.Parser.parse(source: module.text).requireSingleCompleteModule()
+        #expect(parsedModule.name == frame.name)
+
+        let instance = try TLAModuleSource.Section.instance("Copy", of: name, bindings: [("Input", .reference("Limit"))])
+        guard case .syntax(let declarations) = instance, case .instance(let copy)? = declarations.first else {
+            Issue.record("Expected a typed instance target for \(name)")
+            return
+        }
+        #expect(copy.module == frame.name)
+        #expect(copy.substitutions.map(\.name.text) == ["Input"])
+        let host = TLAModuleSource(name: "Host", extends: ["Naturals", name], sections: [instance])
+        #expect(host.frameSyntax?.extendsDeclaration?.names.map(\.text) == ["Naturals", name])
+        #expect(host.text == "---- MODULE Host ----\nEXTENDS Naturals, \(name)\nCopy == INSTANCE \(name) WITH Input <- Limit\n====\n")
+        let parsedHost = try TLAPlusParser.Parser.parse(source: host.text).requireSingleCompleteModule()
+        #expect(parsedHost.extendsDeclaration?.names.last == frame.name)
+        #expect(parsedHost.namedInstances.first?.module == frame.name)
+    }
+
+    @Test("Module spellings outside ModuleNameSyntax retain their exact boundary text",
+          arguments: ["WF_entry", "SF_Library", "External-Name"])
     func retainsOpaqueModuleSpelling(name: String) throws {
         let module = TLAModuleSource(name: name, extends: [], body: [])
         #expect(module.frameSyntax == nil)
@@ -87,7 +113,22 @@ struct TypedFormalAssemblyTests {
         }
         #expect(imports.text == "EXTENDS Naturals, \(name)")
         let instance = try TLAModuleSource.Section.instance("Copy", of: name, bindings: [("Input", .reference("Limit"))])
+        guard case .rendered = instance else {
+            Issue.record("Expected an opaque instance target")
+            return
+        }
         #expect(instance.text == "Copy == INSTANCE \(name) WITH Input <- Limit")
+    }
+
+    @Test("Contextual module spellings do not become ordinary declaration or substitution names")
+    func keepsModuleNamesOutOfOrdinaryIdentifierPositions() throws {
+        guard case .rendered = TLAModuleSource.nameSection(.constants, ["DOMAIN"]),
+              case .rendered = try TLAModuleSource.Section.instance("DOMAIN", of: "Target", bindings: []),
+              case .rendered = try TLAModuleSource.Section.instance("Copy", of: "Target", bindings: [("DOMAIN", .reference("Limit"))])
+        else {
+            Issue.record("Only the module target admits this spelling")
+            return
+        }
     }
 
     @Test("An external substitution retains trailing trivia that does not belong to an expression node")
