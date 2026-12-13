@@ -1,6 +1,7 @@
 import Foundation
 import PlusCalParser
 import SwiftTLA
+import TLAPlusParser
 
 package struct GeneratedTLCOracleReport: Codable, Sendable {
     struct Capture: Codable, Equatable, Sendable {
@@ -65,6 +66,24 @@ package enum GeneratedTLCOracle {
         }
         return .external(root: .init(name: original.root.name, tla: translated, cfg: original.cfg),
             imports: original.imports, dependencies: dependencies)
+    }
+
+    /// The official translation may use `Next` for the one action with no separate definition.
+    package static func translatorInlinesNext(action name: String, generated: String, translated: String) -> Bool {
+        guard let original = try? TLAPlusParser.Parser.parse(source: generated).requireSingleCompleteModule(),
+              let reference = try? TLAPlusParser.Parser.parse(source: translated).requireSingleCompleteModule(),
+              original.declarations.contains(where: { declaration in
+                  guard case .definition(let next) = declaration else { return false }
+                  return next.nameToken.text == "Next" && next.parameterSignatures.isEmpty
+                      && next.body.expressionKind == .reference && next.body.trimmedDescription == name
+              }) else { return false }
+        return !reference.declarations.contains { declaration in
+            switch declaration {
+            case .definition(let action): action.nameToken.text == name && action.parameterSignatures.isEmpty
+            case .instance(let instance): instance.nameToken.text == name
+            default: false
+            }
+        }
     }
 
     /// Identifies every TLC input used by a scenario, independent of the Swift source SHA.

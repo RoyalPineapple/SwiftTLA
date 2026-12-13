@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import TLCParser
 
 /// Parsed once by the pinned TLC parser; check selection never reparses the model.
 package struct TLCReferenceConfiguration: Decodable, Sendable {
@@ -8,6 +9,15 @@ package struct TLCReferenceConfiguration: Decodable, Sendable {
   let properties: [String]
   let postconditions: [String]
   package let checksDeadlock: Bool
+
+  var selectsBehavior: Bool {
+    TLCParser.Parser.parse(source: declarations).directives.contains { directive in
+      switch directive.directiveKind {
+      case .initial, .next, .specification: true
+      default: false
+      }
+    }
+  }
 
   package static func parse(_ request: TLCProcessRequest, checking nativeChecks: Set<String>) throws -> Self {
     guard let artifacts = request.referenceArtifacts else {
