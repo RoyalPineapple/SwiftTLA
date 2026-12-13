@@ -824,6 +824,12 @@ public struct RenderedSpecification: Sendable {
 
     package func linkingGeneratedRefinement(_ name: String, instance: String, target renderedTarget: Self,
         behavior: ModelBehavior, parameters: [(String, String)], state stateBindings: [(String, String)]) throws -> Self {
+        try linkingRefinement(name, instance: instance, target: renderedTarget, behavior: behavior,
+            parameters: parameters.map { ($0.0, .text($0.1)) }, state: stateBindings.map { ($0.0, .text($0.1)) })
+    }
+
+    func linkingRefinement(_ name: String, instance: String, target renderedTarget: Self, behavior: ModelBehavior,
+                           parameters: [(String, TLAExpressionSource)], state stateBindings: [(String, TLAExpressionSource)]) throws -> Self {
         guard !configuration.assumptionsOnly, isTLADeclarationName(name), isTLADeclarationName(instance),
               !checkNames.contains(name), name != instance else {
             throw CompilationDiagnostic(code: .duplicateRefinement, stage: .rendering,
@@ -862,22 +868,9 @@ public struct RenderedSpecification: Sendable {
                 rootConstants.append(.init(symbol, constant.value))
                 constantNames.append(symbol)
             }
-            bindings.append((constant.name, symbol))
+            bindings.append((constant.name, .reference(symbol)))
         }
-        let replacement = bindings.sorted { $0.0 < $1.0 }
-            .map { "\($0.0) <- (\($0.1))" }.joined(separator: ", ")
-        let variableNames = renderedTarget.refinementModule.source.variableNames
-        let mappedValues = Dictionary(uniqueKeysWithValues: stateBindings)
-        let mappedFrame: String?
-        if !variableNames.isEmpty, variableNames.allSatisfy(isTLADeclarationName),
-           Set(variableNames).count == variableNames.count,
-           Set(variableNames) == Set(mappedValues.keys) {
-            let values = variableNames.map { "(\(mappedValues[$0]!))" }
-            mappedFrame = values.count == 1 ? values[0] : "<<\(values.joined(separator: ", "))>>"
-        } else {
-            // shortcut: hidden or noncanonical frames keep the existing alias; derive their full mapping before inlining.
-            mappedFrame = nil
-        }
+        let targetVariables = renderedTarget.refinementModule.source.variableNames
         let selected = TLCConfiguration(behavior: configuration.behavior,
             specificationName: configuration.specificationName, assumptionsOnly: configuration.assumptionsOnly,
             declarations: declarations, checkDeadlock: configuration.checkDeadlock,
@@ -890,15 +883,28 @@ public struct RenderedSpecification: Sendable {
             viewOperators: configuration.viewOperators, view: configuration.view,
             postconditionOperators: configuration.postconditionOperators,
             postcondition: configuration.postcondition)
-        let instanceBody = "INSTANCE \(target.root.name)"
-            + (replacement.isEmpty ? "" : " WITH " + replacement)
-        let sourceLines = refinementModule.bundle.root.tla.split(separator: "\n")
-        var linkedInstance = instance
-        while linkedInstance == name || (occupiedSources.contains(where: { $0.contains(linkedInstance) })
-            && !sourceLines.contains(Substring("\(linkedInstance) == \(instanceBody)"))) {
-            linkedInstance += "_"
+        let substitutions = try bindings.sorted { $0.0 < $1.0 }.map { binding in
+            (binding.0, try binding.1.refinementOperand())
         }
-        let existingInstance = sourceLines.contains(Substring("\(linkedInstance) == \(instanceBody)"))
+        var linkedInstance = instance
+        var declaration = try TLAModuleSource.Section.instance(linkedInstance, of: target.root.name, bindings: substitutions)
+        while linkedInstance == name || (occupiedSources.contains(where: { $0.contains(linkedInstance) })
+            && !refinementModule.source.containsInstance(declaration)) {
+            linkedInstance += "_"
+            declaration = try .instance(linkedInstance, of: target.root.name, bindings: substitutions)
+        }
+        var additions: [TLAModuleSource.Section] = []
+        if !constantNames.isEmpty { additions.append(TLAModuleSource.nameSection(.constants, constantNames.sorted())) }
+        if !refinementModule.source.containsInstance(declaration) { additions.append(declaration) }
+        if behavior == .specification {
+            additions.append(declaration.forwarding(renderedTarget.configuration.specificationName, as: name, through: linkedInstance))
+        } else {
+            let stateNames = Set(stateBindings.map { $0.0 })
+            let state = Dictionary(uniqueKeysWithValues: substitutions.filter { stateNames.contains($0.0) })
+            additions.append(try declaration.initialAndNextRefinement(name, through: linkedInstance,
+                targetVariables: targetVariables, bindings: state))
+        }
+        let definitions = additions.map { $0.text + "\n" }.joined()
         func linked(_ original: FramedModuleBundle) throws -> FramedModuleBundle {
             let viewed = try original.checkingView()
             let source = viewed.bundle
@@ -907,12 +913,6 @@ public struct RenderedSpecification: Sendable {
                     path: "refinements.\(name).source", expected: "a complete generated concrete module",
                     actual: "an incomplete or external module", nextSafeAction: "Render the generated concrete model first.")
             }
-            let property = behavior == .specification
-                ? "\(linkedInstance)!\(renderedTarget.configuration.specificationName)"
-                : "\(linkedInstance)!Init /\\ [][\(linkedInstance)!Next]_\(mappedFrame ?? "\(linkedInstance)!vars")"
-            let definitionLines = (constantNames.isEmpty ? [] : [TLAModuleSource.names(.constants, constantNames.sorted())])
-                + (existingInstance ? [] : ["\(linkedInstance) == \(instanceBody)"]) + ["\(name) == \(property)"]
-            let definitions = definitionLines.map { $0 + "\n" }.joined()
             var imports = source.imports
             for file in [target.root] + target.imports {
                 if let existing = imports.first(where: { $0.name == file.name }) {
@@ -937,7 +937,7 @@ public struct RenderedSpecification: Sendable {
                         structuralPath: path + $0.structuralPath)
                 }
             let dependencies = rootDependencies + linkedDependencies.filter { !rootDependencies.contains($0) }
-            let module = FramedModuleBundle(source: viewed.source.appending(definitionLines),
+            let module = FramedModuleBundle(source: viewed.source.appending(sections: additions),
                 cfg: nil, imports: imports,
                 provenance: .compiled(identity: identity, ownership: ownership, dependencies: dependencies))
             try module.bundle.validateDeclaredClosure()
@@ -2703,8 +2703,12 @@ extension CompiledProgram {
     }
 
     package func renderGeneratedModelValue(_ value: CompiledStateQuery) throws -> String {
+        try generatedModelOperand(value).description
+    }
+
+    func generatedModelOperand(_ value: CompiledStateQuery) throws -> TLAExpressionSource {
         // A mapping is written into the module that renderModule produced, so it calls the same function names.
-        try expressionRenderer(exportedFunctions).state(value.expression)
+        try expressionRenderer(exportedFunctions).stateSource(value.expression)
     }
 
     /// A renderer for one expression of this program, without the options of a whole module.
