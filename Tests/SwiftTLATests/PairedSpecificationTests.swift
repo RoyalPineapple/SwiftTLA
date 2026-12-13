@@ -348,6 +348,39 @@ struct PairedSpecificationTests {
         }
     }
 
+    @Test("The compiler implementation initializer cannot supply an authored payload wire")
+    func payloadDeliveryRejectsFabricatedReferenceInAuthoredSource() throws {
+        let source = Self.aliasDeliverySource.replacingOccurrences(of: "case record(value: Int) }", with: """
+            case record(value: Int)
+                        case discard(value: Int)
+                    }
+            """)
+        try #require(source != Self.aliasDeliverySource)
+        let constructor = "DeliveryAction<Log.Step, Int>(_generated: Log.Step.Label.record, declaring: Log.Step.discard)"
+        let client = """
+            import SwiftTLA
+
+            @main struct Client {
+                static func main() {
+                    typealias Log = AliasDeliveryPair.Log
+                    let _: DeliveryAction<Log.Step, Int> = Log.Step.Delivery.record
+                    let _ = \(constructor)
+                }
+            }
+            """
+        let direct = try runExternalGeneratedConsumer(files: [("Model.swift", source), ("Client.swift", client)])
+        try #require(direct.status == 0, "\(direct.output)")
+
+        let authored = source.replacingOccurrences(of: "as: Log.Step.Delivery.record", with: "as: \(constructor)")
+        try #require(authored != source)
+        do {
+            _ = try CompiledModel(source: authored, declarationNamed: "AliasDeliveryPair")
+            Issue.record("Expected the authored pair grammar to reject the fabricated action reference")
+        } catch let error as SourceParseDiagnostic {
+            #expect(error.source == "as: \(constructor)")
+        }
+    }
+
     @Test("An external client sees the generated delivery reference for a nested action with a Swift type alias")
     func externalClientUsesGeneratedIndexedDeliveryReference() throws {
         let model = """
