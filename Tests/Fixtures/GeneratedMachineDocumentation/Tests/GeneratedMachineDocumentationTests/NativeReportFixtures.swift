@@ -21,6 +21,8 @@ enum ViewedHistoryReport {
             ActionConstraint(on: state.history) { _, after in after <= 2 }
             let historyBelowTwo = Invariant { state.history < 2 }
             let historyAtZero = Invariant { state.history == 0 }
+            Reachable("historyAtOne") { state.history == 1 }
+            Reachable("historyAtTwo") { state.history == 2 }
             StateView("phaseKey", state.phase)
             Validation("byPhase") { }.viewing(state.phase).checking(only: [historyBelowTwo]).checkingDeadlock(false)
             Validation("viewedViolation") { }.viewing(state.phase).checking(only: [historyAtZero]).checkingDeadlock(false)
