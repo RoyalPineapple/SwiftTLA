@@ -534,6 +534,19 @@ enum StronglyConnectedComponents {
                 .finishedRunPutsEveryStateInAComponent: "finishedRunPutsEveryStateInAComponent",
                 .terminates: "terminates"]
         }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.cursorsStayInRange: .init(file: "StronglyConnectedComponents.swift", line: 199, column: 17, endLine: 213, endColumn: 18),
+                .indicesNumberTheDiscoveredStates: .init(file: "StronglyConnectedComponents.swift", line: 215, column: 17, endLine: 225, endColumn: 18),
+                .statesBeforeTheRootAreDiscovered: .init(file: "StronglyConnectedComponents.swift", line: 227, column: 17, endLine: 229, endColumn: 18),
+                .stackHoldsExactlyTheOpenStates: .init(file: "StronglyConnectedComponents.swift", line: 231, column: 17, endLine: 242, endColumn: 18),
+                .lowlinkNamesAStateOfTheSameComponent: .init(file: "StronglyConnectedComponents.swift", line: 246, column: 17, endLine: 259, endColumn: 18),
+                .searchPathFollowsReadEdges: .init(file: "StronglyConnectedComponents.swift", line: 262, column: 17, endLine: 273, endColumn: 18),
+                .readEdgesBoundTheLowlink: .init(file: "StronglyConnectedComponents.swift", line: 277, column: 17, endLine: 289, endColumn: 18),
+                .componentNumbersAreDense: .init(file: "StronglyConnectedComponents.swift", line: 292, column: 17, endLine: 300, endColumn: 18),
+                .edgesLeaveAFinishedComponentOnlyForEarlierOnes: .init(file: "StronglyConnectedComponents.swift", line: 304, column: 17, endLine: 312, endColumn: 18),
+                .finishedComponentsAreStronglyConnected: .init(file: "StronglyConnectedComponents.swift", line: 316, column: 17, endLine: 332, endColumn: 18),
+                .finishedRunPutsEveryStateInAComponent: .init(file: "StronglyConnectedComponents.swift", line: 334, column: 17, endLine: 339, endColumn: 18)]
+        }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = StronglyConnectedComponents.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {

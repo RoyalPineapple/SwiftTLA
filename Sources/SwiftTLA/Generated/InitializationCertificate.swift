@@ -412,6 +412,13 @@ enum InitializationCertificate {
                 .finishedRunCertifiesOrNamesTheFirstOffender: "finishedRunCertifiesOrNamesTheFirstOffender",
                 .terminates: "terminates"]
         }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.cursorsStayInRange: .init(file: "InitializationCertificate.swift", line: 161, column: 17, endLine: 168, endColumn: 18),
+                .positionsAreTheAdmittedEntries: .init(file: "InitializationCertificate.swift", line: 170, column: 17, endLine: 178, endColumn: 18),
+                .eachAdmittedEntryReadsOnlyEarlierEntries: .init(file: "InitializationCertificate.swift", line: 180, column: 17, endLine: 187, endColumn: 18),
+                .certifiedEntriesComeAfterEveryEarlierReadyVariable: .init(file: "InitializationCertificate.swift", line: 190, column: 17, endLine: 203, endColumn: 18),
+                .finishedRunCertifiesOrNamesTheFirstOffender: .init(file: "InitializationCertificate.swift", line: 205, column: 17, endLine: 233, endColumn: 18)]
+        }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = InitializationCertificate.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {

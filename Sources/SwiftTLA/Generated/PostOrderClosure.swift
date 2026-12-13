@@ -464,6 +464,14 @@ enum PostOrderClosure {
                 .finishedRunHasAnOrderOrACycle: "finishedRunHasAnOrderOrACycle",
                 .terminates: "terminates"]
         }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.cursorsStayInRange: .init(file: "PostOrderClosure.swift", line: 176, column: 17, endLine: 189, endColumn: 18),
+                .stackIsAPathFromTheRoot: .init(file: "PostOrderClosure.swift", line: 191, column: 17, endLine: 206, endColumn: 18),
+                .everyEnteredNodeIsARootOrFoundByAnEdge: .init(file: "PostOrderClosure.swift", line: 209, column: 17, endLine: 227, endColumn: 18),
+                .edgesHoldEachReadEdgeOnce: .init(file: "PostOrderClosure.swift", line: 229, column: 17, endLine: 243, endColumn: 18),
+                .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: .init(file: "PostOrderClosure.swift", line: 246, column: 17, endLine: 260, endColumn: 18),
+                .finishedRunHasAnOrderOrACycle: .init(file: "PostOrderClosure.swift", line: 264, column: 17, endLine: 286, endColumn: 18)]
+        }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = PostOrderClosure.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {

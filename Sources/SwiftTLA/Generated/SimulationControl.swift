@@ -457,6 +457,21 @@ enum SimulationControl {
                 .stopBeforeTheLimitIsBelowTheLimit: "stopBeforeTheLimitIsBelowTheLimit",
                 .reportFollowsAWalkOrAnInitialViolation: "reportFollowsAWalkOrAnInitialViolation"]
         }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.bounded: .init(file: "SimulationControl.swift", line: 131, column: 9, endLine: 134, endColumn: 10),
+                .doneHasOutcome: .init(file: "SimulationControl.swift", line: 135, column: 9, endLine: 137, endColumn: 10),
+                .returnedHasResult: .init(file: "SimulationControl.swift", line: 138, column: 9, endLine: 140, endColumn: 10),
+                .inconclusiveReturnCompletedEveryTrace: .init(file: "SimulationControl.swift", line: 141, column: 9, endLine: 144, endColumn: 10),
+                .returnWithoutWalkIsInitialViolation: .init(file: "SimulationControl.swift", line: 145, column: 9, endLine: 147, endColumn: 10),
+                .walkHasBudget: .init(file: "SimulationControl.swift", line: 148, column: 9, endLine: 151, endColumn: 10),
+                .walkingHasNoResult: .init(file: "SimulationControl.swift", line: 152, column: 9, endLine: 154, endColumn: 10),
+                .maximumDepthResultIsAtTheLimit: .init(file: "SimulationControl.swift", line: 155, column: 9, endLine: 157, endColumn: 10),
+                .noInitialStatesMeansNoneEligible: .init(file: "SimulationControl.swift", line: 158, column: 9, endLine: 160, endColumn: 10),
+                .nextWalkFollowsOnlyAnInconclusiveOne: .init(file: "SimulationControl.swift", line: 161, column: 9, endLine: 163, endColumn: 10),
+                .finishingHasStopReason: .init(file: "SimulationControl.swift", line: 164, column: 9, endLine: 166, endColumn: 10),
+                .stopBeforeTheLimitIsBelowTheLimit: .init(file: "SimulationControl.swift", line: 167, column: 9, endLine: 170, endColumn: 10),
+                .reportFollowsAWalkOrAnInitialViolation: .init(file: "SimulationControl.swift", line: 171, column: 9, endLine: 173, endColumn: 10)]
+        }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = SimulationControl.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
