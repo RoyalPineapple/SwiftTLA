@@ -24,10 +24,10 @@ struct DieHardestCorpusCheckingTests {
         var machine = try DieHardestGlobalFreezeModel.Machine.makeMachine(configuration: scenario.configuration)
         var context = CheckingContext(registers: try machine.initialCheckingRegisters())
         var registerChanges = [[context.registers.firstFreeze, context.registers.secondFreeze]]
-        for step in result.trace.dropFirst() {
+        for step in result.transitions {
             try context.advanceLevel()
             let successors = try machine.successors(checking: &context)
-            machine = try #require(successors.first { $0.machine.snapshot == step.state }?.machine)
+            machine = try #require(successors.first { $0.machine.snapshot == step.after }?.machine)
             let pair = [context.registers.firstFreeze, context.registers.secondFreeze]
             if registerChanges.last != pair { registerChanges.append(pair) }
         }

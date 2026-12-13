@@ -7,7 +7,7 @@ struct PairedMachineCheckingTests {
 
     private func actions<Machine: StateMachine>(_ report: NativeCheckReport<Machine>) -> [Machine.Action]? {
         guard case .counterexample(let witness) = report.outcome else { return nil }
-        return witness.trace.compactMap(\.action)
+        return witness.transitions.compactMap(\.action)
     }
 
     private func queueRejections<Machine: StateMachine>(for action: Machine.Action, in machine: Machine) throws -> Int {

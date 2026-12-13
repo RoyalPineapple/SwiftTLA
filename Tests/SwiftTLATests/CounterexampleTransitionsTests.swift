@@ -15,6 +15,34 @@ struct CounterexampleTransitionsTests {
         #expect(singleton.transitions.initialSnapshot == start.snapshot)
     }
 
+    @Test("Transition traversal keeps malformed arrivals at their original indices")
+    func malformedTracesStillFailAtTheOriginalStep() throws {
+        let start = try Machine.makeMachine()
+        let empty = witness(from: start, trace: [])
+        let invalidInitial = witness(from: start, trace: [(.enter, start.snapshot)])
+        let missingAction = witness(from: start, trace: [(nil, start.snapshot), (nil, start.snapshot)])
+        let transition = try #require(missingAction.transitions.first)
+        #expect(transition.id == 1)
+        #expect(transition.action == nil)
+        #expect(transition.before == start.snapshot && transition.after == start.snapshot)
+
+        for (fixture, rejectedStep) in [(empty, 0), (invalidInitial, 0), (missingAction, 1)] {
+            do {
+                _ = try fixture.replay(from: start)
+                Issue.record("Expected public replay to reject a malformed trace")
+            } catch CounterexampleReplayError.malformedTrace(let index) {
+                #expect(index == rejectedStep)
+            }
+
+            do {
+                _ = try start.replay(fixture)
+                Issue.record("Expected successor-matching replay to reject a malformed trace")
+            } catch ExplorationError.replayMismatch(let index) {
+                #expect(index == rejectedStep)
+            }
+        }
+    }
+
     @Test("Repeated equal transitions keep witness-local arrival indices")
     func equalOccurrencesKeepDistinctIndices() throws {
         let start = try Machine.makeMachine()

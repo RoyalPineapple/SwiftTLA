@@ -163,11 +163,11 @@ struct CounterexampleReplayTests {
         #expect(Set(alternatives.map(\.snapshot)).count == 2)
         #expect(try alternatives.map { try $0.enabledActions() } == [[.advance], [.alternate]])
 
-        var steps = witness.trace.dropFirst().makeIterator()
+        var steps = witness.transitions.makeIterator()
         let graphReplay = try witness.replay(from: start) { machine, action in
             let next = steps.next()
             let step = try #require(next)
-            machine = try #require(try machine.successor(for: action, matching: step.state))
+            machine = try #require(try machine.successor(for: action, matching: step.after))
         }
         #expect(graphReplay.dispatch == .callerSupplied)
         #expect(graphReplay.machine.snapshot == witness.trace.last?.state)

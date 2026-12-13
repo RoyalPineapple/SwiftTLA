@@ -90,7 +90,24 @@ An exhausted search can still have a failed public action expectation.
 Use `coverage.oneLineSummary` to present the observation and stopping reason.
 
 A safety counterexample records the actions and complete snapshots that the
-checker reached. `witness.replay(from: start)` sends each action through the
+checker reached. Read its initial snapshot separately when you display
+the recorded transitions.
+
+```swift
+let transitions = witness.transitions
+if let initial = transitions.initialSnapshot {
+    print("Start", initial)
+}
+for step in transitions {
+    print(step.id, String(describing: step.action), step.before, step.after)
+}
+```
+
+Indices are local to the witness, so equal action and snapshot pairs still
+have distinct positions. Each transition can also carry its observed branch
+location and recorded yields.
+
+`witness.replay(from: start)` sends each action through the
 generated public dispatcher and stops at the first mismatch or refusal.
 `start.replay(witness)` follows the recorded path through matching successors.
 Authored locations carry a portable `fileID` and UTF-8 coordinates. The
