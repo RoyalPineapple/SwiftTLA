@@ -82,8 +82,8 @@ enum TraversalSiblingOrder {
     }
 
     struct State {
-        var phase: Int = 0
-        var localReady: Bool = false
+        var phase: Int
+        var localReady: Bool
     }
 
     enum Action: String, CaseIterable, Sendable {
