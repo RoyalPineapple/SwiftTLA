@@ -1534,6 +1534,8 @@ struct CompiledLowerer {
                 case .multiply(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .multiply, on: &tasks)
                 case .divide(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .divide, on: &tasks)
                 case .modulo(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .modulo, on: &tasks)
+                case .swiftQuotient(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .swiftQuotient, on: &tasks)
+                case .swiftRemainder(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .swiftRemainder, on: &tasks)
                 case .integerDivide(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .integerDivide, on: &tasks)
                 case .equal(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .equal, on: &tasks)
                 case .notEqual(let lhs, let rhs): scheduleBinary(lhs, rhs, at: path, scope: scope, operation: .notEqual, on: &tasks)

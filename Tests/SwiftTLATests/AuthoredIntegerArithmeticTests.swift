@@ -1,4 +1,4 @@
-import SwiftTLA
+@testable import SwiftTLA
 import Testing
 
 @Suite struct AuthoredIntegerArithmeticTests {
@@ -36,11 +36,82 @@ import Testing
 
     @Test("Swift division reports a reached left operand failure first")
     func firstOperandFailure() throws {
-        var machine = try GeneratedArithmeticFailureOrderModel.Machine.makeMachine()
+        var machine = try SwiftOperandFailureOrderModel.Machine.makeMachine()
         let before = machine.snapshot
         #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
             try machine.send(.compute)
         }
         #expect(machine.snapshot == before)
+    }
+
+    @Test("Int.min remainder by minus one fails before committing an update")
+    func remainderOverflow() throws {
+        var machine = try SignedModuloOutputModel.Machine.makeMachine()
+        let before = machine.snapshot
+        #expect(throws: NativeMachineEvaluationError.integerOverflow(.remainder, operands: [Int.min, -1])) {
+            try machine.send(.overflowRemainder)
+        }
+        #expect(machine.snapshot == before)
+    }
+
+    @Test("Checked Swift quotient and remainder agree with plain Swift across signs and integer limits")
+    func signedMachineIntegers() throws {
+        let inputs = [Int.min, -7, -1, 0, 1, 7, Int.max]
+        for dividend in inputs {
+            for divisor in inputs where divisor != 0 && (dividend != .min || divisor != -1) {
+                let lhs = Expr<Int>(dividend)
+                #expect(try compiledValue((lhs / divisor).raw) == .int(dividend / divisor))
+                #expect(try compiledValue((lhs % divisor).raw) == .int(dividend % divisor))
+            }
+        }
+        let lhs = Expr<Int>(5)
+        #expect(try compiledValue(lhs.integerDivided(by: -2).raw) == .int(-3))
+        #expect(try compiledValue((-lhs).modulo(3).raw) == .int(1))
+    }
+
+    @Test("Swift division failure in the emitted action follows the left-to-right check")
+    func formalFirstOperandFailure() throws {
+        let program = try compiledFixture(SwiftOperandFailureOrderModel.self, in: "SwiftIntegerArithmeticFixtures.swift").program
+        let action = try #require(program.behavior.actions.first)
+        let renderer = CompiledTLARenderer(moduleName: "SwiftOperandFailureOrderModel", reservedNames: [],
+            layout: program.layout, bindings: .init(binders: program.binderNames), operators: .init(),
+            actions: program.behavior.actions, functions: program.functions)
+        let failures = try renderer.evaluationFailures(action.body)
+        try #require(failures.count >= 2)
+        guard case .overflow(.addition) = failures[0].kind, case .divisionByZero = failures[1].kind else {
+            Issue.record("The emitted action must report overflow before the right operand is reached")
+            return
+        }
+        #expect(failures[1].predicate.contains("ELSE FALSE"))
+    }
+
+    @Test("Generated checking exhausts the signed inputs and reaches independently expected outcomes")
+    func nativeSignedMatrix() throws {
+        typealias Machine = SwiftSignedMatrixModel.Machine
+        let scenario = Machine.ValidationScenario.run("SignedMatrix", checking: Set(Machine.Property.allCases), deadlock: nil)
+        let graph = try scenario.explore(maximumStates: 24)
+        #expect(graph.safetyViolations.isEmpty)
+        #expect(graph.transitions.count == 12)
+
+        let starts = try scenario.initialMachines()
+        try #require(starts.count == 6)
+        for var start in starts {
+            let lhs = start.state.dividend
+            let rhs = start.state.divisor
+            try start.send(.compute)
+            #expect(start.state.quotient == lhs / rhs)
+            #expect(start.state.remainder == lhs % rhs)
+        }
+    }
+
+    @Test("Pinned TLC accepts the independently specified quotient and remainder for every signed input",
+          .enabled(if: pinnedTLCIsInstalled))
+    func configuredSignedMatrix() throws {
+        typealias Machine = SwiftSignedMatrixModel.Machine
+        let scenario = Machine.ValidationScenario.run("SignedMatrix", checking: Set(Machine.Property.allCases), deadlock: nil)
+        let rendered = try compiledFixture(SwiftSignedMatrixModel.self, in: "SwiftIntegerArithmeticFixtures.swift")
+            .render(validation: scenario)
+        let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "signed-swift-integers")
+        #expect(distinct == 12, stdout)
     }
 }

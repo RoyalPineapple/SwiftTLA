@@ -73,13 +73,13 @@ import Testing
         }
     }
 
-    @Test("Generated Swift retains raw and formal signed division")
+    @Test("Generated Swift distinguishes Swift division from explicit formal division")
     func generatedSignedDivision() throws {
         let compilation = try syntaxSpecification(SignedDivisionOutputModel.self, in: "SignedDivisionOutputFixtures.swift")
         let cases: [(SignedDivisionOutputModel.Action, String, Int)] = [
-            (.divide, "divide", -2), (.formalDivide, "formalDivide", -3),
+            (.divide, "divide", -2), (.formalDivide, "formalDivide", -2),
             (.integerDivide, "integerDivide", -3),
-            (.formalLocal, "formalLocal", -3),
+            (.formalLocal, "formalLocal", -2),
             (.rawLocal, "rawLocal", -2),
         ]
         for (step, label, expected) in cases {
@@ -100,7 +100,7 @@ import Testing
         }
 
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let formalID = try #require(compilation.layout.testActionID(named: "formalDivide"))
+        let formalID = try #require(compilation.layout.testActionID(named: "integerDivide"))
         let formalAction = try #require(program.behavior.actions.first { $0.id == formalID })
         var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "SignedDivisionOutputModel")))
         // The first declaration is the action's successor visitor.
@@ -111,16 +111,16 @@ import Testing
         try #require(native.description.components(separatedBy: call).count == 2)
     }
 
-    @Test("Generated Swift machine uses nonnegative modulo for positive divisors")
+    @Test("Explicit formal modulo uses a nonnegative remainder and a positive divisor")
     func generatedSignedModulo() throws {
-        let cases: [SignedModuloOutputModel.Action] = [.modulo, .literalModulo]
+        let cases: [SignedModuloOutputModel.Action] = [.formalModulo, .formalLiteralModulo]
         for step in cases {
             var machine = try SignedModuloOutputModel.Machine.makeMachine()
             try machine.send(step)
             #expect(machine.state.remainder == 1)
         }
         let failures: [(SignedModuloOutputModel.Action, NativeMachineEvaluationError)] = [
-            (.negativeModulo, .negativeModuloDivisor(-2)),
+            (.formalNegativeModulo, .negativeModuloDivisor(-2)),
             (.zeroModulo, .divisionByZero),
         ]
         for (step, nativeFailure) in failures {
@@ -151,7 +151,7 @@ import Testing
         }
     }
 
-    @Test("Generated arithmetic evaluates the right failure before a left overflow")
+    @Test("Generated formal division evaluates the right failure before a left overflow")
     func generatedRightOperandFailurePrecedesLeft() throws {
         var machine = try GeneratedArithmeticFailureOrderModel.Machine.makeMachine()
         let before = machine.snapshot

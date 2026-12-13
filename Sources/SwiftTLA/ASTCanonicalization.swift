@@ -382,6 +382,8 @@ func stateKey(_ expression: StateExpr, environment: [String: String], next: inou
             case .multiply(let lhs, let rhs): schedule("multiply", [lhs, rhs], environment: environment)
             case .divide(let lhs, let rhs): schedule("divide", [lhs, rhs], environment: environment)
             case .modulo(let lhs, let rhs): schedule("modulo", [lhs, rhs], environment: environment)
+            case .swiftQuotient(let lhs, let rhs): schedule("swiftQuotient", [lhs, rhs], environment: environment)
+            case .swiftRemainder(let lhs, let rhs): schedule("swiftRemainder", [lhs, rhs], environment: environment)
             case .integerDivide(let lhs, let rhs): schedule("integerDivide", [lhs, rhs], environment: environment)
             case .equal(let lhs, let rhs): schedule("equal", [lhs, rhs], environment: environment)
             case .notEqual(let lhs, let rhs): schedule("notEqual", [lhs, rhs], environment: environment)

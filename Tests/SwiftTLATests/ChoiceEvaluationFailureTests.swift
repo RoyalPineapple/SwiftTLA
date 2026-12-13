@@ -497,7 +497,7 @@ struct ChoiceEvaluationFailureTests {
         let selected = try #require(program.layout.variables.first { $0.declaration.name == "selected" }).id
         let result = try #require(program.layout.variables.first { $0.declaration.name == "result" }).id
 
-        let division = "Assign(state.result, to: 1 / state.divisor)"
+        let division = "Assign(state.result, to: 1.integerDivided(by: state.divisor))"
         try #require(prefixed.components(separatedBy: division).count == 2)
 
         let regions = action.body.orderedAlternativeFailureRegions

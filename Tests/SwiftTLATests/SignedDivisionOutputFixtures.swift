@@ -21,7 +21,7 @@ enum SignedDivisionOutputModel: Sendable {
         case helperDivide
     }
 
-    static func quotient(_ numerator: Int, by denominator: Int) -> Int {
+    static func signedQuotient(_ numerator: Int, by denominator: Int) -> Int {
         numerator / denominator
     }
 
@@ -44,7 +44,7 @@ enum SignedDivisionOutputModel: Sendable {
                 Assign(state.quotient, to: state.dividend / state.divisor)
             }
             Do(Action.helperDivide) {
-                Assign(state.quotient, to: quotient(state.dividend, by: state.divisor))
+                Assign(state.quotient, to: signedQuotient(state.dividend, by: state.divisor))
             }
             Do(Action.rawLocal) {
                 let value: Int = 5 / -2

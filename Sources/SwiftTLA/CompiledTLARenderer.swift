@@ -5,7 +5,7 @@ private enum StateRenderingTask {
     case operand(CompiledExpression)
     case construct(CompiledOperation, start: Int)
     case application(TLAExpressionSource, start: Int, explicitEmptyList: Bool)
-    case finishSignedDivision(dividend: String, divisor: String, start: Int)
+    case finishSignedArithmetic(dividend: String, divisor: String, start: Int)
     case finishOperand(start: Int)
     case finishSet(start: Int)
     case checkedView(FormalValueShape, sourceType: CompiledValueType, start: Int)
@@ -495,7 +495,7 @@ package extension CompiledActionExpr {
 
 package extension CompiledExpression {
     var isObservedAlternativeIntegerOperation: Bool {
-        resultType == .int && [.add, .divide, .integerDivide, .modulo].contains(operation)
+        resultType == .int && [.add, .divide, .integerDivide, .modulo, .swiftQuotient, .swiftRemainder].contains(operation)
     }
 }
 
@@ -2317,7 +2317,7 @@ struct CompiledTLARenderer {
                 return preceding + [.arithmetic(operation: .summation,
                     guard_: "(\(sum) >= \(minimum) /\\ \(sum) <= \(maximum))",
                     operands: try sortedSummationOperands(value, stateNames: stateNames))]
-            case .add, .subtract, .multiply, .negate, .divide, .integerDivide, .modulo:
+            case .add, .subtract, .multiply, .negate, .divide, .integerDivide, .modulo, .swiftQuotient, .swiftRemainder:
                 guard value.resultType == .int || value.resultType == .unknown,
                       value.children.count == (value.operation == .negate ? 1 : 2) else { return nil }
                 var preceding: [OrderedEvaluationSite] = []
@@ -2327,16 +2327,23 @@ struct CompiledTLARenderer {
                     preceding += sites
                 }
                 switch value.operation {
-                case .divide, .integerDivide:
+                case .divide, .integerDivide, .swiftQuotient, .swiftRemainder:
                     let dividend = try stateSource(value.children[0], stateNames: stateNames)
                     let divisor = try stateSource(value.children[1], stateNames: stateNames)
                     let nonzero = try signedArithmeticNotEqual(divisor, .literal(.int(0)))
                     let ordinaryDivisor = try signedArithmeticNotEqual(divisor, .literal(.int(-1)))
                     let notMinimum = try signedArithmeticNotEqual(dividend, .literal(.int(.min)))
-                    let noOverflow = ordinaryDivisor.ifThen(.literal(.bool(true)), otherwise: notMinimum)
+                    let isSwift = value.operation == .swiftQuotient || value.operation == .swiftRemainder
+                    // TLC can decide this small-integer branch without constructing Int.min.
+                    let safeDividend = isSwift
+                        ? dividend.infix(.greaterThanOrEqual, .literal(.int(-2_147_483_647)))
+                            .ifThen(.literal(.bool(true)), otherwise: notMinimum)
+                        : notMinimum
+                    let noOverflow = ordinaryDivisor.ifThen(.literal(.bool(true)), otherwise: safeDividend)
                     return preceding + [
                         .divisionByZero(guard_: nonzero.description, divisor: divisor.description),
-                        .arithmetic(operation: .division, guard_: noOverflow.description,
+                        .arithmetic(operation: value.operation == .swiftRemainder ? .remainder : .division,
+                            guard_: noOverflow.description,
                             operands: TLAExpressionSource.tuple([dividend, divisor]).description)
                     ]
                 case .modulo:
@@ -2580,6 +2587,45 @@ struct CompiledTLARenderer {
         return .parentheses(IfThenElseExprSyntax(condition: .binary(rhs, .lessThan, .integer(0)),
             thenExpression: .binary(negative(lhs), .div, negative(rhs)),
             elseExpression: .binary(lhs, .div, rhs)).expression)
+    }
+
+    private func swiftDivisionBody(_ operation: CompiledOperation, dividend: String, divisor: String,
+                                   magnitude: String, remainder: String) throws -> ExprSyntax {
+        func reference(_ name: String) throws -> ExprSyntax {
+            try .reference(IdentifierSyntax(validating: name))
+        }
+        let lhs = try reference(dividend)
+        let rhs = try reference(divisor)
+        let modulus = try reference(magnitude)
+        let residue = try reference(remainder)
+        let zero = ExprSyntax.integer(0)
+        let negativeDivisor = ExprSyntax.binary(rhs, .lessThan, zero)
+        let negativeRHS = PrefixOperatorExprSyntax(operator: .negative, operand: rhs).expression
+        let absoluteDivisor = IfThenElseExprSyntax(condition: negativeDivisor, thenExpression: negativeRHS, elseExpression: rhs)
+        let nonzeroResidue = ExprSyntax.binary(residue, .notEqual, zero)
+        let dividendIsNegative = ExprSyntax.binary(lhs, .lessThan, zero)
+        let roundsAwayFromZero = ExprSyntax.binary(dividendIsNegative, .and, nonzeroResidue,
+            grouping: .byPrecedence)
+        let result: ExprSyntax
+        if operation == .swiftRemainder {
+            result = IfThenElseExprSyntax(condition: roundsAwayFromZero,
+                thenExpression: .binary(residue, .subtract, modulus), elseExpression: residue).expression
+        } else {
+            // The TLA+ floor quotient for a positive modulus is one below the
+            // Swift quotient exactly when the dividend is negative with a residue.
+            let adjustment = IfThenElseExprSyntax(condition: roundsAwayFromZero, thenExpression: .integer(1), elseExpression: zero)
+            let quotient = ExprSyntax.binary(.binary(lhs, .div, modulus), .add,
+                .parentheses(adjustment.expression), grouping: .byPrecedence)
+            let negativeQuotient = PrefixOperatorExprSyntax(operator: .negative, operand: .parentheses(quotient)).expression
+            result = IfThenElseExprSyntax(condition: negativeDivisor, thenExpression: negativeQuotient, elseExpression: quotient).expression
+        }
+        let withResidue = try TLAExpressionSource.syntax(result).binding(remainder,
+            to: .syntax(.binary(lhs, .percent, modulus)))
+        let withModulus = try withResidue.binding(magnitude, to: .syntax(.parentheses(absoluteDivisor.expression)))
+        guard let syntax = withModulus.expression else {
+            throw CompiledValueType.diagnostic("rendering.swiftArithmetic", "expected typed signed arithmetic")
+        }
+        return syntax
     }
 
     func choiceDefined(_ value: CompiledExpression, stateNames: [VariableID: String] = [:]) throws -> String? {
@@ -3009,7 +3055,7 @@ struct CompiledTLARenderer {
             case .application(let callee, let start, let explicitEmptyList):
                 let application = try callee.applying(Array(parts[start...]), explicitEmptyList: explicitEmptyList)
                 parts.replaceSubrange(start..., with: [application])
-            case .finishSignedDivision(let dividend, let divisor, let start):
+            case .finishSignedArithmetic(let dividend, let divisor, let start):
                 // The worklist retains legacy operands as fragments. Collapse this
                 // span only when each input took one typed slot between its delimiters.
                 guard parts.count == start + 7, parts[start + 1].expression != nil, parts[start + 3].expression != nil else { continue }
@@ -3255,20 +3301,24 @@ struct CompiledTLARenderer {
                     rendered.append(.expression(body))
                     rendered.append(.text(")"))
                     schedule(rendered)
-                case .divide, .integerDivide:
+                case .divide, .integerDivide, .swiftQuotient, .swiftRemainder:
                     guard expression.children.count == 2 else {
                         throw CompiledValueType.diagnostic("rendering.divide", "integer division requires two operands")
                     }
                     let dividend = divisionName("dividend")
                     let divisor = divisionName("divisor")
-                    let body = try signedDivisionBody(dividend: dividend, divisor: divisor)
+                    let body: ExprSyntax
+                    if expression.operation == .swiftQuotient || expression.operation == .swiftRemainder {
+                        body = try swiftDivisionBody(expression.operation, dividend: dividend, divisor: divisor,
+                            magnitude: divisionName("modulus"), remainder: divisionName("residue"))
+                    } else {
+                        body = try signedDivisionBody(dividend: dividend, divisor: divisor)
+                    }
                     let start = parts.count
-                    // Keep the emitted LET order. Checked actions use the ordered
-                    // failure sites to report a divisor fault before a dividend fault.
                     parts.append(.text("(LET \(dividend) == "))
                     schedule([.expression(expression.children[0]), .text(" IN (LET \(divisor) == "),
                         .expression(expression.children[1]), .text(" IN "), .source(.syntax(body)), .text("))"),
-                        .finishSignedDivision(dividend: dividend, divisor: divisor, start: start)])
+                        .finishSignedArithmetic(dividend: dividend, divisor: divisor, start: start)])
                 case .foldFunction(let binders, let direction):
                     guard binders.count == 2, expression.children.count == 3 else {
                         throw CompiledValueType.diagnostic("rendering.fold", "sequence fold requires two parameters, a body, a base, and a sequence")

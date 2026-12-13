@@ -12,11 +12,11 @@ public func *(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>
 }
 
 public func /(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>) -> Expr<Int> {
-    Expr(.divide(lhs.stateExpr, rhs.stateExpr))
+    Expr(.swiftQuotient(lhs.stateExpr, rhs.stateExpr))
 }
 
 public func %(_ lhs: some TypedExpression<Int>, _ rhs: some TypedExpression<Int>) -> Expr<Int> {
-    Expr(.modulo(lhs.stateExpr, rhs.stateExpr))
+    Expr(.swiftRemainder(lhs.stateExpr, rhs.stateExpr))
 }
 
 public prefix func -(_ value: some TypedExpression<Int>) -> Expr<Int> {

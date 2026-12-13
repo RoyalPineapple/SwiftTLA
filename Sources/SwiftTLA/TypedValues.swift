@@ -1634,9 +1634,14 @@ extension TypedExpression where ExpressionValue: FormalZeroBasedSequenceValue {
 }
 
 extension TypedExpression where ExpressionValue == Int {
-  /// Divides formal integers with TLA+ integer-division semantics.
-  public func integerDivided(by divisor: Int) -> Expr<Int> {
-    Expr(.integerDivide(stateExpr, .int(divisor)))
+  /// TLA+ integer division, rounded toward negative infinity.
+  public func integerDivided(by divisor: some TypedExpression<Int>) -> Expr<Int> {
+    Expr(.integerDivide(stateExpr, divisor.stateExpr))
+  }
+
+  /// TLA+ modulo, with a nonnegative result and a strictly positive divisor.
+  public func modulo(_ divisor: some TypedExpression<Int>) -> Expr<Int> {
+    Expr(.modulo(stateExpr, divisor.stateExpr))
   }
 }
 

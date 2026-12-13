@@ -146,7 +146,7 @@ enum NativeFunctionPlan: Sendable {
         case .letValue(let binder):
             guard let body = lower(node.children[1], returningTo: function, visited: visited, functions: functions) else { return nil }
             return .binding(binder, node.children[0], body)
-        case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate,
+        case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .negate,
              .union, .intersection, .setDifference, .not:
             let evaluationOrder = node.operation.evaluatesRightOperandFirst ? Array(node.children.reversed()) : node.children
             for (index, child) in evaluationOrder.enumerated() {

@@ -186,7 +186,7 @@ struct CollectionWrite {
                 switch node.operation {
                 case .boundValue(let id): read.insert(id)
                 case .value, .stateVariable, .controlLocation, .convert,
-                     .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate,
+                     .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .negate,
                      .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
                      .and, .or, .not, .ifThenElse, .recordLiteral, .recordAccess, .except,
                      .functionApply, .tupleAppend, .tupleLength, .tupleHead,

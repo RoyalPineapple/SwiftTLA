@@ -111,7 +111,7 @@ enum InitialFailureOrderModel {
 
             let algorithm = Algorithm(label: "InitialFailureOrder") {
                 Do(Action.stay) { Assign(state.quotient, to: state.quotient) }
-                let Allowed = Invariant { state.quotient == 1 % (state.divisor - 1) }
+                let Allowed = Invariant { state.quotient == 1.modulo(state.divisor - 1) }
                 InitialStates(satisfying: Allowed)
             }
             algorithm

@@ -30,6 +30,7 @@ extension StateExpr {
             case .stutteringStep(let lhs, let rhs), .add(let lhs, let rhs), .subtract(let lhs, let rhs),
                  .multiply(let lhs, let rhs), .divide(let lhs, let rhs),
                  .modulo(let lhs, let rhs), .integerDivide(let lhs, let rhs),
+                 .swiftQuotient(let lhs, let rhs), .swiftRemainder(let lhs, let rhs),
                  .equal(let lhs, let rhs), .notEqual(let lhs, let rhs),
                  .lessThan(let lhs, let rhs), .lessOrEqual(let lhs, let rhs),
                  .greaterThan(let lhs, let rhs), .greaterOrEqual(let lhs, let rhs),

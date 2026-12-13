@@ -995,7 +995,12 @@ struct CompiledEvaluator: Sendable {
 
                     tasks.append(.expression(body, scope))
                 case .typeParameterValues: schedule(expression.operation, expression.children)
-                case .integerSet, .stringSet, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .assertView, .negate, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .not, .printT, .printReturning, .setLiteral, .in, .subset, .union, .intersection, .setDifference, .cardinality, .powerSet, .sequenceSet, .unionAll, .integerRange, .tupleLiteral, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleAppend, .tupleHead, .tupleTail, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .recordLiteral, .recordAccess, .domain, .sequenceFromSet, .sequenceFromFunction, .setSum, .functionSet, .randomSubset, .randomElement:
+                case .integerSet, .stringSet, .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .swiftQuotient, .swiftRemainder,
+                     .assertView, .negate, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .not, .printT,
+                     .printReturning, .setLiteral, .in, .subset, .union, .intersection, .setDifference, .cardinality, .powerSet, .sequenceSet,
+                     .unionAll, .integerRange, .tupleLiteral, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleAppend, .tupleHead,
+                     .tupleTail, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .recordLiteral, .recordAccess, .domain, .sequenceFromSet,
+                     .sequenceFromFunction, .setSum, .functionSet, .randomSubset, .randomElement:
                     schedule(expression.operation, expression.children)
                 case .tupleReplacing, .tupleSwapping:
                     schedule(expression.operation, expression.children)
@@ -1055,6 +1060,12 @@ extension CompiledOperation {
             let dividend = try integer(popValue(from: &values))
             let divisor = try integer(popValue(from: &values))
             values.append(.integer(try nativeOperation { try _NativeMachineOperations.divide(dividend, divisor) }))
+        case .swiftQuotient, .swiftRemainder:
+            let divisor = try integer(popValue(from: &values))
+            let dividend = try integer(popValue(from: &values))
+            let operation = self == .swiftQuotient
+                ? _NativeMachineOperations.swiftQuotient : _NativeMachineOperations.swiftRemainder
+            values.append(.integer(try nativeOperation { try operation(dividend, divisor) }))
         case .modulo:
             let dividend = try integer(popValue(from: &values))
             let divisor = try integer(popValue(from: &values))

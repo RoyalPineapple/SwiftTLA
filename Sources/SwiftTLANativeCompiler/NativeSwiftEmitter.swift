@@ -1284,7 +1284,7 @@ struct NativeSwiftEmitter {
         case .checkingRegister, .setCheckingRegister, .integerSet, .stringSet, .typeParameterValues, .checkingLevel,
              .checkingDiameter, .stutteringStep, .printT, .printReturning, .nextState:
             return try contextExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .negate:
+        case .add, .subtract, .multiply, .divide, .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .negate:
             return try arithmeticExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .value(let value): return try literal(value, as: id.resultType)
         case .stateVariable(let variable): return try stateValue(variable, prefix: state)
@@ -1434,6 +1434,8 @@ struct NativeSwiftEmitter {
         switch root.operation {
         case .divide, .integerDivide: literalOperation = "divide"
         case .modulo: literalOperation = "modulo"
+        case .swiftQuotient: literalOperation = "swiftQuotient"
+        case .swiftRemainder: literalOperation = "swiftRemainder"
         default: literalOperation = nil
         }
         if let literalOperation, root.resultType == .int, root.children.count == 2,
@@ -1460,6 +1462,8 @@ struct NativeSwiftEmitter {
             case .multiply: operation = "multiply"
             case .divide, .integerDivide: operation = "divide"
             case .modulo: operation = "modulo"
+            case .swiftQuotient: operation = "swiftQuotient"
+            case .swiftRemainder: operation = "swiftRemainder"
             case .negate: operation = "negate"
             default: operation = nil
             }

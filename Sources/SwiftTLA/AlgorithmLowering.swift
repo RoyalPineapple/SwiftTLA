@@ -1126,6 +1126,10 @@ enum AlgorithmLowerer {
             case .multiply(let lhs, let rhs): return .multiply(rewritten(lhs, localRoots: localRoots), rewritten(rhs, localRoots: localRoots))
             case .divide(let lhs, let rhs): return .divide(rewritten(lhs, localRoots: localRoots), rewritten(rhs, localRoots: localRoots))
             case .modulo(let lhs, let rhs): return .modulo(rewritten(lhs, localRoots: localRoots), rewritten(rhs, localRoots: localRoots))
+            case .swiftQuotient(let lhs, let rhs):
+                return .swiftQuotient(rewritten(lhs, localRoots: localRoots), rewritten(rhs, localRoots: localRoots))
+            case .swiftRemainder(let lhs, let rhs):
+                return .swiftRemainder(rewritten(lhs, localRoots: localRoots), rewritten(rhs, localRoots: localRoots))
             case .assertView(let value, let shape): return .assertView(rewritten(value, localRoots: localRoots), shape)
             case .negate(let value): return .negate(rewritten(value, localRoots: localRoots))
             case .nextState(let value): return .nextState(rewritten(value, localRoots: localRoots))

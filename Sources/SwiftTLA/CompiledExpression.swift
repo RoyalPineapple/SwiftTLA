@@ -17,6 +17,8 @@ package enum CompiledOperation: Hashable, Sendable {
     case multiply
     case divide
     case modulo
+    case swiftQuotient
+    case swiftRemainder
     case negate
     case assertView(FormalValueShape)
     case nextState
@@ -130,7 +132,7 @@ package struct CompiledExpression: Hashable, Sendable {
              .powerSet, .sequenceSet, .unionAll, .tupleAccess, .tupleLength, .tupleHead, .tupleTail,
              .recordAccess, .domain, .sequenceFromSet, .sequenceFromFunction, .randomElement, .letIn:
             expected = 1
-        case .add, .subtract, .multiply, .divide, .modulo, .stutteringStep, .integerDivide, .equal,
+        case .add, .subtract, .multiply, .divide, .modulo, .swiftQuotient, .swiftRemainder, .stutteringStep, .integerDivide, .equal,
              .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .and, .or, .printReturning,
              .in, .subset, .union, .intersection, .setDifference, .setFilter, .setMap, .integerRange,
              .tupleDynamicAccess, .tupleAppend, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .sequenceSelect,

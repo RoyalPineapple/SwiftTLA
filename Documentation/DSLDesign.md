@@ -129,9 +129,27 @@ Swift tests do not invoke it.
 | Default checks | Check every declared property in each scenario; require explicit expected-failure overrides |
 | Results | Represent counterexamples and reachability witnesses as checking results |
 
-The overflow row is an acceptance requirement, not a claim about the current
-TLA+ emitter. It still renders unbounded integer arithmetic; the failure
-relation is missing.
+### Integer arithmetic
+
+Swift `Int` operators use Swift semantics in constants, typed expressions,
+helpers and state updates. Division `/` truncates toward zero. Remainder
+`%` has the dividend's sign and accepts either sign of nonzero divisor.
+For example, `5 / -2 == -2`, `-7 % 3 == -1`, and `7 % -2 == 1`.
+Arithmetic evaluates the left operand, then the right operand, then the
+operation. Division and remainder by zero and the `Int.min` / `-1` overflow
+pair report a model evaluation failure; the step commits no state.
+
+Use `value.integerDivided(by: divisor)` when porting TLA+ `\div` and
+`value.modulo(divisor)` when porting TLA+ `%`. Formal division rounds
+toward negative infinity. Formal modulo requires a positive divisor and
+returns a nonnegative remainder. The explicit formal operations retain
+their right-before-left evaluation order and existing failure identities.
+
+The formal export uses mathematical integer expressions and guards.
+Ordinary TLC integers have a smaller executable range than Swift `Int`.
+An arithmetic limit or interrupted TLC run is incomplete evidence about the
+model. Configured Int64 checking covers a subset of scalar programs.
+
 The expression-selection row records the generated Swift behavior. Exact-output
 fixtures cover integer, Boolean, finite-enum, closed String and sequence, and
 state-held integer-sequence choices; selected no-match cases have matching TLA+
