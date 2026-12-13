@@ -230,6 +230,7 @@ jobs:
           scripts/setup-finite-graph-tools.sh --tool-root "$FINITE_GRAPH_TOOL_ROOT" --skip-inputs
           unset FINITE_GRAPH_GITHUB_TOKEN
           log=.build/test-diagnostics/semantic-probes.log
+          python3 scripts/test-check-semantic-probes.py
           selection=$(python3 scripts/check-semantic-probes.py --filter)
           test -n "$selection"
           result=0
