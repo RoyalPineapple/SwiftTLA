@@ -332,8 +332,8 @@ package struct FormalModuleClosure: Sendable {
       let search = try ShortestTraceSearch.run(.init(successors: successors, initial: [start]))
       reachable.formUnion(entries.indices.filter { search.level[$0] > 0 }.map { entries[$0].module.name })
     }
-    let entries = entries.filter { reachable.contains($0.module.name) }
-    let edges = edges.filter {
+    let reachableEntries = entries.filter { reachable.contains($0.module.name) }
+    let reachableEdges = edges.filter {
       reachable.contains($0.fromModule) && reachable.contains($0.toModule)
     }
     let incomingModuleParameters = self.edges.flatMap { edge -> [FormalModuleReplacement] in
@@ -344,9 +344,9 @@ package struct FormalModuleClosure: Sendable {
     return .init(
       closure: .init(
         root: entry,
-        entries: entries,
-        edges: edges,
-        linkedOperators: Self.makeLinkedOperatorPlan(root: entry, entries: entries, edges: edges)
+        entries: reachableEntries,
+        edges: reachableEdges,
+        linkedOperators: Self.makeLinkedOperatorPlan(root: entry, entries: reachableEntries, edges: reachableEdges)
       ),
       incomingModuleParameters: incomingModuleParameters
     )
