@@ -43,10 +43,7 @@ in the custom macro host.
 
 ## Resolve and test
 
-Use fresh macOS and Ubuntu runners with a Swift toolchain that supports the
-project's SwiftSyntax 602 dependency. The manifest declares tools version
-5.9, the default Swift 5 language mode and macOS 14 as its deployment target.
-Record the actual toolchain and, on macOS, the selected Xcode and SDK.
+Use a Swift 6.2 or newer toolchain on macOS and Ubuntu. SwiftTLA's linked-library protocols use `SendableMetatype`, introduced in Swift 6.2. The accessory client's manifest format is Swift Tools 5.9 and its targets use Swift 5 language mode. The [isolation clients](../Tests/Fixtures/IsolationClients/README.md) exercise Swift 6 language mode separately. Record the actual compiler and, on macOS, the selected Xcode and SDK. [Swift Evolution SE-0470](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0470-isolated-conformances.md)
 Use runners without SwiftPM mirrors or Git URL rewrites. Xcode has its own
 plugin trust check for remote dependencies. Review the macro source before
 approving it and keep macro validation enabled.
@@ -105,6 +102,51 @@ The rehearsal covers the paired Swift machine and native checking. The iOS
 app and formal export are separate exercises. Formal export uses the
 `SwiftTLANativeCompiler` product in tooling. Running TLC against its output
 also requires the separately pinned Java and TLC tools.
+
+## Qualify a Release build
+
+Use fresh macOS and Ubuntu runners and the same published candidate SHA in each row. Exercise the minimum Swift 6.2 toolchain and the current toolchain separately. Set job count according to the runner and retain the actual compiler version and target triple for each run. Run the independent [iOS rehearsal](../Examples/DraftSaveiOS/README.md) using the same published SHA and `xcodebuild`.
+
+| Client | What to require |
+| --- | --- |
+| AccessoryResetClient | All three accessory tests in Release. The fixture uses Swift 5 language mode and directly pins SwiftSyntax `602.0.0` to compile its own host macro next to SwiftTLA. Retain the single shared SwiftSyntax pin. |
+| IsolationClients | `checksAndSendsFromMainActor`, `checksAndSendsFromDetachedTask` and `connectedDeliveryKeepsOrderAndAcceptsAnExternalReading` in Release, first in Swift 6 nonisolated mode and then with default MainActor isolation. |
+| GeneratedMachineDocumentation | `generatedExportMatchesGuide` and `clockSafetySelection` in Release. These exercise the separate `SwiftTLANativeCompiler` source export and a rejected selection as well as a configured result. |
+
+For the accessory package, use the preparer above, resolve and run its existing three tests with `--configuration release`. For the other two clients, copy their manifests and authored sources from the candidate into separate empty directories. Set `SWIFTTLA_PACKAGE_REVISION` for both resolution and testing. Keep the two isolation-mode copies separate so each gets its own compiled targets and test result.
+
+```bash
+# Run from the qualification checkout. Set jobs=1 on macOS and jobs=3 on Ubuntu.
+set -euo pipefail
+repo="$(pwd -P)"
+export SWIFTTLA_PACKAGE_REVISION="$(git rev-parse HEAD)"
+unset SWIFTTLA_PACKAGE_PATH SWIFTTLA_ISOLATION_CONTROL SWIFTTLA_UPSTREAM_EXAMPLES
+client_parent="$(mktemp -d "${TMPDIR:-/tmp}/swifttla-release.XXXXXX")"
+for fixture in IsolationClients GeneratedMachineDocumentation; do
+    git archive "$SWIFTTLA_PACKAGE_REVISION" "Tests/Fixtures/$fixture" | tar -xf - -C "$client_parent"
+    rm -f "$client_parent/Tests/Fixtures/$fixture/Package.resolved"
+done
+mv "$client_parent/Tests/Fixtures/IsolationClients" "$client_parent/nonisolated"
+cp -R "$client_parent/nonisolated" "$client_parent/main-actor"
+```
+
+In each disposable client directory run the following on the selected hosted runner. For each isolation copy set `SWIFTTLA_ISOLATION_MODE` to its directory name. Use `checksAndSendsFromMainActor|checksAndSendsFromDetachedTask|connectedDeliveryKeepsOrderAndAcceptsAnExternalReading` as the isolation test filter and `generatedExportMatchesGuide|clockSafetySelection` as the export filter. Inspect the retained log for all named cases, since SwiftPM can succeed with an empty selection.
+
+```bash
+swift --version
+swift -print-target-info
+swift package resolve
+python3 "$repo/scripts/prepare-remote-client.py" --verify "$SWIFTTLA_PACKAGE_REVISION" .
+test "$(git -C .build/checkouts/SwiftTLA rev-parse HEAD)" = "$SWIFTTLA_PACKAGE_REVISION"
+cp Package.resolved Package-before.resolved
+swift package show-dependencies --format json > dependencies.json
+swift test --configuration release -j "$jobs" --disable-automatic-resolution --filter "$filter" 2>&1 | tee release.log
+cmp Package-before.resolved Package.resolved
+python3 "$repo/scripts/prepare-remote-client.py" --verify "$SWIFTTLA_PACKAGE_REVISION" .
+test "$(git -C .build/checkouts/SwiftTLA rev-parse HEAD)" = "$SWIFTTLA_PACKAGE_REVISION"
+```
+
+Wrap the Ubuntu invocation with `scripts/run-with-swift-resource-monitor.sh`, as in the hosted example above. Record cold resolution separately from clean Release compilation and warm recompilation after one client edit. Retain the lock, dependency graph, logs and linked client image. A macro is a build-host executable. For application footprint, inspect which dependencies enter the linked client image and report its on-disk size separately from any test runner, tool or macro binary. Match host, toolchain, dependency lock, job count and cache conditions before comparing costs.
 
 ## Rehearse a migration from SwiftTLA 0.1.0
 

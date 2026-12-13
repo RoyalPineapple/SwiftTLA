@@ -8,10 +8,17 @@ let excludedViews = ["CounterView.swift", "READMEClockView.swift"]
 let excludedViews: [String] = []
 #endif
 
+let swiftTLA: Package.Dependency
+if let revision = Context.environment["SWIFTTLA_PACKAGE_REVISION"] {
+    swiftTLA = .package(url: "https://github.com/RoyalPineapple/SwiftTLA.git", revision: revision)
+} else {
+    swiftTLA = .package(name: "SwiftTLA", path: "../../..")
+}
+
 let package = Package(
     name: "GeneratedMachineDocumentation",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(name: "SwiftTLA", path: "../../..")],
+    dependencies: [swiftTLA],
     targets: [
         .target(
             name: "GeneratedMachineDocumentation",

@@ -33,7 +33,7 @@ Add both products to the dependencies of the target containing the model.
 .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
 ```
 
-The package declares macOS 14 or later. The project also exercises the portable package on Ubuntu 24.04. See [production readiness](ProductionReadiness.md) for release qualification.
+Use a Swift 6.2 or newer toolchain for current development revisions. The package declares macOS 14 and iOS 17 deployment targets. The project also exercises the portable package on Ubuntu 24.04. See the [installation rehearsal](RemoteClientRehearsal.md) for compiler and language mode details and [production readiness](ProductionReadiness.md) for release qualification.
 
 </details>
 
