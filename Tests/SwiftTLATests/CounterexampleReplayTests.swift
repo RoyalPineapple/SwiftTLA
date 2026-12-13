@@ -8,8 +8,13 @@ struct CounterexampleReplayTests {
     @Test("public replay checks every complete snapshot and retains coalesced authored yields")
     func replaysRecordedCounterexample() throws {
         let start = try Machine.makeMachine(configuration: .init(route: 0))
-        let witness = try counterexample(from: start)
-        #expect(witness.trace.map(\.action) == [nil, .enter, .advance, .advance])
+        let report = try start.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 10)
+        let witness = try counterexample(in: report)
+        try #require(witness.trace.map(\.action) == [nil, .enter, .advance, .advance])
+        #expect(witness.trace[0].state.state == witness.trace[1].state.state)
+        #expect(witness.trace[0].state != witness.trace[1].state)
+        #expect(report.description.contains("[snapshot 0]"))
+        #expect(report.description.contains("[snapshot 1]"))
 
         var actions: [Machine.Action] = []
         let replay = try witness.replay(from: start, sending: { machine, action in
@@ -22,15 +27,51 @@ struct CounterexampleReplayTests {
         #expect(start.state.value == 0)
         #expect(witness.violations == [.invariant(.Safe)])
         #expect(replay.yields(at: 0).isEmpty)
+        #expect(!replay.hasCompleteYieldEvidence(at: 0))
+        #expect(replay.hasCompleteYieldEvidence(at: 2))
+        #expect(replay.yields(at: 2).map(\.retained) == [true, false])
+        let coalesced = try #require(replay.yields(at: 2).last?.arm)
         for index in 2...3 {
             let yields = replay.yields(at: index)
-            #expect(yields.map(\.retained) == [true, false])
-            let retained = try #require(yields.first?.arm)
-            let coalesced = try #require(yields.last?.arm)
+            let retained = try #require(yields.first(where: \.retained)?.arm)
+            if replay.hasCompleteYieldEvidence(at: index) {
+                #expect(yields.map(\.retained) == [true, false])
+            }
             #expect(retained != coalesced)
             #expect(Machine.authoredBranchLocations[retained] == witness.branch(at: index))
             #expect(Machine.authoredBranchLocations[retained] != Machine.authoredBranchLocations[coalesced])
         }
+    }
+
+    @Test("public replay carries checked yields after the action constraint rejects an earlier probe")
+    func replaysAfterStatefulActionConstraint() throws {
+        typealias Constrained = ConstrainedReplayCounter.Machine
+        let start = try Constrained.makeMachine()
+        let report = try start.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 4)
+        let witness = try counterexample(in: report)
+        #expect(witness.trace.map(\.action) == [nil, .advance, .finish])
+        #expect(witness.trace.map { $0.state.state.value } == [0, 2, 3])
+        #expect(witness.violations == [.invariant(.Safe)])
+
+        var checking = CheckingContext(registers: try start.initialCheckingRegisters())
+        let first = try #require(try start.successors(for: .advance, checking: &checking).first)
+        #expect(try !start.satisfiesActionConstraint(to: first, checking: &checking))
+        #expect(checking.registers.inspections == 1)
+
+        var sent: [Constrained.Action] = []
+        let replay = try witness.replay(from: start) { machine, action in
+            try machine.send(action)
+            sent.append(action)
+        }
+        #expect(sent == [.advance, .finish])
+        #expect(replay.machine.snapshot == witness.trace.last?.state)
+        #expect(replay.hasCompleteYieldEvidence(at: 2))
+        let yields = replay.yields(at: 2)
+        #expect(yields.map(\.retained) == [true, false])
+        let retained = try #require(yields.first?.arm)
+        let coalesced = try #require(yields.last?.arm)
+        #expect(retained != coalesced)
+        #expect(Constrained.authoredBranchLocations[retained] == witness.branch(at: 2))
     }
 
     @Test("replay rejects crossed starts and configuration changes even when public state agrees")
@@ -89,8 +130,11 @@ struct CounterexampleReplayTests {
     }
 
     private func counterexample(from machine: Machine) throws -> SafetyCounterexample<Machine> {
-        let report = try machine.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 10)
-        let witness: SafetyCounterexample<Machine>? = switch report.outcome {
+        try counterexample(in: machine.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 10))
+    }
+
+    private func counterexample<M: StateMachine>(in report: NativeCheckReport<M>) throws -> SafetyCounterexample<M> {
+        let witness: SafetyCounterexample<M>? = switch report.outcome {
         case .counterexample(let value): value
         default: nil
         }
