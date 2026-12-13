@@ -178,5 +178,7 @@ struct PayloadFreeDeliveryTests {
         } else {
             #expect(result.outcome == .completed, "\(result.output)")
         }
+        let wire = closes ? "close" : "requested"
+        print("Semantic probe · loan-wire-\(wire) · TLC=\(result.outcome)")
     }
 }

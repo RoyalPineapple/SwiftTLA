@@ -14,6 +14,9 @@ def cases():
         for corrupt, result in (("false", "completed"), ("true", "safetyViolation")):
             yield ("TransitionEffectDeliveryTests/cameraRequestParity",
                    f"Camera discard check · {receiver} · corrupt={corrupt} · TLC={result}")
+    for wire, outcome in (("requested", "completed"), ("close", "safetyViolation")):
+        yield ("PayloadFreeDeliveryTests/formalReceiver",
+               f"Semantic probe · loan-wire-{wire} · TLC={outcome}")
     for probe, result in (("original-writer", "completed"), ("wrong-writer", "safetyViolation")):
         yield ("AuthoredReadIdentityTests/emittedActionAndReadSubstitutionAreDistinguishedByTLC",
                f"Semantic probe · {probe} · TLC={result}")
