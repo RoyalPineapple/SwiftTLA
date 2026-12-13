@@ -199,25 +199,19 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
     }
 
     private static func _recordForm(_ record: TLARecord, depth: Int) -> TLAExpressionSource {
-        let literalNames = !record.fields.isEmpty && record.fields.allSatisfy { isTLARecordFieldName($0.name) }
-        if !literalNames {
-            let entries = record.fields.map { (Self.string($0.name), $0.value) }
-            // Preserve duplicate-key payloads until their value contract is resolved.
-            if Set(entries.map { $0.0 }).count == entries.count {
+        let names = record.fields.map(\.name)
+        let fields = record.fields.map { (name: $0.name, form: $0.value._tlaForm(depth)) }
+        if Set(names).count == names.count {
+            let values = fields.compactMap { $0.form.expression }
+            if let literal = TLAExpressionSource.record(.literal, names: names, values: values) {
+                return .syntax(literal)
+            }
+            if values.count == fields.count || !TLAExpressionSource.supportsRecord(.literal, names: names) {
+                let entries = record.fields.map { (Self.string($0.name), $0.value) }
                 return _functionForm(Dictionary(uniqueKeysWithValues: entries), depth: depth)
             }
         }
-        let fields = record.fields.map { (name: $0.name, form: $0.value._tlaForm(depth)) }
-        if literalNames, Set(fields.map(\.name)).count == fields.count {
-            let typedFields = fields.compactMap { field -> (IdentifierSyntax, ExprSyntax)? in
-                guard let identifier = try? IdentifierSyntax(validating: field.name),
-                      let value = field.form.expression else { return nil }
-                return (identifier, value)
-            }
-            if typedFields.count == fields.count, let syntax = try? RecordExprSyntax(.literal, fields: typedFields) {
-                return .syntax(syntax.expression)
-            }
-        }
+        // Preserve duplicate-key payloads and opaque child expressions.
         let rendered = fields.map { "\($0.name) |-> \($0.form.description)" }
         return .text("[\(rendered.joined(separator: ", "))]")
     }

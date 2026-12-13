@@ -3302,7 +3302,7 @@ struct CompiledTLARenderer {
         guard case .recordLiteral(let names) = body.operation,
               names.count == domains.count, names.count == body.children.count,
               Set(names).count == names.count,
-              names.allSatisfy(isTLARecordFieldName) else { return nil }
+              TLAExpressionSource.supportsRecord(.set, names: names) else { return nil }
         var fields: [(name: String, domain: CompiledExpression)] = []
         var used: Set<BinderID> = []
         for (name, value) in zip(names, body.children) {
@@ -3503,7 +3503,7 @@ extension CompiledOperation {
             guard fields.count == operandCount else {
                 throw CompiledValueType.diagnostic("rendering.record", "each record field requires one operand")
             }
-            if fields.isEmpty || !fields.allSatisfy(isTLARecordFieldName) {
+            if !TLAExpressionSource.supportsRecord(.literal, names: fields) {
                 let key = recordName()
                 if fields.isEmpty { return [.text("[\(key) \\in {} |-> TRUE]")] }
                 let values = recordName()

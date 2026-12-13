@@ -90,8 +90,13 @@ struct TLAValueRenderingTests {
         #expect(symbols.description.utf8.elementsEqual("{z, e\u{301}}".utf8))
 
         let keywordField = TLAValue.record(["CASE": .bool(false)])
-        #expect(keywordField.expressionSyntax == nil)
+        #expect(keywordField.expressionSyntax?.expressionKind == .recordLiteral)
         #expect(keywordField.description == "[CASE |-> FALSE]")
+
+        let contextual = TLAValue.record(["DOMAIN": .int(1), "WF_": .int(2), "_": .int(3)])
+        let keyed = TLAValue.function([.string("DOMAIN"): .int(1), .string("WF_"): .int(2), .string("_"): .int(3)])
+        #expect(contextual.expressionSyntax?.expressionKind == .functionConstructor)
+        #expect(contextual.description == keyed.description)
 
         let negativeKey = TLAValue.function([.int(-1): .int(2), .int(0): .int(3)])
         #expect(negativeKey.expressionSyntax?.expressionKind == .functionConstructor)

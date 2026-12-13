@@ -30,6 +30,19 @@ enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
         value._tlaForm()
     }
 
+    /// Field selection admits names that a record constructor in the same position
+    /// rejects. Ask the constructor about the whole ordered list before choosing
+    /// between a record and the equivalent function over string keys.
+    static func record(_ kind: RecordExprSyntax.Kind, names: [String], values: [ExprSyntax]) -> ExprSyntax? {
+        guard names.count == values.count, !names.isEmpty, names.allSatisfy(isTLARecordFieldName),
+              let fields = try? names.map(RecordFieldNameSyntax.init(validating:)) else { return nil }
+        return try? RecordExprSyntax(kind, namedFields: Array(zip(fields, values))).expression
+    }
+
+    static func supportsRecord(_ kind: RecordExprSyntax.Kind, names: [String]) -> Bool {
+        record(kind, names: names, values: Array(repeating: .boolean(true), count: names.count)) != nil
+    }
+
     static func tuple(_ elements: [Self]) -> Self {
         assembling(elements, spelling: { "<<\(elements.map(\.description).joined(separator: ", "))>>" }, construct: ExprSyntax.tuple)
     }
@@ -312,9 +325,7 @@ extension CompiledOperation {
             return try .parentheses(QuantifiedExprSyntax(quantifier, bindings: [binding], body: args[1],
                 colonTrivia: .space).expression)
         case .recordLiteral(let names):
-            guard !names.isEmpty, names.count == args.count, names.allSatisfy(isTLARecordFieldName),
-                  let fields = try? names.map(IdentifierSyntax.init(validating:)) else { return nil }
-            return try? RecordExprSyntax(.literal, fields: Array(zip(fields, args))).expression
+            return TLAExpressionSource.record(.literal, names: names, values: args)
         case .recordAccess(let field) where args.count == 1:
             let base = ExprSyntax.parentheses(args[0])
             if isTLARecordFieldName(field) {
