@@ -26,8 +26,14 @@ final class AccessoryResetPairTests: XCTestCase {
         XCTAssertFalse(broken.state.hub.powered)
         XCTAssertTrue(broken.state.accessory.connected)
 
+        // Installing after the failure must also clear the old connection.
+        try broken.send(.hub(.installResetNotice))
+        XCTAssertFalse(broken.state.accessory.connected)
+        XCTAssertFalse(broken.state.hub.powered)
+
         var repaired = try App.makeMachine()
         try repaired.send(.hub(.installResetNotice))
+        XCTAssertEqual(broken.interleaving.snapshot, repaired.interleaving.snapshot)
         let recheck = try repaired.checkReport(properties: selected, checkDeadlock: false, maximumStates: stateLimit)
         XCTAssertEqual(recheck.startingSnapshots, [repaired.interleaving.snapshot])
         XCTAssertEqual(recheck.coverage.context.startingSelection, .currentSnapshot)

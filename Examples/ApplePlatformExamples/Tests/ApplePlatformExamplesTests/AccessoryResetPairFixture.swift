@@ -29,6 +29,8 @@ enum AccessoryResetPair {
             #spec(State.self, actions: Action.self, effects: ResetHubEffect.self) { state, effects in
                 Do(Action.installResetNotice, when: !state.powered && !state.sendsResetNotice) {
                     state.sendsResetNotice.set(true)
+                    // A reset may already have left the accessory connected while the hub was off.
+                    effects.linkLost()
                 }
                 Do(Action.powerOn, when: !state.powered) { state.powered.set(true) }
                 Do(Action.reset, when: state.powered) {

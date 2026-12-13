@@ -97,7 +97,12 @@ struct PairedMachineTLCTests {
                 precondition(path.compactMap(\.action) == [.hub_installResetNotice], repaired.description)
                 var installed = initial
                 try installed.send(.hub(.installResetNotice))
-                precondition(path.last?.state == installed.interleaving.snapshot, repaired.description)
+                var delivery = initial.interleaving
+                try delivery.send(.hub_installResetNotice)
+                precondition(path.last?.state == delivery.snapshot, repaired.description)
+                // The public send also drains the installation notice. The initial accessory is idle.
+                try delivery.send(.discard_hub_linkLost)
+                precondition(delivery.snapshot == installed.interleaving.snapshot, repaired.description)
                 print(graph.transitions.count)
             }
         }
