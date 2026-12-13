@@ -56,3 +56,28 @@ enum SwiftSignedMatrixModel: Sendable {
         }
     }
 }
+
+@TLAModel
+enum SwiftHelperDivisionFailureModel: Sendable {
+    struct State {
+        var dividend: Int = 7
+        var divisor: Int = 0
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case compute
+    }
+
+    static func quotient(_ numerator: Int, by denominator: Int) -> Int {
+        numerator / denominator
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.compute) {
+                Assign(state.result, to: quotient(state.dividend, by: state.divisor))
+            }
+        }
+    }
+}

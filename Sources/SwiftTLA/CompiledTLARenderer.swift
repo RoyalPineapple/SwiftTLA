@@ -80,6 +80,7 @@ private struct CheckedCallOutcome {
 
 private enum CheckedCallSite {
     case choice
+    case divisionByZero
     case arithmetic(NativeMachineEvaluationError.IntegerOperation)
 
     func observation(_ outcome: String, site: Int) -> OrderedEvaluationSite {
@@ -87,6 +88,8 @@ private enum CheckedCallSite {
         switch self {
         case .choice:
             return .choice(guard_: guard_)
+        case .divisionByZero:
+            return .divisionByZero(guard_: guard_, divisor: "\(outcome).operands")
         case .arithmetic(let operation):
             return .arithmetic(operation: operation, guard_: guard_, operands: "\(outcome).operands")
         }
@@ -2066,7 +2069,7 @@ struct CompiledTLARenderer {
                 let selected = "(LET \(candidates) == {\(member) \\in \(domainName).value : \(predicate)} "
                     + "IN IF \(candidates) = {} THEN \(failure) ELSE \(choice))"
                 return bind(domainName, cell, then: selected)
-            case .add, .subtract, .multiply, .negate, .equal, .notEqual, .lessThan, .lessOrEqual,
+            case .add, .subtract, .multiply, .negate, .swiftQuotient, .swiftRemainder, .equal, .notEqual, .lessThan, .lessOrEqual,
                  .greaterThan, .greaterOrEqual, .not, .cardinality, .setDifference, .setLiteral, .tupleLiteral:
                 var children: [String] = []
                 for child in value.children {
@@ -2079,8 +2082,15 @@ struct CompiledTLARenderer {
                     try MemberAccessExprSyntax(base: .reference(IdentifierSyntax(validating: name)), fieldName: field).expression
                 }
                 let operands = nodes.map(TLAExpressionSource.syntax)
+                let isSwiftDivision = value.operation == .swiftQuotient || value.operation == .swiftRemainder
                 let expression: String
-                if let written = try value.operation.constructed(nodes, binderName: binderName) {
+                if isSwiftDivision {
+                    let dividend = local(), divisor = local()
+                    let computation = try swiftDivisionBody(value.operation, dividend: dividend, divisor: divisor,
+                        magnitude: local(), remainder: local())
+                    let withDivisor = try TLAExpressionSource.syntax(computation).binding(divisor, to: operands[1])
+                    expression = try withDivisor.binding(dividend, to: operands[0]).description
+                } else if let written = try value.operation.constructed(nodes, binderName: binderName) {
                     expression = written.description
                 } else {
                     let syntax = try value.operation.tlaSyntax(operandCount: operands.count, binderName: binderName, recordName: local)
@@ -2092,7 +2102,19 @@ struct CompiledTLARenderer {
                     }.joined()
                 }
                 var result = success(expression)
-                if [.add, .subtract, .multiply, .negate].contains(value.operation) {
+                if isSwiftDivision {
+                    let sites = try signedDivisionSites(value.operation, dividend: operands[0], divisor: operands[1])
+                    let failedSites = try sites.map { site in
+                        switch site {
+                        case .divisionByZero(_, let divisor): return failed(.divisionByZero, operands: divisor)
+                        case .arithmetic(let operation, _, let operands): return failed(.arithmetic(operation), operands: operands)
+                        default: throw CompiledValueType.diagnostic("rendering.swiftArithmetic", "expected a signed division site")
+                        }
+                    }
+                    result = zip(sites, failedSites).reversed().reduce(result) { remainder, site in
+                        "(IF \(site.0.guard_) THEN \(remainder) ELSE \(site.1))"
+                    }
+                } else if [.add, .subtract, .multiply, .negate].contains(value.operation) {
                     guard value.resultType == .int else { return nil }
                     let operation = try arithmeticSite(value.operation, operands: operands)
                     let failure = failed(.arithmetic(operation.operation), operands: operation.operands)
@@ -2330,22 +2352,7 @@ struct CompiledTLARenderer {
                 case .divide, .integerDivide, .swiftQuotient, .swiftRemainder:
                     let dividend = try stateSource(value.children[0], stateNames: stateNames)
                     let divisor = try stateSource(value.children[1], stateNames: stateNames)
-                    let nonzero = try signedArithmeticNotEqual(divisor, .literal(.int(0)))
-                    let ordinaryDivisor = try signedArithmeticNotEqual(divisor, .literal(.int(-1)))
-                    let notMinimum = try signedArithmeticNotEqual(dividend, .literal(.int(.min)))
-                    let isSwift = value.operation == .swiftQuotient || value.operation == .swiftRemainder
-                    // TLC can decide this small-integer branch without constructing Int.min.
-                    let safeDividend = isSwift
-                        ? dividend.infix(.greaterThanOrEqual, .literal(.int(-2_147_483_647)))
-                            .ifThen(.literal(.bool(true)), otherwise: notMinimum)
-                        : notMinimum
-                    let noOverflow = ordinaryDivisor.ifThen(.literal(.bool(true)), otherwise: safeDividend)
-                    return preceding + [
-                        .divisionByZero(guard_: nonzero.description, divisor: divisor.description),
-                        .arithmetic(operation: value.operation == .swiftRemainder ? .remainder : .division,
-                            guard_: noOverflow.description,
-                            operands: TLAExpressionSource.tuple([dividend, divisor]).description)
-                    ]
+                    return try preceding + signedDivisionSites(value.operation, dividend: dividend, divisor: divisor)
                 case .modulo:
                     let divisor = try stateSource(value.children[1], stateNames: stateNames)
                     let zero = TLAExpressionSource.literal(.int(0))
@@ -2584,6 +2591,26 @@ struct CompiledTLARenderer {
                   node.rightOperand.expressionKind == operands[1].expressionKind else { return nil }
             return node.expression
         }
+    }
+
+    private func signedDivisionSites(_ operation: CompiledOperation, dividend: TLAExpressionSource,
+                                     divisor: TLAExpressionSource) throws -> [OrderedEvaluationSite] {
+        let nonzero = try signedArithmeticNotEqual(divisor, .literal(.int(0)))
+        let ordinaryDivisor = try signedArithmeticNotEqual(divisor, .literal(.int(-1)))
+        let notMinimum = try signedArithmeticNotEqual(dividend, .literal(.int(.min)))
+        let isSwift = operation == .swiftQuotient || operation == .swiftRemainder
+        // TLC can decide this small-integer branch without constructing Int.min.
+        let safeDividend = isSwift
+            ? dividend.infix(.greaterThanOrEqual, .literal(.int(-2_147_483_647)))
+                .ifThen(.literal(.bool(true)), otherwise: notMinimum)
+            : notMinimum
+        let noOverflow = ordinaryDivisor.ifThen(.literal(.bool(true)), otherwise: safeDividend)
+        return [
+            .divisionByZero(guard_: nonzero.description, divisor: divisor.description),
+            .arithmetic(operation: operation == .swiftRemainder ? .remainder : .division,
+                guard_: noOverflow.description,
+                operands: TLAExpressionSource.tuple([dividend, divisor]).description)
+        ]
     }
 
     private func signedDivisionBody(dividend: String, divisor: String) throws -> ExprSyntax {

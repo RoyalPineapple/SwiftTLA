@@ -116,4 +116,30 @@ import Testing
         try #require(distinct == 12, "\(stdout)")
         print("Semantic probe · signed-arithmetic-tlc · pinned TLC exhausts twelve states with the independent signed result invariant")
     }
+
+    @Test("An integer operation in a helper preserves the reached failure and rollback")
+    func helperFailure() throws {
+        var machine = try SwiftHelperDivisionFailureModel.Machine.makeMachine()
+        let before = machine.snapshot
+        #expect(throws: NativeMachineEvaluationError.divisionByZero) { try machine.send(.compute) }
+        #expect(machine.snapshot == before)
+
+        let rendered = try compiledFixture(SwiftHelperDivisionFailureModel.self, in: "SwiftIntegerArithmeticFixtures.swift").render()
+        #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK"))
+        let source = rendered.tlaBundle.root.tla
+        #expect(source.contains("LOCAL __SwiftTLACheckedCall"))
+        #expect(source.split(separator: "\n").contains {
+            $0.hasPrefix("__SwiftTLADivisionByZeroFailure") && $0.contains("__SwiftTLACheckedCall")
+        })
+    }
+
+    @Test("Pinned TLC observes the evaluation guard when a called helper divides by zero",
+          .enabled(if: pinnedTLCIsInstalled))
+    func configuredHelperFailure() throws {
+        let rendered = try compiledFixture(SwiftHelperDivisionFailureModel.self, in: "SwiftIntegerArithmeticFixtures.swift").render()
+        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
+        let (outcome, output) = try pinnedTLCRun(bundle: bundle, id: "swift-helper-division-by-zero")
+        #expect(outcome == .safetyViolation, "\(output)")
+        #expect(output.contains("Invariant __SwiftTLAEvaluationOK is violated"), "\(output)")
+    }
 }
