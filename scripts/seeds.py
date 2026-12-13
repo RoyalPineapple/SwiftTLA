@@ -154,8 +154,8 @@ def classify(seed, status, text):
         ran = bool(cases)
         failed = sorted({f"{module}/{name}/{test}" for module, name, test, result in cases if result == "failed"})
     else:
-        ran = re.search(r"Test run with \d+ tests?", text) is not None
-        failed = sorted(set(re.findall(r'✘ Test "?(.+?)"? failed after', text)))
+        ran = re.search(r"Test run with [1-9]\d* tests?", text) is not None
+        failed = sorted(set(re.findall(r'(?:✘|\U00100884) Test "?(.+?)"? failed after', text)))
     build_errors = [line.strip() for line in text.splitlines() if re.search(r"\berror: ", line)]
     if status is None:
         # The seeded bug made the run hang. The gate still stops it, at the cost of the time limit.
@@ -195,6 +195,11 @@ def run(seed):
         # On the owner's Mac a test may run only through the wrapper (AGENTS.md, Host Safety).
         command = [str(ROOT / "scripts" / "local-validation.sh"), "xcode-test", seed["expect_test"]]
         directory = ROOT / seed["package"]
+    elif platform.system() == "Darwin":
+        if not seed["expect_test"]:
+            fail("local product mutations require a focused selector; run unfiltered seeds in CI")
+        command = [str(ROOT / "scripts" / "local-validation.sh"), "swiftpm-test", seed["expect_test"], "4"]
+        directory = ROOT
     else:
         command = TEST_COMMAND + (["--filter", seed["expect_test"]] if seed["expect_test"] else WHOLE_LEG)
         directory = ROOT
@@ -306,6 +311,8 @@ def selftest():
     assert classify(example, None, "")[0] == "caught-by-timeout"
     swift = 'Test run with 2 tests in 1 suite failed after 1 seconds with 1 issue.\n✘ Test "pair" failed after 1 seconds with 1 issue.\n'
     assert classify(plain, 1, swift) == ("caught", ["pair"], [])
+    assert classify(plain, 1, swift.replace("✘", "\U00100884")) == ("caught", ["pair"], [])
+    assert classify(plain, 0, "Test run with 0 tests passed after 0 seconds.")[0] == "not-run"
     assert classify(plain, 0, "Test run with 2 tests in 1 suite passed after 1 seconds.\n") == ("survived", [], [])
     assert classify(plain, 1, "") == ("not-run", [], [])
     print("seeds: selftest passed")
