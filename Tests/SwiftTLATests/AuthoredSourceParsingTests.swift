@@ -36,6 +36,31 @@ struct AuthoredSourceParsingTests {
         #expect(try model.render().actions.contains { $0.sourceName == "advance" })
     }
 
+    @Test("Source model lookup requires exactly one matching top-level declaration")
+    func requiresUniqueSourceModelDeclaration() throws {
+        let path = packageRoot().appendingPathComponent(Self.sourcePath)
+        let source = try String(contentsOf: path, encoding: .utf8)
+        let name = "NestedConditionals"
+        let model = try CompiledModel(source: source, declarationNamed: name)
+        #expect(try model.render().actions.contains { $0.sourceName == "advance" })
+
+        for (input, requested, count) in [
+            (source, "MissingModel", 0),
+            (source + "\n" + source, name, 2)
+        ] {
+            do {
+                _ = try CompiledModel(source: input, declarationNamed: requested)
+                Issue.record("Source model lookup accepted \(count) matches for \(requested)")
+            } catch let diagnostic as CompilationDiagnostic {
+                #expect(diagnostic.code == .unknownReference)
+                #expect(diagnostic.stage == .binding)
+                #expect(diagnostic.path == requested)
+                #expect(diagnostic.actual == "found \(count) matching declarations")
+                #expect(diagnostic.nextSafeAction == "Supply the model's source and Swift declaration name.")
+            }
+        }
+    }
+
     @Test("Source beyond the parser policy is diagnosed before finding a model declaration")
     func reportsSourceNestingLimit() throws {
         let source = "let placeholder = " + String(repeating: "(", count: 300) + "0"
