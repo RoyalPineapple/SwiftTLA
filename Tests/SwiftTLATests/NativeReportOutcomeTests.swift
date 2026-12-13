@@ -1,0 +1,78 @@
+import SwiftTLA
+import Testing
+
+struct NativeReportOutcomeTests {
+    private typealias Scenario = NativeReportOutcomeScenario
+
+    @Test("An exhausted frontier retains its stop reason when a traversal postcondition is rejected")
+    func separatesExhaustionAndPostcondition() throws {
+        for (requiredLevel, observed, expected) in [
+            (2, ValidationExpectation.satisfied, ValidationExpectation.satisfied),
+            (3, .violated, .satisfied),
+            (3, .violated, .violated)
+        ] {
+            let scenario = Scenario(requiredLevel: requiredLevel, expectedPostcondition: expected)
+            let report = try scenario.checkReport(maximumStates: 2)
+            let coverage = report.coverage
+            #expect(coverage.stopReason == .exhausted)
+            #expect(report.startingSnapshots.map(\.state.value) == [0])
+            #expect(coverage.context.traversal?.distinctStates == 2)
+            #expect(coverage.propertyResults[.WithinLimit]?.observed == .satisfied)
+            #expect(coverage.propertyResults[.WithinLimit]?.expected == .satisfied)
+            #expect(coverage.propertyResults[.Nonnegative]?.observed == .satisfied)
+            #expect(coverage.propertyResults[.StillAtStart] == nil)
+            #expect(coverage.omittedProperties == [.StillAtStart])
+            #expect(coverage.deadlockResult == nil)
+            #expect(coverage.postconditionResult?.name == "RequiredDiscoveryLevel")
+            #expect(coverage.postconditionResult?.result.observed == observed)
+            #expect(coverage.postconditionResult?.result.expected == expected)
+            #expect(coverage.selectionSummary == (observed == expected ? .metWithinScope : .failed))
+        }
+    }
+
+    @Test("An invariant finding settles the selected violation and leaves the other requirements unresolved")
+    func invariantStopWithholdsOtherVerdicts() throws {
+        for expected in [ValidationExpectation.satisfied, .violated] {
+            let scenario = Scenario(safeThrough: 0, expectedInvariant: expected)
+            let report = try scenario.checkReport(maximumStates: 2)
+            let coverage = report.coverage
+            #expect(coverage.stopReason == .counterexample)
+            #expect(report.startingSnapshots.map(\.state.value) == [0])
+            #expect(coverage.propertyResults[.WithinLimit]?.observed == .violated)
+            #expect(coverage.propertyResults[.WithinLimit]?.expected == expected)
+            #expect(coverage.propertyResults[.Nonnegative]?.observed == nil)
+            #expect(coverage.propertyResults[.Nonnegative]?.expected == .satisfied)
+            #expect(coverage.postconditionResult?.result.observed == nil)
+            #expect(coverage.postconditionResult?.result.expected == .satisfied)
+            #expect(coverage.omittedProperties == [.StillAtStart])
+            #expect(coverage.selectionSummary == (expected == .violated ? .undetermined : .failed))
+            guard case .counterexample(let witness) = report.outcome else {
+                Issue.record("Expected an invariant counterexample")
+                continue
+            }
+            #expect(witness.violations == [.invariant(.WithinLimit)])
+            #expect(witness.trace.map(\.state.state.value) == [0, 1])
+        }
+    }
+
+    @Test("Assumption rejection, failed evaluation and a throwing postcondition retain separate error types")
+    func preservesTypedFailures() throws {
+        let rejected = Scenario(allowsRun: false)
+        let failed = Scenario(stepDivisor: 0)
+        let interrupted = Scenario(interruptsPostcondition: true)
+        for scenario in [rejected, failed, interrupted] {
+            #expect(try scenario.initialMachines().map(\.snapshot.state.value) == [0])
+        }
+
+        #expect(throws: ExplorationError.assumptionViolated) {
+            try rejected.checkReport(maximumStates: 2)
+        }
+        let evaluation = MachineActionEvaluationFailure<NativeReportOutcomeModel.Action>(action: .advance, reason: .divisionByZero)
+        #expect(throws: evaluation) {
+            try failed.checkReport(maximumStates: 2)
+        }
+        #expect(throws: Scenario.InfrastructureFailure.postconditionServiceUnavailable) {
+            try interrupted.checkReport(maximumStates: 2)
+        }
+    }
+}
