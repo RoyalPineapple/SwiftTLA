@@ -21,6 +21,11 @@ extension CompiledTLARenderer {
 }
 
 extension TLAModuleSource.Section {
+    enum InstanceNameOrigin {
+        case compiled
+        case external
+    }
+
     func forwarding(_ member: String, as definition: String, through alias: String) -> Self {
         guard let name = TLAModuleSource.syntaxIdentifier(member),
               let qualifier = TLAModuleSource.syntaxIdentifier(alias),
@@ -36,7 +41,7 @@ extension TLAModuleSource.Section {
         return .syntax(DeclListSyntax([.definition(declaration)]))
     }
 
-    static func instance(_ alias: String, of module: String,
+    static func instance(_ alias: String, of module: String, namesFrom origin: InstanceNameOrigin = .compiled,
                          bindings: [(String, TLAExpressionSource)]) throws -> Self {
         func legacyInstance() -> Self {
             let replacements = bindings.map { "\($0.0) <- \($0.1)" }
@@ -47,6 +52,7 @@ extension TLAModuleSource.Section {
         guard let aliasName = TLAModuleSource.syntaxIdentifier(alias),
               let moduleName = TLAModuleSource.syntaxModuleName(module),
               names.count == bindings.count else {
+            if case .external = origin { return legacyInstance() }
             throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,
                 path: "instance.\(alias)",
                 expected: "a valid instance alias, module name and substitution parameter names",

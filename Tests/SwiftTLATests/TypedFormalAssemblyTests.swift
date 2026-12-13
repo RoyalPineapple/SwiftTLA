@@ -112,7 +112,8 @@ struct TypedFormalAssemblyTests {
             return
         }
         #expect(imports.text == "EXTENDS Naturals, \(name)")
-        let instance = try TLAModuleSource.Section.instance("Copy", of: name, bindings: [("Input", .reference("Limit"))])
+        let instance = try TLAModuleSource.Section.instance("Copy", of: name, namesFrom: .external,
+            bindings: [("Input", .reference("Limit"))])
         guard case .rendered = instance else {
             Issue.record("Expected an opaque instance target")
             return
@@ -122,13 +123,17 @@ struct TypedFormalAssemblyTests {
 
     @Test("Contextual module spellings do not become ordinary declaration or substitution names")
     func keepsModuleNamesOutOfOrdinaryIdentifierPositions() throws {
+        let alias = try TLAModuleSource.Section.instance("DOMAIN", of: "Target", namesFrom: .external, bindings: [])
+        let parameter = try TLAModuleSource.Section.instance("Copy", of: "Target", namesFrom: .external,
+            bindings: [("DOMAIN", .reference("Limit"))])
         guard case .rendered = TLAModuleSource.nameSection(.constants, ["DOMAIN"]),
-              case .rendered = try TLAModuleSource.Section.instance("DOMAIN", of: "Target", bindings: []),
-              case .rendered = try TLAModuleSource.Section.instance("Copy", of: "Target", bindings: [("DOMAIN", .reference("Limit"))])
+              case .rendered = alias, case .rendered = parameter
         else {
             Issue.record("Only the module target admits this spelling")
             return
         }
+        #expect(alias.text == "DOMAIN == INSTANCE Target")
+        #expect(parameter.text == "Copy == INSTANCE Target WITH DOMAIN <- Limit")
     }
 
     @Test("An external substitution retains trailing trivia that does not belong to an expression node")
