@@ -397,10 +397,19 @@ extension NativeSwiftEmitter {
             let hashBody: String
             if let members = type.recordFields {
                 equalityBody = members.enumerated().map { index, member in
-                    "guard \(equal(member.type, fieldRead("lhs", type: type, index: index), fieldRead("rhs", type: type, index: index))) else { return false }"
+                    if checksDictionaryFieldProjection(type, index: index) {
+                        let field = fieldName(type, index: index)
+                        return "guard SwiftTLA._formalValuesEqual(lhs.\(field), rhs.\(field)) else { return false }"
+                    }
+                    let left = fieldRead("lhs", type: type, index: index)
+                    let right = fieldRead("rhs", type: type, index: index)
+                    return "guard \(equal(member.type, left, right)) else { return false }"
                 }.joined(separator: "\n") + "\nreturn true"
                 hashBody = members.enumerated().map { index, member in
-                    hash(member.type, fieldRead("value", type: type, index: index), into: "hasher")
+                    if checksDictionaryFieldProjection(type, index: index) {
+                        return "SwiftTLA._combineFormalHash(value.\(fieldName(type, index: index)), into: &hasher)"
+                    }
+                    return hash(member.type, fieldRead("value", type: type, index: index), into: "hasher")
                 }.joined(separator: "\n")
             } else {
                 switch type {

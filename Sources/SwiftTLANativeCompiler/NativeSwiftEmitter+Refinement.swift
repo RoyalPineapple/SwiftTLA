@@ -169,7 +169,8 @@ extension NativeSwiftEmitter {
             let (arguments, throwing) = try members(fields.indices.map {
                 ("\(fieldName(type, index: $0, escaped: false)): ", fieldRead("_refinementValue", type: type, index: $0), fields[$0].type)
             })
-            return try mapping(".init(\(arguments))", throws: throwing)
+            let mapped = try mapping(".init(\(arguments))", throws: throwing)
+            return (mapped.code, mapped.throws || fields.indices.contains { checksDictionaryFieldProjection(type, index: $0) })
         case .tuple(let elements):
             let (arguments, throwing) = try members(elements.indices.map {
                 ("\(fieldName(type, index: $0, escaped: false)): ", fieldRead("_refinementValue", type: type, index: $0), elements[$0])

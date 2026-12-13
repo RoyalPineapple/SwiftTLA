@@ -516,10 +516,11 @@ struct NativeSwiftEmitter {
     }
 
     /// A field of an authored record that the author stores as a Swift type other than the one generated code
-    /// computes with: a Swift `String` for a formal string, or a Swift `Set` for a set computed with formal identity.
+    /// computes with. A Swift dictionary with nominal keys stores only checked, representable values.
     enum AuthoredFieldStorage {
         case swiftString
         case swiftSet(identity: Int)
+        case swiftDictionary(nativeType: String)
     }
 
     func authoredFieldStorage(_ type: CompiledValueType, index: Int) -> AuthoredFieldStorage? {
@@ -530,11 +531,20 @@ struct NativeSwiftEmitter {
         case (.swiftString, .formalString?): return .swiftString
         case (.swiftSet(let member), .formalSet(let computedMember)?) where member == computedMember:
             return nativeSetIdentity(for: fields[index].type).map { .swiftSet(identity: $0) }
+        case (.swiftDictionary, _):
+            return nativeDictionaryIdentities(for: fields[index].type).map {
+                .swiftDictionary(nativeType: "SwiftTLA._NativeDictionary<_SetIdentity\($0.key), _SetIdentity\($0.value)>")
+            }
         default: return nil
         }
     }
 
-    /// Every field of every authored record is the author's type, the computed type, or one of the two
+    func checksDictionaryFieldProjection(_ type: CompiledValueType, index: Int) -> Bool {
+        if case .swiftDictionary? = authoredFieldStorage(type, index: index) { return true }
+        return false
+    }
+
+    /// Every field of every authored record is the author's type, the computed type, or one of the
     /// storages `authoredFieldStorage` reads and writes. Any other spelling has no generated form.
     func verifyAuthoredRecordFields() throws {
         for type in typeDeclarations.nominalRecords {
@@ -555,6 +565,7 @@ struct NativeSwiftEmitter {
         switch authoredFieldStorage(type, index: index) {
         case .swiftString: return "SwiftTLA._NativeString(sourceString: \(read))"
         case .swiftSet(let identity): return "SwiftTLA._NativeSet<_SetIdentity\(identity)>(\(read))"
+        case .swiftDictionary(let nativeType): return "(try SwiftTLA._NativeMachineOperations.checkedProjection(\(read)) as \(nativeType))"
         case nil: return read
         }
     }
@@ -564,6 +575,8 @@ struct NativeSwiftEmitter {
         switch authoredFieldStorage(type, index: index) {
         case .swiftString: return field + ": try SwiftTLA._NativeMachineOperations.authoredString(" + value + ")"
         case .swiftSet: return field + ": try SwiftTLA._NativeMachineOperations.authoredSet(" + value + ")"
+        case .swiftDictionary(let nativeType):
+            return "\(field): try SwiftTLA._NativeMachineOperations.checkedProjection((\(value)) as \(nativeType))"
         case nil: return field + ": " + value
         }
     }
@@ -699,6 +712,13 @@ struct NativeSwiftEmitter {
             let arguments = try zip(sourceFields, destinationFields).enumerated().map { index, pair in
                 fieldArgument(try projected(fieldRead("source", type: source, index: index), from: pair.0, to: pair.1), type: destination, index: index)
             }.joined(separator: ", ")
+            let checked = sourceFields.indices.contains {
+                checksDictionaryFieldProjection(source, index: $0) || checksDictionaryFieldProjection(destination, index: $0)
+            }
+            if checked {
+                return "(try { (source: \(try swiftType(source))) throws -> \(try swiftType(destination)) in "
+                    + "\(try swiftType(destination))(\(arguments)) }(\(value)))"
+            }
             return "({ (source: \(try swiftType(source))) -> \(try swiftType(destination)) in \(try swiftType(destination))(\(arguments)) })(\(value))"
         }
         let cases: String
@@ -849,6 +869,14 @@ struct NativeSwiftEmitter {
             """
         case .record(let fields), .nominalRecord(_, let fields):
             body = try fields.indices.sorted { fields[$0].name < fields[$1].name }.map { index in
+                if checksDictionaryFieldProjection(type, index: index) {
+                    let name = fieldName(type, index: index)
+                    return """
+                    let left\(index) = lhs.\(name).tlaValue
+                    let right\(index) = rhs.\(name).tlaValue
+                    if left\(index) != right\(index) { return left\(index) < right\(index) }
+                    """
+                }
                 let left = fieldRead("lhs", type: type, index: index)
                 let right = fieldRead("rhs", type: type, index: index)
                 return "if \(left) != \(right) { return (\(try ordering(fields[index].type)))(\(left), \(right)) }"
