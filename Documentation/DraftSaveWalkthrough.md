@@ -53,7 +53,7 @@ public enum DraftSaveWalkthrough {
         let scope = report.coverage.oneLineSummary
         if !repaired, case .counterexample(let witness) = report.outcome {
             let replay = try witness.replay(from: start)
-            let steps = describe(witness.trace.compactMap(\.action))
+            let steps = describe(witness.transitions.compactMap(\.action))
             return "\(scope)\n\(steps)\nPublic replay reached revision \(replay.machine.state.revision)"
                 + " with saved revision \(replay.machine.state.savedRevision)."
         }
@@ -99,6 +99,9 @@ location identifies the failed rule. The arriving action and the changed badge
 identify the write to inspect.
 
 ## Replay and repair
+
+The walkthrough displays the observed actions from `witness.transitions`,
+including both edits in order. The initial snapshot is available separately.
 
 Keep the original machine configuration and complete starting snapshot.
 `witness.replay(from: start)` calls generated public `send` at each step.

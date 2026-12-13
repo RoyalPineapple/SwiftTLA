@@ -7,7 +7,7 @@ public enum DraftSaveWalkthrough {
         let scope = report.coverage.oneLineSummary
         if !repaired, case .counterexample(let witness) = report.outcome {
             let replay = try witness.replay(from: start)
-            let steps = describe(witness.trace.compactMap(\.action))
+            let steps = describe(witness.transitions.compactMap(\.action))
             return "\(scope)\n\(steps)\nPublic replay reached revision \(replay.machine.state.revision)"
                 + " with saved revision \(replay.machine.state.savedRevision)."
         }
