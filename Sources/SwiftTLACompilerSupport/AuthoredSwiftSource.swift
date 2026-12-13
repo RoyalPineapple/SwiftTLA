@@ -1,5 +1,12 @@
+import Dispatch
+import Foundation
 import SwiftParser
 import SwiftSyntax
+#if canImport(os)
+import os
+#else
+import Synchronization
+#endif
 
 /// Swift source accepted by model compilation, independent of how SwiftParser was built.
 package enum AuthoredSwiftSource {
@@ -18,8 +25,7 @@ package enum AuthoredSwiftSource {
     }
 
     package static func parse(_ source: String) throws -> SourceFileSyntax {
-        var parser = Parser(source, maximumNestingLevel: maximumNestingLevel)
-        let file = SourceFileSyntax.parse(from: &parser)
+        let file = parseOnDedicatedStack(source, as: .file).cast(SourceFileSyntax.self)
         try requireComplete(file)
         return file
     }
@@ -37,12 +43,49 @@ package enum AuthoredSwiftSource {
             return node
         }
         let source = node.description
-        var parser = Parser(source, maximumNestingLevel: maximumNestingLevel)
-        let parsed = Syntax(node).is(ExprSyntax.self)
-            ? Syntax(ExprSyntax.parse(from: &parser)) : Syntax(DeclSyntax.parse(from: &parser))
+        let parsed = parseOnDedicatedStack(source, as: Syntax(node).is(ExprSyntax.self) ? .expression : .declaration)
         try requireComplete(parsed)
         guard let reparsed = parsed.as(Node.self),
               reparsed.description.utf8.elementsEqual(source.utf8) else { throw Error.malformed }
         return reparsed
+    }
+
+    private enum Grammar: Sendable { case file, expression, declaration }
+
+    private static func parseOnDedicatedStack(_ source: String, as grammar: Grammar) -> Syntax {
+        let result = ParseResult()
+        let thread = Thread {
+            var parser = Parser(source, maximumNestingLevel: maximumNestingLevel)
+            let syntax: Syntax = switch grammar {
+            case .file: Syntax(SourceFileSyntax.parse(from: &parser))
+            case .expression: Syntax(ExprSyntax.parse(from: &parser))
+            case .declaration: Syntax(DeclSyntax.parse(from: &parser))
+            }
+            result.complete(with: syntax)
+        }
+        // SwiftParser's nesting bound limits recursion depth. Its Debug frames can still exceed
+        // the stack of a cooperative executor worker before reaching that bound.
+        thread.stackSize = 16 << 20
+        thread.start()
+        return result.wait()
+    }
+
+    private final class ParseResult: Sendable {
+        private let ready = DispatchSemaphore(value: 0)
+        #if canImport(os)
+        private let syntax = OSAllocatedUnfairLock<Syntax?>(initialState: nil)
+        #else
+        private let syntax = Mutex<Syntax?>(nil)
+        #endif
+
+        func complete(with result: Syntax) {
+            syntax.withLock { $0 = result }
+            ready.signal()
+        }
+
+        func wait() -> Syntax {
+            ready.wait()
+            return syntax.withLock { $0! }
+        }
     }
 }
