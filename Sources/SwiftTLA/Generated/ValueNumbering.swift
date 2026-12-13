@@ -393,7 +393,7 @@ enum ValueNumbering {
             })
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.GeneratedModelMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine {
         public typealias State = ValueNumbering.State
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration

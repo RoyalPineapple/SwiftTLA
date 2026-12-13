@@ -359,7 +359,7 @@ enum InitializationCertificate {
             })
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.GeneratedModelMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine {
         public typealias State = InitializationCertificate.State
         public typealias Action = InitializationCertificate.Action
         public typealias Configuration = InitializationCertificate.Configuration

@@ -353,7 +353,7 @@ enum DependencyOrder {
             })
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.GeneratedModelMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine {
         public typealias State = DependencyOrder.State
         public typealias Action = DependencyOrder.Action
         public typealias Configuration = DependencyOrder.Configuration

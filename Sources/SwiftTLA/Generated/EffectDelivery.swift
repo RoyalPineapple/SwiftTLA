@@ -364,7 +364,7 @@ enum EffectDelivery {
                     }
         })
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.GeneratedModelMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine {
         public typealias State = EffectDelivery.State
         public typealias Action = EffectDelivery.Action
         public typealias Configuration = EffectDelivery.Configuration
