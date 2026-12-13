@@ -90,6 +90,9 @@ Pin a published commit containing the API the client uses. The historical
 and `Coverage.oneLineSummary` used in the Draft Save walkthrough require the
 9S revision containing those changes.
 
+The [clean clock migration rehearsal](RemoteClientRehearsal.md#rehearse-a-migration-from-swifttla-010)
+runs the same midnight regression against the prior and current remote pins.
+
 | From the historical example | In the current generated-machine guide |
 |---|---|
 | Declaring shared fields with `scope.sharedVar` | Put the fields on the typed `State`. Declare legal starts with `initially:` or the typed initializer builder. |

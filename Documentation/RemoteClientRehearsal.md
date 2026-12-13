@@ -105,3 +105,57 @@ The rehearsal covers the paired Swift machine and native checking. The iOS
 app and formal export are separate exercises. Formal export uses the
 `SwiftTLANativeCompiler` product in tooling. Running TLC against its output
 also requires the separately pinned Java and TLC tools.
+
+## Rehearse a migration from SwiftTLA 0.1.0
+
+Use the historical tag and the published candidate to prepare isolated versions
+of one external clock feature. Each client copies the README clock model from
+its own SwiftTLA commit and depends on those two app products through remote
+SwiftPM. Both tests start at 23:59:59, send `.tick` and require midnight. The
+prior test uses the flat `ClockModel.makeMachine` and reads `transition.after`.
+The current test uses `ClockModel.Machine.makeMachine` and reads the committed
+`clock.state` after sending. Inspect the two model sources for the matching
+DSL migration from `scope.sharedVar` to authored fields on `State`.
+
+From a checkout of the published candidate, ensure the original `0.1.0` tag
+is available locally. Use runners without package mirrors or URL rewrites.
+The preparer checks that the tag points to the documented commit and copies
+each source from Git. It does not change the original source or manifest.
+
+```bash
+set -euo pipefail
+repo="$(pwd -P)"
+revision="$(git rev-parse HEAD)"
+prior=610283d522ee7fc42a8bad3a7c8397cdfdebac87
+migration_parent="$(mktemp -d "${TMPDIR:-/tmp}/swifttla-clock-migration.XXXXXX")"
+migration="$migration_parent/ClockMigration"
+python3 "$repo/scripts/prepare-client-migration.py" "$revision" "$migration"
+diff -u "$migration/Prior/Tests/ClockMigrationTests/ClockMigrationTests.swift" \
+    "$migration/Current/Tests/ClockMigrationTests/ClockMigrationTests.swift" || test "$?" -eq 1
+```
+
+On the development Mac, run each resolved client through the guarded route.
+
+```bash
+for version in Prior Current; do
+    expected="$revision"
+    if [ "$version" = Prior ]; then expected="$prior"; fi
+    (
+        cd "$migration/$version"
+        swift --version
+        swift package resolve
+        python3 "$repo/scripts/prepare-remote-client.py" --verify "$expected" .
+        git init -q
+        git add -- Package.swift Package.resolved Sources Tests
+        "$repo/scripts/local-validation.sh" swiftpm-test ClockMigrationTests 4
+        python3 "$repo/scripts/prepare-remote-client.py" --verify "$expected" .
+    )
+done
+```
+
+Record each manifest, lockfile, compiler version and actual test result. The
+historical release documented Xcode 16.4 and SwiftSyntax 600. Record the
+toolchain separately if the prior release needs its original compiler. This
+test covers the source and public transition API for one clock. Persisted
+model state, platform integration and any APIs used by a different feature
+need their own migration tests. See [the migration guide](Adoption.md#migrate-and-troubleshoot).
