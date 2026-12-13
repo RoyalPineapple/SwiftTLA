@@ -166,6 +166,43 @@ extension SequenceFoldExportTests {
         let failures = lines.filter { $0.hasPrefix("__SwiftTLAOverflowFailure") && $0.contains("_foldObservation_suffix") }
         #expect(failures.count == 4)
     }
+
+    @Test("TLC follows the opposite checked fold after reversing the sequence", .enabled(if: pinnedTLCIsInstalled))
+    func reversedSequenceExchangesForwardAndBackwardFailure() throws {
+        let bundle = try compiledFixture(SequenceDirectionMachine.self, in: "ArrayValueFixtures.swift").render().tlaBundle
+        func number(_ value: Int) -> String {
+            bundle.usesConfiguredInt64 ? ConfiguredInt64.literal(value) : String(value)
+        }
+        let probe = "ReversedCheckedFoldProbe"
+        let source = """
+            ---- MODULE \(probe) ----
+            EXTENDS \(bundle.root.name), TLC
+            Input == <<\(number(1)), \(number(2)), \(number(3))>>
+            Forward == <<\(number(Int.max)), \(number(1)), \(number(-1))>>
+            Reverse == <<\(number(-1)), \(number(1)), \(number(Int.max))>>
+            ProbeNext == IF values = Input THEN prepareOverflow \\/ prepareReversedOverflow
+                         ELSE IF result = \(number(0)) THEN sumLeft \\/ sumRight ELSE FALSE
+            Expected == IF values = Forward THEN ~ENABLED sumLeft /\\ ENABLED sumRight /\\ result \\in {\(number(0)), \(number(Int.max))}
+                        ELSE IF values = Reverse THEN ENABLED sumLeft /\\ ~ENABLED sumRight /\\ result \\in {\(number(0)), \(number(Int.max))}
+                        ELSE values = Input /\\ result = \(number(0))
+            ExpectedStates == TLCGet("stats").distinct = 5
+            ====
+            """
+        let cfg = """
+            INIT Init
+            NEXT ProbeNext
+            CHECK_DEADLOCK FALSE
+            INVARIANT Expected
+            POSTCONDITION ExpectedStates
+            """
+        var dependencies: [TLAModuleBundle.ModuleDependency] = [
+            .init(importingModule: probe, importedModule: bundle.root.name, structuralPath: [])
+        ]
+        if case .compiled(_, _, let imports) = bundle.provenance { dependencies += imports }
+        let outcome = try pinnedTLCRun(modules: bundle.files.map { ($0.name, $0.tla) } + [(probe, source)],
+            root: probe, cfg: cfg, id: "reversed-checked-fold", dependencies: dependencies)
+        #expect(outcome.outcome == .completed, "\(outcome.output)")
+    }
 }
 
 extension SequenceFoldExportTests {

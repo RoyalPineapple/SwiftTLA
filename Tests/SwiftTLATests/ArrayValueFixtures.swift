@@ -180,7 +180,7 @@ enum SequenceDirectionMachine {
     }
 
     enum Action: String, CaseIterable, Sendable {
-        case subtractLeft, subtractRight, prepareOverflow, sumLeft, sumRight
+        case subtractLeft, subtractRight, prepareOverflow, prepareReversedOverflow, sumLeft, sumRight
     }
 
     static var spec: TLASpec {
@@ -188,6 +188,7 @@ enum SequenceDirectionMachine {
             Do(Action.subtractLeft) { state.result.set(state.values.reduce(10) { $0 - $1 }) }
             Do(Action.subtractRight) { state.result.set(state.values.foldRight(10) { $0 - $1 }) }
             Do(Action.prepareOverflow) { state.values.set([Int.max, 1, -1]) }
+            Do(Action.prepareReversedOverflow) { state.values.set([-1, 1, Int.max]) }
             Do(Action.sumLeft) { state.result.set(state.values.reduce(0) { sum, item in sum + item }) }
             Do(Action.sumRight) { state.result.set(state.values.foldRight(0) { item, sum in item + sum }) }
         }
