@@ -471,6 +471,14 @@ struct CompiledSpecificationRendererTests {
         #expect(try renderer.evaluationFailures(divided).contains {
             if case .divisionByZero = $0.kind { true } else { false }
         })
+        var guardedDivision = divided
+        for _ in 0..<64 { guardedDivision = .and(.guard_(yes), guardedDivision) }
+        let direct = try renderer.evaluationFailures(divided)
+        let guarded = try renderer.evaluationFailures(guardedDivision)
+        #expect(guarded.map(\.operands) == direct.map(\.operands))
+        let prefix = String(repeating: "((TRUE) = TRUE /\\ ", count: 64)
+        let suffix = String(repeating: ")", count: 64)
+        #expect(guarded.map(\.predicate) == direct.map { prefix + $0.predicate + suffix })
     }
 
     @Test("Infallible assignments do not emit an evaluation-failure invariant")

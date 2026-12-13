@@ -1398,15 +1398,27 @@ struct CompiledTLARenderer {
 
     func evaluationFailures(_ action: CompiledActionExpr, retainingRHSBindings: Bool = false,
                             retainingAllRHSBindings: Bool = false, sharing scope: CandidateFailureScope? = nil) throws -> [RenderedEvaluationFailure] {
-        switch action {
-        case .assign(let variable, let value):
-            if let fold = try directFoldOutcome(value, consumer: "assign\(variable.ordinal)") {
-                return foldEvaluationFailures(fold)
-            }
-            return try expressionEvaluationFailures(value)
-        case .existsAction(let binder, let domain, let body):
-            let domainFailures = try expressionEvaluationFailures(domain)
-            let bodyFailures = try evaluationFailures(body, sharing: scope)
+        typealias Failures = [RenderedEvaluationFailure]
+        typealias Selection = (predicate: String, defined: String?)
+        struct Context {
+            var retainRHS = false
+            var retainAll = false
+            var scope: CandidateFailureScope?
+        }
+        enum Task {
+            case visit(CompiledActionExpr, Context)
+            case exists(BinderID, CompiledExpression, CompiledActionExpr, Failures, CandidateFailureScope?)
+            case bind(FailureDefinition, Context)
+            case branches(Selection, Failures, Bool)
+            case guardBody(Selection, Failures, Bool)
+            case conjunction(CompiledActionExpr)
+            case nextAlternative(CompiledActionExpr, CompiledActionExpr, Context)
+            case alternatives(String?)
+            case concatenate
+        }
+
+        func quantified(_ binder: BinderID, _ domain: CompiledExpression, _ body: CompiledActionExpr,
+                        _ domainFailures: Failures, _ bodyFailures: Failures, scope: CandidateFailureScope?) throws -> Failures {
             guard !bodyFailures.isEmpty else { return domainFailures }
             let defined = try evaluationDefined(domain)
             let uses = bodyFailures.reduce(0) { $0 + ($1.operands == nil ? 1 : 2) }
@@ -1426,116 +1438,170 @@ struct CompiledTLARenderer {
                     operands: operands,
                     kind: failure.kind)
             }
-        case .define(let binder, let value, let body):
-            // shortcut: consecutive bindings use an explicit stack; mixed action trees still recurse.
-            func definition(_ binder: BinderID, _ value: CompiledExpression) throws -> FailureDefinition {
-                if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
-                    return .init(binder: binder, value: value, defined: nil, fold: fold, failures: foldEvaluationFailures(fold))
-                }
-                return try .init(binder: binder, value: value, defined: evaluationDefined(value), fold: nil,
-                                 failures: expressionEvaluationFailures(value))
-            }
-            var definitions = [try definition(binder, value)]
-            var remaining = body
-            while case .define(let nestedBinder, let nestedValue, let nestedBody) = remaining {
-                definitions.append(try definition(nestedBinder, nestedValue))
-                remaining = nestedBody
-            }
-            // A non-repeatable binding without a definedness rule suppresses all later failure sites.
-            // Still validate the suffix, but do not outline definitions whose callers will be discarded.
-            let reachesSuffix = definitions.allSatisfy { $0.fold != nil || $0.defined != nil || repeatable($0.value) }
-            var failures = try evaluationFailures(remaining, retainingRHSBindings: retainingRHSBindings,
-                                                  retainingAllRHSBindings: retainingAllRHSBindings,
-                                                  sharing: reachesSuffix ? scope : nil)
-            for definition in definitions.reversed() {
-                let binder = definition.binder
-                var valueFailures = definition.failures.map { failure in
-                    if !retainingAllRHSBindings {
-                        guard retainingRHSBindings, case .overflow(.addition) = failure.kind else { return failure }
-                    }
-                    // Failure in this RHS cannot observe its own capture, even at a later addition node.
-                    return .init(predicate: failure.predicate, operands: failure.operands, kind: failure.kind,
-                        rhsBindingsBefore: [], observedBinding: retainingAllRHSBindings ? binder : nil)
-                }
-                // shortcut: values without a complete definedness rule still stop later-failure enumeration.
-                let fold = definition.fold
-                let defined = definition.defined
-                guard fold != nil || repeatable(definition.value) || defined != nil else {
-                    failures = valueFailures
-                    continue
-                }
-                let name = try binderName(binder)
-                let renderedValue = try fold?.value ?? state(definition.value)
-                let prefixValue = fold?.bind(renderedValue) ?? renderedValue
-                func bind(_ body: String) -> String { "(LET \(name) == \(renderedValue) IN \(body))" }
-                for failure in failures {
-                    let bound = bind(failure.predicate)
-                    let predicate = fold?.onSuccess(bound) ?? defined.map { "(IF \($0) THEN \(bound) ELSE FALSE)" } ?? bound
-                    let operands = failure.operands.map { fold?.onSuccess(bind($0), otherwise: "<<>>") ?? bind($0) }
-                    valueFailures.append(.init(predicate: predicate, operands: operands, kind: failure.kind,
-                        rhsBindingsBefore: failure.rhsBindingsBefore.map { [(name, prefixValue)] + $0 },
-                        observedBinding: failure.observedBinding))
-                }
-                failures = valueFailures
-            }
-            return failures
-        case .guard_(let condition):
-            return try expressionEvaluationFailures(condition)
-        case .ifElse(let condition, let yes, let no):
-            let conditionFailures = try expressionEvaluationFailures(condition)
-            guard let selection = try selectedCondition(condition) else { return conditionFailures }
-            let selected = try evaluationFailures(yes, retainingAllRHSBindings: retainingAllRHSBindings, sharing: scope).map {
-                let failure = "(IF \(selection.predicate) THEN \($0.predicate) ELSE FALSE)"
-                return RenderedEvaluationFailure(predicate: selection.defined.map { "(IF \($0) THEN \(failure) ELSE FALSE)" } ?? failure,
-                    operands: $0.operands, kind: $0.kind,
-                    rhsBindingsBefore: retainingAllRHSBindings ? $0.rhsBindingsBefore : nil,
-                    observedBinding: retainingAllRHSBindings ? $0.observedBinding : nil)
-            }
-            let unselected = try evaluationFailures(no, retainingAllRHSBindings: retainingAllRHSBindings, sharing: scope).map {
-                let failure = "(IF \(selection.predicate) THEN FALSE ELSE \($0.predicate))"
-                return RenderedEvaluationFailure(predicate: selection.defined.map { "(IF \($0) THEN \(failure) ELSE FALSE)" } ?? failure,
-                    operands: $0.operands, kind: $0.kind,
-                    rhsBindingsBefore: retainingAllRHSBindings ? $0.rhsBindingsBefore : nil,
-                    observedBinding: retainingAllRHSBindings ? $0.observedBinding : nil)
-            }
-            return conditionFailures + selected + unselected
-        case .and(.guard_(let condition), let body):
-            let conditionFailures = try expressionEvaluationFailures(condition)
-            guard let selection = try selectedCondition(condition) else {
-                return conditionFailures
-            }
-            return try conditionFailures + evaluationFailures(body, retainingRHSBindings: retainingRHSBindings,
-                retainingAllRHSBindings: retainingAllRHSBindings, sharing: scope).map {
-                let predicate = retainingAllRHSBindings
-                    ? "(IF \(selection.predicate) THEN \($0.predicate) ELSE FALSE)"
-                    : "((\(selection.predicate)) = TRUE /\\ \($0.predicate))"
-                return .init(predicate: selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate,
-                    operands: $0.operands, kind: $0.kind, rhsBindingsBefore: $0.rhsBindingsBefore,
-                    observedBinding: $0.observedBinding)
-            }
-        case .and(let lhs, let rhs):
-            let leftFailures = try evaluationFailures(lhs, retainingRHSBindings: retainingRHSBindings, sharing: scope)
-            let rightFailures = try evaluationFailures(rhs, retainingRHSBindings: retainingRHSBindings, sharing: scope)
-            guard !rightFailures.isEmpty else { return leftFailures }
-            let reachedRight = "(ENABLED (\(try self.action(lhs))))"
-            return leftFailures + rightFailures.map {
-                .init(predicate: "(\(reachedRight) /\\ \($0.predicate))", operands: $0.operands, kind: $0.kind,
-                    rhsBindingsBefore: $0.rhsBindingsBefore)
-            }
-        case .or(let lhs, let rhs):
-            if retainingAllRHSBindings {
-                return try evaluationFailures(lhs, retainingAllRHSBindings: true, sharing: scope)
-                    + evaluationFailures(rhs, retainingAllRHSBindings: true, sharing: scope)
-            }
-            let left = try evaluationFailures(lhs, sharing: scope)
-            let earlier = try anyFailurePredicate(lhs, sharing: scope)
-            let right = try evaluationFailures(rhs, sharing: scope).map { failure in
-                RenderedEvaluationFailure(predicate: earlier.map { "(IF \($0) THEN FALSE ELSE \(failure.predicate))" }
-                    ?? failure.predicate, operands: failure.operands, kind: failure.kind)
-            }
-            return left + right
-        default: return []
         }
+
+        func definition(_ binder: BinderID, _ value: CompiledExpression) throws -> FailureDefinition {
+            if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
+                return .init(binder: binder, value: value, defined: nil, fold: fold, failures: foldEvaluationFailures(fold))
+            }
+            return try .init(binder: binder, value: value, defined: evaluationDefined(value), fold: nil,
+                             failures: expressionEvaluationFailures(value))
+        }
+
+        func binding(_ definition: FailureDefinition, before failures: Failures, in context: Context) throws -> Failures {
+            let retainingAllRHSBindings = context.retainAll
+            let retainingRHSBindings = context.retainRHS
+            let binder = definition.binder
+            var valueFailures = definition.failures.map { failure in
+                if !retainingAllRHSBindings {
+                    guard retainingRHSBindings, case .overflow(.addition) = failure.kind else { return failure }
+                }
+                // Failure in this RHS cannot observe its own capture, even at a later addition node.
+                return .init(predicate: failure.predicate, operands: failure.operands, kind: failure.kind,
+                    rhsBindingsBefore: [], observedBinding: retainingAllRHSBindings ? binder : nil)
+            }
+            // shortcut: values without a complete definedness rule still stop later-failure enumeration.
+            let fold = definition.fold
+            let defined = definition.defined
+            guard fold != nil || repeatable(definition.value) || defined != nil else {
+                return valueFailures
+            }
+            let name = try binderName(binder)
+            let renderedValue = try fold?.value ?? state(definition.value)
+            let prefixValue = fold?.bind(renderedValue) ?? renderedValue
+            func bind(_ body: String) -> String { "(LET \(name) == \(renderedValue) IN \(body))" }
+            for failure in failures {
+                let bound = bind(failure.predicate)
+                let predicate = fold?.onSuccess(bound) ?? defined.map { "(IF \($0) THEN \(bound) ELSE FALSE)" } ?? bound
+                let operands = failure.operands.map { fold?.onSuccess(bind($0), otherwise: "<<>>") ?? bind($0) }
+                valueFailures.append(.init(predicate: predicate, operands: operands, kind: failure.kind,
+                    rhsBindingsBefore: failure.rhsBindingsBefore.map { [(name, prefixValue)] + $0 },
+                    observedBinding: failure.observedBinding))
+            }
+            return valueFailures
+        }
+
+        func selected(_ failures: Failures, by selection: Selection, whenTrue: Bool, retainingAll: Bool) -> Failures {
+            failures.map {
+                let predicate = whenTrue
+                    ? "(IF \(selection.predicate) THEN \($0.predicate) ELSE FALSE)"
+                    : "(IF \(selection.predicate) THEN FALSE ELSE \($0.predicate))"
+                return .init(predicate: selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate,
+                    operands: $0.operands, kind: $0.kind,
+                    rhsBindingsBefore: retainingAll ? $0.rhsBindingsBefore : nil,
+                    observedBinding: retainingAll ? $0.observedBinding : nil)
+            }
+        }
+
+        // Capture the reporting context when crossing each branch. The continuation
+        // consumes the child results in authored order, including empty failure lists.
+        let entry = Context(retainRHS: retainingRHSBindings, retainAll: retainingAllRHSBindings, scope: scope)
+        var pending: [Task] = [.visit(action, entry)]
+        var results: [Failures] = []
+        while let task = pending.popLast() {
+            switch task {
+            case .visit(let node, let context):
+                switch node {
+                case .assign(let variable, let value):
+                    if let fold = try directFoldOutcome(value, consumer: "assign\(variable.ordinal)") {
+                        results.append(foldEvaluationFailures(fold))
+                    } else {
+                        results.append(try expressionEvaluationFailures(value))
+                    }
+                case .unchanged:
+                    results.append([])
+                case .guard_(let condition):
+                    results.append(try expressionEvaluationFailures(condition))
+                case .existsAction(let binder, let domain, let body):
+                    pending.append(.exists(binder, domain, body, try expressionEvaluationFailures(domain), context.scope))
+                    pending.append(.visit(body, Context(scope: context.scope)))
+                case .define(let binder, let value, let body):
+                    let row = try definition(binder, value)
+                    var suffix = context
+                    // Validate the entire suffix, but do not outline unreachable callers.
+                    if row.fold == nil && row.defined == nil && !repeatable(value) { suffix.scope = nil }
+                    pending.append(.bind(row, context))
+                    pending.append(.visit(body, suffix))
+                case .ifElse(let condition, let yes, let no):
+                    let failures = try expressionEvaluationFailures(condition)
+                    guard let selection = try selectedCondition(condition) else {
+                        results.append(failures)
+                        continue
+                    }
+                    let child = Context(retainAll: context.retainAll, scope: context.scope)
+                    pending.append(.branches(selection, failures, context.retainAll))
+                    pending.append(.visit(no, child))
+                    pending.append(.visit(yes, child))
+                case .and(.guard_(let condition), let body):
+                    let failures = try expressionEvaluationFailures(condition)
+                    guard let selection = try selectedCondition(condition) else {
+                        results.append(failures)
+                        continue
+                    }
+                    pending.append(.guardBody(selection, failures, context.retainAll))
+                    pending.append(.visit(body, context))
+                case .and(let lhs, let rhs):
+                    let child = Context(retainRHS: context.retainRHS, scope: context.scope)
+                    pending.append(.conjunction(lhs))
+                    pending.append(.visit(rhs, child))
+                    pending.append(.visit(lhs, child))
+                case .or(let lhs, let rhs):
+                    let child = Context(retainAll: context.retainAll, scope: context.scope)
+                    if context.retainAll {
+                        pending.append(.concatenate)
+                        pending.append(.visit(rhs, child))
+                    } else {
+                        pending.append(.nextAlternative(lhs, rhs, child))
+                    }
+                    pending.append(.visit(lhs, child))
+                }
+            case .exists(let binder, let domain, let body, let failures, let scope):
+                let child = results.removeLast()
+                results.append(try quantified(binder, domain, body, failures, child, scope: scope))
+            case .bind(let row, let context):
+                let body = results.removeLast()
+                results.append(try binding(row, before: body, in: context))
+            case .branches(let selection, let failures, let retainAll):
+                let no = results.removeLast()
+                let yes = results.removeLast()
+                results.append(failures + selected(yes, by: selection, whenTrue: true, retainingAll: retainAll)
+                    + selected(no, by: selection, whenTrue: false, retainingAll: retainAll))
+            case .guardBody(let selection, let failures, let retainAll):
+                let body = results.removeLast()
+                results.append(failures + body.map {
+                    let predicate = retainAll
+                        ? "(IF \(selection.predicate) THEN \($0.predicate) ELSE FALSE)"
+                        : "((\(selection.predicate)) = TRUE /\\ \($0.predicate))"
+                    return .init(predicate: selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate,
+                        operands: $0.operands, kind: $0.kind, rhsBindingsBefore: $0.rhsBindingsBefore,
+                        observedBinding: $0.observedBinding)
+                })
+            case .conjunction(let lhs):
+                let right = results.removeLast()
+                guard !right.isEmpty else { continue }
+                let left = results.removeLast()
+                let reachedRight = "(ENABLED (\(try self.action(lhs))))"
+                results.append(left + right.map {
+                    .init(predicate: "(\(reachedRight) /\\ \($0.predicate))", operands: $0.operands, kind: $0.kind,
+                        rhsBindingsBefore: $0.rhsBindingsBefore)
+                })
+            case .nextAlternative(let lhs, let rhs, let child):
+                pending.append(.alternatives(try anyFailurePredicate(lhs, sharing: child.scope)))
+                pending.append(.visit(rhs, child))
+            case .alternatives(let earlier):
+                let right = results.removeLast()
+                let left = results.removeLast()
+                results.append(left + right.map { failure in
+                    .init(predicate: earlier.map { "(IF \($0) THEN FALSE ELSE \(failure.predicate))" }
+                        ?? failure.predicate, operands: failure.operands, kind: failure.kind)
+                })
+            case .concatenate:
+                let right = results.removeLast()
+                let left = results.removeLast()
+                results.append(left + right)
+            }
+        }
+        return results.removeLast()
     }
 
     private func expressionAnyFailure(_ value: CompiledExpression) throws -> String? {
