@@ -317,7 +317,8 @@ struct CompiledLowerer {
                     parameters: try compiledParameters(definition.parameters, scope: scope, at: "\(path).parameters"),
                     domain: nil,
                     body: try lower(definition.body, at: "\(path).body", scope: scope),
-                    isRecursive: false, capturedBindings: [], referencedOperators: []
+                    isRecursive: false, capturedBindings: [], referencedOperators: [],
+                    evaluatesArgumentsEagerly: definition.evaluatesArgumentsEagerly
                 )
             }
         let localRecursiveNames = Set(spec.recursiveFuncs.map(\.name))
@@ -1326,7 +1327,7 @@ struct CompiledLowerer {
             let boundScope = try bind(definition.parameters, at: "\(path).parameters", scope: scope)
             let parameters = try compiledParameters(definition.parameters, scope: boundScope, at: "\(path).parameters")
             let body = try lowerWithReferences(definition.body, at: "\(path).body", scope: boundScope)
-            return (id: id, parameters: parameters, body: body)
+            return (id: id, parameters: parameters, body: body, eager: definition.evaluatesArgumentsEagerly)
         }
         let numbers = Dictionary(uniqueKeysWithValues: lowered.enumerated().map { ($1.id, $0) })
         let calls = lowered.map { $0.body.operatorReferences.compactMap { numbers[$0] }.sorted() }
@@ -1336,7 +1337,7 @@ struct CompiledLowerer {
         return lowered.enumerated().map { index, definition in
             CompiledOperatorDefinition(id: definition.id, parameters: definition.parameters, domain: nil,
                 body: definition.body.expression, isRecursive: recursive.contains(index),
-                capturedBindings: [], referencedOperators: [])
+                capturedBindings: [], referencedOperators: [], evaluatesArgumentsEagerly: definition.eager)
         }
     }
 
@@ -1879,7 +1880,8 @@ struct CompiledLowerer {
                     var bindings: [(
                         id: OperatorID,
                         parameters: [BinderID],
-                        hasDomain: Bool
+                        hasDomain: Bool,
+                        eager: Bool
                     )] = []
                     var children: [(expression: StateExpr, path: String)] = []
                     var childScopes: [BindingScope] = []
@@ -1904,7 +1906,7 @@ struct CompiledLowerer {
                         }
                         children.append((operation.body, "\(operationPath).body"))
                         childScopes.append(parameterScope)
-                        bindings.append((id, parameters, hasDomain))
+                        bindings.append((id, parameters, hasDomain, operation.evaluatesArgumentsEagerly))
                     }
                     children.append((body, "\(path).body"))
                     childScopes.append(nested)
@@ -1917,7 +1919,8 @@ struct CompiledLowerer {
                             domain: CompiledExpression?,
                             body: CompiledExpression,
                             references: Set<OperatorID>,
-                            captures: Set<BinderID>
+                            captures: Set<BinderID>,
+                            eager: Bool
                         )] = []
                         for binding in bindings {
                             let domain: LoweredStateExpression?
@@ -1935,7 +1938,8 @@ struct CompiledLowerer {
                                 domain?.expression,
                                 body.expression,
                                 body.operatorReferences.union(domain?.operatorReferences ?? []),
-                                body.bindingReferences.union(domain?.bindingReferences ?? []).intersection(enclosingBindings)
+                                body.bindingReferences.union(domain?.bindingReferences ?? []).intersection(enclosingBindings),
+                                binding.eager
                             ))
                         }
                         guard index == plans.count - 1, let body = plans.last else {
@@ -1958,7 +1962,7 @@ struct CompiledLowerer {
                             declarations: declarations.map {
                                 .init(id: $0.id, parameters: $0.parameters.map { .value($0) }, domain: $0.domain,
                                     body: $0.body, isRecursive: recursive.contains($0.id),
-                                    capturedBindings: $0.captures, referencedOperators: $0.references)
+                                    capturedBindings: $0.captures, referencedOperators: $0.references, evaluatesArgumentsEagerly: $0.eager)
                             }
                         )
                     })

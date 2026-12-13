@@ -33,7 +33,14 @@ public struct LocalOperator: Hashable, Sendable {
     public let body: StateExpr
     let sourceIssue: SourceModelIssue?
 
+    package let evaluatesArgumentsEagerly: Bool
+
     public init(_ name: String, parameters: [String] = [], domain: StateExpr? = nil, body: StateExpr) {
+        self.init(name, parameters: parameters, domain: domain, body: body, evaluatesArgumentsEagerly: false)
+    }
+
+    package init(_ name: String, parameters: [String], domain: StateExpr? = nil, body: StateExpr, evaluatesArgumentsEagerly: Bool) {
+        self.evaluatesArgumentsEagerly = evaluatesArgumentsEagerly
         self.name = name
         self.parameters = parameters
         self.domain = domain
@@ -122,6 +129,7 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
     public let body: StateExpr
     public let plusCalPhase: AuthoredPlusCalDeclarationPhase
     public let plusCalDependencies: [String]
+    package let evaluatesArgumentsEagerly: Bool
     let sourceIssue: SourceModelIssue?
 
     public init(
@@ -131,6 +139,14 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
         plusCalPhase: AuthoredPlusCalDeclarationPhase = .prelude,
         plusCalDependencies: [String] = []
     ) {
+        self.init(name: name, parameters: parameters, body: body, plusCalPhase: plusCalPhase,
+            plusCalDependencies: plusCalDependencies, evaluatesArgumentsEagerly: false)
+    }
+
+    package init(name: String, parameters: [FormalParameter], body: StateExpr,
+                 plusCalPhase: AuthoredPlusCalDeclarationPhase = .prelude, plusCalDependencies: [String] = [],
+                 evaluatesArgumentsEagerly: Bool) {
+        self.evaluatesArgumentsEagerly = evaluatesArgumentsEagerly
         self.name = name
         self.parameters = parameters
         self.body = body

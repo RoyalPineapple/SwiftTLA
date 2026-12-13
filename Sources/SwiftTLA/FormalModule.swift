@@ -417,7 +417,8 @@ package struct FormalModuleClosure: Sendable {
               name: "\(namespace)!\(definition.name)", parameters: scoped.parameters,
               body: StateExpr.renamingRecursiveCalls(in: scoped.body) {
                 definitionNames.contains($0) ? "\(namespace)!\($0)" : $0
-              }
+              },
+              evaluatesArgumentsEagerly: scoped.evaluatesArgumentsEagerly
             )
           }
         }

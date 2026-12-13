@@ -1288,7 +1288,8 @@ enum AlgorithmLowerer {
                             body: rewritten(
                                 operation.body,
                                 localRoots: localRoots.subtracting(operation.parameters)
-                            )
+                            ),
+                            evaluatesArgumentsEagerly: operation.evaluatesArgumentsEagerly
                         )
                     },
                     rewritten(body, localRoots: localRoots)

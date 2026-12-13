@@ -171,7 +171,7 @@ extension ParserSession {
             parameters: signature.parameters.map { parameter in
                 parameter.arity.map { .operator(parameter.name, arity: $0) } ?? .value(parameter.name, typeName: parameter.typeName)
             },
-            body: result, plusCalPhase: .define, plusCalDependencies: dependencies)
+            body: result, plusCalPhase: .define, plusCalDependencies: dependencies, evaluatesArgumentsEagerly: true)
     }
 
     /// The local operator takes one value. Higher-order operands remain in the outer helper's lexical scope.
@@ -197,7 +197,7 @@ extension ParserSession {
         let localScope = recursiveScope.extending(binding: name, to: .variable(parameterName),
             shape: helperShape(parameter.type, generics: generics, bindings: [:]))
         let expression = try decodeHelperLocalBody(body, scope: localScope, helper: helper)
-        return (LocalOperator(function, parameters: [parameterName], body: expression), recursiveScope)
+        return (LocalOperator(function, parameters: [parameterName], body: expression, evaluatesArgumentsEagerly: true), recursiveScope)
     }
 
     private func decodeHelperLocalBody(

@@ -9,6 +9,7 @@ package struct ResolvedFunction: Sendable {
     package let resultType: CompiledValueType
     package let body: CompiledExpression
     package let domainGuard: CompiledExpression?
+    package var eagerArgumentCount = 0
 }
 
 /// Where a function that is an instance of a local (LET) operator was declared.

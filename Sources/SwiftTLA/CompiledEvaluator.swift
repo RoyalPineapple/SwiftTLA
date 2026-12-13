@@ -365,6 +365,7 @@ private enum EvaluatorTask {
     )
     case boundEnabledness(ActionID)
     case callReturn
+    case discardEvaluatedValue
     case localDomain(CompiledExpression, scope: EvaluatorScope)
     case store(EvaluatorThunk)
 }
@@ -680,9 +681,11 @@ struct CompiledEvaluator: Sendable {
                 }
                 try beginCall(tasks: &tasks, depth: &recursiveDepth)
                 var callScope = boundOperation.scope
+                var eager: [BinderID] = []
                 for (parameter, argument) in zip(parameters, arguments) {
                     switch (parameter, argument) {
                     case (.value(let binder, _), .value(let expression)):
+                        if definition.evaluatesArgumentsEagerly { eager.append(binder) }
                         callScope.bindings = callScope.bindings.binding(
                             expression,
                             from: argumentScope,
@@ -727,12 +730,16 @@ struct CompiledEvaluator: Sendable {
                 } else {
                     tasks.append(.expression(body, callScope))
                 }
+                scheduleEagerArguments(eager, scope: callScope, tasks: &tasks)
 
             case .boundEnabledness(let id):
                 let argument = try popValue(from: &values)
                 values.append(.boolean(try isEnabled(id, argument)))
             case .callReturn:
                 recursiveDepth -= 1
+
+            case .discardEvaluatedValue:
+                _ = try popValue(from: &values)
 
             case .localDomain(let body, let scope):
                 if try popValue(from: &values) == .boolean(false) {
@@ -963,6 +970,8 @@ struct CompiledEvaluator: Sendable {
                     } else {
                         tasks.append(.expression(function.body, callScope))
                     }
+                    scheduleEagerArguments(function.parameters.prefix(function.eagerArgumentCount).map(\.binder),
+                        scope: callScope, tasks: &tasks)
                 case .checkedCall:
                     throw CompiledEvaluationError.unresolvedOperator
                 case .operatorApplication(let operation, let arguments):
@@ -1017,6 +1026,13 @@ struct CompiledEvaluator: Sendable {
 }
 
 private extension CompiledEvaluator {
+    func scheduleEagerArguments(_ binders: [BinderID], scope: EvaluatorScope, tasks: inout [EvaluatorTask]) {
+        for binder in binders.reversed() {
+            tasks.append(.discardEvaluatedValue)
+            tasks.append(.expression(.boundValue(binder), scope))
+        }
+    }
+
     func beginCall(tasks: inout [EvaluatorTask], depth: inout Int) throws {
         guard depth < _NativeMachineOperations.maximumRecursiveDepth else {
             throw EvalError.recursionDepthExceeded(_NativeMachineOperations.maximumRecursiveDepth)

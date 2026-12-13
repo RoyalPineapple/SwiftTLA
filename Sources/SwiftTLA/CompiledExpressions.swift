@@ -328,6 +328,7 @@ package struct CompiledOperatorDefinition: Sendable {
     package let capturedBindings: Set<BinderID>
     /// Calls can also depend on the captures of other local declarations.
     package let referencedOperators: Set<OperatorID>
+    var evaluatesArgumentsEagerly = false
 }
 
 /// The shared transition structure over compiled expressions.

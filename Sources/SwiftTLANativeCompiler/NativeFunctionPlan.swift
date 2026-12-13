@@ -42,10 +42,11 @@ enum NativeFunctionPlan: Sendable {
         }
         let parameters = Set(resolved.parameters.map(\.binder))
         let prefix = Self.entryReads(resolved.body, parameters: parameters)
-        var seen: Set<BinderID> = []
-        let order = prefix.bindings.filter { seen.insert($0).inserted }
-        // Forcing these arguments preserves the original first-use order. Once
-        // forced, a tail argument captures values instead of a chain of thunks.
+        let eager = resolved.parameters.prefix(resolved.eagerArgumentCount).map(\.binder)
+        var seen = Set(eager)
+        let order = eager + prefix.bindings.filter { seen.insert($0).inserted }
+        // Swift value arguments run at entry. Formal arguments may be forced
+        // here only where their first use precedes any other fallible operation.
         guard let body = Self.lower(resolved.body, returningTo: function, visited: [function], functions: functions),
               seen == parameters || Self.canDeferArguments(in: body, parameters: resolved.parameters.map(\.binder),
                   deferred: parameters.subtracting(seen))

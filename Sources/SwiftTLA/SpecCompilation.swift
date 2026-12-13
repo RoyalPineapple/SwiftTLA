@@ -2589,7 +2589,8 @@ private struct CanonicalSpecificationEncoder {
                 return node("operatorParameter", [canonical, String(arity)])
             }
         }
-        return node("operator-definition", [
+        let tag = definition.evaluatesArgumentsEagerly ? "swift-operator-definition" : "operator-definition"
+        return node(tag, [
             definition.name,
             canonicalList(parameters),
             node("expression", [stateKey(definition.body, environment: environment, next: &next)])

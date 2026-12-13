@@ -222,7 +222,8 @@ extension StateExpr {
                         operation.name,
                         parameters: scoped.parameters,
                         domain: operation.domain.map(sub),
-                        body: scoped.body
+                        body: scoped.body,
+                        evaluatesArgumentsEagerly: operation.evaluatesArgumentsEagerly
                     )
                 },
                 sub(body)
@@ -415,7 +416,8 @@ extension StateExpr {
                             rename(operation.name),
                             parameters: operation.parameters,
                             domain: lowered.0,
-                            body: lowered.1
+                            body: lowered.1,
+                            evaluatesArgumentsEagerly: operation.evaluatesArgumentsEagerly
                         )
                     },
                     loweredBody
@@ -450,6 +452,6 @@ extension FormalOperatorDefinition {
             updatedParameters[index] = .value(name)
         }
         return Self(name: name, parameters: updatedParameters, body: scoped.body,
-            plusCalPhase: plusCalPhase, plusCalDependencies: plusCalDependencies)
+            plusCalPhase: plusCalPhase, plusCalDependencies: plusCalDependencies, evaluatesArgumentsEagerly: evaluatesArgumentsEagerly)
     }
 }

@@ -373,7 +373,8 @@ func stateKey(_ expression: StateExpr, environment: [String: String], next: inou
         case .letOperatorAfterBody(let operators, let index, let body, let environment, let declarations, let domain, let parameters):
             let operation = operators[index]
             let operationBody = parts.removeLast()
-            let declaration = "local(\(operation.name),[\(parameters.joined(separator: ","))],\(domain),\(operationBody))"
+            let kind = operation.evaluatesArgumentsEagerly ? "swiftLocal" : "local"
+            let declaration = "\(kind)(\(operation.name),[\(parameters.joined(separator: ","))],\(domain),\(operationBody))"
             tasks.append(.letOperators(operators, index: index + 1, body: body, environment: environment, declarations: declarations + [declaration]))
         case .expression(let expression, let environment):
             switch expression {

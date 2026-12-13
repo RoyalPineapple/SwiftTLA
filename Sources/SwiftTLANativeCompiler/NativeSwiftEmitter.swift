@@ -902,6 +902,7 @@ struct NativeSwiftEmitter {
 
     private struct OperatorInputs {
         var variables: Set<VariableID> = []
+        var readParameters: Set<BinderID> = []
         var configuration = false
         var contextDependent = false
         var expressions: Set<CompiledExpression> = []
@@ -937,6 +938,7 @@ struct NativeSwiftEmitter {
                 }
                 nodes.append(contentsOf: node.children)
             }
+            if function == id { inputs.readParameters = reads.intersection(resolved.parameters.map(\.binder)) }
             reads.subtract(bound)
             if !reads.isSubset(of: parameters) { inputs.contextDependent = true }
             if !reads.isDisjoint(with: parameters) { inputs.configuration = true }
@@ -1001,6 +1003,7 @@ struct NativeSwiftEmitter {
     private mutating func operatorDeclaration(_ id: ResolvedFunctionID, name functionName: String,
         state: String, activeFunctions: Set<ResolvedFunctionID>, sharedInputs: OperatorInputs? = nil) throws -> String {
         let resolved = program[id]
+        let readParameters = sharedInputs?.readParameters ?? operatorInputs(id).readParameters
         var declarations: [String] = []
         var nested: [BinderID: String] = [:]
         for (parameter, type) in resolved.parameters {
@@ -1029,8 +1032,9 @@ struct NativeSwiftEmitter {
             let inputs = parameterOrder.map {
                 "var _tailArgument\($0.ordinal) = _input\($0.ordinal)"
             }.joined(separator: "\n")
-            let values = parameterOrder.map {
-                "let _tailValue\($0.ordinal) = try _tailArgument\($0.ordinal)()"
+            let values = parameterOrder.map { parameter in
+                let binding = readParameters.contains(parameter) ? "let _tailValue\(parameter.ordinal)" : "_"
+                return "\(binding) = try _tailArgument\(parameter.ordinal)()"
             }.joined(separator: "\n")
             var tailBindings: [BinderID: String] = [:]
             let deferredParameters = resolved.parameters.map(\.binder).filter { !parameterOrder.contains($0) }
@@ -1096,7 +1100,8 @@ struct NativeSwiftEmitter {
             var argumentBindings: [String] = []
             for parameter in functionPlan.parameterOrder {
                 let name = binder(parameter)
-                argumentBindings.append("let \(name) = try _input\(parameter.ordinal)()")
+                let binding = readParameters.contains(parameter) ? "let \(name)" : "_"
+                argumentBindings.append("\(binding) = try _input\(parameter.ordinal)()")
                 nested[parameter] = name
             }
             for (parameter, type) in resolved.parameters where !eagerParameters.contains(parameter) {
@@ -1175,13 +1180,24 @@ struct NativeSwiftEmitter {
             return "\(binding)\n\(bodyCode)"
         case .call(let target, let arguments, let body):
             let callee = program[target]
+            let readParameters = operatorInputs(target).readParameters
             var nested = substitutions
             var bindings: [String] = []
-            for ((parameter, type), argument) in zip(callee.parameters, arguments) {
+            for (index, pair) in zip(callee.parameters, arguments).enumerated() {
+                let ((parameter, type), argument) = pair
                 let getter = "_tailRead\(target.ordinal)_\(parameter.ordinal)"
                 let value = try expression(argument, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-                bindings.append(try cachedBinding(named: getter, type: type, value: value))
-                nested[parameter] = "(try \(getter)())"
+                if index < callee.eagerArgumentCount {
+                    if readParameters.contains(parameter) {
+                        bindings.append("let \(getter): \(try swiftType(type)) = \(value)")
+                        nested[parameter] = getter
+                    } else {
+                        bindings.append("_ = \(value)")
+                    }
+                } else {
+                    bindings.append(try cachedBinding(named: getter, type: type, value: value))
+                    nested[parameter] = "(try \(getter)())"
+                }
             }
             let domainGuard = try callee.domainGuard.map {
                 "guard \(try expression($0, state: state, substitutions: nested, activeFunctions: activeFunctions)) else { throw NativeMachineEvaluationError.functionArgumentOutsideDomain }"

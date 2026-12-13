@@ -14,7 +14,8 @@ extension CompiledProgram {
             operatorNames: inputs.bindings.operatorNames, importedDefinitions: inputs.importedDefinitions(),
             nextBinder: (inputs.bindings.binders.keys.map(\.ordinal).max() ?? -1) + 1,
             plusCalDefineOperators: inputs.plusCalDefineOperators,
-            declaredParameters: inputs.semantics.operators.definitions.mapValues(\.parameters)).resolve()
+            declaredParameters: operators.definitions.mapValues(\.parameters),
+            eagerOperators: Set(operators.definitions.values.filter(\.evaluatesArgumentsEagerly).map(\.id))).resolve()
         if !program.importedFunctionDefinitions.isEmpty { program.importedInstances = inputs.importedInstances() }
         self = program
     }
@@ -76,6 +77,7 @@ private final class ProgramResolver {
     var binderNames: [BinderID: String]
     /// The parameters that each operator of the compilation declares, value and operator parameters in order.
     let declaredParameters: [OperatorID: [CompiledFormalParameter]]
+    let eagerOperators: Set<OperatorID>
     /// For each function, the functions its body calls through an operator parameter, and that parameter.
     var parameterCalls: [ResolvedFunctionID: [ResolvedFunctionID: OperatorID]] = [:]
     /// For each function, the functions its body calls directly.
@@ -87,7 +89,9 @@ private final class ProgramResolver {
 
     init(checked: CompiledProgram, types: CompiledTypeContext, authoredNames: [OperatorID: String],
          operatorNames: [OperatorID: String], importedDefinitions: [OperatorID: ImportedDefinition], nextBinder: Int,
-         plusCalDefineOperators: Set<OperatorID> = [], declaredParameters: [OperatorID: [CompiledFormalParameter]] = [:]) {
+         plusCalDefineOperators: Set<OperatorID> = [], declaredParameters: [OperatorID: [CompiledFormalParameter]] = [:],
+         eagerOperators: Set<OperatorID> = []) {
+        self.eagerOperators = eagerOperators
         self.declaredParameters = declaredParameters
         self.nextBinder = nextBinder
         self.plusCalDefineOperators = plusCalDefineOperators
@@ -448,7 +452,8 @@ private final class ProgramResolver {
         let body = try expression(checkedBody, function: id, captures: captures)
         let domainGuard = try checkedGuard.map { try expression($0, function: id, captures: captures) }
         functions[id.ordinal] = .init(parameters: call.parameters + parameters.map { ($0.binder, $0.type) },
-            resultType: call.result, body: body, domainGuard: domainGuard)
+            resultType: call.result, body: body, domainGuard: domainGuard,
+            eagerArgumentCount: eagerOperators.contains(key.operation.declarationID) ? call.parameters.count : 0)
         return id
     }
 }

@@ -14,12 +14,15 @@ enum SwiftHelperArgumentsModel: Sendable {
         case unusedFailure
         case skipped
         case success
+        case formal
     }
 
     static func second(_ first: Int, _ second: Int) -> Int { second }
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
+            FormalDefinition("FormalSecond", parameters: [.value("left"), .value("right")],
+                body: StateExpr.variable("right"))
             Do(Action.competingFailures) {
                 Assign(state.result, to: second(state.largest + 1, 1 / state.divisor))
             }
@@ -32,6 +35,9 @@ enum SwiftHelperArgumentsModel: Sendable {
             }
             Do(Action.success) {
                 Assign(state.result, to: second(state.largest, 7))
+            }
+            Do(Action.formal) {
+                Assign(state.result, to: FormalCall(as: Int.self, "FormalSecond", state.largest + 1, 7))
             }
         }
     }

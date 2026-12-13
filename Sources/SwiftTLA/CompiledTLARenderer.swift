@@ -73,9 +73,17 @@ private struct CheckedCallOutcome {
     let call: String
     let local: String
     let sites: [CheckedCallSite]
+    let argumentSites: [OrderedEvaluationSite]
 
-    var successPrefix: String { "(LET \(local) == \(call) IN IF \(local).site = 0 THEN (" }
-    var successSuffix: String { ") ELSE FALSE)" }
+    var successPrefix: String {
+        argumentSites.map { "(IF \($0.guard_) THEN " }.joined()
+            + "(LET \(local) == \(call) IN IF \(local).site = 0 THEN ("
+    }
+    var successSuffix: String { ") ELSE FALSE)" + String(repeating: " ELSE FALSE)", count: argumentSites.count) }
+
+    var evaluationSites: [OrderedEvaluationSite] {
+        argumentSites + sites.enumerated().map { $0.element.observation(call, site: $0.offset + 1) }
+    }
 }
 
 private enum CheckedCallSite {
@@ -1952,27 +1960,41 @@ struct CompiledTLARenderer {
     }
 
     private func checkedCallOutcome(
-        _ expression: CompiledExpression, stateNames: [VariableID: String] = [:]
+        _ expression: CompiledExpression, stateNames: [VariableID: String] = [:], forArgument: Bool = false
     ) throws -> CheckedCallOutcome? {
         let value = expression.computation
         guard configuredInt64 == nil, case .call(let id) = value.operation,
-              value.children.allSatisfy({ repeatable($0.computation) }),
               !checkedCalls.unavailable.contains(id) else { return nil }
-        if checkedCalls.definitions[id] == nil {
-            guard let definition = try checkedCallDefinition(id) else {
+        // Value arguments of a Swift helper have already run when its body starts.
+        // Generated captures and TLA+ value arguments retain their by-name binding.
+        let eagerCount = functions[id.ordinal].eagerArgumentCount
+        guard value.children.dropFirst(eagerCount).allSatisfy({ repeatable($0.computation) }) else { return nil }
+        var argumentSites: [OrderedEvaluationSite] = []
+        for child in value.children.prefix(eagerCount) where !repeatable(child.computation) {
+            guard let evaluation = try orderedFallibleEvaluation(child, stateNames: stateNames, forArgument: true) else { return nil }
+            argumentSites += evaluation.sites
+        }
+        let definition: CheckedCallDefinition
+        if let existing = checkedCalls.definitions[id] {
+            definition = existing
+        } else {
+            guard let candidate = try checkedCallDefinition(id) else {
                 checkedCalls.unavailable.insert(id)
                 return nil
             }
-            checkedCalls.definitions[id] = definition
+            definition = candidate
+            if !candidate.sites.isEmpty || !argumentSites.isEmpty {
+                checkedCalls.definitions[id] = definition
+            }
         }
-        let definition = checkedCalls.definitions[id]!
+        guard forArgument || !definition.sites.isEmpty || !argumentSites.isEmpty else { return nil }
         let arguments = try value.children.map { child in
             "[site |-> 0, operands |-> <<>>, value |-> \(try state(child, stateNames: stateNames))]"
         } + definition.stateCaptures.map { id in
             try stateNames[id] ?? variableName(id)
         }
         return CheckedCallOutcome(call: callSyntax(definition.name, arguments), local: definition.name + "Result",
-            sites: definition.sites)
+            sites: definition.sites, argumentSites: argumentSites)
     }
 
     private func callSyntax(_ name: String, _ arguments: [String]) -> String {
@@ -2031,7 +2053,12 @@ struct CompiledTLARenderer {
                     arguments.append(argument)
                 }
                 pending.append(id)
-                return callSyntax(function(id), arguments)
+                let count = functions[id.ordinal].eagerArgumentCount
+                let names = arguments.prefix(count).map { _ in local() }
+                let call = callSyntax(function(id), names + arguments.dropFirst(count))
+                return zip(names, arguments).reversed().reduce(call) { next, pair in
+                    bind(pair.0, pair.1, then: next)
+                }
             case .letValue(let id):
                 guard let valueCell = try body(value.children[0], bindings: bindings) else { return nil }
                 let binder = local()
@@ -2136,7 +2163,6 @@ struct CompiledTLARenderer {
             signatures.append(callSyntax(function(id), parameters.map { _ in "_" }))
             bodies.append("\(callSyntax(function(id), parameters)) == \(expression)")
         }
-        guard !sites.isEmpty else { return nil }
         let arguments = functions[entry.ordinal].parameters.map { _ in local() }
         // The local functions share the state values supplied by the caller, including substituted names.
         let captured = stateCaptures.sorted { $0.ordinal < $1.ordinal }
@@ -2193,7 +2219,8 @@ struct CompiledTLARenderer {
     }
 
     private func orderedFallibleEvaluation(
-        _ expression: CompiledExpression, stateNames: [VariableID: String], directFoldConsumer: String? = nil
+        _ expression: CompiledExpression, stateNames: [VariableID: String], directFoldConsumer: String? = nil,
+        forArgument: Bool = false
     ) throws -> (sites: [OrderedEvaluationSite], fold: DirectFoldOutcome?)? {
         var checkedFoldCount = 0
         var hasCheckedCall = false
@@ -2210,11 +2237,9 @@ struct CompiledTLARenderer {
         func collect(_ value: CompiledExpression) throws -> [OrderedEvaluationSite]? {
             switch value.operation {
             case .call:
-                guard let outcome = try checkedCallOutcome(value, stateNames: stateNames) else { return nil }
+                guard let outcome = try checkedCallOutcome(value, stateNames: stateNames, forArgument: forArgument) else { return nil }
                 hasCheckedCall = true
-                return outcome.sites.enumerated().map {
-                    $0.element.observation(outcome.call, site: $0.offset + 1)
-                }
+                return outcome.evaluationSites
             case .convert:
                 guard value.children.count == 1 else { return nil }
                 return try collect(value.children[0])
@@ -2390,6 +2415,7 @@ struct CompiledTLARenderer {
             return ([], .init(name: cell.binding, cell: cell.value, inputs: operands.inputs, combinations: operands.combinations))
         }
         guard let sites = try collect(expression) else { return nil }
+        if forArgument { return (sites, nil) }
         let hasSpecialFailure = sites.contains {
             switch $0 {
             case .noMatchingCase, .divisionByZero, .negativeModuloDivisor, .functionArgumentOutsideDomain,
