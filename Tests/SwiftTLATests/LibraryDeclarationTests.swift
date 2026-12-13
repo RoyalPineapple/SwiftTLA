@@ -1,5 +1,6 @@
 import SharedTypeFixtures
 import Testing
+import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLANativeCompiler
 
@@ -19,14 +20,19 @@ struct LibraryDeclarationTests {
         #expect(overflowing.snapshot == before)
     }
 
-    @Test("The source compiler and installed macro bind a configuration to the same linked declaration")
-    func configurationOwnsLinkedCompilation() throws {
-        typealias Model = ConfiguredLibraryModel
+    private static func configuredLibraryModels() throws -> (original: CompiledModel, changedLink: CompiledModel) {
         let source = packageRoot().appendingPathComponent("Tests/SwiftTLATests/LibraryDeclarationFixtures.swift")
         let original = try CompiledModel(contentsOf: source, declarationNamed: "ConfiguredLibraryModel",
             linked: TLAStandardLibrary.linked + [CounterLibrary.self])
         let changedLink = try CompiledModel(contentsOf: source, declarationNamed: "ConfiguredLibraryModel",
             linked: TLAStandardLibrary.linked + [FirstLibraryNamespace.CounterLibrary.self])
+        return (original, changedLink)
+    }
+
+    @Test("The source compiler and installed macro bind a configuration to the same linked declaration")
+    func configurationOwnsLinkedCompilation() throws {
+        typealias Model = ConfiguredLibraryModel
+        let (original, changedLink) = try Self.configuredLibraryModels()
         let configuration = Model.Configuration(amount: 3)
         #expect(Model.Configuration.modelCompilationIdentity == original.program.identity.value)
         #expect(changedLink.program.identity != original.program.identity)
@@ -37,7 +43,8 @@ struct LibraryDeclarationTests {
         #expect(machine.state.count == 4)
         let selected = try original.render(configuration: configuration).tlaBundle
         #expect(selected == (try original.render(configuration: configuration.formalParameters()).tlaBundle))
-        #expect(selected.tla.contains("CounterLibrary!advance(amount)"))
+        try selected.validateDeclaredClosure()
+        #expect(selected.imports.map(\.name) == ["CounterLibrary"])
 
         do {
             _ = try changedLink.render(configuration: configuration)
@@ -47,8 +54,48 @@ struct LibraryDeclarationTests {
             #expect(diagnostic.path == "configuration")
         }
         let explicitlyRebound = try changedLink.render(configuration: configuration.formalParameters()).tlaBundle
+        try explicitlyRebound.validateDeclaredClosure()
         #expect(explicitlyRebound.imports != selected.imports)
         #expect(explicitlyRebound.imports.contains { $0.name == "CounterLibrary" && $0.tla.contains("101") })
+    }
+
+    @Test("TLC follows the configured checked call and distinguishes a different linked body",
+          .enabled(if: pinnedTLCIsInstalled))
+    func configuredCheckedCallUsesLinkedBody() throws {
+        let (original, changedLink) = try Self.configuredLibraryModels()
+        let configuration = ConfiguredLibraryModel.Configuration(amount: 3)
+        let selected = try original.render(configuration: configuration).tlaBundle
+        let rebound = try changedLink.render(configuration: configuration.formalParameters()).tlaBundle
+        let name = "ConfiguredLibraryProbe"
+
+        func check(_ bundle: TLAModuleBundle, expected: Int, id: String) throws -> (outcome: TLCExecutionOutcome, output: String) {
+            guard case .compiled(_, _, let dependencies) = bundle.provenance else {
+                throw TestProbeError.missingCompilerDependencies
+            }
+            let source = #"""
+            ---- MODULE \#(name) ----
+            EXTENDS \#(bundle.root.name), TLC
+            LibraryCount == count \in {0, \#(expected)}
+            LibraryStates == TLCGet("stats").distinct = 2
+            ====
+            """#
+            return try pinnedTLCRun(modules: bundle.files.map { ($0.name, $0.tla) } + [(name, source)],
+                root: name, cfg: bundle.cfg + "\nINVARIANT LibraryCount\nPOSTCONDITION LibraryStates\n", id: id,
+                dependencies: dependencies + [.init(importingModule: name, importedModule: bundle.root.name, structuralPath: [])])
+        }
+
+        let selectedResult = try check(selected, expected: 4, id: "configured-library-original")
+        try #require(selectedResult.outcome == .completed, "\(selectedResult.output)")
+        let rejected = try check(rebound, expected: 4, id: "configured-library-rebound-negative")
+        #expect(rejected.outcome == .safetyViolation, "\(rejected.output)")
+        #expect(rejected.output.contains("Invariant LibraryCount is violated"), "\(rejected.output)")
+        #expect(rejected.output.contains("count = 104"), "\(rejected.output)")
+        let reboundResult = try check(rebound, expected: 104, id: "configured-library-rebound")
+        #expect(reboundResult.outcome == .completed, "\(reboundResult.output)")
+    }
+
+    private enum TestProbeError: Error {
+        case missingCompilerDependencies
     }
 
     private static func nestedLibraryModel() throws -> CompiledModel {
