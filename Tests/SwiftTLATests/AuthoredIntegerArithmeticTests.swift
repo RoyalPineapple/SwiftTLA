@@ -113,7 +113,7 @@ import Testing
         let rendered = try compiledFixture(SwiftSignedMatrixModel.self, in: "SwiftIntegerArithmeticFixtures.swift")
             .render(validation: scenario)
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "signed-swift-integers")
-        try #require(distinct == 12, stdout)
+        try #require(distinct == 12, "\(stdout)")
         print("Semantic probe · signed-arithmetic-tlc · pinned TLC exhausts twelve states with the independent signed result invariant")
     }
 }
