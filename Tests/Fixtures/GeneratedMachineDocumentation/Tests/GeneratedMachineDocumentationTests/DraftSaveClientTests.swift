@@ -56,6 +56,47 @@ struct DraftSaveClientTests {
         #expect(transport.writes.count == 2)
     }
 
+    @Test("A truthful saved badge cannot prevent a stale write at the service")
+    func distinguishesBadgeFromStoredContents() throws {
+        struct Content: Equatable {
+            let revision: Int
+            let text: String
+        }
+
+        for checksRevision in [false, true] {
+            let transport = DraftSaveTransport()
+            let editor = try transport.open()
+            var text = "first draft"
+            var pending: [Int: Content] = [:]
+            transport.onWrite = { request in
+                switch request {
+                case .write(let id, let revision):
+                    pending[id] = Content(revision: revision, text: text)
+                }
+            }
+            defer { transport.onWrite = nil }
+            try editor.handle(.edit)
+            try editor.handle(.save)
+            text = "newer draft"
+            try editor.handle(.edit)
+            try editor.handle(.save)
+
+            let first = Content(revision: 1, text: "first draft")
+            let newer = Content(revision: 2, text: "newer draft")
+            #expect(pending == [1: first, 2: newer])
+            var stored = Content(revision: 0, text: "")
+            for id in [2, 1] {
+                let write = try #require(pending[id])
+                if !checksRevision || write.revision > stored.revision { stored = write }
+                try editor.handle(.completed(request: id))
+            }
+
+            #expect(editor.state.looksSaved)
+            #expect(editor.state.savedRevision == 2)
+            #expect(stored == (checksRevision ? newer : first))
+        }
+    }
+
     @Test("A failed journal write publishes nothing and the receiver sees one committed request after retry")
     func publishesAfterPersistenceAndSupportsReceiverReentry() throws {
         let transport = DraftSaveTransport()

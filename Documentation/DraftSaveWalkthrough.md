@@ -73,6 +73,12 @@ contents, task handles, services and credentials in the application. The
 checker explores revisions and request lifetimes. Actual file or service
 contents need their own assertions.
 
+The client test sends document contents through a fake transport and completes
+revision 2 before revision 1. In both runs the repaired badge stays saved at
+revision 2. A store that applies every write ends with the first draft. A store
+that only applies increasing revisions keeps the newer draft. Exercise the
+same ordering in the actual service before relying on its revision policy.
+
 Cancel and timeout both retire the original request in this model. A retry
 allocates a new request number even when it uses the same slot. A late reply for
 the retired number is disabled. Compare the reply number with the pending
