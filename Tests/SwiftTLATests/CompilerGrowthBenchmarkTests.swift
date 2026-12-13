@@ -104,7 +104,8 @@ private struct GrowthSample: Sendable {
 
                 static func compare(_ actions: [GrowthMachine.Action], branch: Bool) throws {
                     let first = actions[0]
-                    var machine = try start(0, ready: true, branch: branch)
+                    let entry = try start(0, ready: true, branch: branch)
+                    var machine = entry
                     for (index, action) in actions.enumerated() {
                         let before = machine
                         let enabled = try actions.filter { try before.isEnabled($0) }
@@ -115,6 +116,16 @@ private struct GrowthSample: Sendable {
                         precondition(edges.count == 1 && edges[0].action == action && edges[0].target == machine.snapshot)
                         precondition(machine.state.value == (index + 1) * delta(branch: branch) && machine.state.ready)
                     }
+                    let done = machine.snapshot
+                    let terminating = try machine.isEnabled(.Terminating)
+                    let enabledAfterLast = try actions.filter { try machine.isEnabled($0) }
+                    precondition(terminating && enabledAfterLast.isEmpty)
+                    try machine.send(.Terminating)
+                    precondition(machine.snapshot == done)
+                    var ran = entry
+                    let completed = try ran.runToCompletion(maximumSteps: actions.count)
+                    precondition(completed == actions.count && ran.snapshot == done)
+
                     var failed = try start(Int.max, ready: true, branch: branch)
                     let beforeFailure = failed.snapshot
                     let increment = \#(axis == .forks ? "branch ? 1 : 2" : "1")
