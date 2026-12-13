@@ -110,6 +110,39 @@ default must identify one legal snapshot, including its hidden control state.
 Validation explores every legal start in those domains. Without a default,
 `makeMachine()` requires a single legal snapshot.
 
+| Entry point | Starts used |
+| --- | --- |
+| `Machine.makeMachine()` | The authored preferred start, or the unique legal start when there is no preference. |
+| `Machine.makeMachine(state)` | A legal complete start matching that typed state. An inadmissible state throws `invalidInitialState`; multiple matches throw `ambiguousInitialState`. |
+| `Machine.initialMachines()` | The complete permitted starts for the selected configuration. The preferred start does not remove other starts. |
+| `machine.checkReport(…)` | The current complete snapshot, including transitions already taken. |
+| `scenario.checkReport(…)` | The candidates supplied by that scenario. Read `startingSnapshots` and the report scope to see which starts the invocation used. |
+
+The [typed external client](../Tests/Fixtures/ExternalConsumerContracts/Sources/GeneratedTypedSurface/GeneratedTypedSurface.swift)
+chooses value 2 by default, also accepts value 1, and rejects value 3. It checks
+from both configured starts and separately from a machine that has already
+sent two actions. The [DraftSave configuration test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
+starts both modes at the same public state, sends the same actions, and
+observes a different badge. Supply the intended configuration as well as a
+typed start when the model declares both.
+
+### Collection lookups and ordering
+
+| Authored form | What the modeled operation does |
+| --- | --- |
+| `[Element]` sequence field | Uses indices `1...count` inside `#spec`. An out-of-range lookup or replacement fails. An ordinary Swift array read outside the model uses Swift indices. |
+| `ZeroBasedSequence<Element>` | Uses offsets `0..<count`. A value with a gap cannot be stored in this field. |
+| `[Key: Value]` or `FormalDictionary<Key, Value>` | Looks up domain keys, including sparse integer keys. A modeled read of an absent key fails. Use `updateValue(_:forKey:)` to add or replace a mapping and `removeValue(forKey:)` to remove it. |
+| Dictionary literals and collection spelling | The compiler rejects duplicate literal keys in modeled function bindings. Use one spelling of a collection type throughout the model. For example, choose `[Key: Int]` or `FormalDictionary<Key, Int>` consistently for fields of that type. |
+| Sequence folds | `reduce` takes the accumulator first and visits elements from first to last. `foldRight` takes the element first and visits them from last to first. Use an explicit sequence when the order affects the result or the first failure. |
+
+See [authored collection types](DSLDesign.md#authored-collection-types) and
+[folding sequences](DSLDesign.md#folding-sequences) for examples. To reuse a
+modeled helper across files, follow the external [shared-library client](../Tests/Fixtures/SharedLibraryClient/README.md).
+It defines `AdmissionPolicy` in one library source and calls it from `PolicyGate`
+in the model source. The plugin links the library once. The client exercises
+all four Boolean inputs and inspects the named helper in the formal export.
+
 **Example ID:** `generated-machine-direct-action`
 **Fixture:** `Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DirectAction.swift`
 

@@ -3,6 +3,22 @@ import SwiftTLA
 import Testing
 
 struct DraftSaveTests {
+    @Test("Equal public starts can have different configured transitions")
+    func configurationChangesBehaviorWithTheSameStartingState() throws {
+        var broken = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: true))
+        var repaired = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
+        try #require(broken.state == repaired.state)
+
+        for action in [DraftSave.Action.edit, .save, .edit, .acknowledged(request: 1)] {
+            try broken.send(action)
+            try repaired.send(action)
+        }
+        #expect(broken.state.revision == repaired.state.revision)
+        #expect(broken.state.savedRevision == repaired.state.savedRevision)
+        #expect(broken.state.looksSaved)
+        #expect(!repaired.state.looksSaved)
+    }
+
     @Test("The installed walkthrough reports the same action order and scope before and after repair")
     func sharedWalkthroughFindsAndRepairsTheDefect() throws {
         let broken = try DraftSaveWalkthrough.run(repaired: false).split(separator: "\n")
