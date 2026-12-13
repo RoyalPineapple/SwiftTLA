@@ -657,6 +657,26 @@ struct CompiledTLARenderer {
     var outlineParameters: [CompiledOperation: String] = [:]
     private(set) var outlineDefinitions: [String] = []
 
+    // Keep private rendering state out of the initializer across Swift compiler versions.
+    init(moduleName: String, reservedNames: Set<String>, layout: CompiledLayout, bindings: CompiledBindingTable,
+         operators: CompiledOperators, actions: [CompiledAction], functions: [ResolvedFunction],
+         enums: CompiledEnums = .init(), moduleNames: [String: String] = [:],
+         parameterDomains: [BinderID: CompiledExpression] = [:], modelValueSymbols: [String: String] = [:],
+         groupTotalRecordFields: Bool = false) {
+        self.moduleName = moduleName
+        self.reservedNames = reservedNames
+        self.layout = layout
+        self.bindings = bindings
+        self.operators = operators
+        self.actions = actions
+        self.functions = functions
+        self.enums = enums
+        self.moduleNames = moduleNames
+        self.parameterDomains = parameterDomains
+        self.modelValueSymbols = modelValueSymbols
+        self.groupTotalRecordFields = groupTotalRecordFields
+    }
+
     mutating func install(_ plan: ExpressionOutlining, reserving names: Set<String>) throws {
         guard !plan.definitions.isEmpty else { return }
         var prefix = "__expr"
