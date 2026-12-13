@@ -137,29 +137,42 @@ upstream examples.
 ## Comparing the right behavior
 
 Begin with the case ID in the [registry](../Ports/Verification/FiniteGraph/cases.json).
-For that ID retain the root, configuration, imports in registry order, dependency
-edges, selected checks and effective options. Check the original module and CFG
-hashes before comparing either generated graph. The generated definitions can
-have different names. Compare actions with their actual arguments and retain
-the selection for each property pass.
+Keep the reference and generated inputs in separate records. The reference
+record identifies the pinned upstream revision, root and original CFG hashes,
+imports in registry order, and declared dependency edges. The generated record
+identifies the compiler revision, root and its own ordered import closure, and
+the correspondence from reference action invocations to generated labels,
+including their arguments. Retain the effective CFG for each graph and
+property process on both sides. Those CFGs record the actual starts, constant
+bindings, constraints, VIEW, symmetry, behavior and selected checks. A source
+export can contain several behavior operators even when a run selects one.
 
 | Registered ID | Reference inputs and behavior | What to check in the generated bundle |
 |---|---|---|
-| `dijkstra-mutex-0` | [Safety](../Ports/Verification/FiniteGraph/fixtures/dijkstra-mutex/MC.tla) uses four processes, `Spec` and mutual exclusion. | `Proc` contains p1 through p4. The per-process weak fairness group includes `ncs`. No deadlock-freedom temporal property is selected. |
-| `dijkstra-mutex-1` | [Liveness](../Ports/Verification/FiniteGraph/fixtures/dijkstra-mutex-lspec/MC.tla) uses three processes, `LSpec`, mutual exclusion and `DeadlockFreedom`. | `Proc` excludes p4 even if p4 is declared. `SwiftTLAProfile0` excludes the noncritical step from the fair group. Compare `DeadlockFreedom` separately from the absence of a deadlocked state. |
-| `chang-roberts-mc` | [MC](../Ports/Verification/FiniteGraph/fixtures/chang-roberts/MCChangRoberts.cfg) selects three nodes with the identity ordering, `Spec`, type, correctness and liveness. | The identifier sequence is 1, 2, 3. Check per-node weak fairness on the group of `n0` and `n1` and the selected liveness result. |
-| `chang-roberts-ap` | [AP](../Ports/Verification/FiniteGraph/fixtures/chang-roberts/APChangRoberts.cfg) selects three nodes in order 3, 1, 2 and the type and correctness invariants. | `Init` and `Next` select the step relation directly. A `Spec` declaration in the file does not select fairness. |
-| `byzpaxos-voteproof` | [VoteProof](../Ports/Verification/FiniteGraph/fixtures/byzpaxos-consensus/VoteProof.cfg) selects three acceptors, two values, ballots 0 through 2, all majorities, type, four vote invariants and `Refines`. | Compare `acceptor` by participant. The [reference Consensus](../Ports/Verification/FiniteGraph/fixtures/byzpaxos-consensus/Consensus.tla) specification uses initial states and stuttering steps. The generated refinement selects this safety behavior even when its imported module also defines fairness. |
-| `ewd998-chan-0` | [Channel model](../Ports/Verification/FiniteGraph/fixtures/ewd998/EWD998Chan.cfg) selects three participants and `StateConstraint`. | Preserve the probe and pass-token weak fairness group, send, receive and deactivate labels, and the inbox mapping to abstract pending messages and token. Even a complete graph and a passing type invariant leave the separate `EWD998Spec` refinement to check. |
-| `kvsnap` and `keyvaluestore-mckvsnap` | [Local CFG](../Ports/Verification/FiniteGraph/fixtures/kvsnap/MCKVsnap.cfg) and [published CFG](../Ports/Verification/FiniteGraph/fixtures/kvsnap-published/MCKVsnap.cfg) select two keys, three transactions, type, snapshot isolation and termination. Only the published CFG declares transaction symmetry. | For full graph comparison both registry entries disable symmetry. Preserve transaction identity for START, READ, UPDATE and COMMIT, their per-transaction weak fairness, and the terminal action. Keep symmetry checks separate. |
+| `dijkstra-mutex-0` | The [safety wrapper](../Ports/Verification/FiniteGraph/fixtures/dijkstra-mutex/MC.tla) imports `DijkstraMutex` and resolves the CFG's aliases to `{p1, p2, p3, p4}`, `Spec` and `MutualExclusion`. | `Safety4Processors` binds the same four-member `Proc`. Match each process argument on `Li0` through `ncs`. The per-process weak fairness group includes `ncs`. The selected model invariant is `MutualExclusion`, with the separate TLC deadlock check enabled. |
+| `dijkstra-mutex-1` | The [liveness wrapper](../Ports/Verification/FiniteGraph/fixtures/dijkstra-mutex-lspec/MC.tla) imports the same `DijkstraMutex` and resolves its aliases to `{p1, p2, p3}`, `LSpec`, `MutualExclusion` and `DeadlockFreedom`. | `Liveness3Processors` binds the three-member `Proc`. `SwiftTLAProfile0` leaves `ncs` in `Next` and excludes it from the per-process weak fairness group. Keep the temporal `DeadlockFreedom` verdict separate from the TLC deadlock check. |
+| `chang-roberts-mc` | The [MC CFG](../Ports/Verification/FiniteGraph/fixtures/chang-roberts/MCChangRoberts.cfg) and [wrapper](../Ports/Verification/FiniteGraph/fixtures/chang-roberts/MCChangRoberts.tla) use the imported `ChangRoberts`, three nodes, identity ordering, `Spec`, `TypeOK`, `Correctness` and `Liveness`. | The identifier sequence is `<<1, 2, 3>>`. Match `n0` and `n1` by node and retain `Terminating`. `Spec` selects weak fairness of the `n0` or `n1` group per node. |
+| `chang-roberts-ap` | The [AP CFG](../Ports/Verification/FiniteGraph/fixtures/chang-roberts/APChangRoberts.cfg) resolves `NVal` and `IdVal` in the [wrapper](../Ports/Verification/FiniteGraph/fixtures/chang-roberts/APChangRoberts.tla) to three nodes and `<<3, 1, 2>>`. It selects `Init`, `Next`, `TypeOK` and `Correctness`. | Match the AP node order and the same labeled steps. The effective `INIT` and `NEXT` directives select step behavior. The generated `Spec` and `Liveness` definitions remain available for other selections. |
+| `byzpaxos-voteproof` | [VoteProof](../Ports/Verification/FiniteGraph/fixtures/byzpaxos-consensus/VoteProof.cfg) selects `Acceptor = {a1, a2, a3}`, `Value = {v1, v2}`, ballots 0 through 2 and the four majority subsets. It checks `TypeOK`, `VInv1` through `VInv4` and `Refines`, whose reference target is `C!Spec` in the instance of [Consensus](../Ports/Verification/FiniteGraph/fixtures/byzpaxos-consensus/Consensus.tla). | Match every `acceptor(self)` label by participant. The generated import supplies `Consensus`; its selected refinement is `Init` and stuttering `Next` over the mapped `chosen` value. The reference `Consensus.Spec` also selects only initial states and stuttering steps. Its separate `LiveSpec` adds weak fairness. |
+| `ewd998-chan-0` | The [channel CFG](../Ports/Verification/FiniteGraph/fixtures/ewd998/EWD998Chan.cfg) selects `N = 3`, `Spec`, `StateConstraint`, `TypeOK` and `EWD998Spec`. The [reference channel](../Ports/Verification/FiniteGraph/fixtures/ewd998/EWD998Chan.tla) imports `EWD998` and `Utils`. Its constraint counts payload messages below three per inbox and bounds each send counter at three. | Match `InitiateProbe`, `PassToken(i)`, `SendMsg(i)`, `RecvMsg(i)` and `Deactivate(i)`. Weak fairness covers probe initiation or token passing. The generated `EWD998` instance maps inboxes to abstract payload counts and the token to its position, `q` and color. The separate `EWD998Spec` phase checks abstract `Spec` after the graph phase. |
+| `kvsnap` and `keyvaluestore-mckvsnap` | The [local CFG](../Ports/Verification/FiniteGraph/fixtures/kvsnap/MCKVsnap.cfg) and [published CFG](../Ports/Verification/FiniteGraph/fixtures/kvsnap-published/MCKVsnap.cfg) share the `MCKVsnap` root and import closure. Their selections are `Key = {k1, k2}`, `TxId = {t1, t2, t3}`, `NoVal`, `TypeOK`, `SnapshotIsolation` and `Termination`. The published CFG also declares `TxIdSymmetric`. | Check the domains where the generated root uses them as well as the CFG. Match `START`, `READ`, `UPDATE` and `COMMIT` by transaction, and retain `Terminating`. Compare per-transaction weak fairness and the separate `Termination` result. Both registry entries use unreduced graph comparison. |
 
-The camera effects comparison is an application control. It checks the
-generated request against the expected result for each receiver declaration,
-including a deliberately incorrect request with the same destination.
-It has no upstream example counterpart and does not exercise camera hardware.
-A passing graph comparison also leaves delivery order, refused sends, callback
-multiplicity and the order of writes before an evaluation error to their
-respective client and failure-history tests.
+The [camera effects comparison](../Tests/SwiftTLATests/TransitionEffectDeliveryTests.swift)
+is an application-only control. It checks `discardClip` against the authored
+invariant for the protocol and enum receivers. It also checks the legitimate
+`keepClip` request substituted at the same destination and requires the
+resulting violation. This comparison uses generated execution and pinned TLC.
+Its scope ends at the modeled request. The application and failure-history
+tests cover delivery order, refused sends, callback occurrences and ordered
+preceding writes separately.
+
+A match relies on the selected behavior, both checkers, and the pinned TLC
+and bridge interpreting and recording that behavior correctly. The graph
+comparison checks initial membership, complete state values and labeled edge
+sets. The property comparison checks selected verdicts. A VIEW can limit the
+comparison to retained representatives. Claims about all concrete behaviors,
+the validity of a replay, or the meaning of an authored property need their
+own evidence.
 
 ## Port an upstream example locally
 
