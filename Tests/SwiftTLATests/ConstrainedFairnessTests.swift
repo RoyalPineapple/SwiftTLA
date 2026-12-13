@@ -24,16 +24,17 @@ struct ConstrainedFairnessTests {
         let machine = try ConstrainedFairIncrement.Machine.makeMachine()
         let report = try machine.checkReport(properties: [.eventuallyHundred], checkDeadlock: false, maximumStates: 10)
         #expect(report.propertyResults[.eventuallyHundred]?.observed != .satisfied)
-        #expect(report.selectionSummary == .undetermined)
-        #expect(report.coverage.propertyResults[.eventuallyHundred]?.temporalReason == .noFairBehavior)
+        try #require(report.selectionSummary == .undetermined)
+        try #require(report.coverage.propertyResults[.eventuallyHundred]?.temporalReason == .noFairBehavior)
         #expect(report.coverage.oneLineSummary.contains("No reachable fair behavior"))
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Expected the complete constrained graph")
             return
         }
         let result = try #require(graph.temporalResults[.eventuallyHundred])
-        #expect(result.status == .vacuous)
+        try #require(result.status == .vacuous)
         #expect(result.witness == nil && result.safetyPrefix == nil)
+        print("Semantic probe · constrained-fairness · temporal=vacuous")
     }
 
     @Test("Sampling preserves the initial safety failure without a fair lasso")
