@@ -84,6 +84,10 @@ package enum AuthoredSwiftSource {
         // SwiftParser's nesting bound limits recursion depth. Its Debug frames can still exceed
         // the stack of a cooperative executor worker before reaching that bound.
         thread.stackSize = 16 << 20
+        #if canImport(Darwin)
+        // The caller waits synchronously for this parse, including on user-initiated tasks.
+        thread.qualityOfService = Thread.current.qualityOfService
+        #endif
         thread.start()
         return result.wait()
     }
