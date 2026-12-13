@@ -1,4 +1,5 @@
 import Foundation
+import SharedTypeFixtures
 import SwiftSyntax
 import Testing
 @testable import SwiftTLA
@@ -119,6 +120,33 @@ struct PairedModelSourceTests {
         #expect(pair.temporalProperties.first?.expr.predicates.map(\.freeVariableNames) == [["askerPending"], ["askerPending"]])
         // The rules reach the combined model beside the built-in checks.
         #expect(try pair.combined().invariants.map(\.name) == ["QuietMeansServed", "NoUnacceptedMessage", "NoQueueOverfill"])
+    }
+
+    @Test("Two pair rules use one reached library instance and require its linked declaration")
+    func linksHelpersInOuterRules() throws {
+        let source = Fixture.pairSource(body: Fixture.wires + "\n" + """
+            Always("PendingBound") { NestedInnerLibrary.inner(asker.state.pending > helper.state.served) }
+            Always("AnswersBound") { NestedInnerLibrary.inner(asker.state.answers > helper.state.served) }
+            """)
+        let model = try CompiledModel(source: source, declarationNamed: "AskAndServe",
+            linked: TLAStandardLibrary.linked + [NestedInnerLibrary.self])
+        #expect(model.parsedSpecification.moduleInstances.map(\.name) == ["NestedInnerLibrary"])
+        let bundle = try model.render().tlaBundle
+        try bundle.validateDeclaredClosure()
+        #expect(bundle.imports.map(\.name) == ["NestedInnerLibrary"])
+        let lines = bundle.tla.split(separator: "\n")
+        #expect(lines.filter { $0 == "NestedInnerLibrary == INSTANCE NestedInnerLibrary" }.count == 1)
+        let pending = try #require(lines.first { $0.hasPrefix("PendingBound == ") })
+        let answers = try #require(lines.first { $0.hasPrefix("AnswersBound == ") })
+        #expect(pending.contains("NestedInnerLibrary!inner(") && pending.contains("askerPending") && pending.contains("helperServed"))
+        #expect(answers.contains("NestedInnerLibrary!inner(") && answers.contains("askerAnswers") && answers.contains("helperServed"))
+
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: "AskAndServe")
+            Issue.record("Expected the rule's unlinked helper call to fail")
+        } catch let diagnostic as SourceParseDiagnostic {
+            #expect(diagnostic.source.contains("NestedInnerLibrary.inner(asker.state.pending > helper.state.served)"))
+        }
     }
 
     @Test("an enum case in a rule belongs to the model whose field it is compared with")

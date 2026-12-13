@@ -473,6 +473,17 @@ package final class ParserSession {
         case ambiguous([String])
     }
 
+    static func readLinkedLibraries(_ sources: [String: LinkedDeclarations.LibrarySource]) -> [String: LinkedLibrary] {
+        sources.compactMapValues {
+            switch $0 {
+            case .declaration(let source, let formalModule):
+                return Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self)
+                    .map { .declaration($0, formalModule: formalModule) }
+            case .ambiguous(let names): return .ambiguous(names)
+            }
+        }
+    }
+
     let linkedLibraries: [String: LinkedLibrary]
     var linkedLibraryDiagnostic: SourceParseDiagnostic?
     var reachedLibraryFunctions: [String: [String: FunctionCallExprSyntax]] = [:]
@@ -3480,14 +3491,7 @@ package enum SpecParser {
 
     /// Parses one model's `#spec` closure. Throws the first source diagnostic.
     package static func parse(_ input: ParseInput) throws -> ParsedSource {
-        let libraries: [String: ParserSession.LinkedLibrary] = input.linkedLibrarySources.compactMapValues {
-            switch $0 {
-            case .declaration(let source, let formalModule):
-                return Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self)
-                    .map { .declaration($0, formalModule: formalModule) }
-            case .ambiguous(let names): return .ambiguous(names)
-            }
-        }
+        let libraries = ParserSession.readLinkedLibraries(input.linkedLibrarySources)
         func session(_ authoredState: ParserSession.AuthoredStateBinding = .init(),
                      configurationFields: [AuthoredStateField] = []) -> ParserSession {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,

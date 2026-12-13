@@ -57,10 +57,12 @@ package struct PairedMachines: Sendable {
     package let invariants: [NamedStatePredicate]
     package let reachabilityProperties: [NamedStatePredicate]
     package let temporalProperties: [NamedTemporal]
+    /// The implicit instances reached by helper calls in the outer rules.
+    private let ruleLibraryInstances: [FormalModuleInstance]
 
     package init(name: String, first: Member, second: Member, wires: [Wire], capacity: Int = PairedMachines.defaultCapacity,
                  invariants: [NamedStatePredicate] = [], reachabilityProperties: [NamedStatePredicate] = [],
-                 temporalProperties: [NamedTemporal] = []) {
+                 temporalProperties: [NamedTemporal] = [], ruleLibraryInstances: [FormalModuleInstance] = []) {
         self.name = name
         self.first = first
         self.second = second
@@ -69,6 +71,7 @@ package struct PairedMachines: Sendable {
         self.invariants = invariants
         self.reachabilityProperties = reachabilityProperties
         self.temporalProperties = temporalProperties
+        self.ruleLibraryInstances = ruleLibraryInstances
     }
 
     // MARK: Names in the combined model
@@ -262,6 +265,7 @@ extension PairedMachines {
             extendsModules: first.model.extendsModules + second.model.extendsModules
         )
         result.sourceAtomicSteps = steps
+        result.moduleInstances = ruleLibraryInstances
         // Lowering adds `$swiftTLA.effects` and empties it at the start of each step, delivery steps included.
         result.observesTransitionEffects = true
         return result
