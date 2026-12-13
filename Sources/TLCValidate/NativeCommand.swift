@@ -132,15 +132,18 @@ package func runNativeReport(arguments: [String], output: (String) -> Void, diag
               let maximumStates = Int(arguments[4]), maximumStates > 0 else {
             throw NativeCommandError.usage
         }
+        func present(_ scenario: some ModelValidationScenario, id: String) throws {
+            let report = try scenario.checkReport(maximumStates: maximumStates)
+            output("native report \(id)\n\(report)")
+            if allStarts {
+                output("All starting candidates")
+                for snapshot in try report.startingSnapshotDescriptions() { output(snapshot) }
+            }
+        }
         var failures = 0
         for (id, scenario) in try nativeSearchScenarios(arguments[2]) {
             do {
-                let report = try scenario.checkReport(maximumStates: maximumStates)
-                output("native report \(id)\n\(report)")
-                if allStarts {
-                    output("All starting candidates")
-                    for snapshot in try report.startingSnapshotDescriptions() { output(snapshot) }
-                }
+                try present(scenario, id: id)
             } catch {
                 failures += 1
                 diagnostic("native report \(id): \(error)\n")
