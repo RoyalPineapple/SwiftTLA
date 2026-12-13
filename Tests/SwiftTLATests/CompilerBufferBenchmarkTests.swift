@@ -51,7 +51,7 @@ private func bufferClient(ownership: BufferOwnership, width: Int) -> String {
     @main struct Client {
         static func main() throws {
             try checkOutcomes()
-            try measure(aliased: \#(ownership == .aliased))
+            try measure(aliased: \#(ownership == .aliased), seed: benchmarkSeed())
         }
 
         static func checkOutcomes() throws {
@@ -77,9 +77,10 @@ private func bufferClient(ownership: BufferOwnership, width: Int) -> String {
             check(machine.state, expected: 1)
         }
 
-        static func measure(aliased: Bool) throws {
+        static func measure(aliased: Bool, seed: Int) throws {
             var machine = try BufferMachine.Machine.makeMachine()
-            try machine.send(.write)
+            let warmupWrites = 1 + seed % 4
+            for _ in 0..<warmupWrites { try machine.send(.write) }
             let sends = 4096
             var leftChanges = 0
             var rightChanges = 0
@@ -89,21 +90,24 @@ private func bufferClient(ownership: BufferOwnership, width: Int) -> String {
                 let beforeRight = address(machine.state.right)
                 let old = aliased ? machine.state : nil
                 let start = ContinuousClock.now
-                try machine.send(.write)
+                try sendBufferAction(.write, through: &machine)
                 elapsed += ContinuousClock.now - start
                 if let old {
-                    precondition(old.left[0] == step && old.right[1] == step)
+                    let expected = warmupWrites + step - 1
+                    precondition(old.left[0] == expected && old.right[1] == expected)
                     precondition(address(old.left) == beforeLeft && address(old.right) == beforeRight)
                 }
                 if address(machine.state.left) != beforeLeft { leftChanges += 1 }
                 if address(machine.state.right) != beforeRight { rightChanges += 1 }
             }
-            check(machine.state, expected: sends + 1)
+            check(machine.state, expected: sends + warmupWrites)
             if aliased {
                 precondition(leftChanges == sends && rightChanges == sends)
             }
             print("compiler-buffer-runtime width=\#(width) aliased=\(aliased) sends=\(sends)"
-                + " leftAddressChanges=\(leftChanges) rightAddressChanges=\(rightChanges) sendWall=\(elapsed)")
+                + " leftAddressChanges=\(leftChanges) rightAddressChanges=\(rightChanges) sendWall=\(elapsed)"
+                + " inputSeed=\(seed) warmupWrites=\(warmupWrites)"
+                + " leftValue=\(machine.state.left[0]) rightValue=\(machine.state.right[1])")
         }
 
         static func check(_ state: BufferMachine.State, expected: Int) {
@@ -120,6 +124,15 @@ private func bufferClient(ownership: BufferOwnership, width: Int) -> String {
     }
     """#
 }
+
+private let bufferWorkload = #"""
+import SwiftTLA
+
+@inline(never)
+func sendBufferAction(_ action: BufferMachine.Action, through machine: inout BufferMachine.Machine) throws {
+    try machine.send(action)
+}
+"""#
 
 struct CompilerBufferBenchmarkTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["SWIFTTLA_BUFFER_BENCHMARK_MODE"] != nil))
@@ -161,7 +174,8 @@ struct CompilerBufferBenchmarkTests {
             "The tested step must commit two element stores to its buffers")
         let files = [
             ("BufferMachine.swift", source),
-            ("Client.swift", bufferClient(ownership: mode, width: width))
+            ("Client.swift", bufferClient(ownership: mode, width: width)),
+            ("Workload.swift", bufferWorkload), ("Input.swift", externalBenchmarkInput)
         ]
         let result = try runExternalGeneratedConsumer(files: files, benchmark: benchmark, recordBuild: { build in
             print("compiler-buffer-build mode=\(mode.rawValue) width=\(width) compileLinkWall=\(build.wallTime)"

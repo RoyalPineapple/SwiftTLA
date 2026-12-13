@@ -2,6 +2,8 @@
 
 Run one sample at a time through the macOS guard. Keep the output and the first failing size. Record the revision, Swift and SDK versions, hardware, and job count for comparisons. The existing Nano Medium performance gate still applies.
 
+The timed clients take a process input, `SWIFTTLA_MEASUREMENT_SEED`, which defaults to 37 and accepts integers from 0 to 255. The growth client varies legal starting values, and the collection and feature clients prepare their state with untimed sends. Each timed driver is compiled as a separate Swift file. It uses public sends and returns values that the client checks after timing. Use the same seed across paired measurements, and retain the reported seed and result. Earlier timings from clients with fixed starts and no separate driver are a different workload.
+
 ## Compiler growth
 
 Run each axis in ascending size order. Stop that axis at the first failed or interrupted sample.

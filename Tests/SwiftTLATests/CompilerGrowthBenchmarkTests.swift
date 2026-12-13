@@ -66,7 +66,7 @@ private struct GrowthSample: Sendable {
                 enum Action: String, CaseIterable, Sendable { case \(actions.joined(separator: ", ")) }
                 static let spec: TLASpec = #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
                     let state = State.initially(in: scope,
-                        value: .oneOf(SetExpr<Int>.literal(0, 9223372036854775807)),
+                        value: .oneOf(SetExpr<Int>.literal(0, 1, 2, 3, 9223372036854775807)),
                         ready: .oneOf(SetExpr<Bool>.literal(false, true))\(starts))
                     \(behavior)
                 }
@@ -103,7 +103,7 @@ private struct GrowthSample: Sendable {
                     for branch in \#(axis == .forks ? "[true, false]" : "[true]") {
                         try compare(actions, branch: branch)
                     }
-                    try time(actions, branch: true)
+                    try time(actions)
                 }
 
                 static func start(_ value: Int, ready: Bool, branch: Bool) throws -> GrowthMachine.Machine {
@@ -153,24 +153,40 @@ private struct GrowthSample: Sendable {
                     precondition(disabled.snapshot == beforeDisabled)
                 }
 
-                static func time(_ actions: [GrowthMachine.Action], branch: Bool) throws {
-                    let entry = try start(0, ready: true, branch: branch)
+                static func time(_ actions: [GrowthMachine.Action]) throws {
+                    let seed = benchmarkSeed()
                     let runs = 1024 / actions.count
-                    var checksum = 0
-                    let start = ContinuousClock.now
-                    for _ in 0..<runs {
-                        var machine = entry
-                        for action in actions { try machine.send(action) }
-                        checksum += machine.state.value
+                    let inputs = (0..<runs).map { run in
+                        let number = seed + run
+                        return (value: number % 4, branch: number.isMultiple(of: 2))
                     }
-                    let elapsed = ContinuousClock.now - start
-                    precondition(checksum == runs * actions.count * delta(branch: branch))
-                    print("compiler-growth-runtime sends=\(runs * actions.count) wall=\(elapsed)")
+                    var machines = try inputs.map { try start($0.value, ready: true, branch: $0.branch) }
+                    let started = ContinuousClock.now
+                    try sendGrowthActions(actions, through: &machines)
+                    let elapsed = ContinuousClock.now - started
+                    let results = machines.map(\.state.value)
+                    let expected = inputs.map { $0.value + actions.count * delta(branch: $0.branch) }
+                    precondition(results == expected)
+                    print("compiler-growth-runtime sends=\(runs * actions.count) wall=\(elapsed)"
+                        + " inputSeed=\(seed) checksum=\(results.reduce(0, +))")
                 }
             }
             """#
     }
 }
+
+private let growthWorkload = #"""
+import SwiftTLA
+
+@inline(never)
+func sendGrowthActions(_ actions: [GrowthMachine.Action], through machines: inout [GrowthMachine.Machine]) throws {
+    for index in machines.indices {
+        var machine = machines[index]
+        for action in actions { try machine.send(action) }
+        machines[index] = machine
+    }
+}
+"""#
 
 private struct LoweredGrowth: Sendable {
     var actionNodes = 0
@@ -251,7 +267,10 @@ struct CompilerGrowthBenchmarkTests {
         guard stage == "client" else { return }
 
         let benchmark = ExternalConsumerBenchmark(optimized: true, executableOutput: nil, silOutput: nil)
-        let files = [("GrowthMachine.swift", expanded), ("Client.swift", sample.client)]
+        let files = [
+            ("GrowthMachine.swift", expanded), ("Client.swift", sample.client),
+            ("Workload.swift", growthWorkload), ("Input.swift", externalBenchmarkInput)
+        ]
         let result = try runExternalGeneratedConsumer(files: files, benchmark: benchmark, recordBuild: { build in
             print("compiler-growth-build \(sample.label) compileLinkWall=\(build.wallTime)"
                 + " executableBytes=\(build.executableBytes) peakRSSBytes=\(build.maximumResidentBytes.map(String.init) ?? "unavailable")")

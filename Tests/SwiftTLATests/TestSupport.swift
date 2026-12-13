@@ -79,6 +79,19 @@ struct ExternalConsumerBenchmark {
     var linkMapOutput: URL?
 }
 
+/// Source shared by the standalone timing clients. The process reads its input before timing.
+let externalBenchmarkInput = #"""
+import Foundation
+
+func benchmarkSeed() -> Int {
+    let value = ProcessInfo.processInfo.environment["SWIFTTLA_MEASUREMENT_SEED"] ?? "37"
+    guard let seed = Int(value), (0...255).contains(seed) else {
+        preconditionFailure("SWIFTTLA_MEASUREMENT_SEED must be an integer from 0 to 255")
+    }
+    return seed
+}
+"""#
+
 /// Compiles the files as one module, in the given order. The driver type-checks each file in its own job,
 /// so a declaration from one file is first seen from inside another.
 func runExternalGeneratedConsumer(files: [(name: String, source: String)], packageInternal: Bool = false,

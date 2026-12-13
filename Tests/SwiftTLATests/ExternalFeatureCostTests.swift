@@ -116,23 +116,33 @@ private enum FeatureShape: String {
                 \#(self == .empty ? "" : bound)
                 \#(check)
                 let expected = \#(self == .empty ? "0" : "limit")
+                let seed = benchmarkSeed()
                 let runs = 1024
                 let attempts = 65
                 var checksum = 0
                 var accepted = 0
+                var warmupCommits = 0
                 var elapsed: Duration = .zero
-                for _ in 0..<runs {
+                for run in 0..<runs {
                     var feature = try Feature.make()
-                    let start = ContinuousClock.now
-                    for _ in 0..<attempts {
-                        if try feature.advance() { accepted += 1 }
+                    let warmup = (seed + run) % 4
+                    var prepared = 0
+                    for _ in 0..<warmup {
+                        if try feature.advance() { prepared += 1 }
                     }
+                    let expectedPrepared = expected == 0 ? 0 : warmup
+                    precondition(prepared == expectedPrepared && feature.value == expectedPrepared)
+                    warmupCommits += prepared
+                    let start = ContinuousClock.now
+                    let committed = try sendFeatureActions(attempts, through: &feature)
                     elapsed += ContinuousClock.now - start
+                    precondition(committed == expected - expectedPrepared && feature.value == expected)
+                    accepted += committed
                     checksum += feature.value
                 }
-                precondition(checksum == runs * expected && accepted == runs * expected)
+                precondition(checksum == runs * expected && accepted + warmupCommits == runs * expected)
                 print("feature-runtime attempts=\(runs * attempts) accepted=\(accepted) wall=\(elapsed)"
-                    + " checksum=\(checksum) version=\(displayVersion)")
+                    + " checksum=\(checksum) version=\(displayVersion) inputSeed=\(seed) warmupCommits=\(warmupCommits)")
             }
         }
 
@@ -142,6 +152,17 @@ private enum FeatureShape: String {
         """#
     }
 }
+
+private let featureWorkload = #"""
+@inline(never)
+func sendFeatureActions(_ attempts: Int, through feature: inout Feature) throws -> Int {
+    var accepted = 0
+    for _ in 0..<attempts {
+        if try feature.advance() { accepted += 1 }
+    }
+    return accepted
+}
+"""#
 
 private enum FeatureEdit: String {
     case baseline, guardEdit, unrelated
@@ -197,7 +218,8 @@ struct ExternalFeatureCostTests {
             ("Feature.swift", feature),
             ("Adapter.swift", shape.machineAdapter),
             ("Client.swift", shape.client),
-            ("Presentation.swift", "let displayVersion = \(edit.displayVersion)\n")
+            ("Presentation.swift", "let displayVersion = \(edit.displayVersion)\n"),
+            ("Workload.swift", featureWorkload), ("Input.swift", externalBenchmarkInput)
         ]
         let result = try runExternalGeneratedConsumer(files: files, benchmark: benchmark, recordBuild: { build in
             print("feature-build sample=\(key) wall=\(build.wallTime) executableBytes=\(build.executableBytes)"
