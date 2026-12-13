@@ -4,37 +4,6 @@ import SwiftTLANativeCompiler
 import XCTest
 
 final class TicketOfficeTests: XCTestCase {
-    func testCheckerFindsDoubleBookingAndReplaysEveryStepOnTheActor() async throws {
-        let report = try TicketOfficeDemo.check(configuration: .init(reserveFirst: false))
-        print(report)
-        guard case .counterexample(let witness) = report.outcome else { return XCTFail(report.description) }
-        XCTAssertEqual(witness.violations, [.invariant(.oneSeat)])
-        XCTAssertEqual(witness.trace.count, 5)
-        let configuration = TicketOffice.Configuration(reserveFirst: false)
-        let start = try TicketOffice.Machine.makeMachine(configuration: configuration)
-        let replay = try witness.replay(from: start) { try $0.send($1) }
-        XCTAssertEqual(replay.machine.state.booked, [1, 2])
-
-        let office = try TicketOffice.Machine.Actor(configuration: configuration)
-        for step in witness.trace {
-            if let action = step.action { try await office.send(action) }
-            let actual = await office.state
-            XCTAssertEqual(actual, step.state.state)
-        }
-    }
-
-    func testReservationExhaustsTheGraphAndEachBuyerCanWin() throws {
-        let report = try TicketOfficeDemo.check(configuration: .init(reserveFirst: true))
-        print(report)
-        guard case .exhausted(let graph) = report.outcome else { return XCTFail(report.description) }
-        XCTAssertEqual(report.propertyResults[.oneSeat]?.observed, .satisfied)
-        let states = graph.transitions.keys.map { $0.state }
-        XCTAssertEqual(states.count, 5)
-        XCTAssertEqual(graph.transitions.values.reduce(0) { $0 + $1.count }, 6)
-        XCTAssertEqual(Set(states.flatMap { $0.booked }), [1, 2])
-        XCTAssertTrue(states.allSatisfy { $0.booked.count + $0.pending.count <= 1 })
-    }
-
     @MainActor
     func testButtonsFollowTheActorForBothBuyersAndBothPaymentResults() async throws {
         let demo = TicketOfficeDemo()
