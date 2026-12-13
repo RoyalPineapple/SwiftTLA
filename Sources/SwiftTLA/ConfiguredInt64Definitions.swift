@@ -202,6 +202,6 @@ extension ConfiguredInt64 {
             definition(greaterEqual, parameters, body: PrefixOperatorExprSyntax(operator: .not, operand: lessAB).expression),
             definition(inRange, [a], body: rangeCheck(), multiline: true)
         ]
-        return try DeclListSyntax(declarations)
+        return DeclListSyntax(declarations)
     }
 }
