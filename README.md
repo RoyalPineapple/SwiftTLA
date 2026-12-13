@@ -86,8 +86,9 @@ public enum DraftSaveWalkthrough {
 Call `try DraftSaveWalkthrough.run(repaired: false)` to find the defect.
 `repaired: true` checks the same finite scope with the fixed acknowledgment
 and runs the failing sequence as a regression. The
-[walkthrough](Documentation/DraftSaveWalkthrough.md) shows how to read a
-counterexample, an exhausted check and a capped check. The
+[walkthrough](Documentation/DraftSaveWalkthrough.md#run-the-checked-example)
+gives the two source files and commands to run it and explains how to read
+a counterexample, an exhausted check and a capped check. The
 [adoption guide](Documentation/Adoption.md) covers a shadow pilot,
 migration and support.
 

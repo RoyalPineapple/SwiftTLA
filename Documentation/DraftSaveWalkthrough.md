@@ -5,6 +5,29 @@ before the first write finishes. The defect displays a saved badge when any
 accepted acknowledgment arrives. The property `truthfulBadge` requires the
 saved revision to equal the newest edit whenever the badge says saved.
 
+## Run the checked example
+
+Use the [README's installation products](../README.md#install) at a published
+revision containing this walkthrough. Copy
+[DraftSave.swift](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSave.swift)
+and [DraftSaveWalkthrough.swift](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSaveWalkthrough.swift)
+from that revision to the same Swift target. In its executable entry point
+or a throwing function, run both modes.
+
+```swift
+print(try DraftSaveWalkthrough.run(repaired: false))
+print(try DraftSaveWalkthrough.run(repaired: true))
+```
+
+To run the repository's existing external assertions on macOS, use the
+package guard from the candidate checkout.
+
+```bash
+repo="$(pwd -P)"
+cd "$repo/Tests/Fixtures/GeneratedMachineDocumentation"
+"$repo/scripts/local-validation.sh" xcode-test GeneratedMachineDocumentationTests/DraftSaveTests
+```
+
 ## Find the order
 
 Open the [portable example package](../Tests/Fixtures/GeneratedMachineDocumentation/Package.swift)
