@@ -28,6 +28,14 @@ struct PairedMachineTLCTests {
         print("LendingDesk pair: generated \(graph.transitions.count) states, TLC \(distinct)")
     }
 
+    @Test("A quiet accessory requires power exactly when it is connected")
+    func resetPolicy() {
+        #expect(ResetPolicy.accepts(false, false))
+        #expect(ResetPolicy.accepts(false, true))
+        #expect(!ResetPolicy.accepts(true, false))
+        #expect(ResetPolicy.accepts(true, true))
+    }
+
     @Test("The app pair reaches the reset defect and holds the rule after installing notices",
           .enabled(if: pinnedTLCIsInstalled))
     func accessoryResetRepair() throws {
@@ -36,7 +44,7 @@ struct PairedMachineTLCTests {
         let source = try String(contentsOf: fixture, encoding: .utf8)
         let rendered = try CompiledModel(source: source, declarationNamed: "AccessoryResetPair",
             fileName: fixture.path, linked: TLAStandardLibrary.linked + [ResetPolicy.self]).render()
-        let bundle = try rendered.tlaBundle
+        let bundle = rendered.tlaBundle
         try bundle.validateDeclaredClosure()
         #expect(bundle.imports.filter { $0.name == "ResetPolicy" }.count == 1)
         #expect(bundle.tla.contains("ResetPolicy!accepts("))
