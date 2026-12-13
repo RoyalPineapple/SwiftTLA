@@ -399,7 +399,8 @@ public struct CompiledModel: Sendable {
         try SwiftNativeCompiler.members(for: compilation)
     }
 
-    // Match every enclosing type present in the source. A detached declaration slice only supplies the model's leaf.
+    // An intact nested declaration supplies its enclosing path. A detached slice supplies
+    // only its leaf, so it can validate the body and machine name but cannot establish ownership.
     private func emitsMachine<M>(_ machine: M.Type) -> Bool {
         // A generic model's machine reflects with its type arguments, `M<SwiftTLA.ModelValue>.Machine`; the
         // compiled name has none.
@@ -412,7 +413,11 @@ public struct CompiledModel: Sendable {
             default: if depth == 0 { name.append(character) }
             }
         }
-        return name.hasSuffix("." + sourceMachinePath)
+        if sourceMachinePath == compilation.machineTypeName {
+            return name.hasSuffix("." + sourceMachinePath)
+        }
+        // Reflection includes the Swift module. The retained source path starts at the outermost type.
+        return name.split(separator: ".", maxSplits: 1).last == sourceMachinePath[...]
     }
 
     private static func typePath(containing declaration: Syntax) -> String {
