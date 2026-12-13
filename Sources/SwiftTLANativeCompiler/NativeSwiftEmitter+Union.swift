@@ -222,6 +222,19 @@ extension NativeSwiftEmitter {
             for (i, j) in zip(a.indices.sorted { a[$0].name < a[$1].name }, b.indices.sorted { b[$0].name < b[$1].name }) {
                 let x = a[i], y = b[j]
                 if x.name != y.name { return try closure(body + "return \(x.name < y.name)") }
+                if checksDictionaryFieldProjection(left, index: i) || checksDictionaryFieldProjection(right, index: j) {
+                    // Sorting compares stored formal values without projecting to a different Swift container.
+                    body += """
+                    do {
+                        let a = \(storedFormalFieldValue("lhs", type: left, index: i))
+                        let b = \(storedFormalFieldValue("rhs", type: right, index: j))
+                        if a < b { return true }
+                        if b < a { return false }
+                    }
+
+                    """
+                    continue
+                }
                 body += try compare(fieldRead("lhs", type: left, index: i), x.type,
                     fieldRead("rhs", type: right, index: j), y.type) + "\n"
             }

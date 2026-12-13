@@ -544,6 +544,10 @@ struct NativeSwiftEmitter {
         return false
     }
 
+    func storedFormalFieldValue(_ base: String, type: CompiledValueType, index: Int) -> String {
+        "\(base).\(fieldName(type, index: index)).tlaValue"
+    }
+
     /// Every field of every authored record is the author's type, the computed type, or one of the
     /// storages `authoredFieldStorage` reads and writes. Any other spelling has no generated form.
     func verifyAuthoredRecordFields() throws {
@@ -870,10 +874,9 @@ struct NativeSwiftEmitter {
         case .record(let fields), .nominalRecord(_, let fields):
             body = try fields.indices.sorted { fields[$0].name < fields[$1].name }.map { index in
                 if checksDictionaryFieldProjection(type, index: index) {
-                    let name = fieldName(type, index: index)
                     return """
-                    let left\(index) = lhs.\(name).tlaValue
-                    let right\(index) = rhs.\(name).tlaValue
+                    let left\(index) = \(storedFormalFieldValue("lhs", type: type, index: index))
+                    let right\(index) = \(storedFormalFieldValue("rhs", type: type, index: index))
                     if left\(index) != right\(index) { return left\(index) < right\(index) }
                     """
                 }
