@@ -66,6 +66,14 @@ func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = fals
 struct ExternalConsumerBuildMeasurement {
     let wallTime: Duration
     let executableBytes: Int
+    let maximumResidentBytes: UInt64?
+}
+
+/// Opt-in measurements of an isolated external client. Ordinary clients keep their existing compiler flags.
+struct ExternalConsumerBenchmark {
+    let optimized: Bool
+    let executableOutput: URL?
+    let silOutput: URL?
 }
 
 /// Compiles the files as one module, in the given order. The driver type-checks each file in its own job,
@@ -73,8 +81,9 @@ struct ExternalConsumerBuildMeasurement {
 func runExternalGeneratedConsumer(files: [(name: String, source: String)], packageInternal: Bool = false,
                                   usingCompiler: Bool = false,
                                   linkedLibrary: (module: String, plugin: String)? = nil,
+                                  benchmark: ExternalConsumerBenchmark? = nil,
                                   recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil) throws -> (status: Int32, output: String) {
-    if recordBuild != nil, externalConsumerScratch == nil {
+    if (recordBuild != nil || benchmark != nil), externalConsumerScratch == nil {
         throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "Measure through scripts/local-validation.sh."])
     }
     let fm = FileManager.default
@@ -90,13 +99,14 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
     return try compileAgainstTestProducts(
         inputs: inputs, moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
         usingCompiler: usingCompiler, packageInternal: packageInternal, run: true, linkedLibrary: linkedLibrary,
-        recordBuild: recordBuild)
+        benchmark: benchmark, recordBuild: recordBuild)
 }
 
 private func compileAgainstTestProducts(
     inputs: [URL], moduleName: String, parseAsLibrary: Bool, strict: Bool,
     usingCompiler: Bool, packageInternal: Bool, run: Bool,
     linkedLibrary: (module: String, plugin: String)? = nil,
+    benchmark: ExternalConsumerBenchmark? = nil,
     recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil
 ) throws -> (status: Int32, output: String) {
     try withSerializedExternalPackageBuild {
@@ -183,20 +193,46 @@ private func compileAgainstTestProducts(
         }
         if parseAsLibrary { driver += ["-parse-as-library"] }
         if strict { driver += ["-warnings-as-errors", "-enable-experimental-feature", "StrictConcurrency"] }
+        if benchmark?.optimized == true { driver.append("-O") }
+        let compile = driver + ["-swift-version", "5", "-module-name", moduleName, "-I", modules.path]
+        let sources = inputs.map(\.path)
+        let output = ["-o", executable.path] + pluginArguments + sources + linkInputs.map(\.path) + linkerFlags
+        #if os(macOS)
+        let timer = benchmark == nil ? [] : ["/usr/bin/time", "-lp"]
+        #else
+        let timer: [String] = []
+        #endif
+        for destination in [benchmark?.executableOutput, benchmark?.silOutput].compactMap({ $0 }) {
+            guard !fm.fileExists(atPath: destination.path) else {
+                throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: destination.path])
+            }
+        }
         let started = ContinuousClock.now
-        let build = try runExternalConsumerProcess(driver + [
-            "-swift-version", "5", "-module-name", moduleName, "-I", modules.path,
-            "-o", executable.path,
-        ] + pluginArguments + inputs.map(\.path) + linkInputs.map(\.path) + linkerFlags)
+        let build = try runExternalConsumerProcess(timer + compile + output)
         let wallTime = ContinuousClock.now - started
         if build.status == 0, let recordBuild {
             guard let bytes = try executable.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
                 throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: executable.path])
             }
-            recordBuild(.init(wallTime: wallTime, executableBytes: bytes))
+            let maximumResidentBytes = build.output.split(separator: "\n")
+                .first { $0.contains("maximum resident set size") }?
+                .split(whereSeparator: \.isWhitespace).first.flatMap { UInt64($0) }
+            recordBuild(.init(wallTime: wallTime, executableBytes: bytes, maximumResidentBytes: maximumResidentBytes))
         }
         guard build.status == 0, run else { return build }
-        return try runExternalConsumerProcess([executable.path])
+        let result = try runExternalConsumerProcess([executable.path])
+        if result.status == 0, let benchmark {
+            if let destination = benchmark.executableOutput { try fm.copyItem(at: executable, to: destination) }
+            if let destination = benchmark.silOutput {
+                let silFile = directory.appendingPathComponent("observer.sil")
+                let sil = try runExternalConsumerProcess(compile + [
+                    "-emit-sil", "-whole-module-optimization", "-o", silFile.path
+                ] + pluginArguments + sources)
+                guard sil.status == 0 else { return sil }
+                try fm.copyItem(at: silFile, to: destination)
+            }
+        }
+        return result
     }
 }
 
