@@ -22,7 +22,8 @@ struct ExplorationControlTLCTests {
         let rendered = try CompiledModel(contentsOf: source, declarationNamed: "ExplorationControl")
             .render(validation: scenario)
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "exploration-control-\(budget)")
-        #expect(distinct == graph.transitions.count, "TLC and the native checker disagree on the state count\n\(stdout)")
+        try #require(distinct == graph.transitions.count, "TLC and the native checker disagree on the state count\n\(stdout)")
+        print("Semantic probe · exploration-budget-\(budget) · TLC=completed")
         print("ExplorationControl: budget \(budget), native \(graph.transitions.count) states, TLC \(distinct)")
     }
 }

@@ -103,6 +103,7 @@ struct DictionaryKeyExtensionTests {
         if case .compiled(_, _, let imports) = bundle.provenance { dependencies += imports }
         let result = try pinnedTLCRun(modules: bundle.files.map { ($0.name, $0.tla) } + [(probe, source)],
             root: probe, cfg: cfg, id: "extension-dictionary-formal-keys", dependencies: dependencies)
-        #expect(result.outcome == .completed, "\(result.output)")
+        try #require(result.outcome == .completed, "\(result.output)")
+        print("Semantic probe · two-formal-keys · TLC=completed")
     }
 }

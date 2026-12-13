@@ -77,8 +77,13 @@ Other client checks include the following.
   `xcodebuild` on macOS.
 
 Each test leg fails if its filter selects no tests. The suites build the valid
-and invalid external-consumer targets that the tests exercise. Tests gated on
-`FINITE_GRAPH_TOOL_ROOT` other than `cameraRequestParity` report as skipped in CI.
+and invalid external-consumer targets that the tests exercise. The ordinary job then
+installs pinned TLC and runs the required subset with the same build. The filter
+and expected results live in `scripts/check-semantic-probes.py`. Each camera
+receiver must complete the original and detect the changed request. The job
+also requires superseded success and overflow, distinct formal and Unicode
+keys and three exploration budgets. Missing, skipped and duplicate observations
+fail the job. Other tool-dependent tests remain opt-in.
 
 `ci.yml` also runs `apple-platform-examples` and the corpus export check as
 separate jobs, and `build`, which compiles the products only so a compile error

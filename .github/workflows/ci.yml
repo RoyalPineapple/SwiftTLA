@@ -25,7 +25,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Read-only token. `actions: read` lets the camera-parity step download the pinned TLC
+# Read-only token. `actions: read` lets the semantic probes download the pinned TLC
 # build artifact with FINITE_GRAPH_GITHUB_TOKEN.
 permissions:
   contents: read
@@ -220,7 +220,7 @@ jobs:
         if: matrix.suite == 'ordinary'
         run: scripts/generate-engine-machines.sh --check
 
-      - name: Compare camera requests with pinned TLC for both effects declarations
+      - name: Require semantic probes against pinned TLC
         if: matrix.suite == 'ordinary'
         env:
           FINITE_GRAPH_TOOL_ROOT: ${{ github.workspace }}/.build/finite-graph-tools
@@ -229,12 +229,13 @@ jobs:
           set -euo pipefail
           scripts/setup-finite-graph-tools.sh --tool-root "$FINITE_GRAPH_TOOL_ROOT" --skip-inputs
           unset FINITE_GRAPH_GITHUB_TOKEN
-          log=.build/test-diagnostics/camera-request-parity.log
-          swift test --skip-build --no-parallel --filter 'TransitionEffectDeliveryTests/cameraRequestParity' 2>&1 | tee "$log"
-          for receiver in protocol enum; do
-            grep -Fq "Camera discard check · $receiver · corrupt=false · TLC=completed" "$log"
-            grep -Fq "Camera discard check · $receiver · corrupt=true · TLC=safetyViolation" "$log"
-          done
+          log=.build/test-diagnostics/semantic-probes.log
+          selection=$(python3 scripts/check-semantic-probes.py --filter)
+          test -n "$selection"
+          result=0
+          swift test --skip-build --no-parallel --filter "$selection" 2>&1 | tee "$log" || result=$?
+          python3 scripts/check-semantic-probes.py --log "$log" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$result"
 
       - name: Export the selected ports for the independent PlusCal checker
         if: matrix.suite == 'upstream-examples'

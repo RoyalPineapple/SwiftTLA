@@ -35,7 +35,7 @@ use pinned external tools and reference inputs.
 | Independent validation (`validation-pipeline.yml`) | On demand for an explicit full SHA. | All registered cases and temporal/symmetry conformance in an unfiltered run. A single case or family selection runs a candidate diagnostic. Release admission requires the full matrix with `admission_mode=admission`. |
 
 There is no scheduled run or automatic pull request comparison matrix. Ordinary
-CI still runs its focused camera parity test with pinned TLC. The
+CI requires the [small reference suite](../Tests/TESTING.md) with pinned TLC. The
 `canonical-corpus-export` job reports success on ordinary CI after printing that
 the export was not requested. An upstream dispatch actually exports Bakery,
 Boulanger and KVsnap, uploads `canonical-corpus-<SHA>`, and checks the manifest's

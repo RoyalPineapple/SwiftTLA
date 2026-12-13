@@ -5,6 +5,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLANativeCompiler
 import Testing
+import UpstreamParity
 
 struct AuthoredReadIdentityTests {
     private static let model = "DistinctWriteReadModel"
@@ -165,8 +166,14 @@ struct AuthoredReadIdentityTests {
             let result = try pinnedTLCRun(modules: [(bundle.root.name, root), (probe, source)],
                 root: probe, cfg: cfg, id: "sibling-read-\(changed)",
                 dependencies: [.init(importingModule: probe, importedModule: bundle.root.name, structuralPath: [])])
-            if changed { #expect(result.output.contains("Invariant Expected is violated"), "\(result.output)") }
-            else { #expect(result.outcome == .completed, "\(result.output)") }
+            if changed {
+                try #require(result.outcome == .safetyViolation, "\(result.output)")
+                try #require(result.output.contains("Invariant Expected is violated"), "\(result.output)")
+                print("Semantic probe · wrong-writer · TLC=safetyViolation")
+            } else {
+                try #require(result.outcome == .completed, "\(result.output)")
+                print("Semantic probe · original-writer · TLC=completed")
+            }
         }
     }
 }
