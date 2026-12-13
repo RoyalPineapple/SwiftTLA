@@ -1770,5 +1770,45 @@
     "expect_layer": "tests",
     "expect_test": "NativeReportOutcomeTests/distinguishesOuterBudgetFromConstraintError",
     "why": "A constraint can throw a dependency's state limit error before the outer frontier attempts admission. A matching numeric limit does not establish that the outer search stopped at its cap."
+  },
+  {
+    "id": "empty-fair-population-reported-satisfied",
+    "construct": "existence of a reachable fair behavior",
+    "file": "Sources/SwiftTLA/LivenessChecker.swift",
+    "find": ".init(status: hasFairBehavior ? .satisfied : .vacuous,\n            reason: hasFairBehavior ? .satisfied : .noFairBehavior)",
+    "replace": ".init(status: .satisfied, reason: .satisfied)",
+    "expect_layer": "tests",
+    "expect_test": "ConstrainedFairnessTests/doesNotCreditEmptyFairPopulation",
+    "why": "Without any reachable fair behavior an eventuality can have no refutation, but that cannot establish an inhabited positive result."
+  },
+  {
+    "id": "excluded-arrival-skips-evaluation-check",
+    "construct": "evaluation at a reached constraint boundary",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "            if excluded { try checkArrivalEvaluation(machine, atLevel: level) }\n",
+    "replace": "",
+    "expect_layer": "tests",
+    "expect_test": "ConstraintBoundaryEvaluationTests/reportsFailureOnExcludedSuccessor",
+    "why": "A constraint rejects x=3 from the frontier, but the reached boundary still checks the enabled division at that state."
+  },
+  {
+    "id": "boundary-evaluation-resets-checking-registers",
+    "construct": "checking registers at a generated boundary probe",
+    "file": "Sources/SwiftTLA/MachineValidation.swift",
+    "find": "var probe = CheckingContext(registers: arrivalRegisters?.current ?? initialRegisters, observations: nil, level: level)",
+    "replace": "var probe = CheckingContext(registers: initialRegisters, observations: nil, level: level)",
+    "expect_layer": "tests",
+    "expect_test": "ConstraintBoundaryEvaluationTests/boundaryCheckingContextIsIsolated",
+    "why": "The excluded action reads a register set by the incoming transition. Restarting at the initial register value hides the reached zero divisor."
+  },
+  {
+    "id": "boundary-overflow-drops-assignment-history",
+    "construct": "ordered evaluation evidence on a reached boundary",
+    "file": "Sources/SwiftTLA/CheckingContext.swift",
+    "find": "let history = finishRecordingActionFailureHistory()\n        let detail = failures.elementsEqual(history.lazy.map(\\.reason)) ? history.first : nil\n        return .init(action: action, reason: first, orderedFailure: detail)",
+    "replace": "_ = finishRecordingActionFailureHistory()\n        return .init(action: action, reason: first, orderedFailure: nil)",
+    "expect_layer": "tests",
+    "expect_test": "ConstraintBoundaryEvaluationTests/boundaryOverflowRetainsUnreadWrite",
+    "why": "The original action and overflow operands survive, but the matched failed site and earlier unread write of 7 disappear."
   }
 ]
