@@ -43,9 +43,10 @@ struct AccessoryResetDemo {
     }
 
     private var replayableWitness: SafetyCounterexample<Interleaving>? {
-        guard case .counterexample(let witness)? = lastCheck?.outcome,
-              witness.trace.count > 1,
-              witness.trace.first?.state == machine.interleaving.snapshot else { return nil }
+        guard case .counterexample(let witness)? = lastCheck?.outcome else { return nil }
+        let transitions = witness.transitions
+        guard !transitions.isEmpty,
+              transitions.initialSnapshot == machine.interleaving.snapshot else { return nil }
         return witness
     }
 

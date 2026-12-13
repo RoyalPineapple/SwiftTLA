@@ -27,7 +27,7 @@ public struct TicketOfficeView: View {
                         buyerPanel(2, state: state)
                     }
                     if case .counterexample(let witness) = demo.report?.outcome {
-                        replayControls(steps: witness.trace.count - 1)
+                        replayControls(steps: witness.transitions.count)
                     } else if let action = demo.lastAction {
                         Label(title(action), systemImage: "clock.arrow.circlepath")
                             .foregroundStyle(.secondary)
@@ -170,6 +170,7 @@ public struct TicketOfficeView: View {
                 Text("At most one buyer holds a ticket").font(.headline)
                 switch report.outcome {
                 case .counterexample(let witness):
+                    let transitions = witness.transitions
                     Label("Double booking found", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
                     Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 7) {
@@ -178,21 +179,11 @@ public struct TicketOfficeView: View {
                             Text("Paying")
                             Text("Booked")
                         }.font(.headline)
-                        ForEach(witness.trace.indices, id: \.self) { index in
-                            let step = witness.trace[index]
-                            GridRow {
-                                HStack {
-                                    Image(systemName: "arrow.right")
-                                        .opacity(demo.traceIndex == index ? 1 : 0)
-                                        .accessibilityHidden(true)
-                                    Text(step.action.map(title) ?? "Start")
-                                }
-                                Text(names(step.state.state.pending))
-                                Text(names(step.state.state.booked))
-                            }
-                            .fontWeight(demo.traceIndex == index ? .bold : .regular)
-                            .foregroundStyle(demo.traceIndex == index ? Color.accentColor : Color.primary)
-                            .accessibilityAddTraits(demo.traceIndex == index ? .isSelected : [])
+                        if let start = transitions.initialSnapshot {
+                            traceRow(index: 0, label: "Start", snapshot: start)
+                        }
+                        ForEach(transitions) { step in
+                            traceRow(index: step.id, label: step.action.map(title) ?? "—", snapshot: step.after)
                         }
                     }
                 case .exhausted(let graph):
@@ -215,6 +206,23 @@ public struct TicketOfficeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
         }
+    }
+
+    private func traceRow(index: Int, label: String, snapshot: TicketOffice.Machine.Snapshot) -> some View {
+        let isSelected = demo.traceIndex == index
+        return GridRow {
+            HStack {
+                Image(systemName: "arrow.right")
+                    .opacity(isSelected ? 1 : 0)
+                    .accessibilityHidden(true)
+                Text(label)
+            }
+            Text(names(snapshot.state.pending))
+            Text(names(snapshot.state.booked))
+        }
+        .fontWeight(isSelected ? .bold : .regular)
+        .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func title(_ action: TicketOffice.Action) -> String {

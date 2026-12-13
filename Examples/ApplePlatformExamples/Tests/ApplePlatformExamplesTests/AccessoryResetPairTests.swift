@@ -14,7 +14,7 @@ final class AccessoryResetPairTests: XCTestCase {
         XCTAssertEqual(report.coverage.propertyResults[.AccessoryNeedsPower]?.observed, .violated)
         guard case .counterexample(let witness) = report.outcome else { return XCTFail(report.description) }
         XCTAssertEqual(witness.violations, [.invariant(.AccessoryNeedsPower)])
-        let steps = witness.trace.compactMap(\.action)
+        let steps = try witness.transitions.map { try XCTUnwrap($0.action) }
         XCTAssertEqual(steps.count, 4)
         XCTAssertEqual(Set(steps.prefix(2)), [.hub_powerOn, .accessory_connect])
         XCTAssertEqual(Array(steps.suffix(2)), [.deliver_accessory_requestLink, .hub_reset])
