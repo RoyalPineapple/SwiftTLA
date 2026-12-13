@@ -19,17 +19,18 @@ extension AuthoredStateExpansion {
         func usesIntRange(_ field: AuthoredStateField) -> Bool { !shadowedInt && field.type == "Int" }
         let publicState = state.modifiers.contains { $0.name.tokenKind == .keyword(.public) }
         var defaultMembers: [DeclSyntax] = []
-        var defaultCalls: [ExprSyntax: String] = [:]
-        func defaultValue(_ value: ExprSyntax, for field: AuthoredStateField) -> String {
+        var defaultNames: Set<String> = []
+        func defaultValue(_ value: ExprSyntax, for field: AuthoredStateField, preferred: Bool = false) -> String {
             guard publicState else { return value.trimmedDescription }
-            if let call = defaultCalls[value] { return call }
             // Public default arguments run in the client. Keep the authored expression in the defining module.
-            // The helper is named by its field, not by the host's unique-name scheme, so every driver writes the same name.
-            let name = "_swiftTLAStateDefault_" + field.name
-            defaultMembers.append("@usableFromInline internal static func \(raw: name)() -> \(raw: field.emittedType) { \(value) }")
-            let call = "\(state.name.text).\(name)()"
-            defaultCalls[value] = call
-            return call
+            // A separately authored preferred start can differ from the stored field's memberwise default.
+            let separatePreferred = preferred && field.initial.map { $0 != value } == true
+            let prefix = separatePreferred ? "_swiftTLAStatePreferredDefault_" : "_swiftTLAStateDefault_"
+            let name = prefix + field.name
+            if defaultNames.insert(name).inserted {
+                defaultMembers.append("@usableFromInline internal static func \(raw: name)() -> \(raw: field.emittedType) { \(value) }")
+            }
+            return "\(state.name.text).\(name)()"
         }
         func preferredValue(_ expression: String, for field: AuthoredStateField) -> String {
             // Moving a memberwise argument into the generic .value call loses the field's context for literals.
@@ -88,7 +89,9 @@ extension AuthoredStateExpansion {
             let assignments = ranged.map { "self.\($0.identifier.text) = \($0.identifier.text)" }.joined(separator: "\n")
             let initialFields = ranged.map { field in
                 "\(field.identifier.text): SwiftTLA.FieldInitialValue<\(field.emittedType)>" +
-                    (field.preferredInitial.map { " = " + preferredValue(defaultValue($0, for: field), for: field) } ?? "")
+                    (field.preferredInitial.map {
+                        " = " + preferredValue(defaultValue($0, for: field, preferred: true), for: field)
+                    } ?? "")
             }.joined(separator: ", ")
             members.append("public static func initially(in scope: SwiftTLA.SpecificationScope, \(raw: initialFields)) -> Fields { Fields(\(raw: bindings(scoped: true))) }")
             members.append("public struct InitialDomains: Sendable { \(raw: properties)\n public init(\(raw: parameters)) { \(raw: assignments) } }")
