@@ -31,9 +31,19 @@ def cases():
         yield ("ExplorationControlTLCTests/tlcFindsTheStatesOurCheckerFinds",
                f"Semantic probe · exploration-budget-{budget} · TLC=completed")
 
+    for profile, outcome in (("strict", "completed"), ("relaxed", "livenessViolation")):
+        yield ("PlusCalFairnessSelectionTLCTests/checksSelectedFairnessAfterTranslation",
+               f"Semantic probe · pluscal-{profile} · TLC={outcome}")
+    yield ("ShortestTraceSearchReachabilityTraceTests/reversedAdjacencySelectsTheOtherShortestRoute",
+           "Semantic probe · shortest-tie · states=0,2,3")
+
 
 def check(log):
     expected = Counter(receipt for _, receipt in cases())
+    if any(count != 1 for count in expected.values()):
+        print("Duplicate receipt declared in the semantic probe registry.")
+        return False
+
     lines = log.splitlines()
     actual = Counter(line for line in lines if line.startswith(("Camera discard check · ", "Semantic probe · ")))
     print("### Required semantic probes")
@@ -43,7 +53,9 @@ def check(log):
         print(f"- {'PASS' if actual[receipt] == 1 else 'FAIL'} {receipt} (observed {actual[receipt]})")
     for receipt in actual - expected:
         print(f"- Unexpected or repeated observation — {receipt}")
-    completed = re.findall(r"Test run with [1-9][0-9]* tests? .*passed after [0-9.,]+ seconds?\.", log)
+    completion = re.compile(r"(?:✔ )?Test run with [1-9][0-9]* tests?(?: in [1-9][0-9]* suites?)? "
+                            r"passed after [0-9]+(?:[.,][0-9]+)? seconds?\.")
+    completed = [line for line in lines if completion.fullmatch(line)]
     if len(completed) != 1 or re.search(r"\bskipped\b", log, re.IGNORECASE):
         print("\nMissing clean Swift Testing completion or a required test skipped.")
         return False
