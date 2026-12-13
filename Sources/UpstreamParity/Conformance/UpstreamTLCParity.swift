@@ -405,7 +405,7 @@ package enum UpstreamTLCParity {
         if let generatedOracle, try reuseGeneratedGraph(
                 from: generatedOracle, to: generatedGraphOutput, id: id,
                 bundle: generatedGraphBundle, maximumStates: maximumStates, pin: pin, requireMatch: requireOracleMatch) {
-            reusedInput = generatedOracle.appendingPathComponent("tlc-graph/graph-events.bin.gz")
+            if prepared != nil { reusedInput = generatedOracle.appendingPathComponent("tlc-graph/graph-events.bin.gz") }
             generatedCheckingOutcome = .completed
         } else {
             generatedCheckingOutcome = try GeneratedTLCOracle.run(
@@ -660,15 +660,7 @@ package enum UpstreamTLCParity {
         let retained = oracle.appendingPathComponent("tlc-graph")
         let receipt = try JSONSerialization.jsonObject(with:
             Data(contentsOf: retained.appendingPathComponent("tlc-process.json"))) as? [String: Any]
-        let expectedInputs = Dictionary(uniqueKeysWithValues:
-            bundleInputJSON(bundle).map { ($0["file"]!, $0["sha256"]!) })
-        let inputs = receipt?["inputs"] as? [[String: String]]
-        let pairs = inputs?.compactMap { input -> (String, String)? in
-            guard input.count == 2, let file = input["file"], let hash = input["sha256"] else {
-                return nil
-            }
-            return (file, hash)
-        }
+        let expectedInputs = bundleInputJSON(bundle)
         let invocation = receipt?["invocation"] as? [String: Any]
         let arguments = invocation?["arguments"] as? [String]
         func argumentsAfter(_ flag: String, in arguments: [String]) -> [String] {
@@ -687,9 +679,7 @@ package enum UpstreamTLCParity {
         guard receipt?["caseID"] as? String == id,
               receipt?["configuration"] as? String == bundle.cfg,
               invocation?["exitStatus"] as? Int == 0,
-              let inputs, let pairs, pairs.count == inputs.count,
-              Set(pairs.map(\.0)).count == pairs.count,
-              Dictionary(uniqueKeysWithValues: pairs) == expectedInputs,
+              receipt?["inputs"] as? [[String: String]] == expectedInputs,
               let arguments,
               argumentsAfter("-dump", in: arguments) == ["class,\(pin.bridgeClass)"],
               argumentsAfter("-workers", in: arguments) == ["1"],
@@ -700,13 +690,19 @@ package enum UpstreamTLCParity {
                   == JSONSerialization.data(withJSONObject: expectedPin, options: [.sortedKeys]) else {
             throw UpstreamTLCParityError.invalidOutcome("cached generated oracle receipt: \(id)")
         }
+        let files = try FileManager.default.contentsOfDirectory(at: retained,
+            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard files.contains(where: { $0.lastPathComponent == "graph-events.bin.gz" }) else {
+            throw UpstreamTLCParityError.invalidOutcome("missing generated oracle graph: \(id)")
+        }
+        guard let capture = report.capture else {
+            throw UpstreamTLCParityError.invalidOutcome("missing generated oracle capture receipt: \(id)")
+        }
+        guard try capture == .init(in: retained) else {
+            throw UpstreamTLCParityError.invalidOutcome("generated oracle capture digest: \(id)")
+        }
         let originURL = oracle.appendingPathComponent("evidence-origin.json")
         let hasHostedOrigin = FileManager.default.fileExists(atPath: originURL.path)
-        if let capture = report.capture {
-            guard try capture == .init(in: retained) else {
-                throw UpstreamTLCParityError.invalidOutcome("generated oracle capture digest: \(id)")
-            }
-        }
         if hasHostedOrigin {
             let origin = try JSONSerialization.jsonObject(with:
                 Data(contentsOf: originURL)) as? [String: Any]
@@ -716,13 +712,6 @@ package enum UpstreamTLCParity {
                   let cacheKey = origin?["cacheKey"] as? String, !cacheKey.isEmpty else {
                 throw UpstreamTLCParityError.invalidOutcome("cached generated oracle origin: \(id)")
             }
-        } else if report.capture == nil {
-            throw UpstreamTLCParityError.invalidOutcome("missing generated oracle capture receipt: \(id)")
-        }
-        let files = try FileManager.default.contentsOfDirectory(at: retained,
-            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-        guard files.contains(where: { $0.lastPathComponent == "graph-events.bin.gz" }) else {
-            throw UpstreamTLCParityError.invalidOutcome("missing generated oracle graph: \(id)")
         }
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
         for source in files {

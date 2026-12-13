@@ -180,6 +180,15 @@ struct UpstreamTLCParityCacheTests {
                 bundle: bundle, maximumStates: 100, pin: pin)
         }
         try JSONSerialization.data(withJSONObject: receipt).write(to: receiptURL)
+        var reordered = receipt
+        reordered["inputs"] = Array(bundleInputJSON(bundle).reversed())
+        try JSONSerialization.data(withJSONObject: reordered).write(to: receiptURL)
+        #expect(throws: UpstreamTLCParityError.invalidOutcome("cached generated oracle receipt: fixture")) {
+            _ = try UpstreamTLCParity.reuseGeneratedGraph(from: oracle, to: stale, id: "fixture",
+                bundle: bundle, maximumStates: 100, pin: pin)
+        }
+        try JSONSerialization.data(withJSONObject: receipt).write(to: receiptURL)
+
         // Preserve the phase-missing diagnostic independently of graph content validation.
         try unsealed.write(to: reportURL, options: .atomic)
         try FileManager.default.removeItem(at: eventsURL)
