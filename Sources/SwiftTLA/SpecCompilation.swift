@@ -3241,9 +3241,9 @@ private extension CompiledModuleMetadata {
     ) throws -> RenderedModule {
         let layout = renderer.layout
         let functionLevels = renderer.functionLevels()
-        func statePredicate(_ expression: CompiledExpression, negated: Bool = false) throws -> String {
+        func statePredicate(_ expression: CompiledExpression, negated: Bool = false) throws -> TLAExpressionSource {
             let rendered = try renderer.invariantPredicate(expression)
-            let predicate = negated ? "~(\(rendered))" : rendered
+            let predicate = negated ? rendered.parenthesized().prefixed(.not) : rendered
             // TLC folds constant operators before registering invariants. Keep their
             // truth values unchanged while making initial-state witnesses observable.
             // A resolved function's level follows SANY: an argument it ignores does not raise the call's level.
@@ -3252,15 +3252,23 @@ private extension CompiledModuleMetadata {
                 : renderer.readsState(expression, functionLevels: functionLevels)
             guard !readsState, !requirements.requiresCompleteState,
                   let variable = layout.variables.first else { return predicate }
-            let state = try renderer.state(.stateVariable(variable.id))
-            return "(\(predicate)) /\\ (\(state) = \(state))"
+            let state = try renderer.stateSource(.stateVariable(variable.id))
+            return predicate.parenthesized().infix(.and, state.infix(.equal, state).parenthesized())
         }
-        let invariants = try behavior.invariants.map { ($0.id, "\($0.name) == \(try statePredicate($0.predicate.expression))") }
-            + behavior.reachabilityProperties.map { ($0.id, "\($0.name) == \(try statePredicate($0.predicate.expression, negated: true))") }
-        let temporalProperties = try behavior.temporalProperties.map { ($0.id, "\($0.name) == \(try renderer.temporal($0))") }
-        let constraint = try behavior.constraint.map { "StateConstraint == \(try renderer.state($0.expression))" }
+        typealias Section = TLAModuleSource.Section
+        let invariants = try behavior.invariants.map {
+            ($0.id, try Section.definition($0.name, body: statePredicate($0.predicate.expression)))
+        } + behavior.reachabilityProperties.map {
+            ($0.id, try Section.definition($0.name, body: statePredicate($0.predicate.expression, negated: true)))
+        }
+        let temporalProperties = try behavior.temporalProperties.map {
+            ($0.id, try Section.definition($0.name, body: renderer.temporalSource($0)))
+        }
+        let constraint = try behavior.constraint.map {
+            try Section.definition("StateConstraint", body: renderer.stateSource($0.expression))
+        }
         let actionConstraint = try behavior.actionConstraint.map {
-            "ActionConstraint == \(try renderer.state($0.expression))"
+            try Section.definition("ActionConstraint", body: renderer.stateSource($0.expression))
         }
         let emittedActionNamesByID = Dictionary(
             uniqueKeysWithValues: layout.actions.map { ($0.id, $0.renderedName) }
@@ -3339,8 +3347,8 @@ private extension CompiledModuleMetadata {
             renderedActions: directModuleActions.filter { !$0.sourceName.isEmpty }.flatMap(\.calls),
             symbolicActions: behavior.actions.filter { $0.bindings.contains { $0.literalMembers == nil } }.map(\.id),
             definitions: definitions, instances: instances, refinements: renderedRefinements,
-            properties: Dictionary(uniqueKeysWithValues: invariants + temporalProperties),
-            constraint: constraint, actionConstraint: actionConstraint,
+            properties: Dictionary(uniqueKeysWithValues: (invariants + temporalProperties).map { ($0.0, $0.1.text) }),
+            constraint: constraint?.text, actionConstraint: actionConstraint?.text,
             ordinaryInitialPredicates: directOutput.ordinaryInitialPredicates,
             selectedInitialPredicates: directOutput.selectedInitialPredicates,
             specificationDefinitions: directOutput.specificationDefinitions,
@@ -3358,10 +3366,10 @@ private extension CompiledModuleMetadata {
         definitionsAfterInstances: [String],
         renderedInstances: [TLAModuleSource.Section],
         recursiveFunctions: [String],
-        renderedInvariants: [String],
-        renderedTemporalProperties: [String],
-        renderedConstraint: String?,
-        renderedActionConstraint: String?,
+        renderedInvariants: [TLAModuleSource.Section],
+        renderedTemporalProperties: [TLAModuleSource.Section],
+        renderedConstraint: TLAModuleSource.Section?,
+        renderedActionConstraint: TLAModuleSource.Section?,
         renderedActions: [DirectModuleAction],
         emittedActionCallNames: [CompiledActionCall: String],
         renderedRefinements: [String],
@@ -3642,14 +3650,14 @@ private extension CompiledModuleMetadata {
         }
         lines.append(.trivia([]))
 
-        lines.append(contentsOf: renderedInvariants.map(Section.rendered))
+        lines.append(contentsOf: renderedInvariants)
         if !renderedInvariants.isEmpty { lines.append(.trivia([])) }
         if let renderedConstraint {
-            lines.append(.rendered(renderedConstraint))
+            lines.append(renderedConstraint)
             lines.append(.trivia([]))
         }
         if let renderedActionConstraint {
-            lines.append(.rendered(renderedActionConstraint))
+            lines.append(renderedActionConstraint)
             lines.append(.trivia([]))
         }
         guard !isLibraryModule else {
@@ -4057,7 +4065,7 @@ private extension CompiledModuleMetadata {
         if !behavior.validationViews.isEmpty || behavior.validationScenarios.contains(where: { $0.postcondition != nil }) {
             lines.append(.trivia([]))
         }
-        lines.append(contentsOf: renderedTemporalProperties.map(Section.rendered))
+        lines.append(contentsOf: renderedTemporalProperties)
         if !renderedTemporalProperties.isEmpty { lines.append(.trivia([])) }
         return DirectModuleOutput(source: completedSource(), evaluationFailureDeclarations: evaluationFailureDeclarations,
             evaluationInvariant: evaluationInvariant, initialFailureAggregate: initialFailureAggregate,

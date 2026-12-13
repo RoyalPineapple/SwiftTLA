@@ -2710,7 +2710,7 @@ struct CompiledTLARenderer {
 
     /// Only successful, mandatory reads on the left of a short circuit establish a view.
     /// Rebuild rendering nodes per occurrence: the same IR child may also occur on an unchecked path.
-    func invariantPredicate(_ root: CompiledExpression) throws -> String {
+    func invariantPredicate(_ root: CompiledExpression) throws -> TLAExpressionSource {
         typealias View = [UInt8]
         typealias Scope = (binders: Set<BinderID>, views: Set<View>)
         struct Visit {
@@ -2790,7 +2790,7 @@ struct CompiledTLARenderer {
                 visits[index].node = .init(operation: node.operation, resultType: node.resultType, children: children)
             }
         }
-        return try state(visits[0].node)
+        return try stateSource(visits[0].node)
     }
 
     func state(_ expression: CompiledExpression, stateNames: [VariableID: String] = [:]) throws -> String {
