@@ -3,6 +3,36 @@ import SwiftTLA
 import Testing
 
 struct DraftSaveTests {
+    @MainActor
+    @Test("The app surface connects typed starts, actions, effects, and selected checks")
+    func publicDraftSaveSurface() async throws {
+        let configuration = DraftSave.Configuration(acknowledgeEveryEdit: false)
+        let start = try DraftSave.Machine.makeMachine(configuration: configuration)
+        let state: DraftSave.State = start.state
+        let restored = try DraftSave.Machine.makeMachine(state, configuration: configuration)
+        #expect(restored.snapshot == start.snapshot)
+
+        let edit: DraftSave.Action = .edit
+        let acknowledge: DraftSave.Action = .acknowledged(request: 1)
+        var requests: [DraftSaveRequest] = []
+        let session = restored.connect { _ in { request in requests.append(request) } }
+        defer { session.close() }
+        try session.send(edit)
+        try session.send(.save)
+        #expect(requests == [.write(request: 1, revision: 1)])
+        try session.send(acknowledge)
+        #expect(session.machine.state.looksSaved)
+
+        let invariant: DraftSave.Machine.Property = .truthfulBadge
+        let report = try start.checkReport(properties: [invariant], checkDeadlock: false, maximumStates: 2_048)
+        #expect(report.coverage.propertyResults[invariant]?.observed == .satisfied)
+
+        let actor = try DraftSave.Machine.Actor(state, configuration: configuration)
+        try await actor.send(edit)
+        let actorState = await actor.state
+        #expect(actorState.revision == 1)
+    }
+
     @Test("Equal public starts can have different configured transitions")
     func configurationChangesBehaviorWithTheSameStartingState() throws {
         var broken = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: true))

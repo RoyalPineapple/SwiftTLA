@@ -214,6 +214,28 @@ the TLA+ export. Text read back from the machine is equal in Swift to the text
 that went in, but its bytes can differ. To keep a string byte for byte, build it
 with `FormalString(formalString:)`.
 
+### Browse the Draft Save surface
+
+The [authored model](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSave.swift)
+defines the action and request payloads. The [external interface test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
+uses the corresponding generated types, sends an effectful save through a
+connected session, and sends an edit through the generated actor.
+
+| To do this | Use this typed entry point |
+| --- | --- |
+| Choose acknowledgment semantics and start | `DraftSave.Configuration(acknowledgeEveryEdit:)` and `DraftSave.Machine.makeMachine(configuration:)` or `makeMachine(_:configuration:)` with a `DraftSave.State`. |
+| Read a committed result | `machine.state` for visible fields or `machine.snapshot` for complete execution state. |
+| Apply an editor event | `send(_:)` takes `DraftSave.Action`, including `.edit`, `.save`, `.acknowledged(request: Int)` and `.retire(request: Int)`. |
+| Deliver a save | `machine.connect` creates an actor-bound session. Its receiver accepts `DraftSaveRequest.write(request: Int, revision: Int)`. |
+| Check the badge | `machine.checkReport` takes the generated `.truthfulBadge` property. A safety witness can use `replay(from:)` to send its recorded actions. |
+| Share ownership across tasks | `DraftSave.Machine.Actor` serializes operations on its machine. Read `await actor.state` when you need the actor's current state. |
+
+Follow the [effect and acknowledgment](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSaveClient.swift)
+through the client, the [bounded native check](DraftSaveWalkthrough.md) through
+the walkthrough, and the same [view](../Examples/DraftSaveiOS/Sources/DraftSaveDemoApp.swift)
+through the standalone iOS rehearsal. The [collection table](#collection-lookups-and-ordering)
+covers the same generated `State` contract when models include collections.
+
 ## SwiftUI
 
 The generated machine is SwiftUI state. Keep it directly in `@State`,

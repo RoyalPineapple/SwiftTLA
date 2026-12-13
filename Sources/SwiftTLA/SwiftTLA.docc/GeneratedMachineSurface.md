@@ -98,6 +98,9 @@ Authored locations carry a portable `fileID` and UTF-8 coordinates. The
 
 The [Draft Save walkthrough](../../../Documentation/DraftSaveWalkthrough.md)
 finds a stale acknowledgment and repeats the check after the repair.
+Its [typed interface guide](../../../Documentation/GeneratedMachines.md#browse-the-draft-save-surface)
+connects the action payload, effect receiver, generated actor and checked rule
+to the client and app.
 
 Read `searchIdentity` before interpreting a result. A VIEW check covers its
 retained representatives and applicable constraint boundaries. A scenario
