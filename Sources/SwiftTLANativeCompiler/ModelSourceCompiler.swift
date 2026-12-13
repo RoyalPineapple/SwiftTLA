@@ -301,6 +301,8 @@ package enum AuthoredBranchLocationSpelling {
 /// Compiler entry point for tooling that holds the authored Swift declaration.
 public struct CompiledModel: Sendable {
     private let compilation: MacroCompilation
+    private let sourceMachinePath: String
+    private let sourceTargetPaths: [String: String]
 
     /// The specification the syntax parser read from this model's source.
     package let parsedSpecification: TLASpec
@@ -340,6 +342,10 @@ public struct CompiledModel: Sendable {
         compilation = verified.model
         parsedSpecification = verified.parsed
         specification = verified.specification
+        let sourceHost = Self.typePath(containing: Syntax(original))
+        sourceMachinePath = sourceHost + String(verified.model.machineTypeName.dropFirst(verified.model.typeName.count))
+        sourceTargetPaths = Self.resolveLocalTargets(verified.model.program.generatedRefinements.map(\.targetModelType),
+            at: Syntax(original))
     }
 
     /// Selects one top-level model. Supply its Swift module and file as `fileID` when known.
@@ -376,9 +382,9 @@ public struct CompiledModel: Sendable {
         try SwiftNativeCompiler.members(for: compilation)
     }
 
-    fileprivate var machineName: String { compilation.machineTypeName }
-
-    fileprivate func emitsMachine<M>(_ machine: M.Type) -> Bool {
+    // Keep the existing typed-client check. A declaration slice has no Swift module or enclosing type;
+    // this check is separate from selecting a refinement target using retained source ownership.
+    private func emitsMachine<M>(_ machine: M.Type) -> Bool {
         // A generic model's machine reflects with its type arguments, `M<SwiftTLA.ModelValue>.Machine`; the
         // compiled name has none.
         var name = ""
@@ -393,6 +399,44 @@ public struct CompiledModel: Sendable {
         return name.hasSuffix("." + compilation.machineTypeName)
     }
 
+    private static func typePath(containing declaration: Syntax) -> String {
+        var names: [String] = []
+        var ancestor: Syntax? = declaration
+        while let scope = ancestor {
+            if let extensionDecl = scope.as(ExtensionDeclSyntax.self) {
+                names.append(extensionDecl.extendedType.trimmedDescription)
+            } else if scope.isProtocol(DeclGroupSyntax.self), let owner = scope.asProtocol(NamedDeclSyntax.self) {
+                names.append(owner.name.sourceIdentifierName)
+            }
+            ancestor = scope.parent
+        }
+        return names.reversed().joined(separator: ".")
+    }
+
+    /// Qualifies a relative target when its first name is declared in an enclosing source scope.
+    /// A declaration in the nearest scope shadows an equally named declaration farther out.
+    private static func resolveLocalTargets(_ targets: [String], at declaration: Syntax) -> [String: String] {
+        guard !targets.isEmpty else { return [:] }
+        var resolved: [String: String] = [:]
+        var ancestor: Syntax? = declaration
+        while let node = ancestor {
+            if let scope = node.asProtocol(DeclGroupSyntax.self) {
+                let localTypes = Set(scope.memberBlock.members.compactMap { member -> String? in
+                    if let alias = member.decl.as(TypeAliasDeclSyntax.self) { return alias.name.sourceIdentifierName }
+                    guard member.decl.isProtocol(DeclGroupSyntax.self) else { return nil }
+                    return member.decl.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName
+                })
+                for target in targets where resolved[target] == nil {
+                    guard let head = target.split(separator: ".", maxSplits: 1).first,
+                          localTypes.contains(String(head)) else { continue }
+                    resolved[target] = typePath(containing: node) + "." + target
+                }
+            }
+            ancestor = node.parent
+        }
+        return resolved
+    }
+
     public var refinementTargetNames: [String] {
         compilation.program.generatedRefinements.map(\.targetModelType)
     }
@@ -400,7 +444,7 @@ public struct CompiledModel: Sendable {
     /// The compiled validation owns its parameter bindings and property selection.
     public func render(validation name: String? = nil,
         linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
-        try compilation.program.render(validation: name, refinementTargets: linkedPrograms(targets))
+        try compilation.program.render(validation: name, refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)
     }
 
     public func render(validation scenario: any AssumptionValidationScenario) throws -> RenderedSpecification {
@@ -422,10 +466,11 @@ public struct CompiledModel: Sendable {
                 nextSafeAction: "Supply a scenario generated from the same model declaration.")
         }
         if let parameters = try scenario.externalRunParameters() {
-            return try compilation.program.render(external: scenario, parameters: parameters, refinementTargets: linkedPrograms(targets))
+            return try compilation.program.render(external: scenario, parameters: parameters, refinementTargets: linkedPrograms(targets),
+                sourceTargetPaths: sourceTargetPaths)
         }
         return try compilation.program.render(validation: scenario.name, publicActions: scenario.formalInteractions(),
-            refinementTargets: linkedPrograms(targets))
+            refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)
     }
 
     public func render<Configuration: GeneratedModelConfiguration>(configuration: Configuration, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
@@ -441,65 +486,20 @@ public struct CompiledModel: Sendable {
 
     /// Renders the default checks with explicit parameter values keyed by their Swift declaration names.
     public func render(configuration: TLAStateProjection, linking targets: [CompiledModel] = []) throws -> RenderedSpecification {
-        try compilation.program.render(validation: nil, configuration: configuration, refinementTargets: linkedPrograms(targets))
+        try compilation.program.render(validation: nil, configuration: configuration, refinementTargets: linkedPrograms(targets),
+            sourceTargetPaths: sourceTargetPaths)
     }
 
-    private func linkedPrograms(_ targets: [CompiledModel]) throws -> [String: (program: CompiledProgram, includesControl: Bool)] {
-        var result: [String: (program: CompiledProgram, includesControl: Bool)] = [:]
-        for target in targets.map(\.compilation) {
-            guard result.updateValue((target.program, target.isParameterlessRefinementTarget), forKey: target.machineTypeName) == nil else {
-                throw CompiledValueType.diagnostic("refinements", "duplicate target " + target.typeName)
+    private func linkedPrograms(_ targets: [CompiledModel]) throws -> [String: CompiledRefinementLink] {
+        var result: [String: CompiledRefinementLink] = [:]
+        for target in targets {
+            let linked = CompiledRefinementLink(program: target.program, includesControl: target.compilation.isParameterlessRefinementTarget,
+                sourceTargetPaths: target.sourceTargetPaths)
+            guard result.updateValue(linked, forKey: target.sourceMachinePath) == nil else {
+                throw CompiledValueType.diagnostic("refinements", "duplicate target " + target.sourceMachinePath)
             }
         }
         return result
-    }
-}
-
-extension RenderedSpecification {
-    /// Links another generated model's compiled TLA at the final export boundary.
-    ///
-    /// The mapped values are TLA+ expressions over the concrete model, written by the caller. A model states its
-    /// refinements in `#spec`, where each mapping is a typed state query that the renderer writes; this entry
-    /// point stays inside the package for tests of the linking step.
-    package func addingGeneratedRefinement<Abstract: ConfiguredGeneratedModel>(
-        _ name: String, instance: String, of abstract: Abstract.Type,
-        compiler: CompiledModel, linking targets: [CompiledModel] = [],
-        configuration abstractConfiguration: Abstract.Configuration,
-        behavior: ModelBehavior = .specification,
-        parameters: [(PartialKeyPath<Abstract.Configuration>, String)],
-        state: [(PartialKeyPath<Abstract.RefinementState>, String)]
-    ) throws -> Self {
-        guard compiler.emitsMachine(abstract) else {
-            throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering, path: name,
-                expected: String(describing: abstract), actual: compiler.machineName,
-                nextSafeAction: "Supply the source for the referenced abstract model.")
-        }
-        func substitutions<Root>(
-            _ values: [(PartialKeyPath<Root>, String)],
-            names: [PartialKeyPath<Root>: GeneratedModelFieldIdentity], kind: String
-        ) throws -> [(String, String)] {
-            let mapped = try values.map { keyPath, expression in
-                guard let target = names[keyPath]?.formalName,
-                      !expression.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                    throw CompilationDiagnostic(code: .unknownRefinementMappingTarget, stage: .rendering,
-                        path: "refinements.\(name).\(kind)", expected: "a generated target field and resolved expression",
-                        actual: "an unknown target or empty expression",
-                        nextSafeAction: "Map a generated member of the abstract model.")
-                }
-                return (target, expression)
-            }
-            guard mapped.count == names.count, Set(mapped.map { $0.0 }).count == names.count else {
-                throw CompilationDiagnostic(code: .incompleteRefinementMapping, stage: .rendering,
-                    path: "refinements.\(name).\(kind)", expected: "one mapping for every generated target field",
-                    actual: "\(mapped.count) mappings for \(names.count) fields",
-                    nextSafeAction: "Map every abstract field exactly once.")
-            }
-            return mapped
-        }
-        let stateBindings = try substitutions(state, names: Abstract.RefinementState.fieldIdentities, kind: "state")
-        let parameterBindings = try substitutions(parameters, names: Abstract.Configuration.fieldIdentities, kind: "parameters")
-        return try linkingGeneratedRefinement(name, instance: instance, target: compiler.render(configuration: abstractConfiguration, linking: targets),
-            behavior: behavior, parameters: parameterBindings, state: stateBindings)
     }
 }
 
