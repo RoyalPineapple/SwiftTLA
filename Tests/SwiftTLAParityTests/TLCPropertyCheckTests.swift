@@ -83,7 +83,7 @@ struct TLCPropertyCheckTests {
     }.compile().productExport()
     let fixture = try Fixture(renderedOverride: rendered)
     let native = try NativeModelRun(rendered: rendered, graph: fixture.swiftRun,
-      checks: .init(properties: ["Positive": .satisfied, "Progress": .satisfied], deadlock: nil))
+      checks: .init(properties: ["Positive": .satisfied, "Progress": .satisfied], deadlock: .unavailable))
     let message = "Error: Overflow when computing 2147483647+1"
     let checker = TLCPropertyCheck(processAdapter: .init(executor: TLCUnsupportedPropertyExecutor(
       unsupportedProperty: true, failure: .init(status: 255, stdout: message, stderr: ""))))
