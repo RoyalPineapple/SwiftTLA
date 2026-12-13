@@ -538,13 +538,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         switch outcome {
         case .counterexample(let witness):
             lines.append("COUNTEREXAMPLE")
-            let admission = switch witness.admission {
-            case .admitted: "admitted snapshot"
-            case .excludedByActionConstraint: "excluded by action constraint"
-            case .excludedByStateConstraint: "excluded by state constraint"
-            case .unclassified: "unclassified by traversal"
-            }
-            lines.append("Counterexample arrival · " + admission)
+            lines.append("Counterexample arrival · " + witness.admission.reportDescription)
             effectiveFairness = nil
             for property in selected {
                 if try appendPriorFinding(property) { continue }
