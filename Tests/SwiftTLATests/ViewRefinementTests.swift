@@ -90,6 +90,18 @@ struct ViewRefinementTests {
         #expect(bad.selectionSummary == .failed)
     }
 
+    @Test("The direct refinement query cannot confirm an omitted VIEW edge")
+    func directQueryRejectsOmittedBehavior() throws {
+        var graph = try scenario(view: .phaseOnly).explore(maximumStates: 4)
+        let configuration = try FairRefinementTarget.Configuration(N: 1)
+        let initial = try FairRefinementTarget.Machine.initialMachines(configuration: configuration)
+        #expect(throws: (any Error).self) {
+            try graph.refinementFailure(initialMachines: initial, abstractBehavior: .initialAndNext) { snapshot in
+                try FairRefinementTarget.Machine.makeMachine(.init(value: snapshot.state.history), configuration: configuration)
+            }
+        }
+    }
+
     @Test("the parity runner cannot turn an omitted refinement step into a pass")
     func parityRunnerRejectsUnavailableRefinement() throws {
         let source = try compiledFixture(RefinementViewWalk.self, in: "ViewRefinementTests.swift")
