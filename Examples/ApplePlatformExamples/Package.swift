@@ -20,6 +20,7 @@ let package = Package(
         .library(name: "AVPipeline", targets: ["AVPipeline"]),
         .library(name: "MergeAlgorithm", targets: ["MergeAlgorithm"]),
         .library(name: "SortAlgorithms", targets: ["SortAlgorithms"]),
+        .executable(name: "accessory-reset-example", targets: ["AccessoryResetExample"]),
         .executable(name: "bluetooth-example", targets: ["BluetoothExample"]),
         .executable(name: "bluetooth-cli", targets: ["BluetoothCLI"]),
         .executable(name: "av-pipeline-example", targets: ["AVPipelineExample"]),
@@ -64,6 +65,10 @@ let package = Package(
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ]
+        ),
+        .executableTarget(
+            name: "AccessoryResetExample",
+            dependencies: ["AccessoryReset"]
         ),
         .executableTarget(
             name: "SortVisualizer",
