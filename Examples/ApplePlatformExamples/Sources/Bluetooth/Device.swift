@@ -17,7 +17,7 @@ private struct PeripheralDriver: DeviceEffects {
 @MainActor
 public final class Device: NSObject, ObservableObject, Identifiable, @preconcurrency CBPeripheralDelegate {
     public nonisolated let id: UUID
-    let peripheral: CBPeripheral
+    private let peripheral: CBPeripheral
     private let session: TransitionEffectSession<BluetoothLink.Device.Machine, BluetoothLink.Device.Action, DeviceEffectsRequests>
     @Published public private(set) var services: [CBUUID] = []
     @Published public private(set) var diagnostic: String?
@@ -35,10 +35,24 @@ public final class Device: NSObject, ObservableObject, Identifiable, @preconcurr
     public var name: String { peripheral.name ?? "Unnamed device" }
     public var phase: BluetoothLink.Device.Phase { session.machine.state.phase }
     public func isEnabled(_ action: BluetoothLink.Device.Action) -> Bool {
-        (try? session.machine.isEnabled(action)) == true
+        owns(peripheral) && (try? session.machine.isEnabled(action)) == true
+    }
+
+    func owns(_ source: CBPeripheral) -> Bool {
+        Self.ownsCallback(from: source, delegate: source.delegate, peripheral: peripheral, owner: self)
+    }
+
+    static func ownsCallback(from source: AnyObject, delegate: AnyObject?, peripheral: AnyObject, owner: AnyObject) -> Bool {
+        source === peripheral && delegate === owner
+    }
+
+    func retire() {
+        session.close()
+        if peripheral.delegate === self { peripheral.delegate = nil }
     }
 
     private func send(_ action: BluetoothLink.Device.Action) throws {
+        guard owns(peripheral) else { throw CancellationError() }
         objectWillChange.send()
         try session.send(action)
     }
@@ -68,6 +82,7 @@ public final class Device: NSObject, ObservableObject, Identifiable, @preconcurr
     }
 
     public func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard owns(peripheral), peripheral.state == .connected else { return }
         let action: BluetoothLink.Device.Action = error == nil ? .finishDiscovery : .discoveryFailed
         do {
             guard try session.machine.isEnabled(action) else { return }

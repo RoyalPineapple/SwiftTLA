@@ -99,6 +99,8 @@ try session.send(.beginDiscovery)
 
 The [device row](Sources/BluetoothExample/BluetoothExampleApp.swift) asks the same machine whether to enable the button. The CoreBluetooth delegate sends the outcome back. The peripheral and service UUIDs stay in the adapter.
 
+The adapter retires old device rows when the radio drops. It accepts a callback for the current manager, peripheral object and delegate owner when the link state agrees with the event. An ordinary cancel waits for the disconnect callback before the model allows another connect. CoreBluetooth's callbacks carry no request ID, so a callback with the same manager, peripheral and link state cannot be attributed to an earlier attempt from those fields alone. [Disconnect callback](https://developer.apple.com/documentation/corebluetooth/cbcentralmanagerdelegate/centralmanager(_:diddisconnectperipheral:error:)) · [Service discovery callback](https://developer.apple.com/documentation/corebluetooth/cbperipheraldelegate/peripheral(_:diddiscoverservices:))
+
 The model `Central` in the same file owns the radio lifecycle. The scanner window and [command-line scanner](Sources/BluetoothCLI/BluetoothCLIApp.swift) share the same [central manager](Sources/Bluetooth/Bluetooth.swift). From this package directory:
 
 ```sh

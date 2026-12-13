@@ -106,19 +106,24 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
     }
 
     public func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        guard central === self.central else { return }
         do {
             // A step that leaves the powered phases issues `connectionsLost`, which disconnects the devices.
             if let action = BluetoothLink.Central.Action(managerState: central.state), try session.machine.isEnabled(action) {
                 try send(action)
             }
-            if central.state != .poweredOn { devices.removeAll() }
+            if central.state != .poweredOn {
+                for device in devices { device.retire() }
+                devices.removeAll()
+            }
             diagnostic = nil
         } catch { diagnostic = error.localizedDescription }
     }
 
     public func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                                advertisementData: [String: Any], rssi RSSI: NSNumber) {
-        guard canStopScan, !devices.contains(where: { $0.id == peripheral.identifier }) else { return }
+        guard central === self.central, canStopScan,
+              !devices.contains(where: { $0.id == peripheral.identifier }) else { return }
         do {
             devices.append(try Device(peripheral: peripheral, central: central) { [weak self] peripheral in
                 self?.linkRequested(by: peripheral)
@@ -128,24 +133,31 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
     }
 
     private func device(for peripheral: CBPeripheral) -> Device? {
-        devices.first { $0.peripheral === peripheral }
+        devices.first { $0.owns(peripheral) }
     }
 
     public func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        do { try device(for: peripheral)?.didConnect() }
+        guard central === self.central, peripheral.state == .connected,
+              let device = device(for: peripheral) else { return }
+        do { try device.didConnect() }
         catch { diagnostic = error.localizedDescription }
     }
 
     public func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
-        connectionEnded(peripheral, error: error)
+        connectionEnded(central, peripheral: peripheral, error: error)
     }
 
     public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
-        connectionEnded(peripheral, error: error)
+        connectionEnded(central, peripheral: peripheral, error: error)
     }
 
-    private func connectionEnded(_ peripheral: CBPeripheral, error: Error?) {
-        do { try device(for: peripheral)?.didDisconnect(); diagnostic = error?.localizedDescription }
+    private func connectionEnded(_ central: CBCentralManager, peripheral: CBPeripheral, error: Error?) {
+        guard central === self.central, peripheral.state == .disconnected,
+              let device = device(for: peripheral) else { return }
+        do {
+            try device.didDisconnect()
+            diagnostic = error?.localizedDescription
+        }
         catch { diagnostic = error.localizedDescription }
     }
 }
