@@ -86,7 +86,7 @@ struct FairnessTestGraph {
         return reached
     }
 
-    /// At most seven possible nonempty recurrent supports (three vertices), regardless of walk length.
+    /// At most fifteen possible nonempty recurrent supports, regardless of walk length.
     /// Within a mutually reachable support, paths can join every fairness-required edge and
     /// predicate-required vertex into one closed walk. A singleton can always repeat its implicit
     /// stutter, provided it has no outstanding fairness obligation.
@@ -94,7 +94,7 @@ struct FairnessTestGraph {
         of claim: FairnessGraphClaim, hits: Set<Int>, start: Int, fairness: [FairnessGraphRule],
         admittedEnabledness: [FairnessGraphAction: Set<Int>]?
     ) -> Bool {
-        precondition((1...3).contains(rows.count))
+        precondition((1...4).contains(rows.count))
         let misses = vertices.subtracting(hits)
         let reachable = reaches(from: start, within: claim == .eventually ? misses : vertices)
         for mask in 1..<(1 << rows.count) {

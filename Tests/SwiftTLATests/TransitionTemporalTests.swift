@@ -26,6 +26,33 @@ struct TransitionTemporalTests {
         #expect(witness.cycleActions == [nil])
     }
 
+    @Test("A bad transition is a counterexample only if its destination has a fair continuation")
+    func badEdgeRequiresFairContinuation() throws {
+        let condition: TemporalCondition<@Sendable (Int, Int) throws -> Bool> = .always { before, after in before == after }
+        for progressEnabledAtDestination in [false, true] {
+            // State 1 has only implicit stutter in the retained graph. When real progress
+            // was enabled there before filtering, strong fairness rules out that stutter.
+            let checker = LivenessChecker<Int, Int, Int>(states: [0, 1],
+                transitions: [0: [.init(source: 0, action: 0, target: 1)]],
+                fairness: [(1, true)], matches: { $0 == $1 },
+                actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 },
+                enabledness: [1: [0: false, 1: progressEnabledAtDestination]])
+            let result = try checker.analyze(condition, initialStates: [0], renderScope: String.init)
+            #expect(result.enabledActions["1"] == [0: false, 1: progressEnabledAtDestination])
+            if progressEnabledAtDestination {
+                #expect(result.status == .satisfied)
+                #expect(result.witness == nil)
+            } else {
+                #expect(result.status == .violated)
+                let witness = try #require(result.witness)
+                #expect(witness.prefix == [0, 1])
+                #expect(witness.prefixActions == [0])
+                #expect(witness.cycle == [1, 1])
+                #expect(witness.cycleActions == [nil])
+            }
+        }
+    }
+
     @Test("Implicit stuttering remains subject to the declared transition predicate")
     func checksStuttering() throws {
         let result = try checker().analyze(.always { before, after in before != after },

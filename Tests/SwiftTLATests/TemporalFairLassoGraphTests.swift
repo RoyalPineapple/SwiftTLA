@@ -2,6 +2,10 @@ import Testing
 @testable import SwiftTLA
 
 struct TemporalFairLassoGraphTests {
+    private enum ReplayError: Error, Equatable {
+        case missingEdge(source: Int, action: FairnessGraphAction, target: Int)
+    }
+
     @Test("two labeled actions on all two-vertex directed edge sets", arguments: 0..<4)
     func twoVertexFairness(predicateMask: Int) throws {
         // All eight labeled edge slots can be present or absent. Vertex zero is the sole root.
@@ -35,6 +39,30 @@ struct TemporalFairLassoGraphTests {
             fairness: [(.progress, true)], "the disabled vertex survives strong pruning")
         #expect(withoutMotion.witness?.cycle == [1, 1])
         #expect(withoutMotion.witness?.cycleActions == [explicitStutters ? .progress : nil])
+    }
+
+    @Test("strong fairness prunes an escape hub and retains the inner cycle")
+    func fairInnerCycleAvoidsEscapeHub() throws {
+        let graph = FairnessTestGraph(rows: [
+            [.init(action: .progress, target: 3), .init(action: .motion, target: 1)],
+            [.init(action: .motion, target: 0), .init(action: .motion, target: 2)],
+            [.init(action: .motion, target: 1)],
+            []
+        ])
+        let start = try graph.initialMachine(at: 0)
+        let result = try compare(graph, claim: .eventually, hits: [3], start: start,
+            fairness: [(.progress, true), (.motion, false)], "the escape is enabled only at the pruned hub")
+        let witness = try #require(result.witness)
+        #expect(witness.prefix == [0, 1])
+        #expect(witness.prefixActions == [.motion])
+        #expect(witness.cycle == [1, 2, 1])
+        #expect(witness.cycleActions == [.motion, .motion])
+
+        let corrupt = FairLassoWitness(prefix: witness.prefix, cycle: witness.cycle,
+            prefixActions: witness.prefixActions, cycleActions: [.motion, .progress])
+        #expect(throws: ReplayError.missingEdge(source: 2, action: .progress, target: 1)) {
+            try replay(corrupt, in: graph, from: start, "the closing endpoint pair does not establish its label")
+        }
     }
 
     @Test("one fair closed walk can use two cycles that meet at a shared vertex")
@@ -123,7 +151,9 @@ struct TemporalFairLassoGraphTests {
                 let source = machine.state.node - 1
                 try #require(graph.rows.indices.contains(source), comment)
                 if let action {
-                    let slot = try #require(graph.rows[source].firstIndex { $0.action == action && $0.target == destination }, comment)
+                    guard let slot = graph.rows[source].firstIndex(where: { $0.action == action && $0.target == destination }) else {
+                        throw ReplayError.missingEdge(source: source, action: action, target: destination)
+                    }
                     try #require(slots.indices.contains(slot), comment)
                     try machine.send(slots[slot])
                 } else {
