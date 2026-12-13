@@ -36,21 +36,25 @@ private enum AssignmentFailureObservation: Sendable {
 
 /// Run-owned data that does not participate in model-state identity.
 public struct CheckingContext<Registers: Sendable>: Sendable {
-    private var branchYields: [NativeBranchYield]?
+    private var branchYieldBatches: [[NativeBranchYield]]?
 
-    public mutating func startRecordingBranchYields() { branchYields = [] }
+    public mutating func startRecordingBranchYields() { branchYieldBatches = [] }
 
     public mutating func finishRecordingBranchYields() -> [NativeBranchYield] {
-        defer { branchYields = nil }
-        return branchYields ?? []
+        finishRecordingBranchYieldBatches().flatMap { $0 }
+    }
+
+    mutating func finishRecordingBranchYieldBatches() -> [[NativeBranchYield]] {
+        defer { branchYieldBatches = nil }
+        return branchYieldBatches ?? []
     }
 
     @_documentation(visibility: internal)
-    public var _recordsBranchYields: Bool { branchYields != nil }
+    public var _recordsBranchYields: Bool { branchYieldBatches != nil }
 
     @_documentation(visibility: internal)
     public mutating func _appendBranchYields(_ yields: [NativeBranchYield]) {
-        branchYields?.append(contentsOf: yields)
+        if !yields.isEmpty { branchYieldBatches?.append(yields) }
     }
 
     public var registers: Registers

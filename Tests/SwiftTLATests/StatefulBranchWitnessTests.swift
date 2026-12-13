@@ -20,6 +20,14 @@ struct StatefulBranchWitnessTests {
         try #require(arms.count == 2)
         #expect(witness.branch(at: 1) == nil)
         #expect(witness.branch(at: 2) == arms[1])
+
+        do {
+            _ = try witness.replay(from: start) { try $0.send($1) }
+            Issue.record("Public send cannot evaluate a checking-register guard")
+        } catch CounterexampleReplayError.sendFailed(let step, let reason) {
+            #expect(step == 2)
+            #expect(reason as? NativeMachineEvaluationError == .checkingContextRequired)
+        }
     }
 }
 

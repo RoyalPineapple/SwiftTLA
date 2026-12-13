@@ -275,6 +275,46 @@ package struct ValidationViewEvidence: Sendable {
     var omittedSnapshots: Bool { omittedInitial || !redirectedEdges.isEmpty }
 }
 
+struct ObservedBranchEvidence: Sendable {
+    let yields: [NativeBranchYield]
+    /// The visitor stopped early or some coalesced yields cannot be assigned to a destination.
+    let isPartial: Bool
+}
+
+private enum ObservedBranchDestination {
+    case edge(Int)
+    case violation
+}
+
+struct ValidationBranchEvidence: Sendable {
+    var edges: [Int: ObservedBranchEvidence] = [:]
+    var decisiveArrival: ObservedBranchEvidence?
+
+    fileprivate mutating func record(_ batches: [[NativeBranchYield]], for destinations: [ObservedBranchDestination?],
+                                     delivered: Int, stoppedEarly: Bool) {
+        // Generated visitors append one batch per invocation in callback order. A
+        // conformance that cannot account for every callback supplies no evidence here.
+        let retainedCounts = batches.map { $0.lazy.filter(\.retained).count }
+        guard retainedCounts.reduce(0, +) == delivered, destinations.count <= delivered else { return }
+        var index = 0
+        for (batchIndex, batch) in batches.enumerated() {
+            let retained = retainedCounts[batchIndex]
+            let stoppedInBatch = stoppedEarly && batchIndex == batches.count - 1
+            for yield in batch where yield.retained {
+                guard destinations.indices.contains(index) else { return }
+                defer { index += 1 }
+                guard let destination = destinations[index] else { continue }
+                let evidence = ObservedBranchEvidence(yields: retained == 1 ? batch : [yield],
+                    isPartial: stoppedInBatch || (retained > 1 && batch.count > retained))
+                switch destination {
+                case .edge(let position): edges[position] = evidence
+                case .violation: decisiveArrival = evidence
+                }
+            }
+        }
+    }
+}
+
 public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable {
     public enum Completion: Equatable, Sendable {
         case exhausted
@@ -303,6 +343,7 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     /// A run that retains a graph returns the first failure of a fairness query here instead of throwing it.
     package let fairnessFailure: (any Error)?
     package let viewEvidence: ValidationViewEvidence?
+    let branchEvidence: ValidationBranchEvidence?
     let traversal: NativeTraversalCoverage?
 }
 
@@ -488,6 +529,8 @@ public enum MachineValidator {
         var edgeCount = 0
         var viewEvidence: ValidationViewEvidence? = usesView && (retainsGraph || checking.capturesViewEvidence) ? .init() : nil
         var viewRepresentatives: [Machine.Snapshot]? = viewEvidence == nil ? nil : []
+        let recordsBranches = retainsGraph && stopOnViolation && !Machine.authoredBranchLocations.isEmpty
+        var branchEvidence: ValidationBranchEvidence? = recordsBranches ? .init() : nil
         var maximumLevel = 0
         var violated: Set<Machine.Property> = []
         var reached: Set<Machine.Property> = []
@@ -555,7 +598,7 @@ public enum MachineValidator {
                     successorCalls: successorCalls),
                   orderedActionFailureHistory: orderedActionFailureHistory,
                   fairnessFailure: retainsGraph ? fairnessFailure : nil,
-                  viewEvidence: viewEvidence, traversal: traversalCoverage())
+                  viewEvidence: viewEvidence, branchEvidence: branchEvidence, traversal: traversalCoverage())
         }
 
         func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil) throws {
@@ -718,12 +761,24 @@ public enum MachineValidator {
                 var processingNanoseconds: UInt64 = 0
                 var decision: MachineValidationSummary<Machine.Property>.Completion?
                 var stateEvaluationFailed = false
+                var inspectedDestinations: [ObservedBranchDestination?] = []
+                var branchBatches: [[NativeBranchYield]] = []
+                var delivered = 0
+                var stoppedVisitor = false
                 // `configurationChecked`: the caller already compared this successor's configuration.
                 func inspect(_ action: Machine.Action, _ successor: Machine, permitted: Bool,
                              configurationChecked: Bool) throws -> Bool {
                     let processingStartedAt = DispatchTime.now().uptimeNanoseconds
+                    let edgePosition = edgeCount
                     defer {
                         processingNanoseconds += DispatchTime.now().uptimeNanoseconds - processingStartedAt
+                        if recordsBranches {
+                            if decision == .decisiveViolation {
+                                inspectedDestinations.append(.violation)
+                            } else {
+                                inspectedDestinations.append(edgeCount > edgePosition ? .edge(edgePosition) : nil)
+                            }
+                        }
                     }
                     guard configurationChecked || sameConfiguration(successor) else {
                         throw ExplorationError.configurationMismatch
@@ -804,6 +859,20 @@ public enum MachineValidator {
                 }
                 func visitOutcomes(_ visit: (Machine.Action, Machine) throws -> Bool,
                     onEvaluationFailure: (Machine.Action, NativeMachineEvaluationError) throws -> Bool) throws -> Bool {
+                    if recordsBranches {
+                        context.startRecordingBranchYields()
+                        defer { branchBatches = context.finishRecordingBranchYieldBatches() }
+                        return try machine.visitValidationOutcomes(checking: &context, { action, successor in
+                            delivered += 1
+                            let keepGoing = try visit(action, successor)
+                            stoppedVisitor = stoppedVisitor || !keepGoing
+                            return keepGoing
+                        }, onEvaluationFailure: { action, reason in
+                            let keepGoing = try onEvaluationFailure(action, reason)
+                            stoppedVisitor = stoppedVisitor || !keepGoing
+                            return keepGoing
+                        })
+                    }
                     guard orderedActionFailureHistory != nil else {
                         return try machine.visitValidationOutcomes(checking: &context, visit,
                             onEvaluationFailure: onEvaluationFailure)
@@ -876,6 +945,7 @@ public enum MachineValidator {
                         hasSuccessor = true
                     }
                 }
+                branchEvidence?.record(branchBatches, for: inspectedDestinations, delivered: delivered, stoppedEarly: stoppedVisitor)
                 successorNanoseconds += DispatchTime.now().uptimeNanoseconds - successorStartedAt - processingNanoseconds
                 successorCalls += 1
                 if let decision {
