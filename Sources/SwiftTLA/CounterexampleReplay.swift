@@ -110,6 +110,8 @@ extension SafetyCounterexample where Machine: PublicDispatchMachine {
     /// Sends each recorded action through the machine's public `send`.
     /// The start and every arrival must match the recorded complete snapshot and configuration.
     /// The original check supplies the property verdict and any authored branch evidence.
+    /// Calls public send and compares the complete snapshot at every recorded step.
+    /// A refused or ambiguous action stops replay at that step.
     public func replay(from start: Machine) throws -> CounterexampleReplay<Machine> {
         try replay(from: start, dispatch: .publicSend) { try $0.send($1) }
     }

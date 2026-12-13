@@ -176,7 +176,8 @@ extension StateMachine {
         try successors().first { $0.action == action && $0.machine.snapshot == target }?.machine
     }
 
-    /// Replays the recorded actions from this snapshot and configuration using application transitions.
+    /// Follows the recorded action and complete snapshot through the matching successors.
+    /// A matching successor can be selected even when a public send would be ambiguous.
     public func replay(_ witness: SafetyCounterexample<Self>) throws -> Self {
         guard let start = witness.trace.first, start.action == nil, start.state == snapshot,
               hasSameConfiguration(as: witness.configurationSource) else {

@@ -15,8 +15,13 @@ Each generated machine exposes these `Sendable` value types:
 - `Action`: a typed action identity and typed parameters.
 - `Property`: a model-owned identity for each invariant, reachability goal, temporal property, and refinement.
 
-Collections use native `Set`, `Array`, and `Dictionary` values. Pairs and records
-use generated immutable structs, and finite unions use generated enums.
+The generated state keeps the authored collection types, including Swift
+`Set`, `Array` and `Dictionary` and the modeled `FormalSet`,
+`FormalDictionary` and `ZeroBasedSequence`. `FormalSet` members and
+`FormalDictionary` keys use formal identity. `ZeroBasedSequence` uses
+contiguous offsets from zero. Pairs and records use generated immutable
+structs, and finite unions use generated enums.
+[Collection and indexing guide](../../../Documentation/DSLDesign.md)
 
 In `#spec`, `Do(Action.advance)` names a payload-free action. For an action
 with a payload, `Do(Action.Label.acknowledged, over: IntRange(1, through: 4))`
@@ -129,10 +134,17 @@ let transitions = witness.transitions
 #expect(transitions.map(\.action) == [.edit, .save, .edit, .acknowledged(request: 1)])
 ```
 
-`witness.replay(from: start)` sends each action through the
-generated public dispatcher and stops at the first mismatch or refusal.
-The returned replay identifies this route with `dispatch == .publicSend`.
-`start.replay(witness)` follows the recorded path through matching successors.
+Both replay operations start at the recorded configuration and complete snapshot.
+
+| Call | What it exercises | If the recorded action has distinct successors |
+| --- | --- | --- |
+| `try start.replay(witness)` | Selects the recorded action and complete successor snapshot from the machine's transitions. | Can follow the recorded successor. |
+| `try witness.replay(from: start)` | Calls public `send` at each step and compares complete snapshots. A successful replay reports `dispatch == .publicSend`. | Reports the first ambiguous step. |
+
+In the checked example, the public fields are equal across the first step
+while hidden control changes. At step 2, the graph replay reaches the
+recorded `.choose` successor and public replay rejects the ambiguous send.
+[Both replay outcomes in one test](../../../Tests/SwiftTLATests/CounterexampleTransitionsTests.swift)
 Authored locations carry a portable `fileID` and UTF-8 coordinates. The
 `file` property supplies the separate local mapping.
 
