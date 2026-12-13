@@ -40,12 +40,15 @@ struct ExportedTypeOKTests {
              "\\A T0 \\in DOMAIN x : (T0 \\in Key) /\\ (\\A T1 \\in x[T0] : T1 \\in STRING)"),
             (.record([.init(name: "count", type: .int), .init(name: "label", type: .string)]),
              "DOMAIN x = {\"count\", \"label\"} /\\ (x[\"count\"] \\in Int) /\\ (x[\"label\"] \\in STRING)"),
+            (.record([.init(name: "items", type: .array(.bool))]),
+             #"DOMAIN x = {"items"} /\ (DOMAIN x["items"] = 1..Len(x["items"]) /\ \A T0 \in DOMAIN x["items"] : (x["items"][T0] \in BOOLEAN))"#),
             (.tuple([.bool, .modelValue]), "DOMAIN x = {1, 2} /\\ (x[1] \\in BOOLEAN)"),
             (.tuple([.array(.bool)]),
              "DOMAIN x = {1} /\\ (DOMAIN x[1] = 1..Len(x[1]) /\\ \\A T0 \\in DOMAIN x[1] : (x[1][T0] \\in BOOLEAN))")
           ])
     func predicateForEachType(type: CompiledValueType, expected: String) throws {
-        #expect(try predicate(type) == expected)
+        let actual = try predicate(type)
+        #expect(actual == expected, "Rendered predicate \(actual ?? "<nil>")")
     }
 
     @Test("a type whose rendered form depends on more than the type gives no conjunct",

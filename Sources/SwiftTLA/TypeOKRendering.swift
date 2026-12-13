@@ -43,6 +43,7 @@ struct TypeOKPredicate {
     }
 
     private func predicate(_ value: Operand, _ type: CompiledValueType, depth: Int, needs: inout Needs) throws -> Operand? {
+        // The depth counts enclosing quantifiers. Record fields and tuple slots retain it.
         let bound = "\(prefix)\(depth)"
         switch type {
         case .int:
@@ -83,14 +84,14 @@ struct TypeOKPredicate {
             let names = fields.map { Operand.literal(.string($0.name)) }
             let shape = value.domain.equal(to: .orderedSet(names))
             let parts = try zip(names, fields).compactMap { name, field in
-                try predicate(value[name], field.type, depth: depth + 1, needs: &needs)
+                try predicate(value[name], field.type, depth: depth, needs: &needs)
             }
             return .joined([shape] + parts.map { $0.parenthesized() }, by: .and)
         case .tuple(let elements):
             let indices = elements.indices.map { Operand.syntax(.integer(UInt($0 + 1))) }
             let shape = value.domain.equal(to: .set(indices))
             let parts = try zip(indices, elements).compactMap { index, element in
-                try predicate(value[index], element, depth: depth + 1, needs: &needs)
+                try predicate(value[index], element, depth: depth, needs: &needs)
             }
             return .joined([shape] + parts.map { $0.parenthesized() }, by: .and)
         case .unknown, .modelValue, .union, .oneOf:
