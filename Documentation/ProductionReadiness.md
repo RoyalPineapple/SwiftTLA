@@ -172,8 +172,12 @@ and the shortest-trace search's two predecessor arrays. It excludes spare
 capacity, heap-backed action payloads and other graph or search storage. It is
 distinct from peak process memory. To inspect retained graph bytes and the
 instrumented frontier and encoding phases, pass an existing native profile to
-`scripts/native-validation-profile.py` with its matching `--graph` and `--report`.
-Process and enclosing job deadlines are separate inputs to that profile tool.
+`scripts/native-validation-profile.py` with its matching `--graph`. Supplying
+`--report` also checks completion, counts and the state budget against the
+graph beside that report. The tool checks the graph envelope and its digest.
+A profile has no graph-origin digest of its own. Preserve the producing run's
+artifact provenance for claims about the measurements. Process and enclosing
+job deadlines are separate inputs to the profile tool.
 
 For the existing 500,000-state synthetic liveness and witness benchmark, run
 the following command. Both benchmarks are optional local measurements.
