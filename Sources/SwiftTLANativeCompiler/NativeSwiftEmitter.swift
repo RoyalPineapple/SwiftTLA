@@ -1348,7 +1348,8 @@ struct NativeSwiftEmitter {
             let body: String
             if case .setCheckingRegister = id.operation {
                 let value = try expression(id.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-                body = "let value = \(value)\n\(storage) = value\nreturn true"
+                let field = names[register.ordinal]
+                body = "let value = \(value)\n\(context)!._assignCheckingRegister(value, at: \\.\(field))\nreturn true"
             } else {
                 body = "return \(storage)"
             }

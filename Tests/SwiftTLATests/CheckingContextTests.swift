@@ -26,7 +26,7 @@ struct CheckingContextTests {
 
     @Test("a handwritten compound register mutation can read the prior value inside its write access")
     func scopesUnclassifiedRegisterMutation() {
-        let observations = CheckingContextObservations(registerMutationMayRead: true)
+        let observations = CheckingContextObservations()
         var context = CheckingContext(registers: Registers(), observations: observations)
         context.registers.firstFreeze += 1
         let access = observations.observed
@@ -34,6 +34,31 @@ struct CheckingContextTests {
         #expect(access.writesRegisters)
         #expect(access.registerMutationMayRead)
         #expect(access.mayDependOnTraversal)
+    }
+
+    @Test("a register assignment is classified using the operation the key path performs")
+    func distinguishesStoredAndComputedRegisterAssignment() {
+        struct Values: Sendable {
+            var count = 1
+            var accumulates: Int {
+                get { count }
+                set { count += newValue }
+            }
+        }
+
+        let storage = CheckingContextObservations()
+        var direct = CheckingContext(registers: Values(), observations: storage)
+        direct._assignCheckingRegister(7, at: \.count)
+        #expect(storage.observed.writesRegisters)
+        #expect(!storage.observed.mayDependOnTraversal)
+        #expect(direct.registers.count == 7)
+
+        let accessor = CheckingContextObservations()
+        var computed = CheckingContext(registers: Values(), observations: accessor)
+        computed._assignCheckingRegister(7, at: \.accumulates)
+        #expect(accessor.observed.writesRegisters)
+        #expect(accessor.observed.registerMutationMayRead)
+        #expect(computed.registers.count == 8)
     }
 
     @Test("generated checking and application calls share transitions and snapshots")

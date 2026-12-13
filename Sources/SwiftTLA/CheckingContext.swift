@@ -60,21 +60,18 @@ final class CheckingContextObservations: Sendable {
     private let access = Mutex(NativeCheckingContextAccess())
     #endif
 
-    private let registerMutationMayRead: Bool
+    func recordRegisterRead() { access.withLock { $0.readsRegisters = true } }
 
-    init(registerMutationMayRead: Bool) {
-        self.registerMutationMayRead = registerMutationMayRead
+    func recordRegisterWrite(mayRead: Bool) {
+        access.withLock {
+            $0.writesRegisters = true
+            if mayRead { $0.registerMutationMayRead = true }
+        }
     }
 
-    func recordRegisterRead() { access.withLock { $0.readsRegisters = true } }
-    func recordRegisterWrite() { access.withLock { $0.writesRegisters = true } }
     func recordLevelRead() { access.withLock { $0.readsLevel = true } }
 
-    var observed: NativeCheckingContextAccess {
-        var result = access.withLock { $0 }
-        result.registerMutationMayRead = result.writesRegisters && registerMutationMayRead
-        return result
-    }
+    var observed: NativeCheckingContextAccess { access.withLock { $0 } }
 }
 
 /// Run-owned data that does not participate in model-state identity.
@@ -109,9 +106,16 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
             yield storedRegisters
         }
         _modify {
-            observations?.recordRegisterWrite()
+            observations?.recordRegisterWrite(mayRead: true)
             yield &storedRegisters
         }
+    }
+
+    /// A concrete stored field can be assigned without reading any previous register value.
+    @_documentation(visibility: internal)
+    public mutating func _assignCheckingRegister<Value>(_ value: Value, at field: WritableKeyPath<Registers, Value>) {
+        observations?.recordRegisterWrite(mayRead: MemoryLayout<Registers>.offset(of: field) == nil)
+        storedRegisters[keyPath: field] = value
     }
 
     private(set) var currentLevel: Int = 0

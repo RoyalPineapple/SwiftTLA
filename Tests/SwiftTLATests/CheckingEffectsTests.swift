@@ -47,7 +47,7 @@ struct CheckingEffectsTests {
             let arguments = try call.arguments.map { try #require(program.binderNames[$0]) }
             #expect(transition.contains("\(name)(\(arguments.joined(separator: ", ")))"))
         }
-        #expect(output.components(separatedBy: ".registers.visits =").count - 1 == 1)
+        #expect(output.components(separatedBy: "._assignCheckingRegister(value, at: \\.visits)").count - 1 == 1)
     }
 
     @Test("Context-free execution cannot silently reset checking registers")
