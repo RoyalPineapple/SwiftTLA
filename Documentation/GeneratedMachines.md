@@ -345,7 +345,7 @@ edge that first discovered the target. False assumptions and
 evaluation errors throw. Temporal checking and independent equivalence validation
 remain separate; empty safety results do not establish liveness or equivalence.
 
-For a worked safety check, see [check and replay a midnight tick](../README.md#check-and-replay-a-midnight-tick).
+For a worked example, see [diagnose a midnight rollover](#diagnose-a-midnight-rollover).
 Declare a specific interaction with `let rollover = Expect(sending: .tick, from: start, toProduce: midnight)`. For rejection use `toFailWith: .noMatchingSuccessor`. Select the binding in `Validation(...).checking(only: [...])`. Each selected expectation initializes its own machine with the scenario configuration and calls public `send` once. An invalid start is reported separately. Rejection compares the complete execution snapshot, including control. Read `report.publicActions` beside the exploration outcome, or call `scenario.checkPublicActions()` to exercise only the interactions.
 
 For a successful send or `.noMatchingSuccessor`, `compiledModel.render(validation: scenario).publicActionChecks` exposes a companion TLA+ module and CFG per selected expectation. Each checks the configured model’s initial state and named action in a one-step run. The ordinary exploration keeps its own check selections. Export reports unsupported evaluation errors, ambiguous-action expectations, and initializers with formal failure predicates. Full-width Swift overflow needs an integer representation the pinned TLC can evaluate. Use `checkPublicActions()` for the native result in those cases.
@@ -389,13 +389,12 @@ step follows the recorded action to its recorded snapshot. A mismatch throws
 Errors evaluating an action propagate. Replay checks that the machine can
 follow the path. The original check supplies the property verdict.
 
-To reproduce the failure through the application, start at the recorded
-configuration and complete initial snapshot. For a clock whose tick advanced
-hour 23 to 24, the regression can send that tick directly. For a longer trace,
-use `try witness.replay(from: start, sending: { try $0.send($1) })`. It checks
-the configuration and complete snapshot after every call, and returns the
-replayed machine. If public dispatch cannot choose between distinct successors,
-replay reports the ambiguous step. A graph path can still exist in that case.
+To reproduce a witness through the application, start at the recorded
+configuration and complete initial snapshot. Use
+`try witness.replay(from: start, sending: { try $0.send($1) })` to check the
+configuration and complete snapshot after every public send. If public dispatch
+finds distinct successors, replay reports the ambiguous step. A graph path can
+still exist in that case.
 
 The replay result's `yields(at:)` describes what the checker observed. Equal
 destinations can have distinct authored origins even though public dispatch
@@ -423,6 +422,60 @@ this conversion from resolved types, including compiler-owned control state.
 Collection members use the machine's configured correspondence to formal IDs;
 unknown members and malformed formal values throw. Use one finite configuration
 for the entire graph. This explicit serialization boundary does not invoke TLC.
+
+### Diagnose a midnight rollover
+
+The `midnight` validation in `BrokenMidnightReport` starts at 23:59:59, checks
+`validTime` and `midnightRollover`, and leaves deadlock checking off. The tick
+resets minutes and seconds and leaves the hour at 23. With a three-state limit,
+full-snapshot exploration exhausts after two states and one transition.
+`validTime` is satisfied, the expectation fails, and the selection summary is
+`.failed`. With a one-state limit the range verdict is undetermined and the
+same interaction still fails. Read these outcomes separately in `report.coverage`.
+[Broken clock fixture](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/NativeReportFixtures.swift) ·
+[External report test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/NativeCoverageClientTests.swift)
+
+To reproduce the bug in the app's `ClockModel`, change the midnight arm's
+`state.hour.set(0)` to `state.hour.set(23)`. Use the same public send as the
+SwiftUI Tick button. `checkPublicActions()` runs only the named interaction
+from its declared 23:59:59 start. The separate report below selects `validTime`
+from one current snapshot, with deadlock checking off and a ten-state limit.
+[Clock model](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift) ·
+[Clock view](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockView.swift)
+
+```swift
+let start = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
+var clock = start
+try clock.send(.tick)
+print(clock.state)
+for result in try ClockChecks.clockCorrectness.checkPublicActions() {
+    print(result.name, result.verdict)
+}
+
+let report = try start.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
+print(report)
+if case .counterexample(let witness) = report.outcome {
+    let replay = try witness.replay(from: start, sending: { try $0.send($1) })
+    print(replay.machine.state)
+}
+```
+
+With `state.hour.set(23)` in the midnight arm, the send produces 23:00:00 and
+`midnightRollover` fails. Changing the arm to `state.hour += 1` instead
+produces 24:00:00. That variant yields a one-tick safety counterexample.
+Use `witness.invariantLocation(for: .validTime)` and `witness.branch(at: 1)`
+to locate the failed declaration and the recorded guard. The external
+hour-range test exercises a one-tick violation and checks the invariant source
+location, exact start and complete replayed snapshot.
+[External counterexample and replay test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/GeneratedMachineDocumentationTests.swift)
+
+Restore `state.hour.set(0)` and repeat from 23:59:59. The send produces 00:00:00
+and `midnightRollover` passes. Both the 23:00:00 and 00:00:00 versions keep
+ticking, so their ten-state reports leave the range verdict undetermined for
+this start. The standalone Swift
+regression pins that start, sends one tick and checks the complete midnight
+snapshot and the invariant on arrival.
+[Midnight rollover regression](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/ClockRolloverRegressionTests.swift)
 
 ## Export formal artifacts
 
