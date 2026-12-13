@@ -58,25 +58,16 @@ line breaks or spacing must never change which modules the compiler thinks are i
 
 ### Migration inventory
 
-These are the boundaries to replace. The presence of a typed parser does not imply
-that the compiler already constructs every node.
+| Surface | Typed construction and remaining source boundaries |
+|---|---|
+| Module frames and instances | `TLAModuleSource` constructs frames and `EXTENDS`, `CONSTANTS` and `VARIABLES` declarations for representable names. Mixed bodies preserve source sections and trivia at serialization. External spellings outside `IdentifierSyntax`, including standalone `WF_` and `SF_`, keep their bytes. Named `INSTANCE` declarations carry ordered `WITH` operands. A legacy operand that cannot strictly parse or has trailing trivia keeps the whole instance as source. |
+| Expressions and behavior | `TLAExpressionSource` retains typed operands where construction preserves grouping. Explicit empty operator applications and layouts where precedence would insert groups still use source. Some recursive `LET` and fold expressions, action failure and binding-history operators, and symmetry definitions also use source templates. `Init`, `Next` and `Spec` use typed definitions for inline operands and preserve the existing layout for multiline, nested-junction or legacy clauses. |
+| Configured integers | `ConfiguredInt64CheckingView` validates the exact helper block, visits typed calls and wire tuples, and copies unrelated bytes. The compiler builds the nine local arithmetic declarations as one typed list. The mathematical checking view returns source. |
+| PlusCal | `AlgorithmPlusCalRenderer` constructs the algorithm, statements, and contextual assignment fields with PlusCalSyntax. Legacy `define` operators and expression operands cross a strict fragment parse boundary. `PlusCalTranslationSection` inspects existing typed declarations directly. If a legacy declaration cannot strictly parse, placement uses recovered declaration headings and identifier tokens while preserving its source. |
+| TLC configuration | `TLCConfiguration` constructs generated directives and receives composite-constant replacements from the compiler. `NEXT` in a model-value position stays distinct from a directive. Imported reference declarations that the parser cannot represent completely are copied verbatim during assembly. Reference behavior inspection rejects configurations with parse diagnostics. |
 
-| Stage | Current responsibility | Destination and acceptance |
-|---|---|---|
-| S1 | [Corpus conformance](../Tools/SyntaxConformance/README.md) | Require strict typed parsing and exact byte reconstruction for roots and dependencies. Test document parsing separately. Preserve CFGs independently. |
-| S2 | `TLAModuleSource`, `CompiledProgram+ImportedDefinitions`, `SpecCompilation` | Build module frames, imports, constants, variables, declarations and instance substitutions with syntax nodes. Keep mapped names and ordered operands until emission. |
-| S3 | `CompiledTLARenderer`, `TLAValue`, `ConfiguredInt64` | Return typed expressions for values and references, operators, control expressions, collections, functions, EXCEPT, bindings, quantifiers and higher-order arguments. Preserve checked arithmetic and failure order. |
-| S4 | `SpecCompilation`, `TypeOKRendering`, `InitialIntFailureObservation`, `RenderedTemporalObligation`, `DerivedKeySymmetry` | Construct predicates, Init, primed writes, unchanged fields, enabledness, Next, Spec, VIEW, symmetry, refinement, fairness and temporal checks structurally. |
-| S5 | `ConfiguredInt64CheckingView`, `PlusCalTranslationSection`, refinement linking | Use resolved identities for dependencies. Use typed visitors and rewriters for source inspection, helper removal and operand edits. Preserve unrelated bytes and reject malformed helpers. |
-| S6 | `AlgorithmPlusCalRenderer` and authored algorithm mapping | Construct definitions, variables, macros, statements, labels, processes, procedures and fairness with PlusCalSyntax. Validate through the official translator. |
-| S7 | `TLCConfiguration` | SwiftTLA selects checks and promotes composite constants to operators. Use TLCSyntax for the resulting bindings and directives. Preserve independently supplied reference files through selection. |
-| S8 | Remaining production syntax spellings | Retire replaced writers, scanners, formatting helpers and transition paths. Keep intentional source fixtures and independent checks. |
-
-For example, the compiler promotes a composite configuration value to a named operator.
-The CFG writer receives the resulting replacement directly. It should never need to split
-a printed equality to discover the constant name, or decide again which values to promote.
-When a model value has the spelling NEXT, its position in that binding distinguishes it
-from the directive that selects the transition relation.
+[Corpus conformance](../Tools/SyntaxConformance/README.md) checks strict typed parsing
+and exact byte reconstruction for roots and dependencies, with separate document and CFG checks.
 For each family, compare the whole bundle from the same input, including ordered imports
 and configuration. Require equal bytes where formatting is unchanged and explain every
 difference. Check SANY and TLC independently, compare the complete configured labeled
