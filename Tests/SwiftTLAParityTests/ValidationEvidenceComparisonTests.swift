@@ -659,7 +659,24 @@ struct ValidationEvidenceComparisonTests {
         #expect(try UpstreamTLCParity.compareRetainedGraphs(
             id: "fixture", actions: actions, maximumStates: 2, in: root, to: output) == nil)
 
-        let referenceProcess = root.appendingPathComponent("reference-graph/tlc-process.json")
+        let reference = root.appendingPathComponent("reference-graph")
+        let referenceGraph = reference.appendingPathComponent("graph-events.bin.gz")
+        let original = try Data(contentsOf: referenceGraph)
+        try writeGzip(tlcGraph(edgeCount: 1, source: 303, target: 404, reverseEdge: true), to: referenceGraph)
+        let forged = GeneratedTLCOracleReport(capture: try .init(in: reference),
+            schema: "swifttla.generated-tlc-oracle", caseID: "fixture", scenario: "Fixture", maximumStates: 2,
+            graphComplete: true, graphInputSHA256: "wrong producer", initialEvaluationFailure: nil,
+            properties: [:], deadlock: nil, deadlockSelected: false, postconditionName: nil, postcondition: nil)
+        let forgedReceipt = reference.appendingPathComponent("oracle.json")
+        try JSONEncoder().encode(forged).write(to: forgedReceipt)
+        #expect(throws: UpstreamTLCParityError.invalidOutcome("retained TLC graph digest: reference-graph")) {
+            try UpstreamTLCParity.compareRetainedGraphs(id: "fixture", actions: actions,
+                maximumStates: 2, in: root, to: root.appendingPathComponent("forged-reference"))
+        }
+        try FileManager.default.removeItem(at: forgedReceipt)
+        try original.write(to: referenceGraph)
+
+        let referenceProcess = reference.appendingPathComponent("tlc-process.json")
         let incomplete: [String: Any] = ["caseID": "fixture", "invocation": ["exitStatus": 12]]
         try JSONSerialization.data(withJSONObject: incomplete).write(to: referenceProcess)
         #expect(throws: UpstreamTLCParityError.invalidOutcome("retained TLC graph: reference-graph")) {

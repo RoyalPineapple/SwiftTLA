@@ -598,8 +598,8 @@ package enum UpstreamTLCParity {
         try write(report("cached graph comparison incomplete"), to: directory)
         let difference = try ValidationEvidenceComparison.compareTLCGraphs(
             caseID: id,
-            generated: completedRetainedGraph("generated", id: id, in: directory),
-            reference: completedRetainedGraph("reference", id: id, in: directory),
+            generated: completedRetainedGraph(.generated, id: id, in: directory),
+            reference: completedRetainedGraph(.reference, id: id, in: directory),
             actions: actions, in: directory, maximumGeneratedStates: maximumStates, spoolExecutable: spoolExecutable)
         let refreshed = report(difference)
         try write(refreshed, to: directory)
@@ -613,13 +613,15 @@ package enum UpstreamTLCParity {
     ) throws -> String? {
         try ValidationEvidenceComparison.compareTLCGraphs(
             caseID: id,
-            generated: try completedRetainedGraph("generated", id: id, in: directory),
-            reference: try completedRetainedGraph("reference", id: id, in: directory),
+            generated: try completedRetainedGraph(.generated, id: id, in: directory),
+            reference: try completedRetainedGraph(.reference, id: id, in: directory),
             actions: actions, in: output, maximumGeneratedStates: maximumStates, spoolExecutable: spoolExecutable)
     }
 
-    private static func completedRetainedGraph(_ side: String, id: String, in directory: URL) throws -> URL {
-        for name in ["\(side)-full-graph", "\(side)-graph"] {
+    private enum GraphSide: String { case generated, reference }
+
+    private static func completedRetainedGraph(_ side: GraphSide, id: String, in directory: URL) throws -> URL {
+        for name in ["\(side.rawValue)-full-graph", "\(side.rawValue)-graph"] {
             let root = directory.appendingPathComponent(name)
             guard FileManager.default.fileExists(atPath: root.path) else { continue }
             let graph = root.appendingPathComponent("graph-events.bin.gz")
@@ -636,26 +638,26 @@ package enum UpstreamTLCParity {
                   process?["caseID"] as? String == id else {
                 throw UpstreamTLCParityError.invalidOutcome("retained TLC graph: \(name)")
             }
-            try validateRetainedGraphCapture(in: root, id: id, name: name)
+            try validateRetainedGraphCapture(in: root, side: side, id: id, name: name)
             return graph
         }
-        throw UpstreamTLCParityError.invalidOutcome("missing retained TLC graph: \(side)")
+        throw UpstreamTLCParityError.invalidOutcome("missing retained TLC graph: \(side.rawValue)")
     }
 
-    private static func validateRetainedGraphCapture(in root: URL, id: String, name: String) throws {
+    private static func validateRetainedGraphCapture(in root: URL, side: GraphSide, id: String, name: String) throws {
         let fileManager = FileManager.default
         let oracle = root.appendingPathComponent("oracle.json")
         let referenceOrigin = root.appendingPathComponent(UpstreamReferenceCache.receiptName)
         let local = root.appendingPathComponent(GeneratedTLCOracleReport.Capture.fileName)
         let expected: GeneratedTLCOracleReport.Capture?
-        if fileManager.fileExists(atPath: oracle.path) {
+        if side == .generated, fileManager.fileExists(atPath: oracle.path) {
             let url = try RetainedFiles.resolve(oracle, beneath: root)
             let report = try JSONDecoder().decode(GeneratedTLCOracleReport.self, from: Data(contentsOf: url))
             guard report.schema == "swifttla.generated-tlc-oracle", report.caseID == id, report.graphComplete else {
                 throw UpstreamTLCParityError.invalidOutcome("retained TLC graph: \(name)")
             }
             expected = report.capture
-        } else if fileManager.fileExists(atPath: referenceOrigin.path) {
+        } else if side == .reference, fileManager.fileExists(atPath: referenceOrigin.path) {
             expected = try UpstreamReferenceCache.recordedGraphCapture(in: root)
         } else if fileManager.fileExists(atPath: local.path) {
             expected = try GeneratedTLCOracleReport.Capture.read(from: root)

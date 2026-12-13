@@ -56,9 +56,7 @@ enum UpstreamReferenceCache {
             if let jar = request.supplementalJar { expectedPin["supplementalJarSHA256"] = jar.sha256 }
             guard record?["caseID"] as? String == request.caseID,
                   record?["configuration"] as? String == request.bundle.cfg,
-                  let inputs = record?["inputs"] as? [[String: String]],
-                  Set(inputs) == Set(expectedInputs),
-                  inputs.count == expectedInputs.count,
+                  record?["inputs"] as? [[String: String]] == expectedInputs,
                   let pin = record?["toolPin"] as? NSDictionary, pin.isEqual(to: expectedPin),
                   let invocation = record?["invocation"] as? [String: Any],
                   let status = invocation["exitStatus"] as? Int32 else {
