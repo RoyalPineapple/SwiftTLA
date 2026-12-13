@@ -134,6 +134,33 @@ They have no `sourceInput` and no upstream module; their reference TLA+ is
 written in this repository. The remaining 184 cases come from the pinned
 upstream examples.
 
+## Comparing the right behavior
+
+Begin with the case ID in the [registry](../Ports/Verification/FiniteGraph/cases.json).
+For that ID retain the root, configuration, imports in registry order, dependency
+edges, selected checks and effective options. Check the original module and CFG
+hashes before comparing either generated graph. The generated definitions can
+have different names. Compare actions with their actual arguments and retain
+the selection for each property pass.
+
+| Registered ID | Reference inputs and behavior | What to check in the generated bundle |
+|---|---|---|
+| `dijkstra-mutex-0` | [Safety](../Ports/Verification/FiniteGraph/fixtures/dijkstra-mutex/MC.tla) uses four processes, `Spec` and mutual exclusion. | `Proc` contains p1 through p4. The per-process weak fairness group includes `ncs`. No deadlock-freedom temporal property is selected. |
+| `dijkstra-mutex-1` | [Liveness](../Ports/Verification/FiniteGraph/fixtures/dijkstra-mutex-lspec/MC.tla) uses three processes, `LSpec`, mutual exclusion and `DeadlockFreedom`. | `Proc` excludes p4 even if p4 is declared. `SwiftTLAProfile0` excludes the noncritical step from the fair group. Compare `DeadlockFreedom` separately from the absence of a deadlocked state. |
+| `chang-roberts-mc` | [MC](../Ports/Verification/FiniteGraph/fixtures/chang-roberts/MCChangRoberts.cfg) selects three nodes with the identity ordering, `Spec`, type, correctness and liveness. | The identifier sequence is 1, 2, 3. Check per-node weak fairness on the group of `n0` and `n1` and the selected liveness result. |
+| `chang-roberts-ap` | [AP](../Ports/Verification/FiniteGraph/fixtures/chang-roberts/APChangRoberts.cfg) selects three nodes in order 3, 1, 2 and the type and correctness invariants. | `Init` and `Next` select the step relation directly. A `Spec` declaration in the file does not select fairness. |
+| `byzpaxos-voteproof` | [VoteProof](../Ports/Verification/FiniteGraph/fixtures/byzpaxos-consensus/VoteProof.cfg) selects three acceptors, two values, ballots 0 through 2, all majorities, type, four vote invariants and `Refines`. | Compare `acceptor` by participant. The [reference Consensus](../Ports/Verification/FiniteGraph/fixtures/byzpaxos-consensus/Consensus.tla) specification uses initial states and stuttering steps. The generated refinement selects this safety behavior even when its imported module also defines fairness. |
+| `ewd998-chan-0` | [Channel model](../Ports/Verification/FiniteGraph/fixtures/ewd998/EWD998Chan.cfg) selects three participants and `StateConstraint`. | Preserve the probe and pass-token weak fairness group, send, receive and deactivate labels, and the inbox mapping to abstract pending messages and token. Even a complete graph and a passing type invariant leave the separate `EWD998Spec` refinement to check. |
+| `kvsnap` and `keyvaluestore-mckvsnap` | [Local CFG](../Ports/Verification/FiniteGraph/fixtures/kvsnap/MCKVsnap.cfg) and [published CFG](../Ports/Verification/FiniteGraph/fixtures/kvsnap-published/MCKVsnap.cfg) select two keys, three transactions, type, snapshot isolation and termination. Only the published CFG declares transaction symmetry. | For full graph comparison both registry entries disable symmetry. Preserve transaction identity for START, READ, UPDATE and COMMIT, their per-transaction weak fairness, and the terminal action. Keep symmetry checks separate. |
+
+The camera effects comparison is an application control. It checks the
+generated request against the expected result for each receiver declaration,
+including a deliberately incorrect request with the same destination.
+It has no upstream example counterpart and does not exercise camera hardware.
+A passing graph comparison also leaves delivery order, refused sends, callback
+multiplicity and the order of writes before an evaluation error to their
+respective client and failure-history tests.
+
 ## Port an upstream example locally
 
 Capture the original module with its published configuration before writing the
