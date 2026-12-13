@@ -2588,7 +2588,8 @@ struct CompiledTLARenderer {
             exact = "(IF \(rhs) > 0 THEN \(lhs) >= \(swiftIntMinimum) + (\(rhs)) ELSE IF \(rhs) < 0 THEN \(lhs) <= \(swiftIntMaximum) + (\(rhs)) ELSE TRUE)"
         case .multiply:
             operation = .multiplication
-            exact = "(\(lhs) * \(rhs) >= \(swiftIntMinimum) /\\ \(lhs) * \(rhs) <= \(swiftIntMaximum))"
+            let product = lhs.multiplying(rhs)
+            exact = "(\(product) >= \(swiftIntMinimum) /\\ \(product) <= \(swiftIntMaximum))"
         default:
             throw CompiledValueType.diagnostic("rendering.arithmetic", "expected checked arithmetic")
         }
@@ -3102,6 +3103,10 @@ struct CompiledTLARenderer {
             case .construct(let operation, let start):
                 let operands = Array(parts[start...])
                 parts.removeSubrange(start...)
+                if operation == .multiply, operands.count == 2 {
+                    parts.append(operands[0].multiplying(operands[1]).parenthesized())
+                    continue
+                }
                 let nodes = operands.compactMap(\.expression)
                 if nodes.count == operands.count, let syntax = try operation.constructed(nodes, binderName: binderName) {
                     parts.append(.syntax(syntax))
