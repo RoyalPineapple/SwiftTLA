@@ -116,10 +116,11 @@ and duplicate observations fail the job.
     `ImportedModuleByNameExportTests`, `KeyTypeParameterTests`,
     `LibraryDeclarationTests`, `NestedInstanceExportTests`,
     `PairedMachineTLCTests`, `RecursiveDataTLCTests`,
-    `RecursiveHelperTLCTests`, `SequenceFoldExportTests`.
+    `RecursiveHelperTLCTests`, `SequenceFoldExportTests`,
+    `TLCIntegerRepresentationTests`.
   - Temporal and symmetry: `DerivedKeySymmetryTLCTests`,
-    `TemporalFairLassoGraphTLCTests`, and the independent TLC comparisons
-    in `FairProgressMatrixTests/formalSelections` (`FairProgressMatrixTests`).
+    `TemporalFairLassoGraphTLCTests` and the `formalSelections` comparison
+    in `FairProgressMatrixTests`.
 - **Admission.** Dispatch the complete registered matrix for the candidate.
   This includes the published upstream comparisons, temporal and symmetry checks,
   translation witnesses and the required seed rows. The presence of an
