@@ -66,6 +66,46 @@ struct CounterexampleReplayTests {
         #expect(attempted == [.enter])
     }
 
+    enum TraceCorruption: CaseIterable, Equatable, Sendable {
+        case action
+        case predecessor
+    }
+
+    @Test("public and graph replay reject a corrupted trace at the first spliced step",
+          arguments: TraceCorruption.allCases)
+    func rejectsSplicedTrace(_ corruption: TraceCorruption) throws {
+        let start = try Machine.makeMachine(configuration: .init(route: 0))
+        let witness = try counterexample(from: start)
+        try #require(witness.trace.map(\.action) == [nil, .enter, .advance, .advance])
+        let end = try #require(witness.trace.last).state
+        try #require(try witness.replay(from: start).machine.snapshot == end)
+        try #require(try start.replay(witness).snapshot == end)
+
+        var trace = witness.trace
+        switch corruption {
+        case .action:
+            trace[2].action = .alternate
+        case .predecessor:
+            trace[2].state = end
+        }
+        let spliced = SafetyCounterexample(violations: witness.violations, trace: trace,
+            checking: witness.checking, admission: witness.admission, configurationSource: witness.configurationSource,
+            branchIDs: witness.branchIDs, locations: witness.locations, branchEvidence: witness.branchEvidence)
+
+        do {
+            _ = try spliced.replay(from: start)
+            Issue.record("Expected public send to reject the spliced trace")
+        } catch CounterexampleReplayError.disabledAction(step: 2) {
+            #expect(corruption == .action, "The unchanged action should still be enabled")
+        } catch CounterexampleReplayError.snapshotMismatch(step: 2) {
+            #expect(corruption == .predecessor, "The substituted action should be disabled")
+        }
+        do {
+            _ = try start.replay(spliced)
+            Issue.record("Expected graph replay to reject the spliced trace")
+        } catch ExplorationError.replayMismatch(step: 2) {}
+    }
+
     @Test("public replay carries checked yields after the action constraint rejects an earlier probe")
     func replaysAfterStatefulActionConstraint() throws {
         typealias Constrained = ConstrainedReplayCounter.Machine
