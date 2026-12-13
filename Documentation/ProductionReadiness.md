@@ -23,6 +23,29 @@ of closed configuration expressions and formal export. It does not enumerate
 states or actions and is not a generated-machine execution or native-checking
 fallback.
 
+## Planned public beta boundary
+
+This table describes the intended beta scope. Confirm the supported surfaces,
+toolchains and deployment targets in the release notes for the qualified tag.
+The platform demonstrations are a clean external SwiftPM client on macOS and
+Ubuntu and a clean external app on iOS.
+
+| Surface | Beta scope |
+| --- | --- |
+| Authoring | Documented `@TLAModel` and `#spec` declarations, typed state and actions, and the supported DSL in the [generated-machine guide](GeneratedMachines.md). |
+| Application | Generated machine construction, typed `send`, committed state and snapshots, and documented effect and delivery APIs. The application owns the external work, including cancellation, persistence and recovery. |
+| Checking and replay | Documented native checking and typed reports with the selected starts, properties, scope and stopping reason. Public replay checks whether the witness can be reproduced through dispatch and can report refusal. |
+| Formal export | The documented compiler entry for a model source file, its resolved configuration and selected checks. The output is a TLA+ module bundle and TLC configuration for separate verification. |
+| Outside the beta compatibility scope | Compiler internals and IR, plugin implementation and generation hooks, private generated members, port and validation tooling, and evidence file formats. |
+
+An exhausted search covers its selected graph. A projection can omit distinct
+snapshots, a sampled run covers the paths it took, and a reached cap leaves
+unfinished verdicts undetermined. Large or unbounded domains can prevent a
+finite exhaustive search. The checker executes the model's transitions. It
+does not exercise the application's external services or prove the compiler
+correct for arbitrary input. See [running a pilot](Adoption.md) for deciding
+what to include in a model.
+
 ## Validation tiers
 
 The hosted gates run in this repository's GitHub Actions. The comparison jobs
@@ -123,9 +146,11 @@ reached state limit or interrupted job leaves full-graph evidence incomplete.
    conformance. The workflow checks that the requested SHA is on `main`'s
    history.
 6. Wait for `Independent validation admission` to pass.
-7. Download the evidence artifacts before they expire and attach them to the
-   GitHub release for that SHA.
-8. Record the run URLs and attempts, the SHA and the corpus artifact digest.
+7. Qualify clean external clients from the published pre-release candidate
+   with the promised toolchains. Record the resolved commit and platform for
+   each client. Review the [release record](#release-record) with the owner.
+8. Retain the evidence artifacts before expiry. Publish the release and its
+   evidence only after the owner confirms qualification for that SHA.
 
 ```sh
 gh workflow run validation-pipeline.yml \
@@ -137,7 +162,8 @@ gh workflow run validation-pipeline.yml \
 
 ## Required results
 
-- The public products build on each advertised Swift and Apple platform.
+- The clean external clients build and run on macOS, Ubuntu and iOS, with a
+  recorded candidate pin, toolchain and SDK where applicable.
 - The Swift test jobs pass, including the README and generated-machine fixtures.
 - Canonical corpus export publishes the artifact for the exact SwiftTLA SHA.
 - Every declared generated-machine scenario matches its independent generated-TLA TLC check in its configured mode. Exhaustive comparisons match full graphs.
@@ -189,16 +215,29 @@ SWIFTTLA_LIVENESS_BENCHMARK=1 \
 
 ## Release record
 
-Record these values:
+The person running each gate records its inputs, exact SHA, run URL and
+attempt, outcome and artifact digests. The release coordinator checks those
+records against the frozen SHA, records unfinished checks and reused evidence
+at their actual scope, and archives the records before their Actions retention
+expires. Review package and tool pin changes with the [repository owners](../.github/CODEOWNERS)
+and requalify affected evidence before promoting a new candidate.
 
 ```text
-SwiftTLA SHA:
-product CI run and attempt:
-upstream CI run and attempt:
-canonical corpus artifact digest:
-validation pipeline run and attempt (admission mode):
-GitHub release holding the saved artifacts:
+Candidate tag and SwiftTLA SHA:
+Previous qualified tag and SHA, or first release:
+Product and upstream CI URLs and attempts:
+Canonical corpus artifact digest:
+Validation admission URL and attempt:
+External client pins, toolchains, platforms, commands and results:
+Retained artifact names, origins and digests:
+Release notes, known limits, migration and notices:
+Release owner, decision and evidence archive:
 ```
+
+Record what the release actually distributes. Include the repository license
+and verify the notices for any bundled examples, third-party source or tools
+against their recorded origins. Keep the command, selected input and tool
+identity needed to reproduce a result after the workflow artifact expires.
 
 The corpus export and Swift test diagnostic artifacts have 14-day retention.
 Case and temporal/symmetry artifacts use the repository's Actions retention
@@ -214,6 +253,36 @@ The temporal/symmetry artifact also includes the SHA, run ID and attempt.
 Check the result and origin records inside the artifacts. A capture reused
 under a matching input and toolchain key can retain an earlier producer SHA
 and run ID, even when the artifact name contains the current run's SHA.
+
+## Roll back a candidate
+
+1. Preserve the affected application's current build, resolved dependency
+   lockfile, state schema version, and a sanitized replay or diagnostic.
+   Take a backup of data and outbox state through the application's normal
+   backup path. Record which external operations were already confirmed.
+2. Select the previous qualified application revision from the release
+   record. For development or a rebuild, restore its SwiftTLA dependency
+   and lockfile, or set the SwiftPM requirement to
+   `.package(url: "https://github.com/RoyalPineapple/SwiftTLA.git", revision: "<previous-qualified-sha>")`
+   and resolve. In an Xcode app, restore the matching package requirement and
+   resolved pin and resolve the workspace. Check the full SwiftTLA revision
+   and other resolved versions before rebuilding. If this is the first
+   release, use the application's prior build or disable the affected feature
+   through its established rollback path.
+3. Exercise the older client on a copy of the current data. Confirm it can
+   read the current schema, handle pending operations and avoid replaying
+   already confirmed effects. Reconcile outstanding requests with the
+   external service before resuming the writer. If the older client cannot
+   read the data, keep the backup and use a reviewed compatibility migration
+   or a forward repair before restoring service. Generated snapshots have no
+   cross-version storage guarantee.
+4. Deploy the verified rollback build through the application's normal
+   release process. Record the restored pin and reproduction against the
+   affected candidate. Maintainers should record the regression and affected
+   scope on the candidate release, preserve its tag and evidence, and qualify
+   any replacement at a new revision.
+
+For incidents, use the [support report checklist](Adoption.md#migrate-and-troubleshoot).
 
 ## Scope
 
