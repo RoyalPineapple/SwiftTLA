@@ -36,7 +36,7 @@ struct WideIntegerArithmeticTests {
         let rendered = try compiledFixture(WideIntegerArithmeticModel.self, in: "WideIntegerArithmeticFixtures.swift")
             .render(validation: scenario)
         let (distinct, output) = try pinnedTLCDistinctStates(rendered, id: "wide-subtract-and-multiply")
-        #expect(distinct == 2, output)
+        #expect(distinct == 2, "\(output)")
     }
 
     @Test("TLC observes the generated evaluation guard on machine overflow",
@@ -45,8 +45,8 @@ struct WideIntegerArithmeticTests {
         let rendered = try compiledFixture(WideIntegerOverflowModel.self, in: "WideIntegerArithmeticFixtures.swift").render()
         let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
         let (outcome, output) = try pinnedTLCRun(bundle: bundle, id: "wide-arithmetic-overflow")
-        #expect(outcome == .safetyViolation, output)
-        #expect(output.contains("Invariant __SwiftTLAEvaluationOK is violated"), output)
+        #expect(outcome == .safetyViolation, "\(output)")
+        #expect(output.contains("Invariant __SwiftTLAEvaluationOK is violated"), "\(output)")
     }
 
     @Test("Multiplication distinguishes both signed overflow thresholds")
@@ -98,11 +98,11 @@ struct WideIntegerArithmeticTests {
             let (outcome, output) = try pinnedTLCRun(modules: modules, root: root.name, cfg: config,
                 id: "wide-product-\(initial)", dependencies: bundle.dependencies)
             if initial == "QualifiedLimits" {
-                #expect(outcome == .completed, output)
-                #expect(output.contains(" 4 distinct states found"), output)
+                #expect(outcome == .completed, "\(output)")
+                #expect(output.contains(" 4 distinct states found"), "\(output)")
             } else {
-                #expect(outcome == .safetyViolation, output)
-                #expect(output.contains("Invariant __SwiftTLAEvaluationOK is violated"), output)
+                #expect(outcome == .safetyViolation, "\(output)")
+                #expect(output.contains("Invariant __SwiftTLAEvaluationOK is violated"), "\(output)")
             }
         }
     }
