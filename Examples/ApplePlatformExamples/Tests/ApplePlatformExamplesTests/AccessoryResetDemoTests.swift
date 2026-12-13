@@ -59,11 +59,22 @@ final class AccessoryResetDemoTests: XCTestCase {
         let before = demo.machine.interleaving.snapshot
         let state = demo.machine.state
 
-        XCTAssertThrowsError(try demo.send(.accessory(.connect))) { error in
+        let action = AccessoryResetDemo.Machine.Action.accessory(.connect)
+        XCTAssertThrowsError(try demo.send(action)) { error in
             XCTAssertEqual(error as? PairedMachineError, .undeliveredMessage)
+            XCTAssertEqual(AccessoryResetDemo.failureMessage(error, sending: action),
+                           "Sending \(action) failed. Delivery rejected. Both participants kept their previous state.")
         }
         XCTAssertEqual(demo.machine.interleaving.snapshot, before)
         XCTAssertEqual(demo.machine.state, state)
         XCTAssertTrue(demo.canReplay)
+    }
+
+    func testSendFailurePresentationKeepsEvaluationOperandsAndOmitsCancellation() {
+        let action = AccessoryResetDemo.Machine.Action.accessory(.connect)
+        let evaluation = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
+        XCTAssertEqual(AccessoryResetDemo.failureMessage(evaluation, sending: action),
+                       "Sending \(action) failed. Integer addition overflowed for \(Int.max), 1")
+        XCTAssertNil(AccessoryResetDemo.failureMessage(CancellationError(), sending: action))
     }
 }
