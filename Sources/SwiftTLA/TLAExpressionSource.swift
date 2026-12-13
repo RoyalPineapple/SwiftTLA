@@ -149,36 +149,25 @@ enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
     }
 
     subscript(index: Self) -> Self {
-        if let expression, let argument = index.expression,
-           let evaluation = try? FunctionEvaluationExprSyntax(base: expression, arguments: [argument]) {
-            return .syntax(evaluation.expression)
+        get throws {
+            try Self.assembling([self, index], spelling: { "\(self)[\(index)]" }) {
+                try FunctionEvaluationExprSyntax(base: $0[0], arguments: [$0[1]]).expression
+            }
         }
-        return .text("\(self)[\(index)]")
     }
 
-    func applied(to argument: Self) -> Self {
-        if let expression, let operand = argument.expression,
-           let application = try? OperatorApplicationExprSyntax(base: expression, arguments: [operand]) {
-            return .syntax(application.expression)
-        }
-        return .text("\(self)(\(argument))")
-    }
-
-    func membership(in set: Self) -> String {
+    func membership(in set: Self) -> Self {
         if let expression, let domain = set.expression {
-            return ExprSyntax.member(expression, domain).description
+            return .syntax(ExprSyntax.member(expression, domain))
         }
-        return "\(self) \\in \(set)"
+        return .text("\(self) \\in \(set)")
     }
 
-    func equal(to other: Self) -> String {
+    func equal(to other: Self) -> Self {
         if let expression, expression.expressionKind != .prefix(.domain), let rhs = other.expression {
-            return ExprSyntax.equal(expression, rhs).description
+            return .syntax(ExprSyntax.equal(expression, rhs))
         }
-        if let expression, let rhs = other.expression, let node = ExprSyntax.retainingInfix(expression, .equal, rhs) {
-            return node.description
-        }
-        return "\(self) = \(other)"
+        return infix(.equal, other)
     }
 }
 

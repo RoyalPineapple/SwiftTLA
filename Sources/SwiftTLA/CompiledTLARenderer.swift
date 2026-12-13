@@ -3323,7 +3323,7 @@ struct CompiledTLARenderer {
         try actionReferenceSource(id, named: operatorName).description
     }
 
-    private func actionReferenceSource(_ id: ActionID, named operatorName: String? = nil) throws -> TLAExpressionSource {
+    func actionReferenceSource(_ id: ActionID, named operatorName: String? = nil) throws -> TLAExpressionSource {
         guard layout.actions.indices.contains(id.ordinal),
               actions.indices.contains(id.ordinal) else { throw missing("action", id.ordinal) }
         let callee = TLAExpressionSource.reference(operatorName ?? layout.actions[id.ordinal].renderedName)

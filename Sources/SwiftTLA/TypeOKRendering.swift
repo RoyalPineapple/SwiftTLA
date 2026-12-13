@@ -38,11 +38,11 @@ struct TypeOKPredicate {
 
     /// The predicate that `value`, a TLA+ expression, has type `type`, or nil when the type gives none.
     /// Conjuncts that check shape come first, so TLC's left-to-right `/\` reads no field that is not there.
-    func predicate(_ value: String, _ type: CompiledValueType, depth: Int = 0, needs: inout Needs) -> String? {
-        predicate(.reference(value), type, depth: depth, needs: &needs)
+    func predicate(_ value: String, _ type: CompiledValueType, depth: Int = 0, needs: inout Needs) throws -> String? {
+        try predicate(.reference(value), type, depth: depth, needs: &needs)?.description
     }
 
-    private func predicate(_ value: Operand, _ type: CompiledValueType, depth: Int, needs: inout Needs) -> String? {
+    private func predicate(_ value: Operand, _ type: CompiledValueType, depth: Int, needs: inout Needs) throws -> Operand? {
         let bound = "\(prefix)\(depth)"
         switch type {
         case .int:
@@ -59,46 +59,47 @@ struct TypeOKPredicate {
         case .finite(let members):
             return membership(value, members)
         case .named(let name) where variants[name] != nil:
-            return Operand.reference(variantPredicateName(name)).applied(to: value).description
+            return try Operand.reference(variantPredicateName(name)).applying([value])
         case .named(let name):
             return enumerations[name].flatMap { membership(value, $0.sorted()) }
         case .set(let element):
-            return predicate(.reference(bound), element, depth: depth + 1, needs: &needs)
-                .map { universally(bound, in: value, body: $0) }
+            return try predicate(.reference(bound), element, depth: depth + 1, needs: &needs)
+                .map { try universally(bound, in: value, body: $0) }
         case .array(let element):
             needs.formUnion([.integers, .sequences])
             let domain = value.domain
-            let length = Operand.reference("Len").applied(to: value)
+            let length = try Operand.reference("Len").applying([value])
             let shape = domain.equal(to: length.rangeFromOne)
-            guard let item = predicate(value[.reference(bound)], element, depth: depth + 1, needs: &needs) else { return shape }
-            return "\(shape) /\\ \(universally(bound, in: domain, body: "(\(item))"))"
+            guard let item = try predicate(value[.reference(bound)], element, depth: depth + 1, needs: &needs) else { return shape }
+            let elements = try universally(bound, in: domain, body: item.parenthesized())
+            return shape.infix(.and, elements)
         case .dictionary(let key, let element):
             let index = Operand.reference(bound)
-            let parts = [predicate(index, key, depth: depth + 1, needs: &needs),
-                         predicate(value[index], element, depth: depth + 1, needs: &needs)].compactMap { $0 }
+            let parts = try [predicate(index, key, depth: depth + 1, needs: &needs),
+                             predicate(value[index], element, depth: depth + 1, needs: &needs)].compactMap { $0 }
             guard !parts.isEmpty else { return nil }
-            return universally(bound, in: value.domain, body: parts.map { "(\($0))" }.joined(separator: " /\\ "))
+            return try universally(bound, in: value.domain, body: .joined(parts.map { $0.parenthesized() }, by: .and))
         case .record(let fields), .nominalRecord(_, let fields):
             let names = fields.map { Operand.literal(.string($0.name)) }
             let shape = value.domain.equal(to: .orderedSet(names))
-            let parts = zip(names, fields).compactMap { name, field in
-                predicate(value[name], field.type, depth: depth, needs: &needs)
+            let parts = try zip(names, fields).compactMap { name, field in
+                try predicate(value[name], field.type, depth: depth + 1, needs: &needs)
             }
-            return ([shape] + parts.map { "(\($0))" }).joined(separator: " /\\ ")
+            return .joined([shape] + parts.map { $0.parenthesized() }, by: .and)
         case .tuple(let elements):
             let indices = elements.indices.map { Operand.syntax(.integer(UInt($0 + 1))) }
             let shape = value.domain.equal(to: .set(indices))
-            let parts = zip(indices, elements).compactMap { index, element in
-                predicate(value[index], element, depth: depth, needs: &needs)
+            let parts = try zip(indices, elements).compactMap { index, element in
+                try predicate(value[index], element, depth: depth + 1, needs: &needs)
             }
-            return ([shape] + parts.map { "(\($0))" }).joined(separator: " /\\ ")
+            return .joined([shape] + parts.map { $0.parenthesized() }, by: .and)
         case .unknown, .modelValue, .union, .oneOf:
             // The rendered form of these depends on more than the type; no conjunct.
             return nil
         }
     }
 
-    private func membership(_ value: Operand, _ members: [CompiledValue]) -> String? {
+    private func membership(_ value: Operand, _ members: [CompiledValue]) -> Operand? {
         guard !members.isEmpty else { return nil }
         if configuredIntegers, members.contains(where: { if case .integer = $0 { true } else { false } }) { return nil }
         var written: [Operand] = []
@@ -109,31 +110,28 @@ struct TypeOKPredicate {
         return value.membership(in: .orderedSet(written))
     }
 
-    private func universally(_ bound: String, in domain: Operand, body: String) -> String {
-        let binding: String
-        if let domain = domain.expression, let name = try? IdentifierSyntax(validating: bound),
-           let syntax = try? QuantifierBindingSyntax(names: [name], domain: domain) {
-            binding = syntax.description
-        } else {
-            binding = "\(bound) \\in \(domain)"
-        }
-        // The quantifier constructor prints no space before the colon.
-        return "\\A \(binding) : \(body)"
+    private func universally(_ bound: String, in domain: Operand, body: Operand) throws -> Operand {
+        try body.quantified(.universal, name: bound, in: domain, spacedColon: true, parenthesized: false)
     }
 
     /// The `TypeOK` definition over `variables` (formal name and type), preceded by the `RECURSIVE` predicates of
     /// the enums with payloads it reads, and the standard modules it reads, or nil when no variable's type gives a
     /// conjunct.
     func definition(named name: String, over variables: [(name: String, type: CompiledValueType)])
-        -> (text: String, modules: Set<StandardModule>)? {
+        throws -> (text: String, modules: Set<StandardModule>)? {
         var needs: Needs = []
-        let conjuncts = variables.compactMap { predicate($0.name, $0.type, needs: &needs) }
+        let conjuncts = try variables.compactMap { try predicate(.reference($0.name), $0.type, depth: 0, needs: &needs) }
         guard !conjuncts.isEmpty else { return nil }
         let names = variantNames(in: variables.map(\.type))
         // A payload predicate may be used before its body appears.
-        let declarations = names.isEmpty ? [] : [recursiveDeclaration(names.map(variantPredicateName))]
-        let variantDefinitions = names.compactMap { variantDefinition($0, needs: &needs) }
-        let typeOK = "\(name) ==\n" + conjuncts.map { "    /\\ \($0)" }.joined(separator: "\n")
+        let declarations = try names.isEmpty ? [] : [recursiveDeclaration(names.map(variantPredicateName))]
+        let variantDefinitions = try names.compactMap { try variantDefinition($0, needs: &needs) }
+        let body = try Operand.assembling(conjuncts, spelling: {
+            conjuncts.map { "\n    /\\ \($0)" }.joined()
+        }) { nodes in
+            try JunctionListExprSyntax(junction: .and, elements: nodes, indentation: 4).expression
+        }
+        let typeOK = "\(name) ==\(body)"
         return ((declarations + variantDefinitions + [typeOK]).joined(separator: "\n"), needs.modules)
     }
 
@@ -141,13 +139,15 @@ struct TypeOKPredicate {
         prefix + "Is" + name.split(separator: ".").joined(separator: "_")
     }
 
-    private func recursiveDeclaration(_ names: [String]) -> String {
-        let identifiers = names.compactMap { try? IdentifierSyntax(validating: $0) }
-        if identifiers.count == names.count,
-           let declaration = try? RecursiveDeclSyntax(identifiers.map { .init(name: $0, arity: 1) }) {
+    private func recursiveDeclaration(_ names: [String]) throws -> String {
+        do {
+            let identifiers = try names.map(IdentifierSyntax.init(validating:))
+            let declaration = try RecursiveDeclSyntax(identifiers.map { .init(name: $0, arity: 1) })
             return DeclListSyntax([.recursive(declaration)]).description
+        } catch SyntaxError.invalidIdentifier {
+            // A nominal Swift name can contain scalars outside the ASCII builder's name domain.
+            return "RECURSIVE " + names.map { "\($0)(_)" }.joined(separator: ", ")
         }
-        return "RECURSIVE " + names.map { "\($0)(_)" }.joined(separator: ", ")
     }
 
     /// The variants `types` hold, directly or through a payload, in the order they are first met.
@@ -167,33 +167,34 @@ struct TypeOKPredicate {
     }
 
     /// One disjunct per variant case checks fields, tag, then each payload. Shape comes before field reads.
-    private func variantDefinition(_ name: String, needs: inout Needs) -> String? {
+    private func variantDefinition(_ name: String, needs: inout Needs) throws -> String? {
         guard let variant = variants[name] else { return nil }
         let predicateName = variantPredicateName(name)
         let value = prefix + "Value"
         let argument = Operand.reference(value)
         let tag = Operand.literal(.string(CompiledVariantCase.tagField))
-        let disjuncts = variant.cases.map { item -> String in
+        let disjuncts = try variant.cases.map { item -> String in
             let caseName = TLAValue.string(item.name)
             guard !item.payload.isEmpty else {
                 let record = TLAValue.record(.init([.init(CompiledVariantCase.tagField, caseName)]))
-                return argument.equal(to: .literal(record))
+                return argument.equal(to: .literal(record)).description
             }
             let fields = item.recordFieldNames.map { Operand.literal(.string($0)) }
-            var conjuncts = [argument.domain.equal(to: .set(fields)), argument[tag].equal(to: .literal(caseName))]
+            var conjuncts = try [argument.domain.equal(to: .set(fields)), argument[tag].equal(to: .literal(caseName))]
             let reads: [Operand]
             if let labels = item.labels {
-                reads = labels.map { argument[.literal(.string($0))] }
+                reads = try labels.map { try argument[.literal(.string($0))] }
             } else {
-                let values = argument[.literal(.string(CompiledVariantCase.valuesField))]
+                let values = try argument[.literal(.string(CompiledVariantCase.valuesField))]
                 let indices = item.payload.indices.map { Operand.syntax(.integer(UInt($0 + 1))) }
                 conjuncts.append(values.domain.equal(to: .set(indices)))
-                reads = indices.map { values[$0] }
+                reads = try indices.map { try values[$0] }
             }
-            conjuncts += zip(reads, item.payload).compactMap { read, type in
-                predicate(read, type, depth: 0, needs: &needs).map { "(\($0))" }
+            conjuncts += try zip(reads, item.payload).compactMap { read, type in
+                try predicate(read, type, depth: 0, needs: &needs)?.parenthesized()
             }
-            return "/\\ " + conjuncts.joined(separator: "\n       /\\ ")
+            // The first conjunction bullet is inline with the disjunction, and the rest keep this column.
+            return "/\\ " + conjuncts.map(\.description).joined(separator: "\n       /\\ ")
         }
         return "\(predicateName)(\(value)) ==\n" + disjuncts.map { "    \\/ \($0)" }.joined(separator: "\n")
     }
@@ -205,7 +206,7 @@ extension CompiledProgram {
     /// The name of the `TypeOK` invariant, its definition for the root module and the standard modules the
     /// module must extend for it, or nil when no state variable's type gives a conjunct. The direct module and
     /// the PlusCal module write the same names.
-    func typeOK(configuredIntegers: Bool) -> (name: String, definition: String, modules: Set<StandardModule>)? {
+    func typeOK(configuredIntegers: Bool) throws -> (name: String, definition: String, modules: Set<StandardModule>)? {
         let reserved = declaredNames.union(exportedModelValueNames).union(moduleMetadata.modelValueSymbols.values)
             .union(binderNames.values).union(layout.actions.map(\.renderedName)).union(exportedFunctions.names.values)
         var name = "TypeOK"
@@ -221,6 +222,6 @@ extension CompiledProgram {
         let variables = layout.variables.filter { $0.declaration.origin == .source }.compactMap { slot in
             variableTypes[slot.id].map { (name: slot.formalName, type: $0) }
         }
-        return predicate.definition(named: name, over: variables).map { (name, $0.text, $0.modules) }
+        return try predicate.definition(named: name, over: variables).map { (name, $0.text, $0.modules) }
     }
 }
