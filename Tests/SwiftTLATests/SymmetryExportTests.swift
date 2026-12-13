@@ -161,6 +161,8 @@ private enum SymmetryScenarioModel {
             let state = State.initially(in: initialScope,
                 value: .oneOf(Member.all))
 
+            Constant("a", Member.a)
+            Constant("b", Member.b)
             let members = Symmetry(Set(Member.all))
             members
             Do(Action.Label.choose, over: Member.all) { member in Assign(state.value, to: member) }

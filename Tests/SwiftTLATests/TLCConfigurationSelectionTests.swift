@@ -93,6 +93,8 @@ struct TLCConfigurationSelectionTests {
         enum DeclaredSymmetry {
             enum Member: String, CaseIterable, FiniteTLAValueDomain {
                 case m0, m1
+                static let defaultValue: Self = .m0
+                static let finiteValues: [Self] = [.m0, .m1]
                 var tlaValue: TLAValue { .constant(rawValue) }
                 init?(formalValue: TLAValue) {
                     guard case .constant(let value) = formalValue else { return nil }
@@ -107,6 +109,8 @@ struct TLCConfigurationSelectionTests {
                     SwiftTLA.Action("Stay") { state.x.stays }
                     Invariant("Nonnegative") { state.x >= 0 }
                     Eventually("Progress", state.x > 0)
+                    Constant("m0", Member.m0)
+                    Constant("m1", Member.m1)
                     Symmetry("Members", Set(Member.all))
                 }
             }

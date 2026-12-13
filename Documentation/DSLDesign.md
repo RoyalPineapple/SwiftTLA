@@ -787,6 +787,8 @@ Temporal("hypothesis", .conditional(value == 0,
 The conditional predicate selects a branch at the initial state of each behavior.
 That branch remains selected when the state changes or paths from different initial states merge.
 The native checker evaluates branch predicates only in states reachable from the initial states that selected that branch.
+A genuine temporal obligation needs a reachable behavior that meets the selected fairness conditions.
+When complete exploration finds no such behavior, native checking reports vacuity and leaves the requirement undetermined.
 TLA+ export retains the temporal `IF ... THEN ... ELSE ...` expression.
 A counterexample retains the initial state that selected the violated branch.
 Incomplete exploration cannot satisfy a conditional claim.
@@ -814,7 +816,8 @@ The claim can appear inside `.all` and either branch of `.conditional`.
 The compiler retains a typed successor-state expression until native generation or TLA+ serialization.
 It does not encode successor reads in variable names.
 Native checking uses generated predicates over the same snapshots and transitions as application execution.
-A counterexample includes the violating transition and a fair continuation.
+A top-level action invariant can fail with a finite prefix ending at the violating transition.
+A genuine temporal violation, including a step predicate under a temporal conditional, requires a fair continuation.
 A successor read in an initializer, invariant, state liveness predicate, or another successor read fails compilation.
 The compile-time expression evaluator cannot evaluate transition predicates and reports an explicit failure.
 
@@ -914,10 +917,12 @@ compilation. The native checker retains the complete unreduced graph. A plain
 model export also keeps TLC unreduced; it retains the permutation operator so
 an explicit reduction request or validation scenario can select it.
 `usingSymmetry` selects one registered, model-owned declaration for that
-scenario's TLC configuration. An absent selection keeps TLC unreduced; a
-foreign or duplicate selection fails compilation. A scenario selecting symmetry
-and a temporal or refinement check fails compilation at the selected symmetry
-handle; an unselected declaration does not prohibit a safety-only scenario.
+scenario's TLC configuration. Each configured member must be a TLC model value.
+A Swift enum member can supply one by returning `.constant(rawValue)` from
+`tlaValue`. Selecting a group over ordinary numbers, strings, or Booleans fails
+formal export. An absent selection keeps TLC unreduced, and a foreign or duplicate
+selection fails compilation. A selected temporal property or fair refinement
+also prevents symmetry reduction.
 The selection changes neither transitions nor native checking. Native/TLC
 orbit evidence remains an acceptance obligation, not a different scope rule.
 
@@ -1218,6 +1223,10 @@ Validation("published") { Bind(Node, to: fiveNodes) }
 
 View-based exploration records complete representative states for diagnostics,
 but graph equality compares the complete, typed view values and labeled edges.
+An omitted snapshot prevents a positive temporal or refinement verdict. A
+concrete counterexample remains decisive. The direct `refinementFailure` method
+throws `ExplorationError.refinementUnavailable` when the retained graph cannot
+establish the result.
 Representatives chosen by the two independent checkers need not be identical.
 During native capture the checker supplies the event's snapshot and search level.
 The generated scenario supplies the identity already evaluated for an admitted
@@ -1649,8 +1658,9 @@ For bounded sampling, a scenario declares
 `.simulating(traces: 100, maximumDepth: 100)`; `maximumDepth` defaults to 100.
 Both bounds must be positive. Sampling uses the generated machine and selected
 invariants, temporal properties, or deadlock check; selected reachability or
-refinement checks and satisfied expectations are invalid. Temporal simulation
-checks the sampled trace graph under specification behavior. Fairness enabledness
+refinement checks and satisfied expectations are invalid. Simulation checks
+top-level state and action invariants at reached probes. For genuine temporal
+obligations, it checks the sampled trace graph under specification behavior. Fairness enabledness
 is evaluated from generated-machine transitions at each sampled state, not
 inferred from sampled edges. Inconsistent enabledness for a revisited state is
 inconclusive. A sampled counterexample is a
