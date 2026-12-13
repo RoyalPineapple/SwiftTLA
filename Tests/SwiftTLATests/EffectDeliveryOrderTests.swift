@@ -29,6 +29,45 @@ struct EffectDeliveryOrderTests {
         #expect(session.log.commands == begun)
     }
 
+    @Test("equal yields commit one request, while overflow on either side of a yield prevents delivery")
+    func alternativesDeliverOnlyAfterAUniqueSuccessfulCommit() throws {
+        typealias Model = AlternativeEffectCommit
+        let start = try Model.Machine.makeMachine()
+        var context = CheckingContext(registers: try start.initialCheckingRegisters())
+        context.startRecordingBranchYields()
+        let duplicate = try start.successors(for: .duplicate, checking: &context)
+        let yields = context.finishRecordingBranchYields()
+        #expect(yields.map(\.retained) == [true, false])
+        #expect(Set(yields.compactMap(\.arm)).count == 2)
+        try #require(duplicate.count == 1)
+        let destination = duplicate[0].snapshot
+        #expect(duplicate[0].state.count == 7)
+
+        var arrivals: [Model.Action: [Model.Machine.Snapshot]] = [:]
+        var failures: [Model.Action: [NativeMachineEvaluationError]] = [:]
+        _ = try start.visitValidationOutcomes(checking: &context) { action, machine in
+            arrivals[action, default: []].append(machine.snapshot)
+            return true
+        } onEvaluationFailure: { action, failure in
+            failures[action, default: []].append(failure)
+            return true
+        }
+        let reason = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
+        #expect(arrivals == [.duplicate: [destination], .overflowFirst: [destination], .overflowLast: [destination]])
+        #expect(failures == [.overflowFirst: [reason], .overflowLast: [reason]])
+
+        var commands: [DeliveryCommand] = []
+        let session = start.connect { _ in { command in commands.append(command) } }
+        for action in [Model.Action.overflowFirst, .overflowLast] {
+            #expect(throws: reason) { try session.send(action) }
+            #expect(session.machine.snapshot == start.snapshot)
+            #expect(commands.isEmpty)
+        }
+        try session.send(.duplicate)
+        #expect(session.machine.snapshot == destination)
+        #expect(commands == [.open(channel: 7)])
+    }
+
     @Test("one step's requests arrive in issue order, after the commit and before send returns",
           arguments: EffectReceiverForm.allCases)
     func requestsArriveInIssueOrderAfterTheCommit(form: EffectReceiverForm) throws {
