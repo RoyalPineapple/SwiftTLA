@@ -8,8 +8,6 @@ import SwiftTLAMacros
 package enum SpanningModel {
     package enum MissingParent: String, CaseIterable, FiniteTLAValueDomain {
         case none = "NoPrnt"
-        package static var defaultValue: Self { .none }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

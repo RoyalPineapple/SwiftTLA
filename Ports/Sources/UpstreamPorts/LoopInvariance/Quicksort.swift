@@ -19,7 +19,6 @@ package enum QuicksortModel {
 
     package enum Action: String, CaseIterable, Sendable {
         case partitionOrRemoveSingleton = "a"
-        case Terminating
     }
 
     package static var spec: TLASpec {

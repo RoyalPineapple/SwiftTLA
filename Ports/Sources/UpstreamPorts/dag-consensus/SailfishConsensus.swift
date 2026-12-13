@@ -7,8 +7,6 @@ import SwiftTLAMacros
 package enum SailfishConsensus {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, n3, n4
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .n1 }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package typealias Coordinate = OneOf<Member,Int>
@@ -116,7 +114,7 @@ package enum SailfishConsensus {
                                 state.log[node].set(FormalCall(as: [Vertex].self, "Linearize", earlier))
                             }
                             state.round[node].set(r); state.vs.insert(v)
-                            state.es.set(state.es.union(delivered.mapping { x in Pair<Vertex,Vertex>.literal(v,x) }))
+                            state.es.formUnion(delivered.mapping { x in Pair<Vertex,Vertex>.literal(v,x) })
                         }
                     }
                 }
@@ -130,7 +128,7 @@ package enum SailfishConsensus {
                     } else: {
                         With(Subsets(of: state.vs.filter { x in FormalCall(as: Int.self,"Round",x) == r-1 })) { delivered in
                             Guard(FormalCall(as: Bool.self,"Quorum",delivered.mapping { x in x[1].assuming(Member.self) }))
-                            state.vs.insert(v); state.es.set(state.es.union(delivered.mapping { x in Pair<Vertex,Vertex>.literal(v,x) }))
+                            state.vs.insert(v); state.es.formUnion(delivered.mapping { x in Pair<Vertex,Vertex>.literal(v,x) })
                         }
                     }
                 }

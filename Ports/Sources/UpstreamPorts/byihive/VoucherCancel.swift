@@ -8,14 +8,10 @@ import SwiftTLAMacros
 package enum VoucherCancelModel {
     package enum Voucher: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case v1, v2, v3
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .v1 }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum Participant: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case holder1, holder2, holder3, issuer1, issuer2, issuer3
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .holder1 }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum MessageKind: String, CaseIterable, Sendable {

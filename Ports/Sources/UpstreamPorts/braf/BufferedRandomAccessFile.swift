@@ -7,7 +7,6 @@ import SwiftTLAMacros
 package enum BufferedRandomAccessFileModel {
     package enum Byte: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case a = "A", b = "B", arbitrary = "ArbitrarySymbol"
-        package static let finiteValues = allCases
         package static var defaultValue: Self { .arbitrary }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

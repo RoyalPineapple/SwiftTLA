@@ -8,8 +8,6 @@ import SwiftTLAMacros
 package enum ABCorrectnessModel {
     package enum Datum: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case d1, d2
-        package static var defaultValue: Self { .d1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

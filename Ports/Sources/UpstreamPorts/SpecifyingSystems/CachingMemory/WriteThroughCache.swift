@@ -8,14 +8,10 @@ import SwiftTLAMacros
 package enum WriteThroughCacheModel {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p1, p2, a1, a2, a3, v1, v2, noVal = "NoVal"
-        package static var defaultValue: Self { .p1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum OperationKind: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case read = "Rd", write = "Wr"
-        package static var defaultValue: Self { .read }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .string(rawValue) }
     }
 

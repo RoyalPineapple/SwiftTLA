@@ -83,7 +83,7 @@ package enum LamportDistributedMutexModel {
             Do(Action.Label.receiveAcknowledgement, over: processes, processes) { receiver, sender in
                 Guard(receiver != sender && !state.network[sender][receiver].isEmpty)
                 Guard(state.network[sender][receiver].head().type == MessageKind.acknowledgement)
-                state.acknowledgements[receiver].set(state.acknowledgements[receiver].inserting(sender))
+                state.acknowledgements[receiver].insert(sender)
                 state.network[sender].set(state.network[sender].updating(receiver, to: state.network[sender][receiver].tail()))
             }
             Do(Action.Label.enter, over: processes) { requester in

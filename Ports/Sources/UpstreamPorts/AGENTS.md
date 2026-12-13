@@ -38,6 +38,8 @@ fairness. Use familiar Swift spelling where the correspondence stays clear.
 - Generate formal projections from the resolved types instead of declaring parallel record schemas.
 - Retain `Function<Domain, Range>` only for total finite functions, not as a replacement for ordinary dictionaries.
 - Use typed field and indexed assignments for supported writable locations.
+- Use the finite enum defaults when the domain is all cases in declaration order and the first case is the default. Keep a custom value or order explicit.
+- Keep scenario construction in the peer checks namespace. Give the registry ready-to-run scenarios and keep local factories private.
 - Preserve resolved types, declaration identities, and source locations until backend emission.
 - Keep formal string names behind validated variables, fields, and domains.
   Do not expose string-keyed state or add new raw-map access.
@@ -51,9 +53,10 @@ fairness. Use familiar Swift spelling where the correspondence stays clear.
 |---|---|
 | shared `variables` | Fields of the model’s `State` struct |
 | `process (p \in S)` | `Each(S) { p in ... }` |
-| labeled atomic code | `Do(Label.foo) { ... }` |
+| labeled atomic code | `Do(Action.foo) { ... }` or `Do(Action.Label.foo, over: domain) { value in ... }` for payloads |
 | `await P` | `Guard(P)` |
 | `x := e` | `x.set(e)`, or `x += amount` for an integer increment |
+| add a member or append a value | `members.insert(value)` or `queue.append(value)` |
 | `if` / `either` | `If` / `Either` |
 | `with` / choice | `With` / `Choose` |
 | `Seq(S)` in a finite TLC model | `Sequences(of: S, lengths: 0...n)` |

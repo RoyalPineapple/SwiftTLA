@@ -8,15 +8,11 @@ import SwiftTLAMacros
 package enum MultiCarElevator {
     package enum PersonID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p1, p2, p3
-        package static var defaultValue: Self { .p1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum CarID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case e1, e2, e3
-        package static var defaultValue: Self { .e1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

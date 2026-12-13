@@ -33,7 +33,6 @@ package enum LeastCircularSubstringModel {
         case clearFailureLink = "L13"
         case extendMatch = "L14"
         case advanceCursor = "LVR"
-        case Terminating
     }
 
     package static var spec: TLASpec {

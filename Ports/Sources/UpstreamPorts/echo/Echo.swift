@@ -15,8 +15,6 @@ package enum EchoModel {
     package enum NodeID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case a, b, c
 
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .a }
         package var tlaValue: TLAValue { .string(rawValue) }
     }
 

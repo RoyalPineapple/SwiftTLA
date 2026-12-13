@@ -10,8 +10,6 @@ package enum AtomicCommitProtocolModel {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p0, p1, p2
         case ap1 = "p1_OF_PARTICIPANT", ap2 = "p2_OF_PARTICIPANT", ap3 = "p3_OF_PARTICIPANT"
-        package static var defaultValue: Self { .p0 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue {
             switch self {
             case .p0, .p1, .p2: .constant(rawValue)
@@ -23,14 +21,11 @@ package enum AtomicCommitProtocolModel {
     package enum VoteSymbol: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case yes, no, waiting
         package static var defaultValue: Self { .waiting }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum DecisionSymbol: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case undecided, commit, abort, notsent
-        package static var defaultValue: Self { .undecided }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
@@ -38,13 +33,10 @@ package enum AtomicCommitProtocolModel {
     package enum VoteText: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case yes, no, waiting
         package static var defaultValue: Self { .waiting }
-        package static let finiteValues = allCases
     }
 
     package enum DecisionText: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case undecided, commit, abort, notsent
-        package static var defaultValue: Self { .undecided }
-        package static let finiteValues = allCases
     }
 
     package typealias Vote = OneOf<VoteSymbol, VoteText>

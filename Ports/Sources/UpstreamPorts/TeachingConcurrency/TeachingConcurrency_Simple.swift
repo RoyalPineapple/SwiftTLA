@@ -18,7 +18,6 @@ package enum TeachingSimpleModel {
     package enum Action: Hashable, Sendable {
         @TLAName("a") case raiseFlag(process: Int)
         @TLAName("b") case readPredecessor(process: Int)
-        case Terminating
     }
 
     package static var spec: TLASpec {

@@ -36,7 +36,7 @@ package enum GlowingCleanModel {
 
             Do(Action.heat, when: state.tee == "Hot") {
                 state.tee.set("TooHot")
-                state.primer.set(state.primer + state.hybrid)
+                state.primer += state.hybrid
                 state.template.set(state.template + state.hybrid + 2 * state.dna)
                 state.dna.set(0)
                 state.hybrid.set(0)
@@ -52,7 +52,7 @@ package enum GlowingCleanModel {
             }
             Do(Action.extend, when: state.tee == "Warm") {
                 state.tee.set("Hot")
-                state.dna.set(state.dna + state.hybrid)
+                state.dna += state.hybrid
                 state.hybrid.set(0)
             }
 

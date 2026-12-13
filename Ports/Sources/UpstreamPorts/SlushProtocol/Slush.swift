@@ -9,8 +9,6 @@ package enum SlushModel {
     package enum ID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, n3, n4, l1, l2, l3, l4, q1, q2, q3, q4
         case client = "ClientRequest"
-        package static var defaultValue: Self { .n1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue {
             switch self {
             case .client: .string(rawValue)
@@ -22,7 +20,6 @@ package enum SlushModel {
     package enum Color: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case red = "Red", blue = "Blue", none = "NoColor"
         package static var defaultValue: Self { .none }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue {
             switch self {
             case .red, .blue: .string(rawValue)
@@ -33,15 +30,11 @@ package enum SlushModel {
 
     package enum MissingMessage: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case none = "NoMessage"
-        package static var defaultValue: Self { .none }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum MessageKind: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case query = "QueryMessageType", reply = "QueryReplyMessageType", termination = "TerminationMessageType"
-        package static var defaultValue: Self { .query }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .string(rawValue) }
     }
 
@@ -89,7 +82,6 @@ package enum SlushModel {
         @TLAName("SlushLoopTermination") case terminate(process: ID)
         @TLAName("ClientRequestLoop") case clientLoop
         @TLAName("AssignColorToNode") case assign
-        case Terminating
     }
 
     package static var spec: TLASpec {
@@ -163,9 +155,9 @@ package enum SlushModel {
                         let others = queryProcesses.filter { other in hostOf[other] != hostOf[pid] }
                         With(Subsets(of: others).filter { group in group.count == sampleSetSize }) { group in
                             sampleSet.set(group)
-                            state.message.set(state.message.union(group.mapping { dst in
+                            state.message.formUnion(group.mapping { dst in
                                 Message.first(Exchange.expression(type: MessageKind.query, src: pid, dst: dst, color: state.pick[hostOf[pid]]))
-                            }))
+                            })
                         }
                     }
                     Do(Action.Label.tally) {

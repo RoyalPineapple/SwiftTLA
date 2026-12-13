@@ -7,8 +7,6 @@ import SwiftTLAMacros
 package enum MultiPaxosSMRModel {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case s1, s2, s3, w1, r1
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .s1 }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package typealias Value = OneOf<FormalString, Atom>
@@ -77,7 +75,6 @@ package enum MultiPaxosSMRModel {
 
     package enum Action: Hashable, Sendable {
         case rloop(process: Atom)
-        case Terminating
     }
 
     package static var spec: TLASpec {
@@ -134,7 +131,7 @@ package enum MultiPaxosSMRModel {
                                 Guard(replies.count >= replicas.count.integerDivided(by: 2) + 1)
                                 let ack = Event.second(Ack.expression(type: Expr<FormalString>("Ack"), cmd: slot.cmd.assuming(Atom.self),
                                     val: current.kvalue))
-                                If(!state.observed.contains(ack)) { state.observed.set(state.observed.appending(ack)) }
+                                If(!state.observed.contains(ack)) { state.observed.append(ack) }
                                 state.pending.set(state.pending.selecting { command in Value.second(command) != slot.cmd })
                                 state.messages.insert(notice)
                             }
@@ -234,7 +231,7 @@ package enum MultiPaxosSMRModel {
                                         .inserting(Message.second(PhaseTwo.second(Confirmation.first(AcceptReply.expression(type: Expr<FormalString>("AcceptReply"),
                                             src: replica, bal: current.balPrepared, slot: index))))))
                                     let request = Event.first(Request.expression(type: Expr<FormalString>("Req"), cmd: command))
-                                    If(!state.observed.contains(request)) { state.observed.set(state.observed.appending(request)) }
+                                    If(!state.observed.contains(request)) { state.observed.append(request) }
                                 }
                             }
                         }

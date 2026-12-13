@@ -67,7 +67,7 @@ package enum TransactionalKeyValueStoreModel {
                                     // Add and Update both write a different value and mark the same key.
                                     Guard(state.snapshots[transaction][key] != value)
                                     state.snapshots[transaction].set(state.snapshots[transaction].updating(key, to: value))
-                                    state.written[transaction].set(state.written[transaction].inserting(key))
+                                    state.written[transaction].insert(key)
                                 }
                             }
                         }
@@ -75,7 +75,7 @@ package enum TransactionalKeyValueStoreModel {
                             With(config.keys) { key in
                                 Guard(state.snapshots[transaction][key] != Value.absent)
                                 state.snapshots[transaction].set(state.snapshots[transaction].updating(key, to: Value.absent.expr))
-                                state.written[transaction].set(state.written[transaction].inserting(key))
+                                state.written[transaction].insert(key)
                             }
                         }
                         When(true) {

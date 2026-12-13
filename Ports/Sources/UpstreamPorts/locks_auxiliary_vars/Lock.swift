@@ -12,8 +12,6 @@ package enum LockModel {
         case one = 1
         case two = 2
 
-        package static var defaultValue: Self { .one }
-        package static let finiteValues = allCases
 
         package var tlaValue: TLAValue { .int(rawValue) }
     }
@@ -25,7 +23,6 @@ package enum LockModel {
         @TLAName("l1") case acquireLock(process: Process)
         @TLAName("cs") case useCriticalSection(process: Process)
         @TLAName("l2") case releaseLock(process: Process)
-        case Terminating
     }
 
     package static var spec: TLASpec {

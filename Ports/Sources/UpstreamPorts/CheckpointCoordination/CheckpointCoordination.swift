@@ -9,14 +9,11 @@ package enum CheckpointCoordinationModel {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, n3, noNode = "NoNode"
         package static var defaultValue: Self { .noNode }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum EmptyLease: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case none = "NoCheckpointLease"
-        package static var defaultValue: Self { .none }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
@@ -45,7 +42,7 @@ package enum CheckpointCoordinationModel {
         @TLAName("ReplicatedLog") package var replicatedLog: FormalDictionary<Member, [Member]>
         @TLAName("ExecutionCounter") package var executionCounter: FormalDictionary<Member, Int>
         @TLAName("LastVotePayload") package var lastVotePayload: FormalDictionary<Member, Int>
-        @TLAName("CurrentLease") package var currentLease: Dictionary<Member, Lease>
+        @TLAName("CurrentLease") package var currentLease: [Member: Lease]
         @TLAName("CanTakeCheckpoint") package var canTakeCheckpoint: FormalDictionary<Member, Bool>
         @TLAName("IsTakingCheckpoint") package var isTakingCheckpoint: FormalDictionary<Member, Bool>
         @TLAName("TimeoutCounter") package var timeoutCounter: Int = 1

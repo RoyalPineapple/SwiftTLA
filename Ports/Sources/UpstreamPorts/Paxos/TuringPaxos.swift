@@ -10,7 +10,6 @@ package enum TuringPaxosModel {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case a1, a2, a3, v1, v2, none = "None"
         package static var defaultValue: Self { .none }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package struct Prepare: Hashable, Sendable, FormalCollectionElement {

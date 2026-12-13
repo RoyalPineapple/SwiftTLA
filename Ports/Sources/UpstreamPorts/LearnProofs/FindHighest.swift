@@ -19,7 +19,6 @@ package enum FindHighestModel {
 
     package enum Action: String, CaseIterable, Sendable {
         case scanNextValue = "lb"
-        case Terminating
     }
 
     package static var spec: TLASpec {

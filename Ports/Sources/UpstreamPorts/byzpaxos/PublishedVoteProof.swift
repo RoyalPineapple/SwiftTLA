@@ -8,15 +8,11 @@ import SwiftTLAMacros
 package enum PublishedVoteProofModel {
     package enum Proposal: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case one = "v1", two = "v2"
-        package static var defaultValue: Self { .one }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum Voter: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case a1, a2, a3
-        package static var defaultValue: Self { .a1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

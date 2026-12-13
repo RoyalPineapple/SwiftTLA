@@ -6,6 +6,7 @@ Each model under `Sources/UpstreamPorts` keeps the published action labels. The 
 
 | When your machine needs… | Read | Follow one transition |
 |---|---|---|
+| Several legal starting states | [Hour Clock](Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift) | `initially: .init(hr: 1...12)` gives the checker twelve starts. A tick at 12 wraps to 1. |
 | An ordered queue and distinct participants | [Readers–Writers](Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift) | `.enqueueReadRequest(actor: 2)` appends a request. `grantNextRequest` examines the head. |
 | A dictionary of per-seat resources | [Dining Philosophers](Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift) | Follow the philosopher’s turn from its local hunger flag to the two neighbouring forks. |
 | A set of positional values | [Paxos Voting](Sources/UpstreamPorts/Paxos/TuringVoting.swift) | Each acceptor records votes as ballot–choice pairs. A second copy of the same pair adds no vote. |
@@ -14,7 +15,27 @@ Each model under `Sources/UpstreamPorts` keeps the published action labels. The 
 
 This directory is a Swift package. It depends on SwiftTLA’s library, macros, and checker products. In this repository the dependency resolves to the parent directory. To use the ports in a separate checkout, set `SWIFTTLA_PACKAGE_PATH` to a checkout of the matching SwiftTLA revision.
 
-From the ports directory, `swift run tlc-validate upstream list` lists the registered comparison cases. `swift run tlc-validate oracle export --case kvsnap --output /tmp/kvsnap-export` writes the generated TLA and selected CFG. Native, generated-TLC, and published-TLC comparisons use the same executable. For local parity, build the checker from this directory with `../scripts/local-validation.sh port-build 4 release`.
+## Writing a port
+
+Start with the [Swift DSL guide](../Documentation/DSLDesign.md) and the [port conventions](Sources/UpstreamPorts/AGENTS.md). Put model variables in `State` and run parameters in `Configuration`. Keep property selection in the peer scenario so several runs can share one model.
+
+- Use `@TLAName` to keep the reference label while giving Swift callers a readable name. In Readers–Writers, `.enqueueReadRequest(actor: 2)` appears as `TryRead` in TLA+.
+- Bind a step when another declaration refers to it. `WeakFairness(each: enqueueReadRequest)` gives each actor a turn under continuous enablement. Both release actions reuse the same `finishActivity` statement macro.
+- Let `@TLAModel` derive a finite enum’s cases and first-case default. Declare a different default explicitly when the model needs one.
+- Express a single update at its target. For example, [Paxos Voting](Sources/UpstreamPorts/Paxos/TuringVoting.swift) inserts a vote with `state.votes[a].insert(Pair<Int, Choice>.literal(b, v))`.
+- Name the steps you write. SwiftTLA supplies the terminal stuttering step when the algorithm can finish. Keep an explicit name when the reference assigns it a different label.
+
+Read the scenario as part of the example. In [Dining Philosophers](Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift), `fiveSeats` checks that nobody starves under weak fairness. The safety run uses the same table with `.initialAndNext` and omits that temporal claim. Passing one tells you nothing about starvation in the other.
+
+## Inspecting a configuration
+
+From the repository root, build once and run the executable from this package. Exporting writes the generated module, selected CFG and imports without running TLC.
+
+```sh
+cli=$(scripts/local-validation.sh port-build 4 debug)
+(cd Ports && "$cli" upstream list)
+(cd Ports && "$cli" oracle export --case kvsnap --output /tmp/kvsnap-export)
+```
 
 For an exhaustive case with retained native and generated TLC captures, the guarded driver can run both comparisons together:
 

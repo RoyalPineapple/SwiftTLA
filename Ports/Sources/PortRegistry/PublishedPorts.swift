@@ -128,11 +128,7 @@ private let models: [PortModel] = [
     .init(id: "prisoners", file: "Prisoners/Prisoners.swift", scenarios: { [PrisonersChecks.prisoners, PrisonersChecks.twoPrisoners] }),
     .init(id: "prisoners-single-switch", file: "Prisoners_Single_Switch/PrisonerSingleSwitch.swift", scenarios: { PrisonerSingleSwitchChecks.scenarios }),
     .init(id: "barrier", file: "barriers/Barrier.swift", scenarios: { [BarrierChecks.safety, BarrierChecks.twoProcessSafety, BarrierChecks.twoProcessRelease, BarrierChecks.release] }),
-    .init(id: "readers-writers", file: "ReadersWriters/ReadersWriters.swift", scenarios: {
-        [ReadersWritersChecks.publishedSafety, ReadersWritersChecks.safety(actorCount: 2, name: "APReadersWritersTwoActors"),
-         ReadersWritersChecks.publishedFair, ReadersWritersChecks.fair(actorCount: 2, name: "MCTwoActors"),
-         ReadersWritersChecks.unfairTwoActors]
-    }),
+    .init(id: "readers-writers", file: "ReadersWriters/ReadersWriters.swift", scenarios: { ReadersWritersChecks.scenarios }),
     .init(id: "single-lane-bridge", file: "SingleLaneBridge/SingleLaneBridge.swift", scenarios: { [SingleLaneBridgeChecks.mc, SingleLaneBridgeChecks.adjacentLanes, SingleLaneBridgeChecks.swappedLanes, SingleLaneBridgeChecks.rightApproach, SingleLaneBridgeChecks.gappedPositions] }),
     .init(id: "game-of-life", file: "GameOfLife/GameOfLife.swift", scenarios: { [GameOfLifeChecks.gameOfLife] }),
     .init(id: "two-phase", file: "TwoPhase/TwoPhase.swift", scenarios: { TwoPhaseChecks.scenarios }),

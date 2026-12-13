@@ -8,15 +8,11 @@ import SwiftTLAMacros
 package enum SchedulingAllocatorModel {
     package enum Client: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case c1, c2, c3
-        package static var defaultValue: Self { .c1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum Resource: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case r1, r2
-        package static var defaultValue: Self { .r1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
@@ -63,7 +59,7 @@ package enum SchedulingAllocatorModel {
                     let earlierRequests = state.sched.prefix(length: i - 1).map { queued in state.unsat[queued] }
                     Guard(earlierRequests.allSatisfy { request in request.intersection(granted).isEmpty })
                     state.sched.set(If(granted == state.unsat[client], then: state.sched.removing(at: i), else: state.sched))
-                    state.alloc[client].set(state.alloc[client].union(granted))
+                    state.alloc[client].formUnion(granted)
                     state.unsat[client].set(state.unsat[client].subtracting(granted))
                 }
             }

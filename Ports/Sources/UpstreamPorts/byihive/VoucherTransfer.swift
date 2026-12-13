@@ -8,14 +8,10 @@ import SwiftTLAMacros
 package enum VoucherTransferModel {
     package enum Voucher: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case v1, v2, v3
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .v1 }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum Participant: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case src1, src2, src3, dst1, dst2, dst3
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .src1 }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum MessageKind: String, CaseIterable, Sendable {

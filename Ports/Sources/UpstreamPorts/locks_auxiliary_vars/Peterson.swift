@@ -12,8 +12,6 @@ package enum PetersonModel {
         case one = 1
         case two = 2
 
-        package static var defaultValue: Self { .one }
-        package static let finiteValues = allCases
 
         package var tlaValue: TLAValue { .int(rawValue) }
     }
@@ -30,7 +28,6 @@ package enum PetersonModel {
         @TLAName("a3") case awaitPermissionToEnter(process: Process)
         @TLAName("cs") case criticalSection(process: Process)
         @TLAName("a4") case clearInterestFlag(process: Process)
-        case Terminating
     }
 
     package static var spec: TLASpec {

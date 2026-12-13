@@ -8,15 +8,11 @@ import SwiftTLAMacros
 package enum ParallelReachableModel {
     package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, n3, n4
-        package static var defaultValue: Self { .n1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum Worker: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p1, p2
-        package static var defaultValue: Self { .p1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
@@ -78,7 +74,7 @@ package enum ParallelReachableModel {
                         } else: {
                             With(state.pending[worker]) { node in
                                 state.frontier.insert(node)
-                                state.pending[worker].set(state.pending[worker].removing(node))
+                                state.pending[worker].remove(node)
                             }
                             Goto(Action.Label.publishNextSuccessor)
                         }

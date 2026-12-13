@@ -10,8 +10,6 @@ package enum PrisonerSingleSwitchModel {
     package enum Light: String, CaseIterable, FiniteTLAValueDomain {
         case off, on
 
-        package static var defaultValue: Self { .off }
-        package static let finiteValues = allCases
     }
 
     package struct Configuration {

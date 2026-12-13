@@ -8,19 +8,15 @@ package enum SimplifiedPaxosModel {
     package enum Replica: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case r1, r2, r3, r4
         package static let defaultValue = Self.r1
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum Value: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case v1, v2, v3, none, any
         package static let defaultValue = Self.none
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum MessageKind: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case prepare = "P1a", promise = "P1b", proposal = "P2a", vote = "P2b"
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .prepare }
         package var tlaValue: TLAValue { .string(rawValue) }
     }
     package struct Prepare: Hashable, Sendable {

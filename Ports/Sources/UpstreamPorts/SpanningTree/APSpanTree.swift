@@ -15,8 +15,8 @@ package enum APSpanTreeModel {
     }
 
     package struct State {
-        @TLAName("mom") package var parent: Dictionary<FormalString, FormalString>
-        @TLAName("dist") package var distanceFromRoot: Dictionary<FormalString, Int>
+        @TLAName("mom") package var parent: [FormalString: FormalString]
+        @TLAName("dist") package var distanceFromRoot: [FormalString: Int]
     }
 
     package enum Action: String, CaseIterable, Sendable {

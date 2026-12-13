@@ -13,8 +13,6 @@ package enum CigaretteSmokersModel {
         case apPaper = "paper_OF_INGREDIENT"
         case apTobacco = "tobacco_OF_INGREDIENT"
 
-        package static var defaultValue: Self { .matches }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue {
             switch self {
             case .matches, .paper, .tobacco: .constant(rawValue)

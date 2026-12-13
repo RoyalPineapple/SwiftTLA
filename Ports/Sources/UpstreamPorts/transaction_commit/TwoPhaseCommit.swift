@@ -9,8 +9,6 @@ import SwiftTLAMacros
 package enum TwoPhaseCommitModel {
     package enum Manager: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case r1, r2, r3
-        package static var defaultValue: Self { .r1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

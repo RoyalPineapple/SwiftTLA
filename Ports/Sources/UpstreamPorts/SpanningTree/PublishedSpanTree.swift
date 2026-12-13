@@ -8,8 +8,6 @@ import SwiftTLAMacros
 package enum PublishedSpanTreeModel {
     package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, n3, n4, n5
-        package static var defaultValue: Self { .n1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

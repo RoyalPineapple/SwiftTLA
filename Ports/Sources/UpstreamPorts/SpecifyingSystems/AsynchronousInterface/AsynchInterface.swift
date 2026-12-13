@@ -11,8 +11,6 @@ package enum AsynchInterfaceModel {
         case d1, d2, d3
         case ap1 = "d1_OF_DATUM", ap2 = "d2_OF_DATUM"
 
-        package static var defaultValue: Self { .d1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue {
             switch self {
             case .d1, .d2, .d3: .constant(rawValue)

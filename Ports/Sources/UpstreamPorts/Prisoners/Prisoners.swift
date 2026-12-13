@@ -10,8 +10,6 @@ package enum PrisonersModel {
     package enum PrisonerID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p1, p2, p3, p4
 
-        package static var defaultValue: Self { .p1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

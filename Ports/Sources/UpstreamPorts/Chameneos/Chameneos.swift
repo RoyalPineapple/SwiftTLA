@@ -9,21 +9,15 @@ import SwiftTLAMacros
 package enum ChameneosModel {
     package enum Hue: String, CaseIterable, FiniteTLAValueDomain {
         case blue, red, yellow
-        package static var defaultValue: Self { .blue }
-        package static let finiteValues = allCases
     }
 
     package enum FadedToken: String, CaseIterable, FiniteTLAValueDomain {
         case faded = "Faded"
-        package static var defaultValue: Self { .faded }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum EmptyMeetingPlace: String, CaseIterable, FiniteTLAValueDomain {
         case empty = "MeetingPlaceEmpty"
-        package static var defaultValue: Self { .empty }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

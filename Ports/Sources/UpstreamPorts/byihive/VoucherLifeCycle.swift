@@ -8,8 +8,6 @@ import SwiftTLAMacros
 package enum VoucherLifeCycleModel {
     package enum Voucher: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case v1, v2, v3
-        package static var defaultValue: Self { .v1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

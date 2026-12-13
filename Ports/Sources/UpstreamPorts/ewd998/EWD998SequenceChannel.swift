@@ -49,7 +49,7 @@ package enum EWD998SequenceChannel {
                     Guard(state.inbox[0][j].recordFields.contains("q"))
                     let tok = state.inbox[0][j].assuming(Token.self)
                     Guard(tok.color == "black" || state.color[0] == "black" || state.counter[0] + tok.q != 0)
-                    state.inbox[n - 1].set(state.inbox[n - 1].appending(Message.second(Token.expression(type: Expr<FormalString>("tok"), q: 0, color: Expr<FormalString>("white")))))
+                    state.inbox[n - 1].append(Message.second(Token.expression(type: Expr<FormalString>("tok"), q: 0, color: Expr<FormalString>("white"))))
                     state.inbox[0].set(state.inbox[0].removing(at: j))
                     state.color[0].set("white")
                 }
@@ -59,8 +59,8 @@ package enum EWD998SequenceChannel {
                 With(IntRange(1, through: state.inbox[i].count)) { j in
                     Guard(state.inbox[i][j].recordFields.contains("q"))
                     let tok = state.inbox[i][j].assuming(Token.self)
-                    state.inbox[i - 1].set(state.inbox[i - 1].appending(Message.second(Token.expression(type: Expr<FormalString>("tok"), q: tok.q + state.counter[i],
-                        color: If(state.color[i] == "black", then: Expr<FormalString>("black"), else: tok.color)))))
+                    state.inbox[i - 1].append(Message.second(Token.expression(type: Expr<FormalString>("tok"), q: tok.q + state.counter[i],
+                        color: If(state.color[i] == "black", then: Expr<FormalString>("black"), else: tok.color))))
                     state.inbox[i].set(state.inbox[i].removing(at: j))
                     state.color[i].set("white")
                 }
@@ -70,7 +70,7 @@ package enum EWD998SequenceChannel {
                 Guard(state.active[i])
                 With(nodes.removing(i)) { j in
                     state.counter[i] += 1
-                    state.inbox[j].set(state.inbox[j].appending(Message.first(Payload.expression(type: Expr<FormalString>("pl")))))
+                    state.inbox[j].append(Message.first(Payload.expression(type: Expr<FormalString>("pl"))))
                 }
             }
             Do(Action.Label.receive, over: nodes) { i in

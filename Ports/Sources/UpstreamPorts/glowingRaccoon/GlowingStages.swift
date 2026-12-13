@@ -38,7 +38,7 @@ package enum GlowingStagesModel {
             let heat = Do(Action.heat, when: state.tee == "Hot" && (state.stage == "init" || state.stage == "extended")) {
                 state.stage.set("denatured")
                 state.tee.set("TooHot")
-                state.primer.set(state.primer + state.hybrid)
+                state.primer += state.hybrid
                 state.template.set(state.template + state.hybrid + 2 * state.dna)
                 state.dna.set(0)
                 state.hybrid.set(0)
@@ -60,7 +60,7 @@ package enum GlowingStagesModel {
                 state.stage.set("extended")
                 state.cycle += 1
                 state.tee.set("Hot")
-                state.dna.set(state.dna + state.hybrid)
+                state.dna += state.hybrid
                 state.hybrid.set(0)
             }
 

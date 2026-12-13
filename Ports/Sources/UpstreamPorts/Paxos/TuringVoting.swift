@@ -10,15 +10,11 @@ import SwiftTLAMacros
 package enum TuringVotingModel {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case a1, a2, a3
-        package static var defaultValue: Self { .a1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum Choice: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case v1, v2
-        package static var defaultValue: Self { .v1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
@@ -76,7 +72,7 @@ package enum TuringVotingModel {
                     Guard(priorBallots.contains { (c: WithValue<Int>) in
                         !observedBallots.contains { (prior: WithValue<Int>) in c < prior && prior < b }
                     })
-                    state.votes[a].set(state.votes[a].inserting(Pair<Int, Choice>.literal(b, v)))
+                    state.votes[a].insert(Pair<Int, Choice>.literal(b, v))
                     state.maxBal[a].set(b)
                 }
             }

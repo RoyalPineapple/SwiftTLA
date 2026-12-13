@@ -8,22 +8,17 @@ import SwiftTLAMacros
 package enum NonBlockingAtomicCommitModel {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p0, p1
-        package static var defaultValue: Self { .p0 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum Vote: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case yes, no, waiting
         package static var defaultValue: Self { .waiting }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum Decision: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case undecided, commit, abort, notsent
-        package static var defaultValue: Self { .undecided }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 

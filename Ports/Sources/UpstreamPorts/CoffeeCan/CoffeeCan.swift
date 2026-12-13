@@ -73,7 +73,7 @@ package enum CoffeeCanModel {
 package enum CoffeeCanChecks {
     package typealias Run = CoffeeCanModel.Machine.ValidationScenario
 
-    package static func fair(maximumBeans: Int) -> Run {
+    private static func fair(maximumBeans: Int) -> Run {
         .run("CoffeeCan\(maximumBeans)Beans", configuration: .init(maximumBeans: maximumBeans),
                  checking: [.TypeInvariant, .MonotonicDecrease, .EventuallyTerminates, .LoopInvariant, .TerminationHypothesis])
     }

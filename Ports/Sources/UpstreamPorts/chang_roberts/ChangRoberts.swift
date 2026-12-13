@@ -13,8 +13,6 @@ package enum ChangRobertsModel {
         case lost
         case won
 
-        package static var defaultValue: Self { .candidate }
-        package static let finiteValues = allCases
     }
 
     package struct State {
@@ -26,7 +24,6 @@ package enum ChangRobertsModel {
     package enum Action: Hashable, Sendable {
         @TLAName("n0") case sendIDIfInitiator(process: Int)
         @TLAName("n1") case processIncomingID(process: Int)
-        case Terminating
     }
 
     package struct Configuration {

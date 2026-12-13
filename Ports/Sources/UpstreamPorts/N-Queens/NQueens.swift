@@ -14,7 +14,6 @@ package enum NQueensModel {
 
     package enum Action: String, CaseIterable, Sendable {
         case nextQueen = "nxtQ"
-        case Terminating
     }
 
     package struct Configuration {

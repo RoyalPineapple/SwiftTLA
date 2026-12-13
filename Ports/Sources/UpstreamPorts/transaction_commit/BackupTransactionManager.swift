@@ -8,8 +8,6 @@ import SwiftTLAMacros
 package enum BackupTransactionManagerModel {
     package enum Manager: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case rm1, rm2, rm3
-        package static var defaultValue: Self { .rm1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum Phase: String, CaseIterable, FormalCollectionElement {
@@ -34,7 +32,6 @@ package enum BackupTransactionManagerModel {
         @TLAName("BTS") case recoverHiddenDecision
         @TLAName("BTC") case recordBackupCommit
         @TLAName("BTA") case recordBackupAbort
-        case Terminating
     }
 
     package struct Configuration {

@@ -9,8 +9,6 @@ import SwiftTLAMacros
 package enum MajorityModel {
     package enum Element: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case A, B, C
-        package static var defaultValue: Self { .A }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package struct Configuration {

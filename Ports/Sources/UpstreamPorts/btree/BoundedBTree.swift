@@ -10,9 +10,7 @@ package enum BoundedBTree {
         case get = "get_value", find = "find_leaf_to_add", which = "which_to_split", add = "add_to_leaf"
         case splitLeaf = "split_leaf", splitInner = "split_inner", rootLeaf = "split_root_leaf"
         case rootInner = "split_root_inner", update = "update_leaf"
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
-        package static var defaultValue: Self { .absent }
     }
     package typealias Index = Pair<Int,Int>
     package typealias Node = OneOf<Int,Atom>

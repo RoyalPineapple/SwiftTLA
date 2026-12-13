@@ -8,8 +8,6 @@ import SwiftTLAMacros
 package enum InnerSerialModel {
     package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case p1, p2, r1, a1, v1, v2, done = "Done", initWr = "InitWr"
-        package static var defaultValue: Self { .p1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package struct RegisterValue: Hashable, Sendable, FormalCollectionElement {

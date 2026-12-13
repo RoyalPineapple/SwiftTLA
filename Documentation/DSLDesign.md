@@ -1525,7 +1525,7 @@ identifier type. Both existing closure forms retain their meaning:
 ```swift
 Each(nodes) { member in
     Do(Step.visit) {
-        selected.set(selected.inserting(member))
+        selected.insert(member)
     }
 }
 

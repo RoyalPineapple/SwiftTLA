@@ -19,7 +19,6 @@ package enum TeachingSimpleRegularModel {
         @TLAName("a1") case beginWrite(process: Int)
         @TLAName("a2") case finishWrite(process: Int)
         @TLAName("b") case readPredecessor(process: Int)
-        case Terminating
     }
 
     package static var spec: TLASpec {

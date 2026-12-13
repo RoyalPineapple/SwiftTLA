@@ -22,7 +22,6 @@ package enum BoulangerModel {
         case w2(process: Int)
         case cs(process: Int)
         case exit(process: Int)
-        case Terminating
     }
 
     package struct Configuration {

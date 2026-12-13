@@ -17,8 +17,6 @@ package enum ConsensusModel {
         case two = "v2"
         case three = "v3"
 
-        package static var defaultValue: Self { .one }
-        package static let finiteValues = allCases
 
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

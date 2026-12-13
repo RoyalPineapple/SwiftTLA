@@ -27,7 +27,6 @@ package enum DiningPhilosophersModel {
         @TLAName("Loop") case takeTurn(process: Int)
         @TLAName("Think") case think(process: Int)
         @TLAName("Eat") case eat(process: Int)
-        case Terminating
     }
 
     package static var spec: TLASpec {
@@ -96,7 +95,7 @@ package enum DiningPhilosophersModel {
 package enum DiningPhilosophersChecks {
     package typealias Run = DiningPhilosophersModel.Machine.ValidationScenario
 
-    package static func fair(_ name: String, seats: Int) -> Run {
+    private static func fair(_ name: String, seats: Int) -> Run {
         .run(name, configuration: .init(tableSize: seats), checking: [.TypeOK, .ExclusiveAccess, .NobodyStarves])
     }
 

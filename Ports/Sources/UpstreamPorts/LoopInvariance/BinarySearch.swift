@@ -27,7 +27,6 @@ package enum BinarySearchModel {
 
     package enum Action: String, CaseIterable, Sendable {
         case probeMidpointOrFinish = "a"
-        case Terminating
     }
 
     package static var spec: TLASpec {

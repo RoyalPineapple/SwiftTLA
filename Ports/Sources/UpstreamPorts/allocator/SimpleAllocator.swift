@@ -8,15 +8,11 @@ import SwiftTLAMacros
 package enum SimpleAllocatorModel {
     package enum Client: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case c1, c2, c3
-        package static var defaultValue: Self { .c1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum Resource: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case r1, r2
-        package static var defaultValue: Self { .r1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
@@ -52,7 +48,7 @@ package enum SimpleAllocatorModel {
             let allocate = Do(Action.Label.allocate, over: clients, choices) { client, granted in
                 Guard(!granted.isEmpty && granted.isSubset(of: state.unsat[client]))
                 Guard(clients.allSatisfy { other in state.alloc[other].intersection(granted).isEmpty })
-                state.alloc[client].set(state.alloc[client].union(granted))
+                state.alloc[client].formUnion(granted)
                 state.unsat[client].set(state.unsat[client].subtracting(granted))
             }
             let giveBack = Do(Action.Label.giveBack, over: clients, choices) { client, returned in

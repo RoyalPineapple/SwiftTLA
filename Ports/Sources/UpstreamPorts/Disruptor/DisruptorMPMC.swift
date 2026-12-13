@@ -8,14 +8,10 @@ import SwiftTLAMacros
 package enum DisruptorMPMCModel {
     package enum ThreadID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case w1, w2, r1, r2, r3
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .w1 }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum Empty: String, CaseIterable, FiniteTLAValueDomain {
         case null = "NULL"
-        package static let finiteValues = allCases
-        package static var defaultValue: Self { .null }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package typealias Slot = OneOf<Int, Empty>

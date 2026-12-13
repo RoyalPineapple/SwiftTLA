@@ -20,7 +20,6 @@ package enum SumSequenceModel {
 
     package enum Action: String, CaseIterable, Sendable {
         case accumulate = "a"
-        case Terminating
     }
 
     package static var spec: TLASpec {

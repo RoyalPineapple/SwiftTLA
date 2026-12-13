@@ -31,7 +31,6 @@ package enum BarriersModel {
         @TLAName("a10") case openSecondGate(process: Int)
         @TLAName("a11") case unlockAfterDeparture(process: Int)
         @TLAName("a12") case passSecondGate(process: Int)
-        case Terminating
     }
 
     package static var spec: TLASpec {

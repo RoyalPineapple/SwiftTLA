@@ -51,7 +51,7 @@ package enum AbstractGraphChecker {
                     let fresh = neighbors.subtracting(state.c)
                     state.s.remove(node)
                     state.successors.set(fresh.mapping { target in Triple<Int,Int,Int>.literal(state.levels[node] + 1, target, node) })
-                    state.tree.set(state.tree.union(fresh.mapping { target in Pair<Int,Int>.literal(node,target) }))
+                    state.tree.formUnion(fresh.mapping { target in Pair<Int,Int>.literal(node,target) })
                     state.done.set(neighbors.isEmpty)
                     If(neighbors.isEmpty) { state.counterexample.set([Int]().appending(node)) }
                 }

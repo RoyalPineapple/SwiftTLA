@@ -13,8 +13,6 @@ package enum SingleLaneBridgeModel {
         case leftOne = "l1"
         case leftTwo = "l2"
 
-        package static var defaultValue: Self { .rightOne }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .string(rawValue) }
     }
 

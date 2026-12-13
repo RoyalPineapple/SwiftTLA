@@ -13,7 +13,6 @@ package enum KeyValueStoreModel {
         case missing, ok, error, get, insert, update, delete
 
         package static var defaultValue: Self { .nilValue }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue {
             switch self {
             case .x, .y, .z, .nilValue: .constant(rawValue)

@@ -9,13 +9,11 @@ package enum PaxosCommitModel {
     package enum Manager: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case r1, r2
         package static let defaultValue = Self.r1
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum Acceptor: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case a1, a2, a3
         package static let defaultValue = Self.a1
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package struct AcceptedState: Hashable, Sendable, FormalCollectionElement {

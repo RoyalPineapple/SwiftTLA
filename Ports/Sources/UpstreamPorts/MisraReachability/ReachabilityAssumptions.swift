@@ -7,8 +7,6 @@ import SwiftTLAMacros
 package enum ReachabilityAssumptions {
     package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case n1, n2, n3, n4
-        package static var defaultValue: Self { .n1 }
-        package static let finiteValues = allCases
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package struct Configuration {
