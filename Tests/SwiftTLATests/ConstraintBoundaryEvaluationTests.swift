@@ -11,3 +11,55 @@ struct ConstraintBoundaryEvaluationTests {
         }
     }
 }
+
+extension ConstraintBoundaryEvaluationTests {
+    @Test("The same failure reaches admission, action rejection, an excluded initial probe and invariant precedence")
+    func divisionBoundaryVariants() throws {
+        let admitted = try DivisionAdmission.Machine.makeMachine(configuration: .init(
+            stateLimit: 4, limitActions: false, guardDivision: false))
+        let rejectedAction = try DivisionAdmission.Machine.makeMachine(configuration: .init(
+            stateLimit: 4, limitActions: true, guardDivision: false))
+        let excludedInitial = try DivisionAdmission.Machine.makeMachine(.init(x: 3), configuration: .init(
+            stateLimit: 3, limitActions: false, guardDivision: false))
+        let failure = MachineActionEvaluationFailure(action: DivisionAdmission.Action.divide, reason: .divisionByZero)
+        for (start, properties): (DivisionAdmission.Machine, Set<DivisionAdmission.Machine.Property>) in [
+            (admitted, []), (rejectedAction, []), (excludedInitial, []), (admitted, [.BeforeZeroDivisor])
+        ] {
+            #expect(throws: failure) {
+                try start.checkReport(properties: properties, checkDeadlock: false, maximumStates: 20)
+            }
+        }
+    }
+
+    @Test("The check cannot report a failure beyond its boundary or from a skipped branch")
+    func unobservedDivisionDoesNotFail() throws {
+        let beforeBoundary = try DivisionAdmission.Machine.makeMachine(configuration: .init(
+            stateLimit: 2, limitActions: false, guardDivision: false))
+        let shortCircuited = try DivisionAdmission.Machine.makeMachine(configuration: .init(
+            stateLimit: 4, limitActions: false, guardDivision: true))
+        for (start, maximum) in [(beforeBoundary, 1), (shortCircuited, 3)] {
+            let report = try start.checkReport(properties: [], checkDeadlock: false, maximumStates: 20)
+            guard case .exhausted(let graph) = report.outcome else {
+                Issue.record("Expected the admitted graph to exhaust")
+                continue
+            }
+            #expect(graph.transitions.keys.map(\.state.x).max() == maximum)
+        }
+    }
+
+    @Test("Pinned TLC reports the generated evaluation invariant at the excluded x=3 arrival",
+          .enabled(if: pinnedTLCIsInstalled))
+    func configuredTLCBoundaryFailure() throws {
+        let source = try compiledFixture(BoundaryDivision.self, in: "ConstraintBoundaryEvaluationFixtures.swift")
+        let rendered = try source.render()
+        let bundle = try rendered.tlaBundle(checking: [], checkDeadlock: false)
+        let result = try pinnedTLCRun(bundle: bundle, id: "evaluation-constraint-boundary")
+        try #require(result.outcome == .safetyViolation, "\(result.output)")
+        try #require(result.output.contains("Invariant __SwiftTLAEvaluationOK is violated"), "\(result.output)")
+        let start = try #require(result.output.range(of: "\nState ", options: .backwards), "\(result.output)")
+        let terminal = result.output[start.upperBound...].filter { !$0.isWhitespace }
+        let value = bundle.usesConfiguredInt64 ? #"<<"__SwiftTLA_UTF8_V1__INT64",0,0,0,3>>"# : "3"
+        try #require(terminal.contains("x=\(value)"), "\(result.output)")
+        print("Semantic probe · evaluation-constraint-boundary · TLC=evaluation invariant at x=3")
+    }
+}
