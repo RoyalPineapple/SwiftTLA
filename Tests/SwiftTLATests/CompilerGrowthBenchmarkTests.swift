@@ -50,7 +50,8 @@ private struct GrowthSample: Sendable {
         let branches = flags.map { "var \($0): Bool" }.joined(separator: "\n")
         let starts = flags.map { ", \($0): .oneOf(SetExpr<Bool>.literal(false, true))" }.joined()
         let statements = body.joined(separator: "\n")
-        let steps = actions.map { "Do(Action.\($0), when: state.ready == true) {\n\(statements)\n}" }
+        let steps = actions.map { "Do(Action.\($0), when: state.ready == true) {\n\(statements)\n}" }.joined(separator: "\n")
+        let behavior = axis == .actions ? "Algorithm(\"growth\") {\n\(steps)\n}" : steps
         return """
             import SwiftTLA
             import SwiftTLAMacros
@@ -67,9 +68,7 @@ private struct GrowthSample: Sendable {
                     let state = State.initially(in: scope,
                         value: .oneOf(SetExpr<Int>.literal(0, 9223372036854775807)),
                         ready: .oneOf(SetExpr<Bool>.literal(false, true))\(starts))
-                    Algorithm("growth") {
-                        \(steps.joined(separator: "\n"))
-                    }
+                    \(behavior)
                 }
             }
             """
@@ -84,6 +83,17 @@ private struct GrowthSample: Sendable {
         case .writes, .depth: delta = String(size)
         case .forks: delta = "branch ? \(size + 1) : \(2 * size + 1)"
         }
+        let terminalCheck = axis == .actions ? #"""
+        let done = machine.snapshot
+        let terminating = try machine.isEnabled(.Terminating)
+        let enabledAfterLast = try actions.filter { try machine.isEnabled($0) }
+        precondition(terminating && enabledAfterLast.isEmpty)
+        try machine.send(.Terminating)
+        precondition(machine.snapshot == done)
+        var ran = entry
+        let completed = try ran.runToCompletion(maximumSteps: actions.count)
+        precondition(completed == actions.count && ran.snapshot == done)
+        """# : ""
         return #"""
             import SwiftTLA
 
@@ -110,21 +120,17 @@ private struct GrowthSample: Sendable {
                         let before = machine
                         let enabled = try actions.filter { try before.isEnabled($0) }
                         precondition(enabled == [action])
-                        let graph = try ReachabilityGraph(initialMachines: [before], maximumStates: actions.count + 2)
-                        let edges = graph.transitions[before.snapshot, default: []]
+                        var context = CheckingContext(registers: try before.initialCheckingRegisters())
+                        var edges: [(GrowthMachine.Action, GrowthMachine.Machine.Snapshot)] = []
+                        let found = try before.visitSuccessors(checking: &context) { label, next in
+                            edges.append((label, next.snapshot))
+                            return true
+                        }
                         try machine.send(action)
-                        precondition(edges.count == 1 && edges[0].action == action && edges[0].target == machine.snapshot)
+                        precondition(found && edges.count == 1 && edges[0].0 == action && edges[0].1 == machine.snapshot)
                         precondition(machine.state.value == (index + 1) * delta(branch: branch) && machine.state.ready)
                     }
-                    let done = machine.snapshot
-                    let terminating = try machine.isEnabled(.Terminating)
-                    let enabledAfterLast = try actions.filter { try machine.isEnabled($0) }
-                    precondition(terminating && enabledAfterLast.isEmpty)
-                    try machine.send(.Terminating)
-                    precondition(machine.snapshot == done)
-                    var ran = entry
-                    let completed = try ran.runToCompletion(maximumSteps: actions.count)
-                    precondition(completed == actions.count && ran.snapshot == done)
+                    \#(terminalCheck)
 
                     var failed = try start(Int.max, ready: true, branch: branch)
                     let beforeFailure = failed.snapshot

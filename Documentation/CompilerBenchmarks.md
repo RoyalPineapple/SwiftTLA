@@ -9,9 +9,9 @@ Run each axis in ascending size order. Stop that axis at the first failed or int
 | Axis | Sizes | Change |
 |---|---|---|
 | `actions` | 1, 4, 16, 64 | Number of sequential actions, one write per action |
-| `writes` | 1, 4, 16, 64, 256 | Repeated writes to the same variable in one action |
-| `forks` | 1 through 12 | Consecutive binary forks, one root write per arm and a final write |
-| `depth` | 1, 4, 16, 64, 128 | Left-associative additions in one RHS |
+| `writes` | 1, 4, 16, 64, 256 | Repeated writes to the same variable in one independent step |
+| `forks` | 1 through 12 | Consecutive binary forks in one independent step, one root write per arm and a final write |
+| `depth` | 1, 4, 16, 64, 128 | Left-associative additions in one RHS of an independent step |
 
 ```sh
 SWIFTTLA_COMPILER_GROWTH_AXIS=writes SWIFTTLA_COMPILER_GROWTH_SIZE=16 \

@@ -24,18 +24,18 @@ private func bufferModel(width: Int) -> String {
             static let spec: TLASpec = #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
                 let state = State.initially(in: scope, left: .value([\(entries)]), right: .value([\(entries)]))
                 Do(Action.write) {
-                    Guard(state.ready)
-                    state.left[0].set(state.left[0] + 1)
-                    state.right[1].set(state.right[1] + 1)
+                    Guard(state.ready == true)
+                    state.left[1].set(state.left[1] + 1)
+                    state.right[2].set(state.right[2] + 1)
                 }
                 Do(Action.refuse) {
-                    Guard(!state.ready)
-                    state.left[0].set(state.limit + 1)
-                    state.right[1].set(1)
+                    Guard(state.ready == false)
+                    state.left[1].set(state.limit + 1)
+                    state.right[2].set(1)
                 }
                 Do(Action.overflow) {
-                    state.left[0].set(state.left[0] + 1)
-                    state.right[1].set(state.limit + 1)
+                    state.left[1].set(state.left[1] + 1)
+                    state.right[2].set(state.limit + 1)
                 }
             }
         }
@@ -121,7 +121,7 @@ private func bufferClient(ownership: BufferOwnership, width: Int) -> String {
 
 struct CompilerBufferBenchmarkTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["SWIFTTLA_BUFFER_BENCHMARK_MODE"] != nil))
-    func sample() throws {
+    func sample() async throws {
         let env = ProcessInfo.processInfo.environment
         try #require(env["SWIFTTLA_VALIDATION_SCRATCH_PATH"] != nil, "Run this benchmark through scripts/local-validation.sh")
         let mode = try #require(env["SWIFTTLA_BUFFER_BENCHMARK_MODE"].flatMap(BufferOwnership.init(rawValue:)),
@@ -140,8 +140,13 @@ struct CompilerBufferBenchmarkTests {
             executableOutput: destination?.appendingPathComponent(name),
             silOutput: destination?.appendingPathComponent(name + ".sil"))
         let source = bufferModel(width: width)
-        let reportedPath = try CompiledModel(source: source, declarationNamed: "BufferMachine")
-            .executionReport.actions.first { $0.name == "write" }?.path
+        let selected = await onGeneratorStack {
+            Result {
+                try CompiledModel(source: source, declarationNamed: "BufferMachine")
+                    .executionReport.actions.first { $0.name == "write" }?.path
+            }
+        }
+        let reportedPath = try selected.get()
         try #require(reportedPath == .inPlace, "Expected both collection writes on the in-place path; found \(reportedPath as Any)")
         let files = [
             ("BufferMachine.swift", source),
