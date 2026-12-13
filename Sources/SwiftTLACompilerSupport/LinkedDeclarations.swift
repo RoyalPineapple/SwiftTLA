@@ -9,7 +9,12 @@ package struct LinkedDeclarations: Sendable {
         let text: String
     }
 
-    package let modules: [String: TLASpec]
+    package enum FormalModule: Sendable {
+        case declaration(TLASpec)
+        case ambiguous([String])
+    }
+
+    package let modules: [String: FormalModule]
     package enum LibrarySource: Sendable {
         case declaration(String, formalModule: TLASpec?)
         case ambiguous([String])
@@ -20,13 +25,17 @@ package struct LinkedDeclarations: Sendable {
     private let sharedSources: [String: [ObjectIdentifier: SharedSource]]
 
     package init(_ linked: [any TLALinked.Type]) {
-        var modules: [String: TLASpec] = [:]
+        var modules: [String: [ObjectIdentifier: (type: any TLALinked.Type, module: TLASpec)]] = [:]
         var libraries: [String: [ObjectIdentifier: SharedSource]] = [:]
         var sharedSources: [String: [ObjectIdentifier: SharedSource]] = [:]
         for entry in linked {
             switch entry.tlaLinkage {
             case .formalModule(let module):
-                if modules[entry.tlaSwiftName] == nil { modules[entry.tlaSwiftName] = module }
+                let name = entry.tlaSwiftName
+                let identity = ObjectIdentifier(entry)
+                if modules[name]?[identity] == nil {
+                    modules[name, default: [:]][identity] = (entry, module)
+                }
             case .librarySource(let source):
                 libraries[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] =
                     SharedSource(type: entry, text: source)
@@ -35,7 +44,12 @@ package struct LinkedDeclarations: Sendable {
                     SharedSource(type: entry, text: source)
             }
         }
-        self.modules = modules
+        self.modules = modules.mapValues { candidates in
+            if candidates.count == 1, let declaration = candidates.values.first {
+                return .declaration(declaration.module)
+            }
+            return .ambiguous(candidates.values.map { Self.displayName(of: $0.type) }.sorted())
+        }
         self.librarySources = libraries.mapValues { candidates in
             if candidates.count == 1, let declaration = candidates.values.first {
                 return .declaration(declaration.text, formalModule: (declaration.type as? any TLAFormalLibrary.Type)?.module)
