@@ -53,3 +53,32 @@ import SwiftTLAMacros
         Temporal("BoundedStep", .alwaysStep(on: state.x) { _, after in after < 3 })
     }
 }
+
+@TLAModel enum RegisterSensitiveBoundary {
+    struct Configuration { let failAtBoundary: Bool }
+
+    struct State {
+        var x: Int
+        var receipt: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable { case advance, divide, observe }
+
+    static let spec: TLASpec = #spec(State.self, actions: Action.self, configuration: Configuration.self) {
+        (scope: SpecificationScope, config: Configuration.Fields) in
+        let state = State.initially(in: scope, x: .value(0), receipt: .value(0))
+        let visits = scope.checkingRegister(as: Int.self, initial: 0)
+        Do(Action.advance, when: state.x == 0 && state.receipt == 0) {
+            Guard(visits.set(1))
+            state.x.set(1)
+        }
+        Do(Action.divide, when: state.x == 1) {
+            Guard(visits.set(visits + 1))
+            state.receipt.set(10 / If(config.failAtBoundary, then: visits + scope.checkingLevel - 4, else: 2))
+        }
+        Do(Action.observe, when: state.x == 0 && state.receipt == 0) {
+            state.receipt.set(visits)
+        }
+        Constraint(state.x == 0)
+    }
+}

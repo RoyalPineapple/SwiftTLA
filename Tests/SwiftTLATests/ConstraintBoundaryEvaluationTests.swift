@@ -53,6 +53,28 @@ extension ConstraintBoundaryEvaluationTests {
         }
     }
 
+    @Test("A boundary uses reached registers and level without committing its probe writes")
+    func boundaryCheckingContextIsIsolated() throws {
+        typealias Machine = RegisterSensitiveBoundary.Machine
+        let failing = try Machine.makeMachine(configuration: .init(failAtBoundary: true))
+        let failure = MachineActionEvaluationFailure(action: RegisterSensitiveBoundary.Action.divide, reason: .divisionByZero)
+        try #require(throws: failure) {
+            try failing.checkReport(properties: [], checkDeadlock: false, maximumStates: 5)
+        }
+
+        let successful = try Machine.makeMachine(configuration: .init(failAtBoundary: false))
+        let report = try successful.checkReport(properties: [], checkDeadlock: false, maximumStates: 5)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("Expected the boundary probe to finish without admitting its states")
+            return
+        }
+        let retained = try #require(graph.transitions[successful.snapshot])
+        try #require(retained.map(\.action) == [.observe])
+        try #require(retained.map(\.target.state.receipt) == [1])
+        try #require(graph.transitions.keys.allSatisfy { $0.state.x == 0 })
+        print("Semantic probe · evaluation-boundary-context · native=actual register and level with isolated writes")
+    }
+
     @Test("Pinned TLC reports the generated evaluation invariant at the excluded x=3 arrival",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredTLCBoundaryFailure() throws {
