@@ -57,7 +57,8 @@ func requireDraftSaveInvariants(_ report: NativeCheckReport<DraftSave.Machine>,
     if case .counterexample(let witness) = report.outcome {
         if let source = witness.invariantLocation(for: .truthfulBadge) {
             let file = URL(fileURLWithPath: source.file).lastPathComponent
-            location = SourceLocation(fileID: "GeneratedMachineDocumentation/\(file)", filePath: source.file,
+            let id = source.fileID.contains("/") ? source.fileID : "GeneratedMachineDocumentation/\(file)"
+            location = SourceLocation(fileID: id, filePath: source.file,
                                       line: source.line, column: source.column)
         }
         if witness.trace.count >= 2, let arrival = witness.trace.last {

@@ -290,12 +290,11 @@ package enum TLASpecVerifier {
 
 /// How generated Swift writes an authored source location: one spelling for every driver.
 ///
-/// The file is the path the driver's host gives: the macro plugin's is the absolute path, so a failure links to the
-/// arm; swifttla-generate passes the file's base name, so the committed engine machines do not depend on the
-/// checkout's directory; `CompiledModel` takes its caller's `fileName`.
+/// The host file supports local lookup. Reports display the independent portable file identity.
 package enum AuthoredBranchLocationSpelling {
-    package static func literal(file path: String, line: Int, column: Int, endLine: Int, endColumn: Int) -> String {
-        ".init(file: \(String(reflecting: path)), line: \(line), column: \(column), endLine: \(endLine), endColumn: \(endColumn))"
+    package static func literal(file path: String, line: Int, column: Int, endLine: Int, endColumn: Int, fileID: String?) -> String {
+        let portable = fileID.map { ", fileID: \(String(reflecting: $0))" } ?? ""
+        return ".init(file: \(String(reflecting: path)), line: \(line), column: \(column), endLine: \(endLine), endColumn: \(endColumn)\(portable))"
     }
 }
 
@@ -313,17 +312,21 @@ public struct CompiledModel: Sendable {
     /// How the generated machine runs each action, with the argument checks that build a whole domain.
     package var executionReport: MachineExecutionReport { SwiftNativeCompiler.executionReport(for: compilation) }
 
-    public init<D: DeclGroupSyntax & NamedDeclSyntax>(declaration: D, fileName: String = "<source>", linked: [any TLALinked.Type] = TLAStandardLibrary.linked) throws {
+    public init<D: DeclGroupSyntax & NamedDeclSyntax>(
+        declaration: D, fileName: String = "<source>",
+        fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
+    ) throws {
         if TLASpecVerifier.storedInstanceBinding(in: declaration) != nil {
             throw CompiledValueType.diagnostic(declaration.name.text, TLASpecVerifier.storedInstanceMessage)
         }
         let converter = SourceLocationConverter(fileName: fileName, tree: declaration.root)
         let base = declaration.position.utf8Offset
+        let portable = fileID ?? "\(declaration.name.text)/\(AuthoredBranchLocation.baseName(of: fileName))"
         func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol) -> String {
             let start = converter.location(for: .init(utf8Offset: base + first.positionAfterSkippingLeadingTrivia.utf8Offset))
             let finish = converter.location(for: .init(utf8Offset: base + last.endPositionBeforeTrailingTrivia.utf8Offset))
             return AuthoredBranchLocationSpelling.literal(file: fileName, line: start.line, column: start.column,
-                endLine: finish.line, endColumn: finish.column)
+                endLine: finish.line, endColumn: finish.column, fileID: portable)
         }
         // Attached macros receive the declaration as a detached syntax root. Synthetic binders use offsets in that root.
         let verified = try TLASpecVerifier.parseAndVerifyRetainingSpecification(declaration.detached,
@@ -338,8 +341,11 @@ public struct CompiledModel: Sendable {
         specification = verified.specification
     }
 
-    /// Selects one top-level model by its Swift declaration name.
-    public init(source: String, declarationNamed name: String, fileName: String = "<source>", linked: [any TLALinked.Type] = TLAStandardLibrary.linked) throws {
+    /// Selects one top-level model. Supply its Swift module and file as `fileID` when known.
+    public init(
+        source: String, declarationNamed name: String, fileName: String = "<source>",
+        fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
+    ) throws {
         let file = Parser.parse(source: source)
         // Read each model through its statement in the file, so that its positions, and so the lines of the authored
         // arms' locations, are the file's.
@@ -352,14 +358,16 @@ public struct CompiledModel: Sendable {
                 nextSafeAction: "Supply the model's source and Swift declaration name.")
         }
         if let model = enums.first {
-            try self.init(declaration: model, fileName: fileName, linked: linked)
+            try self.init(declaration: model, fileName: fileName, fileID: fileID, linked: linked)
         } else if let model = structs.first {
-            try self.init(declaration: model, fileName: fileName, linked: linked)
+            try self.init(declaration: model, fileName: fileName, fileID: fileID, linked: linked)
         } else { throw ModelMacroError.invalidHost }
     }
 
-    public init(contentsOf file: URL, declarationNamed name: String, linked: [any TLALinked.Type] = TLAStandardLibrary.linked) throws {
-        try self.init(source: String(contentsOf: file, encoding: .utf8), declarationNamed: name, fileName: file.path, linked: linked)
+    public init(contentsOf file: URL, declarationNamed name: String,
+                fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked) throws {
+        try self.init(source: String(contentsOf: file, encoding: .utf8), declarationNamed: name,
+                      fileName: file.path, fileID: fileID, linked: linked)
     }
 
     /// The same member declarations the attached macro emits from this resolved program.

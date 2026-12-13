@@ -10,8 +10,7 @@ import Testing
 ///
 /// All three run the same expansion code; only the host differs. The compiler's host names unique identifiers with
 /// its own mangling, swifttla-generate's host names them `__macro_local_…`, and `CompiledModel` has no host. Given
-/// the same file path, none of that may reach the generated text. (The path itself is an input: an authored arm's
-/// location names it. The plugin is given the absolute path; swifttla-generate is given the base name.)
+/// the same source identity and local file mapping, none of that may reach the generated text.
 @Suite("Every driver generates the same Swift for a model")
 struct GeneratorDriverAgreementTests {
     static let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -66,7 +65,8 @@ struct GeneratorDriverAgreementTests {
 
         // CompiledModel writes the member role's declarations; the expansion inserts them, re-indented, at the end of
         // the model's member block. Compare them token for token.
-        let members = try CompiledModel(source: source, declarationNamed: "SourceLayoutModel", fileName: Self.absolutePath)
+        let members = try CompiledModel(source: source, declarationNamed: "SourceLayoutModel", fileName: Self.absolutePath,
+            fileID: "Model/\(Self.fixture.lastPathComponent)")
             .nativeMembers()
         let expanded = try #require(Parser.parse(source: generator).statements.lazy
             .compactMap { $0.item.as(EnumDeclSyntax.self) }.first { $0.name.text == "SourceLayoutModel" })
