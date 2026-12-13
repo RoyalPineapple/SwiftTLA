@@ -59,6 +59,7 @@ struct FairProgressMatrixTests {
             let result = try #require(report.propertyResults[claim], "\(label)")
             #expect(result.observed == expected.observed, "\(label)")
             if case .noFairRun = expected {
+                #expect(result.temporalReason == .noFairBehavior, "\(label)")
                 #expect(report.selectionSummary == .undetermined, "\(label)")
             }
         }
