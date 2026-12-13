@@ -279,7 +279,7 @@ watchdog() {
 }
 
 verify_ios_packages() {
-    python3 "$script_dir/prepare-remote-client.py" --verify "$ios_revision" "$ios_packages"
+    python3 "$script_dir/prepare-remote-client.py" --verify "$@" "$ios_revision" "$ios_packages"
 }
 
 run_guarded() {
@@ -302,6 +302,10 @@ run_guarded() {
     acquire_capacity_slot
     scratch_dir="$(mktemp -d "${TMPDIR:-/tmp}/swifttla-local-validation.XXXXXX")"
     export SWIFTTLA_VALIDATION_SCRATCH_PATH="$scratch_dir"
+    if [[ "$mode" == draft-save-ios ]]; then
+        cp "$ios_packages/Package.resolved" "$scratch_dir/Package-before.resolved" ||
+            fail "could not retain the pre-build workspace lockfile"
+    fi
     if [[ "$mode" == port-build || "$mode" == swiftpm-test ]]; then
         local worktree_cache="$worktree_git_dir/swifttla-product-cache"
         local cache_key cache_key_file toolchain_key toolchain_key_file macro_key macro_key_file
@@ -431,7 +435,14 @@ run_guarded() {
     wait "$watchdog_pid" 2>/dev/null || true
     watchdog_pid=""
     if [[ "$mode" == draft-save-ios ]]; then
-        verify_ios_packages || fail "the workspace no longer resolves the requested remote SwiftTLA commit"
+        if [[ "$status" == 0 ]]; then
+            verify_ios_packages --unchanged-lockfile "$scratch_dir/Package-before.resolved" \
+                --checkout "$scratch_dir/DerivedData/SourcePackages/checkouts/SwiftTLA" ||
+                fail "the app did not use the requested clean remote SwiftTLA checkout and lockfile"
+        else
+            verify_ios_packages --unchanged-lockfile "$scratch_dir/Package-before.resolved" ||
+                printf '%s\n' 'The workspace lockfile changed during the failed app test.' >&2
+        fi
     fi
     return "$status"
 }
