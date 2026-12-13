@@ -1,4 +1,5 @@
 import SwiftTLA
+import SwiftTLAMacros
 
 @TLAModel enum ConstrainedFairIncrement {
     struct State { var x: Int = 0 }
