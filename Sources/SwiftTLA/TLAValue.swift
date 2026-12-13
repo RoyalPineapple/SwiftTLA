@@ -182,17 +182,12 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
 
     func _tlaForm(_ depth: Int = 0) -> TLAExpressionSource {
         switch self {
-        case .int(let n): return Self._integerForm(n)
+        case .int(let n): return .syntax(Self.integerSyntax(n))
         case .bool(let b): return .syntax(.boolean(b))
-        case .string(let value):
-            return .syntax(StringLiteralExprSyntax(content: FormalStringEncoding.encode(value)).expression)
+        case .string(let value): return .syntax(Self.stringSyntax(value))
         case .set(let values):
             return .orderedSet(values.map { $0._tlaForm(depth) })
-        case .tuple(let values):
-            let members = values.map { $0._tlaForm(depth) }
-            let elements = members.compactMap(\.expression)
-            if elements.count == members.count { return .syntax(.tuple(elements)) }
-            return .text("<<\(members.map(\.description).joined(separator: ", "))>>")
+        case .tuple(let values): return .tuple(values.map { $0._tlaForm(depth) })
         case .record(let record): return Self._recordForm(record, depth: depth)
         case .function(let mapping): return Self._functionForm(mapping, depth: depth)
         case .constant(let name):
@@ -261,9 +256,8 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
             let variable = ExprSyntax.reference(binder)
             var arms: [CaseArmSyntax] = []
             for (key, entry) in zip(keys, entries) {
-                // The binary builder groups prefix operands, changing the legacy negative-key spelling.
-                guard key.expressionKind != .prefix(.negative), let value = entry.value.expression else { return nil }
-                arms.append(.init(condition: .parentheses(.equal(variable, key)), value: value))
+                guard let value = entry.value.expression else { return nil }
+                arms.append(.init(condition: .parentheses(.binary(variable, .equal, key, grouping: .byPrecedence)), value: value))
             }
             guard let cases = try? CaseExprSyntax(arms: arms) else { return nil }
             body = cases.expression
@@ -272,21 +266,30 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         return (try? FunctionConstructorExprSyntax(name: binder, domain: domain, body: body))?.expression
     }
 
-    private static func _integerForm(_ value: Int) -> TLAExpressionSource {
+    static func integerSyntax(_ value: Int) -> ExprSyntax {
         // TLC parses only 32-bit natural literals; split larger values into small operands.
         let radix = 1_000_000_000
         if (-radix...radix).contains(value) {
             let literal = ExprSyntax.integer(value.magnitude)
-            return .syntax(value < 0 ? PrefixOperatorExprSyntax(operator: .negative, operand: literal).expression : literal)
+            return value < 0 ? PrefixOperatorExprSyntax(operator: .negative, operand: literal).expression : literal
         }
-        let quotient = _integerForm(value / radix)
+        let quotient = integerSyntax(value / radix)
         let remainder = value % radix
-        if value > 0, let factor = quotient.expression {
-            let product = ExprSyntax.binary(factor, .multiply, .integer(UInt(radix)))
-            return .syntax(.parentheses(.add(product, .integer(remainder.magnitude))))
+        let base = ExprSyntax.integer(UInt(radix))
+        let product: ExprSyntax
+        if quotient.expressionKind == .prefix(.negative), let negative = PrefixOperatorExprSyntax(quotient) {
+            // Multiplication binds before unary minus in the retained spelling "-q * radix".
+            product = PrefixOperatorExprSyntax(operator: .negative,
+                operand: .binary(negative.operand, .multiply, base), grouping: .byPrecedence).expression
+        } else {
+            product = .binary(quotient, .multiply, base)
         }
-        // The large-negative spelling relies on SANY's grouping of unary minus and multiplication.
-        return .text("(\(quotient.description) * \(radix) \(remainder < 0 ? "-" : "+") \(remainder.magnitude))")
+        return .parentheses(.binary(product, remainder < 0 ? .subtract : .add,
+            .integer(remainder.magnitude), grouping: .byPrecedence))
+    }
+
+    static func stringSyntax(_ value: String) -> ExprSyntax {
+        StringLiteralExprSyntax(content: FormalStringEncoding.encode(value)).expression
     }
 }
 

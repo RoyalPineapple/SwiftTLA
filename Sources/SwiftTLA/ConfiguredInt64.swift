@@ -1,3 +1,5 @@
+import TLAPlusSyntax
+
 package struct ConfiguredInt64 {
     package static let tag = FormalStringEncoding.prefix + "INT64"
     package static let declaration = "\\* SwiftTLA configured integers: int64-v1"
@@ -33,8 +35,14 @@ package struct ConfiguredInt64 {
     }
 
     package static func literal(_ value: Int) -> String {
+        literalSyntax(value).description
+    }
+
+    static func literalSyntax(_ value: Int) -> ExprSyntax {
         let word = limbs(value)
-        return "<<\"\(tag)\", \(word.high), \(word.first), \(word.second), \(word.low)>>"
+        // The wire tag itself must bypass the user-string escape for this prefix.
+        return .tuple([StringLiteralExprSyntax(content: tag).expression]
+            + [word.high, word.first, word.second, word.low].map(TLAValue.integerSyntax))
     }
 
     package func lessOrEqual(_ lhs: String, _ rhs: String) -> String {

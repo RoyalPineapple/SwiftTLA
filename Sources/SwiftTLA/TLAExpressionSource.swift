@@ -1,7 +1,7 @@
 import TLAPlusSyntax
 
 // The pinned syntax library cannot construct every valid identifier or literal.
-enum TLAExpressionSource: CustomStringConvertible {
+enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
     case syntax(ExprSyntax)
     case text(String)
 
@@ -17,6 +17,10 @@ enum TLAExpressionSource: CustomStringConvertible {
         }
     }
 
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.description.utf8.elementsEqual(rhs.description.utf8)
+    }
+
     static func reference(_ name: String) -> Self {
         guard let identifier = try? IdentifierSyntax(validating: name) else { return .text(name) }
         return .syntax(.reference(identifier))
@@ -24,6 +28,97 @@ enum TLAExpressionSource: CustomStringConvertible {
 
     static func literal(_ value: TLAValue) -> Self {
         value._tlaForm()
+    }
+
+    static func tuple(_ elements: [Self]) -> Self {
+        assembling(elements, spelling: { "<<\(elements.map(\.description).joined(separator: ", "))>>" }, construct: ExprSyntax.tuple)
+    }
+
+    /// Combine typed children when the pinned library can retain the existing layout.
+    /// Use the spelling closure for unsupported children or grouping.
+    static func assembling(
+        _ children: [Self], spelling: () -> String, construct: ([ExprSyntax]) throws -> ExprSyntax?
+    ) rethrows -> Self {
+        let nodes = children.compactMap(\.expression)
+        if nodes.count == children.count, let result = try construct(nodes) { return .syntax(result) }
+        return .text(spelling())
+    }
+
+    func applying(_ arguments: [Self], explicitEmptyList: Bool = false) throws -> Self {
+        if arguments.isEmpty, !explicitEmptyList { return self }
+        return try Self.assembling([self] + arguments, spelling: {
+            "\(self)(\(arguments.map(\.description).joined(separator: ", ")))"
+        }) { nodes in
+            // Typed applications require a name and a nonempty argument list.
+            guard nodes.count > 1, [.reference, .qualifiedReference].contains(nodes[0].expressionKind) else { return nil }
+            return try OperatorApplicationExprSyntax(base: nodes[0], arguments: Array(nodes.dropFirst())).expression
+        }
+    }
+
+    func parenthesized() -> Self {
+        if let expression { return .syntax(.parentheses(expression)) }
+        return .text("(\(self))")
+    }
+
+    func infix(_ operation: ExprSyntax.Operator, _ rhs: Self) -> Self {
+        Self.assembling([self, rhs], spelling: { "\(self) \(operation.rawValue) \(rhs)" }) {
+            ExprSyntax.retainingInfix($0[0], operation, $0[1])
+        }
+    }
+
+    func prefixed(_ operation: ExprSyntax.PrefixOperator, separator: String = "") -> Self {
+        Self.assembling([self], spelling: { operation.rawValue + separator + description }) {
+            ExprSyntax.retainingPrefix(operation, $0[0])
+        }
+    }
+
+    func ifThen(_ yes: Self, otherwise no: Self) -> Self {
+        Self.assembling([self, yes, no], spelling: { "(IF \(self) THEN \(yes) ELSE \(no))" }) {
+            .parentheses(IfThenElseExprSyntax(condition: $0[0], thenExpression: $0[1], elseExpression: $0[2]).expression)
+        }
+    }
+
+    func binding(_ name: String, to value: Self) throws -> Self {
+        try Self.assembling([value, self], spelling: { "(LET \(name) == \(value) IN \(self))" }) {
+            let definition = try OperatorDeclSyntax(name, body: $0[0])
+            return try .parentheses(LetInExprSyntax(definitions: [definition], body: $0[1]).expression)
+        }
+    }
+
+    func quantified(
+        _ quantifier: QuantifiedExprSyntax.Quantifier, name: String, in domain: Self, spacedColon: Bool,
+        parenthesized: Bool = true
+    ) throws -> Self {
+        try quantified(quantifier, bindings: [(name, domain)], spacedColon: spacedColon, parenthesized: parenthesized)
+    }
+
+    func quantified(
+        _ quantifier: QuantifiedExprSyntax.Quantifier, bindings: [(String, Self)], spacedColon: Bool,
+        parenthesized: Bool = true
+    ) throws -> Self {
+        let colon = spacedColon ? " :" : ":"
+        let body = try Self.assembling([self] + bindings.map(\.1), spelling: {
+            let domains = bindings.map { name, domain in "\(name) \\in \(domain)" }.joined(separator: ", ")
+            return "\(quantifier.rawValue) \(domains)\(colon) \(self)"
+        }) { nodes in
+            let declarations = try zip(bindings, nodes.dropFirst()).map { binding, domain in
+                try QuantifierBindingSyntax(names: [IdentifierSyntax(validating: binding.0)], domain: domain)
+            }
+            return try QuantifiedExprSyntax(quantifier, bindings: declarations, body: nodes[0],
+                colonTrivia: spacedColon ? .space : []).expression
+        }
+        return parenthesized ? body.parenthesized() : body
+    }
+
+    static func joined(_ children: [Self], by operation: ExprSyntax.Operator) -> Self {
+        assembling(children, spelling: { children.map(\.description).joined(separator: " \(operation.rawValue) ") }) {
+            guard var result = $0.first else { return nil }
+            for operand in $0.dropFirst() {
+                guard let next = ExprSyntax.retainingInfix(result, operation, operand) else { return nil }
+                result = next
+            }
+            return result
+        }
     }
 
     static func orderedSet(_ elements: [Self]) -> Self {
@@ -77,11 +172,28 @@ enum TLAExpressionSource: CustomStringConvertible {
     }
 
     func equal(to other: Self) -> String {
-        // The infix builder adds parentheses to a DOMAIN operand.
         if let expression, expression.expressionKind != .prefix(.domain), let rhs = other.expression {
             return ExprSyntax.equal(expression, rhs).description
         }
+        if let expression, let rhs = other.expression, let node = ExprSyntax.retainingInfix(expression, .equal, rhs) {
+            return node.description
+        }
         return "\(self) = \(other)"
+    }
+}
+
+extension ExprSyntax {
+    /// Keep a typed operator only when its precedence rule needs no extra groups.
+    static func retainingInfix(_ lhs: Self, _ operation: Operator, _ rhs: Self) -> Self? {
+        let node = Self.binary(lhs, operation, rhs, grouping: .byPrecedence)
+        let operands = node.operands
+        guard operands[0].expressionKind == lhs.expressionKind, operands[1].expressionKind == rhs.expressionKind else { return nil }
+        return node
+    }
+
+    static func retainingPrefix(_ operation: PrefixOperator, _ operand: Self) -> Self? {
+        let node = PrefixOperatorExprSyntax(operator: operation, operand: operand, grouping: .byPrecedence)
+        return node.operand.expressionKind == operand.expressionKind ? node.expression : nil
     }
 }
 
@@ -117,8 +229,10 @@ extension CompiledOperation {
 
     var constructsExpression: Bool {
         switch self {
-        case .and, .or, .ifThenElse, .nextState, .tupleLiteral, .letValue, .tupleDynamicAccess,
+        case .and, .or, .ifThenElse, .nextState, .stutteringStep, .tupleLiteral, .letValue, .tupleDynamicAccess,
              .functionApply, .functionSet, .functionLiteral, .recordLiteral, .recordAccess, .except, .tupleReplacing,
+             .tupleSwapping, .tupleAccess, .tupleRemoving, .tuplePrefix, .sequenceSelect,
+             .setFilter, .setMap, .forAll, .exists, .choose, .caseExpr,
              .negate, .not, .powerSet, .domain, .unionAll:
             true
         default:
@@ -130,19 +244,11 @@ extension CompiledOperation {
     /// Only assemble their operands here. Keep grouping explicit at the old precedence boundaries.
     func constructed(_ args: [ExprSyntax], binderName: (BinderID) throws -> String) throws -> ExprSyntax? {
         if let op = tlaInfixOperator, args.count == 2 {
-            // The library groups prefix and nested range operands differently.
-            for arg in args {
-                switch arg.expressionKind {
-                case .prefix, .infix: return nil
-                default: break
-                }
-            }
-            let expression = ExprSyntax.binary(args[0], op, args[1])
+            guard let expression = ExprSyntax.retainingInfix(args[0], op, args[1]) else { return nil }
             return op == .range ? expression : .parentheses(expression)
         }
         if let name = tlaApplicationName, !args.isEmpty {
-            let callee = try ExprSyntax.reference(IdentifierSyntax(validating: name))
-            return try OperatorApplicationExprSyntax(base: callee, arguments: args).expression
+            return try Self.application(name, args)
         }
         switch self {
         case .tupleLiteral: return .tuple(args)
@@ -152,6 +258,10 @@ extension CompiledOperation {
             let no: ExprSyntax = self == .and ? .boolean(false) : args[args.count - 1]
             return .parentheses(IfThenElseExprSyntax(condition: args[0], thenExpression: yes, elseExpression: no).expression)
         case .nextState where args.count == 1: return .prime(.parentheses(args[0]))
+        case .stutteringStep where args.count == 2:
+            guard let equal = ExprSyntax.retainingInfix(args[0], .equal, .prime(.parentheses(args[0]))) else { return nil }
+            return .parentheses(IfThenElseExprSyntax(condition: .parentheses(equal),
+                thenExpression: .boolean(true), elseExpression: args[1]).expression)
         case .powerSet where args.count == 1:
             return PrefixOperatorExprSyntax(operator: .subset, operand: .parentheses(args[0])).expression
         case .negate, .not, .domain, .unionAll:
@@ -169,34 +279,107 @@ extension CompiledOperation {
             let expression = PrefixOperatorExprSyntax(operator: op, operand: args[0]).expression
             return self == .domain || self == .unionAll ? expression : .parentheses(expression)
         case .letValue(let binder) where args.count == 2:
-            let name = try binderName(binder)
-            guard let definition = try? OperatorDeclSyntax(name, body: args[0]) else { return nil }
+            let definition = try OperatorDeclSyntax(binderName(binder), body: args[0])
             return try .parentheses(LetInExprSyntax(definitions: [definition], body: args[1]).expression)
         case .functionSet where args.count == 2:
             return FunctionSetExprSyntax(domain: args[0], range: args[1]).expression
         case .functionLiteral(let binder) where args.count == 2:
-            let name = try binderName(binder)
-            guard let identifier = try? IdentifierSyntax(validating: name) else { return nil }
+            let identifier = try IdentifierSyntax(validating: binderName(binder))
             return try FunctionConstructorExprSyntax(name: identifier, domain: args[0], body: args[1]).expression
         case .tupleDynamicAccess, .functionApply:
             guard args.count == 2 else { return nil }
-            switch args[0].expressionKind {
-            case .prefix, .infix, .prime: return nil
-            default: return try FunctionEvaluationExprSyntax(base: args[0], arguments: [args[1]]).expression
+            return try Self.indexed(args[0], by: args[1])
+        case .tupleAccess(let index) where args.count == 1:
+            return try Self.indexed(args[0], by: TLAValue.integerSyntax(index))
+        case .tuplePrefix where args.count == 2:
+            return try Self.application("SubSeq", [args[0], .integer(1), args[1]])
+        case .tupleRemoving where args.count == 2:
+            guard let before = ExprSyntax.retainingInfix(args[1], .subtract, .integer(1)),
+                  let after = ExprSyntax.retainingInfix(args[1], .add, .integer(1)) else { return nil }
+            let prefix = try Self.application("SubSeq", [args[0], .integer(1), .parentheses(before)])
+            let length = try Self.application("Len", [args[0]])
+            let suffix = try Self.application("SubSeq", [args[0], .parentheses(after), length])
+            return .parentheses(.binary(prefix, .o, suffix))
+        case .sequenceSelect(let binder) where args.count == 2:
+            let parameter = try IdentifierSyntax(validating: binderName(binder))
+            let lambda = try LambdaExprSyntax(parameters: [parameter], body: args[1]).expression
+            return try Self.application("SelectSeq", [args[0], lambda])
+        case .setFilter(let binder) where args.count == 2:
+            let name = try IdentifierSyntax(validating: binderName(binder))
+            return try SetFilterExprSyntax(name: name, domain: args[0], predicate: args[1]).expression
+        case .setMap(let binder) where args.count == 2:
+            let name = try IdentifierSyntax(validating: binderName(binder))
+            let binding = try QuantifierBindingSyntax(names: [name], domain: args[1])
+            return try SetMapExprSyntax(element: args[0], bindings: [binding]).expression
+        case .forAll(let binder), .exists(let binder), .choose(let binder):
+            guard args.count == 2 else { return nil }
+            let quantifier: QuantifiedExprSyntax.Quantifier = switch self {
+            case .forAll: .universal
+            case .exists: .existential
+            default: .choose
             }
+            let name = try IdentifierSyntax(validating: binderName(binder))
+            let binding = try QuantifierBindingSyntax(names: [name], domain: args[0])
+            return try .parentheses(QuantifiedExprSyntax(quantifier, bindings: [binding], body: args[1],
+                colonTrivia: .space).expression)
         case .recordLiteral(let names):
             guard !names.isEmpty, names.count == args.count, names.allSatisfy(isTLARecordFieldName),
                   let fields = try? names.map(IdentifierSyntax.init(validating:)) else { return nil }
             return try? RecordExprSyntax(.literal, fields: Array(zip(fields, args))).expression
         case .recordAccess(let field) where args.count == 1:
-            guard isTLARecordFieldName(field), let name = try? IdentifierSyntax(validating: field) else { return nil }
-            return MemberAccessExprSyntax(base: .parentheses(args[0]), name: name).expression
+            let base = ExprSyntax.parentheses(args[0])
+            if isTLARecordFieldName(field) {
+                let name = try RecordFieldNameSyntax(validating: field)
+                return MemberAccessExprSyntax(base: base, fieldName: name).expression
+            }
+            return try Self.indexed(base, by: TLAValue.stringSyntax(field))
         case .except, .tupleReplacing:
             guard args.count == 3 else { return nil }
-            let update = try ExceptUpdateSyntax(path: ExceptPathSyntax([.index(args[1])]), value: args[2])
+            let update = try Self.update(index: args[1], value: args[2])
             return try ExceptExprSyntax(base: args[0], updates: [update]).expression
+        case .tupleSwapping where args.count == 3:
+            guard let left = try Self.indexed(args[0], by: args[1]),
+                  let right = try Self.indexed(args[0], by: args[2]) else { return nil }
+            let updates = try [Self.update(index: args[1], value: right), Self.update(index: args[2], value: left)]
+            return try ExceptExprSyntax(base: args[0], updates: updates).expression
+        case .caseExpr(let hasOtherwise):
+            return try Self.orderedCase(args, hasOtherwise: hasOtherwise)
         default: return nil
         }
+    }
+
+    private static func application(_ name: String, _ arguments: [ExprSyntax]) throws -> ExprSyntax {
+        let callee = try ExprSyntax.reference(IdentifierSyntax(validating: name))
+        return try OperatorApplicationExprSyntax(base: callee, arguments: arguments).expression
+    }
+
+    private static func indexed(_ base: ExprSyntax, by index: ExprSyntax) throws -> ExprSyntax? {
+        let node = try FunctionEvaluationExprSyntax(base: base, arguments: [index], grouping: .byPrecedence)
+        // The builder may add parentheses around the callee to enforce precedence.
+        return node.base.expressionKind == base.expressionKind ? node.expression : nil
+    }
+
+    private static func update(index: ExprSyntax, value: ExprSyntax) throws -> ExceptUpdateSyntax {
+        try ExceptUpdateSyntax(path: ExceptPathSyntax([.index(index)]), value: value)
+    }
+
+    private static func orderedCase(_ args: [ExprSyntax], hasOtherwise: Bool) throws -> ExprSyntax? {
+        let branches = args.count - (hasOtherwise ? 1 : 0)
+        guard branches >= 2, branches.isMultiple(of: 2) else { return nil }
+        let condition = args[branches - 2], value = args[branches - 1]
+        // The CASE constructor groups adjacent CASE children. Keep those existing
+        // spellings separate until exact grouping is available.
+        guard condition.expressionKind != .caseExpression, value.expressionKind != .caseExpression,
+              !hasOtherwise || args[branches].expressionKind != .caseExpression else { return nil }
+        var arms = [CaseArmSyntax(condition: condition, value: value)]
+        if hasOtherwise { arms.append(.init(condition: nil, value: args[branches])) }
+        var result = try CaseExprSyntax(arms: arms).expression
+        // Mutually overlapping conditions use ordered IF arms before the final CASE.
+        for index in stride(from: branches - 4, through: 0, by: -2) {
+            result = .parentheses(IfThenElseExprSyntax(condition: args[index], thenExpression: args[index + 1],
+                elseExpression: result).expression)
+        }
+        return result
     }
 }
 
