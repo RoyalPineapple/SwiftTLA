@@ -210,6 +210,42 @@ struct PairedSpecificationTests {
         #expect(rejected.output.contains("Use @TLAName on a case of the action enum registered by #spec."), "\(rejected.output)")
     }
 
+    @Test("A qualified action name reaches the generated receiver, runtime builder and formal export")
+    func payloadDeliveryPreservesQualifiedActionName() throws {
+        let source = Self.aliasDeliverySource.replacingOccurrences(of: "case record(value: Int)",
+            with: #"@SwiftTLAMacros.TLAName("StoreReading") case record(value: Int)"#)
+        try #require(source != Self.aliasDeliverySource)
+        let compiled = try CompiledModel(source: source, declarationNamed: "AliasDeliveryPair")
+        let expected = ["meter_tick", "log_StoreReading", "deliver_meter_reading"]
+        #expect(compiled.parsedSpecification.sourceAtomicSteps.map(\.model.label.name) == expected)
+        let tla = try compiled.render().tlaBundle.root.tla
+        #expect(tla.split(separator: "\n").contains { $0.hasPrefix("log_StoreReading(") && $0.contains("==") })
+        #expect(!tla.contains("log_record("))
+
+        let client = """
+            import SwiftTLA
+
+            @main struct Client {
+                static func main() throws {
+                    typealias Pair = AliasDeliveryPair
+                    precondition(Pair.Log.Step.Label.record.rawValue == "StoreReading")
+                    precondition(Pair.spec.diagnostics.isEmpty)
+                    precondition(Pair.spec.sourceAtomicSteps.map { $0.model.label.name }
+                        == ["meter_tick", "log_StoreReading", "deliver_meter_reading"])
+
+                    let log = try Pair.Log.Machine.makeMachine()
+                    let call = try log.formalCall(for: .record(value: 1))
+                    precondition(call == FormalActionCall(name: "StoreReading", arguments: [.int(1)]))
+                    var pair = try Pair.Machine.makeMachine()
+                    try pair.send(.meter(.tick))
+                    precondition(pair.state.log.last == 1)
+                }
+            }
+            """
+        let result = try runExternalGeneratedConsumer(files: [("Model.swift", source), ("Client.swift", client)], packageInternal: true)
+        #expect(result.status == 0, "\(result.output)")
+    }
+
     @Test("The payload migration fix targets only the authored reference", arguments: [false, true])
     func payloadDeliveryMigrationFixPreservesSibling(malformedSibling: Bool) throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("PairedMachineCheckingFixtures.swift")
