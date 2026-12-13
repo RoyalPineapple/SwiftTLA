@@ -158,6 +158,13 @@ private enum BoundValueCheck {
     case domain(CompiledExpression)
 }
 
+private struct SavedValueBinding {
+    let id: BinderID
+    let type: CompiledValueType?
+    let source: CompiledExpression?
+    let domain: Set<CompiledValue>?
+}
+
 private enum ExpressionCheckTask {
     case check(CompiledExpression, expected: CompiledValueType)
     case nextUnionAlternative
@@ -213,6 +220,7 @@ private enum ExpressionCheckTask {
     case bind(BinderID)
     case letBody(BinderID, CompiledExpression, expected: CompiledValueType)
     case finishLetBody(BinderID, CompiledExpression, original: CompiledValueType?, expected: CompiledValueType)
+    case restoreValueBinding(SavedValueBinding)
     case finishArgument(BinderID, ArgumentRefinement)
     case finishBindingDomain(BinderID)
     case bindDomain(BinderID, retainElement: Bool)
@@ -1696,9 +1704,12 @@ package struct CompiledTypeChecker: Sendable {
 
                         ancestors.append(expression)
                         operandFrames.append([:])
+                        let outer = SavedValueBinding(id: id, type: bindings[id],
+                            source: bindingSources[id], domain: bindingDomains[id])
                         bindingSources[id] = .setLiteral([value])
                         bindingDomains[id] = literalValues(value)
                         pending.append(contentsOf: [
+                            .restoreValueBinding(outer),
                             .finish(expected: expected),
                             .retainOperand(1), .letBody(id, body, expected: expected),
                             .bind(id),
@@ -2471,6 +2482,10 @@ package struct CompiledTypeChecker: Sendable {
                         pending.append(.letBody(id, body, expected: expected))
                     }
                     }()
+                case .restoreValueBinding(let outer):
+                    bindings[outer.id] = outer.type
+                    bindingSources[outer.id] = outer.source
+                    bindingDomains[outer.id] = outer.domain
                 case .boundValue(let id, let check, let expected):
                     try { () throws in
                     ancestors.append(.boundValue(id))

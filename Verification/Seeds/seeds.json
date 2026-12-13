@@ -1712,6 +1712,16 @@
     "why": "The original string fallback writes invalid compiler-owned names as if they were an external expression. The renderer must reject invalid aliases, module names and substitution identifiers before producing a declaration."
   },
   {
+    "id": "let-value-binding-leaks-to-sibling-operand",
+    "construct": "lexical value binding lifetime during operand checking",
+    "file": "Sources/SwiftTLA/CompiledTypeChecker.swift",
+    "find": "                case .restoreValueBinding(let outer):\n                    bindings[outer.id] = outer.type\n                    bindingSources[outer.id] = outer.source\n                    bindingDomains[outer.id] = outer.domain",
+    "replace": "                case .restoreValueBinding: break",
+    "expect_layer": "tests",
+    "expect_test": "CompilerBoundaryDiagnosticTests/aSiblingCannotReadAnExpiredBinding",
+    "why": "The finished LET leaves a type behind for an out-of-scope declaration. The next tuple operand can use that declaration even though its binding existed only in the first operand."
+  },
+  {
     "id": "missing-view-goal-claims-unreachable",
     "construct": "Reachability goals under VIEW",
     "file": "Sources/SwiftTLA/ReachabilityGraph.swift",
