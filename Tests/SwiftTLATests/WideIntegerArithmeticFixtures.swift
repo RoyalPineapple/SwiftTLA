@@ -52,3 +52,32 @@ enum WideIntegerOverflowModel: Sendable {
         }
     }
 }
+
+@TLAModel
+enum WideProductLimitModel: Sendable {
+    struct State {
+        var operand: Int
+        var result: Int = 0
+        var computed: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case multiply
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+            let state = State.initially(in: scope,
+                operand: .oneOf(SetExpr<Int>.literal(
+                    -1_152_921_504_606_846_977, -1_152_921_504_606_846_976,
+                    1_152_921_504_606_846_975, 1_152_921_504_606_846_976)))
+            Do(Action.multiply, when: !state.computed) {
+                Assign(state.result, to: state.operand * 8)
+                Assign(state.computed, to: true)
+            }
+            Invariant("ProductAtLimit") {
+                !state.computed || state.result == If(state.operand < 0, then: Int.min, else: Int.max - 7)
+            }
+        }
+    }
+}

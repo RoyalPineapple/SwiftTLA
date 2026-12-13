@@ -90,8 +90,8 @@ import Testing
         typealias Machine = SwiftSignedMatrixModel.Machine
         let scenario = Machine.ValidationScenario.run("SignedMatrix", checking: Set(Machine.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 24)
-        #expect(graph.safetyViolations.isEmpty)
-        #expect(graph.transitions.count == 12)
+        try #require(graph.safetyViolations.isEmpty)
+        try #require(graph.transitions.count == 12)
 
         let starts = try scenario.initialMachines()
         try #require(starts.count == 6)
@@ -99,9 +99,10 @@ import Testing
             let lhs = start.state.dividend
             let rhs = start.state.divisor
             try start.send(.compute)
-            #expect(start.state.quotient == lhs / rhs)
-            #expect(start.state.remainder == lhs % rhs)
+            try #require(start.state.quotient == lhs / rhs)
+            try #require(start.state.remainder == lhs % rhs)
         }
+        print("Semantic probe · signed-arithmetic · six signed starts agree with plain Swift and the generated graph exhausts twelve states")
     }
 
     @Test("Pinned TLC accepts the independently specified quotient and remainder for every signed input",
@@ -112,6 +113,7 @@ import Testing
         let rendered = try compiledFixture(SwiftSignedMatrixModel.self, in: "SwiftIntegerArithmeticFixtures.swift")
             .render(validation: scenario)
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "signed-swift-integers")
-        #expect(distinct == 12, stdout)
+        try #require(distinct == 12, stdout)
+        print("Semantic probe · signed-arithmetic-tlc · pinned TLC exhausts twelve states with the independent signed result invariant")
     }
 }
