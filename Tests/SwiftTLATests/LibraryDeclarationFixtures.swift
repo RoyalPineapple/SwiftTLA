@@ -35,3 +35,16 @@ enum NestedLibraryModel {
         }
     }
 }
+
+@LibraryFixtureModel
+enum ConfiguredLibraryModel {
+    struct Configuration { let amount: Int }
+    struct State { var count = 0 }
+    enum Action: String, CaseIterable, Sendable { case advance }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
+            Do(Action.advance) { state.count.set(CounterLibrary.advance(config.amount)) }
+        }
+    }
+}

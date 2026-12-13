@@ -19,6 +19,38 @@ struct LibraryDeclarationTests {
         #expect(overflowing.snapshot == before)
     }
 
+    @Test("The source compiler and installed macro bind a configuration to the same linked declaration")
+    func configurationOwnsLinkedCompilation() throws {
+        typealias Model = ConfiguredLibraryModel
+        let source = packageRoot().appendingPathComponent("Tests/SwiftTLATests/LibraryDeclarationFixtures.swift")
+        let original = try CompiledModel(contentsOf: source, declarationNamed: "ConfiguredLibraryModel",
+            linked: TLAStandardLibrary.linked + [CounterLibrary.self])
+        let changedLink = try CompiledModel(contentsOf: source, declarationNamed: "ConfiguredLibraryModel",
+            linked: TLAStandardLibrary.linked + [FirstLibraryNamespace.CounterLibrary.self])
+        let configuration = try Model.Configuration(amount: 3)
+        #expect(Model.Configuration.modelCompilationIdentity == original.program.identity.value)
+        #expect(changedLink.program.identity != original.program.identity)
+
+        var machine = try Model.Machine.makeMachine(configuration: configuration)
+        #expect(machine.state.count == 0)
+        try machine.send(.advance)
+        #expect(machine.state.count == 4)
+        let selected = try original.render(configuration: configuration).tlaBundle
+        #expect(selected == (try original.render(configuration: configuration.formalParameters()).tlaBundle))
+        #expect(selected.tla.contains("CounterLibrary!advance(amount)"))
+
+        do {
+            _ = try changedLink.render(configuration: configuration)
+            Issue.record("The configuration accepted a different library behind the same Swift model name")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .compilationIdentityMismatch)
+            #expect(diagnostic.path == "configuration")
+        }
+        let explicitlyRebound = try changedLink.render(configuration: configuration.formalParameters()).tlaBundle
+        #expect(explicitlyRebound.imports != selected.imports)
+        #expect(explicitlyRebound.imports.contains { $0.name == "CounterLibrary" && $0.tla.contains("101") })
+    }
+
     private static func nestedLibraryModel() throws -> CompiledModel {
         let source = packageRoot().appendingPathComponent("Tests/SwiftTLATests/LibraryDeclarationFixtures.swift")
         return try CompiledModel(contentsOf: source, declarationNamed: "NestedLibraryModel",
