@@ -15,6 +15,7 @@ SOURCE_FILES = {
     "Sources/DraftSaveClient.swift": f"{FIXTURE}/DraftSaveClient.swift",
     "Sources/DraftSaveWalkthrough.swift": f"{FIXTURE}/DraftSaveWalkthrough.swift",
     "Sources/DraftSaveDemoApp.swift": f"{EXAMPLE}/Sources/DraftSaveDemoApp.swift",
+    "UITests/DraftSaveDemoUITests.swift": f"{EXAMPLE}/UITests/DraftSaveDemoUITests.swift",
     "mise.toml": "Examples/ApplePlatformExamples/Apps/mise.toml",
 }
 

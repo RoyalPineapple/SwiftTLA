@@ -39,10 +39,16 @@ private struct DraftSaveDemo: View {
                 Section("Check the save badge") {
                     Button("Find and replay the defect") { check(repaired: false) }
                         .disabled(checking)
+                        .accessibilityIdentifier("draft-save.find-defect")
                     Button("Check the repair") { check(repaired: true) }
                         .disabled(checking)
+                        .accessibilityIdentifier("draft-save.check-repair")
                     if checking { ProgressView() }
-                    if !checkResult.isEmpty { Text(checkResult).textSelection(.enabled) }
+                    if !checkResult.isEmpty {
+                        Text(checkResult)
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("draft-save.check-result")
+                    }
                 }
 
                 Section("Try the repaired editor") {
@@ -50,20 +56,25 @@ private struct DraftSaveDemo: View {
                         LabeledContent("Revision", value: "\(editor.state.revision)")
                         LabeledContent("Saved revision", value: "\(editor.state.savedRevision)")
                         Text(editor.state.looksSaved ? "Saved" : "Unsaved edits")
+                            .accessibilityIdentifier("draft-save.badge")
                         Button("Edit") { send(.edit, to: editor) }
+                            .accessibilityIdentifier("draft-save.edit")
                         Button("Save") { send(.save, to: editor) }
+                            .accessibilityIdentifier("draft-save.save")
                         ForEach(transport.pending, id: \.self) { request in
                             switch request {
                             case .write(let id, let revision):
                                 Button("Acknowledge revision \(revision) · request \(id)") {
                                     if send(.completed(request: id), to: editor) { transport.remove(request) }
                                 }
+                                .accessibilityIdentifier("draft-save.acknowledge.\(id)")
                             }
                         }
                     } else {
                         Button("Open draft") {
                             do { editor = try transport.open() } catch { self.error = String(describing: error) }
                         }
+                        .accessibilityIdentifier("draft-save.open")
                     }
                     if !error.isEmpty { Text(error) }
                 }

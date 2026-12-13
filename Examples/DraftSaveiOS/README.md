@@ -52,3 +52,8 @@ The app's transport and journal are in memory. The standalone SwiftPM fixture
 exercises restart, migration and outbox reconciliation separately. Formal
 export belongs in a tooling client with `SwiftTLANativeCompiler`. Running TLC
 also requires the separately pinned Java and TLC tools.
+
+The DraftSaveDemo scheme includes `DraftSaveDemoUITests`. Use **Product → Test**
+on the simulator. The test target opens the app, drives the check and replay
+from the UI, confirms the repaired check exhausts, and verifies that the old
+acknowledgment leaves the new edit dirty until the new request finishes.
