@@ -94,7 +94,7 @@ struct ActionConstraintCheckingTests {
                         actionRejections: Int, stateRejections: Int)] = [
             (true, nil, .excludedByActionConstraint, 1, 0),
             (false, .byValue, .excludedByStateConstraint, 0, 1),
-            (false, nil, .unclassified, 0, 0)
+            (false, nil, .excludedByStateConstraint, 0, 1)
         ]
         for example in examples {
             let config = try FirstStepBoundary.Configuration(excludeAction: example.excludeAction)

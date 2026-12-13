@@ -785,6 +785,7 @@ public enum MachineValidator {
             let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil, excluded: !admitted)
             if !admitted { try checkTemporalSafetyProbe(from: machine, to: machine, predecessor: nil, action: nil) }
             if failed && stopOnViolation {
+                if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
                 try frontier.send(.initialViolation)
                 return summary(.decisiveViolation)
             }
@@ -898,6 +899,7 @@ public enum MachineValidator {
                         identity: value, excluded: !admitted)
                     if !admitted { try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action) }
                     if failed && stopOnViolation {
+                        if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
                         decision = .decisiveViolation
                         return false
                     }
