@@ -94,4 +94,39 @@ struct NativeReportOutcomeTests {
             try brokenConstraint.checkReport(properties: [.allowed], checkDeadlock: false, maximumStates: 1)
         }
     }
+
+    @Test("The concise summary preserves observed success when violations were expected")
+    func reportsAnUnexpectedHold() throws {
+        let report = try Scenario(expectedInvariant: .violated, expectedPostcondition: .violated)
+            .checkReport(maximumStates: 2)
+        let coverage = report.coverage
+        #expect(coverage.stopReason == .exhausted)
+        #expect(coverage.selectionSummary == .failed)
+        #expect(coverage.propertyResults[.WithinLimit]?.observed == .satisfied)
+        #expect(coverage.propertyResults[.WithinLimit]?.expected == .violated)
+        #expect(coverage.postconditionResult?.result.observed == .satisfied)
+        #expect(coverage.postconditionResult?.result.expected == .violated)
+        #expect(coverage.oneLineSummary.hasPrefix("Property held, Postcondition accepted"))
+        #expect(coverage.oneLineSummary.contains("omitted deadlock, public action expectations"))
+        #expect(coverage.oneLineSummary.hasSuffix("selected requirements FAILED"))
+    }
+
+    @Test("An unselected deadlock check stays distinct from a selected but unfinished check")
+    func disclosesOmittedChecksAtTheLimit() throws {
+        let initial = ExplorationDriverProbe(snapshot: .root, includesReturn: false)
+        let omitted = try initial.checkReport(properties: [.allowed], checkDeadlock: false, maximumStates: 1)
+        let interrupted = try initial.checkReport(properties: [.allowed], checkDeadlock: true, maximumStates: 1)
+
+        #expect(omitted.coverage.stopReason == .stateLimit)
+        #expect(omitted.coverage.deadlockResult == nil)
+        #expect(omitted.coverage.oneLineSummary.contains("omitted deadlock, postcondition, public action expectations"))
+        #expect(omitted.description.contains("deadlock checking off"))
+
+        #expect(interrupted.coverage.stopReason == .stateLimit)
+        #expect(interrupted.coverage.deadlockResult?.observed == nil)
+        #expect(interrupted.coverage.deadlockResult?.expected == .satisfied)
+        #expect(interrupted.coverage.oneLineSummary.contains("omitted postcondition, public action expectations"))
+        #expect(!interrupted.coverage.oneLineSummary.contains("omitted deadlock"))
+        #expect(interrupted.description.contains("Deadlock  UNDETERMINED"))
+    }
 }
