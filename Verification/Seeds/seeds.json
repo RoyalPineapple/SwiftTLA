@@ -1762,6 +1762,26 @@
     "why": "The graph analyzes progress as if the observed successor relation were independent of the checking registers. Reversing the sibling order changes the actual available transitions."
   },
   {
+    "id": "authored-type-spelling-uses-debug-nesting-limit",
+    "construct": "authored type spelling parser depth",
+    "file": "Sources/SwiftTLACompilerSupport/AuthoredSwiftSource.swift",
+    "find": "var parser = Parser(source, maximumNestingLevel: maximumNestingLevel)",
+    "replace": "var parser = Parser(source, maximumNestingLevel: grammar == .type ? 20 : maximumNestingLevel)",
+    "expect_layer": "tests",
+    "expect_test": "AuthoredSourceParsingTests/resolvesNestedTypeSpelling",
+    "why": "A supported type with twenty-four array wrappers reaches the type-spelling parser. The old Debug limit rejects it before the resolver can retain the complete type."
+  },
+  {
+    "id": "paired-queue-rejection-loses-guard-origin",
+    "construct": "observed queue capacity rejection",
+    "file": "Sources/SwiftTLA/PairedMachines.swift",
+    "find": "            .when(.or(.equal(.variable(start), .int(0)), .lessOrEqual(length, .int(capacity))), observesQueueCapacity: true)",
+    "replace": "            .when(.or(.equal(.variable(start), .int(0)), .lessOrEqual(length, .int(capacity))))",
+    "expect_layer": "tests",
+    "expect_test": "PairedQueueCapacityTests/firstViolationAtCapacityThree",
+    "why": "A full queue still blocks the original candidate, but dropping the guard origin makes the reported capacity-rejection count zero at bounds one and two."
+  },
+  {
     "id": "constraint-error-claims-outer-state-cap",
     "construct": "Observed native traversal stopping reason",
     "file": "Sources/SwiftTLA/NativeCheckReport.swift",
