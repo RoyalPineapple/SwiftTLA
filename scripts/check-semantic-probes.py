@@ -8,6 +8,8 @@ import sys
 
 
 def cases():
+    yield ("GraphMutationTests/waterJugMutationsPreserveAllOtherGraphFacts",
+           "Semantic probe · jug-graph · mutations=rejected")
     for receiver in ("protocol", "enum"):
         for corrupt, result in (("false", "completed"), ("true", "safetyViolation")):
             yield ("TransitionEffectDeliveryTests/cameraRequestParity",
@@ -32,7 +34,7 @@ def check(log):
     lines = log.splitlines()
     actual = Counter(line for line in lines if line.startswith(("Camera discard check · ", "Semantic probe · ")))
     print("### Required semantic probes")
-    print(f"\n{sum((actual & expected).values())}/{sum(expected.values())} expected TLC observations.")
+    print(f"\n{sum((actual & expected).values())}/{sum(expected.values())} required observations.")
     print("Full upstream comparisons and release admission are separate.\n")
     for receipt in expected:
         print(f"- {'PASS' if actual[receipt] == 1 else 'FAIL'} {receipt} (observed {actual[receipt]})")

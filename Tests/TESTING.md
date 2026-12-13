@@ -81,8 +81,9 @@ and invalid external-consumer targets that the tests exercise. The ordinary job 
 installs pinned TLC and runs the required subset with the same build. The filter
 and expected results live in `scripts/check-semantic-probes.py`. Each camera
 receiver must complete the original and detect the changed request. The job
-also requires superseded success and overflow, distinct formal and Unicode
-keys and three exploration budgets. Missing, skipped and duplicate observations
+also requires swapped jug labels and missing starts to fail graph comparison,
+the original and redirected read to give different outcomes, superseded success
+and overflow, distinct formal and Unicode keys and three exploration budgets. Missing, skipped and duplicate observations
 fail the job. Other tool-dependent tests remain opt-in.
 
 `ci.yml` also runs `apple-platform-examples` and the corpus export check as

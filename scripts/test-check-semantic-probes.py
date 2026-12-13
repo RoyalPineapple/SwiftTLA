@@ -8,7 +8,7 @@ import unittest
 
 probes = runpy.run_path(str(Path(__file__).with_name("check-semantic-probes.py")))
 receipts = [result for _, result in probes["cases"]()]
-success = "✔ Test run with 6 tests in 6 suites passed after 39.394 seconds."
+success = "✔ Test run with 7 tests in 7 suites passed after 39.394 seconds."
 
 
 def accepted(lines):
