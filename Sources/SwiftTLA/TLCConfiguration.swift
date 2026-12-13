@@ -177,9 +177,9 @@ package struct TLCConfiguration: Equatable, Sendable {
         let name = name ?? (supportsSymmetryChecks ? derivedSymmetry : nil)
         if let name {
             guard symmetry.contains(name) else {
-                throw CompilationDiagnostic(code: .unknownReference, stage: .rendering,
-                    path: "symmetry selection", expected: "a declared symmetry operator",
-                    actual: name, nextSafeAction: "Select a symmetry declared by this model.")
+                throw CompilationDiagnostic(code: .unsupportedSymmetryReduction, stage: .rendering,
+                    path: "symmetry selection", expected: "a declared symmetry over TLC model values",
+                    actual: name, nextSafeAction: "Select a model-value permutation or check the unreduced graph.")
             }
             try validateSymmetryChecks()
         }
@@ -228,8 +228,8 @@ package struct TLCConfiguration: Equatable, Sendable {
         }
         guard !symmetry.isEmpty else {
             throw CompilationDiagnostic(code: .unsupportedSymmetryReduction, stage: .rendering,
-                path: "symmetryReduction", expected: "an explicit symmetry declaration",
-                actual: "none", nextSafeAction: "Declare interchangeable members or disable symmetry reduction.")
+                path: "symmetryReduction", expected: "a declared symmetry over TLC model values",
+                actual: "no supported symmetry operator", nextSafeAction: "Declare model-value permutations or disable symmetry reduction.")
         }
         try validateSymmetryChecks()
         return true

@@ -2,7 +2,7 @@
 import Testing
 
 struct SymmetryDeclarationTests {
-  @Test("TLA+ symmetry operator supports explicit TLC reduction")
+  @Test("Ordinary integers cannot be selected as TLC model values")
   func symmetryTLAOutput() throws {
     let spec = TLASpec("SymOut") {
       let x = Var<Int>("x")
@@ -16,8 +16,9 @@ struct SymmetryDeclarationTests {
     #expect(tla.contains("Symmx == Permutations({1, 2, 3})"))
     #expect(tla.contains("Symmx"))
     #expect(!rendered.tlaBundle.cfg.contains("SYMMETRY"))
-    #expect(try rendered.tlaBundle(symmetryReduction: .enabled(maximumPermutationCount: 6))
-      .cfg.contains("SYMMETRY Symmx"))
+    #expect(throws: CompilationDiagnostic.self) {
+      try rendered.tlaBundle(symmetryReduction: .enabled(maximumPermutationCount: 6))
+    }
   }
 
   @Test("Direct symmetry names and domains are validated during compilation")

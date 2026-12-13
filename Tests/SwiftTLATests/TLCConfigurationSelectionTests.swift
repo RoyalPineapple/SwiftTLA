@@ -91,7 +91,14 @@ struct TLCConfigurationSelectionTests {
         let declared = try CompiledModel(source: """
         @TLAModel
         enum DeclaredSymmetry {
-            enum Member: Int, CaseIterable { case zero = 0, one = 1 }
+            enum Member: String, CaseIterable, FiniteTLAValueDomain {
+                case m0, m1
+                var tlaValue: TLAValue { .constant(rawValue) }
+                init?(formalValue: TLAValue) {
+                    guard case .constant(let value) = formalValue else { return nil }
+                    self.init(rawValue: value)
+                }
+            }
             struct State { var x: Int = 0 }
             enum Action: String, CaseIterable, Sendable { case Stay }
 
