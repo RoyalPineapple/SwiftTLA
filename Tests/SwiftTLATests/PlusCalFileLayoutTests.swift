@@ -111,8 +111,8 @@ struct PlusCalFileLayoutTests {
         #expect(plusCal.cfg.hasPrefix("SPECIFICATION __SwiftTLASelectedSpec\n"))
     }
 
-    @Test("typed PlusCal assignment selectors preserve contextual field names and ordinary lookalikes")
-    func contextualAssignmentSelectors() throws {
+    @Test("authored PlusCal captures contextual field writes and publishes each updated record")
+    func contextualFieldWrites() throws {
         let fields = ["DOMAIN", "_", "WF_", "SwiftTLA_PlusCalField_DOMAIN", "ordinary"]
         let values = ["payload.SwiftTLA_PlusCalField_DOMAIN", "payload.SwiftTLA_PlusCalField__",
             "payload.SwiftTLA_PlusCalField_WF_", "write ordinary lookalike", "leave the next field alone"]
@@ -127,17 +127,22 @@ struct PlusCalFileLayoutTests {
         ] + writes + [.step(.init(label: .init(name: "finish"), statements: [.stop]))]))
         let source = try renderedSourceAlgorithmPlusCal(algorithm)
         let boundary = try #require(source.range(of: "\\* BEGIN TRANSLATION"))
-        let authored = source[..<boundary.lowerBound]
-        #expect(authored.split(separator: "\n").contains(
-            #"  payload = [__tla_fn_0 \in {"DOMAIN", "SwiftTLA_PlusCalField_DOMAIN", "WF_", "_", "ordinary"} |-> "initial"];"#))
-        let assignments = authored.split(separator: "\n").filter { $0.hasPrefix("    payload.") }
-        #expect(assignments.map(String.init) == [
-            #"    payload.DOMAIN := "payload.SwiftTLA_PlusCalField_DOMAIN";"#,
-            #"    payload._ := "payload.SwiftTLA_PlusCalField__";"#,
-            #"    payload.WF_ := "payload.SwiftTLA_PlusCalField_WF_";"#,
-            #"    payload.SwiftTLA_PlusCalField_DOMAIN := "write ordinary lookalike";"#,
-            #"    payload.ordinary := "leave the next field alone";"#
-        ])
+        let authored = source[..<boundary.lowerBound].split(separator: "\n").map(String.init)
+        let initial = #"  payload = [__tla_fn_0 \in {"DOMAIN", "SwiftTLA_PlusCalField_DOMAIN", "WF_", "_", "ordinary"} |-> "initial"];"#
+        #expect(authored.contains(initial), "Authored PlusCal lines \(authored)")
+
+        let bodyStart = try #require(authored.firstIndex(of: "{"), "Authored PlusCal lines \(authored)")
+        let actual = Array(authored.dropFirst(bodyStart + 1).prefix { $0 != "}" })
+        let expected = zip(fields, values).enumerated().flatMap { index, pair in
+            let binding = "__atomic_\(index)"
+            return [
+                "  write\(index):",
+                #"    with (\#(binding) = [payload EXCEPT !["\#(pair.0)"] = "\#(pair.1)"]) {"#,
+                "      payload := \(binding);",
+                "    };"
+            ]
+        } + ["  finish:", "    goto Done;"]
+        #expect(actual == expected, "Authored PlusCal body \(actual)")
     }
 
     @Test("translation marks preserve standalone comments and normalize the split's blank separators")
