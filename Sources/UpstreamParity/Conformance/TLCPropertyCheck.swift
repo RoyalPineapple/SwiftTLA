@@ -67,7 +67,7 @@ package struct TLCPropertyCheck: Sendable {
       let outcome: TLCExecutionOutcome = execution == .failed(exitStatus: 13)
         ? .livenessViolation : execution
       switch outcome {
-      case .temporalTautology, .failed:
+      case .temporalTautology, .integerRepresentationLimit, .failed:
         var capture = try processAdapter.capture(request, retainingIn: directory)
         capture.unavailableCheckBundle = checked
         return capture

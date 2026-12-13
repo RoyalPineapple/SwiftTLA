@@ -19,6 +19,7 @@ package enum TLCExecutionOutcome: Equatable, Sendable {
   case livenessViolation
   case temporalTautology
   case assertionViolation
+  case integerRepresentationLimit(expression: String, exitStatus: Int32)
   case failed(exitStatus: Int32)
 
   init(process: TLCProcessResult, invocation: TLCInvocationKind) {
@@ -49,8 +50,27 @@ package enum TLCExecutionOutcome: Equatable, Sendable {
         self = .livenessViolation
       }
     case (14, _): self = .assertionViolation
-    default: self = .failed(exitStatus: exitStatus)
+    default:
+      if [75, 76, 77, 255].contains(exitStatus), let expression = Self.integerOverflow(in: process.stdout) {
+        self = .integerRepresentationLimit(expression: expression, exitStatus: exitStatus)
+      } else {
+        self = .failed(exitStatus: exitStatus)
+      }
     }
+  }
+
+  private static func integerOverflow(in output: String) -> String? {
+    // The pinned TLC emits EC.TLC_MODULE_OVERFLOW with the attempted integer expression.
+    let prefix = "Error: Overflow when computing "
+    let expressions = output.split(whereSeparator: \.isNewline).compactMap { line -> String? in
+      guard line.hasPrefix(prefix) else { return nil }
+      return String(line.dropFirst(prefix.count))
+    }
+    guard expressions.count == 1, let expression = expressions.first,
+          expression == "--2147483648" || expression.range(
+              of: #"^-?[0-9]+(?:[+*^\-]| \\div )-?[0-9]+$"#, options: .regularExpression) != nil
+    else { return nil }
+    return expression
   }
 
 }
