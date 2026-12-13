@@ -78,4 +78,20 @@ struct NativeReportOutcomeTests {
             try interrupted.checkReport(maximumStates: 2)
         }
     }
+
+    @Test("Only an observed frontier limit produces an incomplete check report")
+    func distinguishesOuterBudgetFromConstraintError() throws {
+        let initial = ExplorationDriverProbe(snapshot: .root, includesReturn: false)
+        let report = try initial.checkReport(properties: [.allowed], checkDeadlock: false, maximumStates: 1)
+        #expect(report.coverage.stopReason == .stateLimit)
+        #expect(report.coverage.context.traversal?.distinctStates == 1)
+        #expect(report.coverage.propertyResults[.allowed]?.observed == nil)
+        #expect(report.description.contains("another distinct state exceeded the 1-state limit"))
+
+        var brokenConstraint = initial
+        brokenConstraint.constraintFailureAtMiddle = 1
+        #expect(throws: ExplorationError.stateLimitExceeded(1)) {
+            try brokenConstraint.checkReport(properties: [.allowed], checkDeadlock: false, maximumStates: 1)
+        }
+    }
 }
