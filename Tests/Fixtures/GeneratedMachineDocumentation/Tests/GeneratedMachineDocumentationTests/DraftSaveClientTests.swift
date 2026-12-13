@@ -58,6 +58,29 @@ struct DraftSaveClientTests {
         #expect(editor.state.looksSaved)
     }
 
+    @Test("The app's default failure text omits private identifiers from an underlying error")
+    func keepsUnderlyingErrorDetailsOutOfTheDefaultSummary() throws {
+        struct PrivateFailure: Error, CustomStringConvertible {
+            let description = "request=opaque-test-id credential=example-credential"
+        }
+
+        let editor = try DraftSaveClient(persist: { _ in throw PrivateFailure() }, issue: { _ in
+            Issue.record("An uncommitted event must not issue a request")
+        })
+        let before = editor.snapshot
+        do {
+            try editor.handle(.edit)
+            Issue.record("Expected the test journal to reject the commit")
+        } catch {
+            #expect(error is PrivateFailure)
+            let text = editor.refusalSummary(for: .edit, error: error)
+            #expect(text == "The editor did not apply this event.")
+            #expect(!text.contains("opaque-test-id"))
+            #expect(!text.contains("example-credential"))
+        }
+        #expect(editor.snapshot == before)
+    }
+
     @Test("Two replies can arrive out of order without clearing a newer edit or accepting a duplicate")
     func handlesOutOfOrderAndDuplicateReplies() throws {
         let transport = DraftSaveTransport()

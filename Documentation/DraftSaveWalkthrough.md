@@ -91,6 +91,10 @@ the retired number is disabled. When a completion is refused, the app compares
 the reply number with the pending slots. If neither matches, report that no
 pending write matched. If one matches despite the refusal, investigate the
 callback wiring. The app displays whether a slot matched and omits the numbers.
+It also omits underlying persistence error text. The check walkthrough prints
+only the sample model's synthetic request numbers. For a real service, keep
+opaque request identifiers, document data and credentials out of shared traces
+and use separately approved receipt identifiers for support.
 
 ## Restart and reconcile
 

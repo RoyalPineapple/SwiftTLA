@@ -64,7 +64,7 @@ private struct DraftSaveDemo: View {
                         ForEach(transport.pending, id: \.self) { request in
                             switch request {
                             case .write(let id, let revision):
-                                Button("Acknowledge revision \(revision) · request \(id)") {
+                                Button("Acknowledge revision \(revision)") {
                                     if send(.completed(request: id), to: editor) { transport.remove(request) }
                                 }
                                 .accessibilityIdentifier("draft-save.acknowledge.\(id)")
@@ -72,7 +72,7 @@ private struct DraftSaveDemo: View {
                         }
                     } else {
                         Button("Open draft") {
-                            do { editor = try transport.open() } catch { self.error = String(describing: error) }
+                            do { editor = try transport.open() } catch { self.error = "Could not open this draft." }
                         }
                         .accessibilityIdentifier("draft-save.open")
                     }
@@ -103,7 +103,7 @@ private struct DraftSaveDemo: View {
             do {
                 checkResult = try await Task.detached { try DraftSaveWalkthrough.run(repaired: repaired) }.value
             } catch {
-                checkResult = "Check failed. \(error)"
+                checkResult = "Could not complete the draft check."
             }
         }
     }
