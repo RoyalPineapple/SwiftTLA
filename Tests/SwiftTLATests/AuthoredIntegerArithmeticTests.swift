@@ -147,7 +147,8 @@ import Testing
     func mixedArithmeticDomain() throws {
         let start = try SwiftArithmeticPlacementModel.Machine.makeMachine()
         let outcomes = try start.successors(for: .choose)
-        #expect(outcomes.allSatisfy(\.state.computed))
+        let allComputed = outcomes.allSatisfy(\.state.computed)
+        #expect(allComputed)
         #expect(outcomes.count == 9)
         let input = start.state.dividend
         let divisor = start.state.divisor
