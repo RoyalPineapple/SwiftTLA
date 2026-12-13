@@ -76,4 +76,48 @@ struct TypedCompiledExpressionRenderingTests {
         #expect(temporal.operands.map(\.expressionKind) == [.parentheses, .parentheses])
         #expect(temporal.description == "[][(IF (flag = (flag)') THEN TRUE ELSE TRUE)]_(flag)")
     }
+
+    @Test("An existential action retains its LET, conditional and conjunction as nested operands")
+    func compoundAction() throws {
+        let compiled = try TLASpec(name: "Compound", variables: [.init(name: "flag", initial: .bool(false))],
+            actions: [], invariants: []).compile()
+        let flag = try #require(compiled.layout.variables.first?.id)
+        let choice = BinderID(ordinal: 0)
+        let saved = BinderID(ordinal: 1)
+        let renderer = CompiledTLARenderer(moduleName: "Compound", reservedNames: [], layout: compiled.layout,
+            bindings: .init(binders: [choice: "choice", saved: "saved"]),
+            operators: compiled.semantics.operators, actions: [], functions: [])
+        let yes = CompiledExpression.value(.boolean(true))
+        let domain = CompiledExpression.value(.set([.boolean(false), .boolean(true)]))
+        let action: CompiledActionExpr = .existsAction(choice, domain,
+            .define(saved, .boundValue(choice),
+                .ifElse(yes, .and(.assign(flag, .boundValue(saved)), .guard_(yes)), .unchanged(flag))))
+        let syntax = try #require(try renderer.actionSource(action).expression)
+        let existential = try #require(syntax.operands.first)
+        let definition = try #require(existential.operands.last?.operands.first)
+        let conditional = try #require(definition.operands.last?.operands.first)
+        #expect(existential.expressionKind == .quantified)
+        #expect(definition.expressionKind == .letIn)
+        #expect(conditional.expressionKind == .conditional)
+        #expect(conditional.operands[1].operands.first?.operands.first?.expressionKind == .infix(.and))
+        #expect(syntax.description ==
+            #"(\E choice \in {FALSE, TRUE}: (LET saved == choice IN (IF TRUE THEN ((flag' = saved /\ TRUE)) ELSE (UNCHANGED flag))))"#)
+    }
+
+    @Test("A fallible child retains the original compound action layout")
+    func compoundWithCheckedOperand() throws {
+        let compiled = try TLASpec(name: "Checked", variables: [.init(name: "count", initial: .int(0))],
+            actions: [], invariants: []).compile()
+        let count = try #require(compiled.layout.variables.first?.id)
+        let renderer = CompiledTLARenderer(moduleName: "Checked", reservedNames: [], layout: compiled.layout,
+            bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
+        let zero = CompiledExpression.value(.integer(0))
+        let division = CompiledExpression(operation: .integerDivide, resultType: .int, children: [.value(.integer(1)), zero])
+        let assignment = CompiledActionExpr.assign(count, division)
+        let action = CompiledActionExpr.and(.unchanged(count), assignment)
+        let result = try renderer.actionSource(action)
+        #expect(result.expression == nil)
+        #expect(result.description == "(UNCHANGED count /\\ \(try renderer.action(assignment)))")
+        #expect(result.description.contains(" ELSE FALSE)"))
+    }
 }

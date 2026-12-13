@@ -17,7 +17,43 @@ private enum StateRenderingTask {
 
 private enum ActionRenderingTask {
     case expression(CompiledActionExpr)
+    case assemble(CompoundActionSyntax, start: Int)
     case text(String)
+}
+
+private enum CompoundActionSyntax {
+    case junction(ExprSyntax.Operator)
+    case conditional
+    case definition(String)
+    case existential(String)
+
+    func construct(_ parts: ArraySlice<TLAExpressionSource>) throws -> ExprSyntax? {
+        // A complete span alternates delimiter fragments and operand nodes. A
+        // child that needed multiple fragments leaves the span in its original layout.
+        let offsets: [Int]
+        if case .conditional = self {
+            guard parts.count == 7 else { return nil }
+            offsets = [1, 3, 5]
+        } else {
+            guard parts.count == 5 else { return nil }
+            offsets = [1, 3]
+        }
+        let nodes = offsets.compactMap { parts[parts.startIndex + $0].expression }
+        guard nodes.count == offsets.count else { return nil }
+        switch self {
+        case .junction(let operation):
+            return ExprSyntax.retainingInfix(nodes[0], operation, nodes[1]).map(ExprSyntax.parentheses)
+        case .conditional:
+            return .parentheses(IfThenElseExprSyntax(condition: nodes[0], thenExpression: .parentheses(nodes[1]),
+                elseExpression: .parentheses(nodes[2])).expression)
+        case .definition(let name):
+            let definition = try OperatorDeclSyntax(name, body: nodes[0])
+            return try .parentheses(LetInExprSyntax(definitions: [definition], body: nodes[1]).expression)
+        case .existential(let name):
+            let binding = try QuantifierBindingSyntax(names: [IdentifierSyntax(validating: name)], domain: nodes[0])
+            return try .parentheses(QuantifiedExprSyntax(.existential, bindings: [binding], body: nodes[1]).expression)
+        }
+    }
 }
 
 private struct CheckedCallDefinition {
@@ -947,6 +983,10 @@ struct CompiledTLARenderer {
             switch task {
             case .text(let value):
                 parts.append(.text(value))
+            case .assemble(let compound, let start):
+                if let node = try compound.construct(parts[start...]) {
+                    parts.replaceSubrange(start..., with: [.syntax(node)])
+                }
             case .expression(let action):
                 switch action {
                 case .assign(let variable, let value):
@@ -976,13 +1016,26 @@ struct CompiledTLARenderer {
                     parts.append(actionGuard(rendered, by: defined))
                 case .existsAction(let binder, let set, let body):
                     let defined = try evaluationDefined(set)
-                    if let defined { parts.append(.text("(IF \(defined) THEN ")) }
-                    parts.append(.text("(\\E \(try binderName(binder)) \\in \(try state(set)): "))
+                    let name = try binderName(binder)
+                    if let defined {
+                        parts.append(.text("(IF \(defined) THEN "))
+                    } else {
+                        tasks.append(.assemble(.existential(name), start: parts.count))
+                    }
+                    parts.append(.text("(\\E \(name) \\in "))
+                    parts.append(try stateSource(set))
+                    parts.append(.text(": "))
                     schedule([.expression(body), .text(defined == nil ? ")" : ") ELSE FALSE)")])
                 case .ifElse(let condition, let then, let otherwise):
                     let defined = try evaluationDefined(condition)
-                    if let defined { parts.append(.text("(IF \(defined) THEN ")) }
-                    parts.append(.text("(IF \(try state(condition)) THEN ("))
+                    if let defined {
+                        parts.append(.text("(IF \(defined) THEN "))
+                    } else {
+                        tasks.append(.assemble(.conditional, start: parts.count))
+                    }
+                    parts.append(.text("(IF "))
+                    parts.append(try stateSource(condition))
+                    parts.append(.text(" THEN ("))
                     schedule([
                         .expression(then), .text(") ELSE ("), .expression(otherwise),
                         .text(defined == nil ? "))" : ")) ELSE FALSE)")
@@ -1002,13 +1055,22 @@ struct CompiledTLARenderer {
                         continue
                     }
                     let defined = try evaluationDefined(value)
-                    if let defined { parts.append(.text("(IF \(defined) THEN ")) }
-                    parts.append(.text("(LET \(try binderName(binder)) == \(try state(value)) IN "))
+                    let name = try binderName(binder)
+                    if let defined {
+                        parts.append(.text("(IF \(defined) THEN "))
+                    } else {
+                        tasks.append(.assemble(.definition(name), start: parts.count))
+                    }
+                    parts.append(.text("(LET \(name) == "))
+                    parts.append(try stateSource(value))
+                    parts.append(.text(" IN "))
                     schedule([.expression(body), .text(defined == nil ? ")" : ") ELSE FALSE)")])
                 case .and(let lhs, let rhs):
+                    tasks.append(.assemble(.junction(.and), start: parts.count))
                     parts.append(.text("("))
                     schedule([.expression(lhs), .text(" /\\ "), .expression(rhs), .text(")")])
                 case .or(let lhs, let rhs):
+                    tasks.append(.assemble(.junction(.or), start: parts.count))
                     parts.append(.text("("))
                     schedule([.expression(lhs), .text(" \\/ "), .expression(rhs), .text(")")])
                 }
