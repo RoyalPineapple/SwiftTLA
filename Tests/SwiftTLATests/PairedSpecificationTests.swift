@@ -91,59 +91,62 @@ struct PairedSpecificationTests {
         #expect(correctWire.model.statements != changedWire.model.statements)
     }
 
+    private static let aliasDeliverySource = """
+        import SwiftTLA
+        import SwiftTLAMacros
+
+        @TLAEffects enum ReadingEffect: Hashable, Sendable { case reading(value: Int) }
+
+        @TLAModel enum AliasDeliveryPair {
+            @TLAModel enum Meter {
+                struct State { var sent = false }
+                enum Action: String, CaseIterable, Sendable { case tick }
+                static var spec: TLASpec {
+                    #spec(State.self, actions: Action.self, effects: ReadingEffect.self) { state, effects in
+                        Do(Action.tick, when: !state.sent) {
+                            state.sent.set(true)
+                            effects.reading(value: 1)
+                        }
+                    }
+                }
+            }
+
+            @TLAModel enum Log {
+                struct State { var last = 0 }
+                enum Step: Hashable, Sendable { case record(value: Int) }
+                typealias Backup = Step
+                static var spec: TLASpec {
+                    #spec(State.self, actions: Step.self) { state in
+                        Do(Step.Label.record, over: IntRange(1, through: 2)) { value in state.last.set(value) }
+                    }
+                }
+            }
+
+            static var spec: TLASpec {
+                #spec(running: Meter.self, Log.self) { meter, log, link in
+                    Deliver(meter.effects.reading, to: log, as: Log.Step.Delivery.record)
+                }
+            }
+        }
+        """
+    private static let aliasDeliveryClient = """
+        import SwiftTLA
+
+        @main struct Client {
+            static func main() throws {
+                let _: DeliveryAction<AliasDeliveryPair.Log.Step, Int> = AliasDeliveryPair.Log.Action.Delivery.record
+                precondition(AliasDeliveryPair.Log.Action.Label.record.rawValue == "record")
+                var machine = try AliasDeliveryPair.Machine.makeMachine()
+                try machine.send(.meter(.tick))
+                precondition(machine.state.log.last == 1)
+            }
+        }
+        """
+
     @Test("A payload wire can name the receiver's synthesized Action alias for its registered Step")
     func payloadDeliveryAcceptsSynthesizedActionAlias() throws {
-        let canonicalSource = """
-            import SwiftTLA
-            import SwiftTLAMacros
-
-            @TLAEffects enum ReadingEffect: Hashable, Sendable { case reading(value: Int) }
-
-            @TLAModel enum AliasDeliveryPair {
-                @TLAModel enum Meter {
-                    struct State { var sent = false }
-                    enum Action: String, CaseIterable, Sendable { case tick }
-                    static var spec: TLASpec {
-                        #spec(State.self, actions: Action.self, effects: ReadingEffect.self) { state, effects in
-                            Do(Action.tick, when: !state.sent) {
-                                state.sent.set(true)
-                                effects.reading(value: 1)
-                            }
-                        }
-                    }
-                }
-
-                @TLAModel enum Log {
-                    struct State { var last = 0 }
-                    enum Step: Hashable, Sendable { case record(value: Int) }
-                    typealias Backup = Step
-                    static var spec: TLASpec {
-                        #spec(State.self, actions: Step.self) { state in
-                            Do(Step.Label.record, over: IntRange(1, through: 2)) { value in state.last.set(value) }
-                        }
-                    }
-                }
-
-                static var spec: TLASpec {
-                    #spec(running: Meter.self, Log.self) { meter, log, link in
-                        Deliver(meter.effects.reading, to: log, as: Log.Step.Delivery.record)
-                    }
-                }
-            }
-            """
-        let client = """
-            import SwiftTLA
-
-            @main struct Client {
-                static func main() throws {
-                    let _: DeliveryAction<AliasDeliveryPair.Log.Step, Int> = AliasDeliveryPair.Log.Action.Delivery.record
-                    precondition(AliasDeliveryPair.Log.Action.Label.record.rawValue == "record")
-                    var machine = try AliasDeliveryPair.Machine.makeMachine()
-                    try machine.send(.meter(.tick))
-                    precondition(machine.state.log.last == 1)
-                }
-            }
-            """
+        let canonicalSource = Self.aliasDeliverySource
+        let client = Self.aliasDeliveryClient
         let authorSpelling = "Log.Step.Delivery.record"
         let aliasSpelling = "Log.Action.Delivery.record"
         let aliasSource = canonicalSource.replacingOccurrences(of: authorSpelling, with: aliasSpelling)
@@ -187,6 +190,24 @@ struct PairedSpecificationTests {
             #expect(error.nextSafeAction == "Rename 'Delivery' in 'Log.Step' to make room for the generated payload references.")
             #expect(error.replacementExpression == nil)
         }
+    }
+
+    @Test("A payload wire keeps a registered Step's formal name through the real macros")
+    func payloadDeliveryAcceptsRenamedRegisteredStep() throws {
+        let source = Self.aliasDeliverySource.replacingOccurrences(of: "case record(value: Int)",
+            with: #"@TLAName("StoreReading") case record(value: Int)"#)
+        try #require(source != Self.aliasDeliverySource)
+        let client = Self.aliasDeliveryClient.replacingOccurrences(of: #"== "record""#, with: #"== "StoreReading""#)
+        let accepted = try runExternalGeneratedConsumer(files: [("Model.swift", source), ("Client.swift", client)])
+        try #require(accepted.status == 0, "\(accepted.output)")
+
+        let unrelated = source.replacingOccurrences(of: "typealias Backup = Step", with: """
+            enum Unrelated { @TLAName("UnrelatedCase") case other }
+            typealias Backup = Step
+            """)
+        let rejected = try runExternalGeneratedConsumer(files: [("Model.swift", unrelated), ("Client.swift", client)])
+        try #require(rejected.status != 0, "\(rejected.output)")
+        #expect(rejected.output.contains("Use @TLAName on a case of the action enum registered by #spec."), "\(rejected.output)")
     }
 
     @Test("The payload migration fix targets only the authored reference", arguments: [false, true])
