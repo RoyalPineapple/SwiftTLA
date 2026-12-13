@@ -18,6 +18,7 @@ SOURCES = "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachine
 EXAMPLES = {
     "README.md": {
         "readme-draft-save-walkthrough": "DraftSaveWalkthrough.swift",
+        "readme-independent-counter": "IndependentCounter.swift",
         "readme-sequential-counter": "SequentialCounter.swift",
         "readme-clock-model": "READMEClockModel.swift",
         "readme-clock-swiftui": "READMEClockView.swift",

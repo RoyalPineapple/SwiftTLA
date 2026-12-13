@@ -339,6 +339,30 @@ struct GeneratedMachineDocumentationTests {
         #expect(counter.snapshot == completed)
     }
 
+    @Test("The same advance repeats independently and stops at its sequential control boundary")
+    func independentAndSequentialAdvance() throws {
+        var independent = try IndependentCounter.Machine.makeMachine()
+        var sequential = try SequentialCounter.Machine.makeMachine()
+        try independent.send(.advance)
+        try sequential.send(.advance)
+        #expect(independent.state.value == 1)
+        #expect(sequential.state.value == 1)
+        #expect(try independent.isEnabled(.advance))
+        #expect(try !sequential.isEnabled(.advance))
+
+        for expected in 2...5 {
+            try independent.send(.advance)
+            #expect(independent.state.value == expected)
+        }
+        let atGuard = independent.snapshot
+        let atStop = sequential.snapshot
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try independent.send(.advance) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sequential.send(.advance) }
+        try sequential.send(.Terminating)
+        #expect(independent.snapshot == atGuard)
+        #expect(sequential.snapshot == atStop)
+    }
+
     @Test("a standalone consumer checks its generated machine without parity infrastructure")
     func checksGeneratedMachineWithoutTLC() throws {
         var sawAdvance = false
