@@ -161,6 +161,15 @@ package struct CompiledExpression: Hashable, Sendable {
         }
     }
 
+    /// Validate the representations on the resolved occurrence and its resolved child.
+    func validateResolvedConversion(from source: Self, in types: CompiledTypeContext,
+                                    checks: inout [ResolvedProjectionPair: Bool]) throws {
+        guard types.canProjectRead(source.resultType, to: resultType, checks: &checks) else {
+            throw CompiledValueType.diagnostic("conversion",
+                "cannot convert checked \(source.resultType.swiftType) to \(resultType.swiftType)")
+        }
+    }
+
     func recordingArm(_ offset: Int?) -> Self {
         var copy = self
         copy.authoredArmOffset = offset

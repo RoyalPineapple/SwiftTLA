@@ -86,6 +86,41 @@ struct CompilerBoundaryDiagnosticTests {
         #expect(try checker.resolutionScope(empty, expected: .set(.int)).resultType == .set(.int))
     }
 
+    @Test("The resolved conversion checks both endpoint types of an actual projected enum read")
+    func wrongConversionEndpointsAreRejected() throws {
+        let model = try compiledFixture(EvaluatedNumericEnumProjectionFixture.self, in: "EvaluatedNumericEnumProjectionFixture.swift")
+        var pending: [CompiledExpression] = []
+        for action in model.program.behavior.actions {
+            _ = action.map { pending.append($0); return $0 }
+        }
+        var projection: CompiledExpression?
+        while let operand = pending.popLast() {
+            if case .convert = operand.operation, operand.resultType == .int,
+               case .named = operand.computationType {
+                projection = operand
+                break
+            }
+            pending.append(contentsOf: operand.children)
+        }
+        let conversion = try #require(projection)
+        let source = try #require(conversion.children.first)
+        let types = try CompiledTypeContext(enums: model.program.enums, formalNames: [:])
+        var checks: [ResolvedProjectionPair: Bool] = [:]
+        try conversion.validateResolvedConversion(from: source, in: types, checks: &checks)
+
+        let wrongSource = CompiledExpression(operation: source.operation, resultType: .bool, children: source.children)
+        let wrongDestination = CompiledExpression(operation: .convert, resultType: .string, children: [source])
+        for (result, child) in [(conversion, wrongSource), (wrongDestination, source)] {
+            do {
+                try result.validateResolvedConversion(from: child, in: types, checks: &checks)
+                Issue.record("An unsupported conversion escaped the resolver guard")
+            } catch let diagnostic as CompilationDiagnostic {
+                #expect(diagnostic.path == "nativeMachine.conversion")
+                #expect(diagnostic.actual == "cannot convert checked \(child.resultType.swiftType) to \(result.resultType.swiftType)")
+            }
+        }
+    }
+
     @Test("a repeated default-start argument highlights the second argument")
     func duplicateDefaultFieldLocation() throws {
         let source = """

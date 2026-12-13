@@ -357,9 +357,7 @@ private final class ProgramResolver {
                     _ = types.canProjectRead(source.resultType, to: node.resultType, checks: &projectionChecks)
                 }
                 if case .convert = operation, let source = children.first {
-                    guard types.canProjectRead(source.resultType, to: node.resultType, checks: &projectionChecks) else {
-                        throw CompiledValueType.diagnostic("conversion", "the checked expression requires an unsupported conversion")
-                    }
+                    try node.validateResolvedConversion(from: source, in: types, checks: &projectionChecks)
                 }
                 resolvedExpressions[site] = .init(operation: operation, resultType: node.resultType, children: children)
                 continue
