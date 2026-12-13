@@ -32,6 +32,7 @@ struct FairProgressMatrixTests {
     private func forEachCase(_ visit: (Model.Configuration, Machine.Property, Verdict, String) throws -> Void) throws {
         let limits = [(3, 3), (2, 3), (3, 2)]
         let claims: [Machine.Property] = [.avoidOne, .alwaysAvoidOne, .reachEnd, .startToEnd, .returnToEnd, .stayAtEnd]
+        var visited = Set<String>()
         for rule in 0...2 {
             for (states, edges) in limits {
                 let config = try Model.Configuration(rule: rule, stateLimit: states, edgeLimit: edges)
@@ -45,10 +46,13 @@ struct FairProgressMatrixTests {
                     } else {
                         expected = canFinish ? .reachesEnd : .noFairRun
                     }
-                    try visit(config, claim, expected, "rule-\(rule)-states-\(states)-edges-\(edges)-\(claim)")
+                    let label = "rule-\(rule)-states-\(states)-edges-\(edges)-\(claim)"
+                    try #require(visited.insert(label).inserted, "Repeated selection \(label)")
+                    try visit(config, claim, expected, label)
                 }
             }
         }
+        #expect(visited.count == 54)
     }
 
     @Test("The native report distinguishes safety, fair progress, infinite stutter and absent fair runs")
@@ -58,7 +62,12 @@ struct FairProgressMatrixTests {
             let report = try machine.checkReport(properties: [claim], checkDeadlock: false, maximumStates: 5)
             let result = try #require(report.propertyResults[claim], "\(label)")
             #expect(result.observed == expected.observed, "\(label)")
-            if case .noFairRun = expected {
+            switch expected {
+            case .safetyViolation, .unfairStutterAllowed:
+                #expect(report.selectionSummary == .failed, "\(label)")
+            case .reachesEnd:
+                #expect(report.selectionSummary == .metWithinScope, "\(label)")
+            case .noFairRun:
                 #expect(result.temporalReason == .noFairBehavior, "\(label)")
                 #expect(report.selectionSummary == .undetermined, "\(label)")
             }
