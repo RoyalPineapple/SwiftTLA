@@ -152,11 +152,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, macos-15]
-        swift62: ${{ fromJSON(inputs.remote_clients_swift_62 && '[false,true]' || '[false]') }}
-        exclude:
-          - runner: ubuntu-24.04
-            swift62: true
+        runner: ${{ fromJSON(inputs.remote_clients_swift_62 && '["ubuntu-24.04", "xcode-27", "macos-15"]' || '["ubuntu-24.04", "xcode-27"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
@@ -166,7 +162,7 @@ jobs:
           persist-credentials: false
       - name: Resolve the selected public revision and exercise the standalone client
         env:
-          SWIFT_62_CLIENT: ${{ matrix.swift62 }}
+          SWIFT_62_CLIENT: ${{ matrix.runner == 'macos-15' }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
@@ -178,8 +174,12 @@ jobs:
           python3 scripts/prepare-remote-client.py "$SWIFT_TLA_SHA" "$client"
           cd "$client"
           swift_command=(swift)
-          if [[ "$SWIFT_62_CLIENT" == true ]]; then
-            export DEVELOPER_DIR=/Applications/Xcode_26.0.1.app/Contents/Developer
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            if [[ "$SWIFT_62_CLIENT" == true ]]; then
+              export DEVELOPER_DIR=/Applications/Xcode_26.0.1.app/Contents/Developer
+            else
+              export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+            fi
             swift_command=(xcrun swift)
           fi
           "${swift_command[@]}" --version | tee "$evidence/swift.txt"
@@ -199,6 +199,8 @@ jobs:
             grep -Fx 'Xcode 26.0.1' "$evidence/xcode.txt"
             grep -Fx 'Build version 17A400' "$evidence/xcode.txt"
             grep -Eq '(^|[[:space:]])Apple Swift version 6\.2(\.0)?([[:space:]]|$)' "$evidence/swift.txt"
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            grep -Fx 'Xcode 27.2' "$evidence/xcode.txt"
           fi
           { time "${swift_command[@]}" package resolve; } 2>&1 | tee "$evidence/resolution.log"
           verify=(python3 "$repo/scripts/prepare-remote-client.py" --verify --checkout .build/checkouts/SwiftTLA)
@@ -236,7 +238,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: remote-client-${{ matrix.runner }}-${{ matrix.swift62 && 'swift62' || 'current' }}-${{ env.SWIFT_TLA_SHA }}
+          name: remote-client-${{ matrix.runner }}-${{ env.SWIFT_TLA_SHA }}
           path: ${{ runner.temp }}/remote-evidence
           if-no-files-found: error
           retention-days: 14
