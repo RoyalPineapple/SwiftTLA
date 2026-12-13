@@ -392,6 +392,24 @@ jobs:
       - name: Run the documented Xcode client including SwiftUI
         working-directory: Tests/Fixtures/GeneratedMachineDocumentation
         run: xcodebuild -quiet -scheme GeneratedMachineDocumentation-Package -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 test CODE_SIGNING_ALLOWED=NO
+      - name: Run the external Swift 6 client under both isolation defaults
+        working-directory: Tests/Fixtures/IsolationClients
+        env:
+          SWIFTTLA_PACKAGE_PATH: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          xcrun swift --version
+          for mode in nonisolated main-actor; do
+            echo "Testing IsolationClients with $mode default isolation"
+            run_path="$RUNNER_TEMP/isolation-clients-$mode"
+            SWIFTTLA_ISOLATION_MODE="$mode" xcodebuild -quiet -scheme IsolationClients-Package \
+              -destination 'platform=macOS' -parallel-testing-enabled NO -jobs 1 \
+              -derivedDataPath "$run_path" -resultBundlePath "$run_path.xcresult" \
+              -only-testing:IsolationClientTests test CODE_SIGNING_ALLOWED=NO \
+              SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
+            xcrun xcresulttool get test-results summary --path "$run_path.xcresult" \
+              | jq -e 'select(.passedTests >= 3 and .passedTests == .totalTestCount) | {passedTests}'
+          done
 
   apple-platform-examples:
     env:
