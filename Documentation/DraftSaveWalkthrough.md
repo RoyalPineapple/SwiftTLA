@@ -7,8 +7,18 @@ saved revision to equal the newest edit whenever the badge says saved.
 
 ## Run the checked example
 
-Use the [README's installation products](../README.md#install) at a published
-revision containing this walkthrough. Copy
+Follow the [SwiftPM setup](GettingStarted.md#try-it-in-swift) for the two library products.
+This example uses public replay and `Coverage.oneLineSummary`. For those APIs, use
+the revision below in place of the introductory guide's earlier pin.
+
+```swift
+.package(
+    url: "https://github.com/RoyalPineapple/SwiftTLA.git",
+    revision: "91a3ab1937fdadd04266fa615ac06e87ce09f6f7"
+)
+```
+
+Copy
 [DraftSave.swift](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSave.swift)
 and [DraftSaveWalkthrough.swift](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSaveWalkthrough.swift)
 from that revision to the same Swift target. In its executable entry point
@@ -27,6 +37,48 @@ repo="$(pwd -P)"
 cd "$repo/Tests/Fixtures/GeneratedMachineDocumentation"
 "$repo/scripts/local-validation.sh" xcode-test GeneratedMachineDocumentationTests/DraftSaveTests
 ```
+
+<details>
+<summary>Show the compiled walkthrough</summary>
+
+**Example ID:** `draft-save-walkthrough`
+
+```swift
+import SwiftTLA
+
+public enum DraftSaveWalkthrough {
+    public static func run(repaired: Bool) throws -> String {
+        let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: !repaired))
+        let report = try start.checkReport(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 2_048)
+        let scope = report.coverage.oneLineSummary
+        if !repaired, case .counterexample(let witness) = report.outcome {
+            let replay = try witness.replay(from: start)
+            let steps = describe(witness.trace.compactMap(\.action))
+            return "\(scope)\n\(steps)\nPublic replay reached revision \(replay.machine.state.revision)"
+                + " with saved revision \(replay.machine.state.savedRevision)."
+        }
+        if repaired, case .exhausted = report.outcome,
+           report.coverage.searchIdentity == .fullSnapshot,
+           report.coverage.propertyResults[.truthfulBadge]?.observed == .satisfied {
+            var editor = start
+            let steps: [DraftSave.Action] = [.edit, .save, .edit, .acknowledged(request: 1)]
+            for step in steps {
+                try editor.send(step)
+            }
+            if !editor.state.looksSaved {
+                return "\(scope)\n\(describe(steps))\nThe old acknowledgment leaves the newer edit unsaved."
+            }
+        }
+        return "\(scope)\nThe expected outcome was unavailable."
+    }
+
+    private static func describe(_ actions: [DraftSave.Action]) -> String {
+        actions.map { String(describing: $0) }.joined(separator: " → ")
+    }
+}
+```
+
+</details>
 
 ## Find the order
 
