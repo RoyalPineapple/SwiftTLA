@@ -142,4 +142,30 @@ import Testing
         #expect(outcome == .safetyViolation, "\(output)")
         #expect(output.contains("Invariant __SwiftTLAEvaluationOK is violated"), "\(output)")
     }
+
+    @Test("Mixed quotient and remainder placements retain their values inside a typed action domain")
+    func mixedArithmeticDomain() throws {
+        let start = try SwiftArithmeticPlacementModel.Machine.makeMachine()
+        let outcomes = try start.successors(for: .choose)
+        #expect(outcomes.allSatisfy(\.state.computed))
+        #expect(outcomes.count == 9)
+        let input = start.state.dividend
+        let divisor = start.state.divisor
+        let values = [input % divisor, input % divisor, input / divisor, input / divisor,
+                      input / divisor, input % divisor, -3, 2, (input + 2) / -1]
+        let expected = Set(values.enumerated().map { 10 * $0.element + $0.offset + 1 })
+        #expect(Set(outcomes.map(\.state.result)) == expected)
+    }
+
+    @Test("Pinned TLC exhausts the mixed Swift and formal arithmetic action domain",
+          .enabled(if: pinnedTLCIsInstalled))
+    func configuredMixedArithmeticDomain() throws {
+        typealias Machine = SwiftArithmeticPlacementModel.Machine
+        let scenario = Machine.ValidationScenario.run("ArithmeticPlacement", checking: Set(Machine.Property.allCases), deadlock: nil)
+        let rendered = try compiledFixture(SwiftArithmeticPlacementModel.self, in: "SwiftIntegerArithmeticFixtures.swift")
+            .render(validation: scenario)
+        let (distinct, output) = try pinnedTLCDistinctStates(rendered, id: "arithmetic-placement-domain")
+        #expect(distinct == 10, "\(output)")
+    }
+
 }

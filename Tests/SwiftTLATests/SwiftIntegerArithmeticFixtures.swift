@@ -81,3 +81,45 @@ enum SwiftHelperDivisionFailureModel: Sendable {
         }
     }
 }
+
+@TLAModel
+enum SwiftArithmeticPlacementModel: Sendable {
+    struct State {
+        var dividend: Int = -7
+        var divisor: Int = 3
+        var result: Int = 0
+        var computed: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case choose
+    }
+
+    static func remainder(_ dividend: Int, by divisor: Int) -> Int {
+        dividend % divisor
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state in
+            let rawRemainder: Int = (-7) % 3
+            let typedRemainder: Expr<Int> = (-7) % 3
+            let rawQuotient: Int = (-7) / 3
+            let typedQuotient: Expr<Int> = (-7) / 3
+            let formalQuotient = state.dividend.integerDivided(by: state.divisor)
+            let formalModulo = state.dividend.modulo(state.divisor)
+            Do(Action.choose, when: !state.computed) {
+                With(SetExpr<Int>.literal(
+                    10 * rawRemainder + 1, 10 * typedRemainder + 2,
+                    10 * rawQuotient + 3, 10 * typedQuotient + 4,
+                    10 * (state.dividend / state.divisor) + 5, 10 * remainder(state.dividend, by: state.divisor) + 6,
+                    10 * formalQuotient + 7, 10 * formalModulo + 8, 10 * ((state.dividend + 2) / -1) + 9)) { value in
+                    Assign(state.result, to: value)
+                    Assign(state.computed, to: true)
+                }
+            }
+            Invariant("ExpectedResult") {
+                !state.computed || SetExpr<Int>.literal(-9, -8, -17, -16, -15, -4, -23, 28, 59).contains(state.result)
+            }
+        }
+    }
+}
