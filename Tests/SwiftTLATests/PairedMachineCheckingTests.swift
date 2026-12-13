@@ -80,6 +80,7 @@ struct PairedMachineCheckingTests {
 
         // A request reaches the closed desk, which recalls a book the idle borrower does not hold.
         #expect(actions(strict) == [.desk_requested])
+        #expect(strict.coverage.context.traversal?.queueCapacityRejections == 0)
 
         // The live pair refuses the step whose message cannot be delivered, and changes nothing.
         var refusing = try Strict.Machine.makeMachine()
@@ -197,6 +198,7 @@ struct PairedMachineCheckingTests {
 
         // The outside world also hits. With two balls waiting each way, each delivery would add a third ball.
         #expect(actions(report) == [.server_serve, .server_hit, .returner_hit, .returner_hit])
+        #expect(try #require(report.coverage.context.traversal?.queueCapacityRejections) > 0)
         #expect(report.description.contains("DEADLOCK"))
     }
 

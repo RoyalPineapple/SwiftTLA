@@ -1175,12 +1175,13 @@ extension NativeSwiftEmitter {
                 body = "if let merged = updates.merging(_Updates(\(slot): \(value)\(carry))) { try emit(merged) }"
             case .guard_(let predicate):
                 let passed = predicate.authoredArmOffset.map { "updates.entering(\($0))" } ?? "updates"
+                let rejection = guardRejection(predicate)
                 if let constant = predicate.booleanConstant {
-                    body = constant ? "try emit(\(passed))" : "return"
+                    body = constant ? "try emit(\(passed))" : rejection
                 } else {
                     let source = try operand(predicate)
                     try guards?.record(predicate, source: source.source, emitter: self)
-                    body = "guard \(source.reference) else { return }\ntry emit(\(passed))"
+                    body = "guard \(source.reference) else { \(rejection) }\ntry emit(\(passed))"
                 }
             case .existsAction(let binding, let domainExpression, let child):
                 let element = program.bindingTypes[binding]!
@@ -2406,7 +2407,8 @@ extension NativeSwiftEmitter {
                     if guardStep { try guards?.record(predicate, source: operand.source, emitter: self) }
                     canThrow = canThrow || operand.tokens.contains("try")
                     if guardStep {
-                        lines.append("guard \(source) else { return \(choice != nil ? "nil" : "[]") }")
+                        let rejection = guardRejection(predicate, returning: choice != nil ? "nil" : "[]")
+                        lines.append("guard \(source) else { \(rejection) }")
                     } else {
                         lines.append("if \(source) {")
                     }

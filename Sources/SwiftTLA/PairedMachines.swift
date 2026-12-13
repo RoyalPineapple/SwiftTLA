@@ -563,7 +563,7 @@ extension PairedMachines {
         let length = StateExpr.tupleLength(.variable(queue))
         let start = StateExpr.freshBoundName("__queueStart", avoiding: statements.algorithmScopeNames)
         return [.letBinding(variable: start, value: length, statements + [
-            .when(.or(.equal(.variable(start), .int(0)), .lessOrEqual(length, .int(capacity))))
+            .when(.or(.equal(.variable(start), .int(0)), .lessOrEqual(length, .int(capacity))), observesQueueCapacity: true)
         ])]
     }
 
@@ -572,7 +572,7 @@ extension PairedMachines {
     private static func leadingGuards(_ statements: [AlgorithmStatementModel], path: String) throws -> [StateExpr] {
         var guards: [StateExpr] = []
         for statement in statements {
-            guard case .when(let condition, _) = statement else { break }
+            guard case .when(let condition, _, _) = statement else { break }
             guards.append(condition)
         }
         var waits = false

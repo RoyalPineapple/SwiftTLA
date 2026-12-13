@@ -1014,7 +1014,7 @@ package struct CompiledTypeChecker: Sendable {
             return .leaf(.assign(id, checked))
         case .unchanged: return .leaf(action)
         case .guard_(let expression):
-            return .leaf(.guard_(try checkOperand(expression, expected: .bool).recordingArm(expression.authoredArmOffset)))
+            return .leaf(.guard_(try checkOperand(expression, expected: .bool).recordingGuard(expression.guardObservation)))
         case .and(let lhs, let rhs): return .children([lhs, rhs]) { _, children in .and(children[0], children[1]) }
         case .or(let lhs, let rhs): return .children([lhs, rhs]) { _, children in .or(children[0], children[1]) }
         case .ifElse(let condition, let lhs, let rhs):

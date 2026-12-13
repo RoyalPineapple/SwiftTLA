@@ -966,7 +966,7 @@ struct CompiledLowerer {
             switch statement {
             case .rejected(let diagnostic):
                 throw invalidAuthoredPlusCalStatement(diagnostic.rawValue, at: statementPath)
-            case .when(let expression, _):
+            case .when(let expression, _, _):
                 result.append(.when(try lower(expression, at: "\(statementPath).condition", scope: scope)))
             case .assert(let expression):
                 // pcal.trans emits TLC!Assert. Reserve its names before assigning binders.
@@ -2329,7 +2329,9 @@ struct CompiledLowerer {
                 case .unchanged(let target):
                     lowered.append(try .unchanged(assignmentTarget(target, scope: scope, at: "\(taskPath).unchanged")))
                 case .authoredGuard(let condition, let offset):
-                    lowered.append(try .guard_(lower(condition, at: "\(taskPath).guard", scope: scope).recordingArm(offset)))
+                    lowered.append(try .guard_(lower(condition, at: "\(taskPath).guard", scope: scope).recordingGuard(.authoredArm(offset))))
+                case .queueCapacityGuard(let condition):
+                    lowered.append(try .guard_(lower(condition, at: "\(taskPath).guard", scope: scope).recordingGuard(.queueCapacity)))
                 case .guard_(let condition):
                     lowered.append(try .guard_(lower(condition, at: "\(taskPath).guard", scope: scope)))
                 case .existsAction(let name, let set, let body):

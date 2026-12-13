@@ -73,6 +73,8 @@ public struct NativeTraversalCoverage: Equatable, Sendable {
     public let viewOmittedSnapshots: Bool?
     public let checkingContextAccess: NativeCheckingContextAccess
     public let exclusions: NativeConstraintExclusions
+    /// Reached rejections by a paired machine's queue-capacity guard. Nil for other machines.
+    public let queueCapacityRejections: Int?
 }
 
 /// Findings from one concrete native check. Witnesses retain complete execution snapshots.
@@ -163,7 +165,11 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                 scope.append("full snapshot identity")
             }
             if context.traversal?.checkingContextAccess.mayDependOnTraversal == true { scope.append("checking traversal scope") }
-            if let capacity = context.pairQueueCapacity { scope.append("queue capacity \(capacity) per sender") }
+            if let capacity = context.pairQueueCapacity {
+                var bound = "queue capacity \(capacity) per sender"
+                if let rejected = context.traversal?.queueCapacityRejections { bound += ", \(rejected) capacity rejections" }
+                scope.append(bound)
+            }
             if let excluded = context.traversal?.exclusions {
                 scope.append("excluded candidates \(excluded.initialStateCandidates) initial, "
                     + "\(excluded.successorStateCandidates) state, \(excluded.actionCandidates) action")
@@ -683,6 +689,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             if let omitted = traversal.viewOmittedSnapshots {
                 lines.append(omitted ? "VIEW omitted complete snapshots" : "No VIEW omissions observed")
             }
+            if let rejected = traversal.queueCapacityRejections { lines.append("Queue capacity rejections · \(rejected)") }
             let excluded = traversal.exclusions
             lines.append("Excluded candidates · \(excluded.initialStateCandidates) initial, \(excluded.successorStateCandidates) state, "
                 + "\(excluded.actionCandidates) action")

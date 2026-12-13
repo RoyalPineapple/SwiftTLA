@@ -164,7 +164,7 @@ struct CollectionWrite {
         for (index, step) in steps.enumerated() {
             let root: CompiledExpression
             switch step {
-            case .predicate(let predicate, _) where predicate.authoredArmOffset == nil || allowingConditions:
+            case .predicate(let predicate, _) where allowingConditions || predicate.guardObservation == nil:
                 root = predicate
             case .condition(let predicate, _) where allowingConditions: root = predicate
             case .otherwise where allowingConditions, .end where allowingConditions: continue

@@ -54,24 +54,31 @@ public struct NativeCheckingContextAccess: Equatable, Sendable {
 }
 
 final class CheckingContextObservations: Sendable {
+    private struct Observations: Sendable {
+        var access = NativeCheckingContextAccess()
+        var queueCapacityRejections = 0
+    }
+
     #if canImport(os)
-    private let access = OSAllocatedUnfairLock(initialState: NativeCheckingContextAccess())
+    private let state = OSAllocatedUnfairLock(initialState: Observations())
     #else
-    private let access = Mutex(NativeCheckingContextAccess())
+    private let state = Mutex(Observations())
     #endif
 
-    func recordRegisterRead() { access.withLock { $0.readsRegisters = true } }
+    func recordRegisterRead() { state.withLock { $0.access.readsRegisters = true } }
 
     func recordRegisterWrite(mayRead: Bool) {
-        access.withLock {
-            $0.writesRegisters = true
-            if mayRead { $0.registerMutationMayRead = true }
+        state.withLock {
+            $0.access.writesRegisters = true
+            if mayRead { $0.access.registerMutationMayRead = true }
         }
     }
 
-    func recordLevelRead() { access.withLock { $0.readsLevel = true } }
+    func recordLevelRead() { state.withLock { $0.access.readsLevel = true } }
+    func recordQueueCapacityRejection() { state.withLock { $0.queueCapacityRejections += 1 } }
 
-    var observed: NativeCheckingContextAccess { access.withLock { $0 } }
+    var observed: NativeCheckingContextAccess { state.withLock { $0.access } }
+    var queueCapacityRejections: Int { state.withLock { $0.queueCapacityRejections } }
 }
 
 /// Run-owned data that does not participate in model-state identity.
@@ -117,6 +124,9 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
         observations?.recordRegisterWrite(mayRead: MemoryLayout<Registers>.offset(of: field) == nil)
         storedRegisters[keyPath: field] = value
     }
+
+    @_documentation(visibility: internal)
+    public func _recordQueueCapacityRejection() { observations?.recordQueueCapacityRejection() }
 
     private(set) var currentLevel: Int = 0
 

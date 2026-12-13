@@ -9,6 +9,9 @@ public indirect enum ActionExpr: Hashable, Sendable {
     case unchanged(ActionTarget)
     case guard_(StateExpr)
     case authoredGuard(StateExpr, armOffset: Int)
+    /// Guard inserted by paired-machine lowering when a step appends to an outbox.
+    @_documentation(visibility: internal)
+    case queueCapacityGuard(StateExpr)
     case existsAction(String, StateExpr, ActionExpr)
     case ifElse(StateExpr, ActionExpr, ActionExpr)
     case define(String, StateExpr, ActionExpr)
@@ -81,7 +84,7 @@ extension NamedAction {
 extension ActionExpr {
     var isDisabledGuard: Bool {
         switch self {
-        case .guard_(.value(.bool(false))), .authoredGuard(.value(.bool(false)), _): true
+        case .guard_(.value(.bool(false))), .authoredGuard(.value(.bool(false)), _), .queueCapacityGuard(.value(.bool(false))): true
         default: false
         }
     }
@@ -123,6 +126,7 @@ extension ActionExpr {
         case .unchanged: return self
         case .guard_(let condition): return .guard_(state(condition))
         case .authoredGuard(let condition, let offset): return .authoredGuard(state(condition), armOffset: offset)
+        case .queueCapacityGuard(let condition): return .queueCapacityGuard(state(condition))
         case .existsAction(let binder, let values, let body):
             let (name, body) = scope(binder, body)
             return .existsAction(name, state(values), body)
@@ -146,7 +150,8 @@ extension ActionExpr {
                 names.formUnion(value.freeVariableNames)
             case .unchanged(let target):
                 if case .named(let name) = target { names.insert(name) }
-            case .guard_(let condition), .authoredGuard(let condition, _): names.formUnion(condition.freeVariableNames)
+            case .guard_(let condition), .authoredGuard(let condition, _), .queueCapacityGuard(let condition):
+                names.formUnion(condition.freeVariableNames)
             case .existsAction(let binder, let value, let body), .define(let binder, let value, let body):
                 names.formUnion(value.freeVariableNames)
                 names.insert(binder)
@@ -203,6 +208,7 @@ package func renameVar(_ from: String, to: String, in action: ActionExpr) -> Act
     case .unchanged(let target): return .unchanged(rename(target))
     case .guard_(let e): return .guard_(r(e))
     case .authoredGuard(let e, let offset): return .authoredGuard(r(e), armOffset: offset)
+    case .queueCapacityGuard(let e): return .queueCapacityGuard(r(e))
     case .existsAction(let v, let s, let b):
         return .existsAction(v, r(s), v == from ? b : ra(b))
     case .ifElse(let c, let t, let e): return .ifElse(r(c), ra(t), ra(e))

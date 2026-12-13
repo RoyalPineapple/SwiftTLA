@@ -563,7 +563,8 @@ public enum MachineValidator {
             exclusions.map { exclusions in
                 .init(identity: usesView ? .view : .fullSnapshot, initialIdentities: initialCount, distinctStates: frontier.state.discovered,
                       retainedTransitions: edgeCount, viewOmittedSnapshots: viewEvidence?.omittedSnapshots,
-                      checkingContextAccess: observations?.observed ?? .init(), exclusions: exclusions)
+                      checkingContextAccess: observations?.observed ?? .init(), exclusions: exclusions,
+                      queueCapacityRejections: Machine.pairQueueCapacity.flatMap { _ in observations?.queueCapacityRejections })
             }
         }
 
