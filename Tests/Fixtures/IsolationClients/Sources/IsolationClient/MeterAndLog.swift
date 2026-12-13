@@ -31,15 +31,15 @@ enum MeterAndLog {
             var last: Int = 0
         }
 
-        enum Action: Hashable, Sendable { case record(value: Int) }
+        enum Step: Hashable, Sendable { case record(value: Int) }
 
         static var spec: TLASpec {
-            #spec(State.self, actions: Action.self) { state in
+            #spec(State.self, actions: Step.self) { state in
                 let store = Macro { (previous: MacroParameter<Int>, incoming: MacroParameter<Int>) in
                     state.previous.set(previous.expr)
                     state.last.set(incoming.expr)
                 }
-                Do(Action.Label.record, over: IntRange(1, through: 12)) { value in
+                Do(Step.Label.record, over: IntRange(1, through: 12)) { value in
                     store(state.last, value)
                 }
             }
