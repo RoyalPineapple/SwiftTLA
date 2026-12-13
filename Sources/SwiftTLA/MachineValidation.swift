@@ -625,7 +625,14 @@ public enum MachineValidator {
             try frontier.send(.noInitialStates)
             throw ExplorationError.noInitialStates
         }
-        var context = CheckingContext(registers: try first.initialCheckingRegisters(), observations: observations)
+        let initialRegisters = try first.initialCheckingRegisters()
+        let arrivalRegisters = Machine._recordsArrivalCheckingRegisters ? ArrivalCheckingRegisters(initialRegisters) : nil
+        var context = CheckingContext(registers: initialRegisters, observations: observations, arrivalRegisters: arrivalRegisters)
+
+        func checkArrivalEvaluation(_ machine: Machine, atLevel level: Int) throws {
+            var probe = CheckingContext(registers: arrivalRegisters?.current ?? initialRegisters, observations: nil, level: level)
+            try machine._checkArrivalEvaluation(checking: &probe)
+        }
 
         func constraintHolds(_ machine: Machine, initial: Bool = false) throws -> Bool {
             let started = DispatchTime.now().uptimeNanoseconds
@@ -660,9 +667,9 @@ public enum MachineValidator {
             let started = DispatchTime.now().uptimeNanoseconds
             // The configured formal check tests the action-evaluation invariant before a user invariant.
             // Inspect excluded arrivals too, because those states will never be expanded.
-            if excluded { try machine._checkArrivalEvaluation() }
+            if excluded { try checkArrivalEvaluation(machine, atLevel: level) }
             let failures = try machine.violatedInvariants(checking: checking.properties, atLevel: level)
-            if stopOnViolation, !excluded, !failures.isEmpty { try machine._checkArrivalEvaluation() }
+            if stopOnViolation, !excluded, !failures.isEmpty { try checkArrivalEvaluation(machine, atLevel: level) }
             invariantNanoseconds += DispatchTime.now().uptimeNanoseconds - started
             for property in failures {
                 violated.insert(property)

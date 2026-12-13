@@ -74,12 +74,17 @@ public protocol StateMachine: Sendable {
     /// A compiler-owned validity check for actions at a probed arrival. This does not
     /// visit through the traversal's checking context or deliver application effects.
     @_documentation(visibility: internal)
-    func _checkArrivalEvaluation() throws
+    func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws
+    @_documentation(visibility: internal)
+    static var _recordsArrivalCheckingRegisters: Bool { get }
 }
 
 extension StateMachine {
     @_documentation(visibility: internal)
-    public func _checkArrivalEvaluation() throws {}
+    public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {}
+
+    @_documentation(visibility: internal)
+    public static var _recordsArrivalCheckingRegisters: Bool { false }
 
     public static var pairQueueCapacity: Int? { nil }
     public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String] { [] }

@@ -81,6 +81,26 @@ final class CheckingContextObservations: Sendable {
     var queueCapacityRejections: Int { state.withLock { $0.queueCapacityRejections } }
 }
 
+/// The latest register value while the generated visitor has an exclusive borrow of its context.
+final class ArrivalCheckingRegisters<Registers: Sendable>: Sendable {
+    #if canImport(os)
+    private let storage: OSAllocatedUnfairLock<Registers>
+    #else
+    private let storage: Mutex<Registers>
+    #endif
+
+    init(_ registers: Registers) {
+        #if canImport(os)
+        storage = OSAllocatedUnfairLock(initialState: registers)
+        #else
+        storage = Mutex(registers)
+        #endif
+    }
+
+    var current: Registers { storage.withLock { $0 } }
+    func record(_ registers: Registers) { storage.withLock { $0 = registers } }
+}
+
 /// Run-owned data that does not participate in model-state identity.
 public struct CheckingContext<Registers: Sendable>: Sendable {
     private var branchYieldBatches: [[NativeBranchYield]]?
@@ -106,6 +126,7 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
 
     private var storedRegisters: Registers
     private let observations: CheckingContextObservations?
+    private let arrivalRegisters: ArrivalCheckingRegisters<Registers>?
 
     public var registers: Registers {
         _read {
@@ -114,6 +135,7 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
         }
         _modify {
             observations?.recordRegisterWrite(mayRead: true)
+            defer { arrivalRegisters?.record(storedRegisters) }
             yield &storedRegisters
         }
     }
@@ -123,6 +145,7 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
     public mutating func _assignCheckingRegister<Value>(_ value: Value, at field: WritableKeyPath<Registers, Value>) {
         observations?.recordRegisterWrite(mayRead: MemoryLayout<Registers>.offset(of: field) == nil)
         storedRegisters[keyPath: field] = value
+        arrivalRegisters?.record(storedRegisters)
     }
 
     @_documentation(visibility: internal)
@@ -154,9 +177,12 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
         self.init(registers: registers, observations: nil)
     }
 
-    init(registers: Registers, observations: CheckingContextObservations?) {
+    init(registers: Registers, observations: CheckingContextObservations?,
+         arrivalRegisters: ArrivalCheckingRegisters<Registers>? = nil, level: Int = 0) {
         storedRegisters = registers
         self.observations = observations
+        self.arrivalRegisters = arrivalRegisters
+        currentLevel = level
     }
 
     public mutating func startRecordingOrderedIntAssignmentFailures() {

@@ -32,9 +32,11 @@ extension NativeSwiftEmitter {
         let arrivalEvaluation = if !program.behavior.actions.isEmpty,
             program.behavior.constraint != nil || program.behavior.actionConstraint != nil || !program.behavior.invariants.isEmpty {
             """
-            public func _checkArrivalEvaluation() throws {
-                var context: CheckingContext<CheckingRegisters>?
-                _ = try _visitSuccessors(checking: &context) { _, _ in true }
+            \(registers.isEmpty ? "" : "public static var _recordsArrivalCheckingRegisters: \(nativeBoolType) { true }")
+            public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
+                var probe: CheckingContext<CheckingRegisters>? = context
+                defer { context = probe! }
+                _ = try _visitSuccessors(checking: &probe) { _, _ in true }
             }
             """
         } else { "" }
