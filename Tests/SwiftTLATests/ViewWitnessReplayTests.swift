@@ -92,6 +92,7 @@ struct ViewWitnessReplayTests {
                 #expect(coverage.propertyResults[.reachesEnd]?.observed == nil)
                 #expect(coverage.selectionSummary == .undetermined)
                 #expect(report.description.contains("atEnd  NOT REACHED WITHIN VIEW"))
+                #expect(coverage.oneLineSummary.hasPrefix("Goal reached, Goal not reached within VIEW"))
             } else {
                 #expect(coverage.goals[.atEnd] == .reached(atConstraintBoundary: false))
                 #expect(coverage.propertyResults[.atEnd]?.observed == .satisfied)
@@ -122,6 +123,11 @@ struct ViewWitnessReplayTests {
             #expect(limited.propertyResults[.beforeEnd]?.expected == expected)
             #expect(limited.selectionSummary == .undetermined)
             #expect(limited.description.contains("beforeEnd  UNDETERMINED · state limit"))
+            #expect(limited.coverage.oneLineSummary.hasPrefix("Selected checks undetermined"))
+            #expect(limited.coverage.oneLineSummary.contains("full snapshot identity"))
+            #expect(limited.coverage.oneLineSummary.contains("1 starting candidate (configured candidates)"))
+            #expect(limited.coverage.oneLineSummary.contains("stopped at 1-state limit"))
+            #expect(!limited.coverage.oneLineSummary.contains("\n"))
 
             let complete = try run.checkReport(maximumStates: 3)
             #expect(complete.coverage.stopReason == .counterexample)
@@ -131,6 +137,10 @@ struct ViewWitnessReplayTests {
             #expect(complete.selectionSummary == (expectsViolation ? .metWithinScope : .failed))
             let expectationText = expectsViolation ? "expected violation" : "expected to hold"
             #expect(complete.description.contains("beforeEnd  VIOLATED · \(expectationText)"))
+            #expect(complete.coverage.oneLineSummary.hasPrefix("Property violated"))
+            #expect(complete.coverage.oneLineSummary.contains("stopped on counterexample within 3-state limit"))
+            let matchText = expectsViolation ? "MET WITHIN SCOPE" : "FAILED"
+            #expect(complete.coverage.oneLineSummary.hasSuffix("selected requirements \(matchText)"))
             guard case .counterexample(let witness) = complete.outcome else {
                 Issue.record("Expected the concrete terminal violation")
                 continue
@@ -144,6 +154,11 @@ struct ViewWitnessReplayTests {
         #expect(reduced.context.traversal?.viewOmittedSnapshots == true)
         #expect(reduced.propertyResults[.beforeEnd]?.observed == .satisfied)
         #expect(reduced.selectionSummary == .metWithinScope)
+        #expect(reduced.oneLineSummary.hasPrefix("Selected checks held"))
+        #expect(reduced.oneLineSummary.contains("VIEW phaseOnly"))
+        #expect(reduced.oneLineSummary.contains("VIEW omitted snapshots"))
+        #expect(reduced.oneLineSummary.contains("3 properties omitted"))
+        #expect(reduced.oneLineSummary.contains("search exhausted within 3-state limit"))
     }
 
     @Test("parity reports concrete reachability and leave an omitted goal inconclusive")

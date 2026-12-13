@@ -27,6 +27,9 @@ struct NativeReportOutcomeTests {
             #expect(coverage.postconditionResult?.result.observed == observed)
             #expect(coverage.postconditionResult?.result.expected == expected)
             #expect(coverage.selectionSummary == (observed == expected ? .metWithinScope : .failed))
+            let observation = observed == .satisfied ? "Selected checks held" : "Postcondition rejected"
+            #expect(coverage.oneLineSummary.hasPrefix(observation))
+            #expect(coverage.oneLineSummary.contains("search exhausted within 2-state limit"))
         }
     }
 

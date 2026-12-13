@@ -36,6 +36,14 @@ public enum NativeStartingSelection: Equatable, Sendable {
     case configuredCandidates
     /// The invocation sampled an initial domain before starting the graph traversal or random walks.
     case sampledCandidates
+
+    fileprivate var description: String {
+        switch self {
+        case .currentSnapshot: "current snapshot"
+        case .configuredCandidates: "configured candidates"
+        case .sampledCandidates: "sampled candidates"
+        }
+    }
 }
 
 public enum NativeFairnessResolution: Equatable, Sendable {
@@ -103,6 +111,64 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         public let publicActions: [PublicActionResult]
         public let effectiveFairness: [FairnessScope]?
         public let selectionSummary: SelectionSummary
+
+        /// A single line that leads with observations and carries the search scope and stopping reason.
+        public var oneLineSummary: String {
+            var observations: [String] = []
+            let failedProperties = propertyResults.filter { goals[$0.key] == nil && $0.value.observed == .violated }
+            if !failedProperties.isEmpty {
+                observations.append(failedProperties.count == 1 ? "Property violated" : "\(failedProperties.count) properties violated")
+            }
+            if deadlockResult?.observed == .violated { observations.append("Deadlock observed") }
+            if postconditionResult?.result.observed == .violated { observations.append("Postcondition rejected") }
+            if publicActions.contains(where: { $0.verdict == .failed }) { observations.append("Public action check failed") }
+            let reachedGoal = goals.values.contains { goal in
+                if case .reached = goal { return true }
+                return false
+            }
+            if reachedGoal {
+                observations.append("Goal reached")
+            }
+            if goals.values.contains(.unreachable) { observations.append("Goal unreachable within search scope") }
+            if goals.values.contains(.notReachedWithinView) { observations.append("Goal not reached within VIEW") }
+            if goals.values.contains(.notReachedWithinTraversal) { observations.append("Goal not reached within this traversal") }
+            if observations.isEmpty {
+                switch selectionSummary {
+                case .undetermined: observations.append("Selected checks undetermined")
+                case .metWithinScope: observations.append("Selected checks held")
+                case .noRequirements, .failed: observations.append("No property finding")
+                }
+            }
+
+            var scope: [String] = []
+            if searchIdentity == .view {
+                let view = selectedViewName ?? selectedViewOperator
+                scope.append(view.map { "VIEW \($0)" } ?? "VIEW")
+                if let omitted = context.traversal?.viewOmittedSnapshots {
+                    scope.append(omitted ? "VIEW omitted snapshots" : "no VIEW omissions observed")
+                }
+            } else {
+                scope.append("full snapshot identity")
+            }
+            if context.traversal?.checkingContextAccess.mayDependOnTraversal == true { scope.append("checking traversal scope") }
+            if let excluded = context.traversal?.exclusions {
+                scope.append("excluded candidates \(excluded.initialStateCandidates) initial, "
+                    + "\(excluded.successorStateCandidates) state, \(excluded.actionCandidates) action")
+            }
+            if !omittedProperties.isEmpty {
+                scope.append(omittedProperties.count == 1 ? "1 property omitted" : "\(omittedProperties.count) properties omitted")
+            }
+            let candidates = startingCandidates == 1 ? "1 starting candidate" : "\(startingCandidates) starting candidates"
+            scope.append(candidates + " (\(context.startingSelection.description))")
+
+            let stop = switch stopReason {
+            case .exhausted: "search exhausted within \(maximumStates)-state limit"
+            case .counterexample: "stopped on counterexample within \(maximumStates)-state limit"
+            case .stateLimit: "stopped at \(maximumStates)-state limit"
+            }
+            return ([observations.joined(separator: ", ")] + scope + [stop, "selected requirements \(selectionSummary.label)"])
+                .joined(separator: " · ")
+        }
     }
 
     /// Whether the selected requirements matched their expected outcomes in this report's search scope.
@@ -537,11 +603,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         }
         if let scenario { lines.insert("Scenario \(scenario.displayName)", at: 0) }
         let startingSelection = scenario?.startingSelection ?? .currentSnapshot
-        let source = switch startingSelection {
-        case .currentSnapshot: "current snapshot"
-        case .configuredCandidates: "configured candidates"
-        case .sampledCandidates: "sampled candidates"
-        }
+        let source = startingSelection.description
         let preview = try startingSnapshots.prefix(3).map(machine.describeForReport)
         lines.append("Starting candidates · \(startingSnapshots.count) · \(source)")
         let omittedStarts = startingSnapshots.count - preview.count
