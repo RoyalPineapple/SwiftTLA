@@ -5,6 +5,23 @@ import UpstreamParity
 @testable import SwiftTLA
 
 struct NestedInstanceExportTests {
+    @Test("Linking rejects names that cannot define a formal refinement",
+          arguments: [ModelBehavior.specification, .initialAndNext], ["TRUE", "WF_Claim", "_1"])
+    func linkingRejectsInvalidRefinementName(behavior: ModelBehavior, name: String) throws {
+        let source = try program().render(validation: nil)
+        let target = try mappingTarget()
+        do {
+            _ = try source.linkingGeneratedRefinement(name, instance: "Linked", target: target, behavior: behavior,
+                parameters: [], state: [("left", "primary"), ("right", "secondary")])
+            Issue.record("Linking returned a generated formal declaration named '\(name)'")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .invalidFormalDeclaration)
+            #expect(diagnostic.stage == .rendering)
+            #expect(diagnostic.path.hasSuffix(".\(name)"))
+            #expect(diagnostic.actual.contains(name))
+        }
+    }
+
     @Test("The renderer rejects invalid names on a compiler-owned instance", arguments: [
         ("bad alias", "Reference", "Operand"),
         ("Ref", "bad module", "Operand"),
@@ -71,6 +88,17 @@ struct NestedInstanceExportTests {
                 mappings: [.init(left, from: primary), .init(right, from: secondary)])
         }
         return try CompiledProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
+    }
+
+    private func mappingTarget() throws -> RenderedSpecification {
+        let left = Var<Int>("left")
+        let right = Var<Int>("right")
+        let target = TLASpec("QualifiedMappingTarget") {
+            Variable(left, 2)
+            Variable(right, 5)
+            Action("Stay") { left.stays && right.stays }
+        }
+        return try target.compile().productExport()
     }
 
     @Test("Nested INSTANCE exports keep qualified properties, the ordered closure and action failure metadata")
