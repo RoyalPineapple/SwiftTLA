@@ -5,7 +5,13 @@ import Testing
 struct TypedReferenceInspectionTests {
   @Test(arguments: ["INIT Init\nNEXT Step\n", "SPECIFICATION Spec\n"])
   func distinguishesModelValueFromBehaviorDirective(behavior: String) throws {
-    let constants = "CONSTANT Alias = NEXT\n"
+    let constants = #"""
+      \* SPECIFICATION Comment
+      CONSTANT BOOLEAN = NEXT
+      CONSTANT Nat <- [NEXT]INVARIANT
+      CONSTANT Keys = {{NEXT, k1}, {VIEW}}
+
+      """#
     let withoutBehavior = try referenceConfiguration(constants)
     let withBehavior = try referenceConfiguration(constants + behavior)
 
@@ -14,9 +20,9 @@ struct TypedReferenceInspectionTests {
     #expect(withBehavior.declarations == constants + behavior)
   }
 
-  @Test
-  func rejectsRecoveredConfiguration() throws {
-    let configuration = try referenceConfiguration("CONSTANT Alias = {NEXT\n")
+  @Test(arguments: ["CONSTANT Alias = {NEXT\n", "orphan\nSPECIFICATION Spec\n"])
+  func rejectsRecoveredConfiguration(_ declarations: String) throws {
+    let configuration = try referenceConfiguration(declarations)
 
     #expect(throws: EvidenceFormatError.invalidField(record: "TLC reference configuration", field: "declarations")) {
       try configuration.selectsBehavior()

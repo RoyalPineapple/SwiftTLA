@@ -1,4 +1,3 @@
-import TLAPlusSyntax
 import TLCSyntax
 
 /// Keep generated bindings identifiable until composite values have been lifted into the module.
@@ -20,17 +19,17 @@ package enum TLCDeclaration: Equatable, Sendable {
     func directive() throws -> DirectiveSyntax {
         switch self {
         case .constant(let name, let value):
-            let binding = try ConstantBindingSyntax(name: IdentifierSyntax(validating: name),
+            let binding = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: name),
                 value: value.configurationLiteral())
             return try DirectiveSyntax(.constant, bindings: [binding])
         case .replacement(let name, let module, let target):
-            let binding = try ConstantBindingSyntax(name: IdentifierSyntax(validating: name),
+            let binding = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: name),
                 overrideModule: module, overrideTarget: target)
             return try DirectiveSyntax(.constant, bindings: [binding])
         case .constraint(let name):
-            return try DirectiveSyntax(.constraint, values: [.init(identifier: name)])
+            return try DirectiveSyntax(.constraint, name: name)
         case .actionConstraint(let name):
-            return try DirectiveSyntax(.actionConstraint, values: [.init(identifier: name)])
+            return try DirectiveSyntax(.actionConstraint, name: name)
         case .external:
             throw ConfigurationSyntaxError.expectedDirective
         }

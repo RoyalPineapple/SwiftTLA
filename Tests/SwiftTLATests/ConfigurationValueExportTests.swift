@@ -1,4 +1,6 @@
 import Testing
+import TLCParser
+import TLCSyntax
 @testable import SwiftTLA
 
 struct ConfigurationValueExportTests {
@@ -7,17 +9,56 @@ struct ConfigurationValueExportTests {
         let config = TLCConfiguration(declarations: [
             .replacement("Nat", module: "ZSequences", target: "INVARIANT"),
             .replacement("Bounded", module: "NEXT", target: "Bound"),
+            .replacement("Internal", module: "ZSequences", target: "_Bound"),
+            .replacement("Unqualified", module: nil, target: "Bound"),
             .actionConstraint("Allowed")
         ], checkDeadlock: true, invariants: ["Safe"], properties: [], symmetry: [])
-        #expect(try config.render(usesSymmetryReduction: false) == """
+        let output = try config.render(usesSymmetryReduction: false)
+        #expect(output == """
         SPECIFICATION Spec
         CHECK_DEADLOCK TRUE
         CONSTANT Nat <- [ZSequences]INVARIANT
         CONSTANT Bounded <- [NEXT]Bound
+        CONSTANT Internal <- [ZSequences] _Bound
+        CONSTANT Unqualified <- Bound
         ACTION_CONSTRAINT Allowed
         INVARIANT Safe
 
         """)
+        let parsed = TLCParser.Parser.parse(source: output)
+        #expect(parsed.diagnostics.isEmpty)
+        let bindings = parsed.directives.flatMap(\.bindings)
+        #expect(bindings.map { $0.module?.text } == ["ZSequences", "NEXT", "ZSequences", nil])
+        #expect(bindings.map { $0.value.literal?.text } == ["INVARIANT", "Bound", "_Bound", "Bound"])
+        #expect(parsed.directives.last?.directiveKind == .invariant)
+        #expect(parsed.directives.last?.values.first?.literal?.text == "Safe")
+    }
+
+    @Test("Configuration names use CFG word rules and preserve directive boundaries")
+    func configurationNames() throws {
+        let config = TLCConfiguration(declarations: [
+            .constant("BOOLEAN", .constant("NEXT")),
+            .replacement("MODULE", module: "NEXT", target: "INVARIANT"),
+        ], checkDeadlock: false, invariants: ["Safe"], properties: [], symmetry: [])
+        let output = try config.render(usesSymmetryReduction: false)
+        #expect(output == """
+        SPECIFICATION Spec
+        CHECK_DEADLOCK FALSE
+        CONSTANT BOOLEAN = NEXT
+        CONSTANT MODULE <- [NEXT]INVARIANT
+        INVARIANT Safe
+
+        """)
+        let parsed = TLCParser.Parser.parse(source: output)
+        #expect(parsed.diagnostics.isEmpty)
+        #expect(parsed.directives.flatMap(\.bindings).map(\.name.text) == ["BOOLEAN", "MODULE"])
+        #expect(parsed.directives.map(\.directiveKind) == [.specification, .checkDeadlock, .constant, .constant, .invariant])
+
+        let invalid = TLCConfiguration(declarations: [.constant("NEXT", .int(1))],
+            checkDeadlock: false, invariants: [], properties: [], symmetry: [])
+        #expect(throws: ConfigurationSyntaxError.invalidIdentifier("NEXT")) {
+            try invalid.render(usesSymmetryReduction: false)
+        }
     }
 
     @Test("directive spellings remain bare model values in equality and nested set positions")
