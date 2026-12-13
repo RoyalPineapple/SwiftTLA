@@ -80,8 +80,8 @@ jobs:
           echo "prose_only=$prose_only" | tee -a "$GITHUB_OUTPUT"
 
   documentation:
-    # Examples in README.md and the generated-machine guide equal the sources of the
-    # GeneratedMachineDocumentation package, and the guide's local links resolve.
+    # Check the guides against the GeneratedMachineDocumentation package
+    # and verify their local links.
     # Runs for every change, prose-only or not; swift-tests requires it.
     name: Check documentation examples, links and the construct ledger
     runs-on: ubuntu-24.04

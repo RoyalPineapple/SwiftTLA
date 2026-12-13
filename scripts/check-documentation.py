@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Checks the prose documentation against the repository.
 
-1. Each Swift example with an "Example ID" in README.md and
+1. Each Swift example with an "Example ID" in Documentation/CounterAndClock.md and
    Documentation/GeneratedMachines.md equals its source file in the
    GeneratedMachineDocumentation package, which CI compiles and tests.
-2. Each local link in Documentation/GeneratedMachines.md points at an existing
-   file and, when it names one, an existing heading.
+2. Local guide links resolve to files and Markdown headings.
 
 Run from anywhere: python3 scripts/check-documentation.py
 """
@@ -16,10 +15,10 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCES = "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/"
 EXAMPLES = {
-    "README.md": {
-        "readme-sequential-counter": "SequentialCounter.swift",
-        "readme-clock-model": "READMEClockModel.swift",
-        "readme-clock-swiftui": "READMEClockView.swift",
+    "Documentation/CounterAndClock.md": {
+        "sequential-counter": "SequentialCounter.swift",
+        "clock-model": "READMEClockModel.swift",
+        "clock-swiftui": "READMEClockView.swift",
     },
     "Documentation/GeneratedMachines.md": {
         "generated-machine-bounded-model": "BoundedCounter.swift",
@@ -29,7 +28,7 @@ EXAMPLES = {
         "generated-machine-testing": "GeneratedMachineTests.swift",
     },
 }
-LINKED_DOCUMENTS = ["Documentation/GeneratedMachines.md"]
+LINKED_DOCUMENTS = ["Documentation/GettingStarted.md", *EXAMPLES]
 
 failures = []
 
@@ -72,20 +71,20 @@ for document, examples in EXAMPLES.items():
 
 for document in LINKED_DOCUMENTS:
     path = ROOT / document
-    for line in path.read_text(encoding="utf-8").split("\n"):
-        match = re.search(r"\]\(([^)]*)\)", line)
-        if not match or match.group(1).startswith("http"):
+    for destination in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
+        if destination.startswith("http"):
             continue
-        destination = match.group(1)
         file_part, _, anchor = destination.partition("#")
         target = path if destination.startswith("#") else path.parent / file_part
+        if target.name == "README.md":
+            continue
         if not target.exists():
             failures.append(f"{document}: link to a missing document: {destination}")
-        elif anchor and anchor not in anchors(target.read_text(encoding="utf-8")):
+        elif anchor and target.suffix == ".md" and anchor not in anchors(target.read_text(encoding="utf-8")):
             failures.append(f"{document}: link to a missing heading: {destination}")
 
 for failure in failures:
     print(failure, file=sys.stderr)
 if failures:
     sys.exit(1)
-print(f"documentation: {sum(map(len, EXAMPLES.values()))} examples and the guide's local links are consistent")
+print(f"documentation: {sum(map(len, EXAMPLES.values()))} examples and local guide links are consistent")

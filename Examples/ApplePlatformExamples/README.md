@@ -5,7 +5,7 @@ Open this folder’s `Package.swift` in Xcode and run one of the macOS apps. The
 ## Run the examples as apps
 
 Each windowed example is its own small [Tuist](https://tuist.dev) project under `Apps/`, in one workspace:
-Accessory Reset, Sort Visualizer, Sorted Merge, Bluetooth Browser and Camera. A project compiles this package's own SwiftUI
+Accessory Reset, Ticket Office, Sort Visualizer, Sorted Merge, Bluetooth Browser and Camera. A project compiles this package's own SwiftUI
 sources and links this package's library, so there is one copy of the code. The generated Xcode projects
 are not committed. The Tuist version is pinned in `Apps/mise.toml`; with [mise](https://mise.jdx.dev),
 `mise install` in that folder gets it.
@@ -27,6 +27,39 @@ open Derived/Build/Build/Products/Debug/SortVisualizer.app
 
 `swift run sort-visualizer` and the other executable products still work. They open from Terminal as bare
 executables, not as app bundles.
+
+## Ticket Office
+
+Run the **TicketOffice** scheme or the **ticket-office-example** package executable.
+Alice and Bob want seat A1. No payment service or hardware is involved.
+
+1. Select **No reservation**. Choose **Start purchase** for Alice and then for Bob before approving either payment.
+2. **Approve** both payments. A1 shows **Double booked** and both names.
+3. Switch to **Reserve before payment**. Start Alice’s purchase again. Bob’s **Start purchase** button is now disabled.
+4. **Decline** Alice’s payment to let Bob start, or **Approve** it to sell the seat to Alice.
+
+To follow the checker’s own path, choose **No reservation** and **Start over**. Press **Replay counterexample**,
+then **Next step** for each subsequent action. The arrow marks the last state matched by the live actor.
+Try a different action at any point. **Restart replay** returns you to the start of the trace.
+
+The switch starts a new [actor](Sources/TicketBooking/TicketOfficeDemo.swift) and reruns the checker from
+the empty office with the same configuration. **Start over** keeps the selected policy. The actor supplies
+both the seat display and the enabled actions for the buttons.
+
+The policy changes one guard in `begin`:
+
+```swift
+Guard(!config.reserveFirst || state.pending.isEmpty)
+```
+
+With **No reservation**, this guard always passes. With **Reserve before payment**, nobody else can start
+while a payment is pending. Both policies still require an unsold seat and prevent a buyer from starting twice.
+
+The [Swift model](Sources/TicketBooking/TicketOffice.swift) splits a purchase at the payment suspension point.
+The [tests](Tests/ApplePlatformExamplesTests/TicketOfficeTests.swift) replay the counterexample, exercise
+the control states, and start Bob’s purchase inside Alice’s authorization callback on the same actor.
+The check covers two buyers, one seat and approval or decline. It asks whether two buyers can both be booked.
+A sale is an expected terminal state, so this check leaves deadlock detection off.
 
 ## Accessory Reset
 

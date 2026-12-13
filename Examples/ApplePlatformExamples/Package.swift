@@ -19,12 +19,14 @@ let package = Package(
         .library(name: "AccessoryReset", targets: ["AccessoryReset"]),
         .library(name: "Bluetooth", targets: ["Bluetooth"]),
         .library(name: "AVPipeline", targets: ["AVPipeline"]),
+        .library(name: "TicketBooking", targets: ["TicketBooking"]),
         .library(name: "MergeAlgorithm", targets: ["MergeAlgorithm"]),
         .library(name: "SortAlgorithms", targets: ["SortAlgorithms"]),
         .executable(name: "accessory-reset-example", targets: ["AccessoryResetExample"]),
         .executable(name: "bluetooth-example", targets: ["BluetoothExample"]),
         .executable(name: "bluetooth-cli", targets: ["BluetoothCLI"]),
         .executable(name: "av-pipeline-example", targets: ["AVPipelineExample"]),
+        .executable(name: "ticket-office-example", targets: ["TicketOfficeExample"]),
         .executable(name: "sorted-merge-example", targets: ["SortedMergeExample"]),
         .executable(name: "sort-visualizer", targets: ["SortVisualizer"])
     ],
@@ -61,6 +63,13 @@ let package = Package(
         ),
         .target(
             name: "AVPipeline",
+            dependencies: [
+                .product(name: "SwiftTLA", package: "SwiftTLA"),
+                .product(name: "SwiftTLAMacros", package: "SwiftTLA")
+            ]
+        ),
+        .target(
+            name: "TicketBooking",
             dependencies: [
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
@@ -107,12 +116,16 @@ let package = Package(
             name: "SortedMergeExample",
             dependencies: ["MergeAlgorithm"]
         ),
+        .executableTarget(
+            name: "TicketOfficeExample",
+            dependencies: ["TicketBooking"]
+        ),
         .testTarget(
             name: "ApplePlatformExamplesTests",
             dependencies: [
                 .product(name: "SwiftTLANativeCompiler", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
-                "AccessoryReset", "Bluetooth", "AVPipeline", "MergeAlgorithm"
+                "AccessoryReset", "Bluetooth", "AVPipeline", "MergeAlgorithm", "TicketBooking"
             ]
         )
     ]

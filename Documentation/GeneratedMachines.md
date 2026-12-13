@@ -18,7 +18,7 @@ formal bundles from the generated export API.
 Import `SwiftTLA` and `SwiftTLAMacros`. Declare a case-less `@TLAModel` enum
 with one static `spec: TLASpec`. An unnamed `#spec` uses the enclosing model
 name for the TLA+ module. For an example with authored state and actions, see
-the [first counter](../README.md#write-and-run-your-first-action).
+the [first counter](CounterAndClock.md#write-and-run-your-first-action).
 
 **Example ID:** `generated-machine-bounded-model`
 **Fixture:** `Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/BoundedCounter.swift`
@@ -50,14 +50,14 @@ enum BoundedCounter {
 This counter advances once. `when:` decides whether the step can start.
 `Stop()` finishes the process after that step. Raising the guard to
 `value < 5` still permits just one increment. This model declares its terminal
-case explicitly. The [first counter](../README.md#write-and-run-your-first-action)
+case explicitly. The [first counter](CounterAndClock.md#write-and-run-your-first-action)
 lets the compiler add it. Both expose `.Terminating` and leave the complete
 snapshot unchanged when that action is sent after completion.
 
 Choose the form that matches the rule you want to write.
 
 - **Run once.** Put `Do` and `Stop()` directly inside a sequential algorithm.
-  See the [first counter](../README.md#write-and-run-your-first-action).
+  See the [first counter](CounterAndClock.md#write-and-run-your-first-action).
 - **Run whenever the guard holds.** Put `Do` directly inside `#spec`.
   A counter starting at zero with guard `value < 5` can advance five times.
   See [independent atomic steps](DSLDesign.md#independent-atomic-steps).
