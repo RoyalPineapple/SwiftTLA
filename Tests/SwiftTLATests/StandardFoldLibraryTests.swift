@@ -92,45 +92,63 @@ struct StandardFoldLibraryTests {
         let code = lines.dropFirst(index + 1).prefix(6).map { $0.trimmingCharacters(in: .whitespaces) }
         try #require(code.count == 6)
         func binding(_ ordinal: Int) -> String { "\(helper)Cell\(ordinal)" }
-        #expect(code[0] == "\(entry)(\(binding(0)), \(binding(1))) == \(iterate)(\(binding(1)), \(binding(0)))")
+        func bind(_ name: String, to input: String, then next: String) -> String {
+            "(LET \(name) == \(input) IN IF \(name).site = 0 THEN \(next) ELSE \(name))"
+        }
+        let start = bind(binding(2), to: binding(1), then: "\(iterate)(\(binding(2)), \(binding(0)))")
+        #expect(code[0] == "\(entry)(\(binding(0)), \(binding(1))) == \(start)")
         #expect(code[5] == "IN \(entry)(\(header.2), \(header.3)))")
 
-        let (remaining, base, selected) = (binding(2), binding(3), binding(8))
-        let recursion = "(LET \(selected) == \(choose)(\(remaining)) IN \(combine)(\(map)(\(selected)), \(iterate)("
-        let singleton = "(LET \(binding(9)) == \(selected) IN IF \(binding(9)).site = 0 THEN \(cell("{\(binding(9)).value}")) ELSE \(binding(9)))"
-        let difference = "(LET \(binding(10)) == \(remaining) IN IF \(binding(10)).site = 0 THEN "
-            + "(LET \(binding(11)) == \(singleton) IN IF \(binding(11)).site = 0 THEN "
-            + "\(cell("(\(binding(10)).value \\ \(binding(11)).value)")) ELSE \(binding(11))) ELSE \(binding(10)))"
-        let count = "(LET \(binding(4)) == \(remaining) IN IF \(binding(4)).site = 0 THEN "
-            + "\(cell("Cardinality(\(binding(4)).value)")) ELSE \(binding(4)))"
-        let empty = "(LET \(binding(5)) == \(count) IN IF \(binding(5)).site = 0 THEN "
-            + "(LET \(binding(6)) == \(cell("0")) IN IF \(binding(6)).site = 0 THEN "
-            + "\(cell("(\(binding(5)).value = \(binding(6)).value)")) ELSE \(binding(6))) ELSE \(binding(5)))"
-        let nonempty = "(LET \(binding(7)) == \(empty) IN IF \(binding(7)).site = 0 THEN "
-            + "\(cell("(~\(binding(7)).value)")) ELSE \(binding(7)))"
-        #expect(code[1] == "\(iterate)(\(remaining), \(base)) == (LET \(binding(12)) == \(nonempty) IN IF \(binding(12)).site = 0 THEN "
-            + "(IF \(binding(12)).value THEN \(recursion)\(difference), \(base)))) ELSE \(base)) ELSE \(binding(12)))")
+        let (remaining, base, selected) = (binding(3), binding(4), binding(9))
+        let count = bind(binding(5), to: remaining, then: cell("Cardinality(\(binding(5)).value)"))
+        let empty = bind(binding(6), to: count, then:
+            bind(binding(7), to: cell("0"), then: cell("(\(binding(6)).value = \(binding(7)).value)")))
+        let nonempty = bind(binding(8), to: empty, then: cell("(~\(binding(8)).value)"))
+        let singleton = bind(binding(10), to: selected, then: cell("{\(binding(10)).value}"))
+        let difference = bind(binding(11), to: remaining, then:
+            bind(binding(12), to: singleton, then: cell("(\(binding(11)).value \\ \(binding(12)).value)")))
+        let recurse = bind(binding(13), to: difference, then: "\(iterate)(\(binding(13)), \(base))")
+        let foldSelected = bind(selected, to: "\(choose)(\(remaining))", then: "\(combine)(\(map)(\(selected)), \(recurse))")
+        let iterateBody = bind(binding(14), to: nonempty, then: "(IF \(binding(14)).value THEN \(foldSelected) ELSE \(base))")
+        #expect(code[1] == "\(iterate)(\(remaining), \(base)) == \(iterateBody)")
 
-        let (factor, rest, mapped, product) = (binding(15), binding(16), binding(17), binding(18))
-        #expect(code[2].hasPrefix("\(combine)(\(binding(13)), \(binding(14))) == (LET \(mapped) == \(binding(13)) IN IF \(mapped).site = 0 THEN "
-            + "(LET \(product) == (LET \(factor) == \(cell("2")) IN IF \(factor).site = 0 THEN "
-            + "(LET \(rest) == \(binding(14)) IN IF \(rest).site = 0 THEN "))
-        #expect(code[2].contains("THEN \(cell("(\(factor).value * \(rest).value)")) ELSE [site |-> 1, operands |-> <<\(factor).value, \(rest).value>>]) "
-            + "ELSE \(rest)) ELSE \(factor)) IN IF \(product).site = 0 THEN "))
-        #expect(code[2].hasSuffix("THEN \(cell("(\(mapped).value - \(product).value)")) ELSE [site |-> 2, operands |-> <<\(mapped).value, \(product).value>>]) "
-            + "ELSE \(product)) ELSE \(mapped))"))
-
-        let (item, left, right) = (binding(19), binding(20), binding(21))
-        // The export spells Int.max using decimal limbs that fit in individual TLC integer tokens.
+        // The export spells the signed bounds using decimal limbs that fit in individual TLC integer tokens.
+        let minimum = "((-9 * 1000000000 - 223372036) * 1000000000 - 854775808)"
         let maximum = "((9 * 1000000000 + 223372036) * 1000000000 + 854775807)"
-        let lhs = action == "overflow" ? cell(maximum) : item
-        let arithmetic = "(\(left).value \(action == "overflow" ? "+" : "*") \(right).value)"
-        #expect(code[3].hasPrefix("\(map)(\(item)) == (LET \(left) == \(lhs) IN IF \(left).site = 0 THEN "
-            + "(LET \(right) == \(item) IN IF \(right).site = 0 THEN "))
-        #expect(code[3].hasSuffix("THEN \(cell(arithmetic)) ELSE [site |-> 3, operands |-> <<\(left).value, \(right).value>>]) ELSE \(right)) ELSE \(left))"))
+        func checked(_ op: String, _ left: String, _ right: String, site: Int) -> String {
+            let lhs = left + ".value", rhs = right + ".value"
+            let limit = op == "*" ? "40000" : "1000000000"
+            let small = "(\(lhs) >= -\(limit) /\\ \(lhs) <= \(limit) /\\ \(rhs) >= -\(limit) /\\ \(rhs) <= \(limit))"
+            let guarded: String
+            switch op {
+            case "*":
+                guarded = "(\(lhs) * \(rhs) >= \(minimum) /\\ \(lhs) * \(rhs) <= \(maximum))"
+            case "-":
+                guarded = "(IF \(rhs) > 0 THEN \(lhs) >= \(minimum) + (\(rhs)) "
+                    + "ELSE IF \(rhs) < 0 THEN \(lhs) <= \(maximum) + (\(rhs)) ELSE TRUE)"
+            default:
+                guarded = "(IF \(rhs) > 0 THEN \(lhs) <= \(maximum) - (\(rhs)) "
+                    + "ELSE IF \(rhs) < 0 THEN \(lhs) >= \(minimum) - (\(rhs)) ELSE TRUE)"
+            }
+            return "(IF (IF \(small) THEN TRUE ELSE \(guarded)) THEN \(cell("(\(lhs) \(op) \(rhs))")) "
+                + "ELSE [site |-> \(site), operands |-> <<\(lhs), \(rhs)>>])"
+        }
+
+        let (factor, rest, mapped, product) = (binding(17), binding(18), binding(19), binding(20))
+        let scaledRest = bind(factor, to: cell("2"), then:
+            bind(rest, to: binding(16), then: checked("*", factor, rest, site: 1)))
+        let combineBody = bind(mapped, to: binding(15), then:
+            bind(product, to: scaledRest, then: checked("-", mapped, product, site: 2)))
+        #expect(code[2] == "\(combine)(\(binding(15)), \(binding(16))) == \(combineBody)")
+
+        let (item, left, right) = (binding(21), binding(22), binding(23))
+        let overflow = action == "overflow"
+        let mapping = bind(left, to: overflow ? cell(maximum) : item, then:
+            bind(right, to: item, then: checked(overflow ? "+" : "*", left, right, site: 3)))
+        #expect(code[3] == "\(map)(\(item)) == \(mapping)")
 
         let selector = try #require(code[4].firstMatch(of: #/ == \{(\w+) \\in /#), "\(code[4])").1
-        let (input, selection, candidates, other) = (binding(22), binding(23), binding(24), binding(25))
+        let (input, selection, candidates, other) = (binding(24), binding(25), binding(26), binding(27))
         let order = action == "empty" ? "TRUE" : "(\\A other \\in \(selection).value : (\(selector) >= other))"
         let chosen = "(CHOOSE \(selector) \\in \(candidates) : \\A \(other) \\in \(candidates) : \(selector) <= \(other))"
         #expect(code[4] == "\(choose)(\(input)) == (LET \(selection) == \(input) IN IF \(selection).site = 0 THEN "
