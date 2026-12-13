@@ -30,7 +30,7 @@ package enum DiningPhilosophersModel {
     }
 
     package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DiningPhilosophers") { (model: SpecificationScope, config: Configuration.Fields) in
+        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DiningPhilosophersPCal") { (model: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
             Assume(config.tableSize > 0)
             let seats = IntRange(1, through: config.tableSize)

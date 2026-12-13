@@ -150,30 +150,36 @@
     {
       "path": "specifications/SpecificationRefinement",
       "name": "Specification Refinement",
-      "audit": "pending",
-      "gap": "New upstream family. No Swift comparison yet.",
+      "audit": "configuration bindings reviewed",
+      "gap": "Hosted comparisons pending. The split counter expects a refinement violation. Both locked-counter refinements must hold.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/SpecificationRefinement/abstract.tla",
           "role": "configured root",
-          "reason": "New configured model awaiting a Swift port.",
-          "implementations": [],
-          "dispositionComplete": false
+          "reason": "Two threads each increment a shared counter in one step.",
+          "implementations": [
+            "Sources/UpstreamPorts/SpecificationRefinement/AtomicCounter.swift"
+          ],
+          "dispositionComplete": true
         },
         {
           "path": "specifications/SpecificationRefinement/bad.tla",
           "role": "configured root",
-          "reason": "New configured model awaiting a Swift port.",
-          "implementations": [],
-          "dispositionComplete": false
+          "reason": "Two threads can read the same counter before either writes. The second write loses an increment.",
+          "implementations": [
+            "Sources/UpstreamPorts/SpecificationRefinement/SplitCounter.swift"
+          ],
+          "dispositionComplete": true
         },
         {
           "path": "specifications/SpecificationRefinement/good.tla",
           "role": "configured root",
-          "reason": "New configured model awaiting a Swift port.",
-          "implementations": [],
-          "dispositionComplete": false
+          "reason": "A lock spans the read and the write. Erasing it gives a behavior of the split counter.",
+          "implementations": [
+            "Sources/UpstreamPorts/SpecificationRefinement/LockedCounter.swift"
+          ],
+          "dispositionComplete": true
         },
         {
           "path": "specifications/SpecificationRefinement/good_proof.tla",
@@ -188,30 +194,48 @@
           "module": "specifications/SpecificationRefinement/abstract.tla",
           "configuration": "specifications/SpecificationRefinement/abstract.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SpecificationRefinement/AtomicCounter.swift",
+              "scenario": "Upstream",
+              "caseID": "specification-refinement-abstract"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/SpecificationRefinement/bad.tla",
           "configuration": "specifications/SpecificationRefinement/bad.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "liveness failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SpecificationRefinement/SplitCounter.swift",
+              "scenario": "Upstream",
+              "caseID": "specification-refinement-bad"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/SpecificationRefinement/good.tla",
           "configuration": "specifications/SpecificationRefinement/good.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SpecificationRefinement/LockedCounter.swift",
+              "scenario": "Upstream",
+              "caseID": "specification-refinement-good"
+            }
+          ],
           "evidence": []
         }
       ]
@@ -219,16 +243,18 @@
     {
       "path": "specifications/StaleViewShrink",
       "name": "Stale-View Shrink (Mutual Inclusion)",
-      "audit": "pending",
-      "gap": "New upstream family. No Swift comparison yet.",
+      "audit": "configuration bindings reviewed",
+      "gap": "Hosted comparisons pending for both patient waits and both safety counterexamples.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/StaleViewShrink/StaleShrink.tla",
           "role": "configured root",
-          "reason": "New configured model awaiting a Swift port.",
-          "implementations": [],
-          "dispositionComplete": false
+          "reason": "The decision reads a delayed pair of holder and intent sets. Both tie-breaking rules use the published lag, wait and horizon.",
+          "implementations": [
+            "Sources/UpstreamPorts/StaleViewShrink/StaleShrink.swift"
+          ],
+          "dispositionComplete": true
         }
       ],
       "configurations": [
@@ -236,40 +262,64 @@
           "module": "specifications/StaleViewShrink/StaleShrink.tla",
           "configuration": "specifications/StaleViewShrink/StaleShrink.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/StaleViewShrink/StaleShrink.swift",
+              "scenario": "StaleShrink",
+              "caseID": "stale-shrink"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/StaleViewShrink/StaleShrink.tla",
           "configuration": "specifications/StaleViewShrink/StaleShrinkV6Wait2x.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/StaleViewShrink/StaleShrink.swift",
+              "scenario": "StaleShrinkV6Wait2x",
+              "caseID": "stale-shrink-v6-wait-2x"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/StaleViewShrink/StaleShrink.tla",
           "configuration": "specifications/StaleViewShrink/StaleShrinkV3Cascade.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "safety failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/StaleViewShrink/StaleShrink.swift",
+              "scenario": "StaleShrinkV3Cascade",
+              "caseID": "stale-shrink-v3-cascade"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/StaleViewShrink/StaleShrink.tla",
           "configuration": "specifications/StaleViewShrink/StaleShrinkV6TooShort.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "safety failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/StaleViewShrink/StaleShrink.swift",
+              "scenario": "StaleShrinkV6TooShort",
+              "caseID": "stale-shrink-v6-too-short"
+            }
+          ],
           "evidence": []
         }
       ]
@@ -2043,7 +2093,7 @@
       "path": "specifications/dag-consensus",
       "name": "DAG-based Consensus",
       "audit": "reference update pending validation",
-      "gap": "Recheck the Byzantine leader guard. The four-node diagnostic remains bounded.",
+      "gap": "The largest scenarios have bounded ordinary checks. Complete hosted graph comparisons are pending.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -2088,9 +2138,11 @@
         {
           "path": "specifications/dag-consensus/TLCSailfish2.tla",
           "role": "configured root",
-          "reason": "Published configuration binding.",
-          "implementations": [],
-          "dispositionComplete": false
+          "reason": "Four nodes, three votes per quorum and GST at round six.",
+          "implementations": [
+            "Sources/UpstreamPorts/dag-consensus/SailfishConsensus.swift"
+          ],
+          "dispositionComplete": true
         },
         {
           "path": "specifications/dag-consensus/Utils.tla",
@@ -2137,10 +2189,16 @@
           "module": "specifications/dag-consensus/TLCSailfish2.tla",
           "configuration": "specifications/dag-consensus/TLCSailfish2.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/dag-consensus/SailfishConsensus.swift",
+              "scenario": "FourNodes",
+              "caseID": "sailfish-2"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -2730,7 +2788,7 @@
       "path": "specifications/DiningPhilosophers",
       "name": "The Dining Philosophers Problem",
       "audit": "reference update pending validation",
-      "gap": "The two PlusCal configurations await new comparisons. Direct TLA+, animation and statistics are separate unported configurations.",
+      "gap": "Compare the direct and PlusCal algorithms independently. Animation selects no properties. The one-worker statistics configuration still needs TLC generation and register support.",
       "legacyCleanupComplete": true,
       "modules": [
         {
@@ -2754,16 +2812,20 @@
         {
           "path": "specifications/DiningPhilosophers/DiningPhilosophers.tla",
           "role": "configured root",
-          "reason": "Direct TLA+ family. The PlusCal scenarios do not establish coverage for this module.",
-          "implementations": [],
-          "dispositionComplete": false
+          "reason": "Direct TLA+ fork acquisition with strong fairness per seat.",
+          "implementations": [
+            "Sources/UpstreamPorts/DiningPhilosophers/ForkOrdering.swift"
+          ],
+          "dispositionComplete": true
         },
         {
           "path": "specifications/DiningPhilosophers/DiningPhilosophers_anim.tla",
           "role": "configured root",
-          "reason": "Direct TLA+ family. The PlusCal scenarios do not establish coverage for this module.",
-          "implementations": [],
-          "dispositionComplete": false
+          "reason": "Same checked behavior as the direct model. SVG is an upstream display alias only.",
+          "implementations": [
+            "Sources/UpstreamPorts/DiningPhilosophers/ForkOrdering.swift"
+          ],
+          "dispositionComplete": true
         },
         {
           "path": "specifications/DiningPhilosophers/DiningPhilosophers_stats.tla",
@@ -2817,20 +2879,32 @@
           "module": "specifications/DiningPhilosophers/DiningPhilosophers.tla",
           "configuration": "specifications/DiningPhilosophers/DiningPhilosophers.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/DiningPhilosophers/ForkOrdering.swift",
+              "scenario": "Standard",
+              "caseID": "fork-ordering"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/DiningPhilosophers/DiningPhilosophers_anim.tla",
           "configuration": "specifications/DiningPhilosophers/DiningPhilosophers_anim.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/DiningPhilosophers/ForkOrdering.swift",
+              "scenario": "Animation",
+              "caseID": "fork-ordering-animation"
+            }
+          ],
           "evidence": []
         },
         {
@@ -4325,7 +4399,7 @@
       "path": "specifications/KeyValueStore",
       "name": "Snapshot Key-Value Store",
       "audit": "reference update pending validation",
-      "gap": "Changed reference inputs require fresh comparisons. See the configuration rows for remaining coverage.",
+      "gap": "The largest scenarios have bounded ordinary checks. Complete hosted graph comparisons are pending.",
       "recordMigrationPrerequisite": {
         "configuration": "specifications/KeyValueStore/MCKVsnap.cfg",
         "criteria": [
@@ -4422,20 +4496,32 @@
           "module": "specifications/KeyValueStore/MCKVS.tla",
           "configuration": "specifications/KeyValueStore/MCKVSSafetyLarge.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/KeyValueStore/TransactionalKeyValueStore.swift",
+              "scenario": "Large",
+              "caseID": "keyvaluestore-mckvssafetylarge"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/KeyValueStore/MCKVS.tla",
           "configuration": "specifications/KeyValueStore/MCKVSSafetyMedium.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/KeyValueStore/TransactionalKeyValueStore.swift",
+              "scenario": "Medium",
+              "caseID": "keyvaluestore-mckvssafetymedium"
+            }
+          ],
           "evidence": []
         },
         {
@@ -5575,7 +5661,7 @@
       "path": "specifications/MultiCarElevator",
       "name": "Multi-Car Elevator System",
       "audit": "reference update pending validation",
-      "gap": "Changed reference inputs require fresh comparisons. See the configuration rows for remaining coverage.",
+      "gap": "The largest scenarios have bounded ordinary checks. Complete hosted graph comparisons are pending.",
       "legacyCleanupComplete": true,
       "modules": [
         {
@@ -5632,10 +5718,16 @@
           "module": "specifications/MultiCarElevator/Elevator.tla",
           "configuration": "specifications/MultiCarElevator/ElevatorSafetyLarge.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/MultiCarElevator/MultiCarElevator.swift",
+              "scenario": "ElevatorSafetyLarge",
+              "caseID": "elevator-safety-large"
+            }
+          ],
           "evidence": []
         },
         {
@@ -6791,7 +6883,7 @@
       "path": "specifications/SlushProtocol",
       "name": "The Slush Protocol",
       "audit": "Small compared locally on the complete labeled graph; Medium shares the implementation. Large remains open.",
-      "gap": "Small matched native Swift, generated TLA and published TLC on 274678 states and 1238926 labeled edges with TypeInvariant and deadlock satisfied. Medium and Large lack a complete local comparison. Hosted validation remains open.",
+      "gap": "The largest scenarios have bounded ordinary checks. Complete hosted graph comparisons are pending.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -6809,10 +6901,16 @@
           "module": "specifications/SlushProtocol/Slush.tla",
           "configuration": "specifications/SlushProtocol/SlushLarge.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SlushProtocol/Slush.swift",
+              "scenario": "SlushLarge",
+              "caseID": "slush-large"
+            }
+          ],
           "evidence": []
         },
         {

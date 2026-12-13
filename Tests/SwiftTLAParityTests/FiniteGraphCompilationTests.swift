@@ -7,6 +7,7 @@ import Testing
 @Suite(PublishedPortsScope())
 struct FiniteGraphCompilationTests {
   @Test("every declared finite graph case renders its generated model and preserves scenario selection")
+  @MainActor
   func rendersRegisteredGeneratedModels() throws {
     let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
       from: Data(contentsOf: projectURL("Verification/FiniteGraph/cases.json")))

@@ -8,6 +8,9 @@ Each model under `Sources/UpstreamPorts` keeps the published action labels. The 
 |---|---|---|
 | Several legal starting states | [Hour Clock](Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift) | `initially: .init(hr: 1...12)` gives the checker twelve starts. A tick at 12 wraps to 1. |
 | An ordered queue and distinct participants | [Readers–Writers](Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift) | `.enqueueReadRequest(actor: 2)` appends a request. `grantNextRequest` examines the head. |
+| A read–modify–write operation | [Split counter](Sources/UpstreamPorts/SpecificationRefinement/SplitCounter.swift) and [locked counter](Sources/UpstreamPorts/SpecificationRefinement/LockedCounter.swift) | Let both threads read zero. Each writes one. The lock makes the second reader wait for the first write. |
+| A decision based on old data | [Stale views](Sources/UpstreamPorts/StaleViewShrink/StaleShrink.swift) | Each node chooses how old a snapshot it consults. Compare the wait in ticks with the maximum lag. |
+| Fairness across several actions | [Fork ordering](Sources/UpstreamPorts/DiningPhilosophers/ForkOrdering.swift) | A seat can take its left fork, take its right fork or put both back. One fairness condition groups all three actions for that seat. |
 | A dictionary of per-seat resources | [Dining Philosophers](Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift) | Follow the philosopher’s turn from its local hunger flag to the two neighbouring forks. |
 | A set of positional values | [Paxos Voting](Sources/UpstreamPorts/Paxos/TuringVoting.swift) | Each acceptor records votes as ballot–choice pairs. A second copy of the same pair adds no vote. |
 | A configurable graph | [AP Spanning Tree](Sources/UpstreamPorts/SpanningTree/APSpanTree.swift) | Supply nodes, edges and a root. Follow a relaxation that changes a node’s parent and distance. |
@@ -31,7 +34,7 @@ Read the scenario as part of the example. In [Dining Philosophers](Sources/Upstr
 
 Use the [pinned inventory](Verification/UpstreamExamples/inventory.json) to find the original module and CFG. The [case manifest](Verification/FiniteGraph/cases.json) ties each comparison to its files, imports and Swift scenario. The [coverage ledger](Verification/UpstreamExamples/coverage.json) also includes configurations without a port. A registered scenario alone establishes no graph match.
 
-At [`e49bb98b`](https://github.com/tlaplus/Examples/tree/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications), the two Dining Philosophers cases use `DiningPhilosophersPCal` and `APDiningPhilosophersPCal`. The direct TLA+ version has its own actions and coverage. Upstream retired the EWD840 JSON export. Case `ewd840-json-0` keeps the [earlier module](https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd840/EWD840_json.tla), CFG and both imports at that revision as a historical regression.
+At [`e49bb98b`](https://github.com/tlaplus/Examples/tree/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications), the two PlusCal Dining Philosophers cases use `DiningPhilosophersPCal` and `APDiningPhilosophersPCal`. The direct TLA+ version uses strong fairness per seat. Its animation selects the same transitions without the named properties. The animation alias affects upstream display only. Upstream retired the EWD840 JSON export. Case `ewd840-json-0` keeps the [earlier module](https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/ewd840/EWD840_json.tla), CFG and both imports at that revision as a historical regression.
 
 ## Inspecting a configuration
 

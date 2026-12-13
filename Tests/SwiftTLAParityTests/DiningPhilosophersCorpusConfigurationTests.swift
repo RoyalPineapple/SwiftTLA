@@ -8,6 +8,7 @@ import Testing
 @Suite(PublishedPortsScope())
 struct DiningPhilosophersCorpusConfigurationTests {
     @Test("Spec and INIT/NEXT configurations share the complete Dining graph")
+    @MainActor
     func preservesBothConfigurations() throws {
         let scenarios = [DiningPhilosophersChecks.fiveSeats, DiningPhilosophersChecks.safety]
         #expect(scenarios.map(\.name) == ["NP5", "apNP5"])

@@ -130,7 +130,7 @@ private func exhaustSafety<Scenario: ModelValidationScenario>(
 
 // Full diagnostics and the independent comparison keep their original exhaustion requirements.
 private let abstractGraph7 = "tlc-test-mc-reachability"
-private let largeElevator = "diagnostic-multicar-elevator-elevatorsafetylarge"
+private let largeElevator = "elevator-safety-large"
 private let prefixChecks: [String: Set<String>] = [
     abstractGraph7: ["Termination", "Live"],
     largeElevator: ["TypeInvariant", "SafetyInvariant"],
@@ -138,7 +138,10 @@ private let prefixChecks: [String: Set<String>] = [
     "diagnostic-test-graphs-workers-graphdh": [
         "__step_assert_initPost_0", "__step_assert_scsr_0", "__step_assert_trc_0", "Termination", "Live", "Refinement"
     ],
-    "diagnostic-sailfish-fournodes": ["TypeOK", "Agreement", "Liveness"]
+    "keyvaluestore-mckvssafetymedium": ["TypeInvariant", "TxLifecycle"],
+    "keyvaluestore-mckvssafetylarge": ["TypeInvariant", "TxLifecycle"],
+    "slush-large": ["TypeInvariant"],
+    "sailfish-2": ["TypeOK", "Agreement", "Liveness"]
 ]
 
 private func checkPrefix<Scenario: ModelValidationScenario>(

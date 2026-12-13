@@ -2,6 +2,169 @@
   "schema": "FiniteGraphCases",
   "cases": [
     {
+      "id": "stale-shrink",
+      "sourceModel": "stale-shrink",
+      "scenario": "StaleShrink",
+      "module": "stale-view-shrink/StaleShrink.tla",
+      "configuration": "stale-view-shrink/StaleShrink.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/StaleViewShrink/StaleShrink.tla",
+        "sha256": "471cda55ca3c174c514769ac5f8aea9fa814471ab96dddd407d442f3ca0d19fb"
+      },
+      "exploration": {
+        "maximumStateLimit": 1000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "471cda55ca3c174c514769ac5f8aea9fa814471ab96dddd407d442f3ca0d19fb",
+      "cfgSHA256": "5b80e9a2089dc08eff572de881b7be1ca4bf99ffdd0585dc0557301788090c61",
+      "timeoutSeconds": 3600
+    },
+    {
+      "id": "stale-shrink-v6-wait-2x",
+      "sourceModel": "stale-shrink",
+      "scenario": "StaleShrinkV6Wait2x",
+      "module": "stale-view-shrink/StaleShrink.tla",
+      "configuration": "stale-view-shrink/StaleShrinkV6Wait2x.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/StaleViewShrink/StaleShrink.tla",
+        "sha256": "471cda55ca3c174c514769ac5f8aea9fa814471ab96dddd407d442f3ca0d19fb"
+      },
+      "exploration": {
+        "maximumStateLimit": 1000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "471cda55ca3c174c514769ac5f8aea9fa814471ab96dddd407d442f3ca0d19fb",
+      "cfgSHA256": "2899f8ee91c4405b03c6114913634433241921bede31279eb9f33b2f0f4d4e9d",
+      "timeoutSeconds": 3600
+    },
+    {
+      "id": "stale-shrink-v3-cascade",
+      "sourceModel": "stale-shrink",
+      "scenario": "StaleShrinkV3Cascade",
+      "module": "stale-view-shrink/StaleShrink.tla",
+      "configuration": "stale-view-shrink/StaleShrinkV3Cascade.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/StaleViewShrink/StaleShrink.tla",
+        "sha256": "471cda55ca3c174c514769ac5f8aea9fa814471ab96dddd407d442f3ca0d19fb"
+      },
+      "exploration": {
+        "maximumStateLimit": 1000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "471cda55ca3c174c514769ac5f8aea9fa814471ab96dddd407d442f3ca0d19fb",
+      "cfgSHA256": "bfda5576a1253cf2c17f65c8bb88457fc3b955e82702452ccd04f97767c8e771",
+      "timeoutSeconds": 3600
+    },
+    {
+      "id": "stale-shrink-v6-too-short",
+      "sourceModel": "stale-shrink",
+      "scenario": "StaleShrinkV6TooShort",
+      "module": "stale-view-shrink/StaleShrink.tla",
+      "configuration": "stale-view-shrink/StaleShrinkV6TooShort.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/StaleViewShrink/StaleShrink.tla",
+        "sha256": "471cda55ca3c174c514769ac5f8aea9fa814471ab96dddd407d442f3ca0d19fb"
+      },
+      "exploration": {
+        "maximumStateLimit": 1000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "471cda55ca3c174c514769ac5f8aea9fa814471ab96dddd407d442f3ca0d19fb",
+      "cfgSHA256": "60173347cd7964397b439a82b666c81f22cbf97ec7a2573cd1277963b0ab5f4f",
+      "timeoutSeconds": 3600
+    },
+    {
+      "id": "specification-refinement-abstract",
+      "sourceModel": "specification-refinement-abstract",
+      "scenario": "Upstream",
+      "module": "specification-refinement/abstract.tla",
+      "configuration": "specification-refinement/abstract.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecificationRefinement/abstract.tla",
+        "sha256": "febd70639a256896e677f5d923a9ac01aa6eef03c5fe2a7596bc7bda6040a5db"
+      },
+      "exploration": {
+        "maximumStateLimit": 100,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "febd70639a256896e677f5d923a9ac01aa6eef03c5fe2a7596bc7bda6040a5db",
+      "cfgSHA256": "325c0211ef5087f86f111f814ea3d6ee3e0deaf2a736238998c6a124e30abba5",
+      "timeoutSeconds": 120
+    },
+    {
+      "id": "specification-refinement-bad",
+      "sourceModel": "specification-refinement-bad",
+      "scenario": "Upstream",
+      "module": "specification-refinement/bad.tla",
+      "configuration": "specification-refinement/bad.cfg",
+      "imports": [
+        "specification-refinement/abstract.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "bad",
+          "importedModule": "abstract"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecificationRefinement/bad.tla",
+        "sha256": "2b2a04194adb60126c3f0c58a03fd604190c9e1da33c969fa652d73686b1fd73"
+      },
+      "exploration": {
+        "maximumStateLimit": 100,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "2b2a04194adb60126c3f0c58a03fd604190c9e1da33c969fa652d73686b1fd73",
+      "cfgSHA256": "835c76a4fff8916e63830fb65f3e90170587cdda4344c5e5cbb565e7117381ac",
+      "timeoutSeconds": 120
+    },
+    {
+      "id": "specification-refinement-good",
+      "sourceModel": "specification-refinement-good",
+      "scenario": "Upstream",
+      "module": "specification-refinement/good.tla",
+      "configuration": "specification-refinement/good.cfg",
+      "imports": [
+        "specification-refinement/abstract.tla",
+        "specification-refinement/bad.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "good",
+          "importedModule": "abstract"
+        },
+        {
+          "importingModule": "good",
+          "importedModule": "bad"
+        },
+        {
+          "importingModule": "bad",
+          "importedModule": "abstract"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SpecificationRefinement/good.tla",
+        "sha256": "9e966db3cee580b331dd8852fd28a92b65efa3c1dc557e5024455afad3583b25"
+      },
+      "exploration": {
+        "maximumStateLimit": 100,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "9e966db3cee580b331dd8852fd28a92b65efa3c1dc557e5024455afad3583b25",
+      "cfgSHA256": "d42b3be87bc48732b9fe37fb87855f777e6a822e1f1e3586321da6c9219b95c7",
+      "timeoutSeconds": 120
+    },
+    {
       "id": "turing-paxos-consensus",
       "sourceModel": "turing-paxos-consensus",
       "scenario": "published",
@@ -1152,6 +1315,95 @@
       "moduleSHA256": "e1c09a0132181bce2a37b5aed0849662b7d74e4304d9d5dab7fd0f3f9c80d838",
       "cfgSHA256": "1b728b5dc6eebc67db776228cc5055d86e274547ffc82137f9f3c41a8419cc6a",
       "timeoutSeconds": 600
+    },
+    {
+      "id": "fork-ordering",
+      "sourceModel": "fork-ordering",
+      "scenario": "Standard",
+      "module": "dining-philosophers/DiningPhilosophers.tla",
+      "configuration": "dining-philosophers/DiningPhilosophers.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/DiningPhilosophers/DiningPhilosophers.tla",
+        "sha256": "2c4ba4c26ad3a5284e65bba7beaa42b9498ce320da060f2e4a01db2fb7a8db06"
+      },
+      "exploration": {
+        "maximumStateLimit": 100,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "2c4ba4c26ad3a5284e65bba7beaa42b9498ce320da060f2e4a01db2fb7a8db06",
+      "cfgSHA256": "632b6ac3e4165ab9b652ebee84175e4714fa9130d743c8b7576a66ddfc723edf",
+      "timeoutSeconds": 120
+    },
+    {
+      "id": "fork-ordering-animation",
+      "sourceModel": "fork-ordering",
+      "scenario": "Animation",
+      "module": "dining-philosophers/DiningPhilosophers_anim.tla",
+      "configuration": "dining-philosophers/DiningPhilosophers_anim.cfg",
+      "imports": [
+        "dining-philosophers/DiningPhilosophers.tla",
+        "ewd840/SVG.tla",
+        "ewd840/IOUtils.tla",
+        "ewd840/SequencesExt.tla",
+        "die-hardest/FiniteSetsExt.tla",
+        "kvsnap/Folds.tla",
+        "kvsnap/Functions.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "DiningPhilosophers_anim",
+          "importedModule": "DiningPhilosophers"
+        },
+        {
+          "importingModule": "DiningPhilosophers_anim",
+          "importedModule": "SVG"
+        },
+        {
+          "importingModule": "SVG",
+          "importedModule": "IOUtils"
+        },
+        {
+          "importingModule": "IOUtils",
+          "importedModule": "SequencesExt"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "FiniteSetsExt"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "SequencesExt",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Folds"
+        },
+        {
+          "importingModule": "FiniteSetsExt",
+          "importedModule": "Functions"
+        },
+        {
+          "importingModule": "Functions",
+          "importedModule": "Folds"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/DiningPhilosophers/DiningPhilosophers_anim.tla",
+        "sha256": "ed2063312a4a7a3506f9312cc868d2382d197f5d05b781877627ac63c140244b"
+      },
+      "exploration": {
+        "maximumStateLimit": 100,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "ed2063312a4a7a3506f9312cc868d2382d197f5d05b781877627ac63c140244b",
+      "cfgSHA256": "112146e0170b5f0a08db42be267fae86c65f674455e30a75ac3755c8f3a0704a",
+      "timeoutSeconds": 120
     },
     {
       "id": "dining-philosophers",
@@ -3824,6 +4076,26 @@
       "timeoutSeconds": 60
     },
     {
+      "id": "slush-large",
+      "sourceModel": "slush",
+      "scenario": "SlushLarge",
+      "module": "slush/Slush.tla",
+      "configuration": "slush/SlushLarge.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/SlushProtocol/Slush.tla",
+        "sha256": "95303e105352d257abfd17feb6363948f728364a0aa47b043e43fd4118e3b16f"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "95303e105352d257abfd17feb6363948f728364a0aa47b043e43fd4118e3b16f",
+      "cfgSHA256": "503ec109d57ff739ff21b7ec2cbdb9df1ca8e86b7fc77a58faf7ec30449e1306",
+      "timeoutSeconds": 7200
+    },
+    {
       "id": "slush-small",
       "sourceModel": "slush",
       "scenario": "SlushSmall",
@@ -4775,6 +5047,60 @@
       "timeoutSeconds": 3600
     },
     {
+      "id": "keyvaluestore-mckvssafetymedium",
+      "sourceModel": "transactional-key-value-store",
+      "scenario": "Medium",
+      "module": "transactional-key-value-store/MCKVS.tla",
+      "configuration": "transactional-key-value-store/MCKVSSafetyMedium.cfg",
+      "imports": [
+        "transactional-key-value-store/KeyValueStore.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "MCKVS",
+          "importedModule": "KeyValueStore"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/KeyValueStore/MCKVS.tla",
+        "sha256": "4d66a40abeb29558b473770b736dc1bd16c841d9ac847b4644b36cd47d8c8962"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "4d66a40abeb29558b473770b736dc1bd16c841d9ac847b4644b36cd47d8c8962",
+      "cfgSHA256": "d3272277738dce3a0f0c16480e96870a1630c9ea1fb7e64fdca0f0763fc7a629",
+      "timeoutSeconds": 7200
+    },
+    {
+      "id": "keyvaluestore-mckvssafetylarge",
+      "sourceModel": "transactional-key-value-store",
+      "scenario": "Large",
+      "module": "transactional-key-value-store/MCKVS.tla",
+      "configuration": "transactional-key-value-store/MCKVSSafetyLarge.cfg",
+      "imports": [
+        "transactional-key-value-store/KeyValueStore.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "MCKVS",
+          "importedModule": "KeyValueStore"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/KeyValueStore/MCKVS.tla",
+        "sha256": "4d66a40abeb29558b473770b736dc1bd16c841d9ac847b4644b36cd47d8c8962"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "4d66a40abeb29558b473770b736dc1bd16c841d9ac847b4644b36cd47d8c8962",
+      "cfgSHA256": "c1f414a1caf84df31089ecb569de0dd6b835fad640f7545b2b7b239b7aad7964",
+      "timeoutSeconds": 7200
+    },
+    {
       "id": "keyvaluestore-mckvssafetysmall",
       "sourceModel": "transactional-key-value-store",
       "scenario": "Small",
@@ -5071,6 +5397,26 @@
       "moduleSHA256": "5072f010b6c90284f61e2d6d2ecb1927e150e734a1d6971639ac2493d94a2b52",
       "cfgSHA256": "f41449494507bb7def26453fd0bfc46a3928b6436de0da8d6aa888a13aed410c",
       "timeoutSeconds": 3600
+    },
+    {
+      "id": "elevator-safety-large",
+      "sourceModel": "multicar-elevator",
+      "scenario": "ElevatorSafetyLarge",
+      "module": "multicar-elevator/Elevator.tla",
+      "configuration": "multicar-elevator/ElevatorSafetyLarge.cfg",
+      "imports": [],
+      "dependencies": [],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/MultiCarElevator/Elevator.tla",
+        "sha256": "5072f010b6c90284f61e2d6d2ecb1927e150e734a1d6971639ac2493d94a2b52"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "5072f010b6c90284f61e2d6d2ecb1927e150e734a1d6971639ac2493d94a2b52",
+      "cfgSHA256": "28260867e8d97c43f93b054eb8b57eb8cafb71a3557637dd459ab098f514c444",
+      "timeoutSeconds": 7200
     },
     {
       "id": "elevator-safety-medium",
@@ -5420,6 +5766,48 @@
         "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/dag-consensus/BlockDagTest.tla",
         "sha256": "206d49cd5556e79ab464aeaa30bd77ad145c0f56d5b2aa749d8d9657ad83749f"
       }
+    },
+    {
+      "id": "sailfish-2",
+      "sourceModel": "sailfish",
+      "scenario": "FourNodes",
+      "module": "dag-consensus/TLCSailfish2.tla",
+      "configuration": "dag-consensus/TLCSailfish2.cfg",
+      "imports": [
+        "dag-consensus/Sailfish.tla",
+        "dag-consensus/BlockDag.tla",
+        "dag-consensus/Utils.tla",
+        "dag-consensus/Digraph.tla"
+      ],
+      "dependencies": [
+        {
+          "importingModule": "TLCSailfish2",
+          "importedModule": "Sailfish"
+        },
+        {
+          "importingModule": "Sailfish",
+          "importedModule": "BlockDag"
+        },
+        {
+          "importingModule": "BlockDag",
+          "importedModule": "Utils"
+        },
+        {
+          "importingModule": "BlockDag",
+          "importedModule": "Digraph"
+        }
+      ],
+      "sourceInput": {
+        "path": "tlaplus/Examples@e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/dag-consensus/TLCSailfish2.tla",
+        "sha256": "b39c9d0144df0bbc6a86f0d816921db300cba8123a4975a34caca6aa15c89f26"
+      },
+      "exploration": {
+        "maximumStateLimit": 100000000,
+        "symmetryReduction": "disabled"
+      },
+      "moduleSHA256": "b39c9d0144df0bbc6a86f0d816921db300cba8123a4975a34caca6aa15c89f26",
+      "cfgSHA256": "c2e2517d52b97e7dba6bf2296c70bfc4116c1cbfc88f68f48969f8c109236d0f",
+      "timeoutSeconds": 7200
     },
     {
       "id": "sailfish-1",

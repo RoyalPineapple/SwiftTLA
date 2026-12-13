@@ -7,7 +7,7 @@ import SwiftTLAMacros
 @TLAModel
 package enum TransactionalKeyValueStoreModel {
     package enum Key: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case k1, k2
+        case k1, k2, k3
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
@@ -17,14 +17,16 @@ package enum TransactionalKeyValueStoreModel {
     }
 
     package enum Value: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case v1, v2, absent = "NoVal"
+        case v1, v2, v3, absent = "NoVal"
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {
         @TLAName("Key") package let keys: FormalSet<Key>
         @TLAName("Val") package let values: FormalSet<Value>
-        @TLAName("TxId") package let transactions: FormalSet<Transaction>
+        @TLAName("TxId")
+        @TLADomain(FormalSet<FormalSet<Transaction>>([[.t1, .t2, .t3], [.t1, .t2], [.t2, .t3]]))
+        package let transactions: FormalSet<Transaction>
     }
 
     package struct State {
@@ -99,6 +101,8 @@ package enum TransactionalKeyValueStoreModel {
                 }
             }
 
+            let transactionSymmetry = Symmetry(config.transactions)
+            transactionSymmetry
             let stores = Functions(from: config.keys, to: config.values.inserting(Value.absent))
             Invariant("TypeInvariant") {
                 stores.contains(state.store) && state.openTransactions.isSubset(of: config.transactions)
@@ -125,12 +129,22 @@ package enum TransactionalKeyValueStoreModel {
 package enum TransactionalKeyValueStoreChecks {
     package typealias Run = TransactionalKeyValueStoreModel.Machine.ValidationScenario
 
-    package static let small = Run.run("Small",
-        configuration: .init(keys: [.k1, .k2], values: [.v1, .v2], transactions: [.t1, .t2, .t3]),
-        checking: [.TypeInvariant, .TxLifecycle])
-    package static let singleKey = Run.run("SingleKey",
-        configuration: .init(keys: [.k2], values: [.v2], transactions: [.t2, .t3]),
-        checking: [.TypeInvariant, .TxLifecycle])
-
-    package static let scenarios = [small, singleKey]
+    package static var scenarios: [Run] {
+        get throws {
+            try [
+                .run("Small",
+                     configuration: .init(keys: [.k1, .k2], values: [.v1, .v2], transactions: [.t1, .t2, .t3]),
+                     checking: [.TypeInvariant, .TxLifecycle]),
+                .run("Medium",
+                     configuration: .init(keys: [.k1, .k2, .k3], values: [.v1, .v2, .v3], transactions: [.t1, .t2]),
+                     checking: [.TypeInvariant, .TxLifecycle], symmetry: .transactionSymmetry),
+                .run("Large",
+                     configuration: .init(keys: [.k1, .k2, .k3], values: [.v1, .v2], transactions: [.t1, .t2, .t3]),
+                     checking: [.TypeInvariant, .TxLifecycle], symmetry: .transactionSymmetry),
+                .run("SingleKey",
+                     configuration: .init(keys: [.k2], values: [.v2], transactions: [.t2, .t3]),
+                     checking: [.TypeInvariant, .TxLifecycle])
+            ]
+        }
+    }
 }
