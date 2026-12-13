@@ -11,8 +11,8 @@ struct DraftSaveShadowTests {
         let writes: [Reducer.Write] = [.init(request: 1, revision: 1), .init(request: 2, revision: 2)]
 
         for corrupt in [false, true] {
-            var original = Reducer()
             var delivered: [Reducer.Write] = []
+            var original = PlainDraftFeature { delivered.append($0) }
             var proposed: [Reducer.Write] = []
             var differingRequests: [Int] = []
             let shadow = try DraftSaveClient(persist: { _ in }, issue: { command in
@@ -24,9 +24,8 @@ struct DraftSaveShadowTests {
             })
 
             for (index, event) in events.enumerated() {
-                let decision = original.handle(event)
+                let decision = original.send(event)
                 let expected: [Reducer.Write] = if case .accepted(let request?) = decision { [request] } else { [] }
-                delivered += expected
 
                 proposed.removeAll()
                 let shadowEvent: DraftSaveClient.Event = switch event {
@@ -41,14 +40,16 @@ struct DraftSaveShadowTests {
                     accepted = false
                 }
                 #expect(accepted == (decision != .ignored))
-                #expect(shadow.state.revision == original.revision)
-                #expect(shadow.state.savedRevision == original.savedRevision)
-                #expect(shadow.state.looksSaved == original.looksSaved)
+                #expect(shadow.state.revision == original.reducer.revision)
+                #expect(shadow.state.savedRevision == original.reducer.savedRevision)
+                #expect(shadow.state.looksSaved == original.reducer.looksSaved)
                 if proposed != expected { differingRequests.append(index + 1) }
             }
 
-            #expect(differingRequests == (corrupt ? [4] : []))
-            #expect(delivered == writes)
+            try #require(differingRequests == (corrupt ? [4] : []))
+            try #require(delivered == writes)
+            let caseName = corrupt ? "seeded wrong revision" : "matching shadow"
+            print("Draft Save pilot · \(caseName) · authoritative writes: \(delivered.count) · divergent events: \(differingRequests)")
         }
     }
 }

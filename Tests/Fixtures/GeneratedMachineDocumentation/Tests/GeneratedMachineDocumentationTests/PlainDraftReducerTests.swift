@@ -3,17 +3,19 @@ import Testing
 struct PlainDraftReducerTests {
     @Test("An ordinary reducer keeps a newer edit dirty after the old write completes")
     func keepsNewerEditsDirty() {
-        var reducer = PlainDraftReducer()
-        let edit = reducer.handle(.edit)
-        let save = reducer.handle(.save)
-        let newer = reducer.handle(.edit)
-        let oldReply = reducer.handle(.complete(1))
+        var delivered: [PlainDraftReducer.Write] = []
+        var feature = PlainDraftFeature { delivered.append($0) }
+        let edit = feature.send(.edit)
+        let save = feature.send(.save)
+        let newer = feature.send(.edit)
+        let oldReply = feature.send(.complete(1))
         #expect(edit == .accepted())
         #expect(save == .accepted(.init(request: 1, revision: 1)))
         #expect(newer == .accepted())
         #expect(oldReply == .accepted())
-        #expect(reducer.savedRevision == 1)
-        #expect(reducer.revision == 2)
-        #expect(!reducer.looksSaved)
+        #expect(feature.reducer.savedRevision == 1)
+        #expect(feature.reducer.revision == 2)
+        #expect(!feature.reducer.looksSaved)
+        #expect(delivered == [.init(request: 1, revision: 1)])
     }
 }

@@ -42,3 +42,19 @@ struct PlainDraftReducer {
         }
     }
 }
+
+/// The ordinary feature boundary. Only decisions from the reducer reach its transport.
+struct PlainDraftFeature {
+    private(set) var reducer = PlainDraftReducer()
+    private let issue: (PlainDraftReducer.Write) -> Void
+
+    init(issue: @escaping (PlainDraftReducer.Write) -> Void) {
+        self.issue = issue
+    }
+
+    mutating func send(_ event: PlainDraftReducer.Event) -> PlainDraftReducer.Decision {
+        let decision = reducer.handle(event)
+        if case .accepted(let write?) = decision { issue(write) }
+        return decision
+    }
+}

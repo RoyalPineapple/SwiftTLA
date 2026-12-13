@@ -159,3 +159,76 @@ toolchain separately if the prior release needs its original compiler. This
 test covers the source and public transition API for one clock. Persisted
 model state, platform integration and any APIs used by a different feature
 need their own migration tests. See [the migration guide](Adoption.md#migrate-and-troubleshoot).
+
+## Install and remove the Draft Save pilot
+
+From a checkout of the published revision, prepare a dependency-free
+SwiftPM client and a separate overlay. The preparer copies the actual reducer,
+feature boundary, model and tests from Git. The overlay adds a remote SwiftTLA
+pin, a shadow model and the shadow test. The original feature keeps the sole
+call to the fake transport.
+
+```bash
+set -euo pipefail
+repo="$(pwd -P)"
+revision="$(git rev-parse HEAD)"
+rehearsal="$(mktemp -d "${TMPDIR:-/tmp}/swifttla-shadow.XXXXXX")/rehearsal"
+python3 "$repo/scripts/prepare-draft-save-pilot.py" "$revision" "$rehearsal"
+cd "$rehearsal/DraftSavePilot"
+git init -q
+git add -- Package.swift Sources Tests
+git -c user.name='Draft Save rehearsal' -c user.email='rehearsal@example.invalid' \
+    commit -qm 'Keep the original reducer and regression'
+```
+
+On macOS, use the Xcode guard for the dependency-free baseline.
+
+```bash
+"$repo/scripts/local-validation.sh" xcode-test PlainDraftReducerTests \
+    2>&1 | tee "$rehearsal/plain-before.log"
+```
+
+Install only the overlay files. Run the resolver as a separate step, retain
+the lockfile and record the patch and footprint before testing.
+
+```bash
+cp "$rehearsal/Pilot/Package.swift" Package.swift
+cp -R "$rehearsal/Pilot/Sources/GeneratedMachineDocumentation" Sources/
+cp "$rehearsal/Pilot/Tests/PlainDraftReducerTests/DraftSaveShadowTests.swift" Tests/PlainDraftReducerTests/
+git add -- Package.swift Sources/GeneratedMachineDocumentation Tests/PlainDraftReducerTests/DraftSaveShadowTests.swift
+git diff --cached --exit-code -- Sources/PlainDraftReducer Tests/PlainDraftReducerTests/PlainDraftReducerTests.swift
+git diff --cached --stat | tee "$rehearsal/install.stat"
+git diff --cached > "$rehearsal/install.patch"
+swift --version | tee "$rehearsal/swift-version.txt"
+swift package resolve
+python3 "$repo/scripts/prepare-remote-client.py" --verify "$revision" .
+cp Package.resolved "$rehearsal/Pilot.Package.resolved"
+"$repo/scripts/local-validation.sh" swiftpm-test 'PlainDraftReducerTests|DraftSaveShadowTests' 4 \
+    2>&1 | tee "$rehearsal/pilot.log"
+python3 "$repo/scripts/prepare-remote-client.py" --verify "$revision" .
+```
+
+Retain the passing log and both pilot observations. The matching shadow and
+the seeded wrong revision must each record two authoritative writes. The test
+asserts the exact two request and revision pairs delivered through the
+original feature. The seeded case must report a divergence at event 4 even
+though both sides agree on the presentation state.
+
+Remove the overlay from this disposable checkout. Save the reverse patch,
+restore the original package and rerun its ordinary regression.
+
+```bash
+git diff --cached -R > "$rehearsal/remove.patch"
+git restore --source=HEAD --staged --worktree -- Package.swift \
+    Sources/GeneratedMachineDocumentation Tests/PlainDraftReducerTests/DraftSaveShadowTests.swift
+rm Package.resolved
+git diff HEAD --exit-code -- Package.swift Sources Tests
+"$repo/scripts/local-validation.sh" xcode-test PlainDraftReducerTests \
+    2>&1 | tee "$rehearsal/plain-after.log"
+```
+
+In a disposable Ubuntu runner, use the repository's [resource monitor](../scripts/run-with-swift-resource-monitor.sh)
+with `swift test -j 1 --configuration debug --disable-automatic-resolution -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors`
+in place of each guarded macOS test invocation. Add `--filter` with the same
+test suite names. Record actual edit and review time separately if someone
+performs the exercise. The patches describe this sample's footprint.

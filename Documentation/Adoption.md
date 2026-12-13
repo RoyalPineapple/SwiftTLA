@@ -30,42 +30,13 @@ authoritative route. Seed a second fault in the adapter that changes a
 request revision while leaving presentation state alone.
 
 The [shadow test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveShadowTests.swift)
-shows both routes. Remove the candidate adapter and SwiftTLA imports from
-the feature to return to the ordinary reducer. Its
+shows both routes. The [detached pilot rehearsal](RemoteClientRehearsal.md#install-and-remove-the-draft-save-pilot)
+installs the observer beside the ordinary feature, records the source diff
+and actual write calls, and removes the observer and dependency. Its
 [plain regression](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/PlainDraftReducerTests.swift)
 imports Swift Testing alone and exercises the
 [plain reducer](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/PlainDraftReducer.swift).
 Use synthetic events unless you have permission to reuse incident data.
-
-To rehearse the removal from the repository root, copy only that reducer and
-its test into their own SwiftPM targets. This package has zero dependencies.
-
-```bash
-set -euo pipefail
-fixture="Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests"
-plain="$(mktemp -d "${TMPDIR:-/tmp}/plain-draft-reducer.XXXXXX")"
-mkdir -p "$plain/Sources/PlainDraftReducer" "$plain/Tests/PlainDraftReducerTests"
-cp "$fixture/PlainDraftReducer.swift" "$plain/Sources/PlainDraftReducer/"
-{
-    printf '%s\n' '@testable import PlainDraftReducer'
-    cat "$fixture/PlainDraftReducerTests.swift"
-} > "$plain/Tests/PlainDraftReducerTests/PlainDraftReducerTests.swift"
-cat > "$plain/Package.swift" <<'SWIFT'
-// swift-tools-version: 6.0
-import PackageDescription
-
-let package = Package(
-    name: "PlainDraftReducer",
-    targets: [
-        .target(name: "PlainDraftReducer"),
-        .testTarget(name: "PlainDraftReducerTests", dependencies: ["PlainDraftReducer"])
-    ]
-)
-SWIFT
-```
-
-Run the derived package's tests in a disposable Swift runner. The same
-ordinary regression should still pass after the shadow has been removed.
 
 | Pilot question | What to record |
 |---|---|
