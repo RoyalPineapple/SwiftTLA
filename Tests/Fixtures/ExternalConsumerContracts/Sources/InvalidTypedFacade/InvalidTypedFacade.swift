@@ -145,3 +145,8 @@ let rejectRecursiveBoolean = { (recursion: LocalRecursion<Int, Int>) in recursio
 
 let wrongRecursiveOutput = LetRec("Output", over: IntRange(0, through: 1), taking: Int.self, { (_: LocalRecursion<Int, Int>, _: WithValue<Int>) in true }, in: { recursion in recursion(0) })
 let wrongLetResult: Expr<Int> = LetRec("Result", over: IntRange(0, through: 1), taking: Int.self, { (_: LocalRecursion<Int, Int>, _: WithValue<Int>) in 1 }, in: { _ in true })
+
+let threeParameterMacro = Macro { (first: MacroParameter<Int>, second: MacroParameter<Int>, third: MacroParameter<Int>) in
+  Assert(first + second == third)
+}
+let labeledMacroArgument = integerMacro(value: Expr<Int>(1))
