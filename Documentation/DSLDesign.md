@@ -1375,6 +1375,11 @@ parameter reference, and produces non-empty subsets with the same Swift
 element and set types. Configuration changes the domain without changing
 generated state types or the symbolic TLA+ module.
 
+For typed model expressions, `Expr(low)..<Expr(high)` builds a finite set of
+integers from `low` up to but excluding `high`. The model evaluates each bound
+once and returns the empty set when `low >= high`. Plain Swift `0..<3` produces
+a `Range<Int>`. [Range controls](../Tests/SwiftTLATests/StateExprRangeTests.swift)
+
 The next section defines configurable `Each` populations. Fixed
 `ModelCollection` declarations must be replaced by a typed set-valued
 configuration parameter of stable member IDs. Application objects are not
