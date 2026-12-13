@@ -13,6 +13,8 @@ struct StatefulBranchWitnessTests {
             return
         }
 
+        #expect(report.coverage.context.traversal?.checkingContextAccess.readsRegisters == true)
+        #expect(report.description.contains("Observed traversal path"))
         #expect(witness.violations == [.invariant(.Safe)])
         #expect(witness.trace.map(\.action) == [nil, .prepare, .finish])
         #expect(witness.trace.map(\.state.state.phase) == [0, 1, 2])

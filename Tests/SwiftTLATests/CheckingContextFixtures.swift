@@ -1,4 +1,5 @@
 import SwiftTLA
+import SwiftTLAMacros
 
 /// Instruments the checker boundary while delegating every transition to generated code.
 struct CheckingContextProbe: StateMachine {
@@ -69,5 +70,64 @@ struct CheckingContextProbe: StateMachine {
             if try !visit(successor.action, successor.machine) { break }
         }
         return found
+    }
+}
+
+@TLAModel
+enum TraversalSiblingOrder {
+    struct Configuration {
+        @TLADomain(Set<Bool>([false, true])) package let rightFirst: Bool
+        @TLADomain(Set<Bool>([false, true])) package let pathLocal: Bool
+        @TLADomain(Set<Bool>([false, true])) package let recordInspection: Bool
+    }
+
+    struct State {
+        var phase: Int = 0
+        var localReady: Bool = false
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case first, second, inspectRight, finish
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config, checking in
+            let sawRight = checking.checkingRegister(as: Bool.self, initial: false)
+            Do(Action.first, when: state.phase == 0) {
+                state.phase.set(config.rightFirst ? 2 : 1)
+                state.localReady.set(config.pathLocal && !config.rightFirst)
+            }
+            Do(Action.second, when: state.phase == 0) {
+                state.phase.set(config.rightFirst ? 1 : 2)
+                state.localReady.set(config.pathLocal && config.rightFirst)
+            }
+            Do(Action.inspectRight, when: state.phase == 2) { state.phase.set(4) }
+            Do(Action.finish, when: state.phase == 1) {
+                Guard((config.pathLocal && state.localReady) || (!config.pathLocal && sawRight))
+                state.phase.set(3)
+            }
+            ActionConstraint(on: state.phase) { _, after in
+                !config.recordInspection || after != 4 || sawRight.set(true)
+            }
+            Reachable("Finished") { state.phase == 3 }
+            Invariant("Nonnegative") { state.phase >= 0 }
+            Eventually("Progress", state.phase >= 0)
+        }
+    }
+}
+
+@TLAModel
+enum TraversalDepthRead {
+    struct State { var phase: Int = 0 }
+    enum Action: String, CaseIterable, Sendable { case advance }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state, checking in
+            Do(Action.advance, when: state.phase == 0) {
+                Guard(checking.checkingLevel == 1)
+                state.phase.set(1)
+            }
+            Reachable("Advanced") { state.phase == 1 }
+        }
     }
 }
