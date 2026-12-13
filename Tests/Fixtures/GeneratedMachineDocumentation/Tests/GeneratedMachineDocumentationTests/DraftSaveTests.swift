@@ -28,11 +28,7 @@ struct DraftSaveTests {
     func repairedBadgeIsTruthfulWithinTheFiniteModel() throws {
         let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
         let report = try start.checkReport(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 2_048)
-        #expect(report.startingSnapshots == [start.snapshot])
-        #expect(report.coverage.context.startingSelection == .currentSnapshot)
-        #expect(report.coverage.searchIdentity == .fullSnapshot)
-        #expect(report.coverage.stopReason == .exhausted)
-        #expect(report.coverage.propertyResults[.truthfulBadge]?.observed == .satisfied)
+        requireDraftSaveInvariants(report, scope: .init(start: start, invariants: [.truthfulBadge], maximumStates: 2_048))
 
         var editor = start
         for action in [DraftSave.Action.edit, .save, .edit, .acknowledged(request: 1)] {
