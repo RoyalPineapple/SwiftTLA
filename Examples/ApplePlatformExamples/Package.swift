@@ -1,5 +1,6 @@
 // swift-tools-version: 5.9
 
+import CompilerPluginSupport
 import Foundation
 import PackageDescription
 
@@ -15,10 +16,12 @@ let package = Package(
     name: "ApplePlatformExamples",
     platforms: [.macOS(.v14)],
     products: [
+        .library(name: "AccessoryReset", targets: ["AccessoryReset"]),
         .library(name: "Bluetooth", targets: ["Bluetooth"]),
         .library(name: "AVPipeline", targets: ["AVPipeline"]),
         .library(name: "MergeAlgorithm", targets: ["MergeAlgorithm"]),
         .library(name: "SortAlgorithms", targets: ["SortAlgorithms"]),
+        .executable(name: "accessory-reset-example", targets: ["AccessoryResetExample"]),
         .executable(name: "bluetooth-example", targets: ["BluetoothExample"]),
         .executable(name: "bluetooth-cli", targets: ["BluetoothCLI"]),
         .executable(name: "av-pipeline-example", targets: ["AVPipelineExample"]),
@@ -26,9 +29,29 @@ let package = Package(
         .executable(name: "sort-visualizer", targets: ["SortVisualizer"])
     ],
     dependencies: [
-        .package(name: "SwiftTLA", path: "../..")
+        .package(name: "SwiftTLA", path: "../.."),
+        .package(url: "https://github.com/swiftlang/swift-syntax", exact: "602.0.0")
     ],
     targets: [
+        .target(name: "AccessoryPolicy", dependencies: [
+            .product(name: "SwiftTLA", package: "SwiftTLA"),
+            .product(name: "SwiftTLADeclarations", package: "SwiftTLA")
+        ]),
+        .macro(name: "AccessoryModelPlugin", dependencies: [
+            "AccessoryPolicy",
+            .product(name: "SwiftTLA", package: "SwiftTLA"),
+            .product(name: "SwiftTLAModelExpansion", package: "SwiftTLA"),
+            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
+        ]),
+        .target(
+            name: "AccessoryReset",
+            dependencies: [
+                "AccessoryPolicy", "AccessoryModelPlugin",
+                .product(name: "SwiftTLA", package: "SwiftTLA"),
+                .product(name: "SwiftTLAMacros", package: "SwiftTLA")
+            ]
+        ),
         .target(
             name: "Bluetooth",
             dependencies: [
@@ -58,6 +81,10 @@ let package = Package(
             ]
         ),
         .executableTarget(
+            name: "AccessoryResetExample",
+            dependencies: ["AccessoryReset"]
+        ),
+        .executableTarget(
             name: "SortVisualizer",
             dependencies: ["SortAlgorithms"]
         ),
@@ -85,7 +112,7 @@ let package = Package(
             dependencies: [
                 .product(name: "SwiftTLANativeCompiler", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
-                "Bluetooth", "AVPipeline", "MergeAlgorithm"
+                "AccessoryReset", "Bluetooth", "AVPipeline", "MergeAlgorithm"
             ]
         )
     ]

@@ -80,10 +80,11 @@ package enum PairedModelSource {
             second: .init(role: second.handle, model: second.specification),
             wires: wires, capacity: specification.capacity ?? PairedMachines.defaultCapacity)
         let read = try Rules(specification: specification, first: first, second: second, quiet: wired.isQuiet,
-            invariantLocation: invariantLocation)
+            linked: linked, invariantLocation: invariantLocation)
         return Reading(machines: PairedMachines(name: wired.name, first: wired.first, second: wired.second,
             wires: wired.wires, capacity: wired.capacity, invariants: read.invariants,
-            reachabilityProperties: read.reachabilityProperties, temporalProperties: read.temporalProperties),
+            reachabilityProperties: read.reachabilityProperties, temporalProperties: read.temporalProperties,
+            ruleLibraryInstances: read.libraryInstances),
             first: first, second: second, ownInvariantLocations: read.invariantLocations)
     }
 
@@ -103,11 +104,15 @@ package enum PairedModelSource {
         var invariantLocations: [String: String] = [:]
         var reachabilityProperties: [NamedStatePredicate] = []
         var temporalProperties: [NamedTemporal] = []
+        var libraryInstances: [FormalModuleInstance] = []
 
         init(specification: PairedSpecificationSyntax.Specification, first: Member, second: Member, quiet: StateExpr,
-             invariantLocation: ((FunctionCallExprSyntax) -> String?)?) throws {
+             linked: LinkedDeclarations, invariantLocation: ((FunctionCallExprSyntax) -> String?)?) throws {
             // The two models may each declare a type with the same name, so the pair names a type through its model.
-            let parser = ParserSession(sourceTypes: SourceTypeMetadata(enums: first.enums + second.enums))
+            let handles = [first.handle, second.handle, specification.linkHandle]
+            let parser = ParserSession(sourceTypes: SourceTypeMetadata(enums: first.enums + second.enums),
+                importedModules: linked.modules, linkedLibraries: ParserSession.readLinkedLibraries(linked.librarySources),
+                scope: .empty.extending(bindings: handles.map { ($0, .variable($0)) }))
             var scope = ParserSession.TypedFacadeScope.empty
                 .extending(binding: PairedModelSource.bindingName(specification.linkHandle, "isQuiet"), to: quiet, shape: .bool)
             var known = quiet.freeVariableNames
@@ -132,7 +137,9 @@ package enum PairedModelSource {
                 throw SourceParseDiagnostic(message: "The pair's closure could not be read.", source: specification.closure)
             }
             func value(_ expression: ExprSyntax, at source: some SyntaxProtocol) throws -> StateExpr {
-                guard let value = parser.decodeTypedFacadeValue(expression, scope: scope) else {
+                let decoded = parser.decodeTypedFacadeValue(expression, scope: scope)
+                if let diagnostic = parser.linkedLibraryDiagnostic { throw diagnostic }
+                guard let value = decoded else {
                     throw SourceParseDiagnostic(
                         message: parser.algorithmParseFailure ?? "A rule of a pair reads Int, Bool, String and enum state fields "
                             + "of the two machines, link.isQuiet and earlier let bindings.",
@@ -198,6 +205,7 @@ package enum PairedModelSource {
                         source: source)
                 }
             }
+            libraryInstances = try parser.linkedLibraryInstances()
         }
     }
 

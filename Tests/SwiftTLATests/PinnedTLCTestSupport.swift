@@ -37,7 +37,7 @@ func pinnedTLCRun(
     return try pinnedTLCRun(bundle: bundle, id: id)
 }
 
-private func pinnedTLCRun(
+func pinnedTLCRun(
     bundle: TLAModuleBundle, id: String
 ) throws -> (outcome: TLCExecutionOutcome, output: String) {
     let project = packageRoot()

@@ -176,6 +176,14 @@ if hasPorts {
 
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests") {
     // Shared declarations in their own module, for the tests of models that name them.
+    // Check the Apple app's actual library and plugin on both hosts without requiring SwiftUI.
+    package.targets.append(.target(name: "AccessoryPolicy", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
+        path: "Examples/ApplePlatformExamples/Sources/AccessoryPolicy", swiftSettings: settings))
+    package.targets.append(.macro(name: "AccessoryModelPlugin", dependencies: [
+        "AccessoryPolicy", "SwiftTLA", "SwiftTLAModelExpansion",
+        .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+        .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
+    ], path: "Examples/ApplePlatformExamples/Sources/AccessoryModelPlugin", swiftSettings: settings))
     package.targets.append(.target(name: "SharedTypeFixtures", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
         path: "Tests/SharedTypeFixtures", swiftSettings: settings))
     package.targets.append(.macro(name: "LibraryFixturePlugin", dependencies: [
@@ -189,7 +197,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SwiftTLA",
             "SwiftTLAMacros",
             "SwiftTLADeclarationExpansion", "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
-            "SharedTypeFixtures", "LibraryFixturePlugin",
+            "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",
             "SwiftTLANativeCompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity",

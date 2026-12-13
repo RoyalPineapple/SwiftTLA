@@ -4,5 +4,5 @@ import ProjectDescription
 // `tuist generate` in its own folder. The generated projects are not committed.
 let workspace = Workspace(
     name: "SwiftTLAExamples",
-    projects: ["SortVisualizer", "SortedMerge", "BluetoothBrowser", "Camera"]
+    projects: ["AccessoryResetDemo", "SortVisualizer", "SortedMerge", "BluetoothBrowser", "Camera"]
 )

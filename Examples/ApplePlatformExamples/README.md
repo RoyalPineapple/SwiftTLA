@@ -1,11 +1,11 @@
-# A camera, a Bluetooth browser, a sorted merge and a sort visualizer
+# SwiftTLA apps for macOS
 
 Open this folder’s `Package.swift` in Xcode and run one of the macOS apps. The examples use the local SwiftTLA package. macOS will ask for camera or Bluetooth access when the corresponding app uses the device.
 
 ## Run the examples as apps
 
 Each windowed example is its own small [Tuist](https://tuist.dev) project under `Apps/`, in one workspace:
-Sort Visualizer, Sorted Merge, Bluetooth Browser and Camera. A project compiles this package's own SwiftUI
+Accessory Reset, Sort Visualizer, Sorted Merge, Bluetooth Browser and Camera. A project compiles this package's own SwiftUI
 sources and links this package's library, so there is one copy of the code. The generated Xcode projects
 are not committed. The Tuist version is pinned in `Apps/mise.toml`; with [mise](https://mise.jdx.dev),
 `mise install` in that folder gets it.
@@ -27,6 +27,22 @@ open Derived/Build/Build/Products/Debug/SortVisualizer.app
 
 `swift run sort-visualizer` and the other executable products still work. They open from Terminal as bare
 executables, not as app bundles.
+
+## Accessory Reset
+
+Run the `AccessoryResetDemo` scheme in the workspace or `accessory-reset-example` in the package.
+The [model](Sources/AccessoryReset/AccessoryResetPair.swift) runs a hub and an accessory.
+No Bluetooth hardware is involved.
+
+A hub reset can leave the accessory reporting a connection after the hub loses power.
+Once both message queues are empty, the check applies the [shared policy](Sources/AccessoryPolicy/ResetPolicy.swift).
+A connected accessory requires a powered hub. Both invariants call that policy through the same linked library.
+Replay the failure, install reset notifications, then check the same rule again.
+Installation also sends a disconnect so it can repair a connection left over from an earlier reset.
+
+The hub can power on independently. Connecting the accessory sends a request to the hub.
+The checker can explore message delivery as a separate step. In the app a single send includes delivery.
+If the unpowered hub refuses the request, both machines and their queues retain their previous state.
 
 ## Browse a peripheral
 

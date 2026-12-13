@@ -72,6 +72,7 @@ struct ExternalConsumerBuildMeasurement {
 /// so a declaration from one file is first seen from inside another.
 func runExternalGeneratedConsumer(files: [(name: String, source: String)], packageInternal: Bool = false,
                                   usingCompiler: Bool = false,
+                                  linkedLibrary: (module: String, plugin: String)? = nil,
                                   recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil) throws -> (status: Int32, output: String) {
     if recordBuild != nil, externalConsumerScratch == nil {
         throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "Measure through scripts/local-validation.sh."])
@@ -88,12 +89,14 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
     }
     return try compileAgainstTestProducts(
         inputs: inputs, moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
-        usingCompiler: usingCompiler, packageInternal: packageInternal, run: true, recordBuild: recordBuild)
+        usingCompiler: usingCompiler, packageInternal: packageInternal, run: true, linkedLibrary: linkedLibrary,
+        recordBuild: recordBuild)
 }
 
 private func compileAgainstTestProducts(
     inputs: [URL], moduleName: String, parseAsLibrary: Bool, strict: Bool,
     usingCompiler: Bool, packageInternal: Bool, run: Bool,
+    linkedLibrary: (module: String, plugin: String)? = nil,
     recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil
 ) throws -> (status: Int32, output: String) {
     try withSerializedExternalPackageBuild {
@@ -116,10 +119,15 @@ private func compileAgainstTestProducts(
                       "SwiftParser", "SwiftParserDiagnostics", "SwiftSyntaxBuilder", "SwiftSyntax",
                       "SwiftSyntax509", "SwiftSyntax510", "SwiftSyntax600", "SwiftSyntax601", "SwiftSyntax602"]
         }
+        var plugins = ["SwiftTLADeclarationPlugin", "SwiftTLAModelPlugin"]
+        if let linkedLibrary {
+            names.append(linkedLibrary.module)
+            plugins.append(linkedLibrary.plugin)
+        }
         let swiftLinkInputs = try names.flatMap {
             try externalConsumerObjects($0, products: products, usesSwift: true)
         }
-        let pluginArguments = try ["SwiftTLADeclarationPlugin", "SwiftTLAModelPlugin"].flatMap { name in
+        let pluginArguments = try plugins.flatMap { name in
             guard let executable = [name, name + "-tool"].map({ products.appendingPathComponent($0) })
                 .first(where: { fm.isExecutableFile(atPath: $0.path) }) else { throw CocoaError(.fileNoSuchFile) }
             return ["-load-plugin-executable", executable.path + "#" + name]
