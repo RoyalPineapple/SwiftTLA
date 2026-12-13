@@ -49,7 +49,7 @@ func runReference(arguments: [String]) throws {
         retained: output, invocation: .finiteGraph, renderedActions: [], process: TLCProcessAdapter(),
         supplementalJar: supplementalJar, referenceCache: comparing ? .requireHit : .readThrough)
     print("reference \(arguments[2]): \(outcome)")
-    if case .failed = outcome { throw UpstreamTLCParityError.invalidOutcome(String(describing: outcome)) }
+    guard !outcome.isToolFailure else { throw UpstreamTLCParityError.invalidOutcome(String(describing: outcome)) }
     if arguments[0] == "compare-witness" {
         guard outcome == .safetyViolation,
               let entry = try modelValidationScenarios(caseID: arguments[2]).first else {

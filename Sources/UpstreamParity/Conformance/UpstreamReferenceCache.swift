@@ -66,7 +66,7 @@ enum UpstreamReferenceCache {
                 stdout: String(contentsOf: entry.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8),
                 stderr: String(contentsOf: entry.appendingPathComponent("logs/tlc.stderr.log"), encoding: .utf8))
             let outcome = TLCExecutionOutcome(process: result, invocation: request.invocation)
-            if case .failed = outcome { throw UpstreamTLCParityError.invalidOutcome("failed upstream capture") }
+            guard !outcome.isToolFailure else { throw UpstreamTLCParityError.invalidOutcome("failed upstream capture") }
             try fm.copyItem(at: entry, to: output)
             print("upstream reference hit \(request.caseID) \(key)")
             return outcome
@@ -76,7 +76,7 @@ enum UpstreamReferenceCache {
             throw UpstreamTLCParityError.invalidOutcome("no upstream capture for these inputs: \(request.caseID) \(key)")
         }
         let outcome = try process.run(request, retainingIn: output)
-        if case .failed = outcome { return outcome }
+        guard !outcome.isToolFailure else { return outcome }
         let environment = ProcessInfo.processInfo.environment
         let files = try hashes(in: output)
         guard request.invocation != .finiteGraph || outcome != .completed || files["graph-events.bin.gz"] != nil else {

@@ -22,6 +22,16 @@ package enum TLCExecutionOutcome: Equatable, Sendable {
   case integerRepresentationLimit(expression: String, exitStatus: Int32)
   case failed(exitStatus: Int32)
 
+  package var isToolFailure: Bool {
+    switch self {
+    case .integerRepresentationLimit, .failed:
+      true
+    case .completed, .assumptionViolation, .deadlock, .safetyViolation, .livenessViolation,
+         .temporalTautology, .assertionViolation:
+      false
+    }
+  }
+
   init(process: TLCProcessResult, invocation: TLCInvocationKind) {
     let exitStatus = process.status
     // The pinned TLC maps EC.TLC_LIVE_FORMULA_TAUTOLOGY (2253) to status 77.
