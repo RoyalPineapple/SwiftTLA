@@ -85,7 +85,7 @@ struct TransitionPropertyTests {
             Issue.record("Expected a resolved always predicate")
             return
         }
-        guard case .letValue(let binding) = query.expression.operation else {
+        guard case .letValue(let binding, false) = query.expression.operation else {
             Issue.record("Expected the resolved alias binding")
             return
         }

@@ -204,9 +204,11 @@ extension StateExpr {
                 }
             })
         case .recursiveCall(let n, let a): return .recursiveCall(n, a.map(sub))
-        case .letValue(let binder, let value, let body):
+        case .letValue(let binder, let value, let body), .swiftLetValue(let binder, let value, let body):
             let scoped = underBinder(binder, body: body)
-            return .letValue(scoped.name, sub(value), scoped.body)
+            let initializer = sub(value)
+            return expr.isSwiftLetValue
+                ? .swiftLetValue(scoped.name, initializer, scoped.body) : .letValue(scoped.name, initializer, scoped.body)
         case .variantSwitch(let subject, let arms):
             return .variantSwitch(sub(subject), arms.map { arm in
                 let scoped = underParameters(arm.bindings.compactMap { $0 }, body: arm.body)
@@ -387,8 +389,10 @@ extension StateExpr {
                 }
                 return .operatorApplication(renamedOperator, renamedArguments)
             case .recursiveCall(let name, let arguments): return .recursiveCall(rename(name), arguments.map(visit))
-            case .letValue(let name, let value, let body):
-                return .letValue(name, visit(value), visitUnderBindings([name], body))
+            case .letValue(let name, let value, let body), .swiftLetValue(let name, let value, let body):
+                let initializer = visit(value)
+                let result = visitUnderBindings([name], body)
+                return expression.isSwiftLetValue ? .swiftLetValue(name, initializer, result) : .letValue(name, initializer, result)
             case .variantSwitch(let subject, let arms):
                 return .variantSwitch(visit(subject), arms.map { arm in
                     StateVariantArm(caseName: arm.caseName, labels: arm.labels, bindings: arm.bindings,

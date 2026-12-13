@@ -388,11 +388,17 @@ public indirect enum StateExpr: Hashable, Sendable {
     case recursiveCall(String, [StateExpr])
     /// A scoped TLA+ `LET name == value IN body` value expression.
     case letValue(String, StateExpr, StateExpr)
+    /// A Swift local whose initializer runs before the body, even if the body never reads it.
+    case swiftLetValue(String, StateExpr, StateExpr)
     case letIn([LocalOperator], StateExpr)
     /// A `switch` over a value of an enum whose cases carry payloads: one arm for each case, in declaration order.
     /// TLA+ reads it as a `CASE` on the record's tag with a `LET` for each bound payload value.
     case variantSwitch(StateExpr, [StateVariantArm])
 
+    var isSwiftLetValue: Bool {
+        if case .swiftLetValue = self { return true }
+        return false
+    }
 }
 
 /// One arm of a `switch` over an enum whose cases carry payloads: the case, its payload labels (nil when the payload

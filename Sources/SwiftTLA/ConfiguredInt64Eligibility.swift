@@ -220,7 +220,7 @@ extension CompiledProgram {
                 guard type == .bool, children.map(\.resultType) == [.bool] else { return false }
             case .ifThenElse:
                 guard children.map(\.resultType) == [.bool, type, type] else { return false }
-            case .letValue(let binder):
+            case .letValue(let binder, _):
                 guard children.count == 2, bindingTypes[binder] == children[0].resultType,
                       children[1].resultType == type else { return false }
                 // Fallible sites inside a scalar LET need a scope-aware failure route.

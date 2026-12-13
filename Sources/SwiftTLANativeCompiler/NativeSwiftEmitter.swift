@@ -490,6 +490,14 @@ struct NativeSwiftEmitter {
 
     func binder(_ id: BinderID) -> String { "_\(program.binderNames[id]!)_\(id.ordinal)" }
 
+    private func localValueBinding(named name: String, type: CompiledValueType, value: String,
+                                   eager: Bool) throws -> (declaration: String, read: String) {
+        if eager {
+            return ("let \(name): \(try swiftType(type)) = \(value)\n_ = \(name)", name)
+        }
+        return try (cachedBinding(named: name, type: type, value: value), "(try \(name)())")
+    }
+
     func cachedBinding(named name: String, type: CompiledValueType, value: String) throws -> String {
         let valueType = try swiftType(type)
         return """
@@ -928,7 +936,7 @@ struct NativeSwiftEmitter {
                 case .boundValue(let binding): reads.insert(binding)
                 case .setFilter(let binding), .setMap(let binding), .forAll(let binding),
                      .exists(let binding), .choose(let binding), .sequenceSelect(let binding),
-                     .functionLiteral(let binding), .letValue(let binding): bound.insert(binding)
+                     .functionLiteral(let binding), .letValue(let binding, _): bound.insert(binding)
                 case .foldFunction(let bindings, _): bound.formUnion(bindings)
                 case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
                 case .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
@@ -1170,14 +1178,14 @@ struct NativeSwiftEmitter {
             let noBody = try recursiveBody(no, function: function, depthGuard: depthGuard,
                 state: state, substitutions: substitutions, activeFunctions: activeFunctions, hasPendingReturns: hasPendingReturns)
             return "if \(predicate) {\n\(yesBody)\n} else {\n\(noBody)\n}"
-        case .binding(let binderID, let value, let body):
+        case .binding(let binderID, let value, let body, let eager):
             let valueCode = try expression(value, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+            let binding = try localValueBinding(named: binder(binderID), type: value.resultType, value: valueCode, eager: eager)
             var nested = substitutions
-            nested[binderID] = "(try \(binder(binderID))())"
+            nested[binderID] = binding.read
             let bodyCode = try recursiveBody(body, function: function, depthGuard: depthGuard,
                 state: state, substitutions: nested, activeFunctions: activeFunctions, hasPendingReturns: hasPendingReturns)
-            let binding = try cachedBinding(named: binder(binderID), type: value.resultType, value: valueCode)
-            return "\(binding)\n\(bodyCode)"
+            return "\(binding.declaration)\n\(bodyCode)"
         case .call(let target, let arguments, let body):
             let callee = program[target]
             let readParameters = operatorInputs(target).readParameters
@@ -1276,7 +1284,7 @@ struct NativeSwiftEmitter {
             case .boundValue(let binder): referenced.insert(binder)
             case .setFilter(let binder), .setMap(let binder), .forAll(let binder),
                  .exists(let binder), .choose(let binder), .sequenceSelect(let binder),
-                 .functionLiteral(let binder), .letValue(let binder):
+                 .functionLiteral(let binder), .letValue(let binder, _):
                 bound.insert(binder)
             case .foldFunction(let binders, _): bound.formUnion(binders)
             case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
@@ -2138,10 +2146,13 @@ struct NativeSwiftEmitter {
             var nested = substitutions
             var arguments: [String] = []
             let callOrdinal = ordinal(for: node)
-            for ((parameter, type), argument) in zip(function.parameters, node.children) {
+            for (index, pair) in zip(function.parameters, node.children).enumerated() {
+                let ((parameter, type), argument) = pair
                 let name = "_membershipArgument\(callOrdinal)_\(parameter.ordinal)"
-                arguments.append(try cachedBinding(named: name, type: type, value: emit(argument)))
-                nested[parameter] = "(try \(name)())"
+                let binding = try localValueBinding(named: name, type: type, value: emit(argument),
+                    eager: index < function.eagerArgumentCount)
+                arguments.append(binding.declaration)
+                nested[parameter] = binding.read
             }
             let domainGuard = try function.domainGuard.map {
                 "guard \(try expression($0, state: state, substitutions: nested, activeFunctions: activeFunctions)) else { throw NativeMachineEvaluationError.functionArgumentOutsideDomain }"
@@ -2159,17 +2170,17 @@ struct NativeSwiftEmitter {
             \(result.declaration)
             return \(result.call)
             """
-        case .letValue(let binding):
+        case .letValue(let binding, let eager):
             let name = "_membershipBinding\(ordinal(for: node))_\(binding.ordinal)"
             var nested = substitutions
-            nested[binding] = "(try \(name)())"
-            let value = try cachedBinding(named: name, type: node.children[0].resultType, value: emit(node.children[0]))
+            let value = try localValueBinding(named: name, type: node.children[0].resultType, value: emit(node.children[0]), eager: eager)
+            nested[binding] = value.read
             let previous = successorBindings[binding]
-            successorBindings[binding] = (node.children[0], substitutions)
+            if !eager { successorBindings[binding] = (node.children[0], substitutions) }
             defer { successorBindings[binding] = previous }
             let result = try membershipPredicate(node.children[1], state: state, substitutions: nested,
                 activeFunctions: activeFunctions, membershipFunctions: membershipFunctions)
-            body = "\(value)\n\(result.declaration)\nreturn \(result.call)"
+            body = "\(value.declaration)\n\(result.declaration)\nreturn \(result.call)"
         default:
             if let members = try nominalSetElements(node, state: state,
                 substitutions: substitutions, activeFunctions: activeFunctions) {
@@ -2682,7 +2693,7 @@ struct NativeSwiftEmitter {
             }
         }
         let range = iteration.children[0], body = iteration.children[1]
-        guard case .letValue(let element) = body.operation,
+        guard case .letValue(let element, false) = body.operation,
               let arrayReference = indexedArray(range, index: index, lookup: body.children[0]),
               arrayReference.operation == .boundValue(binding), arrayReference.resultType == receiver.resultType
         else { return nil }
@@ -2724,22 +2735,20 @@ struct NativeSwiftEmitter {
             }
             body += hasOtherwise ? "return \(try emit(node.children.count - 1))" : "throw NativeMachineEvaluationError.noMatchingCase"
             return "(try { () throws -> \(try swiftType(result)) in\n\(body)\n}())"
-        case .letValue(let binding):
-            if let direct = try arrayTraversal(receiver: node.children[0], binding: binding, traversal: node.children[1],
+        case .letValue(let binding, let eager):
+            if !eager, let direct = try arrayTraversal(receiver: node.children[0], binding: binding, traversal: node.children[1],
                 state: state, substitutions: substitutions, activeFunctions: activeFunctions) {
                 return direct
             }
             let result = node.resultType
+            let value = try localValueBinding(named: binder(binding), type: childType(0), value: emit(0), eager: eager)
             var nested = substitutions
-            nested[binding] = "(try \(binder(binding))())"
-            let valueType = childType(0)
-            let valueCode = try emit(0)
+            nested[binding] = value.read
             let previous = successorBindings[binding]
-            successorBindings[binding] = (node.children[0], substitutions)
+            if !eager { successorBindings[binding] = (node.children[0], substitutions) }
             defer { successorBindings[binding] = previous }
             let bodyCode = try self.expression(node.children[1], state: state, substitutions: nested, activeFunctions: activeFunctions)
-            let declaration = try cachedBinding(named: binder(binding), type: valueType, value: valueCode)
-            return "(try { () throws -> \(try swiftType(result)) in\n\(declaration)\nreturn \(bodyCode)\n}())"
+            return "(try { () throws -> \(try swiftType(result)) in\n\(value.declaration)\nreturn \(bodyCode)\n}())"
         case .variantSwitch(let arms):
             // Swift's own switch over the authored enum: one case for each arm, binding each named payload value.
             guard case .named(let name) = childType(0), let variant = program.enums.variants[name] else {

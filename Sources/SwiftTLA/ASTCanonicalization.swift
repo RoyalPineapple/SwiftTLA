@@ -262,7 +262,7 @@ private enum StateKeyBinding {
     case forall
     case exists
     case choose(_SelectionResultTypeHint?)
-    case letValue
+    case letValue(eager: Bool)
 }
 
 private enum FormalOperatorKeyStyle {
@@ -324,7 +324,9 @@ func stateKey(_ expression: StateExpr, environment: [String: String], next: inou
                     default: "choose"
                     }
                     return "\(kind)(\(values[0]),\(canonical),\(values[1]))"
-                case .letValue: return "letValue(\(canonical),\(values[0]),\(values[1]))"
+                case .letValue(let eager):
+                    let name = eager ? "swiftLetValue" : "letValue"
+                    return "\(name)(\(canonical),\(values[0]),\(values[1]))"
                 }
             })
             tasks.append(.expression(body, environment: extended))
@@ -533,8 +535,8 @@ func stateKey(_ expression: StateExpr, environment: [String: String], next: inou
                 schedule(arguments, environment: environment) {
                     "recursive(\(name),\($0.joined(separator: ",")))"
                 }
-            case .letValue(let name, let value, let body):
-                tasks.append(.bind(.letValue, variable: name, body: body, environment: environment))
+            case .letValue(let name, let value, let body), .swiftLetValue(let name, let value, let body):
+                tasks.append(.bind(.letValue(eager: expression.isSwiftLetValue), variable: name, body: body, environment: environment))
                 tasks.append(.expression(value, environment: environment))
             case .variantSwitch(let subject, let arms):
                 var descriptions: [String] = []

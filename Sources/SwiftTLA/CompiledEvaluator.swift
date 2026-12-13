@@ -730,7 +730,7 @@ struct CompiledEvaluator: Sendable {
                 } else {
                     tasks.append(.expression(body, callScope))
                 }
-                scheduleEagerArguments(eager, scope: callScope, tasks: &tasks)
+                scheduleEagerBindings(eager, scope: callScope, tasks: &tasks)
 
             case .boundEnabledness(let id):
                 let argument = try popValue(from: &values)
@@ -970,7 +970,7 @@ struct CompiledEvaluator: Sendable {
                     } else {
                         tasks.append(.expression(function.body, callScope))
                     }
-                    scheduleEagerArguments(function.parameters.prefix(function.eagerArgumentCount).map(\.binder),
+                    scheduleEagerBindings(function.parameters.prefix(function.eagerArgumentCount).map(\.binder),
                         scope: callScope, tasks: &tasks)
                 case .checkedCall:
                     throw CompiledEvaluationError.unresolvedOperator
@@ -980,13 +980,14 @@ struct CompiledEvaluator: Sendable {
                         arguments: arguments,
                         argumentScope: scope
                     ))
-                case .letValue(let binder):
+                case .letValue(let binder, let eager):
                     let boundExpression = expression.children[0]
                     let body = expression.children[1]
 
                     var bodyScope = scope
                     bodyScope.bindings = bodyScope.bindings.binding(boundExpression, from: scope, to: binder, retainingIn: &pendingArguments)
                     tasks.append(.expression(body, bodyScope))
+                    if eager { scheduleEagerBindings([binder], scope: bodyScope, tasks: &tasks) }
                 case .randomSubset where expression.children.count == 2 &&
                     expression.children[1].computation.operation == .functionSet:
                     let space = expression.children[1].computation
@@ -1026,7 +1027,7 @@ struct CompiledEvaluator: Sendable {
 }
 
 private extension CompiledEvaluator {
-    func scheduleEagerArguments(_ binders: [BinderID], scope: EvaluatorScope, tasks: inout [EvaluatorTask]) {
+    func scheduleEagerBindings(_ binders: [BinderID], scope: EvaluatorScope, tasks: inout [EvaluatorTask]) {
         for binder in binders.reversed() {
             tasks.append(.discardEvaluatedValue)
             tasks.append(.expression(.boundValue(binder), scope))

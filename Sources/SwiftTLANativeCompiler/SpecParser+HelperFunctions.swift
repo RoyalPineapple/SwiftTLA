@@ -249,7 +249,7 @@ extension ParserSession {
             throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: last)
         }
         var result = try decodeHelperExpression(resultSyntax, scope: scope, helper: name)
-        for binding in lets.reversed() { result = .letValue(binding.name, binding.value, result) }
+        for binding in lets.reversed() { result = .swiftLetValue(binding.name, binding.value, result) }
         return result
     }
 

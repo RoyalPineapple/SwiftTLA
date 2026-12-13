@@ -1267,12 +1267,10 @@ enum AlgorithmLowerer {
                     }
                 )
             case .recursiveCall(let name, let arguments): return .recursiveCall(name, arguments.map { rewritten($0, localRoots: localRoots) })
-            case .letValue(let name, let value, let body):
-                return .letValue(
-                    name,
-                    rewritten(value, localRoots: localRoots),
-                    rewritten(body, localRoots: localRoots.subtracting([name]))
-                )
+            case .letValue(let name, let value, let body), .swiftLetValue(let name, let value, let body):
+                let initializer = rewritten(value, localRoots: localRoots)
+                let result = rewritten(body, localRoots: localRoots.subtracting([name]))
+                return expression.isSwiftLetValue ? .swiftLetValue(name, initializer, result) : .letValue(name, initializer, result)
             case .variantSwitch(let subject, let arms):
                 return .variantSwitch(rewritten(subject, localRoots: localRoots), arms.map { arm in
                     StateVariantArm(caseName: arm.caseName, labels: arm.labels, bindings: arm.bindings,

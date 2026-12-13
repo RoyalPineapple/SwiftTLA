@@ -102,7 +102,7 @@ extension StateExpr {
                 }
             case .recursiveCall(_, let arguments):
                 schedule(arguments, bound: bound)
-            case .letValue(let name, let value, let body):
+            case .letValue(let name, let value, let body), .swiftLetValue(let name, let value, let body):
                 pending.append((value, bound))
                 pending.append((body, bound.union([name])))
             case .variantSwitch(let subject, let arms):

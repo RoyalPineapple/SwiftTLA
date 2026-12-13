@@ -280,7 +280,7 @@ extension CompiledOperation {
             }
             let expression = PrefixOperatorExprSyntax(operator: op, operand: args[0]).expression
             return self == .domain || self == .unionAll ? expression : .parentheses(expression)
-        case .letValue(let binder) where args.count == 2:
+        case .letValue(let binder, _) where args.count == 2:
             let definition = try OperatorDeclSyntax(binderName(binder), body: args[0])
             return try .parentheses(LetInExprSyntax(definitions: [definition], body: args[1]).expression)
         case .functionSet where args.count == 2:

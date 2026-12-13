@@ -81,7 +81,7 @@ package enum CompiledOperation: Hashable, Sendable {
     case randomSubset
     case randomElement
     case foldFunction([BinderID], SequenceFoldDirection)
-    case letValue(BinderID)
+    case letValue(BinderID, eager: Bool = false)
     case call(ResolvedFunctionID)
     case checkedCall(CheckedOperatorCall, origin: OperatorID?, operatorParameters: Set<OperatorID>)
     case operatorApplication(CompiledFormalOperator, [CompiledFormalCallArgument])
@@ -339,8 +339,8 @@ extension CompiledExpression {
     package static func operatorApplication(_ operation: CompiledFormalOperator, _ arguments: [CompiledFormalCallArgument]) -> Self {
         .init(operation: .operatorApplication(operation, arguments), children: [])
     }
-    package static func letValue(_ binder: BinderID, _ value: Self, _ body: Self) -> Self {
-        .init(operation: .letValue(binder), children: [value, body])
+    package static func letValue(_ binder: BinderID, _ value: Self, _ body: Self, eager: Bool = false) -> Self {
+        .init(operation: .letValue(binder, eager: eager), children: [value, body])
     }
     package static func letIn(_ declarations: [OperatorID], _ body: Self) -> Self {
         .init(operation: .letIn(declarations), children: [body])

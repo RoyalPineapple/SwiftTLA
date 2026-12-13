@@ -124,10 +124,11 @@ extension CompiledProgram {
             case .enabledAction, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                  .nextState, .stutteringStep:
                 effect.requiresCompleteState = true
-            case .letValue(let binder):
+            case .letValue(let binder, let eager):
                 guard children.count == 2 else { throw CompiledEvaluationError.unresolvedOperator }
                 effect = children[1]
-                if effect.binders.remove(binder) != nil { effect.formUnion(children[0]) }
+                let isRead = effect.binders.remove(binder) != nil
+                if eager || isRead { effect.formUnion(children[0]) }
             case .variantSwitch(let arms):
                 // An arm's bound payload values are reads of the subject.
                 guard children.count == arms.count + 1 else { throw CompiledEvaluationError.unresolvedOperator }
@@ -143,9 +144,10 @@ extension CompiledProgram {
                 effect = functionEffects[id.ordinal]
                 let demanded = effect.binders
                 effect.binders.subtract(functions[id.ordinal].parameters.map(\.binder))
-                for (parameter, argument) in zip(functions[id.ordinal].parameters, children)
-                    where demanded.contains(parameter.binder) {
-                    effect.formUnion(argument)
+                let function = functions[id.ordinal]
+                for (index, pair) in zip(function.parameters, children).enumerated()
+                    where index < function.eagerArgumentCount || demanded.contains(pair.0.binder) {
+                    effect.formUnion(pair.1)
                 }
             case .operatorReference, .operatorApplication, .checkedCall, .letIn:
                 throw CompiledEvaluationError.unresolvedOperator

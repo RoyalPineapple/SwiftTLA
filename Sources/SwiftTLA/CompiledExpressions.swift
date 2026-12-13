@@ -149,6 +149,14 @@ extension CompiledExpression {
                 if let declaration = operators[id] {
                     let nested = bind(declaration.parameters, to: arguments, in: operation.scope, from: argumentScope)
                     visit(declaration.body, scope: nested)
+                    if declaration.evaluatesArgumentsEagerly {
+                        for (parameter, argument) in zip(declaration.parameters, arguments) {
+                            if case .value(let binder, _) = parameter, case .value(let value) = argument {
+                                demandedValues[id, default: []].insert(binder)
+                                visit(value, scope: argumentScope)
+                            }
+                        }
+                    }
                     if let domain = declaration.domain {
                         visit(domain, scope: nested)
                         if case .value(let parameter, _) = declaration.parameters.first {
@@ -275,13 +283,14 @@ extension CompiledExpression {
                 visitCall(.reference(id, arity: 1), arguments: [.value(argument)], scope: scope)
             case .operatorApplication(let operation, let arguments):
                 visitCall(operation, arguments: arguments, scope: scope)
-            case .letValue(let binder):
+            case .letValue(let binder, let eager):
                 let value = expression.children[0]
                 let body = expression.children[1]
 
                 var nested = scope
                 nested.valueBindings[binder] = .init(value, scope: scope)
                 visit(body, scope: nested)
+                if eager { visit(value, scope: scope) }
 
             default:
                 expression.children.forEach { visit($0, scope: scope) }

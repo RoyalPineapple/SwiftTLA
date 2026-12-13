@@ -1706,7 +1706,7 @@ package struct CompiledTypeChecker: Sendable {
                             .discard,
                             .retainOperand(0), .check(operand, expected: .bool),
                         ])
-                    case .letValue(let id):
+                    case .letValue(let id, _):
                         let value = expression.children[0]
                         let body = expression.children[1]
 
@@ -2992,7 +2992,7 @@ package struct CompiledTypeChecker: Sendable {
             let values = expression.children
 
             operands = Array(repeating: try element(type), count: values.count)
-        case .letValue(let id): operands = [bindings[id] ?? .unknown, type]
+        case .letValue(let id, _): operands = [bindings[id] ?? .unknown, type]
         case .letIn: operands = [type]
         case .functionLiteral:
             guard case .dictionary(let key, let value) = type else {

@@ -2060,12 +2060,13 @@ struct CompiledTLARenderer {
                 return zip(names, arguments).reversed().reduce(call) { next, pair in
                     bind(pair.0, pair.1, then: next)
                 }
-            case .letValue(let id):
+            case .letValue(let id, let eager):
                 guard let valueCell = try body(value.children[0], bindings: bindings) else { return nil }
                 let binder = local()
                 var nested = bindings
                 nested[id] = binder
                 guard let result = try body(value.children[1], bindings: nested) else { return nil }
+                if eager { return bind(binder, valueCell, then: result) }
                 return "(LET \(binder) == \(valueCell) IN \(result))"
             case .ifThenElse, .and, .or:
                 guard let condition = try body(value.children[0], bindings: bindings),
@@ -3835,7 +3836,7 @@ extension CompiledOperation {
             parts = [.text("(\\E \(try binderName(binder)) \\in "), .operand(0), .text(" : "), .operand(1), .text(")")]
         case .choose(let binder):
             parts = [.text("(CHOOSE \(try binderName(binder)) \\in "), .operand(0), .text(" : "), .operand(1), .text(")")]
-        case .letValue(let binder):
+        case .letValue(let binder, _):
             parts = [.text("(LET \(try binderName(binder)) == "), .operand(0), .text(" IN "), .operand(1), .text(")")]
         default:
             throw CompilationDiagnostic(code: .unknownReference, stage: .rendering,

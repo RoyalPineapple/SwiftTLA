@@ -68,7 +68,7 @@ package struct GuardOutlining: Sendable {
         case exact(CompiledOperation), reference(Int)
         case recordField([UInt8]), recordFields([[UInt8]])
         case read(Int, CompiledValueType), exists(Int), forAll(Int), filter(Int), map(Int)
-        case select(Int), function(Int), binding(Int)
+        case select(Int), function(Int), binding(Int, eager: Bool)
     }
     private struct Node: Hashable, Sendable {
         let operation: Operand
@@ -112,7 +112,7 @@ package struct GuardOutlining: Sendable {
             case .setMap(let id): operation = .map(alias(id))
             case .sequenceSelect(let id): operation = .select(alias(id))
             case .functionLiteral(let id): operation = .function(alias(id))
-            case .letValue(let id): operation = .binding(alias(id))
+            case .letValue(let id, let eager): operation = .binding(alias(id), eager: eager)
             // Calls can read an enclosing lexical environment absent from their operand list.
             case .enabledAction, .call, .checkedCall, .operatorReference, .operatorApplication, .letIn,
                  .choose, .foldFunction: return nil

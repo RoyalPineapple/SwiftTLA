@@ -1835,11 +1835,14 @@ struct CompiledLowerer {
                         on: &tasks
                     )
                     }()
-                case .letValue(let name, let value, let body):
+                case .letValue(let name, let value, let body), .swiftLetValue(let name, let value, let body):
                     try { () throws in
                     let nested = try bind([name], at: "\(path).binder", scope: scope)
                     let binder = try bound(name, in: nested, at: path)
-                    schedule([(value, "\(path).value"), (body, "\(path).body")], at: path, scope: scope, childScopes: [scope, nested], build: { .letValue(binder, $0[0].expression, $0[1].expression) }, on: &tasks)
+                    let eager = expression.isSwiftLetValue
+                    schedule([(value, "\(path).value"), (body, "\(path).body")], at: path, scope: scope,
+                        childScopes: [scope, nested],
+                        build: { .letValue(binder, $0[0].expression, $0[1].expression, eager: eager) }, on: &tasks)
                     }()
                 case .variantSwitch(let subject, let arms):
                     try { () throws in
