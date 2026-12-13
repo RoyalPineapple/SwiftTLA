@@ -21,7 +21,7 @@ on:
         type: boolean
         default: false
       remote_clients_swift_62:
-        description: Use Xcode 26.0.1 and Swift 6.2 in the macOS remote_clients row
+        description: Include an Xcode 26.0.1 and Swift 6.2 remote client alongside the current toolchains
         type: boolean
         default: false
       upstream_examples:
@@ -153,6 +153,10 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04, macos-15]
+        swift62: ${{ fromJSON(inputs.remote_clients_swift_62 && '[false,true]' || '[false]') }}
+        exclude:
+          - runner: ubuntu-24.04
+            swift62: true
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
@@ -162,7 +166,7 @@ jobs:
           persist-credentials: false
       - name: Resolve the selected public revision and exercise the standalone client
         env:
-          SWIFT_62_CLIENT: ${{ inputs.remote_clients_swift_62 && matrix.runner == 'macos-15' }}
+          SWIFT_62_CLIENT: ${{ matrix.swift62 }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
@@ -198,7 +202,7 @@ jobs:
           fi
           { time "${swift_command[@]}" package resolve; } 2>&1 | tee "$evidence/resolution.log"
           verify=(python3 "$repo/scripts/prepare-remote-client.py" --verify --checkout .build/checkouts/SwiftTLA)
-          "${verify[@]}" "$SWIFT_TLA_SHA" "$client"
+          "${verify[@]}" "$SWIFT_TLA_SHA" "$client" | tee "$evidence/checkout-before.log"
           cp Package.swift Package.resolved "$evidence/"
           build_flags=(-c release -j "$jobs" --disable-automatic-resolution)
           { time "${launch[@]}" test "${build_flags[@]}" --filter AccessoryResetPairTests; } 2>&1 | tee "$evidence/tests.log"
@@ -227,12 +231,12 @@ jobs:
           cp "$RUNNER_TEMP/TicketOffice.swift" "$model_source"
           trap - EXIT
           { time "${launch[@]}" run "${build_flags[@]}" TicketOfficeWalkthrough; } 2>&1 | tee "$evidence/walkthrough-restored.log"
-          "${verify[@]}" --unchanged-lockfile "$evidence/Package.resolved" "$SWIFT_TLA_SHA" "$client"
+          "${verify[@]}" --unchanged-lockfile "$evidence/Package.resolved" "$SWIFT_TLA_SHA" "$client" | tee "$evidence/checkout-after.log"
       - name: Retain the remote dependency, platform and client evidence
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: remote-client-${{ matrix.runner }}-${{ env.SWIFT_TLA_SHA }}
+          name: remote-client-${{ matrix.runner }}-${{ matrix.swift62 && 'swift62' || 'current' }}-${{ env.SWIFT_TLA_SHA }}
           path: ${{ runner.temp }}/remote-evidence
           if-no-files-found: error
           retention-days: 14
