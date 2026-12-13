@@ -1702,6 +1702,16 @@
     "why": "A genuine witness on Action.Key is attributed to the ordinary dictionary's different key declaration. The snapshot fixture requires the two ordinary dictionary keys to stay distinct even though Action.Key merges the corresponding values."
   },
   {
+    "id": "resolved-instance-name-falls-back-to-raw-source",
+    "construct": "compiler-owned instance name validation",
+    "file": "Sources/SwiftTLA/CompiledTLARenderer+Instances.swift",
+    "find": "throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,\n                path: \"instance.\\(alias)\",\n                expected: \"a valid instance alias, module name and substitution parameter names\",\n                actual: \"alias '\\(alias)', module '\\(module)', parameters \\(bindings.map(\\.0))\",\n                nextSafeAction: \"Use valid formal names and resolve the module instance again.\")",
+    "replace": "return legacyInstance()",
+    "expect_layer": "tests",
+    "expect_test": "NestedInstanceExportTests/rejectsInvalidResolvedInstanceNames",
+    "why": "The original string fallback writes invalid compiler-owned names as if they were an external expression. The renderer must reject invalid aliases, module names and substitution identifiers before producing a declaration."
+  },
+  {
     "id": "missing-view-goal-claims-unreachable",
     "construct": "Reachability goals under VIEW",
     "file": "Sources/SwiftTLA/ReachabilityGraph.swift",

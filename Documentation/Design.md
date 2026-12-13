@@ -66,6 +66,8 @@ line breaks or spacing must never change which modules the compiler thinks are i
 | PlusCal | `AlgorithmPlusCalRenderer` constructs the algorithm, statements, and contextual assignment fields with PlusCalSyntax. Legacy `define` operators and expression operands cross a strict fragment parse boundary. `PlusCalTranslationSection` inspects existing typed declarations directly. If a legacy declaration cannot strictly parse, placement uses recovered declaration headings and identifier tokens while preserving its source. |
 | TLC configuration | `TLCConfiguration` constructs generated directives and receives composite-constant replacements from the compiler. Constant names and their suffixes use `ConfigNameSyntax`. The right-hand side uses model-value syntax so a value such as `NEXT` stays distinct from a directive. Imported reference declarations that the parser cannot represent completely are copied verbatim during assembly. Reference behavior inspection rejects configurations with parse diagnostics. |
 
+Named instance declarations validate the compiler-owned alias, module name and substitution names before assembly. Legacy operand layout can still require source serialization. A complete module supplied to validation by an external producer uses `TLAModuleBundle.external` and retains its original module bytes and declared import edges. Changing its TLC configuration preserves that provenance.
+
 [Corpus conformance](../Tools/SyntaxConformance/README.md) checks strict typed parsing
 and exact byte reconstruction for roots and dependencies, with separate document and CFG checks.
 For each family, compare the whole bundle from the same input, including ordered imports

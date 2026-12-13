@@ -47,8 +47,11 @@ extension TLAModuleSource.Section {
         guard let aliasName = TLAModuleSource.syntaxIdentifier(alias),
               let moduleName = TLAModuleSource.syntaxModuleName(module),
               names.count == bindings.count else {
-            // External spellings outside their grammar position remain verbatim.
-            return legacyInstance()
+            throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,
+                path: "instance.\(alias)",
+                expected: "a valid instance alias, module name and substitution parameter names",
+                actual: "alias '\(alias)', module '\(module)', parameters \(bindings.map(\.0))",
+                nextSafeAction: "Use valid formal names and resolve the module instance again.")
         }
         var substitutions: [SubstitutionSyntax] = []
         for (name, binding) in zip(names, bindings) {
