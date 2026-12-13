@@ -38,7 +38,8 @@ func pinnedTLCRun(
 }
 
 func pinnedTLCRun(
-    bundle: TLAModuleBundle, id: String
+    bundle: TLAModuleBundle, id: String,
+    inspect: (TLCExecutionOutcome, URL) throws -> Void = { _, _ in }
 ) throws -> (outcome: TLCExecutionOutcome, output: String) {
     let (tools, pin) = try pinnedTLCToolchain()
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -50,6 +51,7 @@ func pinnedTLCRun(
         tools: tools, pin: pin, workRoot: directory, retained: retained,
         invocation: .propertyCheck, renderedActions: [], process: TLCProcessAdapter())
     let stdout = try String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
+    try inspect(outcome, retained)
     return (outcome, stdout)
 }
 
