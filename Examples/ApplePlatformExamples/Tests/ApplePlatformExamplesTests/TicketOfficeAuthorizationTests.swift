@@ -3,7 +3,7 @@ import TicketBooking
 import XCTest
 
 final class TicketOfficeAuthorizationTests: XCTestCase {
-    private typealias Office = TicketOffice.Machine.Actor
+    private typealias Office = TicketOffice.PurchaseSession
 
     func testReplacedHoldRejectsBothOldAuthorizationResults() async throws {
         for approved in [true, false] {
@@ -56,6 +56,21 @@ final class TicketOfficeAuthorizationTests: XCTestCase {
         let released = await office.state
         XCTAssertTrue(released.pending.isEmpty)
         XCTAssertTrue(released.booked.isEmpty)
+    }
+
+    func testOtherBuyersAndRefusedActionsDoNotInvalidateTheAuthorization() async throws {
+        let office = try Office(configuration: .init(reserveFirst: false))
+        try await office.purchase(for: 1) {
+            do {
+                try await office.send(.begin(buyer: 1))
+                XCTFail("The buyer still holds the original reservation")
+            } catch GeneratedMachineError.noMatchingSuccessor {}
+            try await office.purchase(for: 2) { false }
+            return true
+        }
+        let booked = await office.state
+        XCTAssertTrue(booked.pending.isEmpty)
+        XCTAssertEqual(booked.booked, [1])
     }
 
     private static func replaceHold(on office: Office) async throws {
