@@ -196,6 +196,27 @@ enum SequenceDirectionMachine {
 }
 
 @TLAModel
+enum SequenceModuloDirectionMachine {
+    struct State {
+        var values: [Int] = [1, 2, 3]
+        var result: Int = -1
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case prepareForward, prepareBackward, foldLeft, foldRight
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self) { state in
+            Do(Action.prepareForward) { state.values.set([2, 3, 4]) }
+            Do(Action.prepareBackward) { state.values.set([4, 3, 2]) }
+            Do(Action.foldLeft) { state.result.set(state.values.reduce(3) { accumulated, item in item % accumulated }) }
+            Do(Action.foldRight) { state.result.set(state.values.foldRight(3) { item, accumulated in item % accumulated }) }
+        }
+    }
+}
+
+@TLAModel
 enum FlagFoldMachine {
     struct State {
         var flags: [Bool] = [true, false]
