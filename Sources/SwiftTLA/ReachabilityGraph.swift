@@ -406,8 +406,8 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
     /// The actual discovery edge for each numbered representative, retained for interrupted reports with goals.
     private var discoveryArrivals: [Arrival]?
 
-    package init(retainingPartialGoals: Bool = false) {
-        discoveryArrivals = retainingPartialGoals ? [] : nil
+    package init(retainingPartialFindings: Bool = false) {
+        discoveryArrivals = retainingPartialFindings ? [] : nil
     }
 
     package mutating func observe(_ event: MachineValidationEvent<Machine>) throws {
@@ -513,25 +513,29 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
         return (steps, branches)
     }
 
-    fileprivate func partialGoalPaths() throws -> ReachabilityGraph<Machine>.PartialGoalPaths {
-        guard let discoveryArrivals else { return [:] }
-        return try goalWitnesses.mapValues { witness in
-            // The final arrival may have been checked before admission. Follow the event's
-            // actual predecessor back through discovery edges, even when VIEW merged later edges.
-            var path = [(action: witness.arrival.action, state: witness.snapshot)]
-            var arrival = witness.arrival
-            var upperBound = discoveryArrivals.count
-            while let source = arrival.source {
-                guard source >= 0, source < upperBound, arrival.action != nil else {
-                    throw ExplorationError.configurationMismatch
+    fileprivate func partialFindings() throws -> ReachabilityGraph<Machine>.PartialFindings {
+        guard let discoveryArrivals else { return (goals: [:], temporalSafety: [:]) }
+        func paths(_ findings: [Machine.Property: (snapshot: Machine.Snapshot, arrival: Arrival)]) throws
+            -> ReachabilityGraph<Machine>.ArrivalPaths {
+            try findings.mapValues { witness in
+                // Follow actual discovery edges to the final checked arrival, even when
+                // VIEW redirected other edges or the terminal state was excluded.
+                var path = [(action: witness.arrival.action, state: witness.snapshot)]
+                var arrival = witness.arrival
+                var upperBound = discoveryArrivals.count
+                while let source = arrival.source {
+                    guard source >= 0, source < upperBound, arrival.action != nil else {
+                        throw ExplorationError.configurationMismatch
+                    }
+                    arrival = discoveryArrivals[source]
+                    path.append((arrival.action, snapshots[source]))
+                    upperBound = source
                 }
-                arrival = discoveryArrivals[source]
-                path.append((arrival.action, snapshots[source]))
-                upperBound = source
+                guard arrival.action == nil else { throw ExplorationError.configurationMismatch }
+                return path.reversed()
             }
-            guard arrival.action == nil else { throw ExplorationError.configurationMismatch }
-            return path.reversed()
         }
+        return try (goals: paths(goalWitnesses), temporalSafety: paths(temporalProbeWitnesses))
     }
 }
 
@@ -546,12 +550,13 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         _ emit: (MachineValidationEvent<Machine>) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property>
 
-    package typealias PartialGoalPaths = [Machine.Property: [(action: Machine.Action?, state: Machine.Snapshot)]]
+    package typealias ArrivalPaths = [Machine.Property: [(action: Machine.Action?, state: Machine.Snapshot)]]
+    package typealias PartialFindings = (goals: ArrivalPaths, temporalSafety: ArrivalPaths)
 
     package struct CheckObservation {
         let resolveFairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>])?
         let fairnessResolved: (Bool) -> Void
-        let partialGoals: (PartialGoalPaths) -> Void
+        let partialFindings: (PartialFindings) -> Void
     }
 
     private let machine: Machine
@@ -732,16 +737,16 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             }
             observation?.fairnessResolved(fairnessFailure == nil)
         }
-        let onPartialGoals = observation?.partialGoals
-        let retainingPartialGoals = onPartialGoals != nil && Machine.reachabilityProperties.contains(where: checking.properties.contains)
-        var capture = ReachabilityGraphCapture<Machine>(retainingPartialGoals: retainingPartialGoals)
+        let onPartialFindings = observation?.partialFindings
+        let pathProperties = checking.properties.subtracting(Machine.invariantProperties).subtracting(Machine.refinementProperties)
+        var capture = ReachabilityGraphCapture<Machine>(retainingPartialFindings: onPartialFindings != nil && !pathProperties.isEmpty)
         let summary: MachineValidationSummary<Machine.Property>
         do {
             summary = try search(checking.retainingGraph, stopOnViolation, stopOnReachability != nil, scopes) {
                 try capture.observe($0)
             }
         } catch let limit as ObservedNativeStateLimit {
-            if let onPartialGoals { onPartialGoals(try capture.partialGoalPaths()) }
+            if let onPartialFindings { onPartialFindings(try capture.partialFindings()) }
             throw limit
         }
         switch summary.completion {
@@ -773,7 +778,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             witness.locations = Machine.authoredBranchLocations
             witness.branchEvidence = path.branches
             witness.branchIDs = path.branches.compactMapValues { $0.yields.first(where: \.retained)?.arm }
-            if let onPartialGoals { onPartialGoals(try capture.partialGoalPaths()) }
+            if let onPartialFindings { onPartialFindings(try capture.partialFindings()) }
             return .counterexample(witness)
         case .decisiveReachability:
             guard let finding = capture.lastGoal else { throw ExplorationError.configurationMismatch }

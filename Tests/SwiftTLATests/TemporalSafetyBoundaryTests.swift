@@ -47,6 +47,19 @@ struct TemporalSafetyBoundaryTests {
         print("Semantic probe · temporal-safety-boundary · native=violated at x=3")
     }
 
+    @Test("An already observed temporal safety failure survives a later stop", arguments: [false, true])
+    func earlierProbeSurvivesStop(stopsOnInvariant: Bool) throws {
+        typealias Machine = BoundaryProbeBeforeStop.Machine
+        let initial = try Machine.makeMachine()
+        let properties: Set<Machine.Property> = stopsOnInvariant ? [.BoundarySafe, .NoTwo] : [.BoundarySafe]
+        let report = try initial.checkReport(properties: properties, checkDeadlock: false, maximumStates: 1)
+        #expect(report.coverage.stopReason == (stopsOnInvariant ? .counterexample : .stateLimit))
+        try #require(report.coverage.propertyResults[.BoundarySafe]?.observed == .violated)
+        #expect(report.coverage.propertyResults[.BoundarySafe]?.temporalReason == .violatingSafetyPrefix)
+        #expect(report.selectionSummary == .failed)
+        #expect(report.description.contains(".probe →") && report.description.contains("x: 1"))
+    }
+
     @Test("Pinned TLC checks state and action invariance on the excluded arrival", .enabled(if: pinnedTLCIsInstalled),
           arguments: ["BoundedState", "BoundedStep"])
     func configuredTLCBoundarySafety(property: String) throws {

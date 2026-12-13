@@ -108,3 +108,16 @@ import SwiftTLAMacros
         Constraint(state.x == 0)
     }
 }
+
+@TLAModel enum BoundaryProbeBeforeStop {
+    struct State { var x: Int = 0 }
+    enum Action: String, CaseIterable, Sendable { case probe, step }
+
+    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
+        Do(Action.probe, when: state.x == 0) { state.x.set(1) }
+        Do(Action.step, when: state.x == 0) { state.x.set(2) }
+        Constraint(state.x != 1)
+        Temporal("BoundarySafe", .always(state.x != 1))
+        Invariant("NoTwo") { state.x != 2 }
+    }
+}

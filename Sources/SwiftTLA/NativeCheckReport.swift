@@ -420,10 +420,10 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         var traversal: NativeTraversalCoverage?
         var traversalFairness: [FairnessScope] = []
         var fairnessResolution = NativeFairnessResolution.notRequested
-        var partialGoalPaths: ReachabilityGraph<Machine>.PartialGoalPaths = [:]
+        var partialFindings: ReachabilityGraph<Machine>.PartialFindings = (goals: [:], temporalSafety: [:])
         let observation = ReachabilityGraph<Machine>.CheckObservation(resolveFairness: fairness,
             fairnessResolved: { fairnessResolution = $0 ? .resolved : .unavailable },
-            partialGoals: { partialGoalPaths = $0 })
+            partialFindings: { partialFindings = $0 })
         do {
             switch try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,
                 checking: checking, behavior: behavior, fairness: nil, search: { checks, stopOnViolation, stopOnReachability, scopes, emit in
@@ -521,6 +521,19 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             if let first = path.first { lines.append(try "\(traceStart) \(describeTraceState(first.state))") }
             for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }
         }
+        func appendPriorFinding(_ property: Machine.Property) throws -> Bool {
+            if let path = partialFindings.goals[property] {
+                try appendReachedGoal(property, path: path, boundary: nil)
+            } else if let path = partialFindings.temporalSafety[property], let first = path.first {
+                appendResult(property, observed: .violated, verdict: "VIOLATED · outside the retained graph",
+                    temporalReason: .violatingSafetyPrefix)
+                lines.append(try "\(traceStart) \(describeTraceState(first.state))")
+                for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }
+            } else {
+                return false
+            }
+            return true
+        }
         for property in selectedGoals { goals[property] = .undetermined }
         switch outcome {
         case .counterexample(let witness):
@@ -534,15 +547,12 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             lines.append("Counterexample arrival · " + admission)
             effectiveFairness = nil
             for property in selected {
-                if let path = partialGoalPaths[property] {
-                    try appendReachedGoal(property, path: path, boundary: nil)
-                } else {
-                    let violated = witness.violations.contains(.invariant(property))
-                    appendResult(property, observed: violated ? .violated : nil,
-                        verdict: violated ? "VIOLATED" : "UNDETERMINED · safety check stopped")
-                    if let location = witness.invariantLocation(for: property) {
-                        lines.append("  Authored invariant (at build): \(location)")
-                    }
+                if try appendPriorFinding(property) { continue }
+                let violated = witness.violations.contains(.invariant(property))
+                appendResult(property, observed: violated ? .violated : nil,
+                    verdict: violated ? "VIOLATED" : "UNDETERMINED · safety check stopped")
+                if let location = witness.invariantLocation(for: property) {
+                    lines.append("  Authored invariant (at build): \(location)")
                 }
             }
             let foundDeadlock = witness.violations.contains(.deadlock)
@@ -559,11 +569,8 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             deadlockVerdict = nil
             lines.append("INCOMPLETE · another distinct state exceeded the \(maximumStates)-state limit")
             for property in selected {
-                if let path = partialGoalPaths[property] {
-                    try appendReachedGoal(property, path: path, boundary: nil)
-                } else {
-                    appendResult(property, observed: nil, verdict: "UNDETERMINED · state limit")
-                }
+                if try appendPriorFinding(property) { continue }
+                appendResult(property, observed: nil, verdict: "UNDETERMINED · state limit")
             }
         case .exhausted(let graph):
             lines.append("Search exhausted")
