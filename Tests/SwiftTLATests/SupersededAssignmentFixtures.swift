@@ -6,6 +6,7 @@ enum SupersededAssignmentModel {
     struct State {
         var count: Int = 0
         var note: Int = 0
+        var flagged: Bool = false
         var limit: Int
     }
 
@@ -20,6 +21,7 @@ enum SupersededAssignmentModel {
                 If(state.count == 0) {
                     Assign(state.count, to: 3)
                     Assign(state.note, to: 7)
+                    Assign(state.flagged, to: true)
                     Assign(state.count, to: 4)
                     Assign(state.count, to: state.limit + 1)
                     Assign(state.count, to: 6)
