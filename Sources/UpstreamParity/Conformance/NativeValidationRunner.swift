@@ -8,6 +8,7 @@ package enum ValidationVerdict: String, Codable, Sendable {
     case reached
     case unreachable
     case unavailable
+    case vacuous
 
     package func satisfies(_ expected: ValidationExpectation) -> Bool {
         switch (expected, self) {
@@ -197,6 +198,7 @@ package enum NativeValidationRunner {
                 switch analysis.status {
                 case .satisfied: verdict = .satisfied
                 case .violated: verdict = .violated
+                case .vacuous: verdict = .vacuous
                 case .unavailable where analysis.reason == .traversalContext: verdict = .unavailable
                 case .unavailable: throw NativeValidationRunnerError.unavailable(name)
                 }
@@ -500,10 +502,9 @@ package enum NativeValidationRunner {
         guard records.next() == nil else {
             throw NativeValidationRunnerError.invalidCoverage("sampled native trace stream")
         }
-        let invariantChecks = scenario.checking.properties.intersection(Scenario.Machine.invariantProperties)
-        let names = scenario.formalPropertyNames
+        // `sample` records both authored invariants and finite temporal safety findings
+        // as violations. Fair-lasso and deadlock evidence were rejected above.
         guard let failedInvariant, observed.properties[failedInvariant] == .violated,
-              invariantChecks.contains(where: { names[$0] == failedInvariant }),
               matchesSampledReport(report, observed) else {
             throw NativeValidationRunnerError.invalidCoverage("sampled native report")
         }

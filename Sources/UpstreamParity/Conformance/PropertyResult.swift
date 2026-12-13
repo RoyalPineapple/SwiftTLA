@@ -15,21 +15,23 @@ package enum PropertyResult: Equatable, Codable, Sendable {
   case reached(GraphTrace)
   case unreachable
   case unavailable
+  case vacuous
 
   package var isSatisfied: Bool {
     switch self {
     case .satisfied, .reached: true
-    case .violated, .unreachable, .unavailable: false
+    case .violated, .unreachable, .unavailable, .vacuous: false
     }
   }
 
-  private enum Status: String, Codable { case satisfied, violated, reached, unreachable, unavailable }
+  private enum Status: String, Codable { case satisfied, violated, reached, unreachable, unavailable, vacuous }
   private enum CodingKeys: String, CodingKey, CaseIterable { case status, trace }
 
   package init(from decoder: Decoder) throws {
     let container = try decoder.container(validatingKeys: CodingKeys.self)
     let trace = try container.decodeIfPresent(GraphTrace.self, forKey: .trace)
-    switch try container.decode(Status.self, forKey: .status) {
+    let status = try container.decode(Status.self, forKey: .status)
+    switch status {
     case .satisfied:
       guard trace == nil else {
         throw EvidenceFormatError.invalidField(record: "property result", field: "satisfied trace")
@@ -40,11 +42,11 @@ package enum PropertyResult: Equatable, Codable, Sendable {
         throw EvidenceFormatError.invalidField(record: "property result", field: "violated trace")
       }
       self = .violated(trace)
-    case .unavailable:
+    case .unavailable, .vacuous:
       guard trace == nil else {
-        throw EvidenceFormatError.invalidField(record: "property result", field: "unavailable trace")
+        throw EvidenceFormatError.invalidField(record: "property result", field: "undetermined trace")
       }
-      self = .unavailable
+      self = status == .vacuous ? .vacuous : .unavailable
     case .reached:
       guard let trace, trace.cycleStartIndex == nil else {
         throw EvidenceFormatError.invalidField(record: "property result", field: "reachability witness")
@@ -68,6 +70,8 @@ package enum PropertyResult: Equatable, Codable, Sendable {
       try container.encode(trace, forKey: .trace)
     case .unavailable:
       try container.encode(Status.unavailable, forKey: .status)
+    case .vacuous:
+      try container.encode(Status.vacuous, forKey: .status)
     case .reached(let trace):
       guard trace.cycleStartIndex == nil else {
         throw EvidenceFormatError.invalidField(record: "property result", field: "reachability witness")

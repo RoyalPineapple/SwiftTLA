@@ -121,6 +121,9 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                 observations.append(failedProperties.count == 1 ? "Property violated" : "\(failedProperties.count) properties violated")
             }
             let unexpectedHolds = checkedProperties.filter { $0.value.observed == .satisfied && $0.value.expected == .violated }
+            if checkedProperties.values.contains(where: { $0.temporalReason == .noFairBehavior }) {
+                observations.append("No reachable fair behavior")
+            }
             if !unexpectedHolds.isEmpty {
                 observations.append(unexpectedHolds.count == 1 ? "Property held" : "\(unexpectedHolds.count) properties held")
             }
@@ -255,6 +258,15 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         public let observed: ValidationExpectation?
         /// Nil for an informational observation with no required result.
         public let expected: ValidationExpectation?
+        /// The temporal check's reason, including an empty fair behavior population.
+        public let temporalReason: TemporalDiagnosticReason?
+
+        fileprivate init(observed: ValidationExpectation?, expected: ValidationExpectation?,
+                         temporalReason: TemporalDiagnosticReason? = nil) {
+            self.observed = observed
+            self.expected = expected
+            self.temporalReason = temporalReason
+        }
     }
 
     public struct NamedSelectionResult: Equatable, Sendable {
@@ -468,11 +480,12 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         var propertyResults: [Machine.Property: SelectionResult] = [:]
         let deadlockIntent = requirements.deadlock == .violated ? " · expected deadlock" : " · expected no deadlock"
         let deadlockVerdict: ValidationExpectation?
-        func appendResult(_ property: Machine.Property, observed: ValidationExpectation?, verdict: String) {
+        func appendResult(_ property: Machine.Property, observed: ValidationExpectation?, verdict: String,
+                          temporalReason: TemporalDiagnosticReason? = nil) {
             let explicitExpectation = requirements.properties[property]
             let isGoal = selectedGoals.contains(property)
             let expected = explicitExpectation ?? (isGoal ? nil : .satisfied)
-            propertyResults[property] = .init(observed: observed, expected: expected)
+            propertyResults[property] = .init(observed: observed, expected: expected, temporalReason: temporalReason)
             if let expected { summary.record(observed, expecting: expected) }
             let intent = switch (isGoal, explicitExpectation) {
             case (true, .some(.satisfied)): " · expected reachable"
@@ -570,10 +583,15 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                     let observed: ValidationExpectation? = switch result.status {
                     case .satisfied: .satisfied
                     case .violated: .violated
-                    case .unavailable: nil
+                    case .unavailable, .vacuous: nil
                     }
                     appendResult(property, observed: observed,
-                        verdict: "\(String(describing: result.status).uppercased()) · \(result.reason.rawValue)")
+                        verdict: "\(String(describing: result.status).uppercased()) · \(result.reason.rawValue)",
+                        temporalReason: result.reason)
+                    if let prefix = result.safetyPrefix {
+                        if let first = prefix.states.first { lines.append(try "Prefix from \(describeTraceState(first))") }
+                        for (action, state) in zip(prefix.actions, prefix.states.dropFirst()) { lines.append(try step(action, state)) }
+                    }
                     if let witness = result.witness {
                         if let first = witness.prefix.first { lines.append(try "Prefix from \(describeTraceState(first))") }
                         for (action, state) in zip(witness.prefixActions, witness.prefix.dropFirst()) { lines.append(try step(action, state)) }

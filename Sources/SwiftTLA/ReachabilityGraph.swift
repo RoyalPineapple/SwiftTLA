@@ -806,11 +806,11 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 let indexed = condition.map { predicate -> @Sendable (Int, Int) throws -> Bool in
                     { source, target in try predicate(snapshots[source], snapshots[target]) }
                 }
-                let result = try checker.analyze(indexed, initialStates: initialIDs,
+                let result = try checker.analyze(indexed, initialStates: initialIDs, checkSafetyPrefixes: true,
                     renderScope: { fairness[$0].name }).map(state: { snapshots[$0] }, action: { $0 })
                 // A retained concrete lasso can establish a violation. Proving satisfaction needs
                 // the behaviors of the discarded snapshots as well.
-                if result.status == .satisfied, viewOmittedSnapshots {
+                if viewOmittedSnapshots, result.status == .satisfied || result.status == .vacuous {
                     return .init(status: .unavailable, reason: .viewOmittedSnapshots,
                         enabledActions: result.enabledActions, fairComponents: result.fairComponents,
                         rejectedComponents: result.rejectedComponents)

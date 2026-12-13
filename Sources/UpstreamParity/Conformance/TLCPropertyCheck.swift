@@ -231,7 +231,7 @@ package struct TLCPropertyCheck: Sendable {
             try native.validateReachabilityWitness(trace, for: name)
             tlcResult = .reached(trace)
           case .unavailable: break
-          case .reached, .unreachable:
+          case .reached, .unreachable, .vacuous:
             throw EvidenceFormatError.invalidField(record: name, field: "unexpected TLC reachability outcome")
           }
         }
