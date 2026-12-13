@@ -60,7 +60,7 @@ case "$mode" in
         xcode_configuration=()
         if [[ $# -eq 3 ]]; then
             [[ "$3" == release ]] || usage
-            xcode_configuration=(-configuration Release)
+            xcode_configuration=(-configuration Release ENABLE_TESTABILITY=YES)
         fi
         ;;
     draft-save-ios)
