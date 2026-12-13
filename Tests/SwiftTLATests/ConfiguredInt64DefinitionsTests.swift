@@ -53,7 +53,7 @@ struct ConfiguredInt64DefinitionsTests {
         #expect(bindings.compactMap { $0.tokens().first?.text } == ["__WireLow", "__WireSecond", "__WireFirst", "__WireHigh"])
         let tuple = try #require(add.body.operands.last)
         #expect(tuple.expressionKind == .tuple)
-        #expect(tuple.operands.dropFirst(2).map { $0.operands.first?.description } ==
+        #expect(tuple.operands.dropFirst(2).map { $0.operands.first?.trimmedDescription } ==
             ["__WireMath!%", "__WireMath!%", "__WireMath!%"])
         let check = try #require(range.body.operands.last)
         #expect(check.expressionKind == .junctionList(.and))
