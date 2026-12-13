@@ -498,7 +498,7 @@ jobs:
             echo "Missing adoption evidence result bundle: .build/adoption-evidence/camera-adoption-contracts.xcresult"
             exit 1
           }
-          for suite in GeneratedAppleModelTests CameraAdoptionProofTests LiveConfigurationSessionTests; do
+          for suite in GeneratedAppleModelTests CameraAdoptionProofTests SortedMergeCorrectnessTests LiveConfigurationSessionTests; do
             grep -A1 "Test Suite '$suite' passed at" .build/adoption-evidence/camera-adoption-contracts.log \
               | grep -Eq 'Executed [1-9][0-9]* tests, with 0 failures \(0 unexpected\)' \
               || { echo "$suite did not run a nonempty passing suite"; exit 1; }
