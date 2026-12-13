@@ -1089,85 +1089,164 @@ struct CompiledTLARenderer {
     }
 
     func choiceFailure(_ action: CompiledActionExpr) throws -> String? {
-        switch action {
-        case .assign(_, let value):
-            return try expressionChoiceFailure(value)
-        case .existsAction(let binder, let domain, let body):
-            let domainFailure = try expressionChoiceFailure(domain)
-            guard let bodyFailure = try choiceFailure(body) else { return domainFailure }
-            let allFailures = try anyFailurePredicate(body)
-            let predicate = try firstFailingCandidate(binder, domain: domain, anyFailure: allFailures,
-                selected: bodyFailure, otherwise: "FALSE")
-            let guarded = try evaluationDefined(domain).map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate
-            return domainFailure.map { "(\($0) \\/ \(guarded))" } ?? guarded
-        case .define(let binder, let value, let body):
-            // shortcut: consecutive bindings use an explicit stack; mixed action trees still recurse.
-            var definitions = [(binder, value)]
-            var remaining = body
-            while case .define(let nestedBinder, let nestedValue, let nestedBody) = remaining {
-                definitions.append((nestedBinder, nestedValue))
-                remaining = nestedBody
-            }
-            var failure = try choiceFailure(remaining)
-            for (binder, value) in definitions.reversed() {
+        try failurePredicate(action, choicesOnly: true, sharing: nil)
+    }
+
+    func anyFailurePredicate(_ action: CompiledActionExpr, sharing scope: CandidateFailureScope? = nil) throws -> String? {
+        try failurePredicate(action, choicesOnly: false, sharing: scope)
+    }
+
+    /// Keep pending action contexts off the call stack while an operand is rendered.
+    /// Both queries follow the same reachability rules, but an earlier non-choice
+    /// failure also suppresses a later choice failure in a disjunction.
+    private func failurePredicate(
+        _ root: CompiledActionExpr, choicesOnly: Bool, sharing scope: CandidateFailureScope?
+    ) throws -> String? {
+        typealias Selection = (predicate: String, defined: String?)
+        enum Task {
+            case visit(CompiledActionExpr)
+            case bind(BinderID, CompiledExpression)
+            case exists(BinderID, CompiledExpression, CompiledActionExpr, String?)
+            case guardBody(Selection, String?)
+            case branches(Selection, String?)
+            case conjunction(CompiledActionExpr)
+            case alternatives
+            case choices(String?)
+        }
+        func expression(_ value: CompiledExpression) throws -> String? {
+            try choicesOnly ? expressionChoiceFailure(value) : expressionAnyFailure(value)
+        }
+        func guarded(_ predicate: String, by defined: String?) -> String {
+            defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate
+        }
+        var pending: [Task] = [.visit(root)]
+        var results: [String?] = []
+        while let task = pending.popLast() {
+            switch task {
+            case .visit(let node):
+                switch node {
+                case .assign(let variable, let value):
+                    if !choicesOnly, let fold = try directFoldOutcome(value, consumer: "assign\(variable.ordinal)") {
+                        results.append(fold.onSuccess("FALSE", otherwise: "TRUE"))
+                    } else {
+                        results.append(try expression(value))
+                    }
+                case .unchanged:
+                    results.append(nil)
+                case .guard_(let condition):
+                    results.append(try expression(condition))
+                case .existsAction(let binder, let domain, let body):
+                    pending.append(.exists(binder, domain, body, try expression(domain)))
+                    pending.append(.visit(body))
+                case .define(let binder, let value, let body):
+                    pending.append(.bind(binder, value))
+                    pending.append(.visit(body))
+                case .and(.guard_(let condition), let body):
+                    let failure = try expression(condition)
+                    guard let selection = try selectedCondition(condition) else {
+                        results.append(failure)
+                        continue
+                    }
+                    pending.append(.guardBody(selection, failure))
+                    pending.append(.visit(body))
+                case .and(let lhs, let rhs):
+                    pending.append(.conjunction(lhs))
+                    pending.append(.visit(rhs))
+                    pending.append(.visit(lhs))
+                case .or(let lhs, let rhs):
+                    if choicesOnly {
+                        pending.append(.choices(try anyFailurePredicate(lhs)))
+                        pending.append(.visit(lhs))
+                        pending.append(.visit(rhs))
+                    } else {
+                        pending.append(.alternatives)
+                        pending.append(.visit(rhs))
+                        pending.append(.visit(lhs))
+                    }
+                case .ifElse(let condition, let yes, let no):
+                    let failure = try expression(condition)
+                    guard let selection = try selectedCondition(condition) else {
+                        results.append(failure)
+                        continue
+                    }
+                    pending.append(.branches(selection, failure))
+                    pending.append(.visit(no))
+                    pending.append(.visit(yes))
+                }
+            case .bind(let binder, let value):
+                let body = results.removeLast()
                 if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
-                    if let bodyFailure = failure {
-                        let name = try binderName(binder)
-                        failure = fold.onSuccess("(LET \(name) == \(fold.value) IN \(bodyFailure))")
+                    let bound = try body.map { "(LET \(try binderName(binder)) == \(fold.value) IN \($0))" }
+                    if choicesOnly {
+                        results.append(bound.map { fold.onSuccess($0) })
+                    } else {
+                        results.append(fold.onSuccess(bound ?? "FALSE", otherwise: "TRUE"))
                     }
                     continue
                 }
-                let valueFailure = try expressionChoiceFailure(value)
-                guard let bodyFailure = failure else {
-                    failure = valueFailure
+                let failure = try expression(value)
+                guard let body else {
+                    results.append(failure)
                     continue
                 }
                 let defined = try evaluationDefined(value)
                 guard repeatable(value) || defined != nil else {
-                    failure = valueFailure
+                    results.append(failure)
                     continue
                 }
-                let predicate = "(LET \(try binderName(binder)) == \(try state(value)) IN \(bodyFailure))"
-                let guarded = defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate
-                failure = valueFailure.map { "(\($0) \\/ \(guarded))" } ?? guarded
+                let bound = "(LET \(try binderName(binder)) == \(try state(value)) IN \(body))"
+                results.append(disjunction(failure, guarded(bound, by: defined)))
+            case .exists(let binder, let domain, let body, let failure):
+                guard let child = results.removeLast() else {
+                    results.append(failure)
+                    continue
+                }
+                let selected: String
+                if choicesOnly {
+                    selected = try firstFailingCandidate(binder, domain: domain, anyFailure: anyFailurePredicate(body),
+                        selected: child, otherwise: "FALSE")
+                } else {
+                    let predicate = try scope?.reference(child, choice: binder) ?? child
+                    selected = "(\\E \(try binderName(binder)) \\in \(try state(domain)): \(predicate))"
+                }
+                results.append(try disjunction(failure, guarded(selected, by: evaluationDefined(domain))))
+            case .guardBody(let selection, let failure):
+                guard let body = results.removeLast() else {
+                    results.append(failure)
+                    continue
+                }
+                let selected = choicesOnly
+                    ? "((\(selection.predicate)) = TRUE /\\ \(body))"
+                    : "(IF \(selection.predicate) THEN \(body) ELSE FALSE)"
+                results.append(disjunction(failure, guarded(selected, by: selection.defined)))
+            case .branches(let selection, let failure):
+                let no = results.removeLast()
+                let yes = results.removeLast()
+                guard yes != nil || no != nil else {
+                    results.append(failure)
+                    continue
+                }
+                let branch = "(IF \(selection.predicate) THEN \(yes ?? "FALSE") ELSE \(no ?? "FALSE"))"
+                results.append(disjunction(failure, guarded(branch, by: selection.defined)))
+            case .conjunction(let lhs):
+                guard let right = results.removeLast() else { continue }
+                let left = results.removeLast()
+                results.append(try disjunction(left, "((ENABLED (\(self.action(lhs)))) /\\ \(right))"))
+            case .alternatives:
+                guard let right = results.removeLast() else { continue }
+                let left = results.removeLast()
+                results.append(left.map { "(IF \($0) THEN TRUE ELSE \(right))" } ?? right)
+            case .choices(let earlier):
+                let left = results.removeLast()
+                let right = results.removeLast()
+                if let right {
+                    results.append(disjunction(left, earlier.map { "(IF \($0) THEN FALSE ELSE \(right))" } ?? right))
+                } else {
+                    results.append(left)
+                }
             }
-            return failure
-        case .guard_(let condition):
-            return try expressionChoiceFailure(condition)
-        case .and(.guard_(let condition), let body):
-            let conditionFailure = try expressionChoiceFailure(condition)
-            guard let selection = try selectedCondition(condition), let failure = try choiceFailure(body) else {
-                return conditionFailure
-            }
-            let predicate = "((\(selection.predicate)) = TRUE /\\ \(failure))"
-            let bodyFailure = selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate
-            return conditionFailure.map { "(\($0) \\/ \(bodyFailure))" } ?? bodyFailure
-        case .and(let lhs, let rhs):
-            let leftFailure = try choiceFailure(lhs)
-            guard let rightFailure = try choiceFailure(rhs) else { return leftFailure }
-            let reachedRight = "((ENABLED (\(try self.action(lhs)))) /\\ \(rightFailure))"
-            return disjunction(leftFailure, reachedRight)
-        case .or(let lhs, let rhs):
-            let earlier = try anyFailurePredicate(lhs)
-            let later = try choiceFailure(rhs).map { failure in
-                earlier.map { "(IF \($0) THEN FALSE ELSE \(failure))" } ?? failure
-            }
-            switch (try choiceFailure(lhs), later) {
-            case (nil, nil): return nil
-            case (let failure?, nil), (nil, let failure?): return failure
-            case (let lhs?, let rhs?): return "(\(lhs) \\/ \(rhs))"
-            }
-        case .ifElse(let condition, let yes, let no):
-            let conditionFailure = try expressionChoiceFailure(condition)
-            guard let selection = try selectedCondition(condition) else { return conditionFailure }
-            let yesFailure = try choiceFailure(yes)
-            let noFailure = try choiceFailure(no)
-            guard yesFailure != nil || noFailure != nil else { return conditionFailure }
-            let branch = "(IF \(selection.predicate) THEN \(yesFailure ?? "FALSE") ELSE \(noFailure ?? "FALSE"))"
-            let guarded = selection.defined.map { "(IF \($0) THEN \(branch) ELSE FALSE)" } ?? branch
-            return conditionFailure.map { "(\($0) \\/ \(guarded))" } ?? guarded
-        default: return nil
         }
+        return results.removeLast()
     }
 
     /// The terminal frame can copy this binding but cannot introduce another checked call.
@@ -1456,90 +1535,6 @@ struct CompiledTLARenderer {
             }
             return left + right
         default: return []
-        }
-    }
-
-    func anyFailurePredicate(_ action: CompiledActionExpr, sharing scope: CandidateFailureScope? = nil) throws -> String? {
-        switch action {
-        case .assign(let variable, let value):
-            if let fold = try directFoldOutcome(value, consumer: "assign\(variable.ordinal)") {
-                return fold.onSuccess("FALSE", otherwise: "TRUE")
-            }
-            return try expressionAnyFailure(value)
-        case .existsAction(let binder, let domain, let body):
-            let domainFailure = try expressionAnyFailure(domain)
-            guard let predicate = try anyFailurePredicate(body, sharing: scope) else { return domainFailure }
-            let bodyFailure = try scope?.reference(predicate, choice: binder) ?? predicate
-            let quantified = "(\\E \(try binderName(binder)) \\in \(try state(domain)): \(bodyFailure))"
-            let guarded = try evaluationDefined(domain).map { "(IF \($0) THEN \(quantified) ELSE FALSE)" }
-                ?? quantified
-            return disjunction(domainFailure, guarded)
-        case .define:
-            var definitions: [(binder: BinderID, value: CompiledExpression)] = []
-            var remaining = action
-            while case .define(let binder, let value, let body) = remaining {
-                definitions.append((binder, value))
-                remaining = body
-            }
-            var failure = try anyFailurePredicate(remaining, sharing: scope)
-            for (binder, value) in definitions.reversed() {
-                if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
-                    let reached = try failure.map { "(LET \(try binderName(binder)) == \(fold.value) IN \($0))" }
-                    failure = fold.onSuccess(reached ?? "FALSE", otherwise: "TRUE")
-                    continue
-                }
-                let valueFailure = try expressionAnyFailure(value)
-                guard let bodyFailure = failure else {
-                    failure = valueFailure
-                    continue
-                }
-                let defined = try evaluationDefined(value)
-                guard repeatable(value) || defined != nil else {
-                    failure = valueFailure
-                    continue
-                }
-                let bound = "(LET \(try binderName(binder)) == \(try state(value)) IN \(bodyFailure))"
-                let guarded = defined.map { "(IF \($0) THEN \(bound) ELSE FALSE)" } ?? bound
-                failure = disjunction(valueFailure, guarded)
-            }
-            return failure
-        case .guard_(let condition):
-            return try expressionAnyFailure(condition)
-        case .ifElse(let condition, let yes, let no):
-            let conditionFailure = try expressionAnyFailure(condition)
-            guard let selection = try selectedCondition(condition) else { return conditionFailure }
-            let yesFailure = try anyFailurePredicate(yes, sharing: scope)
-            let noFailure = try anyFailurePredicate(no, sharing: scope)
-            guard yesFailure != nil || noFailure != nil else { return conditionFailure }
-            let branch = "(IF \(selection.predicate) THEN \(yesFailure ?? "FALSE") ELSE \(noFailure ?? "FALSE"))"
-            let guarded = selection.defined.map { "(IF \($0) THEN \(branch) ELSE FALSE)" } ?? branch
-            return disjunction(conditionFailure, guarded)
-        case .and(.guard_(let condition), let body):
-            let conditionFailure = try expressionAnyFailure(condition)
-            guard let selection = try selectedCondition(condition),
-                  let bodyFailure = try anyFailurePredicate(body, sharing: scope) else { return conditionFailure }
-            let selected = "(IF \(selection.predicate) THEN \(bodyFailure) ELSE FALSE)"
-            let guarded = selection.defined.map { "(IF \($0) THEN \(selected) ELSE FALSE)" } ?? selected
-            return disjunction(conditionFailure, guarded)
-        case .and(let lhs, let rhs):
-            let leftFailure = try anyFailurePredicate(lhs, sharing: scope)
-            guard let rightFailure = try anyFailurePredicate(rhs, sharing: scope) else { return leftFailure }
-            let reachedRight = "(ENABLED (\(try self.action(lhs))))"
-            return disjunction(leftFailure, "(\(reachedRight) /\\ \(rightFailure))")
-        case .or(let lhs, let rhs):
-            let first = try anyFailurePredicate(lhs, sharing: scope)
-            let second = try anyFailurePredicate(rhs, sharing: scope)
-            switch (first, second) {
-            case (nil, nil): return nil
-            case (let first?, nil): return first
-            case (nil, let second?): return second
-            case (let first?, let second?): return "(IF \(first) THEN TRUE ELSE \(second))"
-            }
-        default:
-            let predicates = try evaluationFailures(action).map(\.predicate)
-                + (try choiceFailure(action).map { [$0] } ?? [])
-            guard !predicates.isEmpty else { return nil }
-            return predicates.count == 1 ? predicates[0] : "(\(predicates.joined(separator: " \\/ ")))"
         }
     }
 
