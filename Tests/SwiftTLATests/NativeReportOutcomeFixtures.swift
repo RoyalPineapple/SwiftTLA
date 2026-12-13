@@ -38,6 +38,7 @@ struct NativeReportOutcomeScenario: ModelValidationScenario {
     var expectedInvariant: ValidationExpectation = .satisfied
     var expectedPostcondition: ValidationExpectation = .satisfied
     var interruptsPostcondition = false
+    var omitsPostconditionVerdict = false
 
     let name = "outcomeDistinction"
     let displayName = "Outcome distinction"
@@ -58,6 +59,6 @@ struct NativeReportOutcomeScenario: ModelValidationScenario {
 
     func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> Bool? {
         if interruptsPostcondition { throw InfrastructureFailure.postconditionServiceUnavailable }
-        return summary.maximumLevel == requiredLevel
+        return omitsPostconditionVerdict ? nil : summary.maximumLevel == requiredLevel
     }
 }

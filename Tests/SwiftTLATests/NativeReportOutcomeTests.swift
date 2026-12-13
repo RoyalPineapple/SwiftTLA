@@ -26,6 +26,9 @@ struct NativeReportOutcomeTests {
             #expect(coverage.postconditionResult?.name == "RequiredDiscoveryLevel")
             #expect(coverage.postconditionResult?.result.observed == observed)
             #expect(coverage.postconditionResult?.result.expected == expected)
+            #expect(coverage.postconditionUnavailabilityReason == nil)
+            #expect(coverage.unavailabilityReason(for: .WithinLimit) == nil)
+            #expect(coverage.unavailabilityReason(for: .StillAtStart) == nil)
             #expect(coverage.selectionSummary == (observed == expected ? .metWithinScope : .failed))
             let observation = observed == .satisfied ? "Selected checks held" : "Postcondition rejected"
             #expect(coverage.oneLineSummary.hasPrefix(observation))
@@ -47,6 +50,8 @@ struct NativeReportOutcomeTests {
             #expect(coverage.propertyResults[.Nonnegative]?.expected == .satisfied)
             #expect(coverage.postconditionResult?.result.observed == nil)
             #expect(coverage.postconditionResult?.result.expected == .satisfied)
+            #expect(coverage.postconditionUnavailabilityReason == .stoppedOnCounterexample)
+            #expect(coverage.unavailabilityReason(for: .Nonnegative) == .stoppedOnCounterexample)
             #expect(coverage.omittedProperties == [.StillAtStart])
             #expect(coverage.selectionSummary == (expected == .violated ? .undetermined : .failed))
             guard case .counterexample(let witness) = report.outcome else {
@@ -56,6 +61,20 @@ struct NativeReportOutcomeTests {
             #expect(witness.violations == [.invariant(.WithinLimit)])
             #expect(witness.trace.map(\.state.state.value) == [0, 1])
         }
+    }
+
+    @Test("An exhausted search may have no observation for a selected postcondition")
+    func reportsMissingPostconditionObservation() throws {
+        let scenario = Scenario(omitsPostconditionVerdict: true)
+        let exhausted = try scenario.checkReport(maximumStates: 2).coverage
+        #expect(exhausted.stopReason == .exhausted)
+        #expect(exhausted.selectionSummary == .undetermined)
+        #expect(exhausted.postconditionResult?.result.observed == nil)
+        #expect(exhausted.postconditionUnavailabilityReason == .missingObservation)
+
+        let limited = try scenario.checkReport(maximumStates: 1).coverage
+        #expect(limited.stopReason == .stateLimit)
+        #expect(limited.postconditionUnavailabilityReason == .stateLimit)
     }
 
     @Test("Assumption rejection, failed evaluation and a throwing postcondition retain separate error types")
@@ -119,11 +138,14 @@ struct NativeReportOutcomeTests {
 
         #expect(omitted.coverage.stopReason == .stateLimit)
         #expect(omitted.coverage.deadlockResult == nil)
+        #expect(omitted.coverage.deadlockUnavailabilityReason == nil)
         #expect(omitted.coverage.oneLineSummary.contains("omitted deadlock, postcondition, public action expectations"))
         #expect(omitted.description.contains("deadlock checking off"))
 
         #expect(interrupted.coverage.stopReason == .stateLimit)
         #expect(interrupted.coverage.deadlockResult?.observed == nil)
+        #expect(interrupted.coverage.deadlockUnavailabilityReason == .stateLimit)
+        #expect(interrupted.coverage.unavailabilityReason(for: .allowed) == .stateLimit)
         #expect(interrupted.coverage.deadlockResult?.expected == .satisfied)
         #expect(interrupted.coverage.oneLineSummary.contains("omitted postcondition, public action expectations"))
         #expect(!interrupted.coverage.oneLineSummary.contains("omitted deadlock"))
