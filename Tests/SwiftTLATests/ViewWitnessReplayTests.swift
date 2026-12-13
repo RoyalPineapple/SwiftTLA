@@ -107,28 +107,36 @@ struct ViewWitnessReplayTests {
         #expect(report.coverage.goals[.atEnd] == .notReachedWithinView)
     }
 
-    @Test("an expected safety violation remains undetermined at one state and observed at three")
+    @Test("the same safety violation stays undetermined at one state regardless of its expectation")
     func expectedViolationAfterLimit() throws {
-        let run = Run.run("expectedViolation", checking: [], expectingViolations: [.beforeEnd], deadlock: nil)
-        let limited = try run.checkReport(maximumStates: 1).coverage
-        #expect(limited.stopReason == .stateLimit)
-        #expect(limited.maximumStates == 1)
-        #expect(limited.context.traversal?.distinctStates == 1)
-        #expect(limited.propertyResults[.beforeEnd]?.observed == nil)
-        #expect(limited.propertyResults[.beforeEnd]?.expected == .violated)
-        #expect(limited.selectionSummary == .undetermined)
+        for expectsViolation in [false, true] {
+            let checking: Set<Run.Property> = expectsViolation ? [] : [.beforeEnd]
+            let expecting: Set<Run.Property> = expectsViolation ? [.beforeEnd] : []
+            let run = Run.run("violationAfterLimit", checking: checking, expectingViolations: expecting, deadlock: nil)
+            let expected: ValidationExpectation = expectsViolation ? .violated : .satisfied
+            let limited = try run.checkReport(maximumStates: 1)
+            #expect(limited.coverage.stopReason == .stateLimit)
+            #expect(limited.coverage.maximumStates == 1)
+            #expect(limited.coverage.context.traversal?.distinctStates == 1)
+            #expect(limited.propertyResults[.beforeEnd]?.observed == nil)
+            #expect(limited.propertyResults[.beforeEnd]?.expected == expected)
+            #expect(limited.selectionSummary == .undetermined)
+            #expect(limited.description.contains("beforeEnd  UNDETERMINED · state limit"))
 
-        let complete = try run.checkReport(maximumStates: 3)
-        #expect(complete.coverage.stopReason == .counterexample)
-        #expect(complete.coverage.maximumStates == 3)
-        #expect(complete.propertyResults[.beforeEnd]?.observed == .violated)
-        #expect(complete.propertyResults[.beforeEnd]?.expected == .violated)
-        #expect(complete.selectionSummary == .metWithinScope)
-        guard case .counterexample(let witness) = complete.outcome else {
-            Issue.record("Expected the concrete terminal violation")
-            return
+            let complete = try run.checkReport(maximumStates: 3)
+            #expect(complete.coverage.stopReason == .counterexample)
+            #expect(complete.coverage.maximumStates == 3)
+            #expect(complete.propertyResults[.beforeEnd]?.observed == .violated)
+            #expect(complete.propertyResults[.beforeEnd]?.expected == expected)
+            #expect(complete.selectionSummary == (expectsViolation ? .metWithinScope : .failed))
+            let expectationText = expectsViolation ? "expected violation" : "expected to hold"
+            #expect(complete.description.contains("beforeEnd  VIOLATED · \(expectationText)"))
+            guard case .counterexample(let witness) = complete.outcome else {
+                Issue.record("Expected the concrete terminal violation")
+                continue
+            }
+            #expect(witness.trace.map(\.state.state.history) == [0, 1, 2])
         }
-        #expect(witness.trace.map(\.state.state.history) == [0, 1, 2])
 
         let projected = Run.run("projectedSafety", checking: [.beforeEnd], deadlock: nil, view: .phaseOnly)
         let reduced = try projected.checkReport(maximumStates: 3).coverage
@@ -242,10 +250,10 @@ struct ViewWitnessReplayTests {
         }
     }
 
-    @Test("a VIEW merging two initial snapshots leaves a temporal result undetermined")
+    @Test("reversing two merged starts keeps concrete findings and discloses a missed goal")
     func initialSnapshotOmissionIsDetectedWithoutAnyRedirectedEdge() throws {
         typealias Machine = ViewLassoCounter.Machine
-        let run = Run.run("starts", checking: [.reachesEnd], deadlock: nil,
+        let run = Run.run("starts", checking: [.reachesEnd, .atEnd], deadlock: nil,
             behavior: .initialAndNext, view: .phaseOnly)
         let start = try Machine.makeMachine()
         var terminal = start
@@ -253,20 +261,30 @@ struct ViewWitnessReplayTests {
         try terminal.send(.advance)
         #expect(start.state.phase == terminal.state.phase)
 
-        for (second, status) in [(terminal, TemporalAnalysisStatus.satisfied), (start, .unavailable)] {
-            let initial = [terminal, second]
+        for initial in [[terminal, terminal], [terminal, start], [start, terminal]] {
             let result = try ReachabilityGraph<Machine>.check(initialMachines: initial, maximumStates: 4,
                 checking: run.checking, behavior: run.behavior, fairness: nil) { checking, stop, goal, fairness, emit in
                     try run.runValidation(initialMachines: initial, maximumStates: 4, checking: checking,
                         stopOnViolation: stop, stopOnReachability: goal, fairness: fairness, emit: emit)
                 }
             guard case .exhausted(let graph) = result else {
-                Issue.record("Expected the retained terminal representative to exhaust")
+                Issue.record("Expected the VIEW graph to exhaust")
                 continue
             }
-            #expect(graph.initialStates == [terminal.snapshot])
-            #expect(graph.transitions[terminal.snapshot]?.isEmpty == true)
-            #expect(graph.temporalResults[.reachesEnd]?.status == status)
+            #expect(graph.initialStates == [initial[0].snapshot])
+            let temporal = try #require(graph.temporalResults[.reachesEnd])
+            if initial[0].snapshot == terminal.snapshot {
+                #expect(graph.transitions[terminal.snapshot]?.isEmpty == true)
+                #expect(graph.reachabilityResults[.atEnd] == .reached(terminal.snapshot))
+                #expect(temporal.status == (initial[1].snapshot == terminal.snapshot ? .satisfied : .unavailable))
+            } else {
+                #expect(graph.reachabilityResults[.atEnd] == .notReachedWithinView)
+                let witness = try #require(temporal.witness)
+                #expect(temporal.status == .violated)
+                #expect(witness.prefix == [start.snapshot])
+                #expect(witness.cycle == [start.snapshot, start.snapshot])
+                #expect(witness.cycleActions == [nil])
+            }
         }
     }
 }
