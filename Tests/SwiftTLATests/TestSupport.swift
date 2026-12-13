@@ -213,8 +213,17 @@ private func compileAgainstTestProducts(
         let output = ["-o", executable.path] + pluginArguments + sources + linkInputs.map(\.path) + linkerFlags
         #if os(macOS)
         let timer = benchmark == nil ? [] : ["/usr/bin/time", "-lp"]
+        let memoryMarker = "maximum resident set size"
+        let memoryUnit: UInt64 = 1
+        #elseif os(Linux)
+        let memoryMarker = "SWIFTTLA_COMPILER_RSS_KIB"
+        let memoryUnit: UInt64 = 1024
+        let timer = benchmark != nil && fm.isExecutableFile(atPath: "/usr/bin/time")
+            ? ["/usr/bin/time", "-f", "%M " + memoryMarker] : []
         #else
         let timer: [String] = []
+        let memoryMarker = "maximum resident set size"
+        let memoryUnit: UInt64 = 1
         #endif
         for destination in [benchmark?.executableOutput, benchmark?.silOutput, benchmark?.linkMapOutput].compactMap({ $0 }) {
             guard !fm.fileExists(atPath: destination.path) else {
@@ -229,8 +238,8 @@ private func compileAgainstTestProducts(
                 throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: executable.path])
             }
             let maximumResidentBytes = build.output.split(separator: "\n")
-                .first { $0.contains("maximum resident set size") }?
-                .split(whereSeparator: \.isWhitespace).first.flatMap { UInt64($0) }
+                .first { $0.contains(memoryMarker) }?
+                .split(whereSeparator: \.isWhitespace).first.flatMap { UInt64($0) }.map { $0 * memoryUnit }
             recordBuild(.init(wallTime: wallTime, executableBytes: bytes, maximumResidentBytes: maximumResidentBytes))
         }
         guard build.status == 0, run else { return build }

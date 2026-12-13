@@ -1,5 +1,7 @@
 import Foundation
+import SwiftSyntax
 import Testing
+@testable import SwiftTLA
 @testable import SwiftTLANativeCompiler
 
 private enum BufferOwnership: String {
@@ -142,12 +144,21 @@ struct CompilerBufferBenchmarkTests {
         let source = bufferModel(width: width)
         let selected = await onGeneratorStack {
             Result {
-                try CompiledModel(source: source, declarationNamed: "BufferMachine")
-                    .executionReport.actions.first { $0.name == "write" }?.path
+                let model = try CompiledModel(source: source, declarationNamed: "BufferMachine")
+                let path = model.executionReport.actions.first { $0.name == "write" }?.path
+                let action = model.program.layout.actions.first { $0.declaration.name == "write" }
+                let machine = try model.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }
+                    .first { $0.name.text == "Machine" }
+                let step = machine?.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+                    .first { function in action.map { function.name.text == "_step\($0.id.ordinal)" } == true }
+                return (path, step?.body?.description)
             }
         }
-        let reportedPath = try selected.get()
+        let (reportedPath, step) = try selected.get()
         try #require(reportedPath == .inPlace, "Expected both collection writes on the in-place path; found \(reportedPath as Any)")
+        let body = try #require(step)
+        try #require(body.contains("[_key0 - 1] = _element0") && body.contains("[_key1 - 1] = _element1"),
+            "The tested step must commit two element stores to its buffers")
         let files = [
             ("BufferMachine.swift", source),
             ("Client.swift", bufferClient(ownership: mode, width: width))
