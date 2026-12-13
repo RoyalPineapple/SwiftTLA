@@ -201,7 +201,7 @@ package enum AssumptionValidationEvidence {
             workingDirectory: parseWork, finiteGraphCase: launch, runID: UUID(),
             timeout: timeout, invocation: .propertyCheck, referenceArtifacts: tools.artifacts)
         let configuration = try TLCReferenceConfiguration.parse(parseRequest, checking: [])
-        guard configuration.invariants.isEmpty, configuration.properties.isEmpty, !configuration.selectsBehavior else {
+        guard configuration.invariants.isEmpty, configuration.properties.isEmpty, try !configuration.selectsBehavior() else {
             throw AssumptionValidationError.invalidReference("state checks or behavior in \(id)")
         }
         let generatedOutput = directory.appendingPathComponent("generated")
