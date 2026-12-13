@@ -138,6 +138,19 @@ class RemoteClientCheckoutTests(unittest.TestCase):
             self.verify()
 
 
+class DraftSaveIOSPreparationTests(unittest.TestCase):
+    def test_copied_ios_app_includes_the_license_from_its_selected_revision(self):
+        repo = Path(__file__).resolve().parents[1]
+        revision = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+        license_bytes = subprocess.check_output(["git", "-C", str(repo), "show", f"{revision}:LICENSE"])
+        with tempfile.TemporaryDirectory() as directory:
+            client = Path(directory) / "DraftSaveDemo"
+            subprocess.run([sys.executable, str(repo / "scripts/prepare-draft-save-ios.py"), revision, str(client)],
+                           check=True, capture_output=True, text=True)
+            self.assertEqual((client / "LICENSE").read_bytes(), license_bytes)
+            self.assertIn(revision, (client / "Project.swift").read_text(encoding="utf-8"))
+
+
 class DraftSavePilotIntegrityTests(unittest.TestCase):
     app_source = Path("Sources/GeneratedMachineDocumentation/DraftSaveClient.swift")
 
