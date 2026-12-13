@@ -9,6 +9,24 @@ package struct GeneratedTLCOracleReport: Codable, Sendable {
         let graphSHA256: String
         let processSHA256: String
 
+        static let fileName = "graph-capture.json"
+
+        init(graphSHA256: String, processSHA256: String) {
+            self.graphSHA256 = graphSHA256
+            self.processSHA256 = processSHA256
+        }
+
+        static func read(from directory: URL) throws -> Self {
+            let url = try RetainedFiles.resolve(directory.appendingPathComponent(fileName), beneath: directory)
+            return try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+        }
+
+        func write(to directory: URL) throws {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            try encoder.encode(self).write(to: directory.appendingPathComponent(Self.fileName), options: .withoutOverwriting)
+        }
+
         init(in directory: URL) throws {
             func digest(_ name: String) throws -> String {
                 let url = try RetainedFiles.resolve(directory.appendingPathComponent(name), beneath: directory)
@@ -419,7 +437,7 @@ package enum GeneratedTLCOracle {
         }
 
         let report = GeneratedTLCOracleReport(
-            capture: decisive ? nil : try .init(in: graphRetained),
+            capture: decisive ? nil : try .read(from: graphRetained),
             publicActions: interactions.isEmpty ? nil : interactions,
             schema: "swifttla.generated-tlc-oracle", caseID: id, scenario: scenario.name,
             maximumStates: maximumStates,
@@ -517,7 +535,11 @@ package enum GeneratedTLCOracle {
                 cache: URL(fileURLWithPath: cache, isDirectory: true), requireHit: referenceCache == .requireHit)
         }
         guard referenceCache != .requireHit else { throw Error.invalidOutcome("reference cache required") }
-        return try process.run(request, retainingIn: retained)
+        let outcome = try process.run(request, retainingIn: retained)
+        if invocation == .finiteGraph, outcome == .completed {
+            try GeneratedTLCOracleReport.Capture(in: retained).write(to: retained)
+        }
+        return outcome
     }
 
     package static func simulationArguments(traces: Int, maximumDepth: Int) -> [String] {

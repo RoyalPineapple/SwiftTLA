@@ -13,6 +13,16 @@ enum UpstreamReferenceCache {
         let originRunID: String?
     }
 
+    static let receiptName = "reference-origin.json"
+
+    static func recordedGraphCapture(in directory: URL) throws -> GeneratedTLCOracleReport.Capture? {
+        let url = try RetainedFiles.resolve(directory.appendingPathComponent(receiptName), beneath: directory)
+        let receipt = try JSONDecoder().decode(Receipt.self, from: Data(contentsOf: url))
+        guard let graph = receipt.files["graph-events.bin.gz"],
+              let process = receipt.files["tlc-process.json"] else { return nil }
+        return .init(graphSHA256: graph, processSHA256: process)
+    }
+
     static func run(_ request: TLCProcessRequest, process: TLCProcessAdapter,
                     retainingIn output: URL, cache: URL, requireHit: Bool = false) throws -> TLCExecutionOutcome {
         try request.validateDeclaredBundle()
@@ -33,7 +43,6 @@ enum UpstreamReferenceCache {
             throw UpstreamTLCParityError.invalidOutcome("reference cache overlaps evidence output")
         }
         let entry = cache.appendingPathComponent(key)
-        let receiptName = "reference-origin.json"
         if fm.fileExists(atPath: entry.path) {
             let receiptURL = try RetainedFiles.resolve(entry.appendingPathComponent(receiptName), beneath: cache)
             let receipt = try JSONDecoder().decode(Receipt.self, from: Data(contentsOf: receiptURL))
@@ -100,7 +109,7 @@ enum UpstreamReferenceCache {
                 guard values.isSymbolicLink == false else { throw UpstreamTLCParityError.invalidOutcome(name) }
                 if name == "logs", values.isDirectory == true { continue }
                 guard values.isRegularFile == true else { throw UpstreamTLCParityError.invalidOutcome(name) }
-                if name == "reference-origin.json" { continue }
+                if name == receiptName { continue }
                 guard allowed.contains(name) else { throw UpstreamTLCParityError.invalidOutcome(name) }
                 result[name] = SHA256.hex(try Data(contentsOf: file, options: .mappedIfSafe))
             }

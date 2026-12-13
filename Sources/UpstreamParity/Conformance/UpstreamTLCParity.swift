@@ -636,9 +636,38 @@ package enum UpstreamTLCParity {
                   process?["caseID"] as? String == id else {
                 throw UpstreamTLCParityError.invalidOutcome("retained TLC graph: \(name)")
             }
+            try validateRetainedGraphCapture(in: root, id: id, name: name)
             return graph
         }
         throw UpstreamTLCParityError.invalidOutcome("missing retained TLC graph: \(side)")
+    }
+
+    private static func validateRetainedGraphCapture(in root: URL, id: String, name: String) throws {
+        let fileManager = FileManager.default
+        let oracle = root.appendingPathComponent("oracle.json")
+        let referenceOrigin = root.appendingPathComponent(UpstreamReferenceCache.receiptName)
+        let local = root.appendingPathComponent(GeneratedTLCOracleReport.Capture.fileName)
+        let expected: GeneratedTLCOracleReport.Capture?
+        if fileManager.fileExists(atPath: oracle.path) {
+            let url = try RetainedFiles.resolve(oracle, beneath: root)
+            let report = try JSONDecoder().decode(GeneratedTLCOracleReport.self, from: Data(contentsOf: url))
+            guard report.schema == "swifttla.generated-tlc-oracle", report.caseID == id, report.graphComplete else {
+                throw UpstreamTLCParityError.invalidOutcome("retained TLC graph: \(name)")
+            }
+            expected = report.capture
+        } else if fileManager.fileExists(atPath: referenceOrigin.path) {
+            expected = try UpstreamReferenceCache.recordedGraphCapture(in: root)
+        } else if fileManager.fileExists(atPath: local.path) {
+            expected = try GeneratedTLCOracleReport.Capture.read(from: root)
+        } else {
+            expected = nil
+        }
+        guard let expected else {
+            throw UpstreamTLCParityError.invalidOutcome("missing retained TLC graph capture: \(name)")
+        }
+        guard try expected == .init(in: root) else {
+            throw UpstreamTLCParityError.invalidOutcome("retained TLC graph digest: \(name)")
+        }
     }
 
     package static func reuseGeneratedGraph(
