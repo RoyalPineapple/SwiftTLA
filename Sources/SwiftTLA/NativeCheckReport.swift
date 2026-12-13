@@ -115,12 +115,21 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         /// A single line that leads with observations and carries the search scope and stopping reason.
         public var oneLineSummary: String {
             var observations: [String] = []
-            let failedProperties = propertyResults.filter { goals[$0.key] == nil && $0.value.observed == .violated }
+            let checkedProperties = propertyResults.filter { goals[$0.key] == nil }
+            let failedProperties = checkedProperties.filter { $0.value.observed == .violated }
             if !failedProperties.isEmpty {
                 observations.append(failedProperties.count == 1 ? "Property violated" : "\(failedProperties.count) properties violated")
             }
+            let unexpectedHolds = checkedProperties.filter { $0.value.observed == .satisfied && $0.value.expected == .violated }
+            if !unexpectedHolds.isEmpty {
+                observations.append(unexpectedHolds.count == 1 ? "Property held" : "\(unexpectedHolds.count) properties held")
+            }
             if deadlockResult?.observed == .violated { observations.append("Deadlock observed") }
+            if deadlockResult?.observed == .satisfied, deadlockResult?.expected == .violated { observations.append("Deadlock absent") }
             if postconditionResult?.result.observed == .violated { observations.append("Postcondition rejected") }
+            if postconditionResult?.result.observed == .satisfied, postconditionResult?.result.expected == .violated {
+                observations.append("Postcondition accepted")
+            }
             if publicActions.contains(where: { $0.verdict == .failed }) { observations.append("Public action check failed") }
             let reachedGoal = goals.values.contains { goal in
                 if case .reached = goal { return true }
@@ -158,6 +167,9 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             if !omittedProperties.isEmpty {
                 scope.append(omittedProperties.count == 1 ? "1 property omitted" : "\(omittedProperties.count) properties omitted")
             }
+            let omitted = NativeCheckReport.nonPropertyOmissions(
+                deadlock: deadlockResult, postcondition: postconditionResult, publicActions: publicActions)
+            if !omitted.isEmpty { scope.append("omitted " + omitted.joined(separator: ", ")) }
             let candidates = startingCandidates == 1 ? "1 starting candidate" : "\(startingCandidates) starting candidates"
             scope.append(candidates + " (\(context.startingSelection.description))")
 
@@ -358,6 +370,15 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
 
     private static func omittedProperties(_ checking: ModelChecks<Machine.Property>) -> Set<Machine.Property> {
         Set(Machine.Property.allCases).subtracting(checking.properties)
+    }
+
+    private static func nonPropertyOmissions(deadlock: SelectionResult?, postcondition: NamedSelectionResult?,
+                                             publicActions: [PublicActionResult]) -> [String] {
+        var omissions: [String] = []
+        if deadlock == nil { omissions.append("deadlock") }
+        if postcondition == nil { omissions.append("postcondition") }
+        if publicActions.isEmpty { omissions.append("public action expectations") }
+        return omissions
     }
 
     init(initial: [Machine], checking: ModelChecks<Machine.Property>, maximumStates: Int,
@@ -645,10 +666,8 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         case .unavailable: lines.append("Fairness scope resolution unavailable")
         case .resolved: lines.append("Traversal fairness · " + describeFairness(traversalFairness))
         }
-        var omittedChecks = Self.omittedProperties(checking).map(name).sorted()
-        if deadlockResult == nil { omittedChecks.append("deadlock") }
-        if postconditionResult == nil { omittedChecks.append("postcondition") }
-        if publicActions.isEmpty { omittedChecks.append("public action expectations") }
+        let omittedChecks = Self.omittedProperties(checking).map(name).sorted() + Self.nonPropertyOmissions(
+            deadlock: deadlockResult, postcondition: postconditionResult, publicActions: publicActions)
         if !omittedChecks.isEmpty { lines.append("Checks omitted · " + omittedChecks.joined(separator: ", ")) }
         for action in publicActions {
             summary.record(action.verdict == .passed ? .satisfied : .violated, expecting: .satisfied)
