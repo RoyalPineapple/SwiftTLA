@@ -21,7 +21,6 @@ internal struct AuthoredPlusCalModule: Sendable {
 
 internal struct AlgorithmPlusCalRenderer {
     private typealias Section = TLAModuleSource.Section
-    private static let contextualFieldPrefix = "SwiftTLA_PlusCalField_"
 
     let module: AuthoredPlusCalModule
     let formalRenderer: CompiledTLARenderer
@@ -234,20 +233,10 @@ internal struct AlgorithmPlusCalRenderer {
                 path.append(try .index(.init(expression(key))))
                 cursor = base
             case .field(let base, let name):
-                path.append(try .field(.init(name: assignmentFieldName(name))))
+                path.append(try .field(AssignmentFieldSyntax(name: RecordFieldNameSyntax(validating: name))))
                 cursor = base
             }
         }
-    }
-
-    private func assignmentFieldName(_ name: String) throws -> IdentifierSyntax {
-        if !name.hasPrefix(Self.contextualFieldPrefix), let identifier = try? IdentifierSyntax(validating: name) {
-            return identifier
-        }
-        // PlusCalSyntax 0.0.7 requires a declaration identifier after a dot. Preserve contextual
-        // TLA+ record fields by encoding this selector and restoring its spelling at that token.
-        guard isTLARecordFieldName(name) else { throw incompatibleSyntax("invalid assignment selector \(name)") }
-        return try IdentifierSyntax(validating: Self.contextualFieldPrefix + name)
     }
 
     private func definedness(of value: CompiledExpression) throws -> [StatementSyntax] {
@@ -314,27 +303,10 @@ internal struct AlgorithmPlusCalRenderer {
             }
         }
         if let body = algorithm.statements { statements(body) }
-        let assignmentFields = contextualAssignmentFields(in: algorithm)
         let comment = algorithm.tokens().map { token in
-            if let field = assignmentFields[token.id] {
-                return String(decoding: token.leadingTrivia, as: UTF8.self) + field
-            }
-            return leading[token.id].map { token.withLeadingTrivia($0).description } ?? token.description
+            leading[token.id].map { token.withLeadingTrivia($0).description } ?? token.description
         }.joined()
         return .blockComment(comment)
-    }
-
-    private func contextualAssignmentFields(in algorithm: AlgorithmSyntax) -> [SyntaxIdentifier: String] {
-        var fields: [SyntaxIdentifier: String] = [:]
-        var pending = [Syntax(algorithm)]
-        while let node = pending.popLast() {
-            if let field = AssignmentFieldSyntax(node), field.name.text.hasPrefix(Self.contextualFieldPrefix) {
-                fields[field.nameToken.id] = String(field.name.text.dropFirst(Self.contextualFieldPrefix.count))
-            } else {
-                pending.append(contentsOf: node.children(viewMode: .all))
-            }
-        }
-        return fields
     }
 }
 

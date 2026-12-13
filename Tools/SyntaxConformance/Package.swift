@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
     name: "SyntaxConformance",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(url: "https://github.com/RoyalPineapple/TLAPlusSyntax.git", exact: "0.0.7")],
+    dependencies: [.package(url: "https://github.com/RoyalPineapple/TLAPlusSyntax.git", exact: "0.0.8")],
     targets: [
         .testTarget(
             name: "SyntaxConformanceTests",

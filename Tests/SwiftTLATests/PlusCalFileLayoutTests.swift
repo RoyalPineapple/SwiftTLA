@@ -128,6 +128,8 @@ struct PlusCalFileLayoutTests {
         let source = try renderedSourceAlgorithmPlusCal(algorithm)
         let boundary = try #require(source.range(of: "\\* BEGIN TRANSLATION"))
         let authored = source[..<boundary.lowerBound]
+        #expect(authored.split(separator: "\n").contains(
+            #"  payload = [__tla_fn_0 \in {"DOMAIN", "SwiftTLA_PlusCalField_DOMAIN", "WF_", "_", "ordinary"} |-> "initial"];"#))
         let assignments = authored.split(separator: "\n").filter { $0.hasPrefix("    payload.") }
         #expect(assignments.map(String.init) == [
             #"    payload.DOMAIN := "payload.SwiftTLA_PlusCalField_DOMAIN";"#,
