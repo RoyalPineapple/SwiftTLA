@@ -31,7 +31,7 @@ struct StatementMacroBindingTests {
             increment()
             positive(other)
             ready(flag, number)
-            copy(number, other)
+            copy(number, other.expr)
         }
         #expect(step.model.statements == [
             .set(target: .root("count"), value: .add(.variable("count"), .int(1))),

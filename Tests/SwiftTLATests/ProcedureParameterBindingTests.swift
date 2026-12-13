@@ -3,7 +3,9 @@ import SwiftTLANativeCompiler
 import Testing
 
 struct ProcedureParameterBindingTests {
-    private enum Routine: String, CaseIterable, Sendable { case work }
+    private enum Routine: String, CaseIterable, Sendable {
+        case noInputs, oneInput, twoInputs, threeInputs, work
+    }
     private enum Label: String, CaseIterable, Sendable { case execute }
 
     @Test("The procedure builder keeps parameter types, defaults and positional reads")
@@ -36,6 +38,51 @@ struct ProcedureParameterBindingTests {
             .return
         ]
         #expect(step.statements == expectedStatements)
+    }
+
+    @Test("All shorter procedure factories preserve arity and Call retains its ordered inputs")
+    func preservesShorterProceduresAndCallOperands() {
+        let algorithm = Algorithm("ProcedureArities") {
+            Procedure(Routine.noInputs) { Do(Label.execute) { Return() } }
+            Procedure(Routine.oneInput, parameters: Bool.self) { ready in
+                Do(Label.execute) {
+                    Assert(ready.expr)
+                    Return()
+                }
+            }
+            Procedure(Routine.twoInputs, parameters: Int.self, Int.self) { first, second in
+                Do(Label.execute) {
+                    Assert(first.expr > second.expr)
+                    Return()
+                }
+            }
+            Procedure(Routine.threeInputs, parameters: Int.self, Bool.self, Int.self) { first, ready, second in
+                Do(Label.execute) {
+                    Assert(ready.expr)
+                    Assert(first.expr > second.expr)
+                    Return()
+                }
+            }
+        }
+        let parameters = algorithm.model.components.compactMap { component -> [AlgorithmProcedureParameterModel]? in
+            guard case .procedure(let procedure) = component else { return nil }
+            return procedure.parameters
+        }
+        let expectedTypes: [[String?]] = [[], ["Bool"], ["Int", "Int"], ["Int", "Bool", "Int"]]
+        #expect(parameters.map { $0.map(\.swiftTypeName) } == expectedTypes)
+        #expect(parameters.map { $0.map(\.root) } == [
+            [], ["parameter0"], ["parameter0", "parameter1"], ["parameter0", "parameter1", "parameter2"]
+        ])
+
+        let step = Do(Label.execute) {
+            Call(Routine.noInputs)
+            Call(Routine.threeInputs, with: 9, true, 4)
+        }
+        let expectedCalls: [AlgorithmStatementModel] = [
+            .call(target: "noInputs", arguments: []),
+            .call(target: "threeInputs", arguments: [.int(9), .bool(true), .int(4)])
+        ]
+        #expect(step.model.statements == expectedCalls)
     }
 
     @Test("Authored procedures retain the parameter cap and require one binding per input",

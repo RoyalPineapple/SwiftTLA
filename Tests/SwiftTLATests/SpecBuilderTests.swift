@@ -91,6 +91,27 @@ struct SpecBuilderTests {
     #expect(compilation.layout.variables.filter { $0.declaration.origin == .source }.map(\.generatedSwiftType) == ["Int"])
   }
 
+  @Test("typed declaration forms retain values, domains and source order in one builder")
+  func mixesTypedDeclarationsInOneBuilder() throws {
+    let count = Var<Int>("count", 7)
+    let ready = Expr<Bool>(true)
+    let domain = IntRange(1, through: 2)
+    let spec = TLASpec("MixedDeclarations") {
+      count
+      Variable(Var<Bool>("ready"), ready)
+      for name in ["first", "second"] {
+        Variable(Var<Int>(name), in: domain)
+      }
+    }
+
+    #expect(spec.variables.map(\.name) == ["count", "ready", "first", "second"])
+    #expect(spec.variables.map(\.initialization) == [
+      .value(.int(7)), .value(.bool(true)), .memberOf(domain.stateExpr), .memberOf(domain.stateExpr)
+    ])
+    let compiled = try spec.compile()
+    #expect(compiled.layout.variables.map(\.generatedSwiftType) == ["Int", "Bool", "Int", "Int"])
+  }
+
   @Test("literal and typed-expression initializers have one compilation identity")
   func literalAndExpressionInitializersShareIdentity() throws {
     let expression = Expr<Int>(.value(.int(1)))

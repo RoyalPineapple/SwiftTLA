@@ -150,3 +150,6 @@ let threeParameterMacro = Macro { (first: MacroParameter<Int>, second: MacroPara
   Assert(first + second == third)
 }
 let labeledMacroArgument = integerMacro(value: Expr<Int>(1))
+
+struct UnregisteredDeclaration: SpecComponent {}
+let widenedBuilder = TLASpec("WidenedBuilder") { UnregisteredDeclaration() }
