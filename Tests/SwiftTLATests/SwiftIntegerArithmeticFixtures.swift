@@ -38,8 +38,9 @@ enum SwiftSignedMatrixModel: Sendable {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
+            Extends(.naturals)
             let state = State.initially(in: scope,
-                dividend: .oneOf(SetExpr<Int>.literal(-7, 0, 7)),
+                dividend: .oneOf(SetExpr<Int>.literal(-7, -1, 7)),
                 divisor: .oneOf(SetExpr<Int>.literal(-3, 3)))
             Do(Action.compute, when: !state.computed) {
                 Assign(state.quotient, to: state.dividend / state.divisor)
@@ -48,10 +49,9 @@ enum SwiftSignedMatrixModel: Sendable {
             }
             Invariant("ExpectedSignedValues") {
                 !state.computed || (
-                    state.quotient == If(state.dividend == 0, then: 0,
+                    state.quotient == If(state.dividend == -1, then: 0,
                         else: If((state.dividend < 0) == (state.divisor < 0), then: 2, else: -2))
-                    && state.remainder == If(state.dividend == 0, then: 0,
-                        else: If(state.dividend < 0, then: -1, else: 1)))
+                    && state.remainder == If(state.dividend < 0, then: -1, else: 1))
             }
         }
     }

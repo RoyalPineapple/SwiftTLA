@@ -2667,16 +2667,16 @@ struct CompiledTLARenderer {
         let dividendIsNegative = ExprSyntax.binary(lhs, .lessThan, zero)
         let roundsAwayFromZero = ExprSyntax.binary(dividendIsNegative, .and, nonzeroResidue,
             grouping: .byPrecedence)
+        let signedRemainder = IfThenElseExprSyntax(condition: roundsAwayFromZero,
+            thenExpression: .binary(residue, .subtract, modulus), elseExpression: residue).expression
         let result: ExprSyntax
         if operation == .swiftRemainder {
-            result = IfThenElseExprSyntax(condition: roundsAwayFromZero,
-                thenExpression: .binary(residue, .subtract, modulus), elseExpression: residue).expression
+            result = signedRemainder
         } else {
-            // The TLA+ floor quotient for a positive modulus is one below the
-            // Swift quotient exactly when the dividend is negative with a residue.
-            let adjustment = IfThenElseExprSyntax(condition: roundsAwayFromZero, thenExpression: .integer(1), elseExpression: zero)
-            let quotient = ExprSyntax.binary(.binary(lhs, .div, modulus), .add,
-                .parentheses(adjustment.expression), grouping: .byPrecedence)
+            // Removing the signed residue moves toward zero. The resulting dividend
+            // divides exactly, even in TLC's Naturals override for negative operands.
+            let exact = ExprSyntax.binary(lhs, .subtract, .parentheses(signedRemainder))
+            let quotient = ExprSyntax.binary(.parentheses(exact), .div, modulus)
             let negativeQuotient = PrefixOperatorExprSyntax(operator: .negative, operand: .parentheses(quotient)).expression
             result = IfThenElseExprSyntax(condition: negativeDivisor, thenExpression: negativeQuotient, elseExpression: quotient).expression
         }
