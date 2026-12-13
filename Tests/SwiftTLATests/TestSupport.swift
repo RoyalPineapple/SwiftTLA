@@ -74,6 +74,9 @@ struct ExternalConsumerBenchmark {
     let optimized: Bool
     let executableOutput: URL?
     let silOutput: URL?
+    var linksSwiftTLA = true
+    var loadsModelPlugins = true
+    var linkMapOutput: URL?
 }
 
 /// Compiles the files as one module, in the given order. The driver type-checks each file in its own job,
@@ -118,18 +121,20 @@ private func compileAgainstTestProducts(
         #endif
         let classicModules = products.appendingPathComponent("Modules")
         let modules = fm.fileExists(atPath: classicModules.path) ? classicModules : products
-        var names = ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLA",
+        let linksSwiftTLA = benchmark?.linksSwiftTLA != false
+        var names = linksSwiftTLA ? ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLA",
                      "PlusCalSyntax", "TLCParser", "TLCSyntax", "TLAPlusSyntaxBuilder",
-                     "TLAPlusParser", "TLAPlusSyntax", "Crypto"]
+                     "TLAPlusParser", "TLAPlusSyntax", "Crypto"] : []
         #if os(Linux)
-        names.append("CryptoBoringWrapper")
+        if linksSwiftTLA { names.append("CryptoBoringWrapper") }
         #endif
         if usingCompiler {
             names += ["SwiftTLANativeCompiler", "SwiftTLACompilerSupport", "SwiftBasicFormat", "SwiftDiagnostics",
                       "SwiftParser", "SwiftParserDiagnostics", "SwiftSyntaxBuilder", "SwiftSyntax",
                       "SwiftSyntax509", "SwiftSyntax510", "SwiftSyntax600", "SwiftSyntax601", "SwiftSyntax602"]
         }
-        var plugins = ["SwiftTLADeclarationPlugin", "SwiftTLAModelPlugin"]
+        var plugins = linksSwiftTLA && benchmark?.loadsModelPlugins != false
+            ? ["SwiftTLADeclarationPlugin", "SwiftTLAModelPlugin"] : []
         if let linkedLibrary {
             names.append(linkedLibrary.module)
             plugins.append(linkedLibrary.plugin)
@@ -147,6 +152,7 @@ private func compileAgainstTestProducts(
         try fm.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: directory) }
         let executable = directory.appendingPathComponent("observer")
+        let linkMap = directory.appendingPathComponent("observer.linkmap")
         var driver = [ProcessInfo.processInfo.environment["SWIFT_EXEC"] ?? "swiftc"]
         #if os(macOS)
         #if arch(arm64)
@@ -162,16 +168,17 @@ private func compileAgainstTestProducts(
             ? productContainer.deletingLastPathComponent().deletingLastPathComponent()
             : productContainer.deletingLastPathComponent()
         let checkout = buildRoot.appendingPathComponent("checkouts/swift-crypto/Sources")
-        for target in ["CCryptoBoringSSLShims", "CCryptoBoringSSL"] {
+        let cryptoTargets = linksSwiftTLA ? ["CCryptoBoringSSLShims", "CCryptoBoringSSL"] : []
+        for target in cryptoTargets {
             linkInputs += try externalConsumerObjects(target, products: products, usesSwift: false)
             let headers = checkout.appendingPathComponent("\(target)/include")
             let moduleMap = headers.appendingPathComponent("module.modulemap")
             driver += ["-Xcc", "-I\(headers.path)", "-Xcc", "-fmodule-map-file=\(moduleMap.path)"]
         }
-        let linkerFlags = ["-lstdc++"]
+        var linkerFlags = linksSwiftTLA ? ["-lstdc++"] : []
         #else
         var linkInputs = swiftLinkInputs
-        let linkerFlags: [String] = []
+        var linkerFlags: [String] = []
         #endif
         if usingCompiler {
             var directory = products
@@ -194,6 +201,13 @@ private func compileAgainstTestProducts(
         if parseAsLibrary { driver += ["-parse-as-library"] }
         if strict { driver += ["-warnings-as-errors", "-enable-experimental-feature", "StrictConcurrency"] }
         if benchmark?.optimized == true { driver.append("-O") }
+        if benchmark?.linkMapOutput != nil {
+            #if os(macOS)
+            linkerFlags += ["-Xlinker", "-map", "-Xlinker", linkMap.path]
+            #else
+            linkerFlags += ["-Xlinker", "-Map", "-Xlinker", linkMap.path]
+            #endif
+        }
         let compile = driver + ["-swift-version", "5", "-module-name", moduleName, "-I", modules.path]
         let sources = inputs.map(\.path)
         let output = ["-o", executable.path] + pluginArguments + sources + linkInputs.map(\.path) + linkerFlags
@@ -202,7 +216,7 @@ private func compileAgainstTestProducts(
         #else
         let timer: [String] = []
         #endif
-        for destination in [benchmark?.executableOutput, benchmark?.silOutput].compactMap({ $0 }) {
+        for destination in [benchmark?.executableOutput, benchmark?.silOutput, benchmark?.linkMapOutput].compactMap({ $0 }) {
             guard !fm.fileExists(atPath: destination.path) else {
                 throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: destination.path])
             }
@@ -223,6 +237,7 @@ private func compileAgainstTestProducts(
         let result = try runExternalConsumerProcess([executable.path])
         if result.status == 0, let benchmark {
             if let destination = benchmark.executableOutput { try fm.copyItem(at: executable, to: destination) }
+            if let destination = benchmark.linkMapOutput { try fm.copyItem(at: linkMap, to: destination) }
             if let destination = benchmark.silOutput {
                 let silFile = directory.appendingPathComponent("observer.sil")
                 let sil = try runExternalConsumerProcess(compile + [

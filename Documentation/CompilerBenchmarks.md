@@ -33,3 +33,20 @@ SWIFTTLA_BUFFER_BENCHMARK_ARTIFACTS=/absolute/existing/empty-output-directory \
 Run both `unique` and `aliased` at widths 16, 128, and 512. The client commits two element writes to separate arrays. It warms the buffers with one send and, in aliased mode, retains the complete prior Swift state through each send. Failure, disabled guard and subsequent success are checked before the timed loop. The counters record buffer address changes. They cannot count transient allocations.
 
 The optional directory retains the optimized executable and a separate optimized SIL emission of the same consumer source. The build timing excludes SIL emission and execution. Inspect SIL for the two replacement stores and buffer uniqueness checks, then profile the retained executable with Instruments Allocations to count allocations in the measured send loop. Use distinct output directories for different revisions. The harness refuses to replace an existing named output.
+
+## Application feature cost
+
+```sh
+SWIFTTLA_FEATURE_COST_SHAPE=machine SWIFTTLA_FEATURE_COST_HOST=preexpanded \
+SWIFTTLA_FEATURE_COST_EDIT=baseline SWIFTTLA_FEATURE_COST_CONFIGURATION=release \
+SWIFTTLA_FEATURE_COST_ARTIFACTS=/absolute/existing/empty-output-directory \
+  scripts/local-validation.sh swiftpm-test ExternalFeatureCostTests/sample 4
+```
+
+Compare `empty`, `reducer` and `machine` with the same compiler, SDK and optimization. The empty client and reducer link only Swift's own runtime. The reducer and machine accept the same bounded sequence and refuse the same later sends. The guard edit changes only the bound in the feature file. The unrelated edit changes only the version in the presentation file. Repeat each sample separately and alternate their order.
+
+The default `plugin` sample exercises the consumer compiler's actual macro plugin. The `preexpanded` machine sample measures source expansion separately and compiles the result without loading the plugins. Both machine samples link against the same SwiftTLA products. The retained executable and link map attribute application code size separately from host tooling. Use Instruments Allocations on the retained executable for allocation counts. Set `SWIFTTLA_FEATURE_COST_EDIT=guardEdit` when profiling a guard-edited executable so its independent expected transition count matches the sample.
+
+Set `SWIFTTLA_FEATURE_COST_CHECK=1` for a separate machine sample. A fixed start and a guard-bounded counter give one complete snapshot per reachable value, including the terminal value. The retained path from that last state has one row per snapshot, which measures a different operation from admitting and expanding states. A lower cap rejects the search as incomplete. This sample reports exploration and trace cost separately from public send.
+
+These are complete external client compiler invocations against prebuilt package products. Incremental invalidation and host dependency compilation require the standalone [remote client rehearsal](RemoteClientRehearsal.md). On a disposable runner resolve once and retain the lockfile. Record clean Debug and Release build times and peak memory in separate scratch directories, then use each same directory for the warm, guard edit and unrelated edit phases. Record which targets and macro tools recompile, record a link map and use the exact same resolved revision on any platforms being compared. Record the selected Xcode, SDK and deployment target for the separate iOS build.
