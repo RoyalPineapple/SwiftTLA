@@ -162,10 +162,10 @@ The probe checks the 192 starts and 302 complete states, plus each edge of the
 recovered trace. It times graph acquisition once and records three samples for
 trace recovery, fairness preparation, liveness analysis and generated refinement.
 The liveness time includes fair-component computation and reports the component
-counts. The refinement time includes the actual generated state mapping,
-abstract transitions and abstract fairness query. Both start with a fresh copy
-of the same explored graph. Initial construction and compilation are outside
-those timers.
+counts. The refinement time includes abstract initialization, the generated
+state mapping, abstract transitions and the abstract fairness query. Both start
+with a fresh copy of the same explored graph. Concrete initialization and
+compilation are outside those timers.
 
 Reported storage is the inline payload for graph labels, offsets and targets,
 and the shortest-trace search's two predecessor arrays. It excludes spare
