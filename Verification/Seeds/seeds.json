@@ -1700,5 +1700,25 @@
     "expect_layer": "tests",
     "expect_test": "DictionaryKeyIdentityTests/sourceExportAcceptsHarmlessOverloadsAndDistinctSiblingTypes",
     "why": "A genuine witness on Action.Key is attributed to the ordinary dictionary's different key declaration. The snapshot fixture requires the two ordinary dictionary keys to stay distinct even though Action.Key merges the corresponding values."
+  },
+  {
+    "id": "missing-view-goal-claims-unreachable",
+    "construct": "Reachability goals under VIEW",
+    "file": "Sources/SwiftTLA/ReachabilityGraph.swift",
+    "find": "viewEvidence?.omittedSnapshots == true ? .notReachedWithinView : .unreachable",
+    "replace": ".unreachable",
+    "expect_layer": "tests",
+    "expect_test": "ViewWitnessReplayTests/projectedGoalRemainsScoped",
+    "why": "The missing goal is marked unreachable even when the phase VIEW skips concrete history 2. Equal phase values do not eliminate the terminal concrete witness."
+  },
+  {
+    "id": "interrupted-goal-claims-admitted",
+    "construct": "Goal arrivals before the state limit",
+    "file": "Sources/SwiftTLA/NativeCheckReport.swift",
+    "find": "lines.append(\"INCOMPLETE · another distinct state exceeded the \\(maximumStates)-state limit\")\n            for property in selected {\n                if let path = partialGoalPaths[property] {\n                    try appendReachedGoal(property, path: path, boundary: nil)",
+    "replace": "lines.append(\"INCOMPLETE · another distinct state exceeded the \\(maximumStates)-state limit\")\n            for property in selected {\n                if let path = partialGoalPaths[property] {\n                    try appendReachedGoal(property, path: path, boundary: false)",
+    "expect_layer": "tests",
+    "expect_test": "NativeCheckReportTests/interruptedGoalDiscoveryPath",
+    "why": "The reached goal keeps its path but an interrupted capture does not establish whether the match belongs to the constrained graph. The public report and coverage must preserve that unknown classification."
   }
 ]

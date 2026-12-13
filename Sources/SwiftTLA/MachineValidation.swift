@@ -272,7 +272,7 @@ package struct ValidationViewEvidence: Sendable {
     /// Zero-based positions in the emitted edge stream.
     var redirectedEdges: Set<Int> = []
 
-    var omittedSnapshots: Bool { omittedInitial || !redirectedEdges.isEmpty }
+    package var omittedSnapshots: Bool { omittedInitial || !redirectedEdges.isEmpty }
 }
 
 struct ObservedBranchEvidence: Sendable {
@@ -557,7 +557,7 @@ public enum MachineValidator {
         func traversalCoverage() -> NativeTraversalCoverage? {
             exclusions.map { exclusions in
                 .init(identity: usesView ? .view : .fullSnapshot, initialIdentities: initialCount, distinctStates: frontier.state.discovered,
-                      retainedTransitions: edgeCount, exclusions: exclusions)
+                      retainedTransitions: edgeCount, viewOmittedSnapshots: viewEvidence?.omittedSnapshots, exclusions: exclusions)
             }
         }
 

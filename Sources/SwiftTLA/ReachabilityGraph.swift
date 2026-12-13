@@ -279,7 +279,10 @@ public enum RefinementFailure<State: Hashable & Sendable, Action: Hashable & Sen
 
 public enum ReachabilityOutcome<Snapshot: Hashable & Sendable>: Equatable, Sendable {
     case reached(Snapshot)
+    /// Exhaustion without a match within the selected constraints and with no known VIEW omissions.
     case unreachable
+    /// The check found no match and VIEW omitted at least one complete snapshot.
+    case notReachedWithinView
 }
 
 public enum SafetyViolation<Property: Hashable & Sendable>: Hashable, Sendable {
@@ -754,8 +757,9 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         deadlockedStates = Set(capture.deadlocked.map { capture.snapshots[$0] })
         let goals = Set(Machine.reachabilityProperties).intersection(checking.properties)
         reachabilityTargets = Dictionary(uniqueKeysWithValues: goals.map { ($0, capture.goalStates[$0] ?? []) })
+        let missing: ReachabilityOutcome<Machine.Snapshot> = viewEvidence?.omittedSnapshots == true ? .notReachedWithinView : .unreachable
         reachabilityResults = Dictionary(uniqueKeysWithValues: goals.map { property in
-            (property, capture.goalWitnesses[property].map { .reached($0.snapshot) } ?? .unreachable)
+            (property, capture.goalWitnesses[property].map { .reached($0.snapshot) } ?? missing)
         })
         self.checking = checking
         self.behavior = behavior

@@ -61,6 +61,8 @@ public struct NativeTraversalCoverage: Equatable, Sendable {
     public let initialIdentities: Int
     public let distinctStates: Int
     public let retainedTransitions: Int
+    /// Whether a different complete snapshot was omitted by VIEW so far. Nil if VIEW evidence is unavailable or unused.
+    public let viewOmittedSnapshots: Bool?
     public let exclusions: NativeConstraintExclusions
 }
 
@@ -91,6 +93,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         public let maximumStates: Int
         public let context: Context
         public let propertyResults: [Machine.Property: SelectionResult]
+        public let goals: [Machine.Property: GoalObservation]
         public let omittedProperties: Set<Machine.Property>
         public let deadlockResult: SelectionResult?
         public let postconditionResult: NamedSelectionResult?
@@ -134,17 +137,37 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
     }
 
     public enum Goal: Sendable {
-        /// A matched arrival. The boundary flag is true when the exhausted graph shows constraint
-        /// exclusion. An interrupted report retains the arrival without classifying the boundary.
-        case reached(path: [(action: Machine.Action?, state: Machine.Snapshot)], atConstraintBoundary: Bool)
+        /// A matched arrival. The boundary flag is true for a match outside the constrained graph,
+        /// false for a match inside it, and nil when the report has not classified the match.
+        case reached(path: [(action: Machine.Action?, state: Machine.Snapshot)], atConstraintBoundary: Bool?)
+        /// No match after exhaustion of the selected search, with no known VIEW omissions.
         case unreachable
+        /// No match among checked representatives or constraint probes. VIEW omitted complete snapshots.
+        case notReachedWithinView
+        case undetermined
+
+        fileprivate var observation: GoalObservation {
+            switch self {
+            case .reached(_, let boundary): .reached(atConstraintBoundary: boundary)
+            case .unreachable: .unreachable
+            case .notReachedWithinView: .notReachedWithinView
+            case .undetermined: .undetermined
+            }
+        }
+    }
+
+    /// The goal observation included in a coverage summary, without the witness path.
+    public enum GoalObservation: Equatable, Sendable {
+        case reached(atConstraintBoundary: Bool?)
+        case unreachable
+        case notReachedWithinView
         case undetermined
     }
 
     /// What the search established and what the caller required for one selection.
     public struct SelectionResult: Equatable, Sendable {
         /// Nil when the check did not establish a verdict. For a goal, .satisfied means reached
-        /// and .violated means unreachable within the report's search scope.
+        /// and .violated means no match in the exhausted search scope. See `Coverage.goals` for the scope of a missing goal.
         public let observed: ValidationExpectation?
         /// Nil for an informational observation with no required result.
         public let expected: ValidationExpectation?
@@ -244,7 +267,8 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         return .init(stopReason: stopReason, searchIdentity: searchIdentity,
             selectedViewOperator: selectedViewOperator, selectedViewName: selectedViewName,
             startingCandidates: startingSnapshots.count, maximumStates: maximumStates, context: context,
-            propertyResults: propertyResults, omittedProperties: Self.omittedProperties(checking),
+            propertyResults: propertyResults, goals: goals.mapValues(\.observation),
+            omittedProperties: Self.omittedProperties(checking),
             deadlockResult: deadlockResult, postconditionResult: postconditionResult,
             publicActions: publicActions, effectiveFairness: effectiveFairness, selectionSummary: selectionSummary)
     }
@@ -353,11 +377,13 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             lines.append("\(name(property))  \(verdict)\(intent)")
         }
         func appendReachedGoal(
-            _ property: Machine.Property, path: [(action: Machine.Action?, state: Machine.Snapshot)], boundary: Bool
+            _ property: Machine.Property, path: [(action: Machine.Action?, state: Machine.Snapshot)], boundary: Bool?
         ) throws {
             goals[property] = .reached(path: path, atConstraintBoundary: boundary)
-            appendResult(property, observed: .satisfied, verdict: "REACHED"
-                + (path.count == 1 ? " at start" : "") + (boundary ? " · matched at constraint boundary" : ""))
+            let classification = boundary.map { $0 ? " · matched at constraint boundary" : "" }
+                ?? " · constraint boundary unclassified"
+            appendResult(property, observed: .satisfied,
+                verdict: "REACHED" + (path.count == 1 ? " at start" : "") + classification)
             if let first = path.first { lines.append(try "From \(describeTraceState(first.state))") }
             for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }
         }
@@ -368,7 +394,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             effectiveFairness = nil
             for property in selected {
                 if let path = partialGoalPaths[property] {
-                    try appendReachedGoal(property, path: path, boundary: false)
+                    try appendReachedGoal(property, path: path, boundary: nil)
                 } else {
                     let violated = witness.violations.contains(.invariant(property))
                     appendResult(property, observed: violated ? .violated : nil,
@@ -393,7 +419,7 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
             lines.append("INCOMPLETE · another distinct state exceeded the \(maximumStates)-state limit")
             for property in selected {
                 if let path = partialGoalPaths[property] {
-                    try appendReachedGoal(property, path: path, boundary: false)
+                    try appendReachedGoal(property, path: path, boundary: nil)
                 } else {
                     appendResult(property, observed: nil, verdict: "UNDETERMINED · state limit")
                 }
@@ -418,6 +444,9 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
                     case .unreachable:
                         goals[property] = .unreachable
                         appendResult(property, observed: .violated, verdict: "UNREACHABLE")
+                    case .notReachedWithinView:
+                        goals[property] = .notReachedWithinView
+                        appendResult(property, observed: .violated, verdict: "NOT REACHED WITHIN VIEW")
                     case nil: appendResult(property, observed: nil, verdict: "UNDETERMINED · missing result")
                     }
                 } else if let result = graph.temporalResults[property] {
@@ -504,6 +533,9 @@ public struct NativeCheckReport<Machine: StateMachine>: Sendable, CustomStringCo
         if let traversal {
             lines.append("Traversal counts · \(traversal.initialIdentities) initial identities · "
                 + "\(traversal.distinctStates) distinct states · \(traversal.retainedTransitions) retained transitions")
+            if let omitted = traversal.viewOmittedSnapshots {
+                lines.append(omitted ? "VIEW omitted complete snapshots" : "No VIEW omissions observed")
+            }
             let excluded = traversal.exclusions
             lines.append("Excluded candidates · \(excluded.initialStateCandidates) initial, \(excluded.successorStateCandidates) state, "
                 + "\(excluded.actionCandidates) action")

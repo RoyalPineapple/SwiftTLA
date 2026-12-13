@@ -171,6 +171,7 @@ package struct NativeModelRun: Sendable {
       switch result {
       case .reached(let snapshot): properties[name] = .reached(try trace(to: snapshot))
       case .unreachable: properties[name] = .unreachable
+      case .notReachedWithinView: properties[name] = .unavailable
       }
     }
     let failures = try native.safetyViolations.sorted { try stateKey($0.key) < stateKey($1.key) }
