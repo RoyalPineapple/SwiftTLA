@@ -61,6 +61,14 @@ Apply these rules when designing a feature, authoring a port, or reviewing a gen
 6. **Let the run choose its question.** A model owns the configuration type and the meaning of its predicates. A peer checks declaration supplies concrete values, selected claims, and expectations. Pass that same run to native checking and TLA+ export. See [the camera's selected checks](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraChecks.swift).
 7. **Preserve observable behavior across representations.** Compare complete initial states, labeled transitions, ordered requests, reached failures with their operands and preceding bindings, and selected checking outcomes. For an upstream port, keep the published configuration and document any representation mapping in the comparator. Report bounded runs with their limits. An exhaustive comparison establishes agreement for that configuration. Proving preservation for every accepted program also requires a checked connection to both compiler outputs.
 
+### Authored Swift source
+
+Disk export, macro expansion and the engine generator use the same Swift source
+nesting limit of 256. The limit counts Swift parser nesting, including brackets
+and braces around the model. The same policy applies to reached linked
+declarations and authored type spellings. Compilation diagnoses malformed source
+or a source that exceeds that limit before lowering it.
+
 ### Types first
 
 SwiftTLA exists to use Swift's type system to make TLA+ better. Every feature
