@@ -5,6 +5,7 @@ private enum StateRenderingTask {
     case operand(CompiledExpression)
     case construct(CompiledOperation, start: Int)
     case application(TLAExpressionSource, start: Int, explicitEmptyList: Bool)
+    case finishSignedDivision(dividend: String, divisor: String, start: Int)
     case finishOperand(start: Int)
     case finishSet(start: Int)
     case checkedView(FormalValueShape, sourceType: CompiledValueType, start: Int)
@@ -2266,20 +2267,25 @@ struct CompiledTLARenderer {
                 }
                 switch value.operation {
                 case .divide, .integerDivide:
-                    let dividend = try state(value.children[0], stateNames: stateNames)
-                    let divisor = try state(value.children[1], stateNames: stateNames)
-                    let minimum = TLAValue.int(.min).description
+                    let dividend = try stateSource(value.children[0], stateNames: stateNames)
+                    let divisor = try stateSource(value.children[1], stateNames: stateNames)
+                    let nonzero = try signedArithmeticNotEqual(divisor, .literal(.int(0)))
+                    let ordinaryDivisor = try signedArithmeticNotEqual(divisor, .literal(.int(-1)))
+                    let notMinimum = try signedArithmeticNotEqual(dividend, .literal(.int(.min)))
+                    let noOverflow = ordinaryDivisor.ifThen(.literal(.bool(true)), otherwise: notMinimum)
                     return preceding + [
-                        .divisionByZero(guard_: "\(divisor) # 0", divisor: divisor),
-                        .arithmetic(operation: .division,
-                            guard_: "(IF \(divisor) # -1 THEN TRUE ELSE \(dividend) # \(minimum))",
-                            operands: "<<\(dividend), \(divisor)>>")
+                        .divisionByZero(guard_: nonzero.description, divisor: divisor.description),
+                        .arithmetic(operation: .division, guard_: noOverflow.description,
+                            operands: TLAExpressionSource.tuple([dividend, divisor]).description)
                     ]
                 case .modulo:
-                    let divisor = try state(value.children[1], stateNames: stateNames)
+                    let divisor = try stateSource(value.children[1], stateNames: stateNames)
+                    let zero = TLAExpressionSource.literal(.int(0))
+                    let nonzero = try signedArithmeticNotEqual(divisor, zero)
+                    let positive = divisor.infix(.greaterThan, zero)
                     return preceding + [
-                        .divisionByZero(guard_: "\(divisor) # 0", divisor: divisor),
-                        .negativeModuloDivisor(guard_: "\(divisor) > 0", divisor: divisor)
+                        .divisionByZero(guard_: nonzero.description, divisor: divisor.description),
+                        .negativeModuloDivisor(guard_: positive.description, divisor: divisor.description)
                     ]
                 default:
                     let site = try arithmeticSite(value, stateNames: stateNames)
@@ -2490,6 +2496,29 @@ struct CompiledTLARenderer {
         default:
             return repeatable(expression)
         }
+    }
+
+    private func signedArithmeticNotEqual(_ lhs: TLAExpressionSource, _ rhs: TLAExpressionSource) throws -> TLAExpressionSource {
+        try TLAExpressionSource.assembling([lhs, rhs], spelling: { "\(lhs) # \(rhs)" }) { operands in
+            let operation = try OperatorReferenceExprSyntax(validatingSpelling: "#")
+            let node = try InfixOperatorExprSyntax(leftOperand: operands[0], operator: operation,
+                rightOperand: operands[1], grouping: .byPrecedence)
+            // Some legacy operands rely on the surrounding guard's precedence.
+            guard node.leftOperand.expressionKind == operands[0].expressionKind,
+                  node.rightOperand.expressionKind == operands[1].expressionKind else { return nil }
+            return node.expression
+        }
+    }
+
+    private func signedDivisionBody(dividend: String, divisor: String) throws -> ExprSyntax {
+        let lhs = try ExprSyntax.reference(IdentifierSyntax(validating: dividend))
+        let rhs = try ExprSyntax.reference(IdentifierSyntax(validating: divisor))
+        func negative(_ operand: ExprSyntax) -> ExprSyntax {
+            .parentheses(PrefixOperatorExprSyntax(operator: .negative, operand: operand).expression)
+        }
+        return .parentheses(IfThenElseExprSyntax(condition: .binary(rhs, .lessThan, .integer(0)),
+            thenExpression: .binary(negative(lhs), .div, negative(rhs)),
+            elseExpression: .binary(lhs, .div, rhs)).expression)
     }
 
     func choiceDefined(_ value: CompiledExpression, stateNames: [VariableID: String] = [:]) throws -> String? {
@@ -2919,6 +2948,13 @@ struct CompiledTLARenderer {
             case .application(let callee, let start, let explicitEmptyList):
                 let application = try callee.applying(Array(parts[start...]), explicitEmptyList: explicitEmptyList)
                 parts.replaceSubrange(start..., with: [application])
+            case .finishSignedDivision(let dividend, let divisor, let start):
+                // The worklist retains legacy operands as fragments. Collapse this
+                // span only when each input took one typed slot between its delimiters.
+                guard parts.count == start + 7, parts[start + 1].expression != nil, parts[start + 3].expression != nil else { continue }
+                let inner = try parts[start + 5].binding(divisor, to: parts[start + 3])
+                let division = try inner.binding(dividend, to: parts[start + 1])
+                parts.replaceSubrange(start..., with: [division])
             case .finishSet(let start):
                 let set: TLAExpressionSource
                 if let configuredInt64 {
@@ -3164,10 +3200,14 @@ struct CompiledTLARenderer {
                     }
                     let dividend = divisionName("dividend")
                     let divisor = divisionName("divisor")
+                    let body = try signedDivisionBody(dividend: dividend, divisor: divisor)
+                    let start = parts.count
+                    // Keep the emitted LET order. Checked actions use the ordered
+                    // failure sites to report a divisor fault before a dividend fault.
                     parts.append(.text("(LET \(dividend) == "))
                     schedule([.expression(expression.children[0]), .text(" IN (LET \(divisor) == "),
-                        .expression(expression.children[1]),
-                        .text(" IN (IF \(divisor) < 0 THEN (-\(dividend)) \\div (-\(divisor)) ELSE \(dividend) \\div \(divisor))))")])
+                        .expression(expression.children[1]), .text(" IN "), .source(.syntax(body)), .text("))"),
+                        .finishSignedDivision(dividend: dividend, divisor: divisor, start: start)])
                 case .foldFunction(let binders, let direction):
                     guard binders.count == 2, expression.children.count == 3 else {
                         throw CompiledValueType.diagnostic("rendering.fold", "sequence fold requires two parameters, a body, a base, and a sequence")
