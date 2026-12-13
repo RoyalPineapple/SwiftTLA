@@ -1,8 +1,33 @@
 import GeneratedMachineDocumentation
+#if compiler(>=6.2)
+@_spi(NativeCheckConcurrency) import SwiftTLA
+#else
 import SwiftTLA
+#endif
 import Testing
 
 struct DraftSaveTests {
+    #if compiler(>=6.2)
+    @MainActor
+    @Test("The app check preserves both walkthrough results and propagates errors and cancellation")
+    func concurrentWalkthroughUsesTheSameCheck() async throws {
+        for repaired in [false, true] {
+            let synchronous = try DraftSaveWalkthrough.run(repaired: repaired)
+            let concurrent = try await DraftSaveWalkthrough.runAsync(repaired: repaired)
+            #expect(concurrent == synchronous)
+        }
+
+        let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: true))
+        await #expect(throws: ExplorationError.invalidStateLimit(0)) {
+            try await start.checkReportAsync(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 0)
+        }
+
+        let cancelled = Task { try await DraftSaveWalkthrough.runAsync(repaired: false) }
+        cancelled.cancel()
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
+    }
+    #endif
+
     @MainActor
     @Test("The app surface connects typed starts, actions, effects, and selected checks")
     func publicDraftSaveSurface() async throws {
