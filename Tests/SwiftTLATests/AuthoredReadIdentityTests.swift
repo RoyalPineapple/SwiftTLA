@@ -71,7 +71,7 @@ struct AuthoredReadIdentityTests {
     }
 
     private func replaceRead(in source: String, from original: String, to changed: String) throws -> String {
-        try #require(source.components(separatedBy: original).count == 2, original)
+        try #require(source.components(separatedBy: original).count == 2, "\(original)")
         return source.replacingOccurrences(of: original, with: changed)
     }
 
