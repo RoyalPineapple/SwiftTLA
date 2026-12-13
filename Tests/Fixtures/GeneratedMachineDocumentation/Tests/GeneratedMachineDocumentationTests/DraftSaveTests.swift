@@ -3,6 +3,28 @@ import SwiftTLA
 import Testing
 
 struct DraftSaveTests {
+    @Test("The installed walkthrough reports the same action order and scope before and after repair")
+    func sharedWalkthroughFindsAndRepairsTheDefect() throws {
+        let broken = try DraftSaveWalkthrough.run(repaired: false).split(separator: "\n")
+        let repaired = try DraftSaveWalkthrough.run(repaired: true).split(separator: "\n")
+        try #require(broken.count == 3 && repaired.count == 3)
+
+        let actions = "edit → save → edit → acknowledged(request: 1)"
+        #expect(broken[1] == actions)
+        #expect(repaired[1] == actions)
+        for summary in [broken[0], repaired[0]] {
+            #expect(summary.contains("full snapshot identity"))
+            #expect(summary.contains("1 starting candidate (current snapshot)"))
+            #expect(summary.contains("2048-state limit"))
+        }
+        #expect(broken[0].hasPrefix("Property violated"))
+        #expect(broken[0].contains("stopped on counterexample"))
+        #expect(broken[2] == "Public replay reached revision 2 with saved revision 1.")
+        #expect(repaired[0].hasPrefix("Selected checks held"))
+        #expect(repaired[0].contains("search exhausted"))
+        #expect(repaired[2] == "The old acknowledgment leaves the newer edit unsaved.")
+    }
+
     @Test("The checker finds an acknowledgment arriving after the next edit, and public send replays it")
     func discoversAndReplaysAStaleAcknowledgment() throws {
         let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: true))

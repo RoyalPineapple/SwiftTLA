@@ -37,6 +37,36 @@ imports Swift Testing alone and exercises the
 [plain reducer](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/PlainDraftReducer.swift).
 Use synthetic events unless you have permission to reuse incident data.
 
+To rehearse the removal from the repository root, copy only that reducer and
+its test into their own SwiftPM targets. This package has zero dependencies.
+
+```bash
+set -euo pipefail
+fixture="Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests"
+plain="$(mktemp -d "${TMPDIR:-/tmp}/plain-draft-reducer.XXXXXX")"
+mkdir -p "$plain/Sources/PlainDraftReducer" "$plain/Tests/PlainDraftReducerTests"
+cp "$fixture/PlainDraftReducer.swift" "$plain/Sources/PlainDraftReducer/"
+{
+    printf '%s\n' '@testable import PlainDraftReducer'
+    cat "$fixture/PlainDraftReducerTests.swift"
+} > "$plain/Tests/PlainDraftReducerTests/PlainDraftReducerTests.swift"
+cat > "$plain/Package.swift" <<'SWIFT'
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "PlainDraftReducer",
+    targets: [
+        .target(name: "PlainDraftReducer"),
+        .testTarget(name: "PlainDraftReducerTests", dependencies: ["PlainDraftReducer"])
+    ]
+)
+SWIFT
+```
+
+Run the derived package's tests in a disposable Swift runner. The same
+ordinary regression should still pass after the shadow has been removed.
+
 | Pilot question | What to record |
 |---|---|
 | Did it find a missed order? | The failing sequence, the starting states and the exact search scope. |
@@ -72,7 +102,10 @@ Handle disabled actions, ambiguity and evaluation errors separately. A late
 reply whose request has been retired is disabled. A matching request that the
 current phase refuses deserves investigation. A checking path can contain
 choices or checking context unavailable to public dispatch. A replay result
-states which route was used and where it stopped.
+states which route was used and where it stopped. A generated machine with
+actions supports `witness.replay(from: start)` for public send. Use the
+portable `fileID` in shared evidence and the explicit `file` mapping when
+opening a source location locally.
 
 Version domain data and the outbox independently of generated control storage.
 At restart, reconcile pending request IDs with the service before retrying.
