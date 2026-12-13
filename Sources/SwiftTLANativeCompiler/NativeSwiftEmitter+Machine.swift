@@ -14,6 +14,11 @@ extension NativeSwiftEmitter {
         }
     }
 
+    private var checksArrivalEvaluation: Bool {
+        !program.behavior.actions.isEmpty && (program.behavior.constraint != nil
+            || program.behavior.actionConstraint != nil || !program.behavior.invariants.isEmpty)
+    }
+
     private mutating func machineStateDeclarations(
         configurationParameters: String, configurationArguments: String
     ) throws -> [DeclSyntax] {
@@ -29,8 +34,7 @@ extension NativeSwiftEmitter {
             "let \(variable($0.id)): \(try swiftType(program.variableTypes[$0.id]!))"
         }.joined(separator: "\n")
         let registers = program.layout.checkingRegisters
-        let arrivalEvaluation = if !program.behavior.actions.isEmpty,
-            program.behavior.constraint != nil || program.behavior.actionConstraint != nil || !program.behavior.invariants.isEmpty {
+        let arrivalEvaluation = if checksArrivalEvaluation {
             """
             \(registers.isEmpty ? "" : "public static var _recordsArrivalCheckingRegisters: \(nativeBoolType) { true }")
             public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
@@ -1729,6 +1733,7 @@ extension NativeSwiftEmitter {
             var found = false
             do {
                 func _visitAction(_ action: Action) throws {
+                    \(checksArrivalEvaluation ? "context?._prepareArrivalEvaluationAction()" : "")
                     var callbackFailed = false
                     var failures: [NativeMachineEvaluationError] = []
                     do {
@@ -1748,6 +1753,11 @@ extension NativeSwiftEmitter {
                     } catch {
                         throw error
                     }
+                    \(checksArrivalEvaluation ? """
+                    if !failures.isEmpty, let arrival = context?._arrivalEvaluationFailure(action: action, failures: failures) {
+                        throw arrival
+                    }
+                    """ : "")
                     for reason in failures {
                         if try !onEvaluationFailure(action, reason) {
                             throw _StopSuccessorTraversal()

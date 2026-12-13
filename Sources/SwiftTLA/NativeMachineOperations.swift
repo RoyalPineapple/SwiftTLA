@@ -146,10 +146,21 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
 public struct MachineActionEvaluationFailure<Action: Hashable & Sendable>: Error, Equatable, Sendable {
     public let action: Action
     public let reason: NativeMachineEvaluationError
+    package let orderedFailure: NativeAlternativeFailure?
 
     public init(action: Action, reason: NativeMachineEvaluationError) {
+        self.init(action: action, reason: reason, orderedFailure: nil)
+    }
+
+    package init(action: Action, reason: NativeMachineEvaluationError, orderedFailure: NativeAlternativeFailure?) {
         self.action = action
         self.reason = reason
+        self.orderedFailure = orderedFailure
+    }
+
+    /// Equality identifies the failed invocation and reason. A checking run may also retain its evaluation history.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.action == rhs.action && lhs.reason == rhs.reason
     }
 }
 

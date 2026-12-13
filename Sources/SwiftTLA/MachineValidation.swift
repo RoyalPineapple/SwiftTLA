@@ -631,6 +631,7 @@ public enum MachineValidator {
 
         func checkArrivalEvaluation(_ machine: Machine, atLevel level: Int) throws {
             var probe = CheckingContext(registers: arrivalRegisters?.current ?? initialRegisters, observations: nil, level: level)
+            probe.startRecordingArrivalEvaluationFailure()
             try machine._checkArrivalEvaluation(checking: &probe)
         }
 

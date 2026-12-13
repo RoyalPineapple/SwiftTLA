@@ -158,6 +158,7 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
         return currentLevel
     }
     private var assignmentFailures: [AssignmentFailureObservation]?
+    private var recordsArrivalEvaluationFailure = false
     fileprivate private(set) var recordsAlternativeFailures = false
 
     /// Reached addition failures retained during checked execution, if enabled.
@@ -205,6 +206,25 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
             guard case .alternative(let failure) = $0 else { return nil }
             return failure
         } ?? []
+    }
+
+    package mutating func startRecordingArrivalEvaluationFailure() {
+        recordsArrivalEvaluationFailure = true
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _prepareArrivalEvaluationAction() {
+        if recordsArrivalEvaluationFailure { startRecordingActionFailureHistory() }
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _arrivalEvaluationFailure<Action: Hashable & Sendable>(
+        action: Action, failures: [NativeMachineEvaluationError]
+    ) -> MachineActionEvaluationFailure<Action>? {
+        guard recordsArrivalEvaluationFailure, let first = failures.first else { return nil }
+        let history = finishRecordingActionFailureHistory()
+        let detail = failures.elementsEqual(history.lazy.map(\.reason)) ? history.first : nil
+        return .init(action: action, reason: first, orderedFailure: detail)
     }
 
     fileprivate mutating func record(_ observation: AssignmentFailureObservation) {
