@@ -68,6 +68,8 @@ line breaks or spacing must never change which modules the compiler thinks are i
 
 A complete module supplied to validation by an external producer uses `TLAModuleBundle.external` and retains its original module bytes and declared import edges. Changing its TLC configuration preserves that provenance.
 
+Generated refinement names must be valid in a TLA+ definition. The linker resolves the target module and forwards the selected operator with a typed qualified reference. Mapping operands supplied as source cross the expression fragment boundary. A complete fragment becomes a typed substitution, including qualified operators within a nested expression.
+
 [Corpus conformance](../Tools/SyntaxConformance/README.md) checks strict typed parsing
 and exact byte reconstruction for roots and dependencies, with separate document and CFG checks.
 For each family, compare the whole bundle from the same input, including ordered imports

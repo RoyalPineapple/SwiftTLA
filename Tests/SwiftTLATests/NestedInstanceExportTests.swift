@@ -1,6 +1,8 @@
 import Foundation
 import SwiftTLACompilerSupport
 import Testing
+import TLAPlusParser
+import TLAPlusSyntax
 import UpstreamParity
 @testable import SwiftTLA
 
@@ -144,5 +146,66 @@ struct NestedInstanceExportTests {
         let result = try pinnedTLCRun(bundle: mutated, id: "nested-instance-swapped")
         #expect(result.outcome == .safetyViolation || result.outcome == .livenessViolation, "\(result.output)")
         #expect(result.output.contains("property") || result.output.contains("Temporal properties"), "\(result.output)")
+    }
+
+    private static let qualifiedLeft = "IF Outer!Init THEN primary ELSE secondary"
+    private static let qualifiedRight = "IF Outer!Init THEN secondary ELSE primary"
+
+    private func qualifiedMappingBundle() throws -> TLAModuleBundle {
+        let source = try program().render(validation: nil)
+        let linked = try source.linkingGeneratedRefinement("QualifiedClaim", instance: "QualifiedCopy",
+            target: mappingTarget(), behavior: .specification, parameters: [],
+            state: [("left", Self.qualifiedLeft), ("right", Self.qualifiedRight)])
+        return try linked.tlaBundle(checking: ["QualifiedClaim"], checkDeadlock: false)
+    }
+
+    private func qualifiedSubstitutions(_ source: String) throws -> [SubstitutionSyntax] {
+        let module = try TLAPlusParser.Parser.parse(source: source).requireSingleCompleteModule()
+        return try #require(module.namedInstances.first { $0.module.text == "QualifiedMappingTarget" }).substitutions
+    }
+
+    @Test("The linked refinement renders qualified references inside ordered conditional operands")
+    func nestedQualifiedWithOperands() throws {
+        let bundle = try qualifiedMappingBundle()
+        try bundle.validateDeclaredClosure()
+        #expect(bundle.imports.map(\.name) == [
+            "NestedInstance__Refinement0", "NestedInstance__Refinement0__Refinement0", "QualifiedMappingTarget"
+        ])
+        #expect(bundle.cfg.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("PROPERTY ") } == ["PROPERTY QualifiedClaim"])
+        #expect(bundle.tla.contains("\nQualifiedClaim == QualifiedCopy!Spec\n"))
+        let substitutions = try qualifiedSubstitutions(bundle.tla)
+        #expect(substitutions.map(\.name.text) == ["left", "right"])
+        try #require(substitutions.count == 2)
+        for (binding, expected) in zip(substitutions, [Self.qualifiedLeft, Self.qualifiedRight]) {
+            #expect(binding.value.expressionKind == .parentheses)
+            let body = try #require(binding.value.operands.first)
+            #expect(body.expressionKind == .conditional)
+            #expect(body.trimmedDescription == expected)
+            let condition = try #require(body.operands.first)
+            #expect(condition.expressionKind == .qualifiedReference)
+            #expect(condition.trimmedDescription == "Outer!Init")
+        }
+    }
+
+    @Test("TLC rejects swapping two well-formed qualified conditional mappings", .enabled(if: pinnedTLCIsInstalled))
+    func swappingNestedQualifiedWithOperandsChangesObservedProperty() throws {
+        let bundle = try qualifiedMappingBundle()
+        let original = try pinnedTLCRun(bundle: bundle, id: "qualified-conditional-original")
+        try #require(original.outcome == .completed, "\(original.output)")
+
+        let prefix = "QualifiedCopy == INSTANCE QualifiedMappingTarget WITH "
+        let left = "(\(Self.qualifiedLeft))", right = "(\(Self.qualifiedRight))"
+        var lines = bundle.tla.components(separatedBy: "\n")
+        let index = try #require(lines.firstIndex(of: prefix + "left <- \(left), right <- \(right)"), "\(bundle.tla)")
+        lines[index] = prefix + "left <- \(right), right <- \(left)"
+        let mutatedSource = lines.joined(separator: "\n")
+        let substitutions = try qualifiedSubstitutions(mutatedSource)
+        #expect(substitutions.map(\.name.text) == ["left", "right"])
+        #expect(substitutions.map(\.value.trimmedDescription) == [right, left])
+        let mutated = TLAModuleBundle(root: .init(name: bundle.root.name, tla: mutatedSource, cfg: bundle.cfg),
+            imports: bundle.imports, provenance: bundle.provenance)
+        let rejected = try pinnedTLCRun(bundle: mutated, id: "qualified-conditional-swapped")
+        #expect(rejected.outcome == .safetyViolation || rejected.outcome == .livenessViolation, "\(rejected.output)")
+        #expect(rejected.output.contains("property") || rejected.output.contains("Temporal properties"), "\(rejected.output)")
     }
 }
