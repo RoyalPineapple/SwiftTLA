@@ -49,8 +49,8 @@ struct DieHardestCorpusCheckingTests {
         func data(_ states: [DieHardestGlobalFreezeModel.Machine.State]) throws -> Data {
             let encoded: [[Any]] = states.enumerated().map { index, state in
                 [index + 1, [
-                    "c1": Dictionary(uniqueKeysWithValues: state.c1.map { ($0.key.formalString, $0.value) }),
-                    "c2": Dictionary(uniqueKeysWithValues: state.c2.map { ($0.key.formalString, $0.value) }),
+                    "c1": Dictionary(uniqueKeysWithValues: state.c1.map { ($0.key, $0.value) }),
+                    "c2": Dictionary(uniqueKeysWithValues: state.c2.map { ($0.key, $0.value) }),
                     "s1": state.s1, "s2": state.s2
                 ] as [String: Any]]
             }

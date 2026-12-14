@@ -18,17 +18,14 @@ public func _refinementFunction<Source: Sequence, SourceKey, SourceValue, Target
     return result
 }
 
-/// A concrete formal string mapped into the abstract model: the same formal string, the author's `String`, or the
-/// abstract enum case whose raw value is that string. Swift picks the overload from the field it is passed to.
+/// A concrete string mapped into the abstract model: the same string, or the abstract enum case whose raw value is
+/// that string. Swift picks the overload from the field it is passed to.
 @inlinable
-public func _refinementString(_ value: _NativeString) throws -> _NativeString { value }
+public func _refinementString(_ value: String) throws -> String { value }
 
 @inlinable
-public func _refinementString(_ value: _NativeString) throws -> String { try _NativeMachineOperations.authoredString(value) }
-
-@inlinable
-public func _refinementString<Target: RawRepresentable>(_ value: _NativeString) throws -> Target where Target.RawValue == String {
-    try _NativeMachineOperations.refinementRawValue(value.formalString)
+public func _refinementString<Target: RawRepresentable>(_ value: String) throws -> Target where Target.RawValue == String {
+    try _NativeMachineOperations.refinementRawValue(value)
 }
 
 /// A concrete integer mapped into the abstract model: the same integer, or the abstract enum case whose raw value
@@ -333,6 +330,9 @@ public func _nativeFormalInt(_ value: Int) -> TLAValue { .int(value) }
 @_documentation(visibility: internal)
 public func _nativeFormalString(_ value: String) -> TLAValue { .string(value) }
 
+/// A formal string read into a generated machine, in Unicode NFC so Swift equality on it is formal equality.
+public func _nativeSwiftString(_ value: String) -> String { value.precomposedStringWithCanonicalMapping }
+
 /// Bind Swift's canonical String equality in library scope, away from caller overloads.
 @_documentation(visibility: internal)
 @inlinable public func _nativeAuthoredStringsEqual(_ lhs: String, _ rhs: String) -> Bool { lhs == rhs }
@@ -633,7 +633,7 @@ public enum _NativeMachineOperations: Sendable {
         return value
     }
 
-    public static func stringSet() throws -> Set<_NativeString> {
+    public static func stringSet<Element: Hashable>() throws -> Set<Element> {
         throw NativeMachineEvaluationError.nonEnumerableStringDomain
     }
 

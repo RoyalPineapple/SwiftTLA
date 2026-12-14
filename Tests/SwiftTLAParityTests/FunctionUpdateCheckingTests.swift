@@ -58,7 +58,7 @@ private enum FunctionUpdateMachine {
     }
 
     struct State {
-        var phases: FormalDictionary<Process, Phase> = [.first: .initial, .second: .initial]
+        var phases: [Process: Phase] = [.first: .initial, .second: .initial]
     }
 
     enum Action: Hashable, Sendable {

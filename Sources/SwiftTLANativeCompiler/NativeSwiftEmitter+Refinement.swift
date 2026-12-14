@@ -58,13 +58,19 @@ extension NativeSwiftEmitter {
                     }
                 }
                 """)
-                if field.id != pc.id { stateArguments.append("\(field.argumentLabel): \(local)") }
+                if field.id != pc.id {
+                    // An authored field stored as another Swift type converts through its formal value.
+                    let argument = needsStateProjection(field.id)
+                        ? "try SwiftTLA._NativeMachineOperations.checkedProjection(\(local))" : local
+                    stateArguments.append("\(field.argumentLabel): \(argument)")
+                }
             } else {
-                stateArguments.append("\(field.argumentLabel): mapped.\(name)")
+                stateArguments.append("\(field.argumentLabel): " + (needsStateProjection(field.id)
+                    ? "try SwiftTLA._NativeMachineOperations.checkedProjection(mapped.\(name))" : "mapped.\(name)"))
             }
         }
         let locations = program.layout.controlLocations.map {
-            "case SwiftTLA._NativeString(formalString: \(String(reflecting: $0.formalName))): return .location\($0.id.ordinal)"
+            "case \(String(reflecting: $0.formalName)): return .location\($0.id.ordinal)"
         }
         return try nativeDeclarations("""
         public typealias Configuration = SwiftTLA.EmptyModelConfiguration
@@ -77,7 +83,7 @@ extension NativeSwiftEmitter {
         }
         public static func _machineForRefinement(_ mapped: RefinementState, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
             func _location(_ label: Swift.String) throws -> _ControlLocation {
-                switch SwiftTLA._NativeString(formalString: label) {
+                switch label {
                 \(locations.joined(separator: "\n"))
                 default: throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: \(String(reflecting: pc.formalName)))
                 }
@@ -128,7 +134,13 @@ extension NativeSwiftEmitter {
     private mutating func generatedRefinementArgument(_ binding: CompiledGeneratedModelBinding, state: String) throws -> String {
         let expression = binding.value.expression
         let value = try self.expression(expression, state: state)
-        guard binding.projected else { return "\(binding.fieldName): \(value)" }
+        guard binding.projected else {
+            // The abstract model receives a dictionary keyed by a source type as a Swift dictionary.
+            if case .dictionary(let key, _) = expression.resultType, containsSourceNominal(key) {
+                return "\(binding.fieldName): SwiftTLA._refinementFunction(\(value), key: { $0 }, value: { $0 })"
+            }
+            return "\(binding.fieldName): \(value)"
+        }
         // The author's refinement mapping, written as plain Swift that Swift type-checks against the abstract
         // model's field: a struct is built with its memberwise initializer, an enum by an exhaustive switch.
         let conversion = try refinementConversion(value, from: expression.resultType)

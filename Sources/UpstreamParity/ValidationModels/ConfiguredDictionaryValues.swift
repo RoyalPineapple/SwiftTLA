@@ -39,7 +39,7 @@ package enum ConfiguredDictionaryValues: Sendable {
             }.expectDeadlock(.violated)
             SwiftTLA.Validation("typedEmpty", label: "Typed empty") {
                 Bind(config.jugs, to: Set<String>([]))
-                Bind(config.capacity, to: [String: Int]())
+                Bind(config.capacity, to: Dictionary<String, Int>()) // swiftlint:disable:this syntactic_sugar
             }.expectDeadlock(.violated)
             SwiftTLA.Validation("oneJug", label: "One jug") {
                 Bind(config.jugs, to: Set<String>(["small"]))

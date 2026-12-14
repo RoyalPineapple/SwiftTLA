@@ -1,9 +1,6 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Generated authored string equality must still use Swift's canonical identity.
-private func == (lhs: String, rhs: String) -> Bool { lhs.utf8.elementsEqual(rhs.utf8) }
-
 @TLAModel
 enum AuthoredStringModel {
     typealias Text = Swift.String

@@ -59,18 +59,19 @@ enum EffectDelivery {
             }
         }
 
+        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+            hasher.combine(value._formalSetIndex)
+        }
+
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.idle, .stepping, .delivering, .released] as [Self])
 
         public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
-        }
-
-        private static let _formalEqualityClasses: [Swift.Int] =
-            SwiftTLA._FormalHash.equalityClasses(of: [.idle, .stepping, .delivering, .released] as [Self])
-
-        public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
-            Self._formalEqualityClasses[lhs._formalSetIndex] == Self._formalEqualityClasses[rhs._formalSetIndex]
         }
 
         public static var defaultValue: Self {
@@ -97,18 +98,19 @@ enum EffectDelivery {
             }
         }
 
+        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+            hasher.combine(value._formalSetIndex)
+        }
+
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.none, .delivered, .rejected, .cancelled] as [Self])
 
         public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
-        }
-
-        private static let _formalEqualityClasses: [Swift.Int] =
-            SwiftTLA._FormalHash.equalityClasses(of: [.none, .delivered, .rejected, .cancelled] as [Self])
-
-        public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
-            Self._formalEqualityClasses[lhs._formalSetIndex] == Self._formalEqualityClasses[rhs._formalSetIndex]
         }
 
         public static var defaultValue: Self {
@@ -2242,10 +2244,10 @@ enum EffectDelivery {
     }
 }
 
-extension EffectDelivery.Phase: SwiftTLA.FiniteTLAValueDomain {
+extension EffectDelivery.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension EffectDelivery.Outcome: SwiftTLA.FiniteTLAValueDomain {
+extension EffectDelivery.Outcome: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
 extension EffectDelivery.State: SwiftTLA._AuthoredModelState {

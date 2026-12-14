@@ -25,6 +25,19 @@ package indirect enum AuthoredSwiftType: Hashable, Sendable {
     /// A builder spelling such as `SetExpr` or `Function`, which names no stored Swift type.
     case builder(String)
 
+    /// The type holds a `Swift.String` somewhere, so generated code converts it through its formal value.
+    package var containsSwiftString: Bool {
+        switch self {
+        case .swiftString: true
+        case .optional(let inner), .array(let inner), .swiftSet(let inner), .formalSet(let inner), .zeroBasedSequence(let inner):
+            inner.containsSwiftString
+        case .swiftDictionary(let key, let value), .formalDictionary(let key, let value), .oneOf(let key, let value):
+            key.containsSwiftString || value.containsSwiftString
+        case .tuple(let elements): elements.contains { $0.containsSwiftString }
+        default: false
+        }
+    }
+
     /// Swift equality and hashing of the value agree with its formal identity, so a Swift
     /// `Set` or `Dictionary` of it needs no identity of its own.
     package var usesNativeScalarStorage: Bool {

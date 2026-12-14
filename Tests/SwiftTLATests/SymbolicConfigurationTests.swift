@@ -6,7 +6,7 @@ struct SymbolicConfigurationTests {
         #expect(try evaluateClosed(.in(.value(.string("new")), FormalString.all.stateExpr)) == .bool(true))
         #expect(throws: EvalError.nonEnumerableStringDomain) { try evaluateClosed(FormalString.all.stateExpr) }
         #expect(throws: NativeMachineEvaluationError.nonEnumerableStringDomain) {
-            _ = try _NativeMachineOperations.stringSet()
+            _ = try _NativeMachineOperations.stringSet() as Set<String>
         }
     }
 

@@ -288,6 +288,11 @@ extension Int {
     @inlinable public static func _formalHash(_ value: Int, into hasher: inout Hasher) { _FormalHash.integer(value, into: &hasher) }
 }
 
+extension String {
+    @inlinable public static func _formallyEqual(_ lhs: String, _ rhs: String) -> Bool { lhs == rhs }
+    @inlinable public static func _formalHash(_ value: String, into hasher: inout Hasher) { _FormalHash.string(value, into: &hasher) }
+}
+
 extension Bool {
     @inlinable public static var _formalKind: _FormalKind { .boolean }
     @inlinable public static func _formallyEqual(_ lhs: Bool, _ rhs: Bool) -> Bool { lhs == rhs }

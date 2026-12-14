@@ -14,6 +14,11 @@ extension Int: FormalCollectionElement {
     @inlinable public static func hash(_ value: Int, into hasher: inout Hasher) { hasher.combine(value) }
 }
 
+extension String: FormalCollectionElement {
+    @inlinable public static func equal(_ lhs: String, _ rhs: String) -> Bool { lhs == rhs }
+    @inlinable public static func hash(_ value: String, into hasher: inout Hasher) { hasher.combine(value) }
+}
+
 extension Bool: FormalCollectionElement {
     @inlinable public static func equal(_ lhs: Bool, _ rhs: Bool) -> Bool { lhs == rhs }
     @inlinable public static func hash(_ value: Bool, into hasher: inout Hasher) { hasher.combine(value) }

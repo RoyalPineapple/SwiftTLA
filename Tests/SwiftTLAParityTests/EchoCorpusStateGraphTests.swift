@@ -44,7 +44,7 @@ struct EchoCorpusStateGraphTests {
         )
         #expect(alternate.safetyViolations.isEmpty)
         #expect(try CanonicalGraph(alternate) != configuredGraph)
-        let chain: FormalSet<Pair<EchoModel.NodeID, EchoModel.NodeID>> = [Pair(first: .a, second: .b), Pair(first: .b, second: .a), Pair(first: .b, second: .c), Pair(first: .c, second: .b)]
+        let chain: Set<Pair<EchoModel.NodeID, EchoModel.NodeID>> = [Pair(first: .a, second: .b), Pair(first: .b, second: .a), Pair(first: .b, second: .c), Pair(first: .c, second: .b)]
         let alternateRelation = try ReachabilityGraph(
             initialMachines: EchoModel.Machine.initialMachines(configuration: .init(
                 nodes: scenario.configuration.nodes, initiator: .a, edges: chain)),
@@ -101,7 +101,7 @@ struct EchoCorpusStateGraphTests {
         selfLoop.insert(.init(first: .a, second: .a))
         var asymmetric = scenario.configuration.edges
         asymmetric.remove(.init(first: .b, second: .a))
-        let disconnected: FormalSet<Pair<EchoModel.NodeID, EchoModel.NodeID>> = [Pair(first: .a, second: .b), Pair(first: .b, second: .a)]
+        let disconnected: Set<Pair<EchoModel.NodeID, EchoModel.NodeID>> = [Pair(first: .a, second: .b), Pair(first: .b, second: .a)]
         for edges in [selfLoop, asymmetric, disconnected] {
             let configuration = try EchoModel.Configuration(nodes: scenario.configuration.nodes, initiator: .a, edges: edges)
             #expect(throws: ExplorationError.assumptionViolated) {
