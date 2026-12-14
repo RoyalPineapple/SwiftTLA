@@ -20,7 +20,7 @@ extension Bool: FormalCollectionElement {
 }
 
 /// A set keyed by the model's declared identity, including when Swift equality groups distinct cases.
-public typealias FormalSet<Member: FormalCollectionElement> = _NativeSet<Member>
+package typealias FormalSet<Member: FormalCollectionElement> = _NativeSet<Member>
 
 // The collection operations below are `@inlinable` so a generated model's module specialises
 // them for its concrete member types instead of calling generic code that asks the runtime for

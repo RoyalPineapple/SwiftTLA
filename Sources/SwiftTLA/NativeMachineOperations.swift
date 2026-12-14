@@ -591,13 +591,13 @@ public enum _NativeMachineOperations: Sendable {
 
     /// Convert just the keys of a dictionary whose values already have the computed storage type.
     @_documentation(visibility: internal)
-    public static func formalStringKeyedDictionary<Value>(_ source: [String: Value]) throws -> [FormalString: Value] {
-        try projectingDictionaryKeys(source) { FormalString(sourceString: $0) }
+    public static func formalStringKeyedDictionary<Value>(_ source: [String: Value]) throws -> [_NativeString: Value] {
+        try projectingDictionaryKeys(source) { _NativeString(sourceString: $0) }
     }
 
     /// Keep a formal dictionary's keys only when the authored String keys preserve them.
     @_documentation(visibility: internal)
-    public static func authoredStringKeyedDictionary<Value>(_ source: [FormalString: Value]) throws -> [String: Value] {
+    public static func authoredStringKeyedDictionary<Value>(_ source: [_NativeString: Value]) throws -> [String: Value] {
         try projectingDictionaryKeys(source) { try? authoredString($0) }
     }
 
@@ -633,7 +633,7 @@ public enum _NativeMachineOperations: Sendable {
         return value
     }
 
-    public static func stringSet() throws -> Set<FormalString> {
+    public static func stringSet() throws -> Set<_NativeString> {
         throw NativeMachineEvaluationError.nonEnumerableStringDomain
     }
 

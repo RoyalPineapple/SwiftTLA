@@ -190,9 +190,7 @@ handles rather than another string lookup.
 
 ### Collections of modeled enum cases
 
-Use `Set<Int>` for ordinary integer sets. When a state field holds cases of a finite model enum, declare the enum as a `FormalCollectionElement` and write the field as `FormalSet<Choice>`. The generated machine exposes the same field type. Inserting a case twice keeps one member. Two distinct cases remain separate even if the enum supplies a custom Swift `==` that treats them as equal. Turing Consensus and Byzantine Paxos Consensus use this spelling for `state.chosen`.
-
-For a finite mapping between two modeled enums, use `FormalDictionary<Manager, Phase>`. In Transaction Commit the spec updates `state.resourceManagerStates[manager]`, and the running machine exposes that same typed dictionary.
+Write model collections with Swift's own types: `Set<Choice>` for a set of enum cases and `[Manager: Phase]` for a finite mapping. The compiler gives each element type its formal identity, so a finite enum needs no extra conformance. The generated machine exposes the same field types. In Transaction Commit the spec updates `state.resourceManagerStates[manager]`, and the running machine exposes that same typed dictionary.
 
 ### Names and display labels
 
@@ -206,11 +204,11 @@ field or action case an `@TLAName` only when its published name differs.
 
 ```swift
 struct Configuration {
-    @TLAName("RM") let resourceManagers: FormalSet<Manager>
+    @TLAName("RM") let resourceManagers: Set<Manager>
 }
 
 struct State {
-    @TLAName("rmState") var resourceManagerStates: FormalDictionary<Manager, Phase>
+    @TLAName("rmState") var resourceManagerStates: [Manager: Phase]
 }
 
 enum Action: Hashable, Sendable {
@@ -1313,7 +1311,7 @@ TLC report its verdict separately from graph, property, and deadlock results.
 
 #### Configuration belongs to the model
 
-A field normally accepts the domain of its Swift type. Use `@TLADomain` when only a subset is legal. For example, `@TLADomain(NonEmptySubsets(of: DeviceID.all.assuming(FormalSet<DeviceID>.self)))` on `let devices: FormalSet<DeviceID>` requires at least one device. The generated configuration initializer throws for an empty set.
+A field normally accepts the domain of its Swift type. Use `@TLADomain` when only a subset is legal. For example, `@TLADomain(NonEmptySubsets(of: DeviceID.all.assuming(Set<DeviceID>.self)))` on `let devices: Set<DeviceID>` requires at least one device. The generated configuration initializer throws for an empty set.
 
 Dining Philosophers declares one input. Swift callers use `tableSize`, and the
 exported module uses the published constant `NP`.
@@ -1354,10 +1352,10 @@ the AP spanning-tree algorithm takes a node set, edges, a root and a distance
 bound. Its configuration includes these fields:
 
 ```swift
-@TLAName("Nodes") package let nodes: Set<FormalString>
-@TLAName("Root") package let root: FormalString
+@TLAName("Nodes") package let nodes: Set<String>
+@TLAName("Root") package let root: String
 @TLAName("MaxCardinality") package let maxCardinality: Int
-@TLAName("Edges") package let edges: Set<Set<FormalString>>
+@TLAName("Edges") package let edges: Set<Set<String>>
 ```
 
 Inside the spec, `Assume(nodes.contains(config.root) && config.maxCardinality >= nodes.count)`
@@ -1372,8 +1370,8 @@ package static let newRoot = Run.run("NewRoot",
 ```
 
 The published run and this two-node run use the same transition module.
-Their CFGs bind different constants. `FormalString` preserves the identity
-of the published TLA string values. [Model and configured runs](../Ports/Sources/UpstreamPorts/SpanningTree/APSpanTree.swift)
+Their CFGs bind different constants. The strings export as the published
+TLA string values. [Model and configured runs](../Ports/Sources/UpstreamPorts/SpanningTree/APSpanTree.swift)
 
 Set expressions support membership, cardinality, subset checks, union,
 intersection, difference, insertion, and removal. These operations preserve the
@@ -1891,19 +1889,10 @@ The compiler diagnoses violations of these two rules at compile time.
 
 **One spelling of each collection type** (`mixedCollectionSpelling`). A model
 writes each collection type the same way everywhere in its `State`,
-`Configuration` and records. Choose either `Set<Node>` or `FormalSet<Node>`
-for a set of nodes, and either `[Key: Int]` or `FormalDictionary<Key, Int>`
-for a dictionary from `Key` to `Int`. Use `ZeroBasedSequence`
-for contiguous offsets starting at zero and `Dictionary` for sparse keys.
-To fix a spelling error, choose one representation and use it for every
-field of that type:
-
-```swift
-struct State {
-    var values: [Key: Int] = [.first: 1, .second: 2]
-    var formal: FormalDictionary<Key, Int> = [.first: 1, .second: 2]   // error: [Key: Int] is spelled two ways
-}
-```
+`Configuration` and records. Models write Swift's `Set`, `Dictionary` and
+`String`; SwiftTLA's formal collection types are internal to the package. Use
+`ZeroBasedSequence` for contiguous offsets starting at zero and `Dictionary`
+for sparse keys.
 
 **No hand-written equality in model state** (`customEqualityInModelState`).
 Model state compares every value by its formal identity: two values are equal
@@ -1911,21 +1900,18 @@ exactly when TLA+ says they are. A struct or enum that writes its own `==` or
 `hash(into:)` says something else, so it cannot be stored in `State`,
 `Configuration`, an action payload or a record those hold. To fix the error,
 remove the hand-written members and let Swift derive them, or model the
-distinction the custom equality was hiding as a field. A static
-`equal`/`hash(_:into:)` pair that declares a `FormalCollectionElement`'s
-identity is not custom equality.
+distinction the custom equality was hiding as a field. The static
+`equal`/`hash(_:into:)` pair the macro generates for a finite enum is not
+custom equality.
 
-Swift sets and dictionaries can use types whose Swift equality agrees with
-formal identity, including integers and enums with distinct formal values.
-`FormalSet` and `FormalDictionary` use formal identity for their members and
-keys.
+With custom equality ruled out, Swift equality agrees with formal identity for
+every model value, so Swift sets and dictionaries hold model values directly.
 
 An authored `[String: Int]` field keeps its type. Its Swift keys enter the model
 in Unicode NFC. A transition that tries to store a decomposed formal string as
 a Swift key fails even when the dictionary has no equivalent key. The generated
 machine also rejects any conversion that would merge keys and preserves its
-snapshot when a send fails. Use `FormalString` keys when different Unicode
-spellings must remain distinct.
+snapshot when a send fails.
 
 **Refinement mappings between two models' types.** A refinement maps the
 concrete model's state into the abstract model's. When the two models declare

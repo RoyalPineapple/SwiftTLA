@@ -443,7 +443,7 @@ public struct FieldInitialValue<Value: TLAValueType>: Sendable {
     /// A function space supplies the same keys and values to a formal dictionary field.
     public static func oneOf<Key: FormalCollectionElement & Hashable, Element: FormalCollectionElement>(
         _ domain: some TypedExpression<SetExpr<[Key: Element]>>
-    ) -> Self where Value == FormalDictionary<Key, Element> {
+    ) -> Self where Value == _NativeDictionary<Key, Element> {
         Self(initialization: .memberOf(domain.stateExpr))
     }
 }

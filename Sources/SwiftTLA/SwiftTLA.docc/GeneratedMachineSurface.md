@@ -16,9 +16,8 @@ Each generated machine exposes these `Sendable` value types:
 - `Property`: a model-owned identity for each invariant, reachability goal, temporal property, and refinement.
 
 The generated state keeps the authored collection types, including Swift
-`Set`, `Array` and `Dictionary` and the modeled `FormalSet`,
-`FormalDictionary` and `ZeroBasedSequence`. `FormalSet` members and
-`FormalDictionary` keys use formal identity. `ZeroBasedSequence` uses
+`Set`, `Array` and `Dictionary` and the modeled `ZeroBasedSequence`.
+Set members and dictionary keys use formal identity. `ZeroBasedSequence` uses
 contiguous offsets from zero. Pairs and records use generated immutable
 structs, and finite unions use generated enums.
 [Collection and indexing guide](../../../Documentation/DSLDesign.md)

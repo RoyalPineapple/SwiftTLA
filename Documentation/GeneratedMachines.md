@@ -132,8 +132,8 @@ typed start when the model declares both.
 | --- | --- |
 | `[Element]` sequence field | Uses indices `1...count` inside `#spec`. An out-of-range lookup or replacement fails. An ordinary Swift array read outside the model uses Swift indices. |
 | `ZeroBasedSequence<Element>` | Uses offsets `0..<count`. A value with a gap cannot be stored in this field. |
-| `[Key: Value]` or `FormalDictionary<Key, Value>` | Looks up domain keys, including sparse integer keys. A modeled read of an absent key fails. Use `updateValue(_:forKey:)` to add or replace a mapping and `removeValue(forKey:)` to remove it. |
-| Dictionary literals and collection spelling | The compiler rejects duplicate literal keys in modeled function bindings. Use one spelling of a collection type throughout the model. For example, choose `[Key: Int]` or `FormalDictionary<Key, Int>` consistently for fields of that type. |
+| `[Key: Value]` | Looks up domain keys, including sparse integer keys. A modeled read of an absent key fails. Use `updateValue(_:forKey:)` to add or replace a mapping and `removeValue(forKey:)` to remove it. |
+| Dictionary literals and collection spelling | The compiler rejects duplicate literal keys in modeled function bindings. Use one spelling of a collection type throughout the model. |
 | Sequence folds | `reduce` takes the accumulator first and visits elements from first to last. `foldRight` takes the element first and visits them from last to first. Use an explicit sequence when the order affects the result or the first failure. |
 
 See [authored collection types](DSLDesign.md#authored-collection-types) and
@@ -211,8 +211,7 @@ A `String` field in authored state is stored in precomposed form (Unicode NFC).
 Two strings that Swift treats as equal, such as "é" written as one character or
 as "e" plus a combining accent, are therefore one machine state and one value in
 the TLA+ export. Text read back from the machine is equal in Swift to the text
-that went in, but its bytes can differ. To keep a string byte for byte, build it
-with `FormalString(formalString:)`.
+that went in, but its bytes can differ.
 
 ### Browse the Draft Save surface
 
