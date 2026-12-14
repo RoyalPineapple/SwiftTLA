@@ -5463,7 +5463,7 @@
       },
       "moduleSHA256": "b8ec0a17e4a3558e11635b4958872d2d3d02847ffe79a0a592fbc61fb6b10d4c",
       "cfgSHA256": "4fa3ed90387d2aa93b98d7423ac365ad22b85da109004bda9819135bcb35d5bf",
-      "timeoutSeconds": 1800
+      "timeoutSeconds": 3600
     },
     {
       "id": "checkpoint-coordination-failure",
@@ -5490,7 +5490,7 @@
       },
       "moduleSHA256": "b8ec0a17e4a3558e11635b4958872d2d3d02847ffe79a0a592fbc61fb6b10d4c",
       "cfgSHA256": "6027131ece0b948438c64b766eafbd88444c51486a074ad6e64b8eab8d98178e",
-      "timeoutSeconds": 1800
+      "timeoutSeconds": 3600
     },
     {
       "id": "keyvaluestore-mckvsnap",

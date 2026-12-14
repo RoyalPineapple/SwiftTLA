@@ -133,6 +133,23 @@ Read each result in its configured scope. An exact completed graph, a matched
 expected violation and a sampled result establish different things. A timeout,
 reached state limit or interrupted job leaves full-graph evidence incomplete.
 
+### Graph 7 comparison limit
+
+The exact graph comparator uses 32-bit unsigned state ranks, with one value
+reserved as a sentinel. Its compact edge records also use 32-bit state
+endpoints. That limits the comparator to about 4.29 billion states even on
+a 64-bit runner.
+
+The reviewed unreduced Graph 7 model (`tlc-test-mc-reachability`) has at
+least 10,871,635,968 reachable states. This is a lower bound from the model's
+transitions. The registered workflow budgets are 10 million states for
+generated and native evidence and 1 million for the upstream comparison.
+Widening the ranks would address the representation limit. Complete admission
+would also require higher state budgets and sufficient memory, storage, and
+time. The two widened rank arrays alone would use about 162 GiB at the lower
+bound. The bounded PR check and replay retain their existing scope. Full
+Graph 7 admission remains open.
+
 ## Qualify a release commit
 
 1. Merge the candidate commit to `main`.
