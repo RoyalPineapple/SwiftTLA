@@ -180,7 +180,7 @@ public struct InitialEvaluationFailure: Sendable {
         case initializer(Int)
         case selectedInvariant
 
-        var initializerOrdinal: Int? {
+        package var initializerOrdinal: Int? {
             if case .initializer(let ordinal) = self { return ordinal }
             return nil
         }
@@ -415,13 +415,13 @@ public enum _NativeMachineOperations: Sendable {
     /// second one arrives. Up to `linearLimit` candidates are found by scanning the kept hashes;
     /// past that an open-addressed index over the kept hashes is used.
     public struct CandidateSet<Candidate: Hashable> {
-        @usableFromInline static var linearLimit: Int { 8 }
+        @usableFromInline package static var linearLimit: Int { 8 }
         /// The only candidate so far, not yet hashed.
-        @usableFromInline var unhashed: Candidate?
-        @usableFromInline var hashes: [Int] = []
-        @usableFromInline var candidates: [Candidate] = []
+        @usableFromInline package var unhashed: Candidate?
+        @usableFromInline package var hashes: [Int] = []
+        @usableFromInline package var candidates: [Candidate] = []
         /// Empty while the hashes are scanned; otherwise a power-of-two table of candidate index + 1, 0 when free.
-        @usableFromInline var slots: [Int] = []
+        @usableFromInline package var slots: [Int] = []
 
         @inlinable
         public init() {}
@@ -468,7 +468,7 @@ public enum _NativeMachineOperations: Sendable {
 
         /// Places every kept hash in a table at most half full; candidates are not hashed again.
         @inlinable
-        mutating func rebuildSlots() {
+        package mutating func rebuildSlots() {
             var capacity = max(slots.count, Self.linearLimit * 4)
             while candidates.count * 2 > capacity { capacity *= 2 }
             slots = Array(repeating: 0, count: capacity)
@@ -1142,7 +1142,7 @@ public enum _NativeMachineOperations: Sendable {
     }
 
     @inlinable
-    static func checked(
+    package static func checked(
         _ result: (partialValue: Int, overflow: Bool),
         operation: NativeMachineEvaluationError.IntegerOperation,
         operands: @autoclosure () -> [Int]

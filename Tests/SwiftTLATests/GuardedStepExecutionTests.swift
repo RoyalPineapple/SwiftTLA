@@ -6,7 +6,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct GuardedStepExecutionTests {
     @Test("The first matching arm wins, unreached predicates stay lazy, and a trailing guard can reject the write")

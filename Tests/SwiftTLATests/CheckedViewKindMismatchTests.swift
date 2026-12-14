@@ -4,7 +4,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 @Suite("Checked view kind mismatch")
 struct CheckedViewKindMismatchTests {

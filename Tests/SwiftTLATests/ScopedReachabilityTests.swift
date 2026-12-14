@@ -3,7 +3,7 @@ import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct ScopedReachabilityTests {
     @Test("scoped reachability requires one coherent all-member witness")

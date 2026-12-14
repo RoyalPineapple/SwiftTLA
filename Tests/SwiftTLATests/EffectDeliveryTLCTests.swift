@@ -1,7 +1,7 @@
 import Foundation
 import SwiftTLA
 @testable import SwiftTLAEngineModels
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import Testing
 
 /// The pinned TLC, run on the delivery model's exported TLA+, finds the states our checker finds.

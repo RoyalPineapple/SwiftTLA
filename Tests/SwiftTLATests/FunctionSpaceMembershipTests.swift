@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct FunctionSpaceMembershipTests {
     @Test("parameter-bound function domains retain every total assignment")

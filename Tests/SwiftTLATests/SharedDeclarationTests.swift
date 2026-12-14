@@ -1,7 +1,7 @@
 import SharedTypeFixtures
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// A struct or enum declared once with `@TLAShared` in another module, and named by models whose plugin links it.
 struct SharedDeclarationTests {

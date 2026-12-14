@@ -1,5 +1,5 @@
 extension TLASpec {
-    func specializing(parameters: [String: StateExpr]) -> TLASpec {
+    package func specializing(parameters: [String: StateExpr]) -> TLASpec {
         func state(_ expression: StateExpr) -> StateExpr {
             StateExpr.substituteVariables(parameters, in: expression)
         }

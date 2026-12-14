@@ -1,7 +1,7 @@
 import Foundation
 @testable import SwiftTLA
 import SwiftTLAMacros
-import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import Testing
 
 struct AuthoredInvariantWitnessTests {

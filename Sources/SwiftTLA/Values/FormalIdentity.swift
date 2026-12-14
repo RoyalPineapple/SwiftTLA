@@ -8,14 +8,14 @@
 @_documentation(visibility: internal)
 public enum _FormalHash {
     // One tag per `TLAValue` case. Computed constants, so a client inlines them without a lazy global.
-    @inlinable static var tagInteger: UInt8 { 0 }
-    @inlinable static var tagBoolean: UInt8 { 1 }
-    @inlinable static var tagString: UInt8 { 2 }
-    @inlinable static var tagSet: UInt8 { 3 }
-    @inlinable static var tagTuple: UInt8 { 4 }
-    @inlinable static var tagRecord: UInt8 { 5 }
-    @inlinable static var tagFunction: UInt8 { 6 }
-    @inlinable static var tagConstant: UInt8 { 7 }
+    @inlinable package static var tagInteger: UInt8 { 0 }
+    @inlinable package static var tagBoolean: UInt8 { 1 }
+    @inlinable package static var tagString: UInt8 { 2 }
+    @inlinable package static var tagSet: UInt8 { 3 }
+    @inlinable package static var tagTuple: UInt8 { 4 }
+    @inlinable package static var tagRecord: UInt8 { 5 }
+    @inlinable package static var tagFunction: UInt8 { 6 }
+    @inlinable package static var tagConstant: UInt8 { 7 }
 
     /// The canonical input of a formal value.
     public static func combine(_ value: TLAValue, into hasher: inout Hasher) {
@@ -106,14 +106,14 @@ public enum _FormalHash {
     // FNV-1a over bytes, then the MurmurHash3 64-bit finalizer so every input bit reaches every
     // output bit. The word depends on the bytes alone and is the same in every process and on
     // every platform, so the compiler may compute it ahead of time and emit it as a literal.
-    @usableFromInline static var wordBasis: UInt64 { 0xcbf2_9ce4_8422_2325 }
-    @usableFromInline static var wordPrime: UInt64 { 0x0000_0100_0000_01b3 }
+    @usableFromInline package static var wordBasis: UInt64 { 0xcbf2_9ce4_8422_2325 }
+    @usableFromInline package static var wordPrime: UInt64 { 0x0000_0100_0000_01b3 }
 
-    @inlinable static func mixing(_ word: UInt64, _ byte: UInt8) -> UInt64 {
+    @inlinable package static func mixing(_ word: UInt64, _ byte: UInt8) -> UInt64 {
         (word ^ UInt64(byte)) &* wordPrime
     }
 
-    @inlinable static func finalized(_ word: UInt64) -> UInt64 {
+    @inlinable package static func finalized(_ word: UInt64) -> UInt64 {
         var word = word
         word ^= word >> 33
         word &*= 0xff51_afd7_ed55_8ccd
@@ -210,7 +210,7 @@ public struct _FormalKind: Sendable, Equatable {
         self.recordNames = recordNames
     }
 
-    @inlinable static func tagged(_ tag: UInt8) -> Self { Self(tags: 1 << tag, recordNames: 0) }
+    @inlinable package static func tagged(_ tag: UInt8) -> Self { Self(tags: 1 << tag, recordNames: 0) }
 
     @inlinable public static var any: Self { Self(tags: 0xFF, recordNames: ~0) }
     @inlinable public static var integer: Self { tagged(_FormalHash.tagInteger) }

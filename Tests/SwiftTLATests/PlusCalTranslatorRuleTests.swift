@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import SwiftTLAMacros
 
 /// Each `Do` step is one PlusCal label, and a `Macro` is a PlusCal macro. A model that SwiftTLA accepts

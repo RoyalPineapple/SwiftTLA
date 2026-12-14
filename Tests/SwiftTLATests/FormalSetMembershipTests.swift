@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// A set above `_NativeSet.hashedThreshold` members keeps each member's hash and compares a probe
 /// only with members of equal hash; a smaller one compares every member. Both must give the

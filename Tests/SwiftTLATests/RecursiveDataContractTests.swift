@@ -4,7 +4,7 @@ import SwiftSyntax
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompilerSupport
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// A model can hold an `indirect enum`, build it in its steps, and read it with recursive helper functions that
 /// `switch` over its payloads. A value record that contains itself through a collection is rejected.

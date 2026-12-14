@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import SwiftTLAMacros
 
 /// The smallest end-to-end witness: a finite map holds typed records, an

@@ -1,6 +1,7 @@
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct ConfiguredProcessTests {
     @Test("configured populations share generated types, transitions, and symbolic export")

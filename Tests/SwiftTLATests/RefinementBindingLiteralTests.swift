@@ -1,6 +1,6 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// A refinement passes an enum literal to the abstract model as a value of that enum, whatever its formal encoding.
 struct RefinementBindingLiteralTests {

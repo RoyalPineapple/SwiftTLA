@@ -1,7 +1,7 @@
 import Foundation
 import SwiftTLA
 import Testing
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// The compiler's output is a function of the model's structure. Comments, whitespace and the
 /// model's place in its file change nothing it generates or exports, and compiling the same model

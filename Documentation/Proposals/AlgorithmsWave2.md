@@ -363,7 +363,7 @@ adapter beside `TerminatingAlgorithm.swift`.
 ### Lane D: emitter gaps G1 and G2 (prerequisite for the warm lanes).
 
 Files: the emitter only (`SwiftEmitter+Machine.swift` and wherever `SequenceMapping` over
-`IntRange` is emitted), plus regenerated `Sources/SwiftTLA/Generated`.
+`IntRange` is emitted), plus regenerated `Sources/SwiftTLA/Engine`.
 
 - **G1:** emit `SequenceMapping(length:)` in an initial state as `(1...n).map`, not through
   `integerRange → sorted → Dictionary → sequenceElements`.

@@ -6,7 +6,7 @@ import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
 import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 private var stepGrowthBenchmarkRequested: Bool {
     ProcessInfo.processInfo.environment["SWIFTTLA_STEP_GROWTH_BENCHMARK"] == "1"
@@ -329,7 +329,7 @@ struct OneStepBodyTests {
 
     @Test("each committed engine machine has one body for each step with one outcome, and no second copy")
     func engineMachines() async throws {
-        let directory = packageRoot().appendingPathComponent("Sources/SwiftTLA/Generated")
+        let directory = packageRoot().appendingPathComponent("Sources/SwiftTLA/Engine")
         let files = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasSuffix(".swift") }.sorted()
         #expect(files.count == 11)
         for file in files {

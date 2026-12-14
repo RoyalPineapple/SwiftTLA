@@ -4,7 +4,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 @Suite("Generated Skip frame")
 struct GeneratedSkipFrameTests {

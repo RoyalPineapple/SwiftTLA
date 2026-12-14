@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 @Suite("TLA value coding")
 struct TLAValueCodingTests {

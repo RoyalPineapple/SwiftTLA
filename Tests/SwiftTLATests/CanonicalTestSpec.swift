@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 func loweredSourceSpecification(_ algorithm: Algorithm) throws -> TLASpec {
     try TLASpec(algorithm.model.name) { algorithm }.loweredSourceModel()

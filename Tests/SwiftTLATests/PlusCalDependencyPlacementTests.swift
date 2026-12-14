@@ -1,6 +1,7 @@
 import Testing
 import TLAPlusSyntax
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct PlusCalDependencyPlacementTests {
     @Test("Only actual references pull late declarations into the translation", arguments: [false, true])

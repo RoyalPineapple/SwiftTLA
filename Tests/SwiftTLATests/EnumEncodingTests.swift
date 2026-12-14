@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct EnumEncodingTests {
     @Test("mixed formal tags retain nominal identity instead of projecting to a scalar")

@@ -2,7 +2,7 @@ import SwiftTLACompilerSupport
 @testable import SwiftTLA
 import Testing
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 @Suite struct ParameterDeclarationNamesTests {
     @Test("exact upstream names survive configuration, execution and formal export")

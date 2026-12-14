@@ -1,5 +1,6 @@
 import Foundation
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import Testing
 
 /// Runs the committed machine the compiler runs to its end. Returns the order, the cycle and the steps.

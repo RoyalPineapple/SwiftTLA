@@ -4,7 +4,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import SwiftTLACompilerSupport
 import SwiftTLAMacros
 import UpstreamParity

@@ -3,7 +3,7 @@ import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct TransitionPropertyTests {
     @Test("Typed before and after records share native transitions and preserve fair property outcomes")

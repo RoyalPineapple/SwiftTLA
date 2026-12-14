@@ -4,6 +4,7 @@ import os
 import Synchronization
 #endif
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import Testing
 
 @Suite(.serialized)

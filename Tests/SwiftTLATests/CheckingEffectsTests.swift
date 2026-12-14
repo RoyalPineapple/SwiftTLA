@@ -2,7 +2,7 @@ import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct CheckingEffectsTests {
     @Test("Writes survive rejected candidates and later candidates see them")

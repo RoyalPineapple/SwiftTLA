@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct InvariantInitialStatesTests {
     @Test("initial-state selection rejects foreign and duplicate invariant handles")

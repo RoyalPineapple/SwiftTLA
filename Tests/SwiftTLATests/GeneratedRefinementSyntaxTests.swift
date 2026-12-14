@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct GeneratedRefinementSyntaxTests {
     @Test("An instance in a comment cannot supply the live refinement, and swapping two valid substitutions changes it")

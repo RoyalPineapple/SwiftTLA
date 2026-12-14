@@ -28,7 +28,7 @@ public struct FairLassoWitness<State: Hashable & Sendable, Action: Equatable & S
     public let prefixActions: [Action]
     public let cycleActions: [Action]
 
-    init(
+    package init(
         prefix: [State],
         cycle: [State],
         prefixActions: [Action],
@@ -48,7 +48,7 @@ public struct TemporalSafetyPrefix<State: Hashable & Sendable, Action: Equatable
     /// A concrete probe reached the failing arrival without admitting it to the retained graph.
     public let isOutsideRetainedGraph: Bool
 
-    init(states: [State], actions: [Action], isOutsideRetainedGraph: Bool = false) {
+    package init(states: [State], actions: [Action], isOutsideRetainedGraph: Bool = false) {
         self.states = states
         self.actions = actions
         self.isOutsideRetainedGraph = isOutsideRetainedGraph
@@ -82,7 +82,7 @@ public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & S
         self.rejectedComponents = rejectedComponents
     }
 
-    func map<NewState: Hashable & Sendable, NewAction: Equatable & Sendable>(
+    package func map<NewState: Hashable & Sendable, NewAction: Equatable & Sendable>(
         state: (State) throws -> NewState,
         action: (Action) throws -> NewAction
     ) rethrows -> TemporalAnalysis<NewState, NewAction> {
@@ -112,18 +112,18 @@ public struct TemporalAnalysis<State: Hashable & Sendable, Action: Equatable & S
 /// Every reachable state has an implicit stutter edge. Fairness uses only
 /// explicit named-action transitions that change the fairness projection.
 package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Sendable, Scope: Hashable & Sendable>: Sendable {
-    let states: Set<State>
-    let transitions: [State: [GraphEdge<State, Action>]]
-    let matches: @Sendable (Action, Scope) -> Bool
-    let changes: @Sendable (State, State, Scope) -> Bool
-    let actionOrder: @Sendable (Action, Action) -> Bool
-    let stateOrder: @Sendable (State, State) -> Bool
+    package let states: Set<State>
+    package let transitions: [State: [GraphEdge<State, Action>]]
+    package let matches: @Sendable (Action, Scope) -> Bool
+    package let changes: @Sendable (State, State, Scope) -> Bool
+    package let actionOrder: @Sendable (Action, Action) -> Bool
+    package let stateOrder: @Sendable (State, State) -> Bool
     private let edgeOrder: @Sendable (GraphEdge<State, Action>, GraphEdge<State, Action>) -> Bool
     private let traversal: LivenessTraversal<State, Action>
     private let fairness: [(scope: Scope, isStrong: Bool)]
     private let enabled: [Scope: [State: Bool]]
 
-    init(
+    package init(
         states: Set<State>,
         transitions: [State: [GraphEdge<State, Action>]],
         fairness: [(scope: Scope, isStrong: Bool)],
@@ -179,7 +179,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         return nil
     }
 
-    func analyze(
+    package func analyze(
         _ property: TemporalCondition<@Sendable (State, State) throws -> Bool>,
         initialStates: [State],
         isComplete: Bool = true,
@@ -377,7 +377,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             fairComponents: components.fair, rejectedComponents: components.rejected)
     }
 
-    func hasFairBehavior(initialStates: [State]) throws -> Bool {
+    package func hasFairBehavior(initialStates: [State]) throws -> Bool {
         guard !initialStates.isEmpty else { return false }
         if fairness.isEmpty { return true }
         let reachable = try traversal.reachable(from: initialStates)
@@ -385,7 +385,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
     }
 
     /// Finds a concrete fair behavior that eventually stops taking an abstract fair action.
-    func fairnessViolation(
+    package func fairnessViolation(
         initialStates: [State], isStrong: Bool, enabledStates: Set<State>,
         takesAction: @Sendable (State, State) -> Bool
     ) throws -> FairLassoWitness<State, Action?>? {
@@ -674,9 +674,9 @@ private struct LassoSearch<State: Hashable & Sendable> {
 }
 
 package struct GraphEdge<State: Hashable & Sendable, Action: Hashable & Sendable>: Hashable, Sendable {
-    let source: State
-    let action: Action?
-    let target: State
+    package let source: State
+    package let action: Action?
+    package let target: State
 }
 
 /// Adapts the checker's explicit edges to the generated search's one-based state numbers.

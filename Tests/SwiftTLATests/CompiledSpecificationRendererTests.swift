@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 @Suite("Compiled specification rendering")
 struct CompiledSpecificationRendererTests {

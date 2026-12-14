@@ -2,7 +2,7 @@ import SwiftParser
 import Testing
 @testable import SwiftTLA
 import SwiftTLAMacros
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// Generated predicates use Swift's `&&`, `||`, `!` and `?:`: the left operand or condition is
 /// evaluated first, the other operand only when it decides the result, and the failure of an

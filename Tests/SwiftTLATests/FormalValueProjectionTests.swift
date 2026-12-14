@@ -1,6 +1,7 @@
 import Testing
 import SwiftTLAMacros
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct FormalValueProjectionTests {
     @Test("upstream empty sequences project through nested typed collections and records")

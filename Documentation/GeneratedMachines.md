@@ -627,7 +627,7 @@ snapshot and the invariant on arrival.
 In a verification tool, pass the model’s Swift source file to the compiler.
 
 ```swift
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 
 let counter = try CompiledModel(contentsOf: sourceURL, declarationNamed: "BoundedCounter")
 let bundle = try counter.render().tlaBundle

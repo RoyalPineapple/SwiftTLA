@@ -5,7 +5,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct IntegerRangeMembershipTests {
     @Test("generated range membership matches independent ascending and empty bounds")

@@ -46,7 +46,7 @@ extension StateExpr {
         Self.replace(in: self, using: Replacements([.currentProcess: replacement]))
     }
 
-    func replacingProcessLocalFamily(named name: String, with replacement: StateExpr) -> StateExpr {
+    package func replacingProcessLocalFamily(named name: String, with replacement: StateExpr) -> StateExpr {
         Self.replace(in: self, using: Replacements([.processLocalFamily(name): replacement]))
     }
 
@@ -73,7 +73,6 @@ extension StateExpr {
         }
         return (renamedParameters, Self.replace(in: renamedBody, using: scoped))
     }
-
 
     private static func replace(in expr: StateExpr, using replacements: Replacements) -> StateExpr {
         guard !replacements.values.isEmpty else { return expr }
@@ -237,7 +236,7 @@ extension StateExpr {
         }
     }
 
-    static func renamingRecursiveCalls(
+    package static func renamingRecursiveCalls(
         in expression: StateExpr,
         using rename: (String) -> String,
         lowerAnonymousLambdaApplications: Bool = false,
@@ -432,16 +431,15 @@ extension StateExpr {
     }
 }
 
-
 extension RecursiveFunc {
-    func substitutingVariables(_ values: [String: StateExpr]) -> Self {
+    package func substitutingVariables(_ values: [String: StateExpr]) -> Self {
         let scoped = StateExpr.substituteVariables(values, binding: params, in: body)
         return Self(name: name, params: scoped.parameters, body: scoped.body)
     }
 }
 
 extension FormalOperatorDefinition {
-    func substitutingVariables(_ values: [String: StateExpr]) -> Self {
+    package func substitutingVariables(_ values: [String: StateExpr]) -> Self {
         guard sourceIssue == nil else { return self }
         let valueIndices = parameters.indices.filter {
             if case .value = parameters[$0] { return true }

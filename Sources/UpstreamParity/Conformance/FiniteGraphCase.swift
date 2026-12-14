@@ -1,6 +1,7 @@
 import Crypto
 import Foundation
 import SwiftTLA
+import SwiftTLACompiler
 
 package enum FiniteGraphCaseError: Error, Equatable, Sendable {
     case invalidIdentifier(String)
@@ -73,7 +74,6 @@ package struct TLCReferencePin: Equatable, Sendable {
         "_Possible", "_TLAPlusCounterExample", "_TLCActionTrace", "_TLCTESpec", "_TLCTrace",
         "_TLCTracePlain"
     ]
-
 
     package func validate(_ artifacts: TLCReferenceArtifacts) throws {
         try Self.verify(artifacts.jar, expected: jarSHA256, name: "TLC JAR")

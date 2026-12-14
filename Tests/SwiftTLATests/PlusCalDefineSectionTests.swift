@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// The choice and order of the PlusCal `define` section that `IRProgram.plusCalDefineSection` ran
 /// before the generated machines replaced it, over function numbers. Kept here only as the witness. A

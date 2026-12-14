@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import Testing
 
 @Suite(.serialized)

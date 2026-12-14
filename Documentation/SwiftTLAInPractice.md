@@ -60,7 +60,7 @@ let replay = try witness.replay(from: start)
 #expect(replay.machine.state.booked == [1, 2])
 ```
 
-[Replay](../Sources/SwiftTLA/CounterexampleReplay.swift#L68-L118) calls the machine’s public `send` method and compares the configuration and complete snapshot with the checker’s record after every step.
+[Replay](../Sources/SwiftTLA/Checker/CounterexampleReplay.swift#L68-L118) calls the machine’s public `send` method and compares the configuration and complete snapshot with the checker’s record after every step.
 
 <details>
 <summary>Find and replay the double booking in Swift Testing</summary>

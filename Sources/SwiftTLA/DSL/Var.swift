@@ -40,7 +40,7 @@ extension TLAValueType {
   public var stateExpr: StateExpr { expr.stateExpr }
   public static var formalValueShape: FormalValueShape { .unsupported(String(reflecting: Self.self)) }
 
-  func preservesFormalValue(_ original: TLAValue) -> Bool {
+  package func preservesFormalValue(_ original: TLAValue) -> Bool {
     sourceIssue == nil && CompiledValue(formal: tlaValue).formallyEquals(CompiledValue(formal: original))
   }
 }
@@ -156,7 +156,6 @@ public struct Expr<T: TLAValueType>: TypedExpression {
   public init(_ raw: StateExpr) { self.raw = raw }
   public init(_ value: T) { raw = value.sourceIssue.map(StateExpr.sourceIssue) ?? .value(value.tlaValue) }
   public var stateExpr: StateExpr { raw }
-
 
 }
 

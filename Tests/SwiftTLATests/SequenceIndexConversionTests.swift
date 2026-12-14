@@ -4,7 +4,7 @@ import SwiftSyntax
 import SwiftTLACompilerSupport
 import SwiftTLAMacros
 import Testing
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 @testable import SwiftTLA
 
 struct SequenceIndexConversionTests {

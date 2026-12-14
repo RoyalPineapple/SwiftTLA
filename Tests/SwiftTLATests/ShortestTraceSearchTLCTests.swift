@@ -1,7 +1,7 @@
 import Foundation
 import SwiftTLA
 @testable import SwiftTLAEngineModels
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import Testing
 
 /// The pinned TLC, run on the search model's exported TLA+, finds the states the generated machine finds.
@@ -23,9 +23,9 @@ struct ShortestTraceSearchTLCTests {
           .enabled(if: pinnedTLCIsInstalled), arguments: searches.indices)
     func tlcFindsTheStatesTheGeneratedMachineFinds(index: Int) throws {
         let search = Self.searches[index]
-        let scenario = ShortestTraceSearch.Machine.ValidationScenario.run(
+        let scenario = SwiftTLAEngineModels.ShortestTraceSearch.Machine.ValidationScenario.run(
             "Search\(index)", configuration: search.graph.configuration(goal: search.goal),
-            checking: Set(ShortestTraceSearch.Machine.Property.allCases))
+            checking: Set(SwiftTLAEngineModels.ShortestTraceSearch.Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
 

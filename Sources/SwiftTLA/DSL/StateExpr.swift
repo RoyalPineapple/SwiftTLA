@@ -31,7 +31,7 @@ public struct LocalOperator: Hashable, Sendable {
     /// A bounded local recursive function parameter (`name[param \in domain]`).
     public let domain: StateExpr?
     public let body: StateExpr
-    let sourceIssue: SourceModelIssue?
+    package let sourceIssue: SourceModelIssue?
 
     package let evaluatesArgumentsEagerly: Bool
 
@@ -62,7 +62,7 @@ public struct LocalOperator: Hashable, Sendable {
 public struct FormalLambda: Hashable, Sendable {
     public let parameters: [String]
     public let body: StateExpr
-    let sourceIssue: SourceModelIssue?
+    package let sourceIssue: SourceModelIssue?
 
     public init(parameters: [String], body: StateExpr) {
         self.parameters = parameters
@@ -130,7 +130,7 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
     public let plusCalPhase: AuthoredPlusCalDeclarationPhase
     public let plusCalDependencies: [String]
     package let evaluatesArgumentsEagerly: Bool
-    let sourceIssue: SourceModelIssue?
+    package let sourceIssue: SourceModelIssue?
 
     public init(
         name: String,
@@ -195,7 +195,7 @@ public struct StateRecordExpression: Hashable, Sendable {
         self.nativeType = nativeType
     }
 
-    func mapValues(_ transform: (StateExpr) -> StateExpr) -> Self {
+    package func mapValues(_ transform: (StateExpr) -> StateExpr) -> Self {
         .init(orderedFields: fields.map { .init(name: $0.name, value: transform($0.value)) }, nativeType: nativeType)
     }
 
@@ -256,7 +256,7 @@ public enum SourceModelIssue: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    func compilationDiagnostic(
+    package func compilationDiagnostic(
         stage: CompilationDiagnostic.Stage,
         path: String
     ) -> CompilationDiagnostic {
@@ -395,7 +395,7 @@ public indirect enum StateExpr: Hashable, Sendable {
     /// TLA+ reads it as a `CASE` on the record's tag with a `LET` for each bound payload value.
     case variantSwitch(StateExpr, [StateVariantArm])
 
-    var isSwiftLetValue: Bool {
+    package var isSwiftLetValue: Bool {
         if case .swiftLetValue = self { return true }
         return false
     }

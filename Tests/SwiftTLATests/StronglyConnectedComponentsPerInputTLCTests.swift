@@ -1,6 +1,6 @@
 import Foundation
 @testable import SwiftTLA
-import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import Testing
 
 struct StronglyConnectedComponentsPerInputTLCTests {

@@ -1,5 +1,5 @@
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import Testing
 
 /// The TLA+ module and TLC configuration of a pair of machines.

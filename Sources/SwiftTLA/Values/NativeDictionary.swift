@@ -41,8 +41,8 @@ public struct _NativeDictionary<KeyIdentity: _NativeSetIdentity, ValueIdentity: 
     public typealias KeySet = _NativeSet<KeyIdentity>
     public typealias Element = (key: Key, value: Value)
 
-    @usableFromInline typealias StoredKey = _NativeIdentityKey<KeyIdentity>
-    @usableFromInline var storage: [StoredKey: Value]
+    @usableFromInline package typealias StoredKey = _NativeIdentityKey<KeyIdentity>
+    @usableFromInline package var storage: [StoredKey: Value]
 
     // `@inlinable` so a generated model's module specialises lookups and updates for its key and
     // value types (see `_NativeSet`).
@@ -74,9 +74,9 @@ public struct _NativeDictionary<KeyIdentity: _NativeSetIdentity, ValueIdentity: 
         if let index = storage.index(forKey: StoredKey(value: key)) { storage.values[index] = value }
     }
     public struct Iterator: IteratorProtocol, Sequence, Sendable {
-        @usableFromInline var base: Dictionary<StoredKey, Value>.Iterator
+        @usableFromInline package var base: Dictionary<StoredKey, Value>.Iterator
 
-        @inlinable init(_ dictionary: _NativeDictionary) {
+        @inlinable package init(_ dictionary: _NativeDictionary) {
             base = dictionary.storage.makeIterator()
         }
 
@@ -114,7 +114,7 @@ extension _NativeDictionary {
     /// The same entries under this dictionary's key identity, or nil when two
     /// source keys are one key under it.
     @inlinable
-    init?<SourceKey, SourceValue>(relabeling source: _NativeDictionary<SourceKey, SourceValue>)
+    package init?<SourceKey, SourceValue>(relabeling source: _NativeDictionary<SourceKey, SourceValue>)
     where SourceKey.IdentifiedValue == Key, SourceValue.IdentifiedValue == Value {
         self.init()
         storage.reserveCapacity(source.count)
@@ -179,7 +179,7 @@ where KeyIdentity.IdentifiedValue: TLAValueType, ValueIdentity.IdentifiedValue: 
 
 extension _NativeDictionary: _SourceValueEquality
 where KeyIdentity: FormalCollectionElement, ValueIdentity: FormalCollectionElement {
-    func sourceEquals(_ other: Self) -> Bool {
+    package func sourceEquals(_ other: Self) -> Bool {
         guard count == other.count else { return false }
         for (key, value) in storage {
             guard let index = other.storage.index(forKey: key) else { return false }

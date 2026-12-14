@@ -2,7 +2,7 @@ import Testing
 import SwiftSyntax
 import SwiftTLACompilerSupport
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// What plain Swift says one action does to one state.
 enum ExpectedStep<Plain: Equatable> {

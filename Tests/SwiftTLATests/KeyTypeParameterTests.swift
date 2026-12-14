@@ -2,7 +2,7 @@ import SwiftParser
 import SwiftSyntax
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// The diagnostic the compiler gives for `source`, or nil when it compiles.
 private func diagnostic(_ source: String) throws -> CompilationDiagnostic? {

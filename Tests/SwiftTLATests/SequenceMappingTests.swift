@@ -1,7 +1,7 @@
 import Testing
 import SwiftSyntax
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 @Suite("Typed sequence mapping")
 struct SequenceMappingTests {

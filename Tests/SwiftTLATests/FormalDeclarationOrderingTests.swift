@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 @Suite("formal declaration ordering")
 struct FormalDeclarationOrderingTests {

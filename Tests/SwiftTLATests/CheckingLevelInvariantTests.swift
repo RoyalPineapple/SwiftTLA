@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct CheckingLevelInvariantTests {
     // A state is checked when it is first found, at the level it is found at, as TLC does. Reaching it

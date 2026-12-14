@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct UnboundedSequenceTests {
     @Test("Selected sequence inputs have no artificial length bound")

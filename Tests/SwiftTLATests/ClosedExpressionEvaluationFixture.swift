@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// The value of a closed expression: a one-invariant specification compiled and its invariant evaluated. A test
 /// witness for expression semantics; the product folds closed values in the lowerer.

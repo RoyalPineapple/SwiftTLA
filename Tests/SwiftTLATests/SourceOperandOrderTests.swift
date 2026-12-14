@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 @Suite("Source operand order")
 struct SourceOperandOrderTests {

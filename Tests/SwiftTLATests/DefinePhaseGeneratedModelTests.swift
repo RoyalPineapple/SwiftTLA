@@ -3,6 +3,7 @@ import Testing
 import SwiftSyntax
 import SwiftParser
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import SwiftTLAMacros
 
 @Suite(.serialized) struct DefinePhaseGeneratedModelTests {

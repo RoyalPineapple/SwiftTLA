@@ -1,4 +1,4 @@
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import SwiftTLACompilerSupport
 import Foundation
 import SwiftDiagnostics

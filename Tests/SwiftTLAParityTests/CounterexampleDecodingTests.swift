@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import SwiftTLA
+import SwiftTLACompiler
 import UpstreamParity
 
 struct CounterexampleDecodingTests {

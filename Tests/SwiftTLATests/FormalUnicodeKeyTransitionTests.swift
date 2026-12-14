@@ -1,4 +1,5 @@
 import SwiftTLA
+import SwiftTLACompiler
 import Testing
 
 struct FormalUnicodeKeyTransitionTests {

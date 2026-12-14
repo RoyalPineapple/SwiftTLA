@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct AssumptionOnlyValidationTests {
     @Test("configured assumptions produce native verdicts and state-free TLC input")

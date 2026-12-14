@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct ExpressionScopeTests {
     @Test("Binder domains retain outer names while bodies exclude bound names")

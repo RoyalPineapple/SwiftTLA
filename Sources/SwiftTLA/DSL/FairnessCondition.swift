@@ -37,7 +37,7 @@ public enum FairnessCondition: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    internal var isStrong: Bool {
+    package var isStrong: Bool {
         switch self {
         case .projected(let condition, _): condition.isStrong
         case .strongFairness, .strongFairnessNext, .strongFairnessActionCall, .strongFairnessEachAction,

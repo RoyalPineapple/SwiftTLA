@@ -1,6 +1,6 @@
 @testable import SwiftTLA
 import SwiftTLAMacros
-import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import Testing
 
 struct SymmetryExportTests {

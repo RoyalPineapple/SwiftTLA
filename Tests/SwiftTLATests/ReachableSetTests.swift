@@ -1,5 +1,6 @@
 import Foundation
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import Testing
 
 /// The reached flags of a search with no goal, as the module closure and the lowerer run it.

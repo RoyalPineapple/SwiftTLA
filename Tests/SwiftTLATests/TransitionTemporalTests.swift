@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct TransitionTemporalTests {
     private enum PredicateError: Error { case evaluated }

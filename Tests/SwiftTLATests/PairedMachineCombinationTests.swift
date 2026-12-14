@@ -1,6 +1,7 @@
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// The combining pass turns two parsed models and their wires into one ordinary model.
 struct PairedMachineCombinationTests {

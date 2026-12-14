@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 @Suite("Sequence expression lowering preserves source structure")
 struct SequenceExpressionLoweringContractTests {

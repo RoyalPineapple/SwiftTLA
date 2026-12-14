@@ -89,7 +89,7 @@ The `swift-test-suites` CI job supplies the tools. Report skipped checks separat
 
 The product owns the DSL, compiler, generated Swift machine, TLA+ output, and
 native checker. `Sources/SwiftTLA` holds the runtime, the compiler middle end,
-the TLA+ renderer, and the native checker. `Sources/SwiftTLANativeCompiler`
+the TLA+ renderer, and the native checker. `Sources/SwiftTLACompiler`
 holds the syntax parser (`ModelParser*`) and the Swift emitter
 (`SwiftEmitter*`), with shared source and output helpers in
 `Sources/SwiftTLACompilerSupport` and model expansion in
@@ -143,7 +143,7 @@ implementation work; they do not justify removing families from the target.
 
 Some algorithms inside the compiler are SwiftTLA models, and the compiler runs
 the Swift generated from them. Each model is in `Sources/SwiftTLAEngineModels`;
-`scripts/generate-engine-machines.sh` expands it into `Sources/SwiftTLA/Generated`,
+`scripts/generate-engine-machines.sh` expands it into `Sources/SwiftTLA/Engine`,
 where the runtime and the compiler call it. A pass numbers its inputs, runs the
 machine to completion with `Model.run(_:)` (`TerminatingAlgorithm`), and maps the
 numbers back. Today the lowerer orders variable initializations with
@@ -162,7 +162,7 @@ the instances, once for those after), closes the imported modules and the
 functions called against substituted initial state with `ShortestTraceSearch`
 run with no goal, and chooses and orders the PlusCal `define` section with
 `ShortestTraceSearch` and `PostOrderClosure` (`ExportGraph` in
-`SpecCompilation.swift`). Every "is this function recursive"
+`Driver/Compile.swift`). Every "is this function recursive"
 question is one run of `StronglyConnectedComponents` through `CallCycles`: a
 node is recursive when its component has more than one node or it calls
 itself. The lowerer asks it for LET operators, the resolver for definitions
@@ -183,7 +183,7 @@ the committed machine.
 After a change to the emitter or the lowerer, run the script without
 arguments. It regenerates, rebuilds with the new machines and regenerates
 again, until nothing changes. If a regenerated machine does not compile, put
-the committed ones back (`git checkout -- Sources/SwiftTLA/Generated`), fix the
+the committed ones back (`git checkout -- Sources/SwiftTLA/Engine`), fix the
 change, and run it again: the committed machines always build the compiler as
 long as the runtime API they call exists. Change that API in two steps: add the
 new API and regenerate, then remove the old one.
@@ -215,7 +215,7 @@ The replacement and deletion requirements in `DSLDesign.md` remain part of compl
 
 This section records the assurance design and, for each part, what exists now.
 
-The syntax parser (`ModelParser` in `SwiftTLANativeCompiler`) holds the meaning
+The syntax parser (`ModelParser` in `SwiftTLACompiler`) holds the meaning
 of `#spec`. `@TLAModel` and `CompiledModel` read the closure from source with
 that parser, and the generated machine, the validation scenarios and the
 exported TLA+ all come from that reading; see the

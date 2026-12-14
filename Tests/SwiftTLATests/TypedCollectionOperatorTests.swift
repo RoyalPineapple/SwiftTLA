@@ -1,5 +1,5 @@
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 @testable import SwiftTLA
 @testable import UpstreamParity
 import SwiftTLAMacros

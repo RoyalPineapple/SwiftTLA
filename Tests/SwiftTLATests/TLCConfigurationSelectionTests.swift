@@ -1,4 +1,4 @@
-import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import Testing
 @testable import SwiftTLA
 

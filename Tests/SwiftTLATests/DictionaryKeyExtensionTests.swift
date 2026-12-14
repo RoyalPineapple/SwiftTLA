@@ -1,5 +1,5 @@
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import Testing
 
 struct DictionaryKeyExtensionTests {

@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct FormalCollectionValueTests {
     @Test("Formal set membership preserves sequence order and repeated elements")

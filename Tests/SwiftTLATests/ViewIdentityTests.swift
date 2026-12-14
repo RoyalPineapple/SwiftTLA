@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct ViewIdentityTests {
     @Test("a configured view uses one typed identity for native exploration and TLC export")

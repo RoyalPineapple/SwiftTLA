@@ -3,6 +3,7 @@ import Foundation
 import Testing
 import UpstreamPorts
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 private var profileRequested: Bool {
     ProcessInfo.processInfo.environment["SWIFTTLA_NATIVE_GRAPH_PHASE_BENCHMARK"] == "1"

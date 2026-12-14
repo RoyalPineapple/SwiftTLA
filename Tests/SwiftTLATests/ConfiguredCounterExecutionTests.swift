@@ -1,6 +1,7 @@
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct ConfiguredCounterExecutionTests {
     @Test("configuration changes TLC bindings without rewriting the transition module")

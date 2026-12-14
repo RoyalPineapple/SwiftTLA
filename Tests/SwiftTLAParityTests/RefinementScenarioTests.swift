@@ -1,6 +1,7 @@
 import PortTestScope
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import UpstreamParity
 
 @Suite(PublishedPortsScope())

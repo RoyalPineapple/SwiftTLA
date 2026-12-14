@@ -2,6 +2,7 @@
 import Foundation
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import SwiftTLAMacros
 import SwiftParser
 import SwiftSyntax

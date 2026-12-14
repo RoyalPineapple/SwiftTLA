@@ -78,7 +78,7 @@ public struct ProcessIdentifier<Value: TLAValueType>: TypedExpression {
 /// It carries a scoped formal action binding while the algorithm IR is built.
 @dynamicMemberLookup
 public struct WithValue<Value: TLAValueType>: TypedExpression {
-    let expression: StateExpr
+    package let expression: StateExpr
 
     public var stateExpr: StateExpr { expression }
 
@@ -449,11 +449,11 @@ public struct FieldInitialValue<Value: TLAValueType>: Sendable {
 }
 
 public final class SpecificationScope {
-    var declarations: [VarDecl] = []
-    var parameters: [ModelParameterDeclaration] = []
-    var checkingRegisters: [CheckingRegisterDeclaration] = []
+    package var declarations: [VarDecl] = []
+    package var parameters: [ModelParameterDeclaration] = []
+    package var checkingRegisters: [CheckingRegisterDeclaration] = []
 
-    init() {}
+    package init() {}
 
     public var checkingLevel: Expr<Int> { Expr(.checkingLevel) }
     public var checkingDiameter: Expr<Int> { Expr(.checkingDiameter) }
@@ -518,13 +518,13 @@ public final class SpecificationScope {
 }
 
 public final class AlgorithmScope {
-    init() {}
+    package init() {}
 }
 
 public final class ProcessScope {
     fileprivate var declarations: [AlgorithmElement] = []
 
-    init() {}
+    package init() {}
 
     public func localVar<Value: TLAValueType>(
         _name name: String = "",
@@ -558,7 +558,7 @@ public final class ProcessScope {
 public final class ProcedureScope {
     fileprivate var declarations: [AlgorithmElement] = []
 
-    init() {}
+    package init() {}
 
     public func localVar<Value: TLAValueType>(
         _name name: String = "",
@@ -2142,7 +2142,7 @@ package enum AlgorithmValidator {
 
     /// The PlusCal labeling rules (manual 3.7) that apply inside one step, which is one PlusCal label.
     /// `returning` holds the variables that a `return` in this step sets: the enclosing procedure's.
-    static func plusCalStepRules(
+    package static func plusCalStepRules(
         _ statements: [AlgorithmStatementModel], procedureVariables: [String: Set<String>], returning: Set<String>
     ) -> [AlgorithmDiagnosticCode] {
         var codes: [AlgorithmDiagnosticCode] = []
@@ -2214,7 +2214,7 @@ package enum AlgorithmValidator {
         return false
     }
 
-    static func containsControlTransfer(_ statements: [AlgorithmStatementModel]) -> Bool {
+    package static func containsControlTransfer(_ statements: [AlgorithmStatementModel]) -> Bool {
         statements.contains { statement in
             switch statement {
             case .goto, .call, .return, .stop: true
@@ -2227,7 +2227,7 @@ package enum AlgorithmValidator {
         }
     }
 
-    static func controlTransferCounts(_ statements: [AlgorithmStatementModel]) -> [Int] {
+    package static func controlTransferCounts(_ statements: [AlgorithmStatementModel]) -> [Int] {
         var paths = [0]
         var index = statements.startIndex
         while index < statements.endIndex {

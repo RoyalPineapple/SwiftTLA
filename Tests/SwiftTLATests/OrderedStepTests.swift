@@ -6,7 +6,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 @testable import UpstreamParity
 
 @Suite struct OrderedStepTests {

@@ -4,7 +4,7 @@ import SwiftSyntax
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// A helper function declared in a model has one meaning. The generated machine computes what the plain Swift
 /// function computes, and the export writes the helper once, with an operator parameter for each closure

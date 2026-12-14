@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 
 struct DictionaryKeyIdentityTests {
     @Test func aDictionaryUsedAsAKeyHasOrderIndependentFormalIdentity() {

@@ -1,5 +1,6 @@
 import Foundation
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import Testing
 
 /// A numbered DAG as the value-numbering model reads it: `code[n - 1]` and `children[n - 1]` belong to

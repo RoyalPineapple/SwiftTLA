@@ -1,5 +1,5 @@
 extension FormalValueShape {
-    var requiredStandardModules: Set<StandardModule> {
+    package var requiredStandardModules: Set<StandardModule> {
         switch self {
         case .integer: [.integers]
         case .set(let item): item.requiredStandardModules

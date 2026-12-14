@@ -36,16 +36,16 @@
 ///             remaining.contains, hasIndependentReadSet,
 ///             variables.isDisjoint(with: remaining) }       -> `compare`, one candidate a step, reason 4
 ///         remaining.remove(entry.variable)                  -> `compare` moves `cursor` on
-enum InitializationCertificate {
-    struct Configuration: Sendable {
-        let count: Int
-        let declared: Int
-        let entries: [Int]
+package enum InitializationCertificate {
+    package struct Configuration: Sendable {
+        package let count: Int
+        package let declared: Int
+        package let entries: [Int]
         /// One entry for each plan entry and one more: the number of reads of earlier entries.
-        let offsets: [Int]
-        let reads: [Int]
-        let complete: [Bool]
-        let independent: [Bool]
+        package let offsets: [Int]
+        package let reads: [Int]
+        package let complete: [Bool]
+        package let independent: [Bool]
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\Configuration.count: "count", \Configuration.declared: "declared", \Configuration.entries: "entries", \Configuration.offsets: "offsets", \Configuration.reads: "reads", \Configuration.complete: "complete", \Configuration.independent: "independent"]
@@ -72,13 +72,13 @@ enum InitializationCertificate {
         }
 
         public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 113, _sourceLength: 5)
-            let _field1 = scope.parameter(as: Int.self, in: Int.all, _name: "declared", _sourceOffset: 136, _sourceLength: 8)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "entries", _sourceOffset: 162, _sourceLength: 7)
-            let _field3 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 285, _sourceLength: 7)
-            let _field4 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "reads", _sourceOffset: 312, _sourceLength: 5)
-            let _field5 = scope.parameter(as: [Bool].self, in: Sequences(of: Bool.all), _name: "complete", _sourceOffset: 337, _sourceLength: 8)
-            let _field6 = scope.parameter(as: [Bool].self, in: Sequences(of: Bool.all), _name: "independent", _sourceOffset: 366, _sourceLength: 11)
+            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 129, _sourceLength: 5)
+            let _field1 = scope.parameter(as: Int.self, in: Int.all, _name: "declared", _sourceOffset: 160, _sourceLength: 8)
+            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "entries", _sourceOffset: 194, _sourceLength: 7)
+            let _field3 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 325, _sourceLength: 7)
+            let _field4 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "reads", _sourceOffset: 360, _sourceLength: 5)
+            let _field5 = scope.parameter(as: [Bool].self, in: Sequences(of: Bool.all), _name: "complete", _sourceOffset: 393, _sourceLength: 8)
+            let _field6 = scope.parameter(as: [Bool].self, in: Sequences(of: Bool.all), _name: "independent", _sourceOffset: 430, _sourceLength: 11)
             return Fields(count: _field0, declared: _field1, entries: _field2, offsets: _field3, reads: _field4, complete: _field5, independent: _field6)
         }
 
@@ -107,17 +107,17 @@ enum InitializationCertificate {
         }
     }
 
-    struct State {
-        var position: [Int]
+    package struct State {
+        package var position: [Int]
         /// Entries admitted so far.
-        var admitted: Int = 0
+        package var admitted: Int = 0
         /// The entry whose tie-break is certified, or zero before that starts.
-        var cursor: Int = 0
+        package var cursor: Int = 0
         /// The variable compared with the entry at `cursor`.
-        var candidate: Int = 0
-        var reason: Int = 0
-        var offendingEntry: Int = 0
-        var offender: Int = 0
+        package var candidate: Int = 0
+        package var reason: Int = 0
+        package var offendingEntry: Int = 0
+        package var offender: Int = 0
 
         public init(position: [Int], admitted: Int = 0, cursor: Int = 0, candidate: Int = 0, reason: Int = 0, offendingEntry: Int = 0, offender: Int = 0) {
             self.position = position
@@ -165,7 +165,7 @@ enum InitializationCertificate {
         }
     }
 
-    enum Action: String, CaseIterable, Sendable {
+    package enum Action: String, CaseIterable, Sendable {
         case admit
         case cover
         case certify
@@ -176,7 +176,7 @@ enum InitializationCertificate {
         case Terminating
     }
 
-    static var spec: TLASpec {
+    package static var spec: TLASpec {
         SwiftTLA.TLASpec("InitializationCertificate", scoped: {
                 let initialScope = $0;
                 let config = Configuration._parameters.register(in: $0);
@@ -461,8 +461,6 @@ enum InitializationCertificate {
             public let postconditionExpectation: ValidationExpectation?
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
-
-
 
             fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
@@ -2860,7 +2858,6 @@ enum InitializationCertificate {
                 machine.state
             }
 
-
             public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 try machine.isEnabled(action)
             }
@@ -2930,7 +2927,7 @@ enum InitializationCertificate {
 extension InitializationCertificate.Configuration {
     /// A plan over `count` numbered variables, the first `declared` of them declared: each entry names
     /// the variable it initializes, what it reads in increasing order, and its two flags.
-    init(count: Int, declared: Int,
+    package init(count: Int, declared: Int,
          entries: [(variable: Int, reads: [Int], complete: Bool, independent: Bool)]) {
         self.init(count: count, declared: declared, entries: entries.map(\.variable),
                   offsets: entries.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.reads.count) },
@@ -2941,7 +2938,7 @@ extension InitializationCertificate.Configuration {
     /// A step limit no run reaches. Admitting takes a step for each entry and one more, covering one,
     /// and the tie-break a `certify` for each entry and one more, and a `compare` for each declared
     /// variable before the entry's own and one for the entry's own.
-    var stepBound: Int { (entries.count + 2) * (declared + 3) + 8 }
+    package var stepBound: Int { (entries.count + 2) * (declared + 3) + 8 }
 }
 
 extension InitializationCertificate.Configuration: SwiftTLA._AuthoredConfiguration {

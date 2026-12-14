@@ -3,7 +3,7 @@ import SharedTypeFixtures
 import SwiftSyntax
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// The syntax front end reads a pair's declaration into the input of the combining pass.
 struct PairedModelSourceTests {

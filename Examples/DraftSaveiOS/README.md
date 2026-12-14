@@ -66,7 +66,7 @@ supported OS version requires a matching simulator or device test.
 
 The app's transport and journal are in memory. The standalone SwiftPM fixture
 exercises restart, migration and outbox reconciliation separately. Formal
-export belongs in a tooling client with `SwiftTLANativeCompiler`. Running TLC
+export belongs in a tooling client with `SwiftTLACompiler`. Running TLC
 also requires the separately pinned Java and TLC tools.
 
 The test target opens the app, drives the check and replay from the UI,

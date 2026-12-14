@@ -3,6 +3,7 @@ import TLCParser
 import TLAPlusParser
 import TLAPlusSyntax
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct TypedFormalAssemblyTests {
     @Test("An instance retains ordered targets and parses only the legacy substitution operand")

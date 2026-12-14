@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// A simulation run returns the same result, throws the same error and tells its observer the
 /// same things in the same order, for every way a walk and a run can end.

@@ -1,5 +1,5 @@
 import Foundation
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import Testing
 import SwiftTLA
 import UpstreamParity

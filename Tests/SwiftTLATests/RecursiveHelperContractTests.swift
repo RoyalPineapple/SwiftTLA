@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// A helper function may call itself, directly or through other helpers, as a TLA+ `RECURSIVE` operator may. The
 /// generated machine computes what the plain Swift function computes, and the export declares the helpers

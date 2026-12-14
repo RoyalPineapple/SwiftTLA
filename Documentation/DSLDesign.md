@@ -611,7 +611,7 @@ A compound statement (`If`, `Either`, `With`, `Choose`, `Let`) that contains a `
 PlusCal requires a label after it (3.7), and a step has none.
 
 Each rule is enforced on the authored model, before the compiler reschedules a step's ordered reads and writes.
-`Sources/SwiftTLA/AlgorithmBuilder.swift` (`AlgorithmValidator`) holds the checks; `PlusCalTranslatorRuleTests` has a rejected model for each rule.
+`Sources/SwiftTLA/DSL/AlgorithmBuilder.swift` (`AlgorithmValidator`) holds the checks; `PlusCalTranslatorRuleTests` has a rejected model for each rule.
 
 ### Getting stuck and finishing
 
@@ -2195,7 +2195,7 @@ libraries with the same short name at the call produce a source diagnostic.
 
 When exporting from source with `CompiledModel`, pass the same linked metatypes
 to its `linked:` argument alongside `TLAStandardLibrary.linked`. Importing
-`SwiftTLANativeCompiler` makes this registry available. Tools that qualify the
+`SwiftTLACompiler` makes this registry available. Tools that qualify the
 registry can depend on and import `SwiftTLAStandardLibraries`, then use
 `SwiftTLAStandardLibraries.TLAStandardLibrary.linked`. Update any old
 `SwiftTLA.TLAStandardLibrary` qualification to that module. The built-in

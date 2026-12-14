@@ -2,7 +2,7 @@ import SwiftTLACompilerSupport
 import SwiftSyntaxBuilder
 import Testing
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 @testable import SwiftTLA
 
 @Suite("Generated Swift API contracts")

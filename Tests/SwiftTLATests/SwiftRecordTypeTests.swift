@@ -5,7 +5,7 @@ import SwiftSyntax
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct SwiftRecordTypeTests {
     @Test("explicit imported records validate their shape and preserve nominal identity", arguments: [

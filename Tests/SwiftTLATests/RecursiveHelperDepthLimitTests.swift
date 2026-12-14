@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// A recursive helper runs under the evaluation depth limit that every formal call shares. A recursion that does not
 /// end stops with `recursionDepthExceeded`, whether the machine keeps a pending return for each call or runs a tail

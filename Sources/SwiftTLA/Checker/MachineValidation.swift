@@ -270,17 +270,17 @@ public struct MachineValidationObservation<Machine: StateMachine>: Sendable {
 
 /// Distinguishes observed complete-state edges from VIEW redirects in the edge stream.
 package struct ValidationViewEvidence: Sendable {
-    var omittedInitial = false
+    package var omittedInitial = false
     /// Zero-based positions in the emitted edge stream.
-    var redirectedEdges: Set<Int> = []
+    package var redirectedEdges: Set<Int> = []
 
     package var omittedSnapshots: Bool { omittedInitial || !redirectedEdges.isEmpty }
 }
 
-struct ObservedBranchEvidence: Sendable {
-    let yields: [NativeBranchYield]
+package struct ObservedBranchEvidence: Sendable {
+    package let yields: [NativeBranchYield]
     /// The visitor stopped early or some coalesced yields cannot be assigned to a destination.
-    let isPartial: Bool
+    package let isPartial: Bool
 }
 
 private enum ObservedBranchDestination {
@@ -288,9 +288,9 @@ private enum ObservedBranchDestination {
     case violation
 }
 
-struct ValidationBranchEvidence: Sendable {
-    var edges: [Int: ObservedBranchEvidence] = [:]
-    var decisiveArrival: ObservedBranchEvidence?
+package struct ValidationBranchEvidence: Sendable {
+    package var edges: [Int: ObservedBranchEvidence] = [:]
+    package var decisiveArrival: ObservedBranchEvidence?
 
     fileprivate mutating func record(_ batches: [[NativeBranchYield]], for destinations: [ObservedBranchDestination?],
                                      delivered: Int, stoppedEarly: Bool) {
@@ -345,16 +345,16 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     /// A run that retains a graph returns the first failure of a fairness query here instead of throwing it.
     package let fairnessFailure: (any Error)?
     package let viewEvidence: ValidationViewEvidence?
-    let branchEvidence: ValidationBranchEvidence?
-    let traversal: NativeTraversalCoverage?
-    let decisiveArrivalExclusion: NativeCounterexampleAdmission?
+    package let branchEvidence: ValidationBranchEvidence?
+    package let traversal: NativeTraversalCoverage?
+    package let decisiveArrivalExclusion: NativeCounterexampleAdmission?
     package let checkingContextAccess: NativeCheckingContextAccess?
 }
 
 /// Carries the observed prefix when a report requested traversal scope and reached its state budget.
-struct ObservedNativeStateLimit: Error {
-    let maximumStates: Int
-    let traversal: NativeTraversalCoverage
+package struct ObservedNativeStateLimit: Error {
+    package let maximumStates: Int
+    package let traversal: NativeTraversalCoverage
 }
 
 public struct MachineValidationTiming: Sendable {

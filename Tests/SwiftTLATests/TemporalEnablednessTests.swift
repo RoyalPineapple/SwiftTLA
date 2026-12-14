@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct TemporalEnablednessTests {
     @Test("Temporal guards skip unused enabledness reads but demanded reads still fail")

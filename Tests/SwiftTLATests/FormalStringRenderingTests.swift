@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct FormalStringRenderingTests {
     @Test("typed formal string literals preserve exact token bytes")

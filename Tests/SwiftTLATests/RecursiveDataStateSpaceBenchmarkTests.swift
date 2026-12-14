@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// Whether the benchmark runs. It is a measurement for the coordinator, not a check: run it with
 /// `SWIFTTLA_RECURSIVE_DATA_BENCHMARK=1 swift test -c release -Xswiftc -enable-testing --filter RecursiveDataStateSpaceBenchmarkTests`.

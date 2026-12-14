@@ -2,7 +2,7 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import Testing
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// Collects every declaration that carries `@TLAModel`, nested ones included.
 private final class ModelDeclarations: SyntaxVisitor {

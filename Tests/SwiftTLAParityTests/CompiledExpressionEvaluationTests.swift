@@ -2,6 +2,7 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import Testing
 import UpstreamParity
 

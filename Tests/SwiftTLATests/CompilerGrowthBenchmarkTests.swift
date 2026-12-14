@@ -4,7 +4,7 @@ import SwiftSyntaxMacroExpansion
 import Testing
 @testable import SwiftTLA
 import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 private enum GrowthAxis: String, Sendable {
     case actions, writes, forks, depth

@@ -4,7 +4,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct SetConfigurationTests {
     @Test("An authored field accepts an empty, singleton, or multiple-value initial domain")

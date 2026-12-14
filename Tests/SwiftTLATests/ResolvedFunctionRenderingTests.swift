@@ -2,7 +2,7 @@ import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct ResolvedFunctionRenderingTests {
     @Test("recursive helpers pass transitive state and guard captures explicitly without name capture")

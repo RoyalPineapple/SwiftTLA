@@ -1,6 +1,6 @@
 import Foundation
 @testable import SwiftTLA
-import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import Testing
 
 /// The pinned TLC, run on the export of a model whose guard, step and invariants call helper functions, finds

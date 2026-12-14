@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import Testing
 
 /// Two machines checked together: the generated pair, its check and its live session.

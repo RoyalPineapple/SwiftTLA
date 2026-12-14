@@ -27,14 +27,14 @@
 ///     if let existing = numbers[key] ... else { number = groups.count ... } -> `number`
 ///     costs.append(children.reduce(...) { min(4, $0 + costs[$1]) })         -> `price`, one child a step
 ///     values[node] = number; groups[number].append(node); counts[number] += 1 -> `record`
-enum ValueNumbering {
-    struct Configuration: Sendable {
-        let count: Int
-        let code: [Int]
+package enum ValueNumbering {
+    package struct Configuration: Sendable {
+        package let count: Int
+        package let code: [Int]
         /// One entry for each node and one more: the number of children of earlier nodes.
-        let offsets: [Int]
-        let targets: [Int]
-        let roots: [Int]
+        package let offsets: [Int]
+        package let targets: [Int]
+        package let roots: [Int]
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\Configuration.count: "count", \Configuration.code: "code", \Configuration.offsets: "offsets", \Configuration.targets: "targets", \Configuration.roots: "roots"]
@@ -57,11 +57,11 @@ enum ValueNumbering {
         }
 
         public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 102, _sourceLength: 5)
-            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "code", _sourceOffset: 125, _sourceLength: 4)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 240, _sourceLength: 7)
-            let _field3 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 267, _sourceLength: 7)
-            let _field4 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "roots", _sourceOffset: 294, _sourceLength: 5)
+            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 118, _sourceLength: 5)
+            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "code", _sourceOffset: 149, _sourceLength: 4)
+            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 272, _sourceLength: 7)
+            let _field3 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 307, _sourceLength: 7)
+            let _field4 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "roots", _sourceOffset: 342, _sourceLength: 5)
             return Fields(count: _field0, code: _field1, offsets: _field2, targets: _field3, roots: _field4)
         }
 
@@ -88,26 +88,26 @@ enum ValueNumbering {
         }
     }
 
-    struct State {
-        var visited: [Bool]
+    package struct State {
+        package var visited: [Bool]
         /// Each node's class, or zero.
-        var value: [Int]
+        package var value: [Int]
         /// The nodes being walked, the last one deepest, and the position in `targets` of the child
         /// each one read last.
-        var frames: [Int] = []
-        var cursors: [Int] = []
+        package var frames: [Int] = []
+        package var cursors: [Int] = []
         /// Roots read so far.
-        var admitted: Int = 0
+        package var admitted: Int = 0
         /// The class of each key.
-        var classes: [[Int]: Int] = [:]
-        var counts: [Int] = []
-        var costs: [Int] = []
+        package var classes: [[Int]: Int] = [:]
+        package var counts: [Int] = []
+        package var costs: [Int] = []
         /// Numbered nodes in the order they were numbered.
-        var order: [Int] = []
+        package var order: [Int] = []
         /// The node being numbered, its class, and the position in `targets` of the child priced last.
-        var node: Int = 0
-        var number: Int = 0
-        var edge: Int = 0
+        package var node: Int = 0
+        package var number: Int = 0
+        package var edge: Int = 0
 
         public init(visited: [Bool], value: [Int], frames: [Int] = [], cursors: [Int] = [], admitted: Int = 0, classes: [[Int]: Int] = [:], counts: [Int] = [], costs: [Int] = [], order: [Int] = [], node: Int = 0, number: Int = 0, edge: Int = 0) {
             self.visited = visited
@@ -167,7 +167,7 @@ enum ValueNumbering {
         }
     }
 
-    enum Action: String, CaseIterable, Sendable {
+    package enum Action: String, CaseIterable, Sendable {
         case admit
         case finish
         case descend
@@ -179,7 +179,7 @@ enum ValueNumbering {
         case Terminating
     }
 
-    static var spec: TLASpec {
+    package static var spec: TLASpec {
         SwiftTLA.TLASpec("ValueNumbering", scoped: {
                 let initialScope = $0;
                 let config = Configuration._parameters.register(in: $0);
@@ -500,8 +500,6 @@ enum ValueNumbering {
             public let postconditionExpectation: ValidationExpectation?
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
-
-
 
             fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
@@ -3460,7 +3458,6 @@ enum ValueNumbering {
                 machine.state
             }
 
-
             public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 try machine.isEnabled(action)
             }
@@ -3557,7 +3554,7 @@ enum ValueNumbering {
 extension ValueNumbering.Configuration {
     /// Nodes numbered from one: `children[n - 1]` lists the children of node `n` in order, and
     /// `code[n - 1]` its code.
-    init(code: [Int], children: [[Int]], roots: [Int]) {
+    package init(code: [Int], children: [[Int]], roots: [Int]) {
         self.init(count: code.count, code: code,
                   offsets: children.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
                   targets: Array(children.joined()), roots: roots)
@@ -3566,7 +3563,7 @@ extension ValueNumbering.Configuration {
     /// A step limit no run reaches. Reading the roots takes a step for each and one more. Each node is
     /// entered once and left once; each child position is read once and priced at most once; each
     /// numbered node takes a `number` and a `record`.
-    var stepBound: Int { 2 * roots.count + 2 * targets.count + 4 * count + 6 }
+    package var stepBound: Int { 2 * roots.count + 2 * targets.count + 4 * count + 6 }
 }
 
 extension ValueNumbering.Configuration: SwiftTLA._AuthoredConfiguration {

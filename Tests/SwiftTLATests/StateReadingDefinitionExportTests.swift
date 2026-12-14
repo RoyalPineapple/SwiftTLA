@@ -1,6 +1,7 @@
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 @testable import SwiftTLAModelExpansion
 
 /// The expected text in this suite is written by hand from the models declared here.

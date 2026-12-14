@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct ViewWitnessReplayTests {
     private typealias Run = ViewLassoCounter.Machine.ValidationScenario

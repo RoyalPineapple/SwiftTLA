@@ -1,6 +1,6 @@
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct TypedEmptySetTests {
     private static let declaration = "EmptySetCaller"

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Generates the engine's state machines from their models with the current compiler.
 #
-#   scripts/generate-engine-machines.sh           rewrite Sources/SwiftTLA/Generated until the machines
+#   scripts/generate-engine-machines.sh           rewrite Sources/SwiftTLA/Engine until the machines
 #                                                 are a fixed point (see below)
 #   scripts/generate-engine-machines.sh --check   fail unless the committed machines are a fixed point
 #
@@ -27,7 +27,7 @@
 # runs the new text and must write it again. If round two writes something else, the emitter change
 # changed what an algorithm computes, and the script fails.
 # Recovery when a regenerated machine does not compile or breaks the compiler: put the last good
-# machines back (git checkout -- Sources/SwiftTLA/Generated), fix the emitter, and run this script
+# machines back (git checkout -- Sources/SwiftTLA/Engine), fix the emitter, and run this script
 # again. The committed machines are always a valid starting point as long as the runtime API they call
 # still exists, so change that API in two steps: add the new API, regenerate, then remove the old one.
 #
@@ -62,13 +62,13 @@ differences() {
     local found=0
     for generated in "$1"/*.swift; do
         local target
-        target="Sources/SwiftTLA/Generated/$(basename "$generated")"
+        target="Sources/SwiftTLA/Engine/$(basename "$generated")"
         if ! diff -q "$generated" "$target" >/dev/null 2>&1; then
             echo "$target"
             found=1
         fi
     done
-    for target in Sources/SwiftTLA/Generated/*.swift; do
+    for target in Sources/SwiftTLA/Engine/*.swift; do
         [[ -e "$1/$(basename "$target")" ]] || { echo "$target"; found=1; }
     done
     return "$found"
@@ -104,9 +104,9 @@ for round in 1 2 3; do
         echo "generate-engine-machines: fixed point after round $round"
         exit 0
     fi
-    rm -f Sources/SwiftTLA/Generated/*.swift
-    cp "$scratch/round"/*.swift Sources/SwiftTLA/Generated/
-    echo "generate-engine-machines: round $round rewrote Sources/SwiftTLA/Generated"
+    rm -f Sources/SwiftTLA/Engine/*.swift
+    cp "$scratch/round"/*.swift Sources/SwiftTLA/Engine/
+    echo "generate-engine-machines: round $round rewrote Sources/SwiftTLA/Engine"
 done
 echo "generate-engine-machines: the machines did not reach a fixed point in three rounds;" \
     "the compiler built with them generates different machines" >&2

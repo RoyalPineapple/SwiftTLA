@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 @testable import SwiftTLAEngineModels
 
 enum FairnessGraphAction: String, CaseIterable, Hashable, Sendable {

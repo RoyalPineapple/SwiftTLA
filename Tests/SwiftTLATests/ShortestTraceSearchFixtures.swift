@@ -11,7 +11,7 @@ struct NumberedGraph: Sendable, CustomStringConvertible {
     var description: String { "successors \(successors), initial \(initial)" }
 
     /// The model's configuration for this graph: states numbered from one, edges in one array.
-    func configuration(goal: Int?) -> ShortestTraceSearch.Configuration {
+    func configuration(goal: Int?) -> SwiftTLAEngineModels.ShortestTraceSearch.Configuration {
         var offsets = [0]
         for targets in successors { offsets.append(offsets[offsets.count - 1] + targets.count) }
         return .init(stateCount: successors.count, offsets: offsets,

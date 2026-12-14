@@ -1,7 +1,7 @@
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 // Shared input for tests that read a specification closure through the syntax parser that `@TLAModel` runs.
 

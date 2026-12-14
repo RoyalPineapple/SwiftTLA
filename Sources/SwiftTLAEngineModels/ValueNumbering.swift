@@ -29,39 +29,39 @@ import SwiftTLAMacros
 ///     costs.append(children.reduce(...) { min(4, $0 + costs[$1]) })         -> `price`, one child a step
 ///     values[node] = number; groups[number].append(node); counts[number] += 1 -> `record`
 @TLAModel
-enum ValueNumbering {
-    struct Configuration: Sendable {
-        let count: Int
-        let code: [Int]
+package enum ValueNumbering {
+    package struct Configuration: Sendable {
+        package let count: Int
+        package let code: [Int]
         /// One entry for each node and one more: the number of children of earlier nodes.
-        let offsets: [Int]
-        let targets: [Int]
-        let roots: [Int]
+        package let offsets: [Int]
+        package let targets: [Int]
+        package let roots: [Int]
     }
 
-    struct State {
-        var visited: [Bool]
+    package struct State {
+        package var visited: [Bool]
         /// Each node's class, or zero.
-        var value: [Int]
+        package var value: [Int]
         /// The nodes being walked, the last one deepest, and the position in `targets` of the child
         /// each one read last.
-        var frames: [Int] = []
-        var cursors: [Int] = []
+        package var frames: [Int] = []
+        package var cursors: [Int] = []
         /// Roots read so far.
-        var admitted: Int = 0
+        package var admitted: Int = 0
         /// The class of each key.
-        var classes: [[Int]: Int] = [:]
-        var counts: [Int] = []
-        var costs: [Int] = []
+        package var classes: [[Int]: Int] = [:]
+        package var counts: [Int] = []
+        package var costs: [Int] = []
         /// Numbered nodes in the order they were numbered.
-        var order: [Int] = []
+        package var order: [Int] = []
         /// The node being numbered, its class, and the position in `targets` of the child priced last.
-        var node: Int = 0
-        var number: Int = 0
-        var edge: Int = 0
+        package var node: Int = 0
+        package var number: Int = 0
+        package var edge: Int = 0
     }
 
-    enum Action: String, CaseIterable, Sendable {
+    package enum Action: String, CaseIterable, Sendable {
         case admit
         case finish
         case descend
@@ -73,7 +73,7 @@ enum ValueNumbering {
         case Terminating
     }
 
-    static var spec: TLASpec {
+    package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self,
               named: "ValueNumbering") { (initialScope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: initialScope,
@@ -275,7 +275,7 @@ enum ValueNumbering {
 extension ValueNumbering.Configuration {
     /// Nodes numbered from one: `children[n - 1]` lists the children of node `n` in order, and
     /// `code[n - 1]` its code.
-    init(code: [Int], children: [[Int]], roots: [Int]) {
+    package init(code: [Int], children: [[Int]], roots: [Int]) {
         self.init(count: code.count, code: code,
                   offsets: children.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
                   targets: Array(children.joined()), roots: roots)
@@ -284,5 +284,5 @@ extension ValueNumbering.Configuration {
     /// A step limit no run reaches. Reading the roots takes a step for each and one more. Each node is
     /// entered once and left once; each child position is read once and priced at most once; each
     /// numbered node takes a `number` and a `record`.
-    var stepBound: Int { 2 * roots.count + 2 * targets.count + 4 * count + 6 }
+    package var stepBound: Int { 2 * roots.count + 2 * targets.count + 4 * count + 6 }
 }

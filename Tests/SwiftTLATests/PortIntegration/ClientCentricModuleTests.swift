@@ -1,7 +1,7 @@
 import UpstreamFormalModules
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 @Suite("ClientCentric formal module")
 struct ClientCentricModuleTests {

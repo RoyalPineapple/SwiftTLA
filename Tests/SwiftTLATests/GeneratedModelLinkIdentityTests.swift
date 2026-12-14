@@ -2,7 +2,7 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import Testing
 
 struct GeneratedModelLinkIdentityTests {

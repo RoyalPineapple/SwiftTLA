@@ -2,7 +2,7 @@ import Foundation
 import SwiftTLA
 import Testing
 import UpstreamParity
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// A Swift `Fold` runs from the last element to the first: `combine(s1, combine(s2, ... combine(sn, base)))`.
 /// Total bodies use CommunityModules' `FoldRight(op, seq, base)` (SequencesExt.tla). Reached body failures in

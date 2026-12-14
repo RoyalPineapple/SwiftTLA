@@ -107,7 +107,7 @@ public struct GeneratedModelFieldIdentity: Hashable, Sendable {
         self.formalName = formalName
     }
 
-    var sourceName: String {
+    package var sourceName: String {
         guard swiftName.hasPrefix("`"), swiftName.hasSuffix("`") else { return swiftName }
         return String(swiftName.dropFirst().dropLast())
     }
@@ -333,10 +333,10 @@ public struct SafetyCounterexample<Machine: StateMachine>: Sendable {
     public let checking: ModelChecks<Machine.Property>
     /// A check can probe a state that the traversal does not admit. This says nothing about public send.
     public internal(set) var admission: NativeCounterexampleAdmission = .unclassified
-    let configurationSource: Machine
-    var branchIDs: [Int: Int] = [:]
-    var locations: [Int: AuthoredBranchLocation] = [:]
-    var branchEvidence: [Int: ObservedBranchEvidence] = [:]
+    package let configurationSource: Machine
+    package var branchIDs: [Int: Int] = [:]
+    package var locations: [Int: AuthoredBranchLocation] = [:]
+    package var branchEvidence: [Int: ObservedBranchEvidence] = [:]
 
     /// Zero is the starting snapshot. A transition can lack an unambiguous authored arm.
     public func branch(at step: Int) -> AuthoredBranchLocation? {
@@ -554,9 +554,9 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     package typealias PartialFindings = (goals: ArrivalPaths, temporalSafety: ArrivalPaths)
 
     package struct CheckObservation {
-        let resolveFairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>])?
-        let fairnessResolved: (Bool) -> Void
-        let partialFindings: (PartialFindings) -> Void
+        package let resolveFairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>])?
+        package let fairnessResolved: (Bool) -> Void
+        package let partialFindings: (PartialFindings) -> Void
     }
 
     private let machine: Machine
@@ -579,10 +579,10 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     private var refinementUnavailableReasons: [Machine.Property: NativeRefinementUnavailableReason] = [:]
     public private(set) var temporalResults: [Machine.Property: TemporalAnalysis<Machine.Snapshot, Machine.Action?>] = [:]
     private var checker: LivenessChecker<Int, Machine.Action, Int>?
-    let selectedFairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
+    package let selectedFairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
     /// Selected fairness scope, then state number.
     private let fairnessEnabledness: [[Bool]]?
-    let fairnessFailure: (any Error)?
+    package let fairnessFailure: (any Error)?
     public let checking: ModelChecks<Machine.Property>
     public let behavior: ModelBehavior
     /// State identity used by the search that produced this graph.
@@ -920,7 +920,7 @@ extension ReachabilityGraph {
         try machine.formalCall(for: action)
     }
 
-    mutating func temporalChecker() throws -> LivenessChecker<Int, Machine.Action, Int> {
+    package mutating func temporalChecker() throws -> LivenessChecker<Int, Machine.Action, Int> {
         if let fairnessFailure { throw fairnessFailure }
         if let checker { return checker }
         let checker = try livenessChecker(fairness: selectedFairness, enabledness: fairnessEnabledness)

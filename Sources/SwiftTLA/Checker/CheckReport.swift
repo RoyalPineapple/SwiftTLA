@@ -289,7 +289,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         public let isStrong: Bool
         public let usesProjection: Bool
 
-        init(_ condition: MachineFairnessCondition<Machine.Snapshot, Machine.Action>) {
+        package init(_ condition: MachineFairnessCondition<Machine.Snapshot, Machine.Action>) {
             name = condition.name
             isStrong = condition.isStrong
             usesProjection = condition.changes != nil
@@ -333,12 +333,12 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         public let fairnessResolution: NativeFairnessResolution
     }
 
-    struct Requirements {
-        var properties: [Machine.Property: ValidationExpectation] = [:]
-        var deadlock: ValidationExpectation?
-        var postcondition: (name: String, expected: ValidationExpectation,
+    package struct Requirements {
+        package var properties: [Machine.Property: ValidationExpectation] = [:]
+        package var deadlock: ValidationExpectation?
+        package var postcondition: (name: String, expected: ValidationExpectation,
                             evaluate: (MachineValidationSummary<Machine.Property>) throws -> Bool?)?
-        var publicActions: [PublicActionResult] = []
+        package var publicActions: [PublicActionResult] = []
     }
 
     public let outcome: Outcome
@@ -405,7 +405,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         return omissions
     }
 
-    init(initial: [Machine], checking: ModelChecks<Machine.Property>, maximumStates: Int,
+    package init(initial: [Machine], checking: ModelChecks<Machine.Property>, maximumStates: Int,
          behavior: ModelBehavior, fairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>])?,
          scenario: Context.Scenario? = nil,
          requirements: Requirements = .init(),

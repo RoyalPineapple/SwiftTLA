@@ -1,6 +1,7 @@
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct CheckingContextTests {
     private struct Registers: Sendable {

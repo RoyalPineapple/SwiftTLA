@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct StateProjectionCapabilityTests {
     @Test("Nested record fields cannot silently duplicate a formal key")

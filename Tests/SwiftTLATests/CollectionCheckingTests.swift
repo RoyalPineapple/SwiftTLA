@@ -4,7 +4,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct CollectionCheckingTests {
     @Test("Send preserves the first failure and rolls back an earlier collection write")

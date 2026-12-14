@@ -21,7 +21,7 @@ public indirect enum ActionExpr: Hashable, Sendable {
 }
 
 extension NamedAction {
-    func completingFrame(variables: [NamedVar], preservingOuterDomain: Bool = true) throws -> NamedAction {
+    package func completingFrame(variables: [NamedVar], preservingOuterDomain: Bool = true) throws -> NamedAction {
         var displaced = displacedAssignmentTargets
         func complete(_ action: ActionExpr) throws -> ActionExpr {
             try ActionNormalization.checkedComplete(action, variables: variables,
@@ -82,7 +82,7 @@ extension NamedAction {
 }
 
 extension ActionExpr {
-    var isDisabledGuard: Bool {
+    package var isDisabledGuard: Bool {
         switch self {
         case .guard_(.value(.bool(false))), .authoredGuard(.value(.bool(false)), _), .queueCapacityGuard(.value(.bool(false))): true
         default: false
@@ -140,7 +140,7 @@ extension ActionExpr {
         }
     }
 
-    var scopeNames: Set<String> {
+    package var scopeNames: Set<String> {
         var pending = [self]
         var names: Set<String> = []
         while let action = pending.popLast() {

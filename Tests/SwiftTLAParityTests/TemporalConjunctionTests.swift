@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct TemporalConjunctionTests {
     private var checker: LivenessChecker<Int, Int, Int> {

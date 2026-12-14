@@ -1,5 +1,6 @@
 import Foundation
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import Testing
 
 /// Runs the committed machine the liveness checker runs to its end. Returns the components in the order

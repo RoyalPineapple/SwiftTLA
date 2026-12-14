@@ -3,7 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import Testing
 
 struct AuthoredSourceParsingTests {

@@ -28,12 +28,12 @@
 ///         positions[variable] = path.count; path.append(variable)  -> `enterPath`
 ///         current = declarationOrder.first { remaining.contains($0)
 ///             && dependencies[variable].contains($0) }         -> `follow`, one dependency a step
-enum DependencyOrder {
-    struct Configuration: Sendable {
-        let count: Int
+package enum DependencyOrder {
+    package struct Configuration: Sendable {
+        package let count: Int
         /// One entry for each declaration and one more: the number of dependencies of earlier declarations.
-        let offsets: [Int]
-        let targets: [Int]
+        package let offsets: [Int]
+        package let targets: [Int]
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\Configuration.count: "count", \Configuration.offsets: "offsets", \Configuration.targets: "targets"]
@@ -52,9 +52,9 @@ enum DependencyOrder {
         }
 
         public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 103, _sourceLength: 5)
-            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 235, _sourceLength: 7)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 262, _sourceLength: 7)
+            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 119, _sourceLength: 5)
+            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 259, _sourceLength: 7)
+            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 294, _sourceLength: 7)
             return Fields(count: _field0, offsets: _field1, targets: _field2)
         }
 
@@ -79,22 +79,22 @@ enum DependencyOrder {
         }
     }
 
-    struct State {
+    package struct State {
         /// The position of each declaration in `order`, or zero for a declaration not placed.
-        var rank: [Int]
+        package var rank: [Int]
         /// Each declaration on the cycle walk: its position in `path`, or zero.
-        var onPath: [Int]
-        var order: [Int] = []
+        package var onPath: [Int]
+        package var order: [Int] = []
         /// The first declaration that is not placed, or `count + 1`, after each `advance`.
-        var lowest: Int = 1
+        package var lowest: Int = 1
         /// The declaration being looked at.
-        var candidate: Int = 0
+        package var candidate: Int = 0
         /// The position in `targets` of the dependency read last.
-        var edge: Int = 0
-        var path: [Int] = []
+        package var edge: Int = 0
+        package var path: [Int] = []
         /// The position in `path` copied next into `cycle`.
-        var cursor: Int = 0
-        var cycle: [Int] = []
+        package var cursor: Int = 0
+        package var cycle: [Int] = []
 
         public init(rank: [Int], onPath: [Int], order: [Int] = [], lowest: Int = 1, candidate: Int = 0, edge: Int = 0, path: [Int] = [], cursor: Int = 0, cycle: [Int] = []) {
             self.rank = rank
@@ -148,7 +148,7 @@ enum DependencyOrder {
         }
     }
 
-    enum Action: String, CaseIterable, Sendable {
+    package enum Action: String, CaseIterable, Sendable {
         case scan
         case finish
         case check
@@ -163,7 +163,7 @@ enum DependencyOrder {
         case Terminating
     }
 
-    static var spec: TLASpec {
+    package static var spec: TLASpec {
         SwiftTLA.TLASpec("DependencyOrder", scoped: {
                 let initialScope = $0;
                 let config = Configuration._parameters.register(in: $0);
@@ -457,8 +457,6 @@ enum DependencyOrder {
             public let postconditionExpectation: ValidationExpectation?
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
-
-
 
             fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
@@ -3002,7 +3000,6 @@ enum DependencyOrder {
                 machine.state
             }
 
-
             public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 try machine.isEnabled(action)
             }
@@ -3083,7 +3080,7 @@ enum DependencyOrder {
 extension DependencyOrder.Configuration {
     /// Declarations numbered from one: `dependencies[d - 1]` lists what declaration `d` depends on, in
     /// increasing order.
-    init(dependencies: [[Int]]) {
+    package init(dependencies: [[Int]]) {
         self.init(count: dependencies.count,
                   offsets: dependencies.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
                   targets: Array(dependencies.joined()))
@@ -3093,7 +3090,7 @@ extension DependencyOrder.Configuration {
     /// `lowest` on, a `place` and an `advance` for each declaration it moves past. A run that finds no
     /// ready declaration takes a `check` for each declaration, and the cycle walk a step for each
     /// declaration and each dependency, and a `copy` for each declaration.
-    var stepBound: Int { (count + 4) * (count + 4) + 2 * targets.count + 8 }
+    package var stepBound: Int { (count + 4) * (count + 4) + 2 * targets.count + 8 }
 }
 
 extension DependencyOrder.Configuration: SwiftTLA._AuthoredConfiguration {

@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// An identity that ignores `count`, so formally distinct packets can share one key.
 enum SourceEqualPacketIdentity: _NativeSetIdentity {

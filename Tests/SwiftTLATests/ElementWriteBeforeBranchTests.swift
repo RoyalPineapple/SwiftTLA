@@ -1,7 +1,7 @@
 import Testing
 import SwiftSyntax
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// The state of `ElementWriteBeforeBranch` computed in plain Swift, one value at a time.
 private struct PlainTally: Equatable {

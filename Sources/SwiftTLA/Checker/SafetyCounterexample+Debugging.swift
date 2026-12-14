@@ -7,7 +7,7 @@ extension SafetyCounterexample: CustomDebugStringConvertible {
 }
 
 extension NativeCounterexampleAdmission {
-    var reportDescription: String {
+    package var reportDescription: String {
         switch self {
         case .admitted: "admitted snapshot"
         case .excludedByActionConstraint: "excluded by action constraint"

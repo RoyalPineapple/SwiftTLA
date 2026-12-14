@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct TemporalObligationRenderingTests {
     @Test("configured property binders serialize each member without free names or mutable domains")

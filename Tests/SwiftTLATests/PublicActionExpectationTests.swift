@@ -6,6 +6,7 @@ import Synchronization
 #endif
 import Testing
 import SwiftTLA
+import SwiftTLACompiler
 import SwiftTLAMacros
 import UpstreamParity
 
@@ -101,7 +102,7 @@ struct PublicActionExpectationTests {
                 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
                 let selected = model == "CameraWorkflow" ? "CameraChecks.cameraStart" : model == "ClockModel" ? "ClockChecks.clockCorrectness" : "try \(model).validationScenarios().first { $0.name == \(String(reflecting: scenario)) }!"
                 let client = try runExternalGeneratedConsumer(code + "\n" + #"""
-                import SwiftTLANativeCompiler
+                import SwiftTLACompiler
                 import Foundation
                 import Foundation
                 @main struct Client {
@@ -405,7 +406,7 @@ struct PublicActionExpectationTests {
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: work) }
         let client = try runExternalGeneratedConsumer(#"""
-        import SwiftTLANativeCompiler
+        import SwiftTLACompiler
         import Foundation
         import Foundation
         import SwiftTLA

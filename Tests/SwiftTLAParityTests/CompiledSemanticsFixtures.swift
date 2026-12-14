@@ -1,6 +1,6 @@
 import PortRegistry
 import Foundation
-import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 @testable import SwiftTLA
 import Testing
 

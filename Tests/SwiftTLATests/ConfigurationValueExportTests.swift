@@ -2,6 +2,7 @@ import Testing
 import TLCParser
 import TLCSyntax
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct ConfigurationValueExportTests {
     @Test("An override target or module with a directive spelling does not consume the next invariant")

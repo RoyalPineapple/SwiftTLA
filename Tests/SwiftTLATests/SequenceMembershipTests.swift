@@ -2,7 +2,7 @@ import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct SequenceMembershipTests {
     @Test("Generated sequence membership agrees with independently enumerated small domains")

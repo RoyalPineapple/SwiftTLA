@@ -1,7 +1,7 @@
 import SortAlgorithmsExampleModel
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// The source of the four models: the sort visualizer example, which the root package also builds.
 private let fixtures = "../../Examples/ApplePlatformExamples/Sources/SortAlgorithms/SortModels.swift"

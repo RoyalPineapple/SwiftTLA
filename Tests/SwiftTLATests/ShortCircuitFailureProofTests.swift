@@ -5,7 +5,7 @@ import SwiftSyntax
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 @Suite("Short-circuit failure preservation")
 struct ShortCircuitFailureProofTests {

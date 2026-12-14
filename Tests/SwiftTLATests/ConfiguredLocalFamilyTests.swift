@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct ConfiguredLocalFamilyTests {
     @Test("configured local families retain sparse and empty integer domains")

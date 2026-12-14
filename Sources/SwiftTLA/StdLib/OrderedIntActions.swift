@@ -1,7 +1,7 @@
 extension AlgorithmModel {
     /// The actions of a straight-line Int algorithm: every label assigns Int roots from Int literals,
     /// Int reads and additions, with no loop. Their additions report an overflow at the failing assignment.
-    func orderedIntActionNames(enclosingIntRoots: Set<String>, enumerateInitialControl: Bool) -> Set<String> {
+    package func orderedIntActionNames(enclosingIntRoots: Set<String>, enumerateInitialControl: Bool) -> Set<String> {
         guard processes.isEmpty, procedures.isEmpty, !enumerateInitialControl else { return [] }
         let steps = sequentialSteps
         let shared = components.compactMap { component -> AlgorithmStateModel? in

@@ -13,7 +13,7 @@ public enum VariableInitialization: Sendable, Equatable {
   /// compiles, renders and identifies exactly as `.value` of that literal.
   case closed(StateExpr)
 
-  var normalized: Self {
+  package var normalized: Self {
     switch self {
     case .expression(.value(let value)), .closed(.value(let value)): return .value(value)
     default: return self
@@ -127,7 +127,7 @@ extension ActionParameter: ActionParameterDescriptor, TypedExpression {
   public var expr: Expr<Domain> { Expr(.variable(name)) }
   public var stateExpr: StateExpr { expr.stateExpr }
 }
-func formalActionCall(named name: String, arguments: [TLAValue]) -> String {
+package func formalActionCall(named name: String, arguments: [TLAValue]) -> String {
   arguments.isEmpty ? name : "\(name)(\(arguments.map(\.description).joined(separator: ", ")))"
 }
 
@@ -147,9 +147,9 @@ public struct NamedAction: Sendable, CustomStringConvertible, Equatable {
   public let name: String
   public let body: ActionExpr
   public let bindings: [ActionBinding]
-  let sourceIssue: SourceModelIssue?
-  let isTermination: Bool
-  let displacedAssignmentTargets: [String: String]
+  package let sourceIssue: SourceModelIssue?
+  package let isTermination: Bool
+  package let displacedAssignmentTargets: [String: String]
 
   public init(name: String, body: ActionExpr, bindings: [ActionBinding] = []) {
     self.init(name: name, body: body, bindings: bindings, isTermination: false)
@@ -164,7 +164,7 @@ public struct NamedAction: Sendable, CustomStringConvertible, Equatable {
     self.init(name: name, body: body, bindings: bindings, isTermination: isTermination, displacedAssignmentTargets: [:])
   }
 
-  init(name: String, body: ActionExpr, bindings: [ActionBinding] = [], isTermination: Bool,
+  package init(name: String, body: ActionExpr, bindings: [ActionBinding] = [], isTermination: Bool,
        displacedAssignmentTargets: [String: String]) {
     self.name = name
     self.body = body
@@ -255,7 +255,7 @@ extension Array where Element == ConstantDecl {
     first { $0.name == name }?.value
   }
 
-  func replacing(with replacements: [ConstantDecl]) -> [ConstantDecl] {
+  package func replacing(with replacements: [ConstantDecl]) -> [ConstantDecl] {
     filter { current in !replacements.contains { $0.name == current.name } } + replacements
   }
 }
@@ -267,7 +267,7 @@ public enum StandardModule: String, Sendable, Hashable, CaseIterable {
   case tlc = "TLC"
   case randomization = "Randomization"
 
-  var exportedDeclarationNames: Set<String> {
+  package var exportedDeclarationNames: Set<String> {
     switch self {
     case .integers: ["Int", "Nat"]
     case .naturals: ["Nat"]
@@ -332,10 +332,10 @@ public struct TLASpec: Sendable {
   package var sourceAlgorithms: [Algorithm]
   package var observesTransitionEffects = false
   package var sourceAtomicSteps: [AtomicStep] = []
-  var authoredPlusCalAlgorithmPlan: AuthoredPlusCalAlgorithmPlan?
+  package var authoredPlusCalAlgorithmPlan: AuthoredPlusCalAlgorithmPlan?
   package var algorithmPhase: AlgorithmPhase
   /// Actions of a straight-line Int algorithm. Their additions report an overflow at the failing assignment.
-  var orderedIntActionNames: Set<String> = []
+  package var orderedIntActionNames: Set<String> = []
   package var diagnostics: [SourceParseDiagnostic] = []
   /// The authored State's default start, one closed expression per field. The lowerer folds each to a value for
   /// the generated `makeMachine()`; it is not part of the formal specification or its identity.
@@ -513,13 +513,13 @@ public struct FairnessDecl: SpecComponent {
 public struct ConstantDecl: SpecComponent, Sendable, Equatable {
   public let name: String
   public let value: TLAValue
-  let sourceIssue: SourceModelIssue?
+  package let sourceIssue: SourceModelIssue?
 
   public init(_ name: String, _ value: TLAValue) {
     self.init(name, source: value)
   }
 
-  init(_ name: String, source: some TLAValueConvertible) {
+  package init(_ name: String, source: some TLAValueConvertible) {
     self.name = name
     self.value = source.tlaValue
     self.sourceIssue = source.sourceIssue
@@ -703,7 +703,7 @@ public func Refinement(
 }
 
 extension TLASpec {
-  func instanceArguments(for instance: FormalModuleInstance) -> [ModuleArgument] {
+  package func instanceArguments(for instance: FormalModuleInstance) -> [ModuleArgument] {
     guard let refinement = refinements.first(where: { $0.instance.resolves(instance) }) else {
       return instance.arguments
     }
@@ -861,7 +861,7 @@ public func Variable(_ name: String, in values: some Sequence<some TLAValueConve
   let stateSet: StateExpr = .setLiteral(set.map { .value($0) })
   return VarDecl(name, initialization: .memberOf(stateSet))
 }
-func swiftSurfaceTypeName<T>(for type: T.Type) -> String {
+package func swiftSurfaceTypeName<T>(for type: T.Type) -> String {
   ObjectIdentifier(type) == ObjectIdentifier(TLAValue.self)
     ? "TLAValue"
     : String(describing: type)

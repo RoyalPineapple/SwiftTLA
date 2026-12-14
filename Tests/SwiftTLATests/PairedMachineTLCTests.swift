@@ -1,7 +1,7 @@
 import AccessoryPolicy
 import Foundation
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import SwiftTLAStandardLibraries
 import Testing
 import UpstreamParity

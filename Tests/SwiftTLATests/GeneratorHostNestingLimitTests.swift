@@ -5,7 +5,7 @@ import SwiftSyntaxMacroExpansion
 import Testing
 @testable import SwiftTLAEngineModels
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// A checked-in engine machine whose Swift expansion exceeds the default Debug reparse depth.
 @Suite("swifttla-generate preserves deep model members")
@@ -15,11 +15,11 @@ struct GeneratorHostNestingLimitTests {
     @Test("a model whose machine nests deeper than 20 levels", .timeLimit(.minutes(1)))
     func deepMachine() async throws {
         // The plugin compiled this model into SwiftTLAEngineModels.
-        _ = InitializationCertificate.Machine.self
+        _ = SwiftTLAEngineModels.InitializationCertificate.Machine.self
         let fileName = "\(Self.name).swift"
         let root = packageRoot()
         let source = try String(contentsOf: root.appendingPathComponent("Sources/SwiftTLAEngineModels/\(fileName)"), encoding: .utf8)
-        let committed = try String(contentsOf: root.appendingPathComponent("Sources/SwiftTLA/Generated/\(fileName)"), encoding: .utf8)
+        let committed = try String(contentsOf: root.appendingPathComponent("Sources/SwiftTLA/Engine/\(fileName)"), encoding: .utf8)
         let expansion = await onGeneratorStack {
             Result {
                 let members = try CompiledModel(source: source, declarationNamed: Self.name, fileName: fileName).nativeMembers()

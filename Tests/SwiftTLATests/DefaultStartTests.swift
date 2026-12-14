@@ -1,7 +1,7 @@
 import Foundation
 import SwiftTLA
 import SwiftTLAMacros
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import Testing
 
 @TLAModel

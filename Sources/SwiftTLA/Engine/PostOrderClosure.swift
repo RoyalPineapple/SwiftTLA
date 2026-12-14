@@ -39,13 +39,13 @@
 /// `TLAModuleBundle.validateDeclaredClosure` is the same search over module names, and the order of
 /// variable initializations in `Lowerer` is the search from every variable in declaration
 /// order over their dependencies.
-enum PostOrderClosure {
-    struct Configuration: Sendable {
-        let count: Int
+package enum PostOrderClosure {
+    package struct Configuration: Sendable {
+        package let count: Int
         /// One entry for each node and one more: the number of edges that leave earlier nodes.
-        let offsets: [Int]
-        let targets: [Int]
-        let roots: [Int]
+        package let offsets: [Int]
+        package let targets: [Int]
+        package let roots: [Int]
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\Configuration.count: "count", \Configuration.offsets: "offsets", \Configuration.targets: "targets", \Configuration.roots: "roots"]
@@ -66,10 +66,10 @@ enum PostOrderClosure {
         }
 
         public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 104, _sourceLength: 5)
-            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 223, _sourceLength: 7)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 250, _sourceLength: 7)
-            let _field3 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "roots", _sourceOffset: 277, _sourceLength: 5)
+            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 120, _sourceLength: 5)
+            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 247, _sourceLength: 7)
+            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 282, _sourceLength: 7)
+            let _field3 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "roots", _sourceOffset: 317, _sourceLength: 5)
             return Fields(count: _field0, offsets: _field1, targets: _field2, roots: _field3)
         }
 
@@ -95,28 +95,28 @@ enum PostOrderClosure {
         }
     }
 
-    struct State {
+    package struct State {
         /// The position of each node in `preorder`, or zero for a node not entered.
-        var discovered: [Int]
+        package var discovered: [Int]
         /// The position of each node on the stack, or zero for a node not on it.
-        var onStack: [Int]
+        package var onStack: [Int]
         /// The position in `targets` of the edge each node read last.
-        var cursor: [Int]
+        package var cursor: [Int]
         /// The position in `targets` of the edge each node was entered by; zero for the root.
-        var foundBy: [Int]
+        package var foundBy: [Int]
         /// The nodes entered and not finished: positions 1 through `depth`.
-        var stack: [Int]
-        var depth: Int = 0
-        var preorder: [Int] = []
-        var order: [Int] = []
-        var edges: [Int] = []
+        package var stack: [Int]
+        package var depth: Int = 0
+        package var preorder: [Int] = []
+        package var order: [Int] = []
+        package var edges: [Int] = []
         /// Roots read so far. The one read last is `roots[rootsRead]`.
-        var rootsRead: Int = 0
+        package var rootsRead: Int = 0
         /// The node being entered, or the node a closing edge leads to.
-        var candidate: Int = 0
+        package var candidate: Int = 0
         /// The position on the stack copied next into `cycle`.
-        var copied: Int = 0
-        var cycle: [Int] = []
+        package var copied: Int = 0
+        package var cycle: [Int] = []
 
         public init(discovered: [Int], onStack: [Int], cursor: [Int], foundBy: [Int], stack: [Int], depth: Int = 0, preorder: [Int] = [], order: [Int] = [], edges: [Int] = [], rootsRead: Int = 0, candidate: Int = 0, copied: Int = 0, cycle: [Int] = []) {
             self.discovered = discovered
@@ -184,7 +184,7 @@ enum PostOrderClosure {
         }
     }
 
-    enum Action: String, CaseIterable, Sendable {
+    package enum Action: String, CaseIterable, Sendable {
         case nextRoot
         case finish
         case enter
@@ -196,7 +196,7 @@ enum PostOrderClosure {
         case Terminating
     }
 
-    static var spec: TLASpec {
+    package static var spec: TLASpec {
         SwiftTLA.TLASpec("PostOrderClosure", scoped: {
                 let initialScope = $0;
                 let config = Configuration._parameters.register(in: $0);
@@ -520,8 +520,6 @@ enum PostOrderClosure {
             public let postconditionExpectation: ValidationExpectation?
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
-
-
 
             fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
@@ -3517,7 +3515,6 @@ enum PostOrderClosure {
                 machine.state
             }
 
-
             public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 try machine.isEnabled(action)
             }
@@ -3586,7 +3583,7 @@ enum PostOrderClosure {
 extension PostOrderClosure.Configuration {
     /// Nodes numbered from one: `successors[n - 1]` lists the targets of the edges that leave node `n`, in
     /// the order the search reads them.
-    init(successors: [[Int]], roots: [Int]) {
+    package init(successors: [[Int]], roots: [Int]) {
         self.init(count: successors.count,
                   offsets: successors.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
                   targets: Array(successors.joined()), roots: roots)
@@ -3595,7 +3592,7 @@ extension PostOrderClosure.Configuration {
     /// A step limit no run reaches. Each root is read once and the last `nextRoot` and the end take three
     /// steps. Each node is entered and left once, and its last `scan` leads to `leave`; each edge is
     /// scanned once; the cycle copies at most one step for each node and one more.
-    var stepBound: Int { roots.count + 4 * count + targets.count + 6 }
+    package var stepBound: Int { roots.count + 4 * count + targets.count + 6 }
 }
 
 extension PostOrderClosure.Configuration: SwiftTLA._AuthoredConfiguration {

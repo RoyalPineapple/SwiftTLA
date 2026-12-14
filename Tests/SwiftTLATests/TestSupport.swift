@@ -1,5 +1,5 @@
 import SwiftTLACompilerSupport
-import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import Foundation
 @testable import SwiftTLA
 
@@ -142,7 +142,7 @@ private func compileAgainstTestProducts(
         if linksSwiftTLA { names.append("CryptoBoringWrapper") }
         #endif
         if usingCompiler {
-            names += ["SwiftTLANativeCompiler", "SwiftTLACompilerSupport", "SwiftBasicFormat", "SwiftDiagnostics",
+            names += ["SwiftTLACompiler", "SwiftTLACompilerSupport", "SwiftBasicFormat", "SwiftDiagnostics",
                       "SwiftParser", "SwiftParserDiagnostics", "SwiftSyntaxBuilder", "SwiftSyntax",
                       "SwiftSyntax509", "SwiftSyntax510", "SwiftSyntax600", "SwiftSyntax601", "SwiftSyntax602"]
         }

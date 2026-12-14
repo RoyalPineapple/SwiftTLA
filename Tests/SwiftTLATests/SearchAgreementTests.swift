@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// `MachineValidator` is the one exhaustive search. `ReachabilityGraph`, `check`, `checkReport` and
 /// `explore` keep a graph from its events. These tests pin, against hand-written values, the

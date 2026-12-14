@@ -1,6 +1,6 @@
 import Foundation
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import Testing
 
 /// The pinned TLC, run on the exported model of a dictionary that grows and shrinks one key at a time,

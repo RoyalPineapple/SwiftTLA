@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 private typealias Value = SwiftTLA.ModelValue
 private typealias RootedMachine = RootedVisit<Value>.Machine

@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// Two parsed models built by hand, in the form the syntax front end gives the combining pass.
 ///

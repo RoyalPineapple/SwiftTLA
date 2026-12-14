@@ -22,7 +22,7 @@ public struct CounterexampleTransitions<Machine: StateMachine>: RandomAccessColl
 
     private let witness: SafetyCounterexample<Machine>
 
-    init(witness: SafetyCounterexample<Machine>) {
+    package init(witness: SafetyCounterexample<Machine>) {
         self.witness = witness
     }
 

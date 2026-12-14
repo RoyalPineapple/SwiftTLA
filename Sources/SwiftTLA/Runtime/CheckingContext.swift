@@ -50,10 +50,10 @@ public struct NativeCheckingContextAccess: Equatable, Sendable {
     public internal(set) var readsLevel = false
 
     package var mayDependOnTraversal: Bool { readsRegisters || readsLevel || registerMutationMayRead }
-    var accessed: Bool { readsRegisters || readsLevel || writesRegisters }
+    package var accessed: Bool { readsRegisters || readsLevel || writesRegisters }
 }
 
-final class CheckingContextObservations: Sendable {
+package final class CheckingContextObservations: Sendable {
     private struct Observations: Sendable {
         var access = NativeCheckingContextAccess()
         var queueCapacityRejections = 0
@@ -65,31 +65,31 @@ final class CheckingContextObservations: Sendable {
     private let state = Mutex(Observations())
     #endif
 
-    func recordRegisterRead() { state.withLock { $0.access.readsRegisters = true } }
+    package func recordRegisterRead() { state.withLock { $0.access.readsRegisters = true } }
 
-    func recordRegisterWrite(mayRead: Bool) {
+    package func recordRegisterWrite(mayRead: Bool) {
         state.withLock {
             $0.access.writesRegisters = true
             if mayRead { $0.access.registerMutationMayRead = true }
         }
     }
 
-    func recordLevelRead() { state.withLock { $0.access.readsLevel = true } }
-    func recordQueueCapacityRejection() { state.withLock { $0.queueCapacityRejections += 1 } }
+    package func recordLevelRead() { state.withLock { $0.access.readsLevel = true } }
+    package func recordQueueCapacityRejection() { state.withLock { $0.queueCapacityRejections += 1 } }
 
-    var observed: NativeCheckingContextAccess { state.withLock { $0.access } }
-    var queueCapacityRejections: Int { state.withLock { $0.queueCapacityRejections } }
+    package var observed: NativeCheckingContextAccess { state.withLock { $0.access } }
+    package var queueCapacityRejections: Int { state.withLock { $0.queueCapacityRejections } }
 }
 
 /// The latest register value while the generated visitor has an exclusive borrow of its context.
-final class ArrivalCheckingRegisters<Registers: Sendable>: Sendable {
+package final class ArrivalCheckingRegisters<Registers: Sendable>: Sendable {
     #if canImport(os)
     private let storage: OSAllocatedUnfairLock<Registers>
     #else
     private let storage: Mutex<Registers>
     #endif
 
-    init(_ registers: Registers) {
+    package init(_ registers: Registers) {
         #if canImport(os)
         storage = OSAllocatedUnfairLock(initialState: registers)
         #else
@@ -97,8 +97,8 @@ final class ArrivalCheckingRegisters<Registers: Sendable>: Sendable {
         #endif
     }
 
-    var current: Registers { storage.withLock { $0 } }
-    func record(_ registers: Registers) { storage.withLock { $0 = registers } }
+    package var current: Registers { storage.withLock { $0 } }
+    package func record(_ registers: Registers) { storage.withLock { $0 = registers } }
 }
 
 /// Run-owned data that does not participate in model-state identity.
@@ -111,7 +111,7 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
         finishRecordingBranchYieldBatches().flatMap { $0 }
     }
 
-    mutating func finishRecordingBranchYieldBatches() -> [[NativeBranchYield]] {
+    package mutating func finishRecordingBranchYieldBatches() -> [[NativeBranchYield]] {
         defer { branchYieldBatches = nil }
         return branchYieldBatches ?? []
     }
@@ -178,7 +178,7 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
         self.init(registers: registers, observations: nil)
     }
 
-    init(registers: Registers, observations: CheckingContextObservations?,
+    package init(registers: Registers, observations: CheckingContextObservations?,
          arrivalRegisters: ArrivalCheckingRegisters<Registers>? = nil, level: Int = 0) {
         storedRegisters = registers
         self.observations = observations
@@ -248,7 +248,6 @@ public func _recordNativeOrderedIntAssignmentFailure<Registers>(
     context?.record(.addition(.init(actionOrdinal: actionOrdinal, assignmentOrdinal: assignmentOrdinal,
                                     preceding: preceding(), reason: reason)))
 }
-
 
 @_documentation(visibility: internal)
 public func _recordNativeAlternativeFailure<Registers>(

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 private var livenessBenchmarkRequested: Bool {
     ProcessInfo.processInfo.environment["SWIFTTLA_LIVENESS_BENCHMARK"] == "1"

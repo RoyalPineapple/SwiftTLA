@@ -2,7 +2,7 @@ import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct SwiftRecordOperationTests {
     @Test("record fingerprints preserve literal kinds and nested field types")

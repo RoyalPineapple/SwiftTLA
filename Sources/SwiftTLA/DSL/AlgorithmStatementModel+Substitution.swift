@@ -1,11 +1,11 @@
-enum AlgorithmAssignmentTargetPolicy {
+package enum AlgorithmAssignmentTargetPolicy {
     case preserve
     case replaceWhenVariable
     case reject(AlgorithmDiagnosticCode)
 }
 
 extension AlgorithmStatementModel {
-    func replacingProcessLocalFamily(
+    package func replacingProcessLocalFamily(
         named name: String,
         with replacement: StateExpr
     ) -> AlgorithmStatementModel {
@@ -14,11 +14,11 @@ extension AlgorithmStatementModel {
         }
     }
 
-    func replacingCurrentProcess(with replacement: StateExpr) -> AlgorithmStatementModel {
+    package func replacingCurrentProcess(with replacement: StateExpr) -> AlgorithmStatementModel {
         mappingExpressions(avoidingCaptureOf: replacement) { $0.replacingCurrentProcess(with: replacement) }
     }
 
-    func mappingExpressions(_ transform: (StateExpr) -> StateExpr) -> AlgorithmStatementModel {
+    package func mappingExpressions(_ transform: (StateExpr) -> StateExpr) -> AlgorithmStatementModel {
         mappingExpressions(avoidingCaptureOf: nil, transform)
     }
 
@@ -112,7 +112,7 @@ extension AlgorithmStatementModel {
         return statements.map { $0.substitutingVariables(replacements, assignmentTargets: .reject(.statementMacroAssignmentTarget)) }
     }
 
-    func substitutingVariable(
+    package func substitutingVariable(
         _ name: String,
         with replacement: StateExpr,
         assignmentTargets: AlgorithmAssignmentTargetPolicy
@@ -120,7 +120,7 @@ extension AlgorithmStatementModel {
         substitutingVariables([name: replacement], assignmentTargets: assignmentTargets)
     }
 
-    func substitutingVariables(
+    package func substitutingVariables(
         _ replacements: [String: StateExpr],
         assignmentTargets: AlgorithmAssignmentTargetPolicy
     ) -> AlgorithmStatementModel {
@@ -225,7 +225,7 @@ extension AlgorithmStatementModel {
 }
 
 extension Array where Element == AlgorithmStatementModel {
-    var algorithmScopeNames: Set<String> {
+    package var algorithmScopeNames: Set<String> {
         reduce(into: []) { names, statement in
             switch statement {
             case .when(let value, _, _), .assert(let value):

@@ -95,13 +95,13 @@ public struct FormalModuleInstance: SpecComponent, Sendable, Equatable {
 
 /// A source-model reference to one declared module instance.
 package struct FormalModuleInstanceReference: Sendable, Equatable {
-  let namespace: String
+  package let namespace: String
 
-  init(instance: FormalModuleInstance) {
+  package init(instance: FormalModuleInstance) {
     self.namespace = instance.name
   }
 
-  func resolves(_ instance: FormalModuleInstance) -> Bool {
+  package func resolves(_ instance: FormalModuleInstance) -> Bool {
     namespace == instance.name
   }
 }
@@ -228,7 +228,7 @@ public struct ImportDecl: SpecComponent {
   public let module: TLASpec
   public let configuration: FormalModuleConfiguration?
 
-  init(_ module: TLASpec, configuring configuration: FormalModuleConfiguration? = nil) {
+  package init(_ module: TLASpec, configuring configuration: FormalModuleConfiguration? = nil) {
     self.module = module
     self.configuration = configuration
   }

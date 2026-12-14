@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// The predicate for each value type, with the prefix `T`.
 private func predicate(_ type: CompiledValueType, configuredIntegers: Bool = false,

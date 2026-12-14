@@ -7,7 +7,7 @@ import Testing
 @testable import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct SequentialLoopControlTests {
 

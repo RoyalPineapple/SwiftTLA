@@ -4,7 +4,7 @@ import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 private func call(_ name: String, _ arguments: [StateExpr]) -> StateExpr {
     .operatorApplication(.reference(name, arity: arguments.count), arguments.map { .value($0) })

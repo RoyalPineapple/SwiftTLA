@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import SwiftTLACompiler
 import UpstreamParity
 import Testing
 
@@ -78,7 +79,7 @@ struct TransitionEffectDeliveryTests {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             defer { try? FileManager.default.removeItem(at: directory) }
             let client = try runExternalGeneratedConsumer(code + "\n" + #"""
-            import SwiftTLANativeCompiler
+            import SwiftTLACompiler
             import Foundation
             @main struct Client {
                 static func main() throws {

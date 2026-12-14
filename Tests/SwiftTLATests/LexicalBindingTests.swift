@@ -4,7 +4,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct LexicalBindingTests {
     private func definitions(in action: IRAction) -> [(id: BinderID, value: IRExpr)] {

@@ -5,7 +5,7 @@ import SwiftSyntax
 @testable import SwiftTLA
 import SwiftTLAMacros
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import Testing
 
 @Suite("Alternative traversal")

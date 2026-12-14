@@ -2,7 +2,7 @@ import Testing
 import SwiftSyntax
 import SwiftTLACompilerSupport
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 private struct PlainSetSteps: Equatable {
     var members: Set<Int>

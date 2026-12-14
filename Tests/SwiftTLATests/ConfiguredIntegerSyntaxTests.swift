@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct ConfiguredIntegerSyntaxTests {
     private let wire = ConfiguredInt64(prefix: "__Syntax")

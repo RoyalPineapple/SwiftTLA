@@ -30,33 +30,33 @@ import SwiftTLAMacros
 ///         current = declarationOrder.first { remaining.contains($0)
 ///             && dependencies[variable].contains($0) }         -> `follow`, one dependency a step
 @TLAModel
-enum DependencyOrder {
-    struct Configuration: Sendable {
-        let count: Int
+package enum DependencyOrder {
+    package struct Configuration: Sendable {
+        package let count: Int
         /// One entry for each declaration and one more: the number of dependencies of earlier declarations.
-        let offsets: [Int]
-        let targets: [Int]
+        package let offsets: [Int]
+        package let targets: [Int]
     }
 
-    struct State {
+    package struct State {
         /// The position of each declaration in `order`, or zero for a declaration not placed.
-        var rank: [Int]
+        package var rank: [Int]
         /// Each declaration on the cycle walk: its position in `path`, or zero.
-        var onPath: [Int]
-        var order: [Int] = []
+        package var onPath: [Int]
+        package var order: [Int] = []
         /// The first declaration that is not placed, or `count + 1`, after each `advance`.
-        var lowest: Int = 1
+        package var lowest: Int = 1
         /// The declaration being looked at.
-        var candidate: Int = 0
+        package var candidate: Int = 0
         /// The position in `targets` of the dependency read last.
-        var edge: Int = 0
-        var path: [Int] = []
+        package var edge: Int = 0
+        package var path: [Int] = []
         /// The position in `path` copied next into `cycle`.
-        var cursor: Int = 0
-        var cycle: [Int] = []
+        package var cursor: Int = 0
+        package var cycle: [Int] = []
     }
 
-    enum Action: String, CaseIterable, Sendable {
+    package enum Action: String, CaseIterable, Sendable {
         case scan
         case finish
         case check
@@ -71,7 +71,7 @@ enum DependencyOrder {
         case Terminating
     }
 
-    static var spec: TLASpec {
+    package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self,
               named: "DependencyOrder") { (initialScope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: initialScope,
@@ -250,7 +250,7 @@ enum DependencyOrder {
 extension DependencyOrder.Configuration {
     /// Declarations numbered from one: `dependencies[d - 1]` lists what declaration `d` depends on, in
     /// increasing order.
-    init(dependencies: [[Int]]) {
+    package init(dependencies: [[Int]]) {
         self.init(count: dependencies.count,
                   offsets: dependencies.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
                   targets: Array(dependencies.joined()))
@@ -260,5 +260,5 @@ extension DependencyOrder.Configuration {
     /// `lowest` on, a `place` and an `advance` for each declaration it moves past. A run that finds no
     /// ready declaration takes a `check` for each declaration, and the cycle walk a step for each
     /// declaration and each dependency, and a `copy` for each declaration.
-    var stepBound: Int { (count + 4) * (count + 4) + 2 * targets.count + 8 }
+    package var stepBound: Int { (count + 4) * (count + 4) + 2 * targets.count + 8 }
 }

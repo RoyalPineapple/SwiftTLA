@@ -3,7 +3,7 @@ import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct ScopedTemporalTests {
     @Test("all temporal handle kinds retain scope and their typed property identity")

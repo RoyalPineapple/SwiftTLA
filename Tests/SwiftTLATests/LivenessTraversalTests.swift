@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct LivenessTraversalTests {
     @Test("A lasso prefix follows sorted first discovery and keeps the selected edge")

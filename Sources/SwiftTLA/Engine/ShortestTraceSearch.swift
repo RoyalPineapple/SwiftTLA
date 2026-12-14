@@ -50,15 +50,15 @@
 ///
 /// Each step that writes an array element is a `Do` step with no condition, so the generated machine
 /// writes the array's own buffer.
-enum ShortestTraceSearch {
-    struct Configuration: Sendable {
-        let stateCount: Int
+package enum ShortestTraceSearch {
+    package struct Configuration: Sendable {
+        package let stateCount: Int
         /// One entry for each state and one more: the number of edges that leave earlier states.
-        let offsets: [Int]
-        let targets: [Int]
-        let initial: [Int]
+        package let offsets: [Int]
+        package let targets: [Int]
+        package let initial: [Int]
         /// The state to find a trace to, or zero to visit every reachable state.
-        let goal: Int
+        package let goal: Int
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\Configuration.stateCount: "stateCount", \Configuration.offsets: "offsets", \Configuration.targets: "targets", \Configuration.initial: "initial", \Configuration.goal: "goal"]
@@ -81,11 +81,11 @@ enum ShortestTraceSearch {
         }
 
         public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "stateCount", _sourceOffset: 107, _sourceLength: 10)
-            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 233, _sourceLength: 7)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 260, _sourceLength: 7)
-            let _field3 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "initial", _sourceOffset: 287, _sourceLength: 7)
-            let _field4 = scope.parameter(as: Int.self, in: Int.all, _name: "goal", _sourceOffset: 396, _sourceLength: 4)
+            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "stateCount", _sourceOffset: 123, _sourceLength: 10)
+            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 257, _sourceLength: 7)
+            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 292, _sourceLength: 7)
+            let _field3 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "initial", _sourceOffset: 327, _sourceLength: 7)
+            let _field4 = scope.parameter(as: Int.self, in: Int.all, _name: "goal", _sourceOffset: 444, _sourceLength: 4)
             return Fields(stateCount: _field0, offsets: _field1, targets: _field2, initial: _field3, goal: _field4)
         }
 
@@ -112,37 +112,37 @@ enum ShortestTraceSearch {
         }
     }
 
-    struct State {
+    package struct State {
         /// One for an initial state, one more than the level of the state it was found from for any
         /// other visited state, zero for a state not visited.
-        var level: [Int]
+        package var level: [Int]
         /// The state each state was found from. Zero for an initial state and for a state not visited.
-        var parent: [Int]
+        package var parent: [Int]
         /// The position in `targets` of the edge each state was found by. Zero where `parent` is zero.
-        var parentEdge: [Int]
+        package var parentEdge: [Int]
         /// Visited states in the order of discovery.
-        var queue: [Int] = []
+        package var queue: [Int] = []
         /// Initial states read so far. The one read last is `initial[admitted]`.
-        var admitted: Int = 0
+        package var admitted: Int = 0
         /// States taken from the queue so far. The one taken last is `queue[head]`.
-        var head: Int = 0
+        package var head: Int = 0
         /// The state taken last, `queue[head]`: its edges are being read. Zero before the first is taken.
-        var current: Int = 0
+        package var current: Int = 0
         /// The position in `targets` of the last edge of `current` that has been dealt with.
-        var edge: Int = 0
+        package var edge: Int = 0
         /// The state being considered for a visit: the initial state read last, or the target of the edge
         /// after `edge`.
-        var candidate: Int = 0
+        package var candidate: Int = 0
         /// The goal has a level.
-        var found: Bool = false
+        package var found: Bool = false
         /// The next state to write into the trace, zero when there is none.
-        var walker: Int = 0
+        package var walker: Int = 0
         /// The trace from an initial state to the goal. Empty until the goal is found; then one entry for each
         /// level of the goal, zero until written.
-        var trace: [Int] = []
+        package var trace: [Int] = []
         /// For each entry of `trace`, the position in `targets` of the edge that leads to it. Zero for the
         /// initial state and for an entry not yet written.
-        var traceEdges: [Int] = []
+        package var traceEdges: [Int] = []
 
         public init(level: [Int], parent: [Int], parentEdge: [Int], queue: [Int] = [], admitted: Int = 0, head: Int = 0, current: Int = 0, edge: Int = 0, candidate: Int = 0, found: Bool = false, walker: Int = 0, trace: [Int] = [], traceEdges: [Int] = []) {
             self.level = level
@@ -206,7 +206,7 @@ enum ShortestTraceSearch {
         }
     }
 
-    enum Action: String, CaseIterable, Sendable {
+    package enum Action: String, CaseIterable, Sendable {
         case admit
         case take
         case endSearch
@@ -222,7 +222,7 @@ enum ShortestTraceSearch {
         case Terminating
     }
 
-    static var spec: TLASpec {
+    package static var spec: TLASpec {
         SwiftTLA.TLASpec("ShortestTraceSearch", scoped: {
                 let initialScope = $0;
                 let config = Configuration._parameters.register(in: $0);
@@ -596,8 +596,6 @@ enum ShortestTraceSearch {
             public let postconditionExpectation: ValidationExpectation?
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
-
-
 
             fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
@@ -3718,7 +3716,6 @@ enum ShortestTraceSearch {
                 machine.state
             }
 
-
             public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 try machine.isEnabled(action)
             }
@@ -3807,7 +3804,7 @@ extension ShortestTraceSearch.Configuration {
     /// A step limit no run reaches. Reading the initial states takes at most two steps for each and one
     /// to leave the loop. Each state is taken once, discovered once and put in the trace once, and each of
     /// those returns to a step that selects the next one. Each edge is read once.
-    var stepBound: Int { 2 * initial.count + targets.count + 6 * stateCount + 8 }
+    package var stepBound: Int { 2 * initial.count + targets.count + 6 * stateCount + 8 }
 }
 
 extension ShortestTraceSearch.Configuration: SwiftTLA._AuthoredConfiguration {

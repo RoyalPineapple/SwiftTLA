@@ -1,5 +1,5 @@
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import Testing
 import SwiftParser
 import SwiftSyntax

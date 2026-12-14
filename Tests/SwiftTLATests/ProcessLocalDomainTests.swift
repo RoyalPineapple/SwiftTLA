@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct ProcessLocalDomainTests {
     @Test("each process chooses its initial local value independently")

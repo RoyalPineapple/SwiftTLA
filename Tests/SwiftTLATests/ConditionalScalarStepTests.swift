@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// Plain Swift for `ConditionalScalarScan`: the fields, and the label the algorithm is at.
 private struct PlainScan: Equatable {

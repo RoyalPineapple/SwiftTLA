@@ -1,6 +1,6 @@
 import Foundation
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 
 @main
 struct TicketOfficeWalkthrough {

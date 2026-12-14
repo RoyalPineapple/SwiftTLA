@@ -2,6 +2,7 @@ import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 @testable import SwiftTLAModelExpansion
 
 struct ValidationScenarioTests {

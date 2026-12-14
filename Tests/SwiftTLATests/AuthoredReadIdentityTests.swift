@@ -3,7 +3,7 @@ import SwiftBasicFormat
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import Testing
 import UpstreamParity
 

@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct RandomElementExpressionTests {
     @Test("random selection returns a member and rejects an empty domain")

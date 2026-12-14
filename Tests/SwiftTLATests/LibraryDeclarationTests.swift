@@ -2,7 +2,7 @@ import SharedTypeFixtures
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct LibraryDeclarationTests {
     @Test("a linked authored function uses checked native arithmetic, including overflow")

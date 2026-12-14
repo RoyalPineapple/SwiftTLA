@@ -7,7 +7,7 @@ package typealias FormalString = _NativeString
 @_documentation(visibility: internal)
 public struct _NativeString: FormalCollectionElement, Hashable, Sendable, Comparable, TLAValueType,
     ExpressibleByStringLiteral, ExpressibleByStringInterpolation, CustomStringConvertible {
-    @usableFromInline let value: String
+    @usableFromInline package let value: String
 
     public init(sourceString value: String) {
         self.value = value.precomposedStringWithCanonicalMapping

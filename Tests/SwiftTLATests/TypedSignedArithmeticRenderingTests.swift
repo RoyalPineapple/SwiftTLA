@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct TypedSignedArithmeticRenderingTests {
     @Test("Signed division retains both typed bindings and the exact normalized quotient under modulo",

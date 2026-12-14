@@ -1,6 +1,7 @@
 import CoreFoundation
 import Foundation
 import SwiftTLA
+import SwiftTLACompiler
 
 package enum TLCTraceError: Error, Equatable, Sendable {
     case dotIsNotTraceEvidence

@@ -39,17 +39,17 @@
 ///
 /// The hand-written code reported the first clashing symbol in the iteration order of a `Set`, which
 /// is not fixed; this one reports the first in the order the related module added its symbols.
-enum VisibleSymbols {
-    struct Configuration: Sendable {
-        let atomCount: Int
-        let chainOffsets: [Int]
-        let chainAtoms: [Int]
-        let moduleCount: Int
-        let localOffsets: [Int]
-        let locals: [Int]
-        let edgeOffsets: [Int]
-        let edgeTargets: [Int]
-        let edgeChains: [Int]
+package enum VisibleSymbols {
+    package struct Configuration: Sendable {
+        package let atomCount: Int
+        package let chainOffsets: [Int]
+        package let chainAtoms: [Int]
+        package let moduleCount: Int
+        package let localOffsets: [Int]
+        package let locals: [Int]
+        package let edgeOffsets: [Int]
+        package let edgeTargets: [Int]
+        package let edgeChains: [Int]
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\Configuration.atomCount: "atomCount", \Configuration.chainOffsets: "chainOffsets", \Configuration.chainAtoms: "chainAtoms", \Configuration.moduleCount: "moduleCount", \Configuration.localOffsets: "localOffsets", \Configuration.locals: "locals", \Configuration.edgeOffsets: "edgeOffsets", \Configuration.edgeTargets: "edgeTargets", \Configuration.edgeChains: "edgeChains"]
@@ -80,15 +80,15 @@ enum VisibleSymbols {
         }
 
         public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "atomCount", _sourceOffset: 102, _sourceLength: 9)
-            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "chainOffsets", _sourceOffset: 129, _sourceLength: 12)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "chainAtoms", _sourceOffset: 161, _sourceLength: 10)
-            let _field3 = scope.parameter(as: Int.self, in: Int.all, _name: "moduleCount", _sourceOffset: 191, _sourceLength: 11)
-            let _field4 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "localOffsets", _sourceOffset: 220, _sourceLength: 12)
-            let _field5 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "locals", _sourceOffset: 252, _sourceLength: 6)
-            let _field6 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "edgeOffsets", _sourceOffset: 278, _sourceLength: 11)
-            let _field7 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "edgeTargets", _sourceOffset: 309, _sourceLength: 11)
-            let _field8 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "edgeChains", _sourceOffset: 340, _sourceLength: 10)
+            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "atomCount", _sourceOffset: 118, _sourceLength: 9)
+            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "chainOffsets", _sourceOffset: 153, _sourceLength: 12)
+            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "chainAtoms", _sourceOffset: 193, _sourceLength: 10)
+            let _field3 = scope.parameter(as: Int.self, in: Int.all, _name: "moduleCount", _sourceOffset: 231, _sourceLength: 11)
+            let _field4 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "localOffsets", _sourceOffset: 268, _sourceLength: 12)
+            let _field5 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "locals", _sourceOffset: 308, _sourceLength: 6)
+            let _field6 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "edgeOffsets", _sourceOffset: 342, _sourceLength: 11)
+            let _field7 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "edgeTargets", _sourceOffset: 381, _sourceLength: 11)
+            let _field8 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "edgeChains", _sourceOffset: 420, _sourceLength: 10)
             return Fields(atomCount: _field0, chainOffsets: _field1, chainAtoms: _field2, moduleCount: _field3, localOffsets: _field4, locals: _field5, edgeOffsets: _field6, edgeTargets: _field7, edgeChains: _field8)
         }
 
@@ -119,33 +119,33 @@ enum VisibleSymbols {
         }
     }
 
-    struct State {
+    package struct State {
         /// Where each module's visible symbols start in `members`: `start[m] + 1` is the first.
-        var start: [Int]
-        var members: [Int] = []
+        package var start: [Int]
+        package var members: [Int] = []
         /// The intern table: entry `k` is the symbol `atomCount + k`, the atom `pairAtoms[k]` joined to the
         /// symbol `pairSymbols[k]`.
-        var pairAtoms: [Int] = []
-        var pairSymbols: [Int] = []
+        package var pairAtoms: [Int] = []
+        package var pairSymbols: [Int] = []
         /// The module being folded.
-        var module: Int = 0
+        package var module: Int = 0
         /// The position in `locals` of the local symbol read last.
-        var local: Int = 0
+        package var local: Int = 0
         /// The position in `edgeTargets` of the relationship read last.
-        var edge: Int = 0
+        package var edge: Int = 0
         /// The position in `members` of the related module's symbol read last.
-        var member: Int = 0
+        package var member: Int = 0
         /// Whether the symbol being added came from a relationship.
-        var fromEdge: Bool = false
+        package var fromEdge: Bool = false
         /// The symbol being formed, and the positions in `chainAtoms` still to apply: `low` through
         /// `position`, from the last to the first.
-        var value: Int = 0
-        var position: Int = 0
-        var low: Int = 0
+        package var value: Int = 0
+        package var position: Int = 0
+        package var low: Int = 0
         /// The entry of the intern table compared last.
-        var probe: Int = 0
+        package var probe: Int = 0
         /// The first symbol the module showed twice, or zero.
-        var clash: Int = 0
+        package var clash: Int = 0
 
         public init(start: [Int], members: [Int] = [], pairAtoms: [Int] = [], pairSymbols: [Int] = [], module: Int = 0, local: Int = 0, edge: Int = 0, member: Int = 0, fromEdge: Bool = false, value: Int = 0, position: Int = 0, low: Int = 0, probe: Int = 0, clash: Int = 0) {
             self.start = start
@@ -207,7 +207,7 @@ enum VisibleSymbols {
         }
     }
 
-    enum Action: String, CaseIterable, Sendable {
+    package enum Action: String, CaseIterable, Sendable {
         case nextModule
         case finish
         case nextLocal
@@ -221,7 +221,7 @@ enum VisibleSymbols {
         case Terminating
     }
 
-    static var spec: TLASpec {
+    package static var spec: TLASpec {
         SwiftTLA.TLASpec("VisibleSymbols", scoped: {
                 let initialScope = $0;
                 let config = Configuration._parameters.register(in: $0);
@@ -558,8 +558,6 @@ enum VisibleSymbols {
             public let postconditionExpectation: ValidationExpectation?
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
-
-
 
             fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
@@ -3707,7 +3705,6 @@ enum VisibleSymbols {
                 machine.state
             }
 
-
             public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 try machine.isEnabled(action)
             }
@@ -3788,7 +3785,7 @@ extension VisibleSymbols.Configuration {
     /// Atoms numbered from one up to `atomCount`. `chains[c - 1]` lists the atoms of chain `c`;
     /// `locals[m - 1]` lists the chains of the local symbols of module `m`; `edges[m - 1]` lists the
     /// related module and the namespace chain of each relationship of module `m`.
-    init(atomCount: Int, chains: [[Int]], locals: [[Int]], edges: [[(module: Int, chain: Int)]]) {
+    package init(atomCount: Int, chains: [[Int]], locals: [[Int]], edges: [[(module: Int, chain: Int)]]) {
         self.init(atomCount: atomCount,
                   chainOffsets: chains.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
                   chainAtoms: Array(chains.joined()),
@@ -3805,7 +3802,7 @@ extension VisibleSymbols.Configuration {
     /// a last `nextLocal` and a last `nextEdge`; each symbol takes a step to read it, a `qualify` and an
     /// `insert`, and each atom it is qualified with takes a `qualify` and an `intern` step for each entry
     /// of the table, which holds at most one entry for each atom of each symbol.
-    var stepBound: Int {
+    package var stepBound: Int {
         var sizes = [0]
         for module in 1..<(moduleCount + 1) {
             sizes.append(localOffsets[module] - localOffsets[module - 1]

@@ -1,7 +1,7 @@
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 
 private enum UnionMember: String, FiniteTLAValueDomain {
     case first

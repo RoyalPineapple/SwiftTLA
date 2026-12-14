@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 @Suite("Boolean branch lowering preserves source structure")
 struct BooleanBranchLoweringContractTests {

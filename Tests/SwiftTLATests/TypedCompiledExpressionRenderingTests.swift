@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct TypedCompiledExpressionRenderingTests {
     @Test("Quantifiers, comprehensions and ordered CASE remain structured under a tuple")

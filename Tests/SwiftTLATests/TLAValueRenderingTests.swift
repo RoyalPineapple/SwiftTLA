@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct TLAValueRenderingTests {
     @Test("Structured values retain tuple order, lexical set order and ordered record fields")

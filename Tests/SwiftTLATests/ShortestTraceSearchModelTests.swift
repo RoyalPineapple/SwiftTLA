@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import SwiftTLA
 @testable import SwiftTLAEngineModels
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// What a breadth-first search leaves behind, in the model's numbering: states and edge positions from one.
 private struct SearchResult: Equatable {
@@ -57,7 +57,7 @@ private func plainSearch(_ graph: NumberedGraph, goal: Int?) -> SearchResult {
 
 /// Runs the generated machine to its end.
 private func generatedSearch(_ graph: NumberedGraph, goal: Int?) throws -> SearchResult {
-    var machine = try ShortestTraceSearch.Machine.makeMachine(configuration: graph.configuration(goal: goal))
+    var machine = try SwiftTLAEngineModels.ShortestTraceSearch.Machine.makeMachine(configuration: graph.configuration(goal: goal))
     let bound = machine.configuration.stepBound
     let steps = try machine.runToCompletion(maximumSteps: bound)
     #expect(steps < bound)
@@ -71,9 +71,9 @@ private func generatedSearch(_ graph: NumberedGraph, goal: Int?) throws -> Searc
 /// Every goal to search for in a graph: none, then each state.
 private func goals(_ graph: NumberedGraph) -> [Int?] { [nil] + graph.successors.indices.map { $0 } }
 
-private func scenario(_ graph: NumberedGraph, goal: Int?) -> ShortestTraceSearch.Machine.ValidationScenario {
+private func scenario(_ graph: NumberedGraph, goal: Int?) -> SwiftTLAEngineModels.ShortestTraceSearch.Machine.ValidationScenario {
     .run("search", configuration: graph.configuration(goal: goal),
-         checking: Set(ShortestTraceSearch.Machine.Property.allCases))
+         checking: Set(SwiftTLAEngineModels.ShortestTraceSearch.Machine.Property.allCases))
 }
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
@@ -207,13 +207,13 @@ struct ShortestTraceSearchModelTests {
 
     @Test("graph assumptions reject missing offsets before indexing and reject invalid edges",
           arguments: [
-              ShortestTraceSearch.Configuration(stateCount: 1, offsets: [], targets: [], initial: [1], goal: 0),
-              ShortestTraceSearch.Configuration(stateCount: 2, offsets: [0, 2, 1], targets: [1], initial: [1], goal: 0),
-              ShortestTraceSearch.Configuration(stateCount: 1, offsets: [0, 1], targets: [2], initial: [1], goal: 0)
+              SwiftTLAEngineModels.ShortestTraceSearch.Configuration(stateCount: 1, offsets: [], targets: [], initial: [1], goal: 0),
+              SwiftTLAEngineModels.ShortestTraceSearch.Configuration(stateCount: 2, offsets: [0, 2, 1], targets: [1], initial: [1], goal: 0),
+              SwiftTLAEngineModels.ShortestTraceSearch.Configuration(stateCount: 1, offsets: [0, 1], targets: [2], initial: [1], goal: 0)
           ])
-    func rejectsMalformedGraphs(_ configuration: ShortestTraceSearch.Configuration) throws {
-        let malformed = ShortestTraceSearch.Machine.ValidationScenario.run(
-            "malformed", configuration: configuration, checking: Set(ShortestTraceSearch.Machine.Property.allCases))
+    func rejectsMalformedGraphs(_ configuration: SwiftTLAEngineModels.ShortestTraceSearch.Configuration) throws {
+        let malformed = SwiftTLAEngineModels.ShortestTraceSearch.Machine.ValidationScenario.run(
+            "malformed", configuration: configuration, checking: Set(SwiftTLAEngineModels.ShortestTraceSearch.Machine.Property.allCases))
         #expect(throws: ExplorationError.assumptionViolated) { try malformed.checkReport(maximumStates: 64) }
     }
 
@@ -233,7 +233,7 @@ struct ShortestTraceSearchModelTests {
                 ? .inPlace : .straightLine(commitsInPlace: true)
             #expect(action.path == expected, "\(action.name)")
         }
-        #expect(Set(report.actions.map(\.name)) == Set(ShortestTraceSearch.Action.allCases.map(\.rawValue)))
+        #expect(Set(report.actions.map(\.name)) == Set(SwiftTLAEngineModels.ShortestTraceSearch.Action.allCases.map(\.rawValue)))
     }
 
     @Test("the exported TLA+ writes the level and the found-from state of a discovered state with EXCEPT")

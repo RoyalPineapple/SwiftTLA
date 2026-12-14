@@ -2,7 +2,7 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// The generated source of each named machine member of the model `model` declared in the fixture file `file`.
 func generatedMemberSources(of model: String, in file: String, relativeTo testFile: String = #filePath) throws -> [String: String] {

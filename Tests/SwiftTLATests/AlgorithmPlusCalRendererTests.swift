@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import SwiftTLAMacros
 
 @Suite("PlusCal Algorithm renderer")

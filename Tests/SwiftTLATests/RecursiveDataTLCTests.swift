@@ -1,6 +1,6 @@
 import Foundation
 @testable import SwiftTLA
-import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import Testing
 
 /// The pinned TLC, run on the export of a model that holds an `indirect enum` (tagged records, `CASE` on the tag,

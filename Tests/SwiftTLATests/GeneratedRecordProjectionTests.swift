@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct GeneratedRecordProjectionTests {
     @Test("generated records reject malformed formal values, including nested fields")

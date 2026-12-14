@@ -2,7 +2,7 @@ import SwiftTLACompilerSupport
 import Foundation
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import SwiftParser
 import SwiftSyntax
 import Testing

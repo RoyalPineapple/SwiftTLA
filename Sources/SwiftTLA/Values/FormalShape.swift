@@ -59,7 +59,7 @@ public indirect enum FormalValueShape: Hashable, Sendable {
         }
     }
 
-    func accepts(_ value: CompiledValue) -> Bool {
+    package func accepts(_ value: CompiledValue) -> Bool {
         switch (self, value) {
         case (.integer, .integer), (.boolean, .boolean), (.string, .string): return true
         case (.finite(_, let members), _): return members.contains { CompiledValue(formal: $0) == value }
@@ -92,7 +92,7 @@ public indirect enum FormalValueShape: Hashable, Sendable {
         }
     }
 
-    func checksSequenceElements(of source: CompiledValueType) -> Bool {
+    package func checksSequenceElements(of source: CompiledValueType) -> Bool {
         guard case .sequence(let element) = self else { return false }
         switch source {
         case .named, .finite: return false // The finite-domain membership test is already compact.
@@ -101,7 +101,7 @@ public indirect enum FormalValueShape: Hashable, Sendable {
         }
     }
 
-    func predicate(
+    package func predicate(
         for value: String,
         sourceType: CompiledValueType? = nil,
         recordInput: CompiledValueType? = nil,

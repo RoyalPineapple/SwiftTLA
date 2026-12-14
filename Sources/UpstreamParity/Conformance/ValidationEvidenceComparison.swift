@@ -2,6 +2,7 @@ import Crypto
 import Dispatch
 import Foundation
 import SwiftTLA
+import SwiftTLACompiler
 
 package struct ValidationEvidenceComparisonReport: Codable, Sendable {
     package let schema: String

@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// The ordering of a module's own definitions that `TLASpec.orderedDirectDefinitions` ran before the
 /// `DependencyOrder` machine replaced it, over definition numbers. Kept here only as the witness. The

@@ -2,6 +2,7 @@ import Foundation
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct ActionFrameConditionTests {
     @Test("Lowering and resolution preserve which authored arm a guard reports",

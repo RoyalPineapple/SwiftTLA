@@ -2,7 +2,7 @@ import Foundation
 import SwiftSyntax
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 private enum BufferOwnership: String {
     case unique, aliased

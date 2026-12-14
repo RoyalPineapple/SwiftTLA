@@ -1,6 +1,7 @@
 import Testing
 import TLAPlusSyntax
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import SwiftTLAMacros
 
 /// The exported PlusCal file has the translator's standard layout: the algorithm in the module's

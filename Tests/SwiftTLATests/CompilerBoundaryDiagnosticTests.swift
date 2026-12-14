@@ -4,7 +4,7 @@ import Testing
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 @testable import SwiftTLA
 

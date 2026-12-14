@@ -1,6 +1,7 @@
 import Testing
 import TLAPlusSyntax
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct TypedBehaviorDefinitionTests {
     @Test("Behavior combines a selected initial predicate, stuttering frame and fairness as ordered syntax")

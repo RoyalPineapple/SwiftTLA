@@ -32,13 +32,13 @@ package typealias FormalSet<Member: FormalCollectionElement> = _NativeSet<Member
 // metadata and witness tables on every call.
 
 @usableFromInline
-struct _NativeIdentityKey<Identity: _NativeSetIdentity>: Hashable, Sendable {
-    @usableFromInline let value: Identity.IdentifiedValue
+package struct _NativeIdentityKey<Identity: _NativeSetIdentity>: Hashable, Sendable {
+    @usableFromInline package let value: Identity.IdentifiedValue
 
-    @inlinable init(value: Identity.IdentifiedValue) { self.value = value }
+    @inlinable package init(value: Identity.IdentifiedValue) { self.value = value }
 
-    @inlinable static func == (lhs: Self, rhs: Self) -> Bool { Identity.equal(lhs.value, rhs.value) }
-    @inlinable func hash(into hasher: inout Hasher) { Identity.hash(value, into: &hasher) }
+    @inlinable package static func == (lhs: Self, rhs: Self) -> Bool { Identity.equal(lhs.value, rhs.value) }
+    @inlinable package func hash(into hasher: inout Hasher) { Identity.hash(value, into: &hasher) }
 }
 
 /// Typed set storage that does not consult source-defined equality or hashing.
@@ -51,26 +51,26 @@ struct _NativeIdentityKey<Identity: _NativeSetIdentity>: Hashable, Sendable {
 public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     RandomAccessCollection, SetAlgebra, ExpressibleByArrayLiteral {
     public typealias Element = Identity.IdentifiedValue
-    @usableFromInline var elements: [Element]
+    @usableFromInline package var elements: [Element]
     /// `memberHash` of each member, in member order, while `elements.count > hashedThreshold`; empty otherwise.
-    @usableFromInline var hashes: [Int]
+    @usableFromInline package var hashes: [Int]
     /// Empty with `hashes`; otherwise a power-of-two table at most half full of member index + 1, 0 when free.
-    @usableFromInline var slots: [Int]
+    @usableFromInline package var slots: [Int]
 
     /// The largest set that keeps no hashes. Hashing a probe costs about as much as comparing it
     /// with 100 small records or 30 small sets (release build, Linux), and the sets of the corpus
     /// models read for this (Nano, TuringPaxos) stay below 64 members.
-    @inlinable static var hashedThreshold: Int { 64 }
+    @inlinable package static var hashedThreshold: Int { 64 }
 
     /// The member's hash under the identity: the value `hash(into:)` combines for it.
-    @inlinable static func memberHash(_ member: Element) -> Int {
+    @inlinable package static func memberHash(_ member: Element) -> Int {
         var hasher = Hasher()
         Identity.hash(member, into: &hasher)
         return hasher.finalize()
     }
 
     /// Members already distinct under the identity, in order.
-    @inlinable init(distinctMembers: [Element]) {
+    @inlinable package init(distinctMembers: [Element]) {
         elements = distinctMembers
         hashes = []
         slots = []
@@ -78,7 +78,7 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     }
 
     /// Keeps `hashes` (one per member, in order) and indexes them, or drops both at or below the threshold.
-    @inlinable mutating func rebuildIndex(hashes kept: [Int]) {
+    @inlinable package mutating func rebuildIndex(hashes kept: [Int]) {
         guard elements.count > Self.hashedThreshold else {
             hashes = []
             slots = []
@@ -117,7 +117,7 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
 
     /// In a set that keeps hashes: the position of the member equal to `member`, whose hash is
     /// `hash`, or nil and the free slot where `member` would be indexed.
-    @inlinable func indexed(_ member: Element, hash: Int) -> (position: Int?, freeSlot: Int) {
+    @inlinable package func indexed(_ member: Element, hash: Int) -> (position: Int?, freeSlot: Int) {
         let mask = slots.count - 1
         var slot = hash & mask
         while slots[slot] != 0 {
@@ -129,10 +129,10 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     }
 
     /// The position of the member equal to `member`, comparing only members whose hash is `hash`.
-    @inlinable func position(of member: Element, hash: Int) -> Int? { indexed(member, hash: hash).position }
+    @inlinable package func position(of member: Element, hash: Int) -> Int? { indexed(member, hash: hash).position }
 
     /// The position of the member equal to `member`, and the probe's hash when this set keeps hashes.
-    @inlinable func lookup(_ member: Element) -> (position: Int?, hash: Int?) {
+    @inlinable package func lookup(_ member: Element) -> (position: Int?, hash: Int?) {
         if hashes.isEmpty {
             for index in elements.indices where Identity.equal(elements[index], member) { return (index, nil) }
             return (nil, nil)
@@ -142,7 +142,7 @@ public struct _NativeSet<Identity: _NativeSetIdentity>: Hashable, Sendable,
     }
 
     /// Appends a member not in the set; `hash` is its hash when this set keeps hashes.
-    @inlinable mutating func appendNew(_ member: Element, hash: Int?) {
+    @inlinable package mutating func appendNew(_ member: Element, hash: Int?) {
         elements.append(member)
         guard let hash else {
             if elements.count > Self.hashedThreshold { rebuildIndex(hashes: elements.map(Self.memberHash)) }
@@ -233,7 +233,7 @@ extension _NativeSet {
     /// The same members under this set's identity, or nil when two source
     /// members are one member under it.
     @inlinable
-    init?<Source>(relabeling source: _NativeSet<Source>) where Source.IdentifiedValue == Element {
+    package init?<Source>(relabeling source: _NativeSet<Source>) where Source.IdentifiedValue == Element {
         var seen = Set<_NativeIdentityKey<Identity>>(minimumCapacity: source.count)
         for member in source where !seen.insert(_NativeIdentityKey(value: member)).inserted { return nil }
         self.init(distinctMembers: Array(source))

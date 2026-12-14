@@ -8,7 +8,7 @@ import PortRegistry
 import UpstreamFormalModules
 import UpstreamPorts
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 @testable import UpstreamParity
 
 @Suite(PublishedPortsScope())

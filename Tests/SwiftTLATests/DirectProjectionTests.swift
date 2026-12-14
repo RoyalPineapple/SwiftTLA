@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// Native collections that differ only by identity, and values of one Swift
 /// type, project without an untyped value and agree with the formal read-back.

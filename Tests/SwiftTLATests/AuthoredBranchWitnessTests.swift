@@ -163,7 +163,7 @@ struct AuthoredBranchWitnessTests {
         let moved = broken.replacingOccurrences(of: "BrokenClock", with: "MovedClock")
             .replacingOccurrences(of: midnight, with: "\n\n                        " + midnight)
         let client = try runExternalGeneratedConsumer([broken, moved, clock, #"""
-        import SwiftTLANativeCompiler
+        import SwiftTLACompiler
         import Foundation
         @main struct Client {
             static func main() throws {

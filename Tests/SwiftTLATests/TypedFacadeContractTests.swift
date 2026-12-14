@@ -1,6 +1,7 @@
 import Testing
 
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 @Suite("Typed facade contracts")
 struct TypedFacadeContractTests {

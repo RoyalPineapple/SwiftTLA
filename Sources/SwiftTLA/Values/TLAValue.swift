@@ -2,17 +2,17 @@ import Foundation
 import TLAPlusSyntax
 
 @usableFromInline
-enum FormalStringIdentity {
-    @inlinable static func equal(_ lhs: String, _ rhs: String) -> Bool {
+package enum FormalStringIdentity {
+    @inlinable package static func equal(_ lhs: String, _ rhs: String) -> Bool {
         // A native string knows its UTF-8 length, so names of different lengths differ without a byte walk.
         lhs.utf8.count == rhs.utf8.count && lhs.utf8.elementsEqual(rhs.utf8)
     }
 
-    @inlinable static func less(_ lhs: String, _ rhs: String) -> Bool {
+    @inlinable package static func less(_ lhs: String, _ rhs: String) -> Bool {
         lhs.utf8.lexicographicallyPrecedes(rhs.utf8)
     }
 
-    @inlinable static func hash(_ value: String, into hasher: inout Hasher) {
+    @inlinable package static func hash(_ value: String, into hasher: inout Hasher) {
         // Swift may hash byte-distinct canonical equivalents alike; byte equality resolves that collision.
         hasher.combine(value)
     }
@@ -166,7 +166,7 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
     public var description: String { _tlaForm().description }
 
     /// Literal syntax using the value's names as supplied. The caller resolves model-value symbols before rendering.
-    var expressionSyntax: TLAPlusSyntax.ExprSyntax? { _tlaForm().expression }
+    package var expressionSyntax: TLAPlusSyntax.ExprSyntax? { _tlaForm().expression }
 
     package var isTLCConfigurationLiteral: Bool {
         switch self {
@@ -180,7 +180,7 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    func _tlaForm(_ depth: Int = 0) -> TLAExpressionSource {
+    package func _tlaForm(_ depth: Int = 0) -> TLAExpressionSource {
         switch self {
         case .int(let n): return .syntax(Self.integerSyntax(n))
         case .bool(let b): return .syntax(.boolean(b))
@@ -260,7 +260,7 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         return (try? FunctionConstructorExprSyntax(name: binder, domain: domain, body: body))?.expression
     }
 
-    static func integerSyntax(_ value: Int) -> ExprSyntax {
+    package static func integerSyntax(_ value: Int) -> ExprSyntax {
         // TLC parses only 32-bit natural literals; split larger values into small operands.
         let radix = 1_000_000_000
         if (-radix...radix).contains(value) {
@@ -282,7 +282,7 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
             .integer(remainder.magnitude), grouping: .byPrecedence))
     }
 
-    static func stringSyntax(_ value: String) -> ExprSyntax {
+    package static func stringSyntax(_ value: String) -> ExprSyntax {
         StringLiteralExprSyntax(content: FormalStringEncoding.encode(value)).expression
     }
 }

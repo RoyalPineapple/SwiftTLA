@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import Testing
 
 /// Expression outlining shares one definition between occurrences of the same arithmetic, and only

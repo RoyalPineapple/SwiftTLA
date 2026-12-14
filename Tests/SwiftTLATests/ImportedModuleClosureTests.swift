@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// The modules an export bundles that `CompiledModuleImports.selectedNames` found before the generated
 /// machine replaced it: the direct imports and every module they reach through import edges. Kept here

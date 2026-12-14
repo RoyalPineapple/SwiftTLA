@@ -1,7 +1,7 @@
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import Testing
 
 /// The generated initial-state code nests the same however many variables a model has.

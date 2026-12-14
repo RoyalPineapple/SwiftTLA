@@ -1,6 +1,7 @@
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct InitializerDependencyOrderTests {
     @Test("The compiler lowers each tiny initialization graph in stable dependency order", arguments: 0...3)

@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import Testing
 
 /// The one answer to "is this function recursive": `CallCycles` runs the generated

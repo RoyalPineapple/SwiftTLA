@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct SetChoiceTests {
     @Test("Formal selection accepts ordinary Swift sets without erasing element types")

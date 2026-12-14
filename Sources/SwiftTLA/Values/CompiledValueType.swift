@@ -173,7 +173,6 @@ extension CompiledValueType {
               nextSafeAction: "Supply a typed value or an expression with a concrete expected type. If one is already present, report a compiler inference bug.")
     }
 
-
     package static func merge(_ lhs: CompiledValueType, _ rhs: CompiledValueType) throws -> CompiledValueType {
         if lhs == rhs || rhs == .unknown { return lhs }
         if lhs == .unknown { return rhs }
@@ -218,7 +217,6 @@ extension CompiledValueType {
                 + "and the type parameter \(name) has no order",
               nextSafeAction: "Keep keys whose order matters in a sequence, or select a key by a property that only one key has.")
     }
-
 
     package static func preservingUnion(_ first: Self, _ second: Self,
                                         namedDomains: [String: Set<CompiledValue>]) throws -> Self {

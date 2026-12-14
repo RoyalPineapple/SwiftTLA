@@ -1,7 +1,7 @@
 import Foundation
 import SortedMergeExampleModel
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import Testing
 
 /// The pinned TLC, run on the sorted-merge example's exported TLA+, finds the states the generated machine finds.

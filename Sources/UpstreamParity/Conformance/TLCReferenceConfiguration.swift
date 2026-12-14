@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import SwiftTLACompiler
 import TLCParser
 
 /// Parsed once by the pinned TLC parser; check selection never reparses the model.

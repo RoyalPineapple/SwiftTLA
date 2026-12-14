@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct TypedSelectionTests {
     @Test("Selection reads the current generated state and fails without a matching member")

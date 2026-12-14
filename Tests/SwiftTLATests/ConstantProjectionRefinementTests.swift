@@ -1,4 +1,5 @@
 import SwiftTLA
+import SwiftTLACompiler
 import SwiftTLAMacros
 import Testing
 import UpstreamParity

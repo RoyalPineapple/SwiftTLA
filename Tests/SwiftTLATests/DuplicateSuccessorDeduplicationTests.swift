@@ -3,7 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 import Testing
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 @Suite("Duplicate successors of one step")
 struct DuplicateSuccessorDeduplicationTests {

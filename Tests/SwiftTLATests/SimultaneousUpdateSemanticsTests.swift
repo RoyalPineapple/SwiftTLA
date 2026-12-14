@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 @Suite("Simultaneous update semantics")
 struct SimultaneousUpdateSemanticsTests {

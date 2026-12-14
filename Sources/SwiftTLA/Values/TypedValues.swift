@@ -6,7 +6,7 @@ public protocol FiniteTLAValueDomain: TLAValueType, Hashable, Sendable {
 public protocol NoneEncodedOptionalElement: CaseIterable, RawRepresentable where RawValue == String {}
 
 extension NoneEncodedOptionalElement where Self: TLAValueType {
-  static var presentValueShape: FormalValueShape {
+  package static var presentValueShape: FormalValueShape {
     .finite(typeName: String(describing: Self.self), values: allCases.map(\.tlaValue))
   }
 }
@@ -36,7 +36,7 @@ extension FiniteTLAValueDomain {
   public static var formalValueShape: FormalValueShape {
     .finite(typeName: String(describing: Self.self), values: tlaValues)
   }
-  static var sourceIssue: SourceModelIssue? {
+  package static var sourceIssue: SourceModelIssue? {
     let values = finiteValues
     let tlaValues = values.map(\.tlaValue)
     guard !values.isEmpty else {
@@ -483,7 +483,7 @@ extension TupleExpr: FormalSequenceValue {}
 // Swift tuple equality keeps source issues visible until the compiler checks the literal.
 // The existing formal hash can still serve Swift Hashable: unequal values may share a hash.
 // Composite values compare validity during the traversal they already need for equality.
-protocol _SourceValueEquality: TLAValueType {
+package protocol _SourceValueEquality: TLAValueType {
   func sourceEquals(_ other: Self) -> Bool
 }
 
@@ -494,7 +494,7 @@ extension _SourceValueEquality {
   }
 }
 
-func sourceValuesEqual<Value: TLAValueType>(_ lhs: Value, _ rhs: Value) -> Bool {
+package func sourceValuesEqual<Value: TLAValueType>(_ lhs: Value, _ rhs: Value) -> Bool {
   if let composite = lhs as? any _SourceValueEquality {
     return composite.sourceEqualsErased(rhs)
   }
@@ -559,7 +559,7 @@ public struct Pair<First: TLAValueType, Second: TLAValueType>: TLAValueType, Has
 extension Pair: FormalTupleValue {}
 
 extension Pair: _SourceValueEquality {
-  func sourceEquals(_ other: Self) -> Bool { self == other }
+  package func sourceEquals(_ other: Self) -> Bool { self == other }
 }
 
 extension Pair: _NativeSetIdentity, FormalCollectionElement
@@ -646,7 +646,7 @@ public struct Triple<First: TLAValueType, Second: TLAValueType, Third: TLAValueT
 extension Triple: FormalTupleValue {}
 
 extension Triple: _SourceValueEquality {
-  func sourceEquals(_ other: Self) -> Bool { self == other }
+  package func sourceEquals(_ other: Self) -> Bool { self == other }
 }
 
 /// A typed four-member TLA+ tuple with independently typed positions.
@@ -720,7 +720,7 @@ public struct Quadruple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
 extension Quadruple: FormalTupleValue {}
 
 extension Quadruple: _SourceValueEquality {
-  func sourceEquals(_ other: Self) -> Bool { self == other }
+  package func sourceEquals(_ other: Self) -> Bool { self == other }
 }
 
 /// A typed five-member TLA+ tuple with independently typed positions.
@@ -806,7 +806,7 @@ public struct Quintuple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
 extension Quintuple: FormalTupleValue {}
 
 extension Quintuple: _SourceValueEquality {
-  func sourceEquals(_ other: Self) -> Bool { self == other }
+  package func sourceEquals(_ other: Self) -> Bool { self == other }
 }
 
 /// A finite formal sequence whose first element is at index zero.
@@ -1696,7 +1696,7 @@ extension Var {
   }
 }
 
-func finiteDomainIndex<Domain: FiniteTLAValueDomain>(_ index: Domain) -> StateExpr {
+package func finiteDomainIndex<Domain: FiniteTLAValueDomain>(_ index: Domain) -> StateExpr {
   if let issue = Domain.sourceIssue {
     return .sourceIssue(issue)
   }

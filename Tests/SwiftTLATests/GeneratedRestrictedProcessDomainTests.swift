@@ -2,6 +2,7 @@ import SwiftTLACompilerSupport
 @testable import SwiftTLAModelExpansion
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct GeneratedRestrictedProcessDomainTests {
     @Test("a process declaration keeps its explicit member subset")

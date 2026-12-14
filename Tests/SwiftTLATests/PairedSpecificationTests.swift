@@ -4,7 +4,7 @@ import SwiftSyntax
 import Testing
 @testable import SwiftTLA
 import SwiftTLAModelExpansion
-import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// A pair written in user code: what `#spec(running:_:)` builds at run time, and what the compiler reports.
 struct PairedSpecificationTests {

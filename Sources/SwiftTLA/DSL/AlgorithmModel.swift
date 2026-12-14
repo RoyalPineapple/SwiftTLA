@@ -16,7 +16,7 @@ package struct AlgorithmModel: Sendable {
         self.components = components
     }
 
-    var processes: [AlgorithmProcessModel] {
+    package var processes: [AlgorithmProcessModel] {
         components.compactMap {
             guard case .process(let process) = $0 else { return nil }
             return process
@@ -26,28 +26,28 @@ package struct AlgorithmModel: Sendable {
     /// A PlusCal `begin ... end algorithm` body has one scalar program
     /// counter. Keep it distinct from a one-member `Each` process, whose
     /// counter is a function and whose transition labels carry a parameter.
-    var sequentialSteps: [AlgorithmStepModel] {
+    package var sequentialSteps: [AlgorithmStepModel] {
         components.compactMap {
             guard case .step(let step) = $0 else { return nil }
             return step
         }
     }
 
-    var procedures: [AlgorithmProcedureModel] {
+    package var procedures: [AlgorithmProcedureModel] {
         components.compactMap {
             guard case .procedure(let procedure) = $0 else { return nil }
             return procedure
         }
     }
 
-    var formalOperatorDefinitions: [FormalOperatorDefinition] {
+    package var formalOperatorDefinitions: [FormalOperatorDefinition] {
         components.compactMap {
             guard case .formalOperator(let definition) = $0 else { return nil }
             return definition
         }
     }
 
-    var authoredIdentifiers: Set<String> {
+    package var authoredIdentifiers: Set<String> {
         func collect(_ components: [AlgorithmComponentModel], into names: inout Set<String>) {
             for component in components {
                 switch component {
@@ -85,7 +85,7 @@ package struct AlgorithmModel: Sendable {
     }
 
     /// Resolves ordered reads and writes before execution and export diverge.
-    func resolvingAtomicSteps(
+    package func resolvingAtomicSteps(
         enclosingStateNames: Set<String> = [], enclosingIntRoots: Set<String> = []
     ) -> AlgorithmModel {
         var usedBindings = authoredIdentifiers.union(enclosingStateNames)
@@ -147,7 +147,7 @@ package struct AlgorithmModel: Sendable {
         return roots.isEmpty ? nil : roots
     }
 
-    func plusCalProjection(enclosingVariables: [NamedVar]) -> AlgorithmModel {
+    package func plusCalProjection(enclosingVariables: [NamedVar]) -> AlgorithmModel {
         let localRoots: Set<String> = Set(processes.flatMap { process in
             process.components.compactMap { component in
                 guard case .local(let declaration) = component else { return nil }
@@ -275,200 +275,6 @@ package struct AlgorithmModel: Sendable {
     }
 }
 
-internal struct AuthoredPlusCalAlgorithmPlan: Sendable {
-    let name: String
-    let renderedName: String
-    let sequentialFairness: SequentialAlgorithmFairness
-    let shared: [AlgorithmStateModel]
-    let procedures: [AlgorithmProcedureModel]
-    let processes: [AuthoredPlusCalProcessPlan]
-    let sequentialSteps: [AlgorithmStepModel]
-
-    init(_ source: AlgorithmModel, enclosingVariables: [NamedVar] = []) {
-        let algorithm = source.plusCalProjection(enclosingVariables: enclosingVariables)
-        var used = algorithm.authoredIdentifiers
-        var renderedName = algorithm.name
-        while isPlusCalDeclarationName(renderedName) == false {
-            renderedName = "_\(renderedName)"
-        }
-        renderedName = StateExpr.freshBoundName(renderedName, avoiding: used)
-        used.insert(renderedName)
-        let processNames = algorithm.processes.indices.map { index in
-            if let name = algorithm.processes[index].name { return name }
-            let stem = "pcalProcess\(index + 1)"
-            var candidate = stem
-            var suffix = 2
-            while used.contains(candidate) {
-                candidate = "\(stem)_\(suffix)"
-                suffix += 1
-            }
-            used.insert(candidate)
-            return candidate
-        }
-
-        name = algorithm.name
-        self.renderedName = renderedName
-        sequentialFairness = algorithm.sequentialFairness
-        shared = algorithm.components.compactMap {
-            guard case .shared(let declaration) = $0 else { return nil }
-            return declaration
-        }
-        procedures = algorithm.procedures
-        processes = zip(algorithm.processes, processNames).enumerated().map { index, value in
-            .init(
-                process: value.0,
-                name: value.1,
-                owner: .process(
-                    algorithm: algorithm.name,
-                    ordinal: index,
-                    typeName: value.0.typeName
-                )
-            )
-        }
-        sequentialSteps = algorithm.sequentialSteps
-    }
-
-    var processNames: [String] {
-        processes.map(\.name)
-    }
-}
-
-internal struct AuthoredPlusCalProcessPlan: Sendable {
-    let name: String
-    let owner: ControlOwner
-    let swiftType: String
-    let fixedID: StateExpr?
-    let domain: StateExpr
-    let fairness: AlgorithmFairness
-    let fairnessExcludedLabels: [AlgorithmLabelModel]
-    let locals: [AlgorithmStateModel]
-    let steps: [AlgorithmStepModel]
-
-    init(process: AlgorithmProcessModel, name: String, owner: ControlOwner) {
-        self.name = name
-        self.owner = owner
-        swiftType = process.typeName
-        fixedID = process.population.fixedID
-        domain = process.domain
-        fairness = process.fairness
-        fairnessExcludedLabels = process.fairnessExcludedLabels
-        locals = process.components.compactMap {
-            guard case .local(let declaration) = $0 else { return nil }
-            return declaration
-        }
-        steps = process.steps
-    }
-}
-
-internal struct CompiledAuthoredPlusCalAlgorithmPlan: Sendable {
-    let name: String
-    let sequentialFairness: SequentialAlgorithmFairness
-    let shared: [CompiledAuthoredPlusCalState]
-    let procedures: [CompiledAuthoredPlusCalProcedure]
-    let processes: [CompiledAuthoredPlusCalProcess]
-    let sequentialSteps: [CompiledAuthoredPlusCalStep]
-    let properties: [CompiledPropertyLayout]
-    let translatorOwnedPropertyNames: Set<String>
-}
-
-internal struct CompiledAuthoredPlusCalState: Sendable {
-    enum Initialization: Sendable {
-        case expression(IRExpr)
-        case memberOf(IRExpr)
-    }
-
-    let variable: VariableID
-    let initialization: Initialization
-}
-
-internal struct CompiledAuthoredPlusCalProcedure: Sendable {
-    let id: ProcedureID
-    let parameters: [BinderID]
-    let parameterVariables: [VariableID]
-    let locals: [CompiledAuthoredPlusCalState]
-    let steps: [CompiledAuthoredPlusCalStep]
-}
-
-internal struct CompiledAuthoredPlusCalProcess: Sendable {
-    let name: String
-    let binder: BinderID
-    let swiftType: String
-    let fixedID: IRExpr?
-    let domain: IRExpr
-    let fairness: AlgorithmFairness
-    let fairnessExcludedSteps: Set<ControlLocationID>
-    let locals: [CompiledAuthoredPlusCalState]
-    let steps: [CompiledAuthoredPlusCalStep]
-}
-
-internal struct CompiledAuthoredPlusCalStep: Sendable {
-    let label: ControlLocationID
-    let statements: [CompiledAuthoredPlusCalStatement]
-    let loopCondition: IRExpr?
-}
-
-internal struct CompiledAuthoredPlusCalAssignment: Sendable {
-    let target: CompiledAuthoredPlusCalLValue
-    let value: IRExpr
-}
-
-internal indirect enum CompiledAuthoredPlusCalLValue: Sendable {
-    case root(VariableID)
-    case function(base: CompiledAuthoredPlusCalLValue, key: IRExpr)
-    /// One element of a sequence, at a one-based index.
-    case element(base: CompiledAuthoredPlusCalLValue, index: IRExpr)
-    case field(CompiledAuthoredPlusCalLValue, String)
-
-    var expression: IRExpr {
-        switch self {
-        case .root(let root): .stateVariable(root)
-        case .function(let base, let key): .init(operation: .functionApply, children: [base.expression, key])
-        case .element(let base, let index): .init(operation: .tupleDynamicAccess, children: [base.expression, index])
-        case .field(let base, let name): .recordAccess(base.expression, name)
-        }
-    }
-
-    func resolvingRead(_ expression: IRExpr) -> Self {
-        switch self {
-        case .root: self
-        case .function(let base, _): .function(base: base.resolvingRead(expression.children[0]), key: expression.children[1])
-        case .element(let base, _): .element(base: base.resolvingRead(expression.children[0]), index: expression.children[1])
-        case .field(let base, let name): .field(base.resolvingRead(expression.children[0]), name)
-        }
-    }
-}
-
-internal indirect enum CompiledAuthoredPlusCalStatement: Sendable {
-    case when(IRExpr)
-    case assert(IRExpr)
-    case set(target: CompiledAuthoredPlusCalLValue, value: IRExpr)
-    case parallel([CompiledAuthoredPlusCalAssignment])
-    case letBinding(variable: BinderID, value: IRExpr, [CompiledAuthoredPlusCalStatement])
-    case with(variable: BinderID, source: IRExpr, [CompiledAuthoredPlusCalStatement])
-    case ifElse(IRExpr, [CompiledAuthoredPlusCalStatement], [CompiledAuthoredPlusCalStatement])
-    case either([CompiledAuthoredPlusCalStatement], [CompiledAuthoredPlusCalStatement])
-    case goto(ControlLocationID)
-    case call(target: ProcedureID, arguments: [IRExpr])
-    case `return`
-    case skip
-}
-
-package indirect enum AlgorithmComponentModel: Sendable {
-    case shared(AlgorithmStateModel)
-    case process(AlgorithmProcessModel)
-    case procedure(AlgorithmProcedureModel)
-    case invariant(NamedStatePredicate)
-    case reachable(NamedStatePredicate)
-    case temporal(NamedTemporal)
-    case formalOperator(FormalOperatorDefinition)
-    /// A TLC state-space bound whose excluded states are omitted from exploration.
-    case stateConstraint(ModelPredicateClause)
-    case actionConstraint(ModelPredicateClause)
-    case invalidPlacement(InvalidAlgorithmComponent)
-    case local(AlgorithmStateModel)
-    case step(AlgorithmStepModel)
-}
-
 package enum InvalidAlgorithmComponent: String, Sendable {
     case genericFairness
     case nestedCheckSelection
@@ -555,19 +361,19 @@ package enum AlgorithmProcessPopulation: Sendable {
     case family(StateExpr)
     case fixed(StateExpr)
 
-    var domain: StateExpr {
+    package var domain: StateExpr {
         switch self {
         case .family(let set): set
         case .fixed(let id): .setLiteral([id])
         }
     }
 
-    var fixedID: StateExpr? {
+    package var fixedID: StateExpr? {
         guard case .fixed(let id) = self else { return nil }
         return id
     }
 
-    func map(_ transform: (StateExpr) -> StateExpr) -> Self {
+    package func map(_ transform: (StateExpr) -> StateExpr) -> Self {
         switch self {
         case .family(let set): .family(transform(set))
         case .fixed(let id): .fixed(transform(id))
@@ -644,13 +450,13 @@ package struct AlgorithmStepModel: Sendable {
     /// A labeled PlusCal `while` loop. A true condition returns to `label`; a
     /// false condition advances to the following step.
     package let loopCondition: StateExpr?
-    let displacedAssignmentTargets: [String: String]
+    package let displacedAssignmentTargets: [String: String]
 
     package init(label: AlgorithmLabelModel, statements: [AlgorithmStatementModel], loopCondition: StateExpr? = nil) {
         self.init(label: label, statements: statements, loopCondition: loopCondition, displacedAssignmentTargets: [:])
     }
 
-    init(label: AlgorithmLabelModel, statements: [AlgorithmStatementModel], loopCondition: StateExpr?,
+    package init(label: AlgorithmLabelModel, statements: [AlgorithmStatementModel], loopCondition: StateExpr?,
          displacedAssignmentTargets: [String: String]) {
         self.label = label
         self.statements = statements
@@ -690,7 +496,7 @@ package indirect enum AlgorithmLValueModel: Sendable, Equatable {
         }
     }
 
-    func assigning(_ value: StateExpr) -> StateExpr {
+    package func assigning(_ value: StateExpr) -> StateExpr {
         switch self {
         case .root: value
         case .function(let base, let key): base.assigning(.except(base.expression, key, value))
@@ -809,7 +615,7 @@ private func scheduleDirectScalarCopies(
     return body
 }
 
-func scheduleAtomicStatements(
+package func scheduleAtomicStatements(
     _ statements: [AlgorithmStatementModel], binding: () -> String, retainingDisabledTargets: Bool = false,
     displace: (String, String) -> Void
 ) -> [AlgorithmStatementModel] {

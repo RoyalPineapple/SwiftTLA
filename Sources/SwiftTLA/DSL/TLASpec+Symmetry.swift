@@ -25,8 +25,8 @@ public enum SymmetryDomain: Hashable, Sendable {
 public struct SymmetrySetDecl: SpecComponent, Sendable {
   public let variableName: String
   package let reference: SymmetryReference
-  let domain: SymmetryDomain
-  let sourceIssue: SourceModelIssue?
+  package let domain: SymmetryDomain
+  package let sourceIssue: SourceModelIssue?
 
   package init(_ variableName: String, _ values: Set<TLAValue>, sourceIssue: SourceModelIssue? = nil) {
     self.init(variableName, domain: .finite(values), sourceIssue: sourceIssue)
@@ -85,7 +85,7 @@ public func Symmetry<A: FormalSetValue, B: FormalSetValue>(
 }
 
 extension TLASpec {
-  func renderedDeclarationNames(includingActions: Bool = true, includingVariables: Bool = true,
+  package func renderedDeclarationNames(includingActions: Bool = true, includingVariables: Bool = true,
     includingProperties: Bool = true) -> Set<String> {
     var names = Set(
       constants.map(\.name)
@@ -103,7 +103,7 @@ extension TLASpec {
     return names
   }
 
-  func validateSymmetryDeclarations() throws {
+  package func validateSymmetryDeclarations() throws {
     var renderedSymbols = renderedDeclarationNames()
 
     var names = Set<String>()

@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// How one sampled walk, or a whole simulation run, ended.
 enum SampledEnding: Equatable, Sendable {

@@ -1,5 +1,6 @@
 import Foundation
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import Testing
 
 /// Runs the committed machine the trace parser runs to its end. Vertices numbered from zero; returns the

@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct FormalValueEqualityTests {
     @Test("formal equality compares function contents without changing compiler identity")

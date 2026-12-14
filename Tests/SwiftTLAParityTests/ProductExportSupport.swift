@@ -1,5 +1,6 @@
 import SwiftTLACompilerSupport
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 extension LoweredModule {
     /// The product export of a specification built at run time: the resolved program renders it,

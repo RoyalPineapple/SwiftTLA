@@ -2,6 +2,7 @@ import PortTestScope
 import UpstreamPorts
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 @testable import UpstreamParity
 
 @Suite("Least Circular Substring corpus module contract", PublishedPortsScope())

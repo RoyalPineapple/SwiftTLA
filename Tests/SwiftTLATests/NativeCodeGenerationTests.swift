@@ -8,7 +8,7 @@ import SwiftParserDiagnostics
 import SwiftSyntax
 import SwiftBasicFormat
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct NativeCodeGenerationTests {
 

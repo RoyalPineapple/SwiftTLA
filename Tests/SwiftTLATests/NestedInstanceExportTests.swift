@@ -5,6 +5,7 @@ import TLAPlusParser
 import TLAPlusSyntax
 import UpstreamParity
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct NestedInstanceExportTests {
     @Test("Linking rejects names that cannot define a formal refinement",

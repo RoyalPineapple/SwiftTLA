@@ -3,6 +3,7 @@ import Crypto
 import Foundation
 import Testing
 import SwiftTLA
+import SwiftTLACompiler
 @testable import UpstreamParity
 
 @Suite(PublishedPortsScope())

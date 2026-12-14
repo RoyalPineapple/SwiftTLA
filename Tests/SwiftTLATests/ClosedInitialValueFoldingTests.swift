@@ -1,7 +1,7 @@
 import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
-import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import Testing
 
 private func parsedSpecification(_ source: String) throws -> TLASpec {

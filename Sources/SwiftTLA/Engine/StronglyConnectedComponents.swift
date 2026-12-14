@@ -47,12 +47,12 @@
 ///
 /// So the machine discovers the states in the same order, finishes the same components in the same
 /// order, and the caller lists them in that order.
-enum StronglyConnectedComponents {
-    struct Configuration: Sendable {
-        let count: Int
+package enum StronglyConnectedComponents {
+    package struct Configuration: Sendable {
+        package let count: Int
         /// One entry for each state and one more: the number of edges that leave earlier states.
-        let offsets: [Int]
-        let targets: [Int]
+        package let offsets: [Int]
+        package let targets: [Int]
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\Configuration.count: "count", \Configuration.offsets: "offsets", \Configuration.targets: "targets"]
@@ -71,9 +71,9 @@ enum StronglyConnectedComponents {
         }
 
         public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 115, _sourceLength: 5)
-            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 236, _sourceLength: 7)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 263, _sourceLength: 7)
+            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 131, _sourceLength: 5)
+            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 260, _sourceLength: 7)
+            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 295, _sourceLength: 7)
             return Fields(count: _field0, offsets: _field1, targets: _field2)
         }
 
@@ -98,34 +98,34 @@ enum StronglyConnectedComponents {
         }
     }
 
-    struct State {
+    package struct State {
         /// The position of each state in the order of discovery, from one; zero for a state not discovered.
-        var index: [Int]
+        package var index: [Int]
         /// The smallest index of an open state that the search has found the state can reach, through
         /// the states discovered from it and one more edge. Zero for a state not discovered.
-        var lowlink: [Int]
+        package var lowlink: [Int]
         /// The number of the finished component each state belongs to; zero while it is open or not
         /// discovered. A state popped from the stack carries the number of the component being finished,
         /// `components + 1`, until its last state is popped.
-        var component: [Int]
+        package var component: [Int]
         /// The state each state was discovered from; zero for a root of the search and a state not discovered.
-        var parent: [Int]
+        package var parent: [Int]
         /// The position in `targets` of the last edge of each discovered state that has been read.
-        var cursor: [Int]
+        package var cursor: [Int]
         /// The open states in the order of discovery: positions one through `top`. Entries after `top`
         /// are stale.
-        var stack: [Int]
-        var top: Int = 0
+        package var stack: [Int]
+        package var top: Int = 0
         /// The number of states discovered so far, which is the index of the one discovered last.
-        var discovered: Int = 0
+        package var discovered: Int = 0
         /// The number of finished components.
-        var components: Int = 0
+        package var components: Int = 0
         /// The last state considered as a root of the search. Every state before it is discovered.
-        var root: Int = 0
+        package var root: Int = 0
         /// The state whose edges are being read, zero between two searches.
-        var current: Int = 0
+        package var current: Int = 0
         /// The state about to be discovered, the target of the edge read last, or the state popped last.
-        var candidate: Int = 0
+        package var candidate: Int = 0
 
         public init(index: [Int], lowlink: [Int], component: [Int], parent: [Int], cursor: [Int], stack: [Int], top: Int = 0, discovered: Int = 0, components: Int = 0, root: Int = 0, current: Int = 0, candidate: Int = 0) {
             self.index = index
@@ -193,7 +193,7 @@ enum StronglyConnectedComponents {
         }
     }
 
-    enum Action: String, CaseIterable, Sendable {
+    package enum Action: String, CaseIterable, Sendable {
         case nextRoot
         case finish
         case discover
@@ -206,7 +206,7 @@ enum StronglyConnectedComponents {
         case Terminating
     }
 
-    static var spec: TLASpec {
+    package static var spec: TLASpec {
         SwiftTLA.TLASpec("StronglyConnectedComponents", scoped: {
                 let initialScope = $0;
                 let config = Configuration._parameters.register(in: $0);
@@ -594,8 +594,6 @@ enum StronglyConnectedComponents {
             public let postconditionExpectation: ValidationExpectation?
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
-
-
 
             fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
@@ -3575,7 +3573,6 @@ enum StronglyConnectedComponents {
                 machine.state
             }
 
-
             public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 try machine.isEnabled(action)
             }
@@ -3650,7 +3647,7 @@ enum StronglyConnectedComponents {
 extension StronglyConnectedComponents.Configuration {
     /// States numbered from one: `successors[s - 1]` lists the targets of the edges that leave state `s`,
     /// in the order the search reads them.
-    init(successors: [[Int]]) {
+    package init(successors: [[Int]]) {
         self.init(count: successors.count,
                   offsets: successors.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
                   targets: Array(successors.joined()))
@@ -3659,7 +3656,7 @@ extension StronglyConnectedComponents.Configuration {
     /// A step limit no run reaches. `nextRoot` runs once for each state and once to leave the loop. Each
     /// state is discovered once, finishes its scan once, is popped once and is left once; each edge is
     /// read once.
-    var stepBound: Int { targets.count + 6 * count + 4 }
+    package var stepBound: Int { targets.count + 6 * count + 4 }
 }
 
 extension StronglyConnectedComponents.Configuration: SwiftTLA._AuthoredConfiguration {

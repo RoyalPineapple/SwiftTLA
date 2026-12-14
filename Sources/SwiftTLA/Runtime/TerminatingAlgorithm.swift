@@ -54,7 +54,7 @@ extension ShortestTraceSearch.Configuration {
     /// The search with no goal: it visits every state reachable from `initial`, so a state is reachable
     /// exactly when its `level` is above zero. States numbered from one; `successors[s - 1]` lists the
     /// targets of the edges that leave state `s`.
-    init(successors: [[Int]], initial: [Int]) {
+    package init(successors: [[Int]], initial: [Int]) {
         self.init(stateCount: successors.count,
                   offsets: successors.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
                   targets: Array(successors.joined()), initial: initial, goal: 0)

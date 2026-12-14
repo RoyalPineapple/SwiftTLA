@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct NextDeclarationSyntaxTests {
     @Test("The action relation uses the invocation order and never defines Next in terms of itself")

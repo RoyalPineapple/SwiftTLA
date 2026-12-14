@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct SymbolicConfigurationTests {
     @Test func stringDomainChecksMembershipWithoutEnumeratingStrings() throws {

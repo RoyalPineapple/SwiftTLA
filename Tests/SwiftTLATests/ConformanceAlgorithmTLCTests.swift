@@ -1,6 +1,6 @@
 import Foundation
 @testable import SwiftTLA
-import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import Testing
 
 /// The pinned TLC, run on the exported models of the algorithms the conformance tools run, finds the

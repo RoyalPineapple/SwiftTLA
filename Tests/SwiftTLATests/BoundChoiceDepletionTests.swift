@@ -1,5 +1,6 @@
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 struct BoundChoiceDepletionTests {
     @Test("Every bound choice removes its selected member in one generated transition")

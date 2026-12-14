@@ -3,7 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// An independent reading of straight-line Int algorithms and Int initializers in authored `#spec` syntax.
 ///

@@ -49,7 +49,7 @@ public enum MachineSimulator {
             fairness: nil, using: &generator)
     }
 
-    static func runConfigured<Machine: StateMachine, Generator: RandomNumberGenerator>(
+    package static func runConfigured<Machine: StateMachine, Generator: RandomNumberGenerator>(
         initialMachines: [Machine], maximumDepth: Int, traceCount: Int = 1,
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,

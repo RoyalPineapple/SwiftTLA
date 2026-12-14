@@ -5,7 +5,7 @@ import SwiftParser
 import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct IntegerRangeDomainEqualityTests {
     private func query(named name: String, program: IRProgram) throws -> IRExpr {

@@ -1,7 +1,7 @@
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct SetQuantifierParsingTests {
     @Test("two-domain quantifiers preserve named, implicit, and unused binders", arguments: [

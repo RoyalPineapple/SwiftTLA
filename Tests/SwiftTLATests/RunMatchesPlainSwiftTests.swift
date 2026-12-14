@@ -1,6 +1,7 @@
 import SortedMergeExampleModel
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
 /// How a plain Swift transcription of an algorithm runs: the state after each step, the initial state first,
 /// and the evaluation error of the step that fails, if one fails.

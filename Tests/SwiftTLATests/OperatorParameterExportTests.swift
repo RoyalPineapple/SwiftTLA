@@ -3,7 +3,7 @@ import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 /// A definition with an operator parameter is exported as its author wrote it: one definition with `op(_, _)` in
 /// its header and `op(...)` where the body calls it, and a `LAMBDA` or an operator name at each call. The type

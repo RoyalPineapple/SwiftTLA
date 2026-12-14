@@ -1,12 +1,12 @@
 import Foundation
 import SwiftTLA
 @testable import SwiftTLAEngineModels
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import Testing
 import UpstreamParity
 
 struct ShortestTraceSearchPerInputTLCTests {
-    private typealias Machine = ShortestTraceSearch.Machine
+    private typealias Machine = SwiftTLAEngineModels.ShortestTraceSearch.Machine
 
     private struct Input {
         let name: String

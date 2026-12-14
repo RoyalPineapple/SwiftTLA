@@ -3,7 +3,7 @@ import Testing
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 
 struct ConditionalTemporalTests {
     private typealias Condition = TemporalCondition<@Sendable (Int, Int) throws -> Bool>

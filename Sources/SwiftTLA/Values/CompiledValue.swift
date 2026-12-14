@@ -2,6 +2,7 @@ package struct CompiledRecord: Hashable, Sendable {
     package struct Field: Hashable, Sendable, Comparable {
         package let key: CompiledValue
         package let value: CompiledValue
+        package init(key: CompiledValue, value: CompiledValue) { self.key = key; self.value = value }
 
         package static func < (lhs: Field, rhs: Field) -> Bool {
             lhs.key == rhs.key ? lhs.value < rhs.value : lhs.key < rhs.key
@@ -10,15 +11,15 @@ package struct CompiledRecord: Hashable, Sendable {
 
     package let fields: [Field]
 
-    init(_ fields: [Field]) {
+    package init(_ fields: [Field]) {
         self.fields = fields.sorted()
     }
 
-    func value(for key: CompiledValue) -> CompiledValue? {
+    package func value(for key: CompiledValue) -> CompiledValue? {
         fields.first { $0.key == key }?.value
     }
 
-    func replacing(_ value: CompiledValue, for key: CompiledValue) -> CompiledRecord {
+    package func replacing(_ value: CompiledValue, for key: CompiledValue) -> CompiledRecord {
         CompiledRecord(fields.map { current -> Field in
             guard current.key == key else { return current }
             return .init(key: key, value: value)
@@ -94,7 +95,7 @@ package indirect enum CompiledValue: Hashable, Sendable, Comparable {
     // records as functions without replacing their stored representation.
     // ponytail: set/map comparisons are quadratic; add canonical comparison keys
     // only if formal-engine profiling shows this boundary is a bottleneck.
-    func formallyEquals(_ other: Self) -> Bool {
+    package func formallyEquals(_ other: Self) -> Bool {
         switch (self, other) {
         case (.integer(let left), .integer(let right)): return left == right
         case (.boolean(let left), .boolean(let right)): return left == right
@@ -125,39 +126,6 @@ package indirect enum CompiledValue: Hashable, Sendable, Comparable {
         }
     }
 
-    package func rendered(using layout: DeclTable) throws -> TLAValue {
-        switch self {
-        case .integer(let value):
-            return .int(value)
-        case .boolean(let value):
-            return .bool(value)
-        case .string(let value):
-            return .string(value)
-        case .controlLocation(let id):
-            guard let label = layout.controlLocation(id) else {
-                throw CompiledEvaluationError.invalidControlLocationID(id)
-            }
-            return .string(label.formalName)
-        case .set(let values):
-            return .set(try Set(values.map { try $0.rendered(using: layout) }))
-        case .tuple(let values):
-            return .tuple(try values.map { try $0.rendered(using: layout) })
-        case .record(let values):
-            return .record(TLARecord(try values.fields.map { field in
-                guard case .string(let name) = try field.key.rendered(using: layout) else {
-                    throw CompiledEvaluationError.invalidRecordKey(field.key)
-                }
-                return .init(name, try field.value.rendered(using: layout))
-            }))
-        case .function(let values):
-            return .function(try values.reduce(into: [TLAValue: TLAValue]()) { renderedMapping, entry in
-                renderedMapping[try entry.key.rendered(using: layout)] = try entry.value.rendered(using: layout)
-            })
-        case .constant(let value):
-            return .constant(value)
-        }
-    }
-
     private static func formalValue(_ value: TLAValue) -> CompiledValue {
         switch value {
         case .int(let value): return .integer(value)
@@ -177,7 +145,7 @@ package indirect enum CompiledValue: Hashable, Sendable, Comparable {
         }
     }
 
-    func contains(_ value: CompiledValue) -> Bool {
+    package func contains(_ value: CompiledValue) -> Bool {
         if self == value { return true }
         switch self {
         case .integer, .boolean, .string, .controlLocation, .constant:
@@ -193,7 +161,7 @@ package indirect enum CompiledValue: Hashable, Sendable, Comparable {
         }
     }
 
-    static func sorted(_ values: Set<CompiledValue>) -> [CompiledValue] {
+    package static func sorted(_ values: Set<CompiledValue>) -> [CompiledValue] {
         values.sorted()
     }
 

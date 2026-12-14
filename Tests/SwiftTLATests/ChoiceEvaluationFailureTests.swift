@@ -3,7 +3,7 @@ import Foundation
 @testable import SwiftTLA
 import SwiftTLAMacros
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import SwiftParser
 import SwiftSyntax
 import Testing
