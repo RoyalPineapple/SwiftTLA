@@ -65,7 +65,7 @@ package enum PaxosCommitModel {
         package var msgs: FormalSet<Message> = FormalSet<Message>()
     }
 
-    package enum RMState: String, CaseIterable, Sendable {
+    package enum RMState: String, CaseIterable, FormalCollectionElement {
         case working, prepared, committed, aborted
     }
 

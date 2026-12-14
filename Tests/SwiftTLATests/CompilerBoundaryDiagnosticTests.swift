@@ -852,7 +852,7 @@ struct CompilerBoundaryDiagnosticTests {
                     let limit = scope.parameter(as: Int.self, in: 0...3)
                     let count = Var<Int>("count")
                     Variable(count, 0)
-                    Validation("incomplete") {}
+                    let incomplete = Validation {}
                 }
             }
         }

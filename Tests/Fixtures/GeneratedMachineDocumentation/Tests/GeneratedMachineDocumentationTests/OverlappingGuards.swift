@@ -16,7 +16,7 @@ enum OverlappingGuards {
         #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 value: .oneOf(IntRange(0, through: 2)))
-            let choices = Algorithm {
+            Algorithm("choices") {
                 Do(Action.pick) {
                     Either {
                         When(state.value == 0) { Assign(state.value, to: 3) }
@@ -25,7 +25,6 @@ enum OverlappingGuards {
                     }
                 }
             }
-            choices
         }
     }
 }
