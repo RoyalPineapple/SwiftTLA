@@ -72,7 +72,8 @@ extension NativeSwiftEmitter {
         case .parameter: return "\(value).tlaValue"
         case .int: return "SwiftTLA._nativeFormalInt(\(value))"
         case .bool: return "SwiftTLA.TLAValue.bool(\(value))"
-        case .string: return "SwiftTLA._nativeFormalString(\(value))"
+        // A caller can supply a stored string that is not composed. An enum's raw value keeps its exact spelling.
+        case .string: return "SwiftTLA._nativeFormalString(SwiftTLA._nativeSwiftString(\(value)))"
         case .modelValue: return "SwiftTLA.TLAValue.constant(\(value).rawValue)"
         case .controlLocation:
             return switching(program.layout.controlLocations.map {
