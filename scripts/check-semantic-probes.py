@@ -25,7 +25,7 @@ def cases():
                f"Semantic probe · superseded-{probe} · TLC=completed")
     yield ("DictionaryKeyExtensionTests/exportedInsertReachesTwoDistinctFormalKeys",
            "Semantic probe · two-formal-keys · TLC=completed")
-    yield ("FormalUnicodeKeyTransitionTests/keepsExactUnicodeKeysInTLC",
+    yield ("FormalUnicodeKeyTransitionTests/oneUnicodeKeyInTLC",
            "Semantic probe · unicode-keys · TLC=completed")
     for probe, result in (("unicode-choice", "native=z · TLC=completed"),
                           ("unicode-choice-reversed", "TLC=safetyViolation")):
