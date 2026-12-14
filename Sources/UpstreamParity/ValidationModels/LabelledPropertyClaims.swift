@@ -14,7 +14,7 @@ package enum LabelledPropertyClaims {
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let Loop = Algorithm {
+            Algorithm("Loop") {
                 Do(Action.stay) {
                     Assign(state.value, to: state.value)
                     Goto(Action.stay)
@@ -31,7 +31,6 @@ package enum LabelledPropertyClaims {
                     .expect(eventually, .violated)
                 Validation("Selected", label: "Shared scenario") {}.checking(only: [reachable, always])
             }
-            Loop
 
         }
     }

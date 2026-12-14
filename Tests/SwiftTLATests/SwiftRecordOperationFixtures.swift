@@ -13,14 +13,13 @@ func swiftRecordModel(target: String = "packet", replacement: String = "Packet(c
             enum Step: String, CaseIterable, Sendable { case advance, Terminating }
             static var spec: TLASpec {
                 #spec(State.self, actions: Step.self, named: "Records") { state in
-                    let records = Algorithm(label: "Records") {
+                    Algorithm("records", label: "Records") {
                         Do(Step.advance) {
                             let saved = state.packet
                             Assign(state.\(target), to: \(replacement))
                             Stop()
                         }
                     }
-                    records
                     Invariant("Bounded") { state.packet.count <= 1 }
                 }
             }

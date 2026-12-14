@@ -8,11 +8,9 @@ import SwiftTLAMacros
 /// Dijkstra's termination detector from EWD 840.
 @TLAModel
 package enum EWD840Model {
-    package enum Color: String, TLAValueType {
+    package enum Color: String, CaseIterable {
         case white
         case black
-
-        package static var defaultValue: Self { .white }
     }
 
     package struct Configuration: Sendable {

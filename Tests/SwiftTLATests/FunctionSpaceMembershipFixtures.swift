@@ -22,15 +22,12 @@ enum ConfiguredFunctionDomainModel {
                 values: .oneOf(Functions(
                     from: IntRange(0, through: config.size - 1), to: Set<Int>([0, 1]))))
 
-            let worker = Algorithm(label: "Worker") {
+            Algorithm("worker", label: "Worker") {
                 Do(Action.keep) { Assign(state.values, to: state.values) }
                 Invariant("total") { Functions(from: IntRange(0, through: config.size - 1), to: Set<Int>([0, 1])).contains(state.values) }
             }
-            worker
-            let empty = SwiftTLA.Validation(label: "Empty") { Bind(config.size, to: 0) }
-            empty
-            let twoKeys = SwiftTLA.Validation(label: "Two keys") { Bind(config.size, to: 2) }
-            twoKeys
+            SwiftTLA.Validation("empty", label: "Empty") { Bind(config.size, to: 0) }
+            SwiftTLA.Validation("twoKeys", label: "Two keys") { Bind(config.size, to: 2) }
         }
     }
 }
@@ -59,17 +56,14 @@ enum ConfiguredFunctionMappingModel {
                 constants: .value(Dictionary<Int, Int>.mapping(
                     over: IntRange(0, through: config.size - 1)) { _ in -1 }))
 
-            let worker = Algorithm(label: "Worker") {
+            Algorithm("worker", label: "Worker") {
                 Do(Action.keep) {
                     Assign(state.values, to: state.values)
                     Assign(state.constants, to: state.constants)
                 }
             }
-            worker
-            let empty = SwiftTLA.Validation(label: "Empty") { Bind(config.size, to: 0) }
-            empty
-            let twoKeys = SwiftTLA.Validation(label: "Two keys") { Bind(config.size, to: 2) }
-            twoKeys
+            SwiftTLA.Validation("empty", label: "Empty") { Bind(config.size, to: 0) }
+            SwiftTLA.Validation("twoKeys", label: "Two keys") { Bind(config.size, to: 2) }
         }
     }
 }

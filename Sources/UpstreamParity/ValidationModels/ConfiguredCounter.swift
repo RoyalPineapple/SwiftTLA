@@ -23,7 +23,7 @@ package enum ConfiguredCounter {
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            let Counter = Algorithm {
+            Algorithm("Counter") {
                 Each(Process.all) { _ in
                     Do(Action.advance, when: state.value < config.limit) {
                         let saved = state.value
@@ -39,20 +39,17 @@ package enum ConfiguredCounter {
                     }
                 }
             }
-            Counter
             Invariant("OrderedCopy") { state.copied == state.value }
             Invariant("Bounded") { state.value <= config.limit }
             Reachable("AtLimit") { state.value == config.limit }
-            let completesAtTwo = SwiftTLA.Validation(label: "Completes at two") {
+            SwiftTLA.Validation("completesAtTwo", label: "Completes at two") {
                 Bind(config.limit, to: 2)
                 Bind(config.stopAtLimit, to: true)
             }
-            completesAtTwo
-            let deadlocksAtFour = SwiftTLA.Validation(label: "Deadlocks at four") {
+            SwiftTLA.Validation("deadlocksAtFour", label: "Deadlocks at four") {
                 Bind(config.limit, to: 4)
                 Bind(config.stopAtLimit, to: false)
             }.expectDeadlock(.violated)
-            deadlocksAtFour
         }
     }
 }

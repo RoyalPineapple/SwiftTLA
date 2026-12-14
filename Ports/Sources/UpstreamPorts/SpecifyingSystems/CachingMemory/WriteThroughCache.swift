@@ -6,20 +6,19 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum WriteThroughCacheModel {
-    package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case p1, p2, a1, a2, a3, v1, v2, noVal = "NoVal"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum Atom: CaseIterable {
+        case p1, p2, a1, a2, a3, v1, v2
+        @TLAName("NoVal") case noVal
     }
-    package enum OperationKind: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum OperationKind: String, CaseIterable {
         case read = "Rd", write = "Wr"
-        package var tlaValue: TLAValue { .string(rawValue) }
     }
 
-    package struct Read: Hashable, Sendable, FormalCollectionElement {
+    package struct Read: Hashable, Sendable {
         package let op: OperationKind
         package let adr: Atom
     }
-    package struct Write: Hashable, Sendable, FormalCollectionElement {
+    package struct Write: Hashable, Sendable {
         package let op: OperationKind
         package let adr: Atom
         package let val: Atom
@@ -27,18 +26,18 @@ package enum WriteThroughCacheModel {
     package typealias Request = OneOf<Read, Write>
     package typealias Message = OneOf<Request, Atom>
     package struct Configuration {
-        @TLAName("QLen") @TLADomain(IntRange(1, through: 1)) package let queueLimit: Int
-        @TLAName("Proc") @TLADomain(Subsets(of: FormalSet<Atom>([Atom.p1, Atom.p2]))) package let processes: FormalSet<Atom>
-        @TLAName("Adr") @TLADomain(Subsets(of: FormalSet<Atom>([Atom.a1, Atom.a2, Atom.a3]))) package let addresses: FormalSet<Atom>
-        @TLAName("Val") @TLADomain(Subsets(of: FormalSet<Atom>([Atom.v1, Atom.v2]))) package let values: FormalSet<Atom>
-        @TLAName("NoVal_1") @TLADomain(FormalSet<Atom>([Atom.noVal])) package let noValue: Atom
+        @TLAName("QLen") package let queueLimit: Int
+        @TLAName("Proc") @TLADomain(Subsets(of: Set<Atom>([Atom.p1, Atom.p2]))) package let processes: Set<Atom>
+        @TLAName("Adr") @TLADomain(Subsets(of: Set<Atom>([Atom.a1, Atom.a2, Atom.a3]))) package let addresses: Set<Atom>
+        @TLAName("Val") @TLADomain(Subsets(of: Set<Atom>([Atom.v1, Atom.v2]))) package let values: Set<Atom>
+        @TLAName("NoVal_1") @TLADomain(Set<Atom>([Atom.noVal])) package let noValue: Atom
     }
 
     package struct State {
-        @TLAName("wmem") package var memory: FormalDictionary<Atom, Atom>
-        @TLAName("ctl") package var phase: FormalDictionary<Atom, FormalString>
-        @TLAName("buf") package var buffer: FormalDictionary<Atom, Message>
-        package var cache: FormalDictionary<Atom, FormalDictionary<Atom, Atom>>
+        @TLAName("wmem") package var memory: [Atom: Atom]
+        @TLAName("ctl") package var phase: [Atom: String]
+        @TLAName("buf") package var buffer: [Atom: Message]
+        package var cache: [Atom: [Atom: Atom]]
         @TLAName("memQ") package var queue: [Pair<Atom, Request>]
         @TLAName("memInt") package var memoryInterface: Pair<Atom, Message>
     }
@@ -70,15 +69,15 @@ package enum WriteThroughCacheModel {
             let firstProcess = Select(from: processes) { _ in true }
             let state = State.initially(in: scope,
                 memory: .oneOf(Functions(from: addresses, to: values)),
-                phase: .value(FormalDictionary<Atom, FormalString>.mapping(over: processes) { _ in "rdy" }),
-                buffer: .value(FormalDictionary<Atom, Message>.mapping(over: processes) { _ in Message.second(noValue) }),
-                cache: .value(FormalDictionary<Atom, FormalDictionary<Atom, Atom>>.mapping(over: processes) { _ in
-                FormalDictionary<Atom, Atom>.mapping(over: addresses) { _ in noValue }
+                phase: .value(Dictionary<Atom, String>.mapping(over: processes) { _ in "rdy" }),
+                buffer: .value(Dictionary<Atom, Message>.mapping(over: processes) { _ in Message.second(noValue) }),
+                cache: .value(Dictionary<Atom, [Atom: Atom]>.mapping(over: processes) { _ in
+                Dictionary<Atom, Atom>.mapping(over: addresses) { _ in noValue }
             }),
                 queue: .value([Pair<Atom, Request>]()),
                 memoryInterface: .value(Pair<Atom, Message>.literal(firstProcess, Message.second(noValue))))
             // Applying the queued writes in order leaves the last write at each address.
-            let omem = FormalDictionary<Atom, Atom>.mapping(over: addresses) { address in
+            let omem = Dictionary<Atom, Atom>.mapping(over: addresses) { address in
                 let writesToAddress = IntRange(1, through: state.queue.count).filter { index in
                     writes.contains(state.queue[index].second())
                         && state.queue[index].second().assuming(Write.self).adr == address
@@ -89,7 +88,7 @@ package enum WriteThroughCacheModel {
                 return If(writesToAddress.isEmpty, then: state.memory[address],
                     else: state.queue[lastWrite].second().assuming(Write.self).val)
             }
-            let octl = FormalDictionary<Atom, FormalString>.mapping(over: processes) { p in If(state.phase[p] == "waiting", then: "busy", else: state.phase[p]) }
+            let octl = Dictionary<Atom, String>.mapping(over: processes) { p in If(state.phase[p] == "waiting", then: "busy", else: state.phase[p]) }
 
             Do(Action.Label.request, over: processes) { p in
                 Guard(state.phase[p] == "rdy")
@@ -116,7 +115,7 @@ package enum WriteThroughCacheModel {
             Do(Action.Label.write, over: processes) { p in
                 Guard(state.phase[p] == "busy" && writeMessages.contains(state.buffer[p]) && state.queue.count < queueLimit)
                 let r = state.buffer[p].assuming(Write.self)
-                state.cache.set(FormalDictionary<Atom, FormalDictionary<Atom, Atom>>.mapping(over: processes) { q in
+                state.cache.set(Dictionary<Atom, [Atom: Atom]>.mapping(over: processes) { q in
                     If(p == q || state.cache[q][r.adr] != noValue, then: state.cache[q].updating(r.adr, to: r.val), else: state.cache[q])
                 })
                 state.queue.append(Pair<Atom, Request>.literal(p, Request.second(r)))
@@ -149,7 +148,7 @@ package enum WriteThroughCacheModel {
             Invariant("TypeInvariant") {
                 state.memory.keys == addresses && addresses.allSatisfy { a in values.contains(state.memory[a]) }
                     && state.phase.keys == processes && state.cache.keys == processes && bufferOK
-                    && processes.allSatisfy { p in Set<FormalString>(["rdy","busy","waiting","done"]).contains(state.phase[p])
+                    && processes.allSatisfy { p in Set<String>(["rdy","busy","waiting","done"]).contains(state.phase[p])
                         && state.cache[p].keys == addresses && addresses.allSatisfy { a in values.inserting(noValue).contains(state.cache[p][a]) } }
                     && IntRange(1, through: state.queue.count).allSatisfy { i in processes.contains(state.queue[i].first()) && reads.union(writes).contains(state.queue[i].second()) }
             }
@@ -161,7 +160,7 @@ package enum WriteThroughCacheModel {
             Invariant("LM_Inner_TypeInvariant") {
                 Functions(from: addresses, to: values).contains(omem)
                     && octl.keys == processes && bufferOK
-                    && processes.allSatisfy { p in Set<FormalString>(["rdy","busy","done"]).contains(octl[p]) }
+                    && processes.allSatisfy { p in Set<String>(["rdy","busy","done"]).contains(octl[p]) }
             }
             let inner = Instance(of: InternalMemoryModel.Machine.self) {
                 Bind(\.processes, projecting: processes)

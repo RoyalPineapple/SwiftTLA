@@ -51,7 +51,6 @@ enum SymmetricBoundary {
             Invariant("Nonnegative") { state.stage >= 0 }
             StateView("stageOnly", state.stage)
             let target = Instance(of: FairRefinementTarget.Machine.self) { Bind(\.N, to: 1) }
-            target
             Refinement("ProgressMapping", instance: target, behavior: .initialAndNext) {
                 Map(\.value, from: state.stage)
             }

@@ -5,23 +5,21 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum OrderedGraphChecker {
-    package enum Null: String, TLAValueType {
+    package enum Null: CaseIterable {
         case null
-        package static var defaultValue: Self { .null }
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package typealias Current = OneOf<Null,Int>
     package typealias Edge = Pair<Int,Int>
     package struct Configuration {
-        @TLADomain(Subsets(of: Int.all)) package let initials: Set<Int>
-        @TLADomain(Subsets(of: Int.all)) package let violations: Set<Int>
+        package let initials: Set<Int>
+        package let violations: Set<Int>
         @TLADomain(Sequences(of: Subsets(of: Int.all))) package let graph: [Set<Int>]
         @TLADomain(Subsets(of: Sequences(of: Int.all).assuming(Set<[Int]>.self))) package let witnesses: Set<[Int]>
         @TLAName("K") package let workers: Int
     }
 
     package struct State {
-        package var pc: FormalString
+        package var pc: String
         @TLAName("S") package var s: [Int]
         @TLAName("C") package var c: Set<Int> = Set<Int>()
         package var state: Current
@@ -48,7 +46,7 @@ package enum OrderedGraphChecker {
             let witnesses = config.witnesses
             let workers = config.workers
             let machineState = State.initially(in: scope,
-                pc: .value(Expr<FormalString>("init")),
+                pc: .value(Expr<String>("init")),
                 s: .oneOf(Sequences(of:initials,lengths:IntRange(initials.count,through:initials.count)).filter { perm in
                 initials.allSatisfy { node in perm.contains(node) }
             }),

@@ -15,14 +15,11 @@ enum DeadlockScenarios {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "DeadlockScenarios") { state in
-            let blocked = Algorithm(label: "Blocked") {
+            Algorithm("blocked", label: "Blocked") {
                 Do(Action.wait, when: state.value < 0) { Goto(Action.wait) }
             }
-            blocked
-            let unexpectedDeadlock = Validation(label: "Unexpected deadlock") {}
-            unexpectedDeadlock
-            let expectedDeadlock = Validation(label: "Expected deadlock") {}.expectDeadlock(.violated)
-            expectedDeadlock
+            Validation("unexpectedDeadlock", label: "Unexpected deadlock") {}
+            Validation("expectedDeadlock", label: "Expected deadlock") {}.expectDeadlock(.violated)
         }
     }
 }
@@ -56,12 +53,10 @@ enum RecordedOverflowModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "RecordedOverflowModel") { state in
-            let algorithm = Algorithm(label: "RecordedOverflowModel") {
+            Algorithm("algorithm", label: "RecordedOverflowModel") {
                 Do(Action.advance) { Assign(state.count, to: state.count + 1) }
             }
-            algorithm
-            let validation = Validation(label: "Overflow") {}
-            validation
+            Validation("validation", label: "Overflow") {}
         }
     }
 }
@@ -83,12 +78,10 @@ enum InitialFailureWithSiblingModel {
             let state = State.initially(in: initialScope,
                 divisor: .oneOf(SetExpr<Int>.literal(0, 1)),
                 quotient: .value(1 / State.initial(\.divisor)))
-            let algorithm = Algorithm(label: "InitialFailureWithSiblingModel") {
+            Algorithm("algorithm", label: "InitialFailureWithSiblingModel") {
                 Do(Action.stay) { Assign(state.quotient, to: state.quotient) }
             }
-            algorithm
-            let validation = Validation(label: "Initial outcomes") {}
-            validation
+            Validation("validation", label: "Initial outcomes") {}
         }
     }
 }

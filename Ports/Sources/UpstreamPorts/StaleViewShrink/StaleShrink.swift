@@ -13,7 +13,7 @@ package enum StaleShrink {
         @TLAName("R") package let minimumHolders: Int
         @TLAName("L") package let maximumLag: Int
         @TLAName("D") package let waitTicks: Int
-        @TLAName("Rule") package let rule: FormalString
+        @TLAName("Rule") package let rule: String
     }
 
     package struct State {
@@ -104,7 +104,7 @@ package enum StaleShrink {
 package enum StaleShrinkChecks {
     package typealias Run = StaleShrink.Machine.ValidationScenario
 
-    private static func run(_ name: String, waitTicks: Int, rule: FormalString, losesSafety: Bool) -> Run {
+    private static func run(_ name: String, waitTicks: Int, rule: String, losesSafety: Bool) -> Run {
         .run(name, configuration: .init(nodes: [1, 2, 3, 4], minimumHolders: 1, maximumLag: 2, waitTicks: waitTicks, rule: rule),
              checking: losesSafety ? [.TypeOK, .Progress] : [.TypeOK, .Safety, .Progress],
              expectingViolations: losesSafety ? [.Safety] : [])

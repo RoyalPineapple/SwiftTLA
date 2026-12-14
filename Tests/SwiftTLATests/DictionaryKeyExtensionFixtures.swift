@@ -119,8 +119,6 @@ enum DictionaryKeyExtensionFixture {
             typealias Model = ExtensionDictionaryKeys
 
             static func main() throws {
-                let first = Model.Key(id: 1, group: false)
-                let second = Model.Key(id: 2, group: false)
                 let record1: TLAValue = .record(["group": .bool(false), "id": .int(1)])
                 let record2: TLAValue = .record(["group": .bool(false), "id": .int(2)])
                 let initial: TLAValue = .function([record1: .int(11)])
@@ -130,10 +128,6 @@ enum DictionaryKeyExtensionFixture {
                     let projected = try machine.formalProjection(of: machine.snapshot).value(for: token)
                     \#(projectedDictionary)
                 }
-
-                var formal: FormalDictionary<Model.Key, Int> = [first: 11]
-                formal[second] = 22
-                print("Formal dictionary exact=\(formal.tlaValue == expected)")
 
                 var machine = try Model.Machine.makeMachine()
                 let before = machine.snapshot

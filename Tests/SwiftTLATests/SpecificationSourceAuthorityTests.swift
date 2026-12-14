@@ -64,13 +64,12 @@ struct SpecificationSourceAuthorityTests {
         static var spec: TLASpec {
             #spec(State.self, actions: Step.self, named: "ConditionalUnion") { state in
                 let value = state.value
-                let conditionalUnion = Algorithm(label: "ConditionalUnion") {
+                Algorithm("conditionalUnion", label: "ConditionalUnion") {
                     Do(Step.update) {
                         let selected = If(true, \(branches))
                         Assign(value, to: selected)
                     }
                 }
-                conditionalUnion
             }
         }
         """)
@@ -453,14 +452,12 @@ struct SpecificationSourceAuthorityTests {
         let strings = try declaration("""
         enum Key: String, TLAValueType {
             case first = "k1"
-            var tlaValue: TLAValue { .string(rawValue) }
         }
         """)
         #expect(try SourceDeclarationTypes.collectEnumVariables(from: strings.memberBlock.members).first?.cases.first?.value == .string("k1"))
         let integers = try declaration("""
         enum Key: Int, TLAValueType {
             case first = 4
-            var tlaValue: TLAValue { .int(rawValue) }
         }
         """)
         #expect(try SourceDeclarationTypes.collectEnumVariables(from: integers.memberBlock.members).first?.cases.first?.value == .int(4))

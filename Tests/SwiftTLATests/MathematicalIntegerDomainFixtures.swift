@@ -25,7 +25,7 @@ enum MathematicalIntegerDomainModel: Sendable {
                 copy: .value(State.initial(\.value) + 1),
                 sequence: .oneOf(Sequences(of: config.Values)))
 
-            let mathematicalIntegerDomain = Algorithm(label: "MathematicalIntegerDomain") {
+            Algorithm("mathematicalIntegerDomain", label: "MathematicalIntegerDomain") {
 
                 Invariant("TypeOK") {
                     config.Values.isSubset(of: Int.all)
@@ -35,7 +35,6 @@ enum MathematicalIntegerDomainModel: Sendable {
                 }
                 Do(Action.increment) { Assign(state.value, to: state.value + 1) }
             }
-            mathematicalIntegerDomain
         }
     }
 }

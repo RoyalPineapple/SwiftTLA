@@ -56,7 +56,7 @@ package struct AuthoredStateField {
     package let identifier: TokenSyntax
 
     package indirect enum ImplicitConfigurationDomain {
-        case integers, booleans, strings, enumeration(String)
+        case integers, booleans, strings, swiftStrings, enumeration(String)
         /// Every value of the model's type parameter with this name.
         case keys(String)
         case subsets(Self, storage: String?), sequences(Self)
@@ -70,6 +70,7 @@ package struct AuthoredStateField {
             case .integers: "Int.all"
             case .booleans: "Bool.all"
             case .strings: "FormalString.all"
+            case .swiftStrings: "String.all"
             case .enumeration(let name): name + ".all"
             case .keys(let name): name + ".all(named: " + String(reflecting: name) + ")"
             case .subsets(let member, let storage):
@@ -85,7 +86,7 @@ package struct AuthoredStateField {
             switch self {
             case .integers: return Int.all.stateExpr
             case .booleans: return Bool.all.stateExpr
-            case .strings: return FormalString.all.stateExpr
+            case .strings, .swiftStrings: return FormalString.all.stateExpr
             case .enumeration(let name): return enumValues(name).map { .value(.set(Set($0))) }
             case .keys(let name): return .typeParameterValues(name)
             case .subsets(let member, let storage):
@@ -117,6 +118,7 @@ package struct AuthoredStateField {
 
     private static func configurationDomain(_ type: TypeSyntax, typeParameters: [String]) -> ImplicitConfigurationDomain? {
         if let identifier = type.as(IdentifierTypeSyntax.self) {
+            if identifier.genericArgumentClause == nil, identifier.name.text == "String" { return .swiftStrings }
             if identifier.name.text == "FormalString", identifier.genericArgumentClause == nil { return .strings }
             if identifier.genericArgumentClause == nil, typeParameters.contains(identifier.name.text) {
                 return .keys(identifier.name.text)
@@ -130,7 +132,8 @@ package struct AuthoredStateField {
                arguments.count == 1, let element = arguments.first?.argument.as(TypeSyntax.self),
                let domain = configurationDomain(element, typeParameters: typeParameters) {
                 let inferred = identifier.name.text == "Set"
-                    && (["Int", "Bool", "FormalString"].contains(element.trimmedDescription) || typeParameters.contains(element.trimmedDescription))
+                    && (["Int", "Bool", "String", "FormalString"].contains(element.trimmedDescription)
+                        || typeParameters.contains(element.trimmedDescription))
                 if identifier.name.text == "Set", !inferred, ModelTypeParameters.mentions(element, typeParameters) {
                     return .keySubsets(domain, storage: type.trimmedDescription)
                 }

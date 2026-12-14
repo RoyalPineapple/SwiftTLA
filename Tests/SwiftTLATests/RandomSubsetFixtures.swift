@@ -19,10 +19,9 @@ enum FiniteRandomSubsetInitialModel {
                     upTo: 2, from: SetExpr<Int>.literal(1, 2, 3)
                 )))
             Extends(.randomization)
-            let finiteRandomSubsetInitialModel = Algorithm(label: "FiniteRandomSubsetInitialModel") {
+            Algorithm("finiteRandomSubsetInitialModel", label: "FiniteRandomSubsetInitialModel") {
                 Do(Action.stay) { Assign(state.chosen, to: state.chosen) }
             }
-            finiteRandomSubsetInitialModel
         }
     }
 }
@@ -46,10 +45,9 @@ enum RandomSubsetFunctionModel {
                     from: Functions(from: IntRange(1, through: 30), to: SetExpr<Bool>.literal(false, true))
                 )))
             Extends(.randomization)
-            let randomSubsetFunctionModel = Algorithm(label: "RandomSubsetFunctionModel") {
+            Algorithm("randomSubsetFunctionModel", label: "RandomSubsetFunctionModel") {
                 Do(Action.stay) { Assign(state.samples, to: state.samples) }
             }
-            randomSubsetFunctionModel
         }
     }
 }
@@ -74,13 +72,12 @@ enum RandomSubsetCountModel {
                     upTo: State.initial(\.limit), from: SetExpr<Int>.literal(1)
                 )))
             Extends(.randomization)
-            let randomSubsetCountModel = Algorithm(label: "RandomSubsetCountModel") {
+            Algorithm("randomSubsetCountModel", label: "RandomSubsetCountModel") {
                 Do(Action.stay) {
                     Assign(state.limit, to: state.limit)
                     Assign(state.chosen, to: state.chosen)
                 }
             }
-            randomSubsetCountModel
         }
     }
 }
@@ -105,15 +102,13 @@ enum MixedInitialEvaluationModel {
                     upTo: State.initial(\.limit), from: SetExpr<Int>.literal(7)
                 )))
             Extends(.randomization)
-            let mixedInitialEvaluationModel = Algorithm(label: "MixedInitialEvaluationModel") {
+            Algorithm("mixedInitialEvaluationModel", label: "MixedInitialEvaluationModel") {
                 Do(Action.stay) {
                     Assign(state.limit, to: state.limit)
                     Assign(state.chosen, to: state.chosen)
                 }
             }
-            mixedInitialEvaluationModel
-            let mixedInitial = Validation(label: "Mixed initial") {}.checkingDeadlock(false)
-            mixedInitial
+            Validation("mixedInitial", label: "Mixed initial") {}.checkingDeadlock(false)
         }
     }
 }
@@ -138,14 +133,13 @@ enum RandomSubsetFailureOrderModel {
                     upTo: State.initial(\.limit), from: SetExpr<Int>.literal(1 / State.initial(\.zero))
                 )))
             Extends(.randomization)
-            let randomSubsetFailureOrderModel = Algorithm(label: "RandomSubsetFailureOrderModel") {
+            Algorithm("randomSubsetFailureOrderModel", label: "RandomSubsetFailureOrderModel") {
                 Do(Action.stay) {
                     Assign(state.limit, to: state.limit)
                     Assign(state.zero, to: state.zero)
                     Assign(state.chosen, to: state.chosen)
                 }
             }
-            randomSubsetFailureOrderModel
         }
     }
 }

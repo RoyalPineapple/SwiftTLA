@@ -7,21 +7,20 @@ import SwiftTLAMacros
 // Upstream: specifications/Prisoners/Prisoners.tla, Prisoners.cfg.
 @TLAModel
 package enum PrisonersModel {
-    package enum PrisonerID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum PrisonerID: CaseIterable {
         case p1, p2, p3, p4
 
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {
-        @TLAName("Prisoner") package let prisoners: FormalSet<PrisonerID>
+        @TLAName("Prisoner") package let prisoners: Set<PrisonerID>
         @TLAName("Counter") package let designatedCounter: PrisonerID
     }
 
     package struct State {
         package var switchAUp: Bool
         package var switchBUp: Bool
-        package var timesSwitched: FormalDictionary<PrisonerID, Int>
+        package var timesSwitched: [PrisonerID: Int]
         package var count: Int = 0
     }
 
@@ -38,7 +37,7 @@ package enum PrisonersModel {
             let state = State.initially(in: scope,
                 switchAUp: .oneOf(Bool.all),
                 switchBUp: .oneOf(Bool.all),
-                timesSwitched: .value(FormalDictionary<PrisonerID, Int>.mapping(over: otherPrisoners) { _ in 0 }))
+                timesSwitched: .value(Dictionary<PrisonerID, Int>.mapping(over: otherPrisoners) { _ in 0 }))
 
             let countSignalOrFlipSwitchB = Do(Action.Label.countSignalOrFlipSwitchB) {
                 If(state.switchAUp) {
@@ -68,7 +67,7 @@ package enum PrisonersModel {
                     && IntRange(0, through: 2 * config.prisoners.count - 1).contains(state.count)
             }
             Invariant("CountInvariant") {
-                let total = LetRec("sum", over: Subsets(of: otherPrisoners), taking: FormalSet<PrisonerID>.self,
+                let total = LetRec("sum", over: Subsets(of: otherPrisoners), taking: Set<PrisonerID>.self,
                     { sum, remaining in
                         If(remaining.isEmpty, then: 0, else:
                             state.timesSwitched[Select(from: remaining) { _ in true }]

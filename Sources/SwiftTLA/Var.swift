@@ -65,9 +65,10 @@ extension String: TLAValueType {
   @inlinable public static var _formalKind: _FormalKind { .string }
   public static var formalValueShape: FormalValueShape { .string }
   public static var defaultValue: String { "" }
+  /// A formal string enters Swift in Unicode NFC, so Swift equality on it is formal equality.
   public init?(formalValue: TLAValue) {
     guard case .string(let value) = formalValue else { return nil }
-    self = value
+    self = value.precomposedStringWithCanonicalMapping
   }
 }
 

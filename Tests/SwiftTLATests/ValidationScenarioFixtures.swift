@@ -18,25 +18,20 @@ enum ScenarioExpectations {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ScenarioExpectations") { state, config in
-            let counter = Algorithm(label: "Counter") {
+            Algorithm("counter", label: "Counter") {
                 Do(Action.advance, when: state.value < config.limit) {
                     Assign(state.value, to: state.value + 1)
                     Goto(Action.advance)
                 }
             }
-            counter
-            let bounded = Invariant("Bounded") { state.value <= config.limit }
+            Invariant("Bounded") { state.value <= config.limit }
             let beyondLimit = Reachable("BeyondLimit") { state.value > config.limit }
-            bounded
-            beyondLimit
-            let expectedUnreachableGoal = SwiftTLA.Validation(label: "Expected unreachable goal") {
+            SwiftTLA.Validation("expectedUnreachableGoal", label: "Expected unreachable goal") {
                 Bind(config.limit, to: 2)
             }.expect(beyondLimit, .violated).expectDeadlock(.violated)
-            expectedUnreachableGoal
-            let derivedLimit = SwiftTLA.Validation {
+            SwiftTLA.Validation("derivedLimit") {
                 Bind(config.limit, to: IntRange(1, through: 2).cardinality)
             }
-            derivedLimit
         }
     }
 }

@@ -26,12 +26,11 @@ struct OrderedAssignmentLoweringTests {
         typealias State = SequentialDependentIntInitialProofModel.State
         let spec = #spec(State.self, actions: OrderedAssignmentStep.self, named: "OtherIntInitializer") { (scope: SpecificationScope) in
             let state = State.initially(in: scope, second: .value(State.initial(\.first) * 2))
-            let algorithm = Algorithm {
+            Algorithm("algorithm") {
                 Do(OrderedAssignmentStep.`switch`) {
                     Assign(state.first, to: state.second)
                 }
             }
-            algorithm
         }
         let compiled = try spec.compile()
         let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
@@ -57,13 +56,12 @@ struct OrderedAssignmentLoweringTests {
             return #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
                 let state = OrderedTestFields.initially(in: scope, first: .value(1),
                     second: .value(OrderedTestFields.initial(\.first) + 2))
-                let algorithm = Algorithm {
+                Algorithm("algorithm") {
                     Do(OrderedAssignmentStep.`switch`) {
                         Assign(state.first, to: state.second + 1)
                         Assign(state.second, to: state.first)
                     }
                 }
-                algorithm
             }
         }()
         let compiled = try spec.compile()
@@ -86,13 +84,12 @@ struct OrderedAssignmentLoweringTests {
                 let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 1)),
                     second: .oneOf(If(OrderedTestFields.initial(\.first) == 0,
                         then: SetExpr<Int>.literal(0), else: SetExpr<Int>.literal(0, 1))))
-                let algorithm = Algorithm {
+                Algorithm("algorithm") {
                     Do(OrderedAssignmentStep.`switch`) {
                         Assign(state.first, to: state.second + 1)
                         Assign(state.second, to: state.first)
                     }
                 }
-                algorithm
             }
         }()
         let domainCompilation = try domainSpec.compile()
@@ -103,13 +100,12 @@ struct OrderedAssignmentLoweringTests {
                 second: .oneOf(If(OrderedTestFields.initial(\.first) == 0,
                     then: SetExpr<Int>.literal(0),
                     else: SetExpr<Int>.literal(OrderedTestFields.initial(\.first) + 9_223_372_036_854_775_807, 9_223_372_036_854_775_807 + OrderedTestFields.initial(\.first)))))
-            let algorithm = Algorithm {
+            Algorithm("algorithm") {
                 Do(OrderedAssignmentStep.`switch`) {
                     Assign(state.first, to: state.second + 1)
                     Assign(state.second, to: state.first)
                 }
             }
-            algorithm
         }
         let constantDomainSpec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
             let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 3)),
@@ -118,13 +114,12 @@ struct OrderedAssignmentLoweringTests {
                     else: If(OrderedTestFields.initial(\.first) == 1, then: SetExpr<Int>.literal((-3) / 2),
                         else: If(OrderedTestFields.initial(\.first) == 2, then: SetExpr<Int>.literal((-3) % 2),
                             else: SetExpr<Int>.literal(3 % (-2)))))))
-            let algorithm = Algorithm {
+            Algorithm("algorithm") {
                 Do(OrderedAssignmentStep.`switch`) {
                     Assign(state.first, to: state.second + 1)
                     Assign(state.second, to: state.first)
                 }
             }
-            algorithm
         }
         let formalArithmeticDomainSpec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
             let formalConstant: Expr<Int> = (-3) / 2
@@ -135,35 +130,32 @@ struct OrderedAssignmentLoweringTests {
                     else: If(OrderedTestFields.initial(\.first) == 1, then: SetExpr<Int>.literal(formalConstant, Expr<Int>(-3) / 2),
                         else: If(OrderedTestFields.initial(\.first) == 2, then: SetExpr<Int>.literal(Expr<Int>(-3) % 2),
                             else: SetExpr<Int>.literal(Expr<Int>(3) % (-2)))))))
-            let algorithm = Algorithm {
+            Algorithm("algorithm") {
                 Do(OrderedAssignmentStep.`switch`) {
                     Assign(state.first, to: state.second + 1)
                     Assign(state.second, to: state.first)
                 }
             }
-            algorithm
         }
         let constantInitialSpec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
             let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 3)),
                 second: .value(+(-(-(1 + 2)))))
-            let algorithm = Algorithm {
+            Algorithm("algorithm") {
                 Do(OrderedAssignmentStep.`switch`) {
                     Assign(state.first, to: state.second + 1)
                     Assign(state.second, to: state.first)
                 }
             }
-            algorithm
         }
         let boundaryInitialSpec = #spec(OrderedTestFields.self, actions: OrderedAssignmentStep.self, named: "OrderedAssignment") { (scope: SpecificationScope) in
             let state = OrderedTestFields.initially(in: scope, first: .oneOf(IntRange(0, through: 3)),
                 second: .value(Int.min))
-            let algorithm = Algorithm {
+            Algorithm("algorithm") {
                 Do(OrderedAssignmentStep.`switch`) {
                     Assign(state.first, to: state.second + 1)
                     Assign(state.second, to: state.first)
                 }
             }
-            algorithm
         }
         let domains: [(TLASpec, (prefix: String, initializer: String)?)] = [
             (boundaryInitialSpec,
@@ -831,19 +823,15 @@ struct OrderedAssignmentLoweringTests {
     func orderedIntValidationKeepsInitialOutcomes() throws {
         typealias State = OrderedBlockedModel.State
         let specification = #spec(State.self, actions: OrderedAssignmentStep.self, named: "OrderedIntValidationOutput") { state in
-            let algorithm = Algorithm {
+            Algorithm("algorithm") {
                 Do(OrderedAssignmentStep.`switch`) { Assign(state.value, to: state.value + 1) }
             }
-            algorithm
             let selected = Invariant { true }
             let omitted = Invariant { false }
-            let validation = Validation(label: "Check") {}
+            Validation("validation", label: "Check") {}
                 .checking(only: [selected]).checkingDeadlock(false)
-            validation
-            let all = Validation(label: "All") {}.expect(omitted, .violated)
-            all
-            let none = Validation(label: "None") {}.checking(only: []).checkingDeadlock(false)
-            none
+            Validation("all", label: "All") {}.expect(omitted, .violated)
+            Validation("none", label: "None") {}.checking(only: []).checkingDeadlock(false)
         }
         let rendered = try specification.compile().productExport()
         let cfg = rendered.tlaBundle.cfg

@@ -8,12 +8,11 @@ enum InvalidMutableProcessPopulationModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "InvalidMutableProcessPopulation") { state in
-            let algorithm = Algorithm {
+            Algorithm("algorithm") {
                 Each(state.activeDevices) { _ in
                     Do(Action.Label.advance) { Skip() }
                 }
             }
-            algorithm
         }
     }
 }

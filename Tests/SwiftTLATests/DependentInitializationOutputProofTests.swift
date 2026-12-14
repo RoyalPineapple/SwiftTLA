@@ -37,13 +37,12 @@ struct DependentInitializationOutputProofTests {
             Variable(choice, in: If(seed == 0,
                     then: SetExpr<Int>.literal(0),
                     else: SetExpr<Int>.literal(seed, seed + 9_223_372_036_854_775_807)))
-            let proof = Algorithm(label: "DependentInitializationOutputProofModel") {
+            Algorithm("proof", label: "DependentInitializationOutputProofModel") {
                 Do(DependentInitializationOutputProofModel.Action.finish) {
                     Assign(choice, to: choice)
                     Stop()
                 }
             }
-            proof
         }
         let fallibleProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: fallible.compile()))
         #expect(fallibleProgram.layout.variables.contains { $0.declaration.name == "seed" })
@@ -70,26 +69,24 @@ struct DependentInitializationOutputProofTests {
             let choice = Var<Int>("choice")
             Variable(seed, in: IntRange(0, through: 1))
             Variable(choice, in: SetExpr<Int>.literal(seed, seed + 9_223_372_036_854_775_807))
-            let proof = Algorithm(label: "DependentInitializationOutputProofModel") {
+            Algorithm("proof", label: "DependentInitializationOutputProofModel") {
                 Do(DependentInitializationOutputProofModel.Action.finish) {
                     Assign(choice, to: choice)
                     Stop()
                 }
             }
-            proof
         }
         let afterRange = #spec("DependentInitializationOutputProofModel") {
             let seed = Var<Int>("seed")
             let choice = Var<Int>("choice")
             Variable(seed, in: IntRange(0, through: 1))
             Variable(choice, seed + 9_223_372_036_854_775_807)
-            let proof = Algorithm(label: "DependentInitializationOutputProofModel") {
+            Algorithm("proof", label: "DependentInitializationOutputProofModel") {
                 Do(DependentInitializationOutputProofModel.Action.finish) {
                     Assign(choice, to: choice)
                     Stop()
                 }
             }
-            proof
         }
         for (label, specification) in [
             ("plainSet", plainSet),

@@ -17,7 +17,7 @@ package enum ConditionalTemporalClaims {
             let state = State.initially(in: scope,
                 value: .oneOf(IntRange(0, through: 1)))
 
-            let Converge = Algorithm(fairness: .weak) {
+            Algorithm("Converge", fairness: .weak) {
                 Do(Action.converge) {
                     Assign(state.value, to: 2)
                     Goto(Action.converge)
@@ -31,7 +31,6 @@ package enum ConditionalTemporalClaims {
                     then: .eventually(state.value == 1), else: .eventually(state.value == 2)))
                 Validation("mergedPaths", label: "Merged paths") {}.expect(missesOtherInitial, .violated)
             }
-            Converge
 
         }
     }

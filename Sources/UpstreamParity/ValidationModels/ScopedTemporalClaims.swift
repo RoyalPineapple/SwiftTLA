@@ -18,7 +18,7 @@ package enum ScopedTemporalClaims {
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            let Toggle = Algorithm {
+            Algorithm("Toggle") {
                 Each(config.members, fairness: .weak, scoped: { member, process in
                     let visited = process.localVar(initial: false)
                     While(Action.Label.toggle, true) {
@@ -31,10 +31,8 @@ package enum ScopedTemporalClaims {
                 Always("Bounded", state.value >= 0 && state.value <= 1)
                 LeadsTo("Responds", state.value == 0, state.value == 1)
             }
-            Toggle
             Eventually("Started", state.value == 1)
-            let All = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([0, 1])) }
-            All
+            SwiftTLA.Validation("All") { Bind(config.members, to: Set<Int>([0, 1])) }
         }
     }
 }

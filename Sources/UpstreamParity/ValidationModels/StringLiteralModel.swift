@@ -25,8 +25,7 @@ package enum StringLiteralModel {
             Invariant("KnownText") {
                 state.text == "plain" || state.text == "quote\" slash\\ newline\n return\r tab\t form\u{c} e\u{301}"
             }
-            let StringLiterals = Validation {}
-            StringLiterals
+            Validation("StringLiterals") {}
         }
     }
 }

@@ -5,25 +5,27 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum DijkstraScholtenModel {
-    package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case leader = "Leader", p1 = "P1", p2 = "P2", p3 = "P3"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum Node: CaseIterable {
+        @TLAName("Leader") case leader
+        @TLAName("P1") case p1
+        @TLAName("P2") case p2
+        @TLAName("P3") case p3
     }
     package struct Configuration {
-        @TLAName("Procs") package let processes: FormalSet<Node>
+        @TLAName("Procs") package let processes: Set<Node>
         @TLAName("Leader") package let leader: Node
-        @TLAName("Edges") @TLADomain(Subsets(of: Sequences(of: Node.all, lengths: IntRange(2, through: 2)).assuming(FormalSet<[Node]>.self)))
-        package let edges: FormalSet<[Node]>
+        @TLAName("Edges") @TLADomain(Subsets(of: Sequences(of: Node.all, lengths: IntRange(2, through: 2)).assuming(Set<[Node]>.self)))
+        package let edges: Set<[Node]>
         @TLAName("MaxCounter") package let counterLimit: Int
     }
 
     package struct State {
-        package var active: FormalDictionary<Node, Bool>
-        @TLAName("msgs") package var messages: FormalDictionary<[Node], Int>
-        @TLAName("acks") package var acknowledgments: FormalDictionary<[Node], Int>
-        @TLAName("sentUnacked") package var awaitingAcknowledgment: FormalDictionary<[Node], Int>
-        @TLAName("rcvdUnacked") package var awaitingReply: FormalDictionary<[Node], Int>
-        @TLAName("upEdge") package var parentEdge: FormalDictionary<Node, [Node]>
+        package var active: [Node: Bool]
+        @TLAName("msgs") package var messages: [[Node]: Int]
+        @TLAName("acks") package var acknowledgments: [[Node]: Int]
+        @TLAName("sentUnacked") package var awaitingAcknowledgment: [[Node]: Int]
+        @TLAName("rcvdUnacked") package var awaitingReply: [[Node]: Int]
+        @TLAName("upEdge") package var parentEdge: [Node: [Node]]
     }
 
     package enum Action: Hashable, Sendable {
@@ -44,12 +46,12 @@ package enum DijkstraScholtenModel {
             Assume(edges.allSatisfy { edge in
                 nodes.contains(edge.at(1)) && others.contains(edge.at(2)) && edge.at(1) != edge.at(2)
             })
-            let zero = FormalDictionary<[Node], Int>.mapping(over: edges) { _ in 0 }
+            let zero = Dictionary<[Node], Int>.mapping(over: edges) { _ in 0 }
             let state = State.initially(in: scope,
-                active: .value(FormalDictionary<Node, Bool>.mapping(over: nodes) { node in node == leader }),
+                active: .value(Dictionary<Node, Bool>.mapping(over: nodes) { node in node == leader }),
                 messages: .value(zero), acknowledgments: .value(zero),
                 awaitingAcknowledgment: .value(zero), awaitingReply: .value(zero),
-                parentEdge: .value(FormalDictionary<Node, [Node]>.mapping(over: others) { _ in [Node]() }))
+                parentEdge: .value(Dictionary<Node, [Node]>.mapping(over: others) { _ in [Node]() }))
 
             FormalDefinition("Neutral", taking: Node.self) { process -> Expr<Bool> in
                 !state.active[process] && edges.allSatisfy { e in

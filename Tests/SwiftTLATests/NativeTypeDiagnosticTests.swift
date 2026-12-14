@@ -480,7 +480,6 @@ import Testing
                             Assign(state.inner, to: state.inner)
                         }
                     }
-                    aliasInitialStates
                 }
             }
         }

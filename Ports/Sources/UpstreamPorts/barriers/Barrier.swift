@@ -6,10 +6,9 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum BarrierModel {
-    package enum Location: String, TLAValueType {
+    package enum Location: String, CaseIterable {
         case arriving = "b0"
         case waiting = "b1"
-        package static var defaultValue: Self { .arriving }
     }
 
     package struct State {

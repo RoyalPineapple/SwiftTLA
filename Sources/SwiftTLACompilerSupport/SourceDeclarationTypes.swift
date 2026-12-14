@@ -147,9 +147,23 @@ package enum SourceDeclarationTypes {
 
     package static func infersFiniteEnumConformance(_ inheritedNames: Set<String>) -> Bool {
         (inheritedNames.contains("CaseIterable") || inheritedNames.contains("NoneEncodedOptionalElement"))
-            && (inheritedNames.contains("Int") || inheritedNames.contains("String"))
             && !inheritedNames.contains("TLAValueType")
             && !inheritedNames.contains("FiniteTLAValueDomain")
+    }
+
+    /// A finite enum without a raw type: its cases are TLC model values named by the case or its `@TLAName`.
+    package static func isModelValueEnum(_ inheritedNames: Set<String>) -> Bool {
+        inheritedNames.contains("CaseIterable") && !inheritedNames.contains("Int") && !inheritedNames.contains("String")
+            && !inheritedNames.contains("TLAValueType") && !inheritedNames.contains("FiniteTLAValueDomain")
+    }
+
+    /// The formal name of a model-value case: its `@TLAName` literal, or the case name.
+    package static func modelValueName(of element: EnumCaseElementSyntax, in declaration: EnumCaseDeclSyntax) -> String {
+        let renamed = actionNameAttributes(in: declaration).first.flatMap { attribute in
+            attribute.arguments?.as(LabeledExprListSyntax.self)?.first?.expression
+                .as(StringLiteralExprSyntax.self)?.representedLiteralValue
+        }
+        return declaration.elements.count == 1 ? renamed ?? element.name.sourceIdentifierName : element.name.sourceIdentifierName
     }
 
     package static func collectEnumVariables(from members: MemberBlockItemListSyntax, prefix: String = "") throws -> [SourceEnum] {
@@ -161,7 +175,8 @@ package enum SourceDeclarationTypes {
             let inheritedNames = inheritedTypeNames(in: inheritance)
             let intBacked = inheritedNames.contains("Int")
             let stringBacked = inheritedNames.contains("String")
-            guard intBacked || stringBacked else { continue }
+            let modelValued = isModelValueEnum(inheritedNames)
+            guard intBacked || stringBacked || modelValued else { continue }
             let formalValue = inheritedNames.contains("TLAValueType")
                 || inheritedNames.contains("FiniteTLAValueDomain")
             let supportsOptional = inheritedNames.contains("NoneEncodedOptionalElement")
@@ -170,7 +185,10 @@ package enum SourceDeclarationTypes {
                 continue
             }
 
-            let encoding = try enumEncoding(in: enumDecl, intBacked: intBacked)
+            if modelValued, declaresMember(named: "tlaValue", in: enumDecl.memberBlock.members) {
+                throw ModelMacroError.unsupportedEnumEncoding(typeName: enumDecl.name.text)
+            }
+            let encoding: EnumEncoding = modelValued ? .rawValue("constant") : try enumEncoding(in: enumDecl, intBacked: intBacked)
             var cases: [(name: String, value: TLAValue)] = []
             var caseNames = Set<String>()
             var caseValues = Set<TLAValue>()
@@ -203,6 +221,8 @@ package enum SourceDeclarationTypes {
                         value = .int(integer)
                         let next = integer.addingReportingOverflow(1)
                         nextInteger = next.overflow ? nil : next.partialValue
+                    } else if modelValued {
+                        value = .string(modelValueName(of: element, in: caseDecl))
                     } else {
                         value = .string(element.name.sourceIdentifierName)
                     }
@@ -250,7 +270,7 @@ package enum SourceDeclarationTypes {
                 isFiniteDomain: inheritedNames.contains("FiniteTLAValueDomain") || inferredFiniteDomain || supportsOptional,
                 supportsOptional: supportsOptional
             )
-            sourceEnum.ownsSetIdentity = inheritedNames.contains("FormalCollectionElement")
+            sourceEnum.ownsSetIdentity = inheritedNames.contains("FormalCollectionElement") || inferredFiniteDomain
             enums.append(sourceEnum)
         }
         return enums

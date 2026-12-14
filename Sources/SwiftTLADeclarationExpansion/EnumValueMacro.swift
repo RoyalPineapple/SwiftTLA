@@ -33,8 +33,11 @@ extension FiniteEnumExpansion {
         let functionNames = Set(enumDeclaration.memberBlock.members.compactMap {
             $0.decl.as(FunctionDeclSyntax.self)?.name.text
         })
-        let declaresIdentity = SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause)
-            .contains("FormalCollectionElement")
+        // Every finite enum is a formal collection element: its cases are distinct formal values, so
+        // its identity is its case index.
+        let inheritedNames = SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause)
+        let declaresIdentity = inheritedNames.contains("FormalCollectionElement")
+            || SourceDeclarationTypes.infersFiniteEnumConformance(inheritedNames)
         // Static stored properties are unavailable in generic types; the formal identity of such an
         // enum stays the library's default.
         let precomputes = enumDeclaration.genericParameterClause == nil && !context.lexicalContext.contains {
@@ -82,7 +85,35 @@ extension FiniteEnumExpansion {
                 """
             ]
         }
-        if !memberNames.contains("_formalKind"), let kind = finiteEnumFormalKind(enumDeclaration) {
+        let inherited = SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause)
+        if SourceDeclarationTypes.isModelValueEnum(inherited) {
+            let elements = enumDeclaration.memberBlock.members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }
+                .flatMap { declaration in declaration.elements.map { (element: $0, declaration: declaration) } }
+            let names = elements.map {
+                (swift: $0.element.name.text, formal: SourceDeclarationTypes.modelValueName(of: $0.element, in: $0.declaration))
+            }
+            if !memberNames.contains("tlaValue") {
+                let branches = names.map { "case .\($0.swift): .constant(\(String(reflecting: $0.formal)))" }.joined(separator: "\n")
+                members.append("public var tlaValue: SwiftTLA.TLAValue { switch self { \(raw: branches) } }")
+            }
+            if !enumDeclaration.memberBlock.members.contains(where: { $0.decl.is(InitializerDeclSyntax.self) }) {
+                let branches = names.map { "case .constant(\(String(reflecting: $0.formal))): self = .\($0.swift)" }
+                    .joined(separator: "\n")
+                members.append("""
+                    public init?(formalValue: SwiftTLA.TLAValue) {
+                        switch formalValue {
+                        \(raw: branches)
+                        default: return nil
+                        }
+                    }
+                    """)
+            }
+            if !memberNames.contains("_formalKind") {
+                members.append("public static var _formalKind: SwiftTLA._FormalKind { .constant }")
+            }
+        }
+        if !memberNames.contains("_formalKind"), !SourceDeclarationTypes.isModelValueEnum(inherited),
+           let kind = finiteEnumFormalKind(enumDeclaration) {
             members.append("public static var _formalKind: SwiftTLA._FormalKind { \(raw: kind) }")
         }
         if !memberNames.contains("defaultValue") {
@@ -104,7 +135,13 @@ extension FiniteEnumExpansion {
         guard SourceDeclarationTypes.infersFiniteEnumConformance(
             SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause)
         ) else { return [] }
-        return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.FiniteTLAValueDomain {}")]
+        let inherited = SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause)
+        let missing = Set(protocols.map { $0.trimmedDescription.components(separatedBy: ".").last ?? "" })
+        let conformances = ["FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum"]
+            .filter { missing.contains($0) && ($0 != "_ModelValueEnum" || SourceDeclarationTypes.isModelValueEnum(inherited)) }
+            .map { "SwiftTLA.\($0)" }
+        guard !conformances.isEmpty else { return [] }
+        return [try ExtensionDeclSyntax("extension \(type): \(raw: conformances.joined(separator: ", ")) {}")]
     }
 }
 

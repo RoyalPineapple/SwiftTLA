@@ -190,9 +190,7 @@ handles rather than another string lookup.
 
 ### Collections of modeled enum cases
 
-Use `Set<Int>` for ordinary integer sets. When a state field holds cases of a finite model enum, declare the enum as a `FormalCollectionElement` and write the field as `FormalSet<Choice>`. The generated machine exposes the same field type. Inserting a case twice keeps one member. Two distinct cases remain separate even if the enum supplies a custom Swift `==` that treats them as equal. Turing Consensus and Byzantine Paxos Consensus use this spelling for `state.chosen`.
-
-For a finite mapping between two modeled enums, use `FormalDictionary<Manager, Phase>`. In Transaction Commit the spec updates `state.resourceManagerStates[manager]`, and the running machine exposes that same typed dictionary.
+Write model collections with Swift's own types: `Set<Choice>` for a set of enum cases and `[Manager: Phase]` for a finite mapping. The compiler gives each element type its formal identity, so a finite enum needs no extra conformance. The generated machine exposes the same field types. In Transaction Commit the spec updates `state.resourceManagerStates[manager]`, and the running machine exposes that same typed dictionary.
 
 ### Names and display labels
 
@@ -206,11 +204,11 @@ field or action case an `@TLAName` only when its published name differs.
 
 ```swift
 struct Configuration {
-    @TLAName("RM") let resourceManagers: FormalSet<Manager>
+    @TLAName("RM") let resourceManagers: Set<Manager>
 }
 
 struct State {
-    @TLAName("rmState") var resourceManagerStates: FormalDictionary<Manager, Phase>
+    @TLAName("rmState") var resourceManagerStates: [Manager: Phase]
 }
 
 enum Action: Hashable, Sendable {
@@ -480,8 +478,12 @@ The exported bound name is longer than `entry`. When a step changes one key of
 a state dictionary that uses Swift's `Dictionary`, the generated machine's
 `send` changes that dictionary in place.
 
-A finite string-backed enum expression exposes its Swift `rawValue`. For example,
-a model value `d1` has the raw string `"d1"`. Comparing the enum cases directly
+A `CaseIterable` enum's backing type picks its TLA+ values. An enum with no raw
+type exports each case as a TLC model value named by the case; `@TLAName("D1")`
+on a case renames that value. A `String` enum exports its raw values as strings,
+and an `Int` enum exports its raw values as integers. The model declares no
+`tlaValue`; the compiler rejects one on an enum with no raw type. A string-backed
+enum expression exposes its Swift `rawValue`. Comparing the enum cases directly
 keeps their formal identities. In a validation binding, the parameter type
 determines the collection. `Bind(Prisoner, to: ["Alice", "Bob"])` supplies a set
 when `Prisoner` has type `Set<String>`.
@@ -669,6 +671,14 @@ checking and formal export.
 | `let validTime = Invariant { … }` | Uses the Swift binding as its formal name. |
 | `Reachable("Solution") { … }` | Makes `.Solution` available for selection. |
 | `LeadsTo("Progress", waiting, served)` | Makes `.Progress` available for temporal checking. |
+
+Inside `#spec`, a declaration registers itself where it appears. Write a `let`
+only when Swift reads the handle again, for example in `.usingSymmetry(_:)` or
+`.expect(_:_:)`. Write the name as a literal when nothing reads it:
+`Algorithm("Bakery") { … }`, `Validation("Small") {}`,
+`Symmetry("nodeSymmetry", nodes)`, `FairnessProfile("ISpec", excluding: […])`.
+A bare name after a `let` that already registered the declaration fails
+compilation.
 
 ### Declaring and selecting an invariant
 
@@ -890,8 +900,8 @@ Fairness belongs to behavior because it changes allowed executions.
 
 Symmetry is never inferred from a process population or a value type. The one
 exception is a model's key type parameter, below. In
-`#spec`, an immutable `let` binding owns each finite symmetry declaration, and
-the author registers that binding once:
+`#spec`, a finite symmetry declaration registers itself. Bind it with `let`
+when a scenario selects it, or give it a literal name when nothing does:
 
 ```swift
 let memberSymmetry = Symmetry(Set(Member.all))
@@ -918,16 +928,15 @@ Every configured value therefore selects its own members without changing the
 model's state or action types. Potential members of distinct symmetry
 declarations must remain disjoint.
 
-The Swift binding supplies the declaration's stable name and the generated
-TLA+ permutation operator name. An inline declaration, mutable binding, empty
-set, overlapping domains, composite member, or duplicate registration fails
+The Swift binding or the literal name supplies the declaration's stable name
+and the generated TLA+ permutation operator name. An unnamed declaration,
+mutable binding, empty set, overlapping domains, composite member, or duplicate registration fails
 compilation. The native checker retains the complete unreduced graph. A plain
 model export also keeps TLC unreduced; it retains the permutation operator so
 an explicit reduction request or validation scenario can select it.
 `usingSymmetry` selects one registered, model-owned declaration for that
 scenario's TLC configuration. Each configured member must be a TLC model value.
-A Swift enum member can supply one by returning `.constant(rawValue)` from
-`tlaValue`. Selecting a group over ordinary numbers, strings, or Booleans fails
+A Swift enum with no raw type supplies one for each case. Selecting a group over ordinary numbers, strings, or Booleans fails
 formal export. An absent selection keeps TLC unreduced, and a foreign or duplicate
 selection fails compilation. A selected temporal property or fair refinement
 also prevents symmetry reduction.
@@ -990,8 +999,7 @@ one covered by the published upstream liveness comparison.
 
 ```swift
 // In the spec
-let NonCriticalMayStutter = FairnessProfile(excluding: [Action.Label.nonCritical])
-NonCriticalMayStutter
+FairnessProfile("NonCriticalMayStutter", excluding: [Action.Label.nonCritical])
 
 // In DijkstraMutexChecks.threeProcessLiveness
 Run.run("Liveness3Processors", configuration: .init(processes: [.one, .two, .three]),
@@ -1096,8 +1104,8 @@ nothing.
   and otherwise as the permutations that keep each class of a configured
   `KeySymmetryClasses` constant in place. When every key is told apart, the
   export writes no symmetry.
-- Only keys that export as model values are permuted: `String` and `Int` keys
-  get no symmetry. The product sets no limit on a class's size; a bound on TLC's
+- Only keys that export as model values (enums with no raw type) are permuted:
+  `String` and `Int` keys get no symmetry. The product sets no limit on a class's size; a bound on TLC's
   work (its canonical form costs work in proportion to the group) belongs to the
   validation tooling, per case.
 - A scenario that selects a temporal property, and a model that declares an
@@ -1303,7 +1311,7 @@ TLC report its verdict separately from graph, property, and deadlock results.
 
 #### Configuration belongs to the model
 
-A field normally accepts the domain of its Swift type. Use `@TLADomain` when only a subset is legal. For example, `@TLADomain(NonEmptySubsets(of: DeviceID.all.assuming(FormalSet<DeviceID>.self)))` on `let devices: FormalSet<DeviceID>` requires at least one device. The generated configuration initializer throws for an empty set.
+A field normally accepts the domain of its Swift type. Use `@TLADomain` when only a subset is legal. For example, `@TLADomain(NonEmptySubsets(of: DeviceID.all.assuming(Set<DeviceID>.self)))` on `let devices: Set<DeviceID>` requires at least one device. The generated configuration initializer throws for an empty set.
 
 Dining Philosophers declares one input. Swift callers use `tableSize`, and the
 exported module uses the published constant `NP`.
@@ -1344,10 +1352,10 @@ the AP spanning-tree algorithm takes a node set, edges, a root and a distance
 bound. Its configuration includes these fields:
 
 ```swift
-@TLAName("Nodes") package let nodes: Set<FormalString>
-@TLAName("Root") package let root: FormalString
+@TLAName("Nodes") package let nodes: Set<String>
+@TLAName("Root") package let root: String
 @TLAName("MaxCardinality") package let maxCardinality: Int
-@TLAName("Edges") package let edges: Set<Set<FormalString>>
+@TLAName("Edges") package let edges: Set<Set<String>>
 ```
 
 Inside the spec, `Assume(nodes.contains(config.root) && config.maxCardinality >= nodes.count)`
@@ -1362,8 +1370,8 @@ package static let newRoot = Run.run("NewRoot",
 ```
 
 The published run and this two-node run use the same transition module.
-Their CFGs bind different constants. `FormalString` preserves the identity
-of the published TLA string values. [Model and configured runs](../Ports/Sources/UpstreamPorts/SpanningTree/APSpanTree.swift)
+Their CFGs bind different constants. The strings export as the published
+TLA string values. [Model and configured runs](../Ports/Sources/UpstreamPorts/SpanningTree/APSpanTree.swift)
 
 Set expressions support membership, cardinality, subset checks, union,
 intersection, difference, insertion, and removal. These operations preserve the
@@ -1619,7 +1627,7 @@ Fixed collections follow the member-ID parameter contract above. The
 `ModelCollection` API they replaced has been deleted.
 
 Registered refinements have model-owned property handles and participate in every scenario by default.
-Declaring the refinement registers it. Use the binding to refer to it in a validation scenario.
+Declaring the refinement registers it. Bind it with `let` to refer to it in a validation scenario, or give it a literal name when nothing does.
 `.expect(refinement, .violated)` changes the expected outcome without disabling the refinement or other checks.
 A distinct handle with the same name does not resolve to the registered refinement.
 Generated native checking and TLA+ export use the same resolved refinement identity and mappings.
@@ -1881,19 +1889,10 @@ The compiler diagnoses violations of these two rules at compile time.
 
 **One spelling of each collection type** (`mixedCollectionSpelling`). A model
 writes each collection type the same way everywhere in its `State`,
-`Configuration` and records. Choose either `Set<Node>` or `FormalSet<Node>`
-for a set of nodes, and either `[Key: Int]` or `FormalDictionary<Key, Int>`
-for a dictionary from `Key` to `Int`. Use `ZeroBasedSequence`
-for contiguous offsets starting at zero and `Dictionary` for sparse keys.
-To fix a spelling error, choose one representation and use it for every
-field of that type:
-
-```swift
-struct State {
-    var values: [Key: Int] = [.first: 1, .second: 2]
-    var formal: FormalDictionary<Key, Int> = [.first: 1, .second: 2]   // error: [Key: Int] is spelled two ways
-}
-```
+`Configuration` and records. Models write Swift's `Set`, `Dictionary` and
+`String`; SwiftTLA's formal collection types are internal to the package. Use
+`ZeroBasedSequence` for contiguous offsets starting at zero and `Dictionary`
+for sparse keys.
 
 **No hand-written equality in model state** (`customEqualityInModelState`).
 Model state compares every value by its formal identity: two values are equal
@@ -1901,21 +1900,18 @@ exactly when TLA+ says they are. A struct or enum that writes its own `==` or
 `hash(into:)` says something else, so it cannot be stored in `State`,
 `Configuration`, an action payload or a record those hold. To fix the error,
 remove the hand-written members and let Swift derive them, or model the
-distinction the custom equality was hiding as a field. A static
-`equal`/`hash(_:into:)` pair that declares a `FormalCollectionElement`'s
-identity is not custom equality.
+distinction the custom equality was hiding as a field. The static
+`equal`/`hash(_:into:)` pair the macro generates for a finite enum is not
+custom equality.
 
-Swift sets and dictionaries can use types whose Swift equality agrees with
-formal identity, including integers and enums with distinct formal values.
-`FormalSet` and `FormalDictionary` use formal identity for their members and
-keys.
+With custom equality ruled out, Swift equality agrees with formal identity for
+every model value, so Swift sets and dictionaries hold model values directly.
 
 An authored `[String: Int]` field keeps its type. Its Swift keys enter the model
 in Unicode NFC. A transition that tries to store a decomposed formal string as
 a Swift key fails even when the dictionary has no equivalent key. The generated
 machine also rejects any conversion that would merge keys and preserves its
-snapshot when a send fails. Use `FormalString` keys when different Unicode
-spellings must remain distinct.
+snapshot when a send fails.
 
 **Refinement mappings between two models' types.** A refinement maps the
 concrete model's state into the abstract model's. When the two models declare
@@ -2290,7 +2286,7 @@ Hosted equivalence is separate from settling the syntax and semantics.
 | ID | Decision |
 | --- | --- |
 | B-01 | Settled: typed parameter-dependent domains and model-owned finite scenario bindings use the same resolved parameter identities and generated `Configuration`; `Each` and dictionary state use stable member IDs, not application objects. Runner limits stop validation and never constrain the model. The fixed `ModelCollection` authoring API is removed. Acceptance still requires source-aligned tests and hosted parity for applicable configurations |
-| B-02 | Settled: name-bearing declarations use their specified immutable Swift binding or typed enum identity; `Algorithm("name")` and `Validation("name")` register inline. Declaring a named component also registers it. Inline control statements need no extra identity. Optional `label:` is presentation-only |
+| B-02 | Settled: name-bearing declarations use their specified immutable Swift binding or typed enum identity; `Algorithm("name")`, `Validation("name")`, `Symmetry("name", …)` and `FairnessProfile("name", excluding:)` register inline; a bare name after a registering `let` fails compilation. Declaring a named component also registers it. Inline control statements need no extra identity. Optional `label:` is presentation-only |
 | B-03 | Settled: typed `.expect(property, .violated)` and `.expectDeadlock(.violated)` change scenario admission only; checking retains its default selections and typed result shapes |
 | B-04 | Settled for this DSL surface: only the explicit bound-step, `Next`, process-member, and projected fairness forms above declare obligations; inner process steps have no independent handles. Explicit finite symmetry is opt-in for a registered, immutable binding; symmetry over a key type parameter is derived from the configuration. Only a safety-only TLC scenario may select either. Native checking remains unreduced. Unsupported scopes and reductions fail rather than silently changing meaning; independent parity evidence is still required |
 | B-05 | Bounded current contract: ordinary supported Swift values and the typed operations above retain their types; immutable local expressions, bound `Macro` statements and helper functions (a `static func` of the model whose body is `let`s and one expression, recursive like a TLA+ `RECURSIVE` operator when its parameters are values; its Swift meaning runs in the generated machine and its TLA+ meaning is one definition with an operator parameter for each closure parameter and a `LAMBDA` at each call; named cases: kvsnap and the SwiftTLA libraries) are the supported reuse forms, not arbitrary Swift function bodies. Inference must resolve completely before emission; checked `Int` arithmetic and other specified evaluation failures must agree in generated Swift and TLA+, including failure identity and evaluation order. Reachable overflow is a checking failure, not a compile-time rejection. One-based DSL sequence indices apply. Additional value or helper forms require a named case and a new native/formal contract |

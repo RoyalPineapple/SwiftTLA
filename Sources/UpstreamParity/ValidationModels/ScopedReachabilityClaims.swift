@@ -18,7 +18,7 @@ package enum ScopedReachabilityClaims {
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            let Ownership = Algorithm {
+            Algorithm("Ownership") {
                 Each(config.members, scoped: { member, process in
                     let visited = process.localVar(initial: false)
                     Do(Action.Label.visit) {
@@ -36,7 +36,6 @@ package enum ScopedReachabilityClaims {
                 })
                 Reachable("EitherOwns") { state.owner == 0 || state.owner == 1 }
             }
-            Ownership
             Reachable("Initial") { true }
 
         }

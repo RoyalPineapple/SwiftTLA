@@ -15,7 +15,7 @@ package enum SymmetryConformanceScope2: Sendable {
     }
 
     package struct State {
-        package var chosen: FormalDictionary<Member, Int>
+        package var chosen: [Member: Int]
     }
 
     package enum Action: Hashable, Sendable {
@@ -25,11 +25,10 @@ package enum SymmetryConformanceScope2: Sendable {
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ModelCollection2") { (scope: SpecificationScope) in
             let state = State.initially(in: scope,
-                chosen: .value(Function<Member, Int>.mapping { _ in 0 }.assuming(FormalDictionary<Member, Int>.self)))
+                chosen: .value(Function<Member, Int>.mapping { _ in 0 }.assuming(Dictionary<Member, Int>.self)))
             Constant("m0", Member.m0)
             Constant("m1", Member.m1)
-            let memberSymmetry = Symmetry(Set(Member.all))
-            memberSymmetry
+            Symmetry("memberSymmetry", Set(Member.all))
 
             Do(Action.Label.choose, over: Member.all) { member in
                 Guard(state.chosen[member] == 0)
@@ -53,7 +52,7 @@ package enum SymmetryConformanceScope3: Sendable {
     }
 
     package struct State {
-        package var chosen: FormalDictionary<Member, Int>
+        package var chosen: [Member: Int]
     }
 
     package enum Action: Hashable, Sendable {
@@ -63,12 +62,11 @@ package enum SymmetryConformanceScope3: Sendable {
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ModelCollection3") { (scope: SpecificationScope) in
             let state = State.initially(in: scope,
-                chosen: .value(Function<Member, Int>.mapping { _ in 0 }.assuming(FormalDictionary<Member, Int>.self)))
+                chosen: .value(Function<Member, Int>.mapping { _ in 0 }.assuming(Dictionary<Member, Int>.self)))
             Constant("m0", Member.m0)
             Constant("m1", Member.m1)
             Constant("m2", Member.m2)
-            let memberSymmetry = Symmetry(Set(Member.all))
-            memberSymmetry
+            Symmetry("memberSymmetry", Set(Member.all))
 
             Do(Action.Label.choose, over: Member.all) { member in
                 Guard(state.chosen[member] == 0)
@@ -92,7 +90,7 @@ package enum SymmetryConformanceScope4: Sendable {
     }
 
     package struct State {
-        package var chosen: FormalDictionary<Member, Int>
+        package var chosen: [Member: Int]
     }
 
     package enum Action: Hashable, Sendable {
@@ -102,13 +100,12 @@ package enum SymmetryConformanceScope4: Sendable {
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ModelCollection4") { (scope: SpecificationScope) in
             let state = State.initially(in: scope,
-                chosen: .value(Function<Member, Int>.mapping { _ in 0 }.assuming(FormalDictionary<Member, Int>.self)))
+                chosen: .value(Function<Member, Int>.mapping { _ in 0 }.assuming(Dictionary<Member, Int>.self)))
             Constant("m0", Member.m0)
             Constant("m1", Member.m1)
             Constant("m2", Member.m2)
             Constant("m3", Member.m3)
-            let memberSymmetry = Symmetry(Set(Member.all))
-            memberSymmetry
+            Symmetry("memberSymmetry", Set(Member.all))
 
             Do(Action.Label.choose, over: Member.all) { member in
                 Guard(state.chosen[member] == 0)
@@ -132,7 +129,7 @@ package enum SymmetryConformanceScope5: Sendable {
     }
 
     package struct State {
-        package var chosen: FormalDictionary<Member, Int>
+        package var chosen: [Member: Int]
     }
 
     package enum Action: Hashable, Sendable {
@@ -142,14 +139,13 @@ package enum SymmetryConformanceScope5: Sendable {
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ModelCollection5") { (scope: SpecificationScope) in
             let state = State.initially(in: scope,
-                chosen: .value(Function<Member, Int>.mapping { _ in 0 }.assuming(FormalDictionary<Member, Int>.self)))
+                chosen: .value(Function<Member, Int>.mapping { _ in 0 }.assuming(Dictionary<Member, Int>.self)))
             Constant("m0", Member.m0)
             Constant("m1", Member.m1)
             Constant("m2", Member.m2)
             Constant("m3", Member.m3)
             Constant("m4", Member.m4)
-            let memberSymmetry = Symmetry(Set(Member.all))
-            memberSymmetry
+            Symmetry("memberSymmetry", Set(Member.all))
 
             Do(Action.Label.choose, over: Member.all) { member in
                 Guard(state.chosen[member] == 0)

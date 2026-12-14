@@ -42,10 +42,8 @@ package enum TransitionPropertyClaims {
                     .eventually(state.value.count == config.limit)
                 ]),
                 else: .eventually(state.value.count == 1)))
-            let Two = SwiftTLA.Validation { Bind(config.limit, to: 2) }.expect(preservesParity, .violated)
-            Two
-            let Three = SwiftTLA.Validation { Bind(config.limit, to: 3) }.expect(preservesParity, .violated)
-            Three
+            SwiftTLA.Validation("Two") { Bind(config.limit, to: 2) }.expect(preservesParity, .violated)
+            SwiftTLA.Validation("Three") { Bind(config.limit, to: 3) }.expect(preservesParity, .violated)
         }
     }
 }

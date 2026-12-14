@@ -5,19 +5,15 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum SimplifiedPaxosModel {
-    package enum Replica: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Replica: CaseIterable {
         case r1, r2, r3, r4
-        package static let defaultValue = Self.r1
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum Value: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Value: CaseIterable {
         case v1, v2, v3, none, any
         package static let defaultValue = Self.none
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum MessageKind: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum MessageKind: String, CaseIterable {
         case prepare = "P1a", promise = "P1b", proposal = "P2a", vote = "P2b"
-        package var tlaValue: TLAValue { .string(rawValue) }
     }
     package struct Prepare: Hashable, Sendable {
         package let type: MessageKind
@@ -45,20 +41,20 @@ package enum SimplifiedPaxosModel {
     package typealias PhaseTwo = OneOf<Proposal, Vote>
     package typealias Message = OneOf<PhaseOne, PhaseTwo>
     package struct Configuration {
-        @TLADomain(FormalSet<FormalSet<Replica>>([[.r1, .r2, .r3, .r4]])) package let replicas: FormalSet<Replica>
-        @TLADomain(FormalSet<FormalSet<Value>>([[.v1, .v2, .v3]])) package let values: FormalSet<Value>
-        @TLADomain(FormalSet<FormalSet<FormalSet<Replica>>>([
+        @TLADomain(Set<Set<Replica>>([[.r1, .r2, .r3, .r4]])) package let replicas: Set<Replica>
+        @TLADomain(Set<Set<Value>>([[.v1, .v2, .v3]])) package let values: Set<Value>
+        @TLADomain(Set<Set<Set<Replica>>>([
             [[.r1, .r2, .r3], [.r1, .r2, .r4], [.r1, .r3, .r4], [.r2, .r3, .r4]]
         ]))
-        package let quorums: FormalSet<FormalSet<Replica>>
+        package let quorums: Set<Set<Replica>>
     }
 
     package struct State {
-        package var messages: FormalSet<Message> = FormalSet<Message>()
+        package var messages: Set<Message> = Set<Message>()
         package var decision: Value = .none
-        package var maxBallot: FormalDictionary<Replica, Int>
-        @TLAName("maxVBallot") package var lastVoteBallot: FormalDictionary<Replica, Int>
-        @TLAName("maxValue") package var lastVoteValue: FormalDictionary<Replica, Value>
+        package var maxBallot: [Replica: Int]
+        @TLAName("maxVBallot") package var lastVoteBallot: [Replica: Int]
+        @TLAName("maxValue") package var lastVoteValue: [Replica: Value]
     }
 
     package enum Action: String, CaseIterable, Sendable {
@@ -73,10 +69,10 @@ package enum SimplifiedPaxosModel {
             let values = config.values
             let ballots = IntRange(0, through: 2)
             let quorums = config.quorums
-            let initialBallots = FormalDictionary<Replica, Int>.mapping(over: replicas) { _ in 0 }
+            let initialBallots = Dictionary<Replica, Int>.mapping(over: replicas) { _ in 0 }
             let state = State.initially(in: scope,
                 maxBallot: .value(initialBallots), lastVoteBallot: .value(initialBallots),
-                lastVoteValue: .value(FormalDictionary<Replica, Value>.mapping(over: replicas) { _ in Value.none }))
+                lastVoteValue: .value(Dictionary<Replica, Value>.mapping(over: replicas) { _ in Value.none }))
 
             Assume(!values.contains(Value.any) && !values.contains(Value.none))
             Assume(quorums.allSatisfy { q in q.isSubset(of: replicas) && replicas.count.integerDivided(by: 2) < q.count })
@@ -164,8 +160,7 @@ package enum SimplifiedPaxosModel {
             }
             Temporal("PaxosConsistency", .alwaysStep(on: state.decision) { before, after in before == Value.none })
             // Check the selected step property on the full graph; the published CFG also uses symmetry.
-            let paxosSymmetry = Symmetry(independently: values, replicas)
-            paxosSymmetry
+            Symmetry("paxosSymmetry", independently: values, replicas)
         }
     }
 }

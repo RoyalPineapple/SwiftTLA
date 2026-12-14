@@ -512,15 +512,15 @@ private extension AuthoredSwiftType {
         case .int: return "Swift.Int"
         case .bool: return "Swift.Bool"
         case .swiftString: return "Swift.String"
-        case .formalString: return "SwiftTLA.FormalString"
+        case .formalString: return "SwiftTLA._NativeString"
         case .nominal(let name): return name
         case .parameter, .builder: return nil
         case .optional(let element): return element.concreteTypeSpelling.map { $0 + "?" }
         case .array(let element): return genericType("Swift.Array", [element])
         case .swiftSet(let element): return genericType("Swift.Set", [element])
-        case .formalSet(let element): return genericType("SwiftTLA.FormalSet", [element])
+        case .formalSet(let element): return genericType("SwiftTLA._NativeSet", [element])
         case .swiftDictionary(let key, let value): return genericType("Swift.Dictionary", [key, value])
-        case .formalDictionary(let key, let value): return genericType("SwiftTLA.FormalDictionary", [key, value])
+        case .formalDictionary(let key, let value): return genericType("SwiftTLA._NativeDictionary", [key, value])
         case .zeroBasedSequence(let element): return genericType("SwiftTLA.ZeroBasedSequence", [element])
         case .oneOf(let first, let second): return genericType("SwiftTLA.OneOf", [first, second])
         case .tuple(let elements):

@@ -6,9 +6,8 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum ReadersWritersModel {
-    package enum RequestKind: String, TLAValueType {
+    package enum RequestKind: String, CaseIterable {
         case read, write
-        package static var defaultValue: Self { .read }
     }
 
     package struct Request: Hashable, Sendable {

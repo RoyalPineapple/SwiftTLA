@@ -264,8 +264,8 @@ extension NativeSwiftEmitter {
 
             \(model.isPair ? "" : "private ")static func _effectObservations(in snapshot: Snapshot) throws -> [SwiftTLA.TransitionEffectObservation] {
                 try snapshot.\(variable(slot.id)).map { item in
-                    SwiftTLA.TransitionEffectObservation(signature: \(signature).formalString, arguments: try \(arguments).map { argument in
-                        try .init(tag: \(values[0]), integer: \(values[1]), string: \(values[2]).formalString, boolean: \(values[3]))
+                    SwiftTLA.TransitionEffectObservation(signature: \(signature), arguments: try \(arguments).map { argument in
+                        try .init(tag: \(values[0]), integer: \(values[1]), string: \(values[2]), boolean: \(values[3]))
                     })
                 }
             }

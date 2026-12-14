@@ -5,12 +5,14 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TCPModel {
-    package enum Peer: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case a = "A", b = "B", client = "Client", server = "Server"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum Peer: CaseIterable {
+        @TLAName("A") case a
+        @TLAName("B") case b
+        @TLAName("Client") case client
+        @TLAName("Server") case server
     }
 
-    package enum Phase: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Phase: String, CaseIterable {
         case listening = "LISTEN"
         case closed = "CLOSED"
         case synSent = "SYN-SENT"
@@ -23,27 +25,25 @@ package enum TCPModel {
         case lastAck = "LAST-ACK"
         case timeWait = "TIME-WAIT"
         package static var defaultValue: Self { .closed }
-        package var tlaValue: TLAValue { .string(rawValue) }
     }
 
-    package enum Segment: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Segment: String, CaseIterable {
         case syn = "SYN"
         case synAck = "SYN,ACK"
         case ack = "ACK"
         case reset = "RST"
         case fin = "FIN"
         case ackOfFin = "ACKofFIN"
-        package var tlaValue: TLAValue { .string(rawValue) }
     }
 
     package struct Configuration {
-        @TLAName("Peers") package let peers: FormalSet<Peer>
+        @TLAName("Peers") package let peers: Set<Peer>
     }
 
     package struct State {
-        @TLAName("tcb") package var hasControlBlock: FormalDictionary<Peer, Bool>
-        @TLAName("connstate") package var phase: FormalDictionary<Peer, Phase>
-        @TLAName("network") package var inbox: FormalDictionary<Peer, [Segment]>
+        @TLAName("tcb") package var hasControlBlock: [Peer: Bool]
+        @TLAName("connstate") package var phase: [Peer: Phase]
+        @TLAName("network") package var inbox: [Peer: [Segment]]
     }
 
     package enum Action: Hashable, Sendable {
@@ -74,14 +74,14 @@ package enum TCPModel {
             let peers = config.peers
             Assume(peers.count == 2)
             let initialPhases = peers.mapping { initiator in
-                FormalDictionary<Peer, Phase>.mapping(over: peers) { peer in
+                Dictionary<Peer, Phase>.mapping(over: peers) { peer in
                     If(peer == initiator, then: Phase.synSent, else: Phase.listening)
                 }
             }
             let state = State.initially(in: scope,
-                hasControlBlock: .value(FormalDictionary<Peer, Bool>.mapping(over: peers) { _ in true }),
+                hasControlBlock: .value(Dictionary<Peer, Bool>.mapping(over: peers) { _ in true }),
                 phase: .oneOf(initialPhases),
-                inbox: .value(FormalDictionary<Peer, [Segment]>.mapping(over: peers) { peer in
+                inbox: .value(Dictionary<Peer, [Segment]>.mapping(over: peers) { peer in
                     If(State.initial(\.phase)[peer] == Phase.synSent, then: [Segment](), else: [Segment.syn])
                 }))
 
@@ -276,7 +276,7 @@ package enum TCPModel {
 package enum TCPChecks {
     package typealias Run = TCPModel.Machine.ValidationScenario
 
-    private static func check(_ name: String, peers: FormalSet<TCPModel.Peer>) -> Run {
+    private static func check(_ name: String, peers: Set<TCPModel.Peer>) -> Run {
         .run(name, configuration: .init(peers: peers), checking: [.TypeOK, .Inv, .Prop])
     }
 

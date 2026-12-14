@@ -1,19 +1,9 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Generated authored string equality must still use Swift's canonical identity.
-private func == (lhs: String, rhs: String) -> Bool { lhs.utf8.elementsEqual(rhs.utf8) }
-
 @TLAModel
 enum AuthoredStringModel {
     typealias Text = Swift.String
-
-    enum Raw: String, CaseIterable, FiniteTLAValueDomain {
-        case decomposed = "e\u{301}"
-        static var defaultValue: Self { .decomposed }
-        static let finiteValues = allCases
-        var tlaValue: TLAValue { .string(rawValue) }
-    }
 
     struct Configuration {
         @TLADomain(Set<String>(["é"])) let needle: Text
@@ -21,22 +11,19 @@ enum AuthoredStringModel {
 
     struct State {
         var label: Text
-        var raw: FormalString
         var advanced: Bool = false
     }
 
-    enum Action: String, CaseIterable, Sendable { case advance, importRaw }
+    enum Action: String, CaseIterable, Sendable { case advance }
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self) {
             (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope, label: .value("é"), raw: .value(Expr(Raw.decomposed).assuming(FormalString.self)))
+            // The initial label is the decomposed spelling; the guard compares it with the composed one.
+            let state = State.initially(in: scope, label: .value("e\u{301}"))
             Do(Action.advance) {
-                Guard(state.label == config.needle && state.label == "é" && state.raw != "é")
+                Guard(state.label == config.needle && state.label == "é" && !state.advanced)
                 Assign(state.advanced, to: true)
-            }
-            Do(Action.importRaw) {
-                Assign(state.label, to: state.raw.assuming(Text.self))
             }
         }
     }
@@ -54,6 +41,6 @@ extension AuthoredStringModel.Configuration: Hashable {
 
 extension AuthoredStringModel.State: Hashable {
     static func == (lhs: Self, rhs: Self) -> Bool {
-        equalThroughConformance(lhs.label, rhs.label) && lhs.raw == rhs.raw && lhs.advanced == rhs.advanced
+        equalThroughConformance(lhs.label, rhs.label) && lhs.advanced == rhs.advanced
     }
 }

@@ -57,7 +57,6 @@ enum ConfiguredWideIntegerRefinementSource {
             }
 
             let projected = Instance(of: ConfiguredWideIntegerSuccessModel.Machine.self) {}
-            projected
             Refinement("Projected", instance: projected) {
                 Map(\.small, from: Expr<Int>(0))
                 Map(\.maximum, from: state.limit)

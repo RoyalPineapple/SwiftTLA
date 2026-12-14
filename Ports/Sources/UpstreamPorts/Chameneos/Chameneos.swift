@@ -7,18 +7,16 @@ import SwiftTLAMacros
 // Upstream: specifications/Chameneos/Chameneos.tla
 @TLAModel
 package enum ChameneosModel {
-    package enum Hue: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Hue: String, CaseIterable {
         case blue, red, yellow
     }
 
-    package enum FadedToken: String, CaseIterable, FiniteTLAValueDomain {
-        case faded = "Faded"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum FadedToken: CaseIterable {
+        @TLAName("Faded") case faded
     }
 
-    package enum EmptyMeetingPlace: String, CaseIterable, FiniteTLAValueDomain {
-        case empty = "MeetingPlaceEmpty"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum EmptyMeetingPlace: CaseIterable {
+        @TLAName("MeetingPlaceEmpty") case empty
     }
 
     package typealias Color = OneOf<Hue, FadedToken>

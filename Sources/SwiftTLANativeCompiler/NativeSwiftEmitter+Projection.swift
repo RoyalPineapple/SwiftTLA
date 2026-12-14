@@ -72,7 +72,8 @@ extension NativeSwiftEmitter {
         case .parameter: return "\(value).tlaValue"
         case .int: return "SwiftTLA._nativeFormalInt(\(value))"
         case .bool: return "SwiftTLA.TLAValue.bool(\(value))"
-        case .string: return "SwiftTLA._nativeFormalString(\(value).formalString)"
+        // A caller can supply a stored string that is not composed. An enum's raw value keeps its exact spelling.
+        case .string: return "SwiftTLA._nativeFormalString(SwiftTLA._nativeSwiftString(\(value)))"
         case .modelValue: return "SwiftTLA.TLAValue.constant(\(value).rawValue)"
         case .controlLocation:
             return switching(program.layout.controlLocations.map {
@@ -139,7 +140,7 @@ extension NativeSwiftEmitter {
         case .bool:
             return decode("guard case .boolean(let result) = \(value) else { \(invalid) }; return result")
         case .string:
-            return decode("guard case .string(let result) = \(value) else { \(invalid) }; return SwiftTLA._NativeString(formalString: result)")
+            return decode("guard case .string(let result) = \(value) else { \(invalid) }; return SwiftTLA._nativeSwiftString(result)")
         case .modelValue:
             return decode("guard case .string(let name) = \(value), let result = _ModelValue(rawValue: name) else { \(invalid) }; return result")
         case .named(let name) where program.enums.variants[name] != nil:
@@ -285,7 +286,7 @@ extension NativeSwiftEmitter {
         // String keys project as strings and model values as constants: known only when the keys are seen.
         case .parameter: return .mixed
         case .int: return .integers
-        case .string: return .strings { "\($0).formalString" }
+        case .string: return .strings { "\($0)" }
         case .controlLocation:
             let locations = program.layout.controlLocations
             return classify(locations.map { .string($0.formalName) }, cases: locations.map { "location\($0.id.ordinal)" })
@@ -324,7 +325,7 @@ extension NativeSwiftEmitter {
             case .parameter: return "try out.projected(value.tlaValue)"
             case .int: return "try out.integer(value)"
             case .bool: return "try out.boolean(value)"
-            case .string: return "try out.string(value.formalString)"
+            case .string: return "try out.string(value)"
             case .modelValue:
                 let cases = typeDeclarations.modelValueCases.sorted { $0.key < $1.key }
                 guard !cases.isEmpty else { throw unsupported("model value without cases") }

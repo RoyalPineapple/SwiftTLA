@@ -10,12 +10,11 @@ enum GeneratedStorageAccess {
 
   static var spec: TLASpec {
     #spec(State.self, actions: Action.self) { state in
-      let generatedStorageAccess = Algorithm(label: "GeneratedStorageAccess") {
+      Algorithm("generatedStorageAccess", label: "GeneratedStorageAccess") {
         Do(Action.advance, when: state.value < 1) {
           state.value.set(state.value + 1)
         }
       }
-      generatedStorageAccess
     }
   }
 }

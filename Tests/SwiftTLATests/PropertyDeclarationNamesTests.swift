@@ -80,7 +80,7 @@ struct PropertyDeclarationNamesTests {
         let build = try buildExternalConsumer("InvalidModelProperty")
         #expect(build.status != 0)
         let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-        for line in [37, 38, 44, 45] {
+        for line in [37, 38, 43, 44] {
             #expect(errors.contains {
                 $0.contains("InvalidModelProperty.swift:\(line):")
                     && $0.contains("A property label requires one nonempty string literal without interpolation.")

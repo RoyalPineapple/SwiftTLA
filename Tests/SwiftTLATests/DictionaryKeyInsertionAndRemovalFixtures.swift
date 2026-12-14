@@ -164,7 +164,7 @@ enum SequentialTally {
                 pending: .value(config.input),
                 tally: .value([:]))
 
-            let tally = Algorithm(label: "SequentialTally") {
+            Algorithm("tally", label: "SequentialTally") {
                 While(Action.count, state.pending.count > 0) {
                     If(state.tally.keys.contains(state.pending.head())) {
                         state.tally.updateValue(state.tally[state.pending.head()] + 1, forKey: state.pending.head())
@@ -180,7 +180,6 @@ enum SequentialTally {
                     state.cursor.set(state.cursor + 1)
                 }
             }
-            tally
         }
     }
 }

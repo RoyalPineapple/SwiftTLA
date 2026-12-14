@@ -63,17 +63,15 @@ enum DecisiveConstraintCounter {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "DecisiveConstraintCounter") { state in
-            let counter = Algorithm(label: "Counter") {
+            Algorithm("counter", label: "Counter") {
                 Do(Action.advance) {
                     Assign(state.value, to: state.value + 1)
                     Goto(Action.advance)
                 }
                 StateConstraint(state.value < 2)
             }
-            counter
             let belowTwo = Invariant { state.value < 2 }
-            let boundary = Validation(label: "Boundary") {}.expect(belowTwo, .violated)
-            boundary
+            Validation("boundary", label: "Boundary") {}.expect(belowTwo, .violated)
         }
     }
 }

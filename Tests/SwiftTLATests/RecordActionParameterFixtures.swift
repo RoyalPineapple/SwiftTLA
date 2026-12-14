@@ -44,11 +44,8 @@ enum RecordActionParameterModel {
 
 @TLAModel
 enum BoundedPacketActionModel {
-    enum Symbol: String, CaseIterable, FiniteTLAValueDomain {
+    enum Symbol: CaseIterable {
         case first, second
-        static let finiteValues = allCases
-        static var defaultValue: Self { .first }
-        var tlaValue: TLAValue { .constant(rawValue) }
     }
     struct Packet: Hashable, Sendable {
         let elements: [Symbol]

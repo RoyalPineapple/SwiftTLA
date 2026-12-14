@@ -14,15 +14,14 @@ enum Counter {
         static var defaultValue: Self { .only }
         static let finiteValues: [Node] = [.only]
 
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
-    struct Car: Hashable, Sendable, FormalCollectionElement {
+    struct Car: Hashable, Sendable {
         let floor: Int
         let doorsOpen: Bool
     }
 
-    enum CarID: String, FiniteTLAValueDomain, FormalCollectionElement {
+    enum CarID: String, FiniteTLAValueDomain {
         case one
         case two
 
@@ -32,7 +31,7 @@ enum Counter {
 
     struct State {
         var value = 0
-        var cars: FormalDictionary<CarID, Car> = [
+        var cars: [CarID: Car] = [
             CarID.one: Car(floor: 1, doorsOpen: false),
             CarID.two: Car(floor: 2, doorsOpen: false)
         ]
@@ -40,7 +39,7 @@ enum Counter {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let counterAlgorithm = Algorithm(label: "Counting algorithm") {
+            Algorithm("counterAlgorithm", label: "Counting algorithm") {
                 Each(Node.all, scoped: { _, process in
                     let visits = process.localVar(initial: 0)
                     Do(Action.Label.advance, when: state.value < 1) {
@@ -51,11 +50,8 @@ enum Counter {
                     }
                 })
             }
-            counterAlgorithm
-            let complete = Validation(label: "Complete run") {}.checkingDeadlock(false)
-            complete
-            let repeated = Validation(label: "Complete run") {}.checkingDeadlock(false)
-            repeated
+            Validation("complete", label: "Complete run") {}.checkingDeadlock(false)
+            Validation("repeated", label: "Complete run") {}.checkingDeadlock(false)
         }
     }
 }

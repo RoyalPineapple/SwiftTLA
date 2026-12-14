@@ -24,10 +24,8 @@ enum NativeRefinementCounter {
 
             SwiftTLA.Action("advance") { state.count.becomes(state.count + 1).when(state.count < 4) }
             let instance = Instance("Counter", of: abstract)
-            instance
-            let Refines = Refinement(instance: instance,
+            Refinement("Refines", instance: instance,
                 mappings: [.init(Var<Pair<Int, Int>>("value"), from: Pair<Int, Int>.literal(state.count / 2, 0))])
-            Refines
         }
     }
 }
@@ -56,9 +54,7 @@ enum InvalidNativeRefinement {
             Eventually("ReachesFour", state.count == 4)
             SwiftTLA.Action("advance") { state.count.becomes(state.count + 2).when(state.count < 2) }
             let instance = Instance("Counter", of: abstract)
-            instance
-            let Refines = Refinement(instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
-            Refines
+            Refinement("Refines", instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
         }
     }
 }
@@ -84,9 +80,7 @@ enum FairNativeRefinement {
 
             SwiftTLA.Action("advance") { state.count.becomes(state.count + 1).when(state.count < 2) }
             let instance = Instance("Counter", of: abstract)
-            instance
-            let Refines = Refinement(instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
-            Refines
+            Refinement("Refines", instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
         }
     }
 }
@@ -113,9 +107,7 @@ enum FairConcreteRefinement {
             SwiftTLA.Action("advance") { state.count.becomes(state.count + 1).when(state.count < 2) }
             WeakFairnessNext()
             let instance = Instance("Counter", of: abstract)
-            instance
-            let Refines = Refinement(instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
-            Refines
+            Refinement("Refines", instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
         }
     }
 }
@@ -142,9 +134,7 @@ enum StoppedConcreteRefinement {
             SwiftTLA.Action("advance") { state.count.becomes(state.count + 1).when(state.count < 1) }
             WeakFairnessNext()
             let instance = Instance("Counter", of: abstract)
-            instance
-            let Refines = Refinement(instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
-            Refines
+            Refinement("Refines", instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
         }
     }
 }
@@ -179,11 +169,9 @@ enum EnablednessNativeRefinement {
             advance
             WeakFairnessNext()
             let instance = Instance("Counter", of: abstract)
-            instance
-            let Refines = Refinement(instance: instance, mappings: [
+            Refinement("Refines", instance: instance, mappings: [
                 .init(Var<Bool>("enabled"), from: StateExpr.enabled(advance))
             ])
-            Refines
         }
     }
 }
@@ -201,9 +189,7 @@ enum RejectedAbstractAssumptionRefinement {
                 Assume(false)
             }
             let instance = Instance("Counter", of: abstract)
-            instance
-            let Refines = Refinement(instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
-            Refines
+            Refinement("Refines", instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
         }
     }
 }
@@ -221,9 +207,7 @@ enum RejectedConcreteAssumptionRefinement {
             }
             Assume(false)
             let instance = Instance("Counter", of: abstract)
-            instance
-            let Refines = Refinement(instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
-            Refines
+            Refinement("Refines", instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
         }
     }
 }

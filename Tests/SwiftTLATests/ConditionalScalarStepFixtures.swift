@@ -31,7 +31,7 @@ enum ConditionalScalarScan {
                 total: .oneOf(SetExpr<Int>.literal(0, 3, 9223372036854775807)),
                 bound: .oneOf(IntRange(0, through: 3)))
 
-            let scan = Algorithm(label: "ConditionalScalarScan") {
+            Algorithm("scan", label: "ConditionalScalarScan") {
                 While(Action.scan, state.cursor < state.bound) {
                     If(config.input[state.cursor + 1] < 0) {
                         Assign(state.total, to: state.total + state.total)
@@ -50,7 +50,6 @@ enum ConditionalScalarScan {
                     Assign(state.parked, to: config.input[state.bound])
                 }
             }
-            scan
         }
     }
 }

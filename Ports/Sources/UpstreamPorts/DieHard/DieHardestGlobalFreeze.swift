@@ -7,13 +7,13 @@ import SwiftTLAMacros
 @TLAModel
 package enum DieHardestGlobalFreezeModel {
     package struct Configuration {
-        @TLAName("Capacities") @TLADomain(Set<[[FormalString: Int]]>([[["j1": 9, "j2": 10], ["j1": 1, "j2": 3]]])) package let capacities: [[FormalString: Int]]
-        @TLAName("Goal") @TLADomain(Set<Int>([2])) package let goal: Int
+        @TLAName("Capacities") @TLADomain(Set<[[String: Int]]>([[["j1": 9, "j2": 10], ["j1": 1, "j2": 3]]])) package let capacities: [[String: Int]]
+        @TLAName("Goal") package let goal: Int
     }
 
     package struct State {
-        package var c1: [FormalString: Int]
-        package var c2: [FormalString: Int]
+        package var c1: [String: Int]
+        package var c2: [String: Int]
         package var s1: Int = 0
         package var s2: Int = 0
     }
@@ -30,8 +30,8 @@ package enum DieHardestGlobalFreezeModel {
             let firstFreeze = scope.checkingRegister(as: Int.self, initial: 999)
             let secondFreeze = scope.checkingRegister(as: Int.self, initial: 999)
             let state = State.initially(in: scope,
-                c1: .value(Dictionary<FormalString, Int>.mapping(over: capacities[1].keys) { _ in 0 }),
-                c2: .value(Dictionary<FormalString, Int>.mapping(over: capacities[2].keys) { _ in 0 }))
+                c1: .value(Dictionary<String, Int>.mapping(over: capacities[1].keys) { _ in 0 }),
+                c2: .value(Dictionary<String, Int>.mapping(over: capacities[2].keys) { _ in 0 }))
 
             Do(Action.nextParallelGlobalFreeze) {
                 If(scope.checkingLevel >= firstFreeze) {

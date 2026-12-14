@@ -40,13 +40,6 @@ package enum BakeryModel {
                 num: .oneOf(Functions(from: Procs, to: Nat)),
                 flag: .oneOf(Functions(from: Procs, to: Set<Bool>([false, true]))))
             Algorithm("Bakery") {
-                let MutualExclusion = Invariant {
-                    Procs.allSatisfy { first in
-                        Procs.allSatisfy { second in
-                            first == second || !(At(Action.Label.cs, first) && At(Action.Label.cs, second))
-                        }
-                    }
-                }
                 Each(Procs, fairness: .weak(excluding: [Action.Label.ncs])) { (selfID: ProcessIdentifier<Int>, scope: ProcessScope) in
                     let unchecked: LocalVariable<Set<Int>> = scope.localVar(in: Subsets(of: Procs))
                     let max: LocalVariable<Int> = scope.localVar(in: Nat)
@@ -174,7 +167,13 @@ package enum BakeryModel {
                     InitialStates(satisfying: Inv)
                 }
 
-                MutualExclusion
+                Invariant("MutualExclusion") {
+                    Procs.allSatisfy { first in
+                        Procs.allSatisfy { second in
+                            first == second || !(At(Action.Label.cs, first) && At(Action.Label.cs, second))
+                        }
+                    }
+                }
             }
         }
     }

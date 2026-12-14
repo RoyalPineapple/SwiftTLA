@@ -5,18 +5,19 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum BufferedRandomAccessFileModel {
-    package enum Byte: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case a = "A", b = "B", arbitrary = "ArbitrarySymbol"
+    package enum Byte: CaseIterable {
+        @TLAName("A") case a
+        @TLAName("B") case b
+        @TLAName("ArbitrarySymbol") case arbitrary
         package static var defaultValue: Self { .arbitrary }
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package struct FileArray: Hashable, Sendable, FormalCollectionElement {
+    package struct FileArray: Hashable, Sendable {
         package let elems: [Byte]
     }
     package struct Configuration {
-        @TLAName("MaxOffset") @TLADomain(IntRange(3, through: 3)) package let maxOffset: Int
-        @TLAName("BuffSz") @TLADomain(IntRange(2, through: 2)) package let bufferSize: Int
-        @TLAName("Symbols") @TLADomain(FormalSet<FormalSet<Byte>>([[.a, .b]])) package let symbols: FormalSet<Byte>
+        @TLAName("MaxOffset") package let maxOffset: Int
+        @TLAName("BuffSz") package let bufferSize: Int
+        @TLAName("Symbols") @TLADomain(Set<Set<Byte>>([[.a, .b]])) package let symbols: Set<Byte>
     }
 
     package struct State {
@@ -153,8 +154,7 @@ package enum BufferedRandomAccessFileModel {
                 Map(\.content, projecting: logicalFile)
                 Map(\.pointer, from: state.cursor)
             }
-            let symbolSymmetry = Symmetry(symbols)
-            symbolSymmetry
+            Symmetry("symbolSymmetry", symbols)
         }
     }
 }

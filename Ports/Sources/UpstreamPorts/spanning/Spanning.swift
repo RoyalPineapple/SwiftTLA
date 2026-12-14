@@ -6,9 +6,8 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum SpanningModel {
-    package enum MissingParent: String, CaseIterable, FiniteTLAValueDomain {
-        case none = "NoPrnt"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum MissingParent: CaseIterable {
+        @TLAName("NoPrnt") case none
     }
 
     package struct Configuration {

@@ -17,13 +17,12 @@ package enum OrderedOverflowModel {
         #spec(State.self, actions: Action.self, named: "OrderedOverflow") { state in
             // A step is a PlusCal label and assigns each variable once, so the second addition reads
             // the first one's result through `next`.
-            let algorithm = Algorithm(label: "OrderedOverflow") {
+            Algorithm("algorithm", label: "OrderedOverflow") {
                 Do(Action.advance) {
                     Assign(state.next, to: state.count + 1)
                     Assign(state.count, to: state.next + 1)
                 }
             }
-            algorithm
         }
     }
 }

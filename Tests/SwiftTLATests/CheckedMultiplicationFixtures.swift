@@ -18,10 +18,9 @@ enum CheckedMultiplicationOverflow {
                 count: .oneOf(Set<Int>([
                     3, 9_223_372_036_854_775_807, -9_223_372_036_854_775_807
                 ])))
-            let algorithm = Algorithm(label: "CheckedMultiplicationOverflow") {
+            Algorithm("algorithm", label: "CheckedMultiplicationOverflow") {
                 Do(Action.advance) { Assign(state.count, to: state.count * 2) }
             }
-            algorithm
         }
     }
 }

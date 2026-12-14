@@ -7,21 +7,17 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum EWD840AnimationModel {
-    package enum Color: String, TLAValueType {
+    package enum Color: String, CaseIterable {
         case white
         case black
-
-        package static var defaultValue: Self { .white }
     }
 
-    package enum AnimationAction: String, TLAValueType {
+    package enum AnimationAction: String, CaseIterable {
         case initial = "init"
         case initiateProbe = "InitiateProbe"
         case passToken = "PassToken"
         case sendMessage = "SendMsg"
         case deactivate = "Deactivate"
-
-        package static var defaultValue: Self { .initial }
     }
 
     package struct AnimationHistory: Hashable, Sendable {

@@ -22,27 +22,22 @@ package enum RefinementScenarioCounter {
                 }
                 UnitLoop
             }
-            let Loop = Algorithm {
+            Algorithm("Loop") {
                 While(Action.advance, true) {
                     Guard(state.count < 2)
                     Assign(state.count, to: state.count + config.stride)
                 }
                 Invariant("bounded") { state.count <= 3 }
             }
-            Loop
             let target = Instance("Target", of: abstract)
-            target
             let UnitSteps = Refinement(instance: target,
                 mappings: [.init(Var<Int>("value"), from: StateExpr.variable("count"))],
                 label: "Unit-step behavior")
-            UnitSteps
-            let unitSteps = SwiftTLA.Validation(label: "Unit steps") { Bind(config.stride, to: 1) }
+            SwiftTLA.Validation("unitSteps", label: "Unit steps") { Bind(config.stride, to: 1) }
                 .expectDeadlock(.violated)
-            unitSteps
-            let skippedStep = SwiftTLA.Validation(label: "Skipped step") { Bind(config.stride, to: 2) }
+            SwiftTLA.Validation("skippedStep", label: "Skipped step") { Bind(config.stride, to: 2) }
                 .expect(UnitSteps, .violated)
                 .expectDeadlock(.violated)
-            skippedStep
         }
     }
 }

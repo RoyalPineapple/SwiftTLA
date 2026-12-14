@@ -10,7 +10,6 @@ private enum ActorCounter {
 
         static var defaultValue: Self { .only }
         static let finiteValues: [Self] = [.only]
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     struct State {
@@ -24,7 +23,7 @@ private enum ActorCounter {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ActorCounter") { state in
-            let actorCounter = Algorithm(label: "ActorCounter") {
+            Algorithm("actorCounter", label: "ActorCounter") {
                 Each(Process.all) { _ in
                     Do(Action.advance, when: state.count < 1) {
                         Assign(state.count, to: state.count + 1)
@@ -32,7 +31,6 @@ private enum ActorCounter {
                     }
                 }
             }
-            actorCounter
         }
     }
 }

@@ -1,17 +1,11 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+/// Strings are Unicode NFC, so a composed "é" and a decomposed "e\u{301}" are one dictionary key.
 @TLAModel
 enum FormalUnicodeKeyTransition {
-    enum Raw: String, CaseIterable, FiniteTLAValueDomain {
-        case decomposed = "e\u{301}"
-        static var defaultValue: Self { .decomposed }
-        static let finiteValues = allCases
-        var tlaValue: TLAValue { .string(rawValue) }
-    }
-
     struct State {
-        var values: [FormalString: Int]
+        var values: [String: Int]
         var updated: Bool = false
     }
 
@@ -19,11 +13,11 @@ enum FormalUnicodeKeyTransition {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let composed = Expr<FormalString>("é")
-            let decomposed = Expr(Raw.decomposed).assuming(FormalString.self)
-            let keys = SetExpr<FormalString>.literal(composed, decomposed)
+            let composed = Expr<String>("é")
+            let decomposed = Expr<String>("e\u{301}")
+            let keys = SetExpr<String>.literal(composed, decomposed)
             let state = State.initially(in: scope,
-                values: .value(Dictionary<FormalString, Int>.mapping(over: keys) { key in
+                values: .value(Dictionary<String, Int>.mapping(over: keys) { key in
                     If(key == composed, then: 10, else: 20)
                 }))
 
@@ -32,9 +26,8 @@ enum FormalUnicodeKeyTransition {
                 state.values[decomposed].set(21)
                 state.updated.set(true)
             }
-            Invariant("ReadsBothKeys") {
-                state.values[composed] == 10
-                    && If(state.updated, then: state.values[decomposed] == 21, else: state.values[decomposed] == 20)
+            Invariant("ReadsOneKey") {
+                state.values[composed] == If(state.updated, then: 21, else: 10)
             }
         }
     }

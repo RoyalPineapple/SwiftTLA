@@ -25,8 +25,6 @@ struct AlgorithmPlusCalRendererTests {
 
         static var defaultValue: Self { .left }
         static let finiteValues: [Node] = [.left, .right]
-
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     @Test("Both exporters declare model values from typed algorithm state")
@@ -485,7 +483,7 @@ struct AlgorithmPlusCalRendererTests {
     @Test("#spec preserves distinct authored binder locations")
     func macroPreservesDistinctAuthoredBinderLocations() throws {
         let spec = #spec("MacroBinderLocations") {
-            let algorithm = Algorithm(label: "MacroBinderLocations") {
+            Algorithm("algorithm", label: "MacroBinderLocations") {
                 Do(ProcessStep.done) { Stop() }
                 Invariant("Distinct") {
                     ForAll(Node.all) { first in
@@ -495,7 +493,6 @@ struct AlgorithmPlusCalRendererTests {
                     }
                 }
             }
-            algorithm
         }
 
         let rendered = try spec.compile().productExport().plusCalBundle().root.tla

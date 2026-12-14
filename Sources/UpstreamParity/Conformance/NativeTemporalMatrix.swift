@@ -19,8 +19,7 @@ private enum UnfairTemporalMatrix {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "TemporalMatrix") { state in
 
-            let a = Do(Action.A, when: state.x == 0) { Assign(state.x, to: 2) }
-            a
+            Do(Action.A, when: state.x == 0) { Assign(state.x, to: 2) }
             Do(Action.B, when: state.x == 0) { Assign(state.x, to: 1) }
             Do(Action.C, when: state.x == 1) { Assign(state.x, to: 0) }
             Do(Action.Stay, when: state.x == 2) { Assign(state.x, to: 2) }
@@ -52,7 +51,6 @@ private enum WeaklyFairTemporalMatrix {
         #spec(State.self, actions: Action.self, named: "TemporalMatrix") { state in
 
             let a = Do(Action.A, when: state.x == 0) { Assign(state.x, to: 2) }
-            a
             Do(Action.B, when: state.x == 0) { Assign(state.x, to: 1) }
             Do(Action.C, when: state.x == 1) { Assign(state.x, to: 0) }
             Do(Action.Stay, when: state.x == 2) { Assign(state.x, to: 2) }
@@ -84,7 +82,6 @@ private enum StronglyFairTemporalMatrix {
         #spec(State.self, actions: Action.self, named: "TemporalMatrix") { state in
 
             let a = Do(Action.A, when: state.x == 0) { Assign(state.x, to: 2) }
-            a
             Do(Action.B, when: state.x == 0) { Assign(state.x, to: 1) }
             Do(Action.C, when: state.x == 1) { Assign(state.x, to: 0) }
             Do(Action.Stay, when: state.x == 2) { Assign(state.x, to: 2) }

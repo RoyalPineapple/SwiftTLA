@@ -8,28 +8,26 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TuringVotingModel {
-    package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Member: CaseIterable {
         case a1, a2, a3
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Choice: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Choice: CaseIterable {
         case v1, v2
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {
         @TLAName("MaxBallot") @TLADomain(IntRange(1, through: 2)) package let maxBallot: Int
-        @TLADomain(FormalSet<FormalSet<Member>>([FormalSet<Member>([.a1, .a2, .a3]), FormalSet<Member>([.a1])])) package let acceptors: FormalSet<Member>
-        @TLADomain(FormalSet<FormalSet<Choice>>([FormalSet<Choice>([.v1, .v2]), FormalSet<Choice>([.v1])])) package let values: FormalSet<Choice>
-        @TLADomain(FormalSet<FormalSet<FormalSet<Member>>>([
-                FormalSet<FormalSet<Member>>([[Member.a1, Member.a2], [Member.a1, Member.a3], [Member.a2, Member.a3]]), FormalSet<FormalSet<Member>>([[Member.a1]])
-            ])) package let quorums: FormalSet<FormalSet<Member>>
+        @TLADomain(Set<Set<Member>>([Set<Member>([.a1, .a2, .a3]), Set<Member>([.a1])])) package let acceptors: Set<Member>
+        @TLADomain(Set<Set<Choice>>([Set<Choice>([.v1, .v2]), Set<Choice>([.v1])])) package let values: Set<Choice>
+        @TLADomain(Set<Set<Set<Member>>>([
+                Set<Set<Member>>([[Member.a1, Member.a2], [Member.a1, Member.a3], [Member.a2, Member.a3]]), Set<Set<Member>>([[Member.a1]])
+            ])) package let quorums: Set<Set<Member>>
     }
 
     package struct State {
-        package var votes: FormalDictionary<Member, FormalSet<Pair<Int, Choice>>>
-        package var maxBal: FormalDictionary<Member, Int>
+        package var votes: [Member: Set<Pair<Int, Choice>>]
+        package var maxBal: [Member: Int]
     }
 
     package enum Action: Hashable, Sendable {
@@ -46,10 +44,10 @@ package enum TuringVotingModel {
             let values = config.values
             let quorums = config.quorums
             let state = State.initially(in: scope,
-                votes: .value(FormalDictionary<Member, FormalSet<Pair<Int, Choice>>>.mapping(over: acceptors) { _ in
-                FormalSet<Pair<Int, Choice>>()
+                votes: .value(Dictionary<Member, Set<Pair<Int, Choice>>>.mapping(over: acceptors) { _ in
+                Set<Pair<Int, Choice>>()
             }),
-                maxBal: .value(FormalDictionary<Member, Int>.mapping(over: acceptors) { _ in -1 }))
+                maxBal: .value(Dictionary<Member, Int>.mapping(over: acceptors) { _ in -1 }))
 
             Do(Action.Label.increase, over: acceptors, ballots) { a, b in
                 Guard(b > state.maxBal[a])
@@ -84,7 +82,7 @@ package enum TuringVotingModel {
             let votesSafe = acceptors.allSatisfy { (a: WithValue<Member>) in
                 state.votes[a].allSatisfy { (vote: WithValue<Pair<Int, Choice>>) in
                     IntRange(0, through: vote.first() - 1).allSatisfy { (c: WithValue<Int>) in
-                        quorums.contains { (quorum: WithValue<FormalSet<Member>>) in
+                        quorums.contains { (quorum: WithValue<Set<Member>>) in
                             quorum.allSatisfy { (member: WithValue<Member>) in
                                 state.votes[member].contains(Pair<Int, Choice>.literal(c, vote.second()))
                                     || (state.maxBal[member] > c && !state.votes[member].contains { (prior: WithValue<Pair<Int, Choice>>) in prior.first() == c })
@@ -111,8 +109,7 @@ package enum TuringVotingModel {
             Refinement("ConsensusSpecBar", instance: consensus, behavior: .initialAndNext) {
                 Map(\.chosen, projecting: chosen)
             }
-            let ballotSymmetry = Symmetry(independently: acceptors, values)
-            ballotSymmetry
+            Symmetry("ballotSymmetry", independently: acceptors, values)
         }
     }
 }

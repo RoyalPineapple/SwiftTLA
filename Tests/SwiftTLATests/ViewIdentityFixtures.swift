@@ -18,10 +18,8 @@ enum ViewIdentityCounter {
                 Assign(state.phase, to: If(state.phase == 0, then: 1, else: 0))
                 Assign(state.history, to: state.history + 1)
             }
-            let quotient = Validation { }.viewing(state.phase)
-            quotient
-            let levelSensitive = Validation { }.viewing(Pair.literal(state.phase, checkingScope.checkingLevel))
-            levelSensitive
+            Validation("quotient") { }.viewing(state.phase)
+            Validation("levelSensitive") { }.viewing(Pair.literal(state.phase, checkingScope.checkingLevel))
         }
     }
 }

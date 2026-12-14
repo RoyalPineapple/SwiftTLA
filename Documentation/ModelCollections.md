@@ -5,10 +5,10 @@ The model declares the population in `Configuration` and stores each phase in `S
 
 ```swift
 struct Configuration {
-    @TLADomain(NonEmptySubsets(of: DeviceID.all.assuming(FormalSet<DeviceID>.self)))
-    let devices: FormalSet<DeviceID>
+    @TLADomain(NonEmptySubsets(of: DeviceID.all.assuming(Set<DeviceID>.self)))
+    let devices: Set<DeviceID>
 }
-struct State { var phase: FormalDictionary<DeviceID, Int> }
+struct State { var phase: [DeviceID: Int] }
 enum Action: Hashable, Sendable {
     case advance(on: DeviceID)
     @TLAName("Terminating") case terminated

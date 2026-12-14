@@ -30,12 +30,8 @@ package enum BranchwiseConjunctionFailureOrderModel: Sendable {
             }
             let selectionFloor = Invariant("SelectionFloor") { state.selected >= -1 }
             let resultNonnegative = Invariant("ResultNonnegative") { state.result >= 0 }
-            let divisorNonnegative = Invariant("DivisorNonnegative") { state.divisor >= 0 }
-            selectionFloor
-            resultNonnegative
-            divisorNonnegative
-            let Selected = Validation {}.checking(only: [selectionFloor, resultNonnegative]).checkingDeadlock(false)
-            Selected
+            Invariant("DivisorNonnegative") { state.divisor >= 0 }
+            Validation("Selected") {}.checking(only: [selectionFloor, resultNonnegative]).checkingDeadlock(false)
         }
     }
 }

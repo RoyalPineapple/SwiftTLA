@@ -10,7 +10,6 @@ private enum UnionMember: String, FiniteTLAValueDomain {
     static var defaultValue: Self { .first }
     static let finiteValues: [UnionMember] = [.first, .second]
 
-    var tlaValue: TLAValue { .string(rawValue) }
 }
 
 @TLAModel
@@ -22,7 +21,6 @@ private enum GeneratedFormalUnionAlgorithm {
         static var defaultValue: Self { .first }
         static let finiteValues = allCases
 
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     private enum Label: String, CaseIterable {
@@ -33,7 +31,7 @@ private enum GeneratedFormalUnionAlgorithm {
 
     static var spec: TLASpec {
         #spec("GeneratedFormalUnion") {
-            let generatedFormalUnion = Algorithm(label: "GeneratedFormalUnion") {
+            Algorithm("generatedFormalUnion", label: "GeneratedFormalUnion") {
                 Each(Node.all, scoped: { _, process in
                     let temporary: LocalVariable<OneOf<Node, SetExpr<Node>>> = process.localVar(_name: "temporary", initial: OneOf<Node, SetExpr<Node>>.first(.first)
                     )
@@ -56,7 +54,6 @@ private enum GeneratedFormalUnionAlgorithm {
                     }
                 })
             }
-            generatedFormalUnion
         }
     }
 }

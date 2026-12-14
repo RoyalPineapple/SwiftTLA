@@ -168,14 +168,15 @@ struct MacroTableAgreementTests {
     @Test("a declaration that adds a conformance the host's table lacks is reported")
     func missingConformanceIsReported() throws {
         let declarations = try Self.declarations()
-        let original = "@attached(extension, conformances: FiniteTLAValueDomain)\n"
+        let original = "@attached(extension, conformances: FiniteTLAValueDomain, FormalCollectionElement, _ModelValueEnum)\n"
         #expect(declarations.contains(original))
         let changed = declarations.replacingOccurrences(
-            of: original, with: "@attached(extension, conformances: FiniteTLAValueDomain, Sendable)\n")
+            of: original, with: "@attached(extension, conformances: FiniteTLAValueDomain, FormalCollectionElement, _ModelValueEnum, Sendable)\n")
         let mismatches = try Self.mismatches(declarations: changed, plugins: Self.plugins(),
                                              host: MacroExpansionHost.macros)
-        #expect(mismatches == ["`_TLAFiniteEnum` declares conformances [\"FiniteTLAValueDomain\", \"Sendable\"]; "
-            + "the host's table gives [\"FiniteTLAValueDomain\"]"])
+        #expect(mismatches == ["`_TLAFiniteEnum` declares conformances "
+            + "[\"FiniteTLAValueDomain\", \"FormalCollectionElement\", \"_ModelValueEnum\", \"Sendable\"]; "
+            + "the host's table gives [\"FiniteTLAValueDomain\", \"FormalCollectionElement\", \"_ModelValueEnum\"]"])
     }
 
     @Test("registering a macro in the wrong plugin is reported even though the union of inventories agrees")

@@ -21,7 +21,7 @@ package enum ConfiguredProcessMachine {
             let state = State.initially(in: scope,
                 selected: .value(Set<Int>([])))
 
-            let Visits = Algorithm {
+            Algorithm("Visits") {
                 Each(config.nodes, scoped: { member, process in
                     let visited = process.localVar(initial: false)
                     Do(Action.Label.visit) {
@@ -30,17 +30,12 @@ package enum ConfiguredProcessMachine {
                     }
                 })
             }
-            Visits
             Invariant("Members") { state.selected.isSubset(of: config.nodes) }
             Reachable("Complete") { state.selected == config.nodes }
             let allVisited = Eventually("AllVisited", state.selected == config.nodes)
-            allVisited
-            let Empty = SwiftTLA.Validation { Bind(config.nodes, to: Set<Int>([])) }
-            Empty
-            let One = SwiftTLA.Validation { Bind(config.nodes, to: Set<Int>([1])) }.expect(allVisited, .violated)
-            One
-            let Three = SwiftTLA.Validation { Bind(config.nodes, to: Set<Int>([1, 2, 3])) }.expect(allVisited, .violated)
-            Three
+            SwiftTLA.Validation("Empty") { Bind(config.nodes, to: Set<Int>([])) }
+            SwiftTLA.Validation("One") { Bind(config.nodes, to: Set<Int>([1])) }.expect(allVisited, .violated)
+            SwiftTLA.Validation("Three") { Bind(config.nodes, to: Set<Int>([1, 2, 3])) }.expect(allVisited, .violated)
         }
     }
 }
@@ -65,25 +60,21 @@ package enum WeaklyFairConfiguredProcessMachine {
             let state = State.initially(in: scope,
                 selected: .value(Set<Int>([])))
 
-            let Visits = Algorithm {
+            Algorithm("Visits") {
                 Each(config.nodes, fairness: .weak) { member in
                     While(Action.Label.visit, true) {
                         Assign(state.selected, to: state.selected.inserting(member))
                     }
                 }
             }
-            Visits
             let allVisited = Eventually("AllVisited", state.selected == config.nodes)
-            allVisited
-            let Empty = SwiftTLA.Validation { Bind(config.nodes, to: Set<Int>([])) }
-            Empty
-            let One = SwiftTLA.Validation { Bind(config.nodes, to: Set<Int>([1])) }
-            One
-            let Three = SwiftTLA.Validation { Bind(config.nodes, to: Set<Int>([1, 2, 3])) }
-            Three
-            let oneWithoutSpecificationFairness = SwiftTLA.Validation(label: "One without specification fairness") { Bind(config.nodes, to: Set<Int>([1])) }
+            SwiftTLA.Validation("Empty") { Bind(config.nodes, to: Set<Int>([])) }
+            SwiftTLA.Validation("One") { Bind(config.nodes, to: Set<Int>([1])) }
+            SwiftTLA.Validation("Three") { Bind(config.nodes, to: Set<Int>([1, 2, 3])) }
+            SwiftTLA.Validation("oneWithoutSpecificationFairness", label: "One without specification fairness") {
+                Bind(config.nodes, to: Set<Int>([1]))
+            }
                 .behavior(.initialAndNext).expect(allVisited, .violated)
-            oneWithoutSpecificationFairness
         }
     }
 }
@@ -108,25 +99,21 @@ package enum StronglyFairConfiguredProcessMachine {
             let state = State.initially(in: scope,
                 selected: .value(Set<Int>([])))
 
-            let Visits = Algorithm {
+            Algorithm("Visits") {
                 Each(config.nodes, fairness: .strong) { member in
                     While(Action.Label.visit, true) {
                         Assign(state.selected, to: state.selected.inserting(member))
                     }
                 }
             }
-            Visits
             let allVisited = Eventually("AllVisited", state.selected == config.nodes)
-            allVisited
-            let Empty = SwiftTLA.Validation { Bind(config.nodes, to: Set<Int>([])) }
-            Empty
-            let One = SwiftTLA.Validation { Bind(config.nodes, to: Set<Int>([1])) }
-            One
-            let Three = SwiftTLA.Validation { Bind(config.nodes, to: Set<Int>([1, 2, 3])) }
-            Three
-            let oneWithoutSpecificationFairness = SwiftTLA.Validation(label: "One without specification fairness") { Bind(config.nodes, to: Set<Int>([1])) }
+            SwiftTLA.Validation("Empty") { Bind(config.nodes, to: Set<Int>([])) }
+            SwiftTLA.Validation("One") { Bind(config.nodes, to: Set<Int>([1])) }
+            SwiftTLA.Validation("Three") { Bind(config.nodes, to: Set<Int>([1, 2, 3])) }
+            SwiftTLA.Validation("oneWithoutSpecificationFairness", label: "One without specification fairness") {
+                Bind(config.nodes, to: Set<Int>([1]))
+            }
                 .behavior(.initialAndNext).expect(allVisited, .violated)
-            oneWithoutSpecificationFairness
         }
     }
 }

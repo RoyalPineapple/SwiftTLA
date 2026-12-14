@@ -86,8 +86,7 @@ struct SourceLayoutIndependentOutputTests {
                 static var spec: TLASpec {
                     #spec("Tiny") {
                         Assume(SequenceMapping(length: 2) { index in index.expr * 2 } == [2, 4])
-                        let checks = Validation {}.checkingDeadlock(false)
-                        checks
+                        Validation("checks") {}.checkingDeadlock(false)
                     }
                 }
             }

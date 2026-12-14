@@ -3,29 +3,28 @@ import SwiftTLAMacros
 
 @TLAModel
 enum InvalidTypedDSLUnknownField {
-  struct State { var cars: FormalDictionary<CarID, Car> = [CarID.one: Car(floor: 0)] }
+  struct State { var cars: [CarID: Car] = [CarID.one: Car(floor: 0)] }
   enum Action: String, CaseIterable, Sendable {
     case advance, Terminating
   }
 
-  enum CarID: String, FiniteTLAValueDomain, FormalCollectionElement {
+  enum CarID: String, FiniteTLAValueDomain {
     case one
     static var defaultValue: Self { .one }
     static let finiteValues: [Self] = [.one]
   }
 
-  struct Car: Hashable, Sendable, FormalCollectionElement {
+  struct Car: Hashable, Sendable {
     let floor: Int
   }
 
   static var spec: TLASpec {
     #spec(State.self, actions: Action.self) { state in
-      let invalidTypedDSLUnknownField = Algorithm(label: "InvalidTypedDSLUnknownField") {
+      Algorithm("invalidTypedDSLUnknownField", label: "InvalidTypedDSLUnknownField") {
         Do(Action.advance) {
           Assign(state.cars[.one].person, to: 2)
         }
       }
-      invalidTypedDSLUnknownField
     }
   }
 }

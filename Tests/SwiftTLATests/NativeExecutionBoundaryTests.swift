@@ -26,10 +26,9 @@ private enum CartesianInitialSelection {
             let state = State.initially(in: initialScope,
                 left: .oneOf(Where(Set<Int>([0, 1, 2])) { value in value > 0 }),
                 right: .oneOf(IntRange(3, through: 4)))
-            let cartesianInitialSelection = Algorithm(label: "CartesianInitialSelection") {
+            Algorithm("cartesianInitialSelection", label: "CartesianInitialSelection") {
                 Do(Action.advance) { Assign(state.left, to: state.left + state.right) }
             }
-            cartesianInitialSelection
         }
     }
 }
@@ -49,10 +48,9 @@ private enum EmptyInitialSelection {
         #spec(State.self, actions: Action.self, named: "EmptyInitialSelection") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 count: .oneOf(Where(Set<Int>([1])) { value in value < 0 }))
-            let emptyInitialSelection = Algorithm(label: "EmptyInitialSelection") {
+            Algorithm("emptyInitialSelection", label: "EmptyInitialSelection") {
                 Do(Action.advance) { Assign(state.count, to: state.count + 1) }
             }
-            emptyInitialSelection
         }
     }
 }
@@ -70,12 +68,11 @@ private enum DuplicateExecutionPaths {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "DuplicateExecutionPaths") { state in
-            let duplicateExecutionPaths = Algorithm(label: "DuplicateExecutionPaths") {
+            Algorithm("duplicateExecutionPaths", label: "DuplicateExecutionPaths") {
                 Do(Action.advance) {
                     Either { Assign(state.count, to: 1) } or: { Assign(state.count, to: 1) }
                 }
             }
-            duplicateExecutionPaths
         }
     }
 }
@@ -94,7 +91,7 @@ private enum NestedChoiceExecution {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "NestedChoiceExecution") { state in
-            let nestedChoiceExecution = Algorithm(label: "NestedChoiceExecution") {
+            Algorithm("nestedChoiceExecution", label: "NestedChoiceExecution") {
                 Do(Action.choose, when: state.x == 0) {
                     Assign(state.x, to: 1)
                     Either {
@@ -104,7 +101,6 @@ private enum NestedChoiceExecution {
                     }
                 }
             }
-            nestedChoiceExecution
         }
     }
 }
@@ -124,14 +120,13 @@ private enum HiddenControlAlternatives {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "HiddenControlAlternatives") { state in
-            let hiddenControlAlternatives = Algorithm(label: "HiddenControlAlternatives") {
+            Algorithm("hiddenControlAlternatives", label: "HiddenControlAlternatives") {
                 Do(Action.select) {
                     Either { Goto(Action.left) } or: { Goto(Action.right) }
                 }
                 Do(Action.left) { Assign(state.count, to: 1) }
                 Do(Action.right) { Assign(state.count, to: 2) }
             }
-            hiddenControlAlternatives
         }
     }
 }
@@ -149,10 +144,9 @@ private enum CheckedExecutionOverflow {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "CheckedExecutionOverflow") { state in
-            let checkedExecutionOverflow = Algorithm(label: "CheckedExecutionOverflow") {
+            Algorithm("checkedExecutionOverflow", label: "CheckedExecutionOverflow") {
                 Do(Action.advance) { Assign(state.count, to: state.count + 1) }
             }
-            checkedExecutionOverflow
         }
     }
 }
@@ -172,10 +166,9 @@ private enum CheckedSubtractionOverflow {
         #spec(State.self, actions: Action.self, named: "CheckedSubtractionOverflow") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 count: .oneOf(Set<Int>([3, 9_223_372_036_854_775_807])))
-            let algorithm = Algorithm(label: "CheckedSubtractionOverflow") {
+            Algorithm("algorithm", label: "CheckedSubtractionOverflow") {
                 Do(Action.advance) { Assign(state.count, to: state.count - (-1)) }
             }
-            algorithm
         }
     }
 }
@@ -193,10 +186,9 @@ private enum CheckedSubtractionUnderflow {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "CheckedSubtractionUnderflow") { state in
-            let algorithm = Algorithm(label: "CheckedSubtractionUnderflow") {
+            Algorithm("algorithm", label: "CheckedSubtractionUnderflow") {
                 Do(Action.advance) { Assign(state.count, to: state.count - 2) }
             }
-            algorithm
         }
     }
 }
@@ -216,10 +208,9 @@ private enum CheckedNestedNegation {
         #spec(State.self, actions: Action.self, named: "CheckedNestedNegation") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 count: .oneOf(Set<Int>([3, -9_223_372_036_854_775_807])))
-            let algorithm = Algorithm(label: "CheckedNestedNegation") {
+            Algorithm("algorithm", label: "CheckedNestedNegation") {
                 Do(Action.advance) { Assign(state.count, to: -(state.count - 1)) }
             }
-            algorithm
         }
     }
 }
@@ -237,10 +228,9 @@ private enum CheckedExecutionBeyondTLCIntegerRange {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "CheckedExecutionBeyondTLCIntegerRange") { state in
-            let algorithm = Algorithm(label: "CheckedExecutionBeyondTLCIntegerRange") {
+            Algorithm("algorithm", label: "CheckedExecutionBeyondTLCIntegerRange") {
                 Do(Action.advance) { Assign(state.count, to: state.count + 1) }
             }
-            algorithm
         }
     }
 }
@@ -258,11 +248,10 @@ private enum ReachableInvariantFailure {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ReachableInvariantFailure") { state in
-            let reachableInvariantFailure = Algorithm(label: "ReachableInvariantFailure") {
+            Algorithm("reachableInvariantFailure", label: "ReachableInvariantFailure") {
                 Do(Action.advance) { Assign(state.count, to: 1) }
                 Invariant("Zero") { state.count == 0 }
             }
-            reachableInvariantFailure
         }
     }
 }
@@ -725,7 +714,6 @@ private enum CheckedRecordConversion {
         case zero = 0
         static var defaultValue: Self { .zero }
         static let finiteValues = allCases
-        var tlaValue: TLAValue { .int(rawValue) }
     }
     struct IntegerRecord: Hashable, Sendable { let count: Int }
     struct FiniteRecord: Hashable, Sendable { let count: Level }
@@ -744,7 +732,7 @@ private enum CheckedRecordConversion {
         #spec(State.self, actions: Action.self, named: "CheckedRecordConversion") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 record: .value(IntegerRecord(count: 0)))
-            let checkedRecordConversion = Algorithm(label: "CheckedRecordConversion") {
+            Algorithm("checkedRecordConversion", label: "CheckedRecordConversion") {
                 Do(
                     Action.valid,
                     when: state.record.expr.assuming(FiniteRecord.self).count == Level.zero
@@ -757,7 +745,6 @@ private enum CheckedRecordConversion {
                     when: state.record.expr.assuming(FiniteRecord.self).count == Level.zero
                 ) {}
             }
-            checkedRecordConversion
         }
     }
 }

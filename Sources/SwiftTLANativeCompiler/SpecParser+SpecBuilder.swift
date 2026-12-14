@@ -496,23 +496,8 @@ extension ParserSession {
                     components.diagnostics.append(.init(message: "A fairness profile requires a unique immutable let binding.", source: binding))
                     continue
                 }
-                guard call.arguments.count == 1,
-                      let argument = call.arguments.first, argument.label?.text == "excluding",
-                      let labels = argument.expression.as(ArrayExprSyntax.self) else {
-                    components.diagnostics.append(.init(message: "A fairness profile requires excluding: [Step.label].", source: call))
-                    continue
-                }
-                var excluded: [AlgorithmLabelModel] = []
-                for element in labels.elements {
-                    guard let name = registeredStringEnumCase(element.expression) else {
-                        components.diagnostics.append(.init(message: "Fairness exclusions require qualified cases of a registered String-backed step enum.", source: element))
-                        excluded = []
-                        break
-                    }
-                    excluded.append(.init(name: name))
-                }
-                if excluded.count == labels.elements.count {
-                    specBindings.fairnessProfiles[sourceName] = .init(name: sourceName, excludedLabels: excluded)
+                if let profile = parseFairnessProfile(call, named: sourceName, into: &components) {
+                    specBindings.fairnessProfiles[sourceName] = profile
                     declarationLocations.properties["fairnessProfiles.\(sourceName)", default: []].append(
                         binding.pattern.positionAfterSkippingLeadingTrivia.utf8Offset)
                 }
@@ -1257,8 +1242,25 @@ extension ParserSession {
             } else {
                 parseRefinement(call, into: &components)
             }
+        case "FairnessProfile":
+            if let first = call.arguments.first, first.label == nil,
+               let name = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !name.isEmpty {
+                var declaration = call
+                declaration.arguments = LabeledExprListSyntax(call.arguments.dropFirst())
+                if let profile = parseFairnessProfile(declaration, named: name, into: &components) {
+                    components.fairnessProfiles.append(profile)
+                    declarationLocations.properties["fairnessProfiles.\(name)", default: []].append(
+                        first.positionAfterSkippingLeadingTrivia.utf8Offset)
+                }
+                return
+            }
+            components.diagnostics.append(.init(
+                message: "A fairness profile requires a named let binding or an inline literal name.",
+                source: call,
+                expected: "FairnessProfile(\"NonCriticalMayStutter\", excluding: [Step.nonCritical])"
+            ))
         case "Symmetry":
-            if call.arguments.count == 2, let first = call.arguments.first, first.label == nil,
+            if call.arguments.count >= 2, let first = call.arguments.first, first.label == nil,
                let name = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !name.isEmpty {
                 var declaration = call
                 declaration.arguments = LabeledExprListSyntax(call.arguments.dropFirst())
@@ -1984,6 +1986,25 @@ extension ParserSession {
         }
     }
 
+    func parseFairnessProfile(_ call: FunctionCallExprSyntax, named name: String,
+                              into components: inout TLASpec) -> FairnessProfileDecl? {
+        guard call.arguments.count == 1,
+              let argument = call.arguments.first, argument.label?.text == "excluding",
+              let labels = argument.expression.as(ArrayExprSyntax.self) else {
+            components.diagnostics.append(.init(message: "A fairness profile requires excluding: [Step.label].", source: call))
+            return nil
+        }
+        var excluded: [AlgorithmLabelModel] = []
+        for element in labels.elements {
+            guard let label = registeredStringEnumCase(element.expression) else {
+                components.diagnostics.append(.init(
+                    message: "Fairness exclusions require qualified cases of a registered String-backed step enum.", source: element))
+                return nil
+            }
+            excluded.append(.init(name: label))
+        }
+        return .init(name: name, excludedLabels: excluded)
+    }
     func registerProperty(_ property: any ModelProperty, into components: inout TLASpec) {
         if let property = property as? InvDecl {
             components.invariants.append(.init(name: property.name, body: property.body, reference: property.reference))
@@ -2046,30 +2067,48 @@ package let completePropertyConstructors: Set<String> = [
 ]
 
 /// Expand completed top-level declarations into result-builder components. Keep the original
-/// binding token for diagnostics and lexical receipts. An explicit registration keeps its position.
+/// binding token for diagnostics and lexical receipts. A `let` binding of a declaration registers it.
 package func specBuilderItems(in closure: ClosureExprSyntax, algorithm: Bool = false) -> [(syntax: CodeBlockItemSyntax, binding: TokenSyntax?)] {
     let explicit = Set(closure.statements.compactMap { item -> String? in
         item.item.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName
     })
-    let parser = ParserSession()
     var items: [(CodeBlockItemSyntax, TokenSyntax?)] = []
     for item in closure.statements {
         items.append((item, nil))
-        guard let declaration = item.item.as(VariableDeclSyntax.self), declaration.bindingSpecifier.text == "let" else { continue }
-        for binding in declaration.bindings {
-            guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
-                  !explicit.contains(identifier.sourceIdentifierName),
-                  let call = binding.initializer?.value.as(FunctionCallExprSyntax.self) else { continue }
-            if algorithm, !parser.isCompletePropertyDeclaration(call) && parser.validationRoot(call) == nil { continue }
-            switch parser.compilerGrammarName(in: call.calledExpression) {
-            case "Do", "Algorithm", "Refinement", "Instance", "FairnessProfile", "Symmetry", "Expect": break
-            case _ where parser.isCompletePropertyDeclaration(call): break
-            default: guard parser.validationRoot(call) != nil else { continue }
-            }
+        for identifier in registeringBindings(in: item, algorithm: algorithm)
+            where !explicit.contains(identifier.sourceIdentifierName) {
             let reference = DeclReferenceExprSyntax(baseName: identifier.trimmed)
             items.append((CodeBlockItemSyntax(leadingTrivia: .newline, item: .expr(ExprSyntax(reference)),
                 trailingTrivia: .newline), identifier))
         }
     }
     return items
+}
+
+/// Bare references that repeat the registration a `let` binding already made in the same builder.
+package func redundantRegistrations(in closure: ClosureExprSyntax, algorithm: Bool = false) -> [CodeBlockItemSyntax] {
+    var registered: Set<String> = []
+    var redundant: [CodeBlockItemSyntax] = []
+    for item in closure.statements {
+        registered.formUnion(registeringBindings(in: item, algorithm: algorithm).map(\.sourceIdentifierName))
+        if let reference = item.item.as(DeclReferenceExprSyntax.self),
+           registered.contains(reference.baseName.sourceIdentifierName) {
+            redundant.append(item)
+        }
+    }
+    return redundant
+}
+private func registeringBindings(in item: CodeBlockItemSyntax, algorithm: Bool) -> [TokenSyntax] {
+    guard let declaration = item.item.as(VariableDeclSyntax.self), declaration.bindingSpecifier.text == "let" else { return [] }
+    let parser = ParserSession()
+    return declaration.bindings.compactMap { binding in
+        guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
+              let call = binding.initializer?.value.as(FunctionCallExprSyntax.self) else { return nil }
+        if algorithm, !parser.isCompletePropertyDeclaration(call) && parser.validationRoot(call) == nil { return nil }
+        switch parser.compilerGrammarName(in: call.calledExpression) {
+        case "Do", "Algorithm", "Refinement", "Instance", "FairnessProfile", "Symmetry", "Expect": return identifier
+        case _ where parser.isCompletePropertyDeclaration(call): return identifier
+        default: return parser.validationRoot(call) != nil ? identifier : nil
+        }
+    }
 }

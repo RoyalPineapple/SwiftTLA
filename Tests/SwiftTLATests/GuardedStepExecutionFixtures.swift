@@ -18,7 +18,7 @@ enum GuardedAlgorithm {
         #spec(State.self, actions: Action.self, named: "GuardedAlgorithm") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 ready: .oneOf(IntRange(0, through: 1)))
-            let guardedAlgorithm = Algorithm(label: "GuardedAlgorithm") {
+            Algorithm("guardedAlgorithm", label: "GuardedAlgorithm") {
                 Do(Action.choose, when: state.ready == 1) {
                     let quotient = 1 / state.ready
                     Choose(1...2) { choice in Assign(state.value, to: quotient * choice) }
@@ -26,7 +26,6 @@ enum GuardedAlgorithm {
                 }
                 Do(Action.finish) { Stop() }
             }
-            guardedAlgorithm
         }
     }
 }
@@ -51,7 +50,7 @@ enum GuardedProcesses {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GuardedProcesses") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope, entryReady: .oneOf(IntRange(0, through: 1)), bodyReady: .oneOf(IntRange(0, through: 1)))
-            let guardedProcesses = Algorithm(label: "GuardedProcesses") {
+            Algorithm("guardedProcesses", label: "GuardedProcesses") {
                 let entryReady = state.entryReady
                 let bodyReady = state.bodyReady
                 let value = state.value
@@ -81,7 +80,6 @@ enum GuardedProcesses {
                     Do(Step.finish) { Stop() }
                 }
             }
-            guardedProcesses
         }
     }
 }
@@ -101,13 +99,12 @@ enum CheckedGuardOverflow {
         #spec(State.self, actions: Action.self, named: "CheckedGuardOverflow") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 count: .oneOf(Set<Int>([1, 9_223_372_036_854_775_807])))
-            let algorithm = Algorithm(label: "CheckedGuardOverflow") {
+            Algorithm("algorithm", label: "CheckedGuardOverflow") {
                 Do(Action.advance) {
                     Guard(state.count + 1 > 0)
                     Assign(state.count, to: 0)
                 }
             }
-            algorithm
         }
     }
 }

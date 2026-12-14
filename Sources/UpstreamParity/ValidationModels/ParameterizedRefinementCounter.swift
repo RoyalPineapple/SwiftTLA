@@ -34,18 +34,14 @@ package enum ParameterizedRefinementCounter {
                 Assign(state.count, to: state.count + 1)
             }
             let target = Instance("Target", of: abstract)
-            target
-            let Refines = Refinement(instance: target, mappings: [
+            Refinement("Refines", instance: target, mappings: [
                 .init(FormalModuleParameter("Limit"), from: config.limit + 1),
                 .init(Var<Int>("abstractValue"), from: state.count)
             ])
-            Refines
-            let limitOne = SwiftTLA.Validation(label: "Limit one") { Bind(config.limit, to: 1) }
+            SwiftTLA.Validation("limitOne", label: "Limit one") { Bind(config.limit, to: 1) }
                 .expectDeadlock(.violated)
-            limitOne
-            let limitTwo = SwiftTLA.Validation(label: "Limit two") { Bind(config.limit, to: 2) }
+            SwiftTLA.Validation("limitTwo", label: "Limit two") { Bind(config.limit, to: 2) }
                 .expectDeadlock(.violated)
-            limitTwo
         }
     }
 }

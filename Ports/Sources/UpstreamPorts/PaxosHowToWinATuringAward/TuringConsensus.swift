@@ -6,19 +6,18 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TuringConsensusModel {
-    package enum Choice: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Choice: CaseIterable {
         case a, b, c, v1, v2
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct State {
-        package var chosen: FormalSet<Choice> = []
+        package var chosen: Set<Choice> = []
     }
 
     package enum Action: String, CaseIterable, Sendable { case choose = "Next" }
 
     package struct Configuration {
-        @TLAName("Value") package let choices: FormalSet<Choice>
+        @TLAName("Value") package let choices: Set<Choice>
     }
 
     package static var spec: TLASpec {

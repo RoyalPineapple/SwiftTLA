@@ -84,7 +84,7 @@ private enum TypedCollectionGeneratedModel {
         #spec(State.self, actions: Action.self, named: "TypedCollectionGeneratedModel") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 values: .value(IntRange(1, through: 4)))
-            let typedCollectionGeneratedModel = Algorithm(label: "TypedCollectionGeneratedModel") {
+            Algorithm("typedCollectionGeneratedModel", label: "TypedCollectionGeneratedModel") {
                 Do(Action.keepEvenSquares) {
                     Assign(state.values, to:
                         state.values.expr
@@ -96,7 +96,6 @@ private enum TypedCollectionGeneratedModel {
                     Guard(state.empty.contains(1 / state.empty.count))
                 }
             }
-            typedCollectionGeneratedModel
         }
     }
 }
@@ -125,7 +124,7 @@ private enum TypedQuantifierGeneratedModel {
             let state = State.initially(in: initialScope,
                 members: .value(Set<Int>()),
                 divisors: .value([1, 0, -1, 1]))
-            let typedQuantifierGeneratedModel = Algorithm(label: "TypedQuantifierGeneratedModel") {
+            Algorithm("typedQuantifierGeneratedModel", label: "TypedQuantifierGeneratedModel") {
                 Do(Action.findEven) {
                     Assign(state.result, to: IntRange(1, through: 4).contains { value in
                         value.expr % 2 == 0
@@ -156,7 +155,6 @@ private enum TypedQuantifierGeneratedModel {
                     state.result.set(state.divisors.allSatisfy { divisor in 1.modulo(divisor.expr) == 0 })
                 }
             }
-            typedQuantifierGeneratedModel
         }
     }
 }
@@ -184,12 +182,11 @@ private enum ZeroBasedSequenceGeneratedModel {
                     length: State.initial(\.input).count * 2 + 1,
                     with: -1
                 )))
-            let zeroBasedSequenceGeneratedModel = Algorithm(label: "ZeroBasedSequenceGeneratedModel") {
+            Algorithm("zeroBasedSequenceGeneratedModel", label: "ZeroBasedSequenceGeneratedModel") {
                 Do(Action.writeFirst) {
                     Assign(state.table, to: state.table.updating(0, to: state.input[0]))
                 }
             }
-            zeroBasedSequenceGeneratedModel
         }
     }
 }
@@ -223,7 +220,7 @@ private enum ContextualCollectionModel {
             let state = State.initially(in: initialScope,
                 table: .value([Key.first: Entry.first, Key.second: Entry.first]),
                 selected: .value(Entry.first))
-            let contextualCollectionModel = Algorithm(label: "ContextualCollectionModel") {
+            Algorithm("contextualCollectionModel", label: "ContextualCollectionModel") {
 
                 Do(Action.update, when: state.selected == .first) {
                     Assign(state.table, to: state.table.updating(Key.first, to: If(state.table[Key.first] == Entry.first, then: Entry.second, else: state.table[Key.first])))
@@ -232,7 +229,6 @@ private enum ContextualCollectionModel {
                     Assign(state.selected, to: state.table.updating(Key.second, to: Entry.second)[Key.first])
                 }
             }
-            contextualCollectionModel
         }
     }
 }
@@ -259,7 +255,7 @@ private enum FoldGeneratedModel {
                 values: .value([1, 2, 2, 3]),
                 function: .value([0: 2, 1: -3, 2: 4]))
             Import(FunctionsModule.module)
-            let foldGeneratedModel = Algorithm(label: "FoldGeneratedModel") {
+            Algorithm("foldGeneratedModel", label: "FoldGeneratedModel") {
                 Do(Action.fold) {
                     Assign(state.total, to: Fold(state.values.expr, startingWith: 4) { element, accumulated in
                         element - accumulated
@@ -274,7 +270,6 @@ private enum FoldGeneratedModel {
                     })
                 }
             }
-            foldGeneratedModel
         }
     }
 }

@@ -12,7 +12,7 @@ enum ProcessFairnessExemptionModel: Sendable {
         #spec(State.self, actions: Action.self, named: "ProcessFairnessExemption") { state in
             let entered = state.entered
             Temporal("Entered", .eventually(entered))
-            let processFairnessExemption = Algorithm(label: "ProcessFairnessExemption") {
+            Algorithm("processFairnessExemption", label: "ProcessFairnessExemption") {
                 Each(Set<Int>([0]), fairness: .weak(excluding: [Step.ncs])) { member in
                     While(Step.ncs, true) { Goto(Step.cs) }
                     Do(Step.cs) {
@@ -21,7 +21,6 @@ enum ProcessFairnessExemptionModel: Sendable {
                     }
                 }
             }
-            processFairnessExemption
         }
     }
 }
@@ -40,7 +39,7 @@ enum ProcessFairnessGroupModel: Sendable {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ProcessFairnessGroup") { state in
-            let processFairnessGroup = Algorithm(label: "ProcessFairnessGroup") {
+            Algorithm("processFairnessGroup", label: "ProcessFairnessGroup") {
                 Each(Set<Int>([0]), fairness: .weak) { _ in
                     Do(Action.first) { Assign(state.count, to: state.count + 1) }
                     Do(Action.second) {
@@ -49,7 +48,6 @@ enum ProcessFairnessGroupModel: Sendable {
                     }
                 }
             }
-            processFairnessGroup
         }
     }
 }
@@ -68,7 +66,7 @@ enum ScenarioFairnessSelectionModel: Sendable {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ScenarioFairnessSelection") { state in
-            let algorithm = Algorithm(label: "ScenarioFairnessSelection") {
+            Algorithm("algorithm", label: "ScenarioFairnessSelection") {
                 Each(Set<Int>([0]), fairness: .weak) { _ in
                     Do(Action.ncs) { Goto(Action.cs) }
                     Do(Action.cs) {
@@ -77,15 +75,11 @@ enum ScenarioFairnessSelectionModel: Sendable {
                     }
                 }
             }
-            algorithm
             let Entered = Temporal(.eventually(state.entered))
             let mayWait = FairnessProfile(excluding: [Action.ncs])
-            mayWait
-            let strict = Validation {}.checking(only: [Entered]).checkingDeadlock(false)
-            strict
-            let relaxed = Validation {}.usingFairness(mayWait).checking(only: [Entered])
+            Validation("strict") {}.checking(only: [Entered]).checkingDeadlock(false)
+            Validation("relaxed") {}.usingFairness(mayWait).checking(only: [Entered])
                 .checkingDeadlock(false).expect(Entered, .violated)
-            relaxed
         }
     }
 }
@@ -113,7 +107,6 @@ enum WaitingLockModel {
             }
             let eventuallyOwns = Temporal(.eventually(state.bobOwns))
             let noGrantAssumption = FairnessProfile(excluding: [Action.grantBob])
-            noGrantAssumption
             Validation("weakGrant") {}.checking(only: [eventuallyOwns]).checkingDeadlock(false)
             Validation("noFairness") {}.usingFairness(noGrantAssumption)
                 .checking(only: [eventuallyOwns]).checkingDeadlock(false)

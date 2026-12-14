@@ -7,7 +7,7 @@ import SwiftTLAMacros
 // Upstream: specifications/MissionariesAndCannibals/MissionariesAndCannibals.tla.
 @TLAModel
 package enum MissionariesAndCannibalsModel {
-    package enum Person: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Person: String, CaseIterable {
         case m1, m2, m3, c1, c2, c3
         case apM1 = "m1_OF_PERSON", apM2 = "m2_OF_PERSON", apM3 = "m3_OF_PERSON"
         case apC1 = "c1_OF_PERSON", apC2 = "c2_OF_PERSON", apC3 = "c3_OF_PERSON"
@@ -20,19 +20,18 @@ package enum MissionariesAndCannibalsModel {
         }
     }
 
-    package enum Bank: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Bank: String, CaseIterable {
         case east = "E", west = "W"
-
     }
 
     package struct Configuration {
-        @TLAName("Missionaries") package let missionaries: FormalSet<Person>
-        @TLAName("Cannibals") package let cannibals: FormalSet<Person>
+        @TLAName("Missionaries") package let missionaries: Set<Person>
+        @TLAName("Cannibals") package let cannibals: Set<Person>
     }
 
     package struct State {
         @TLAName("bank_of_boat") package var boat: Bank = .east
-        @TLAName("who_is_on_bank") package var people: FormalDictionary<Bank, FormalSet<Person>>
+        @TLAName("who_is_on_bank") package var people: [Bank: Set<Person>]
     }
 
     package enum Action: String, CaseIterable, Sendable {
@@ -45,8 +44,8 @@ package enum MissionariesAndCannibalsModel {
             let banks = Bank.all
             let people = config.missionaries.union(config.cannibals)
             let state = State.initially(in: scope,
-                people: .value(FormalDictionary<Bank, FormalSet<Person>>.mapping(over: banks) { bank in
-                    If(bank == Bank.east, then: people, else: FormalSet<Person>())
+                people: .value(Dictionary<Bank, Set<Person>>.mapping(over: banks) { bank in
+                    If(bank == Bank.east, then: people, else: Set<Person>())
                 }))
 
             Do(Action.crossRiver) {
@@ -62,7 +61,7 @@ package enum MissionariesAndCannibalsModel {
                         || arriving.intersection(config.cannibals).count
                             <= arriving.intersection(config.missionaries).count)
                     state.people.set(
-                        FormalDictionary<Bank, FormalSet<Person>>.mapping(over: banks) { bank in
+                        Dictionary<Bank, Set<Person>>.mapping(over: banks) { bank in
                             If(bank == state.boat, then: departing, else: arriving)
                         })
                     state.boat.set(other)
@@ -88,8 +87,8 @@ package enum MissionariesAndCannibalsChecks {
     package static let apPair = run("APPair", missionaries: [.apM1], cannibals: [.apC1])
     package static let scenarios = [missionariesAndCannibals, apMissionariesAndCannibals, pair, apPair]
 
-    private static func run(_ name: String, missionaries: FormalSet<MissionariesAndCannibalsModel.Person>,
-                            cannibals: FormalSet<MissionariesAndCannibalsModel.Person>) -> Run {
+    private static func run(_ name: String, missionaries: Set<MissionariesAndCannibalsModel.Person>,
+                            cannibals: Set<MissionariesAndCannibalsModel.Person>) -> Run {
         .run(name, configuration: .init(missionaries: missionaries, cannibals: cannibals),
              checking: [.TypeOK], expectingViolations: [.Solution])
     }

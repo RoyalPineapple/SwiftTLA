@@ -13,55 +13,34 @@ import UpstreamFormalModules
 /// the complete generated local function through `Range(ops)`.
 @PortModel
 package enum KVsnapModel {
-    package enum Key: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Key: CaseIterable {
         case k1, k2
-
-        package var tlaValue: TLAValue { .constant(rawValue) }
-
-        package init?(formalValue: TLAValue) {
-            guard case .constant(let rawValue) = formalValue else { return nil }
-            self.init(rawValue: rawValue)
-        }
     }
 
-    package enum Transaction: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Transaction: CaseIterable {
         case t1, t2, t3
-
-        package var tlaValue: TLAValue { .constant(rawValue) }
-
-        package init?(formalValue: TLAValue) {
-            guard case .constant(let rawValue) = formalValue else { return nil }
-            self.init(rawValue: rawValue)
-        }
     }
 
-    package enum NoValue: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case noVal = "NoVal"
-
-        package var tlaValue: TLAValue { .constant(rawValue) }
-
-        package init?(formalValue: TLAValue) {
-            guard case .constant(let rawValue) = formalValue else { return nil }
-            self.init(rawValue: rawValue)
-        }
+    package enum NoValue: CaseIterable {
+        @TLAName("NoVal") case noVal
     }
 
-    package enum OperationKind: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum OperationKind: String, CaseIterable {
         case read, write
     }
 
     package typealias Value = OneOf<Transaction, NoValue>
 
-    package struct Operation: Hashable, Sendable, FormalCollectionElement {
+    package struct Operation: Hashable, Sendable {
         package let op: OperationKind
         package let key: Key
         package let value: Value
     }
 
     package struct State {
-        package var store: FormalDictionary<Key, Value>
-        package var tx: FormalSet<Transaction> = FormalSet<Transaction>()
-        package var missed: FormalDictionary<Transaction, FormalSet<Key>>
+        package var store: [Key: Value]
+        package var tx: Set<Transaction> = Set<Transaction>()
+        package var missed: [Transaction: Set<Key>]
     }
 
     package enum Action: Hashable, Sendable {
@@ -83,8 +62,8 @@ package enum KVsnapModel {
             Constant("t2", Transaction.t2)
             Constant("t3", Transaction.t3)
             Constant("NoVal", NoValue.noVal)
-            let keys = FormalSet<Key>([.k1, .k2])
-            let transactions = FormalSet<Transaction>([.t1, .t2, .t3])
+            let keys = Set<Key>([.k1, .k2])
+            let transactions = Set<Transaction>([.t1, .t2, .t3])
             let values = SetExpr<Value>.literal(
                 Value.first(.t1), Value.first(.t2), Value.first(.t3), Value.second(.noVal))
             Symmetry("TxId", Set(Transaction.all))
@@ -95,18 +74,18 @@ package enum KVsnapModel {
             FormalDefinition(
                 "InitialState",
                 parameters: [],
-                body: FormalDictionary<Key, Value>.mapping(over: keys) { _ in Value.second(Expr<NoValue>(.noVal)) }.raw
+                body: Dictionary<Key, Value>.mapping(over: keys) { _ in Value.second(Expr<NoValue>(.noVal)) }.raw
             )
             let state = State.initially(in: scope,
                 store: .value(FormalCall("InitialState")),
-                missed: .value(FormalDictionary<Transaction, FormalSet<Key>>.mapping(over: transactions) { _ in FormalSet<Key>() }))
+                missed: .value(Dictionary<Transaction, Set<Key>>.mapping(over: transactions) { _ in Set<Key>() }))
             Algorithm("KVsnap") {
 
                 Each(Transaction.all, fairness: .weak) { selfID, process in
-                    let snapshotStore: LocalVariable<FormalDictionary<Key, Value>> = process.localVar(initial: FormalCall("InitialState")
+                    let snapshotStore: LocalVariable<[Key: Value]> = process.localVar(initial: FormalCall("InitialState")
                     )
-                    let read_keys: LocalVariable<FormalSet<Key>> = process.localVar(initial: FormalSet<Key>())
-                    let write_keys: LocalVariable<FormalSet<Key>> = process.localVar(initial: FormalSet<Key>())
+                    let read_keys: LocalVariable<Set<Key>> = process.localVar(initial: Set<Key>())
+                    let write_keys: LocalVariable<Set<Key>> = process.localVar(initial: Set<Key>())
                     let ops: LocalVariable<[Operation]> = process.localVar(initial: [])
 
                     Do(Action.Label.start) {
@@ -130,7 +109,7 @@ package enum KVsnapModel {
                     }
 
                     Do(Action.Label.update) {
-                        snapshotStore.set(FormalDictionary<Key, Value>.mapping(over: keys) { key in
+                        snapshotStore.set(Dictionary<Key, Value>.mapping(over: keys) { key in
                             If(
                                 write_keys.expr.contains(key),
                                 then: Value.first(selfID.expr),
@@ -143,14 +122,14 @@ package enum KVsnapModel {
                         If(state.missed[selfID].intersection(write_keys.expr).isEmpty) {
                             Let(state.tx.removing(selfID.expr)) { committedTransactions in
                                 state.tx.set(committedTransactions.expr)
-                                state.missed.set(FormalDictionary<Transaction, FormalSet<Key>>.mapping(over: transactions) { other in
+                                state.missed.set(Dictionary<Transaction, Set<Key>>.mapping(over: transactions) { other in
                                     If(
                                         committedTransactions.expr.contains(other),
                                         then: state.missed[other.expr].union(write_keys.expr),
                                         else: state.missed[other.expr]
                                     )
                                 })
-                                state.store.set(FormalDictionary<Key, Value>.mapping(over: keys) { key in
+                                state.store.set(Dictionary<Key, Value>.mapping(over: keys) { key in
                                     If(
                                         write_keys.expr.contains(key),
                                         then: snapshotStore[key.expr],
@@ -171,7 +150,7 @@ package enum KVsnapModel {
                         ModuleCall(
                             as: Bool.self,
                             "CC", "SnapshotIsolation",
-                            FormalCall(as: FormalDictionary<Key, Value>.self, "InitialState"),
+                            FormalCall(as: Dictionary<Key, Value>.self, "InitialState"),
                             FunctionOperators.range(ops.family(for: Transaction.self))
                         )
                     }

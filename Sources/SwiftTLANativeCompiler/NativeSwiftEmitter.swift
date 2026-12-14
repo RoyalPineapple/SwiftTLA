@@ -10,7 +10,7 @@ let nativeStringTypeTokens = ["SwiftTLA", ".", "TLAValue", ".", "StringLiteralTy
 let nativeIntType = nativeIntTypeTokens.joined()
 let nativeBoolType = nativeBoolTypeTokens.joined()
 let nativeStringType = nativeStringTypeTokens.joined()
-let nativeStringValueType = "SwiftTLA._NativeString"
+let nativeStringValueType = "Swift.String"
 /// Generated lazy locals that hold a snapshot's projected state variables begin with this prefix.
 let nativeStateProjectionPrefix = "_projected"
 
@@ -344,7 +344,7 @@ struct NativeSwiftEmitter {
         switch type {
         case .int: return .int
         case .bool: return .bool
-        case .string: return .formalString
+        case .string: return .swiftString
         case .named(let name):
             return name.hasSuffix("?") ? .optional(.nominal(String(name.dropLast()))) : .nominal(name)
         case .oneOf(let first, let second):
@@ -543,6 +543,9 @@ struct NativeSwiftEmitter {
             return nativeDictionaryIdentities(for: fields[index].type).map {
                 .swiftDictionary(nativeType: "SwiftTLA._NativeDictionary<_SetIdentity\($0.key), _SetIdentity\($0.value)>")
             }
+        case (_, let computed?) where computed != authored:
+            // Any other authored spelling: a checked conversion through its formal value.
+            return (try? swiftType(fields[index].type)).map { .swiftDictionary(nativeType: $0) }
         default: return nil
         }
     }
@@ -593,13 +596,12 @@ struct NativeSwiftEmitter {
         }
     }
 
-    /// A record field argument from a literal. A string in canonical composition is the author's `String` literal itself.
+    /// A record field argument from a literal. A string literal is written in Unicode NFC, the form the machine stores.
     func fieldLiteralArgument(_ value: CompiledValue, as fieldType: CompiledValueType, type: CompiledValueType, index: Int) throws -> String {
-        guard case .string(let text) = value, case .swiftString? = authoredFieldStorage(type, index: index),
-              text.precomposedStringWithCanonicalMapping.utf8.elementsEqual(text.utf8) else {
+        guard case .string(let text) = value, case .swiftString? = authoredFieldStorage(type, index: index) else {
             return fieldArgument(try literal(value, as: fieldType), type: type, index: index)
         }
-        return fieldName(type, index: index, escaped: false) + ": " + String(reflecting: text)
+        return fieldName(type, index: index, escaped: false) + ": " + String(reflecting: text.precomposedStringWithCanonicalMapping)
     }
 
     func finiteCaseName(_ members: [CompiledValue], index: Int) -> String {
@@ -643,7 +645,7 @@ struct NativeSwiftEmitter {
         switch (value, type) {
         case (.integer(let value), .int): return value == Int.min ? "SwiftTLA._nativeIntMinimum()" : String(value)
         case (.boolean(let value), .bool): return String(value)
-        case (.string(let value), .string): return "\(nativeStringValueType)(formalString: \(String(reflecting: value)))"
+        case (.string(let value), .string): return String(reflecting: value.precomposedStringWithCanonicalMapping)
         case (.constant(let value), .modelValue):
             guard let caseName = typeDeclarations.modelValueCases[value] else {
                 throw unsupported("unresolved model value")
@@ -1571,8 +1573,8 @@ struct NativeSwiftEmitter {
                   let parameter = program.layout.parameters.first(where: { $0.binder == id }),
                   model.authoredConfigurationTypes[parameter.reference.name] == .swiftString else { return nil }
             return "configuration.`\(parameter.reference.name)`"
-        case .value(.string(let text)) where text.precomposedStringWithCanonicalMapping.utf8.elementsEqual(text.utf8):
-            return String(reflecting: text)
+        case .value(.string(let text)):
+            return String(reflecting: text.precomposedStringWithCanonicalMapping)
         default:
             return nil
         }
@@ -2540,10 +2542,7 @@ struct NativeSwiftEmitter {
         }
         var arguments: [String] = []
         for (index, operand) in operands.enumerated() {
-            var value = try expression(operand, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-            if declared.payload[index] == .string {
-                value = "try SwiftTLA._NativeMachineOperations.authoredString(\(value))"
-            }
+            let value = try expression(operand, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
             arguments.append(declared.labels.map { "\($0[index]): \(value)" } ?? value)
         }
         return "\(typeName).`\(caseName)`(\(arguments.joined(separator: ", ")))"
@@ -2762,8 +2761,7 @@ struct NativeSwiftEmitter {
                 for (binder, type) in zip(arm.binders, declared.payload) {
                     guard let binder else { patterns.append("_"); continue }
                     // The authored payload holds a Swift String; generated code computes with formal strings.
-                    nested[binder] = type == .string
-                        ? "SwiftTLA._NativeString(sourceString: \(self.binder(binder)))" : self.binder(binder)
+                    nested[binder] = self.binder(binder)
                     nativeBinderTypes[binder] = type
                     patterns.append("let \(self.binder(binder))")
                 }

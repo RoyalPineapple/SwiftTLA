@@ -16,12 +16,10 @@ package enum CheckingPostconditionModel: Sendable {
             Do(Action.advance, when: state.count < 2) {
                 Assign(state.count, to: state.count + 1)
             }
-            let Complete = Validation {}.checkingDeadlock(false)
+            Validation("Complete") {}.checkingDeadlock(false)
                 .postcondition(scope.checkingDiameter == 3, name: "ExpectedDiameter")
-            Complete
-            let Rejected = Validation {}.checkingDeadlock(false)
+            Validation("Rejected") {}.checkingDeadlock(false)
                 .postcondition(scope.checkingDiameter == 4, name: "RejectedDiameter", expecting: .violated)
-            Rejected
         }
     }
 }

@@ -19,18 +19,19 @@ enum ExplorationControl {
             }
         }
 
+        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+            hasher.combine(value._formalSetIndex)
+        }
+
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.admitting, .expanding, .done] as [Self])
 
         public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
-        }
-
-        private static let _formalEqualityClasses: [Swift.Int] =
-            SwiftTLA._FormalHash.equalityClasses(of: [.admitting, .expanding, .done] as [Self])
-
-        public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
-            Self._formalEqualityClasses[lhs._formalSetIndex] == Self._formalEqualityClasses[rhs._formalSetIndex]
         }
 
         public static var defaultValue: Self {
@@ -63,18 +64,19 @@ enum ExplorationControl {
             }
         }
 
+        public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public static func hash(_ value: Self, into hasher: inout Swift.Hasher) {
+            hasher.combine(value._formalSetIndex)
+        }
+
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
             SwiftTLA._FormalHash.inputs(of: [.running, .exhausted, .violation, .reachability, .evaluationFailure, .stateLimit, .noInitialStates] as [Self])
 
         public static func _formalHash(_ value: Self, into hasher: inout Swift.Hasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
-        }
-
-        private static let _formalEqualityClasses: [Swift.Int] =
-            SwiftTLA._FormalHash.equalityClasses(of: [.running, .exhausted, .violation, .reachability, .evaluationFailure, .stateLimit, .noInitialStates] as [Self])
-
-        public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
-            Self._formalEqualityClasses[lhs._formalSetIndex] == Self._formalEqualityClasses[rhs._formalSetIndex]
         }
 
         public static var defaultValue: Self {
@@ -2719,10 +2721,10 @@ enum ExplorationControl {
     }
 }
 
-extension ExplorationControl.Phase: SwiftTLA.FiniteTLAValueDomain {
+extension ExplorationControl.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension ExplorationControl.Outcome: SwiftTLA.FiniteTLAValueDomain {
+extension ExplorationControl.Outcome: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
 extension ExplorationControl.State: SwiftTLA._AuthoredModelState {
