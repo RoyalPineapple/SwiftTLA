@@ -714,7 +714,6 @@ private enum CheckedRecordConversion {
         case zero = 0
         static var defaultValue: Self { .zero }
         static let finiteValues = allCases
-        var tlaValue: TLAValue { .int(rawValue) }
     }
     struct IntegerRecord: Hashable, Sendable { let count: Int }
     struct FiniteRecord: Hashable, Sendable { let count: Level }

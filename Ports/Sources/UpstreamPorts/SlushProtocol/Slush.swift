@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum SlushModel {
-    package enum ID: String, CaseIterable, FormalCollectionElement {
+    package enum ID: String, CaseIterable {
         case n1, n2, n3, n4, l1, l2, l3, l4, q1, q2, q3, q4
         case client = "ClientRequest"
         package var tlaValue: TLAValue {
@@ -17,7 +17,7 @@ package enum SlushModel {
         }
     }
 
-    package enum Color: String, CaseIterable, FormalCollectionElement {
+    package enum Color: String, CaseIterable {
         case red = "Red", blue = "Blue", none = "NoColor"
         package static var defaultValue: Self { .none }
         package var tlaValue: TLAValue {
@@ -28,14 +28,12 @@ package enum SlushModel {
         }
     }
 
-    package enum MissingMessage: String, CaseIterable, FormalCollectionElement {
-        case none = "NoMessage"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum MissingMessage: CaseIterable {
+        @TLAName("NoMessage") case none
     }
 
-    package enum MessageKind: String, CaseIterable, FormalCollectionElement {
+    package enum MessageKind: String, CaseIterable {
         case query = "QueryMessageType", reply = "QueryReplyMessageType", termination = "TerminationMessageType"
-        package var tlaValue: TLAValue { .string(rawValue) }
     }
 
     package struct Exchange: Hashable, Sendable, FormalCollectionElement {

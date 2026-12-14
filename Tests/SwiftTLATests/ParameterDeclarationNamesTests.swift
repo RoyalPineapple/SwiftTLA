@@ -73,7 +73,7 @@ import Testing
             #expect(machine.state.selected == selected)
             let output = try compiledFixture(ParameterAndModelValueNames.self, in: "ParameterDeclarationNamesFixtures.swift").render(validation: scenario).tlaBundle
             #expect(output.cfg.split(separator: "\n").filter { $0.hasPrefix("CONSTANT Leader = ") } ==
-                ["CONSTANT Leader = \(selected.rawValue)"])
+                ["CONSTANT Leader = \(selected == .leader ? "Leader" : "Other")"])
             let assignments = output.cfg.split(separator: "\n")
             let valueBinding = try #require(assignments.first {
                 $0.hasPrefix("CONSTANT ") && !$0.hasPrefix("CONSTANT Leader = ") && $0.hasSuffix(" = Leader")

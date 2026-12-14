@@ -5,9 +5,8 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum MultiPaxosSMRModel {
-    package enum Atom: String, CaseIterable, FormalCollectionElement {
+    package enum Atom: CaseIterable {
         case s1, s2, s3, w1, r1
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package typealias Value = OneOf<FormalString, Atom>
     package struct Vote: Hashable, Sendable, FormalCollectionElement { package let bal: Int; package let cmd: Value }

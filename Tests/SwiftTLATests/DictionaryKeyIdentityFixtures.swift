@@ -69,7 +69,6 @@ enum AuthoredStringDictionaryModel {
         case decomposed = "e\u{301}"
         static var defaultValue: Self { .decomposed }
         static let finiteValues = allCases
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     struct State {

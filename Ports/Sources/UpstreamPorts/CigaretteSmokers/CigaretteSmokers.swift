@@ -7,7 +7,7 @@ import SwiftTLAMacros
 // Upstream: specifications/CigaretteSmokers/CigaretteSmokers.tla.
 @TLAModel
 package enum CigaretteSmokersModel {
-    package enum Ingredient: String, CaseIterable, FormalCollectionElement {
+    package enum Ingredient: String, CaseIterable {
         case matches, paper, tobacco
         case apMatches = "matches_OF_INGREDIENT"
         case apPaper = "paper_OF_INGREDIENT"

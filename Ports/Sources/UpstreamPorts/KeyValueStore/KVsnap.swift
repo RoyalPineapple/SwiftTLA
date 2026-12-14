@@ -13,40 +13,19 @@ import UpstreamFormalModules
 /// the complete generated local function through `Range(ops)`.
 @PortModel
 package enum KVsnapModel {
-    package enum Key: String, CaseIterable, FormalCollectionElement {
+    package enum Key: CaseIterable {
         case k1, k2
-
-        package var tlaValue: TLAValue { .constant(rawValue) }
-
-        package init?(formalValue: TLAValue) {
-            guard case .constant(let rawValue) = formalValue else { return nil }
-            self.init(rawValue: rawValue)
-        }
     }
 
-    package enum Transaction: String, CaseIterable, FormalCollectionElement {
+    package enum Transaction: CaseIterable {
         case t1, t2, t3
-
-        package var tlaValue: TLAValue { .constant(rawValue) }
-
-        package init?(formalValue: TLAValue) {
-            guard case .constant(let rawValue) = formalValue else { return nil }
-            self.init(rawValue: rawValue)
-        }
     }
 
-    package enum NoValue: String, CaseIterable, FormalCollectionElement {
-        case noVal = "NoVal"
-
-        package var tlaValue: TLAValue { .constant(rawValue) }
-
-        package init?(formalValue: TLAValue) {
-            guard case .constant(let rawValue) = formalValue else { return nil }
-            self.init(rawValue: rawValue)
-        }
+    package enum NoValue: CaseIterable {
+        @TLAName("NoVal") case noVal
     }
 
-    package enum OperationKind: String, CaseIterable, FormalCollectionElement {
+    package enum OperationKind: String, CaseIterable {
         case read, write
     }
 

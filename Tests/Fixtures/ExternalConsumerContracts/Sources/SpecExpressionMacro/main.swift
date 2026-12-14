@@ -14,7 +14,6 @@ enum Counter {
         static var defaultValue: Self { .only }
         static let finiteValues: [Node] = [.only]
 
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     struct Car: Hashable, Sendable, FormalCollectionElement {

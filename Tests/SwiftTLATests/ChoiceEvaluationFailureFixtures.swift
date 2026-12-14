@@ -235,11 +235,9 @@ enum ParameterizedStringCandidateFailuresModel: Sendable {
 
 @TLAModel
 enum ParameterizedModelValueCandidateFailuresModel: Sendable {
-    enum Member: String, CaseIterable, FiniteTLAValueDomain {
-        case zed = "z", alpha = "a"
-        static var defaultValue: Self { .zed }
-        static let finiteValues = allCases
-        var tlaValue: TLAValue { .constant(rawValue) }
+    enum Member: CaseIterable {
+        @TLAName("z") case zed
+        @TLAName("a") case alpha
     }
     struct Configuration {
         @TLADomain(Set<Set<Member>>([[.alpha, .zed], [.zed]])) let members: Set<Member>

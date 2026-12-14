@@ -5,9 +5,8 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum SailfishConsensus {
-    package enum Member: String, CaseIterable, FormalCollectionElement {
+    package enum Member: CaseIterable {
         case n1, n2, n3, n4
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package typealias Coordinate = OneOf<Member,Int>
     package typealias Vertex = [Coordinate]

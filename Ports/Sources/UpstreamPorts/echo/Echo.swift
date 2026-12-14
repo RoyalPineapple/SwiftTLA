@@ -12,10 +12,9 @@ import SwiftTLAMacros
 /// independently scheduled PlusCal process.
 @TLAModel
 package enum EchoModel {
-    package enum NodeID: String, CaseIterable, FormalCollectionElement {
+    package enum NodeID: String, CaseIterable {
         case a, b, c
 
-        package var tlaValue: TLAValue { .string(rawValue) }
     }
 
     package enum MessageKind: String, CaseIterable {
@@ -28,10 +27,9 @@ package enum EchoModel {
         package let sndr: NodeID
     }
 
-    package enum NoNode: String, CaseIterable {
-        case value = "NoNode"
+    package enum NoNode: CaseIterable {
+        @TLAName("NoNode") case value
 
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {

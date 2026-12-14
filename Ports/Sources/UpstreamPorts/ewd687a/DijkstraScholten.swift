@@ -5,9 +5,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum DijkstraScholtenModel {
-    package enum Node: String, CaseIterable, FormalCollectionElement {
-        case leader = "Leader", p1 = "P1", p2 = "P2", p3 = "P3"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum Node: CaseIterable {
+        @TLAName("Leader") case leader
+        @TLAName("P1") case p1
+        @TLAName("P2") case p2
+        @TLAName("P3") case p3
     }
     package struct Configuration {
         @TLAName("Procs") package let processes: FormalSet<Node>

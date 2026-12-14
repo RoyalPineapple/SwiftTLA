@@ -6,13 +6,12 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum WriteThroughCacheModel {
-    package enum Atom: String, CaseIterable, FormalCollectionElement {
-        case p1, p2, a1, a2, a3, v1, v2, noVal = "NoVal"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum Atom: CaseIterable {
+        case p1, p2, a1, a2, a3, v1, v2
+        @TLAName("NoVal") case noVal
     }
-    package enum OperationKind: String, CaseIterable, FormalCollectionElement {
+    package enum OperationKind: String, CaseIterable {
         case read = "Rd", write = "Wr"
-        package var tlaValue: TLAValue { .string(rawValue) }
     }
 
     package struct Read: Hashable, Sendable, FormalCollectionElement {

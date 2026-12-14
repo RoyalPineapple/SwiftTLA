@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TransactionCommitModel {
-    package enum Manager: String, CaseIterable, FormalCollectionElement {
+    package enum Manager: String, CaseIterable {
         case r1, r2, r3
         case ap1 = "r1_OF_RM", ap2 = "r2_OF_RM", ap3 = "r3_OF_RM"
         package var tlaValue: TLAValue {
@@ -17,7 +17,7 @@ package enum TransactionCommitModel {
         }
     }
 
-    package enum Phase: String, CaseIterable, FormalCollectionElement {
+    package enum Phase: String, CaseIterable {
         case working, prepared, committed, aborted
     }
 

@@ -480,8 +480,12 @@ The exported bound name is longer than `entry`. When a step changes one key of
 a state dictionary that uses Swift's `Dictionary`, the generated machine's
 `send` changes that dictionary in place.
 
-A finite string-backed enum expression exposes its Swift `rawValue`. For example,
-a model value `d1` has the raw string `"d1"`. Comparing the enum cases directly
+A `CaseIterable` enum's backing type picks its TLA+ values. An enum with no raw
+type exports each case as a TLC model value named by the case; `@TLAName("D1")`
+on a case renames that value. A `String` enum exports its raw values as strings,
+and an `Int` enum exports its raw values as integers. The model declares no
+`tlaValue`; the compiler rejects one on an enum with no raw type. A string-backed
+enum expression exposes its Swift `rawValue`. Comparing the enum cases directly
 keeps their formal identities. In a validation binding, the parameter type
 determines the collection. `Bind(Prisoner, to: ["Alice", "Bob"])` supplies a set
 when `Prisoner` has type `Set<String>`.
@@ -934,8 +938,7 @@ model export also keeps TLC unreduced; it retains the permutation operator so
 an explicit reduction request or validation scenario can select it.
 `usingSymmetry` selects one registered, model-owned declaration for that
 scenario's TLC configuration. Each configured member must be a TLC model value.
-A Swift enum member can supply one by returning `.constant(rawValue)` from
-`tlaValue`. Selecting a group over ordinary numbers, strings, or Booleans fails
+A Swift enum with no raw type supplies one for each case. Selecting a group over ordinary numbers, strings, or Booleans fails
 formal export. An absent selection keeps TLC unreduced, and a foreign or duplicate
 selection fails compilation. A selected temporal property or fair refinement
 also prevents symmetry reduction.
@@ -1103,8 +1106,8 @@ nothing.
   and otherwise as the permutations that keep each class of a configured
   `KeySymmetryClasses` constant in place. When every key is told apart, the
   export writes no symmetry.
-- Only keys that export as model values are permuted: `String` and `Int` keys
-  get no symmetry. The product sets no limit on a class's size; a bound on TLC's
+- Only keys that export as model values (enums with no raw type) are permuted:
+  `String` and `Int` keys get no symmetry. The product sets no limit on a class's size; a bound on TLC's
   work (its canonical form costs work in proportion to the group) belongs to the
   validation tooling, per case.
 - A scenario that selects a temporal property, and a model that declares an

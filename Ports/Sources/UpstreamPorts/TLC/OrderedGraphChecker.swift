@@ -5,9 +5,8 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum OrderedGraphChecker {
-    package enum Null: String, CaseIterable {
+    package enum Null: CaseIterable {
         case null
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package typealias Current = OneOf<Null,Int>
     package typealias Edge = Pair<Int,Int>

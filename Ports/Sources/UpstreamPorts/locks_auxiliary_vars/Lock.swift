@@ -13,7 +13,6 @@ package enum LockModel {
         case two = 2
 
 
-        package var tlaValue: TLAValue { .int(rawValue) }
     }
 
     package struct State { package var lock = 1 }

@@ -7,7 +7,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum AtomicCommitProtocolModel {
-    package enum Member: String, CaseIterable, FormalCollectionElement {
+    package enum Member: String, CaseIterable {
         case p0, p1, p2
         case ap1 = "p1_OF_PARTICIPANT", ap2 = "p2_OF_PARTICIPANT", ap3 = "p3_OF_PARTICIPANT"
         package var tlaValue: TLAValue {
@@ -18,24 +18,22 @@ package enum AtomicCommitProtocolModel {
         }
     }
 
-    package enum VoteSymbol: String, CaseIterable, FormalCollectionElement {
+    package enum VoteSymbol: CaseIterable {
         case yes, no, waiting
         package static var defaultValue: Self { .waiting }
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum DecisionSymbol: String, CaseIterable, FormalCollectionElement {
+    package enum DecisionSymbol: CaseIterable {
         case undecided, commit, abort, notsent
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     // AP uses quoted strings for the same tags that the simple broadcast configuration binds to model values.
-    package enum VoteText: String, CaseIterable, FormalCollectionElement {
+    package enum VoteText: String, CaseIterable {
         case yes, no, waiting
         package static var defaultValue: Self { .waiting }
     }
 
-    package enum DecisionText: String, CaseIterable, FormalCollectionElement {
+    package enum DecisionText: String, CaseIterable {
         case undecided, commit, abort, notsent
     }
 

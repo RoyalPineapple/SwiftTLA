@@ -6,13 +6,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum VoucherTransferModel {
-    package enum Voucher: String, CaseIterable, FormalCollectionElement {
+    package enum Voucher: CaseIterable {
         case v1, v2, v3
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum Participant: String, CaseIterable, FormalCollectionElement {
+    package enum Participant: CaseIterable {
         case src1, src2, src3, dst1, dst2, dst3
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package enum MessageKind: String, CaseIterable, Sendable {
         case abort = "Abort"
@@ -31,19 +29,19 @@ package enum VoucherTransferModel {
     package struct Broadcast: Hashable, Sendable { package let type: MessageKind }
     package typealias OtherMessage = OneOf<DestinationPrepared, Broadcast>
     package typealias Message = OneOf<SourcePrepared, OtherMessage>
-    package enum VoucherStatus: String, CaseIterable, FormalCollectionElement {
+    package enum VoucherStatus: String, CaseIterable {
         case valid
     }
 
-    package enum LifecyclePhase: String, CaseIterable, FormalCollectionElement {
+    package enum LifecyclePhase: String, CaseIterable {
         case working
     }
 
-    package enum ParticipantPhase: String, CaseIterable, FormalCollectionElement {
+    package enum ParticipantPhase: String, CaseIterable {
         case aborted, holding, prepared, transferred, waiting
     }
 
-    package enum ProviderPhase: String, CaseIterable, FormalCollectionElement {
+    package enum ProviderPhase: String, CaseIterable {
         case initial = "init"
         case done
     }

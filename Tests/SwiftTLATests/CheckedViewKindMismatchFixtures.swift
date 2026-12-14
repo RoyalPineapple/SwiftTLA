@@ -31,7 +31,6 @@ enum FiniteCheckedRecordView {
         case one = 1
         static var defaultValue: Self { .one }
         static let finiteValues = allCases
-        var tlaValue: TLAValue { .int(rawValue) }
     }
     struct Record: Hashable, Sendable { let count: Int }
 

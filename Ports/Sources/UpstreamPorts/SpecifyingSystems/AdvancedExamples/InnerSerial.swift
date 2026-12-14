@@ -6,9 +6,10 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum InnerSerialModel {
-    package enum Atom: String, CaseIterable, FormalCollectionElement {
-        case p1, p2, r1, a1, v1, v2, done = "Done", initWr = "InitWr"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum Atom: CaseIterable {
+        case p1, p2, r1, a1, v1, v2
+        @TLAName("Done") case done
+        @TLAName("InitWr") case initWr
     }
     package struct RegisterValue: Hashable, Sendable, FormalCollectionElement {
         package let adr: Atom

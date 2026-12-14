@@ -21,12 +21,12 @@ package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionE
 }
 
 @TLAShared
-package enum CacheState: String, CaseIterable, FormalCollectionElement {
+package enum CacheState: String, CaseIterable {
     case invalid = "I", shared = "S", exclusive = "E"
 }
 
 @TLAShared
-package enum Command: String, CaseIterable, FormalCollectionElement {
+package enum Command: String, CaseIterable {
     case empty = "Empty", requestShared = "ReqS", requestExclusive = "ReqE"
     case grantShared = "GntS", grantExclusive = "GntE", invalidate = "Inv", acknowledge = "InvAck"
 }

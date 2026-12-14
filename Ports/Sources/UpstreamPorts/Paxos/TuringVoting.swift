@@ -8,14 +8,12 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TuringVotingModel {
-    package enum Member: String, CaseIterable, FormalCollectionElement {
+    package enum Member: CaseIterable {
         case a1, a2, a3
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Choice: String, CaseIterable, FormalCollectionElement {
+    package enum Choice: CaseIterable {
         case v1, v2
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {

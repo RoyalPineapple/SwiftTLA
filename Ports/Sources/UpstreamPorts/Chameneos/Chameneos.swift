@@ -11,14 +11,12 @@ package enum ChameneosModel {
         case blue, red, yellow
     }
 
-    package enum FadedToken: String, CaseIterable {
-        case faded = "Faded"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum FadedToken: CaseIterable {
+        @TLAName("Faded") case faded
     }
 
-    package enum EmptyMeetingPlace: String, CaseIterable {
-        case empty = "MeetingPlaceEmpty"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum EmptyMeetingPlace: CaseIterable {
+        @TLAName("MeetingPlaceEmpty") case empty
     }
 
     package typealias Color = OneOf<Hue, FadedToken>

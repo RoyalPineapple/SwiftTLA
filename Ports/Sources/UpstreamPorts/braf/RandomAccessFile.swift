@@ -5,10 +5,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum RandomAccessFileModel {
-    package enum Byte: String, CaseIterable, FormalCollectionElement {
-        case a = "A", b = "B", arbitrary = "ArbitrarySymbol"
+    package enum Byte: CaseIterable {
+        @TLAName("A") case a
+        @TLAName("B") case b
+        @TLAName("ArbitrarySymbol") case arbitrary
         package static var defaultValue: Self { .arbitrary }
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package struct FileArray: Hashable, Sendable, FormalCollectionElement {
         package let elems: [Byte]

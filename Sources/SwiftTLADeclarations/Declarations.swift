@@ -1,8 +1,9 @@
 import SwiftTLA
 
 @attached(member, names: named(defaultValue), named(finiteValues), named(_formalSetIndex), named(equal), named(hash),
-          named(_formalHashInputs), named(_formalHash), named(_formalEqualityClasses), named(_formallyEqual), named(_formalKind))
-@attached(extension, conformances: FiniteTLAValueDomain)
+          named(_formalHashInputs), named(_formalHash), named(_formalEqualityClasses), named(_formallyEqual), named(_formalKind),
+          named(tlaValue), named(init(formalValue:)))
+@attached(extension, conformances: FiniteTLAValueDomain, FormalCollectionElement, _ModelValueEnum)
 public macro _TLAFiniteEnum() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "FiniteEnumMacro")
 
 @attached(member, names: named(defaultValue))
@@ -23,8 +24,8 @@ public macro _TLAVariantValue() = #externalMacro(module: "SwiftTLADeclarationPlu
 /// map it with `from:` instead of `projecting:`. Its formal value is the one the same declaration has nested in a model.
 @attached(member, names: named(_tlaSource), named(expression), named(defaultValue), named(finiteValues),
           named(_formalSetIndex), named(equal), named(hash), named(_formalHashInputs), named(_formalHash),
-          named(_formalEqualityClasses), named(_formallyEqual), named(_formalKind))
-@attached(extension, conformances: TLALinked, FiniteTLAValueDomain, _GeneratedRecordValue,
+          named(_formalEqualityClasses), named(_formallyEqual), named(_formalKind), named(tlaValue), named(init(formalValue:)))
+@attached(extension, conformances: TLALinked, FiniteTLAValueDomain, FormalCollectionElement, _ModelValueEnum, _GeneratedRecordValue,
           names: named(tlaSwiftName), named(tlaLinkage), named(defaultValue), named(formalValueShape), named(tlaValue),
           named(init), named(_formalRecordFieldName), named(_formallyEqual), named(_formalHash), named(equal), named(hash),
           named(_formalKind))

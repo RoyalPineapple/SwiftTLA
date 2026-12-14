@@ -12,7 +12,6 @@ private enum CompilerPipelineNode: String, FiniteTLAValueDomain, CaseIterable {
     static var defaultValue: Self { .first }
     static let finiteValues: [Self] = [.first, .second]
 
-    var tlaValue: TLAValue { .string(rawValue) }
 }
 
 private enum CompilerPipelineProcedure: String, CaseIterable {

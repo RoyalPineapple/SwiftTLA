@@ -6,14 +6,13 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum PublishedVoteProofModel {
-    package enum Proposal: String, CaseIterable, FormalCollectionElement {
-        case one = "v1", two = "v2"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum Proposal: CaseIterable {
+        @TLAName("v1") case one
+        @TLAName("v2") case two
     }
 
-    package enum Voter: String, CaseIterable, FormalCollectionElement {
+    package enum Voter: CaseIterable {
         case a1, a2, a3
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {

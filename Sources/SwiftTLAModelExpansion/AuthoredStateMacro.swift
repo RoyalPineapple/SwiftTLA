@@ -121,6 +121,14 @@ extension FormalNameExpansion {
             }
             return []
         }
+        // A case of an enum with no raw type names its TLC model value.
+        if let element = declaration.as(EnumCaseDeclSyntax.self), let owner = context.lexicalContext.first?.as(EnumDeclSyntax.self),
+           SourceDeclarationTypes.isModelValueEnum(SourceDeclarationTypes.inheritedTypeNames(in: owner.inheritanceClause)) {
+            guard element.elements.count == 1, element.elements.first?.parameterClause == nil else {
+                throw SourceParseDiagnostic(message: "Put @TLAName on a case declaration that names one case.", source: node.trimmedDescription)
+            }
+            return []
+        }
         guard declaration.is(VariableDeclSyntax.self),
               let containingType = context.lexicalContext.first?.as(StructDeclSyntax.self),
               context.lexicalContext.dropFirst().contains(where: { $0.is(StructDeclSyntax.self) || $0.is(EnumDeclSyntax.self) }) else {

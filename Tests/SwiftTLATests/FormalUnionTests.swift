@@ -10,7 +10,6 @@ private enum UnionMember: String, FiniteTLAValueDomain {
     static var defaultValue: Self { .first }
     static let finiteValues: [UnionMember] = [.first, .second]
 
-    var tlaValue: TLAValue { .string(rawValue) }
 }
 
 @TLAModel
@@ -22,7 +21,6 @@ private enum GeneratedFormalUnionAlgorithm {
         static var defaultValue: Self { .first }
         static let finiteValues = allCases
 
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     private enum Label: String, CaseIterable {

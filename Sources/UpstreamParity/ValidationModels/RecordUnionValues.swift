@@ -3,11 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum RecordUnionSentinelModel {
-    package enum Sentinel: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case noBlock = "NoBlock"
-        package static var defaultValue: Self { .noBlock }
-        package static let finiteValues = allCases
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum Sentinel: CaseIterable {
+        @TLAName("NoBlock") case noBlock
     }
     package struct Block: Hashable, Sendable, FormalCollectionElement { package let account: FormalString; package let balance: Int }
     package struct SignedBlock: Hashable, Sendable, FormalCollectionElement { package let block: Block; package let signature: FormalString }
@@ -122,11 +119,8 @@ package enum RecordUnionFieldDomainModel {
 
 @TLAModel
 package enum SignedBlockAlternativesModel {
-    package enum NoBlock: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case value = "NoBlock"
-        package static var defaultValue: Self { .value }
-        package static let finiteValues = allCases
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum NoBlock: CaseIterable {
+        @TLAName("NoBlock") case value
     }
     package struct Genesis: Hashable, Sendable, FormalCollectionElement {
         package let type: FormalString; package let account: FormalString; package let balance: Int

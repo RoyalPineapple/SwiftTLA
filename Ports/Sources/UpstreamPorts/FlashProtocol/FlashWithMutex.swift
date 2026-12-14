@@ -6,18 +6,17 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum FlashWithMutexModel {
-    package enum Symbol: String, CaseIterable, FormalCollectionElement {
-        case n1, n2, d1, d2, undefined = "Undefined"
+    package enum Symbol: CaseIterable {
+        case n1, n2, d1, d2
+        @TLAName("Undefined") case undefined
         package static var defaultValue: Self { .undefined }
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Text: String, CaseIterable, FormalCollectionElement {
+    package enum Text: String, CaseIterable {
         case n1, n2, d1, d2, undefined = "Undefined"
         case uniNone = "UNI_None", get = "UNI_Get", getX = "UNI_GetX"
         case put = "UNI_Put", putX = "UNI_PutX", nak = "UNI_Nak"
         package static var defaultValue: Self { .undefined }
-        package var tlaValue: TLAValue { .string(rawValue) }
     }
 
     package typealias Atom = OneOf<Symbol, Text>

@@ -6,9 +6,8 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum SimpleMathModel {
-    package enum Atom: String, CaseIterable {
+    package enum Atom: CaseIterable {
         case a, b, c, d, e, f, g
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package typealias Member = OneOf<SetExpr<Atom>, Atom>

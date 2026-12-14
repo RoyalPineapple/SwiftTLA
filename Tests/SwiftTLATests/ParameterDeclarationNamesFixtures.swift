@@ -58,11 +58,9 @@ enum UpstreamDeclarationNames {
 
 @TLAModel
 enum ParameterAndModelValueNames {
-    enum Node: String, CaseIterable, FiniteTLAValueDomain {
-        case leader = "Leader", other = "Other"
-        static let finiteValues = allCases
-        static var defaultValue: Self { .leader }
-        var tlaValue: TLAValue { .constant(rawValue) }
+    enum Node: CaseIterable {
+        @TLAName("Leader") case leader
+        @TLAName("Other") case other
     }
 
     struct Configuration {

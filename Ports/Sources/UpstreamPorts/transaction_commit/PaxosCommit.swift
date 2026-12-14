@@ -6,13 +6,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum PaxosCommitModel {
-    package enum Manager: String, CaseIterable, FormalCollectionElement {
+    package enum Manager: CaseIterable {
         case r1, r2
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum Acceptor: String, CaseIterable, FormalCollectionElement {
+    package enum Acceptor: CaseIterable {
         case a1, a2, a3
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package struct AcceptedState: Hashable, Sendable, FormalCollectionElement {
         package let mbal: Int
@@ -60,12 +58,12 @@ package enum PaxosCommitModel {
     }
 
     package struct State {
-        package var rmState: FormalDictionary<Manager, RMState>
-        package var aState: FormalDictionary<Manager, FormalDictionary<Acceptor, AcceptedState>>
+        package var rmState: [Manager: RMState]
+        package var aState: [Manager: [Acceptor: AcceptedState]]
         package var msgs: FormalSet<Message> = FormalSet<Message>()
     }
 
-    package enum RMState: String, CaseIterable, FormalCollectionElement {
+    package enum RMState: String, CaseIterable {
         case working, prepared, committed, aborted
     }
 
@@ -94,9 +92,9 @@ package enum PaxosCommitModel {
             let outcomes = Set<FormalString>(["prepared", "aborted"])
             let initial = AcceptedState.expression(mbal: 0, bal: -1, val: Expr<FormalString>("none"))
             let machineState = State.initially(in: scope,
-                rmState: .value(FormalDictionary<Manager, RMState>.mapping(over: managers) { _ in RMState.working }),
-                aState: .value(FormalDictionary<Manager, FormalDictionary<Acceptor, AcceptedState>>.mapping(over: managers) { _ in
-                FormalDictionary<Acceptor, AcceptedState>.mapping(over: acceptors) { _ in initial }
+                rmState: .value(Dictionary<Manager, RMState>.mapping(over: managers) { _ in RMState.working }),
+                aState: .value(Dictionary<Manager, [Acceptor: AcceptedState]>.mapping(over: managers) { _ in
+                Dictionary<Acceptor, AcceptedState>.mapping(over: acceptors) { _ in initial }
             }))
 
             let prepares = machineState.msgs.filter { m in m.recordFields == Set<String>(["type", "ins", "bal"]) }.mapping { m in m.assuming(Prepare.self) }

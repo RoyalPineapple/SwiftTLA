@@ -700,17 +700,14 @@ struct NativeCodeGenerationTests {
     func finiteUnionPreservesDeclaredTypes() throws {
         let source = Parser.parse(source: """
         struct NativeUnion {
-            enum Left: String, TLAValueType {
+            enum Left: TLAValueType {
                 case left
-                var tlaValue: TLAValue { .constant(rawValue) }
             }
-            enum Right: String, TLAValueType {
+            enum Right: TLAValueType {
                 case right
-                var tlaValue: TLAValue { .constant(rawValue) }
             }
-            enum Foreign: String, TLAValueType {
+            enum Foreign: TLAValueType {
                 case outside
-                var tlaValue: TLAValue { .constant(rawValue) }
             }
             typealias Value = OneOf<Left, Right>
             struct State { var value: Value = Value.first(Left.left) }

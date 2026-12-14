@@ -5,18 +5,15 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum SimplifiedPaxosModel {
-    package enum Replica: String, CaseIterable, FormalCollectionElement {
+    package enum Replica: CaseIterable {
         case r1, r2, r3, r4
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum Value: String, CaseIterable, FormalCollectionElement {
+    package enum Value: CaseIterable {
         case v1, v2, v3, none, any
         package static let defaultValue = Self.none
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum MessageKind: String, CaseIterable, FormalCollectionElement {
+    package enum MessageKind: String, CaseIterable {
         case prepare = "P1a", promise = "P1b", proposal = "P2a", vote = "P2b"
-        package var tlaValue: TLAValue { .string(rawValue) }
     }
     package struct Prepare: Hashable, Sendable {
         package let type: MessageKind

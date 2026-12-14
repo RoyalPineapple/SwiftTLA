@@ -40,7 +40,6 @@ enum GeneratedAlgorithmCounter {
 
         static var defaultValue: Self { .left }
         static let finiteValues = allCases
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     struct State {
@@ -104,7 +103,6 @@ enum GeneratedRestrictedProcessDomain {
 
         static var defaultValue: Self { .worker }
         static let finiteValues = allCases
-        var tlaValue: TLAValue { .int(rawValue) }
     }
 
     struct State {
@@ -242,7 +240,6 @@ enum GeneratedRangeInitializedAlgorithm {
 
         static var defaultValue: Self { .clock }
         static let finiteValues = allCases
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     struct State {
@@ -277,7 +274,6 @@ enum GeneratedIntegerChoiceAlgorithm {
 
         static var defaultValue: Self { .only }
         static let finiteValues = allCases
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     struct State {
@@ -312,7 +308,6 @@ enum GeneratedProcessLocalInvariant {
 
         static var defaultValue: Self { .left }
         static let finiteValues = allCases
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     enum Label: String, CaseIterable {
@@ -345,7 +340,6 @@ enum GeneratedDependentInitialAlgorithm {
 
         static var defaultValue: Self { .left }
         static let finiteValues = allCases
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     enum Phase: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
@@ -354,7 +348,6 @@ enum GeneratedDependentInitialAlgorithm {
 
         static var defaultValue: Self { .active }
         static let finiteValues = allCases
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     struct State {

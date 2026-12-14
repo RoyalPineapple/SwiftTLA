@@ -6,11 +6,10 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum BackupTransactionManagerModel {
-    package enum Manager: String, CaseIterable, FormalCollectionElement {
+    package enum Manager: CaseIterable {
         case rm1, rm2, rm3
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum Phase: String, CaseIterable, FormalCollectionElement {
+    package enum Phase: String, CaseIterable {
         case working, prepared, committed, aborted, failed
     }
     package enum Decision: String, CaseIterable {

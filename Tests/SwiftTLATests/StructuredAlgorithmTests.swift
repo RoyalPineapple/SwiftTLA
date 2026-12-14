@@ -14,7 +14,6 @@ private enum StructuredCarModel {
         static var defaultValue: Self { .north }
         static let finiteValues = allCases
 
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     enum Door: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
@@ -24,7 +23,6 @@ private enum StructuredCarModel {
         static var defaultValue: Self { .closed }
         static let finiteValues = allCases
 
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     struct CarState: Hashable, Sendable, FormalCollectionElement {

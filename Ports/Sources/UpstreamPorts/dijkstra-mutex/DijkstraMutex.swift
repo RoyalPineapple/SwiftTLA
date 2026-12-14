@@ -12,14 +12,13 @@ import SwiftTLAMacros
 /// preserves its formal representation.
 @TLAModel
 package enum DijkstraMutexModel {
-    package enum Process: String, CaseIterable, FormalCollectionElement {
-        case one = "p1"
-        case two = "p2"
-        case three = "p3"
-        case four = "p4"
+    package enum Process: CaseIterable {
+        @TLAName("p1") case one
+        @TLAName("p2") case two
+        @TLAName("p3") case three
+        @TLAName("p4") case four
 
 
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {
@@ -50,10 +49,9 @@ package enum DijkstraMutexModel {
 
     /// The published model's value before a process first writes `temp`.
     /// It is distinct from every process and set value.
-    enum TemporaryInitial: String, CaseIterable {
-        case notAssigned = "defaultInitValue"
+    enum TemporaryInitial: CaseIterable {
+        @TLAName("defaultInitValue") case notAssigned
 
-        var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     private typealias ActiveTemporary = OneOf<Process, FormalSet<Process>>

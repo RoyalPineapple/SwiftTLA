@@ -3,11 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 enum ArrayValueMachine {
-    enum Choice: String, CaseIterable, FiniteTLAValueDomain {
+    enum Choice: CaseIterable {
         case one, two
-        static let finiteValues = allCases
-        static var defaultValue: Self { .one }
-        var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     struct Configuration {

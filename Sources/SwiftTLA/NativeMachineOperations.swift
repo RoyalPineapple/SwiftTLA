@@ -52,6 +52,19 @@ where Source.RawValue == Target.RawValue {
     try _NativeMachineOperations.refinementRawValue(value.rawValue)
 }
 
+/// An enum with no raw type: each case is the TLC model value its macro names.
+public protocol _ModelValueEnum: CaseIterable, TLAValueType {}
+
+/// A concrete model-value case mapped into the abstract model: the abstract case with the same model value.
+@inlinable
+public func _refinementCase<Source: _ModelValueEnum, Target: _ModelValueEnum>(_ value: Source) throws -> Target {
+    let formal = value.tlaValue
+    guard let match = Target.allCases.first(where: { $0.tlaValue == formal }) else {
+        throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Target.self))
+    }
+    return match
+}
+
 /// A failed value operation while executing a generated Swift machine.
 public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStringConvertible {
     public enum IntegerOperation: String, Equatable, Sendable {

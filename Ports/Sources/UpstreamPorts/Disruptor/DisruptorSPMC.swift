@@ -6,13 +6,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum DisruptorSPMCModel {
-    package enum ThreadID: String, CaseIterable, FormalCollectionElement {
+    package enum ThreadID: CaseIterable {
         case w, r1, r2, r3
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum Empty: String, CaseIterable {
-        case null = "NULL"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum Empty: CaseIterable {
+        @TLAName("NULL") case null
     }
     package typealias Slot = OneOf<Int, Empty>
     package struct Buffer: Hashable, Sendable {
@@ -32,7 +30,7 @@ package enum DisruptorSPMCModel {
         @TLAName("NULL_1") package let emptySlot: Empty
     }
 
-    package enum Phase: String, CaseIterable, FormalCollectionElement {
+    package enum Phase: String, CaseIterable {
         case advance = "Advance", access = "Access"
     }
 

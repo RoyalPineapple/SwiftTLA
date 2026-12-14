@@ -10,7 +10,6 @@ private enum ActorCounter {
 
         static var defaultValue: Self { .only }
         static let finiteValues: [Self] = [.only]
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     struct State {

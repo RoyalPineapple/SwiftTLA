@@ -6,15 +6,14 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum CheckpointCoordinationModel {
-    package enum Member: String, CaseIterable, FormalCollectionElement {
-        case n1, n2, n3, noNode = "NoNode"
+    package enum Member: CaseIterable {
+        case n1, n2, n3
+        @TLAName("NoNode") case noNode
         package static var defaultValue: Self { .noNode }
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum EmptyLease: String, CaseIterable, FormalCollectionElement {
-        case none = "NoCheckpointLease"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum EmptyLease: CaseIterable {
+        @TLAName("NoCheckpointLease") case none
     }
 
     package struct CheckpointLease: Hashable, Sendable, FormalCollectionElement {

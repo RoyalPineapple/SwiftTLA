@@ -6,9 +6,8 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum ABCorrectnessModel {
-    package enum Datum: String, CaseIterable, FormalCollectionElement {
+    package enum Datum: CaseIterable {
         case d1, d2
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {

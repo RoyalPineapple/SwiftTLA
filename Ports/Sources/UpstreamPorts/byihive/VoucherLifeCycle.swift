@@ -6,9 +6,8 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum VoucherLifeCycleModel {
-    package enum Voucher: String, CaseIterable, FormalCollectionElement {
+    package enum Voucher: CaseIterable {
         case v1, v2, v3
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package enum Status: String, CaseIterable, FormalCollectionElement { case phantom, valid, redeemed, cancelled }

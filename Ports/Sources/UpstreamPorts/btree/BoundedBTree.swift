@@ -5,12 +5,18 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum BoundedBTree {
-    package enum Atom: String, CaseIterable, FormalCollectionElement {
-        case absent = "nil", missing, x, y, z, ready
-        case get = "get_value", find = "find_leaf_to_add", which = "which_to_split", add = "add_to_leaf"
-        case splitLeaf = "split_leaf", splitInner = "split_inner", rootLeaf = "split_root_leaf"
-        case rootInner = "split_root_inner", update = "update_leaf"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum Atom: CaseIterable {
+        @TLAName("nil") case absent
+        case missing, x, y, z, ready
+        @TLAName("get_value") case get
+        @TLAName("find_leaf_to_add") case find
+        @TLAName("which_to_split") case which
+        @TLAName("add_to_leaf") case add
+        @TLAName("split_leaf") case splitLeaf
+        @TLAName("split_inner") case splitInner
+        @TLAName("split_root_leaf") case rootLeaf
+        @TLAName("split_root_inner") case rootInner
+        @TLAName("update_leaf") case update
     }
     package typealias Index = Pair<Int,Int>
     package typealias Node = OneOf<Int,Atom>

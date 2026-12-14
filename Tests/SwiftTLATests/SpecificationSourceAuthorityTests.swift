@@ -452,14 +452,12 @@ struct SpecificationSourceAuthorityTests {
         let strings = try declaration("""
         enum Key: String, TLAValueType {
             case first = "k1"
-            var tlaValue: TLAValue { .string(rawValue) }
         }
         """)
         #expect(try SourceDeclarationTypes.collectEnumVariables(from: strings.memberBlock.members).first?.cases.first?.value == .string("k1"))
         let integers = try declaration("""
         enum Key: Int, TLAValueType {
             case first = 4
-            var tlaValue: TLAValue { .int(rawValue) }
         }
         """)
         #expect(try SourceDeclarationTypes.collectEnumVariables(from: integers.memberBlock.members).first?.cases.first?.value == .int(4))

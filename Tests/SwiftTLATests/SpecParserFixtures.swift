@@ -32,7 +32,6 @@ enum ParserNode: String, FiniteTLAValueDomain {
     static var defaultValue: Self { .left }
     static let finiteValues: [ParserNode] = [.left, .right]
 
-    var tlaValue: TLAValue { .string(rawValue) }
 }
 
 let cameraModeDefinition = parserTestEnum(

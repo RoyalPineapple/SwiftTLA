@@ -25,8 +25,6 @@ struct AlgorithmPlusCalRendererTests {
 
         static var defaultValue: Self { .left }
         static let finiteValues: [Node] = [.left, .right]
-
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     @Test("Both exporters declare model values from typed algorithm state")

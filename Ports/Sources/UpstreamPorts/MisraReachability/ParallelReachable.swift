@@ -6,14 +6,12 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum ParallelReachableModel {
-    package enum Node: String, CaseIterable, FormalCollectionElement {
+    package enum Node: CaseIterable {
         case n1, n2, n3, n4
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Worker: String, CaseIterable, FormalCollectionElement {
+    package enum Worker: CaseIterable {
         case p1, p2
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {

@@ -7,12 +7,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TwoPhaseCommitModel {
-    package enum Manager: String, CaseIterable, FormalCollectionElement {
+    package enum Manager: CaseIterable {
         case r1, r2, r3
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Phase: String, CaseIterable, FormalCollectionElement {
+    package enum Phase: String, CaseIterable {
         case working, prepared, committed, aborted
     }
 

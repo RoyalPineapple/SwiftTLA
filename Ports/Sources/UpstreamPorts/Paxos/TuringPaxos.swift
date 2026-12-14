@@ -7,10 +7,10 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TuringPaxosModel {
-    package enum Atom: String, CaseIterable, FormalCollectionElement {
-        case a1, a2, a3, v1, v2, none = "None"
+    package enum Atom: CaseIterable {
+        case a1, a2, a3, v1, v2
+        @TLAName("None") case none
         package static var defaultValue: Self { .none }
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package struct Prepare: Hashable, Sendable, FormalCollectionElement {
         package let type: FormalString

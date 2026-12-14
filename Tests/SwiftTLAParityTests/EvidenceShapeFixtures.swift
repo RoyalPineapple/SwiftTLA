@@ -5,11 +5,8 @@ import SwiftTLAMacros
 /// without a dictionary over model values. Each step changes every shape.
 @TLAModel
 enum EvidenceShapesModel {
-    enum Color: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    enum Color: CaseIterable {
         case red, green
-        static var defaultValue: Self { .red }
-        static let finiteValues = allCases
-        var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     struct Tick: Hashable, Sendable, FormalCollectionElement {

@@ -6,9 +6,8 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TuringConsensusModel {
-    package enum Choice: String, CaseIterable, FormalCollectionElement {
+    package enum Choice: CaseIterable {
         case a, b, c, v1, v2
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct State {

@@ -6,9 +6,8 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum AllGraphSpanTreesModel {
-    package enum Node: String, CaseIterable, FormalCollectionElement {
+    package enum Node: CaseIterable {
         case n1, n2, n3, n4, n5
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {
