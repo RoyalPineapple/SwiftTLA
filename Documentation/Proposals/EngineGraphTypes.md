@@ -5,11 +5,18 @@ The trial in section 6 converts one model and measures it.
 
 ## 1. The problem
 
-Eight engine models are graph algorithms. All eight take the same input: nodes numbered from one,
-a `count`, and `offsets`/`targets`, where the edges of node `n` are positions `offsets[n] + 1`
-through `offsets[n + 1]` of `targets`. `VisibleSymbols` takes three such graphs.
+Eight engine models store edges in the same array layout: a `count`, and `offsets`/`targets`, where
+the edges of item `n` are positions `offsets[n] + 1` through `offsets[n + 1]` of `targets`.
 
-Nothing names this shape. So:
+- **Five take exactly one graph** (edges between nodes of one set): StronglyConnectedComponents,
+  DependencyOrder, PostOrderClosure, ShortestTraceSearch and ValueNumbering. Some add rules of their
+  own; DependencyOrder also needs each node's edges in increasing order.
+- **Three use the layout for something else.** BipartiteMatching's edges go from left vertices to a
+  separate set of right vertices. InitializationCertificate's go from plan entries to variables.
+  VisibleSymbols has three offset lists, and only its module edges join nodes of one set.
+- The three control models (EffectDelivery, ExplorationControl, SimulationControl) have no graph.
+
+Nothing names this layout. So:
 
 - Ten `Assume` blocks state the same well-formedness rule by hand, in eight models.
 - Each Swift caller builds the arrays itself. About 14 call sites shift between zero-based and
@@ -23,11 +30,14 @@ Nothing names this shape. So:
 `NumberedGraph` is a `@TLAShared` struct with three fields: `count: Int`, `offsets: [Int]`,
 `targets: [Int]`. Numbers start at one, as in TLA+.
 
-A `@TLALibrary` next to it gives the operators every model now writes out:
+None of the models has named operators for it today: each writes the expressions out by hand, for
+example `config.offsets[state.current + 1]` for the last edge of a node. A `@TLALibrary` next to the
+type names them once:
 
 | Operator | Meaning |
 |---|---|
-| `isGraph(g)` | the well-formedness rule that the ten `Assume` blocks state today |
+| `isGraph(g)` | the well-formedness rule, with targets among the graph's own nodes |
+| `isAdjacency(a, targetCount)` | the same layout with targets in a separate set of `targetCount` items, for the three models that are not one graph |
 | `firstEdge(g, n)`, `lastEdge(g, n)` | the positions of node `n`'s edges |
 | `target(g, e)` | the node edge `e` leads to |
 
@@ -38,7 +48,20 @@ On the Swift side, one zero-based builder makes a graph from `[[Int]]` successor
 move into it. A `Numbering<Key>` maps names to node numbers and back for callers that number
 declarations or modules.
 
-## 3. The output vocabulary
+## 3. The Swift surface
+
+The inside of a model stays close to PlusCal: one-based numbers, so the export maps line by line.
+What callers see should read as Swift:
+
+- zero-based numbers, a typed `NodeID` rather than `Int`, and `graph.successors(of:)`;
+- `nil` where a model uses `0` for "none" (no parent, not discovered);
+- an enum result rather than flags and codes, for example `.ordered(order)` or `.cycle(path)`
+  from DependencyOrder, and a named reason from InitializationCertificate rather than 1 to 4.
+
+Inside the models, the same applies as far as the language allows: an enum for an outcome code,
+an optional for a `0` that means "none". The trial tries both on StronglyConnectedComponents.
+
+## 4. The output vocabulary
 
 | Type | Meaning | Produced by |
 |---|---|---|
@@ -51,7 +74,7 @@ declarations or modules.
 These start as library predicates over plain arrays (`isOrder(g, o)`, `isPartition(g, p)`), not new
 state types. A model's state stays plain arrays, so the generated machine does not change shape.
 
-## 4. Edge transforms
+## 5. Edge transforms
 
 The glue between models today is hand-written Swift. Each becomes a library operator with one
 definition, used by the Swift caller and the models alike:
@@ -63,7 +86,7 @@ definition, used by the Swift caller and the models alike:
 | `condensed(g, partition)` | StronglyConnectedComponents and the liveness steps after it |
 | `reversed(g)` | callers that search backwards |
 
-## 5. How composition is checked: contracts, not a second run
+## 6. How composition is checked: contracts, not a second run
 
 A library holds helper functions and shared types. It does not hold machines, so one model cannot
 run another model's algorithm. Writing the algorithm again as a helper would be a second copy,
@@ -95,7 +118,7 @@ What a contract cannot show: a property of the whole chain that no single edge s
 "the reported lasso is fair". That comes from composing the guarantees by hand in the proof note
 for that chain.
 
-## 6. The trial: StronglyConnectedComponents alone
+## 7. The trial: StronglyConnectedComponents alone
 
 Convert one model before the other seven. It is on the liveness checker's hot path, so it shows
 the cost.
@@ -115,15 +138,22 @@ Pass when all of these hold:
 
 If the trial fails on speed, the fallback is the Swift builder alone, with the models unchanged.
 
-## 7. Where the types live
+## 8. Where the types live
 
-Engine machines are generated into the `SwiftTLA` runtime and cannot import another module. The
-types therefore live in `SwiftTLA` itself and are linked by the plugin that expands the engine
-models. The trial confirms that a `@TLAShared` struct with array fields works as a configuration
-field there. If it does not, that is the first finding to report.
+Engine machines are generated into the `SwiftTLA` runtime and cannot import another module.
+
+The first attempt declared the type and library inside `SwiftTLA`. SwiftPM refuses it:
+`cyclic dependency declaration found: ... SwiftTLA -> SwiftTLADeclarations -> SwiftTLA`.
+`@TLAShared` and `@TLALibrary` come from `SwiftTLADeclarations`, which depends on `SwiftTLA`.
+
+So the types take the machines' route: their source sits beside the engine models, outside the
+runtime, and `swifttla-generate` writes their plain Swift into `Sources/SwiftTLA/Generated`. The
+generator accepts only `@TLAModel` files today and needs extending.
 
 ## Questions this trial answers
 
 1. Does a `@TLAShared` struct with array fields work as a configuration field?
-2. Does reading through it cost speed on the hot path?
-3. Can the engine plugin link a library declared inside `SwiftTLA`?
+2. Does reading through it cost speed on the hot path? The existing benchmark does not run the
+   search on a graph with edges, so the trial adds one that does, on `main` and on the branch.
+3. Can the engine plugin link a library declared inside `SwiftTLA`? No (section 8).
+4. Do a typed `NodeID` and optionals work inside a model?
