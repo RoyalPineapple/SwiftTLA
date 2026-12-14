@@ -22,9 +22,7 @@ enum InvalidGeneratedRefinementMapping {
         #spec(State.self, actions: Action.self) { state in
             Do(Action.stay) { state.count.set(state.count) }
             let abstract = Instance(of: AbstractValueModel.Machine.self) {}
-            abstract
-            let Refines = Refinement(instance: abstract) {}
-            Refines
+            Refinement("Refines", instance: abstract) {}
         }
     }
 }

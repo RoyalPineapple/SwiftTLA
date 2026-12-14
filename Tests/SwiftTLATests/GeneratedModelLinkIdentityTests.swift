@@ -39,9 +39,7 @@ struct GeneratedModelLinkIdentityTests {
                         #spec(State.self, actions: Action.self) { state in
                             Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 1) }
                             let abstract = Instance(of: \(targetType).self) {}
-                            abstract
-                            let Safety = Refinement(instance: abstract) { Map(\\.value, from: state.value) }
-                            Safety
+                            Refinement("Safety", instance: abstract) { Map(\\.value, from: state.value) }
                         }
                     }
                 }

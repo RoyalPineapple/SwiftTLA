@@ -54,7 +54,7 @@ enum GeneratedAlgorithmCounter {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GeneratedAlgorithmCounter") { state in
-            let generatedAlgorithmCounter = Algorithm(label: "GeneratedAlgorithmCounter") {
+            Algorithm("generatedAlgorithmCounter", label: "GeneratedAlgorithmCounter") {
                 Each(Node.all, fairness: .weak) { _ in
                     While(Action.Label.increment, state.count < 2) {
                         Guard(state.count < 2)
@@ -63,7 +63,6 @@ enum GeneratedAlgorithmCounter {
                     }
                 }
             }
-            generatedAlgorithmCounter
         }
     }
 }
@@ -82,7 +81,7 @@ enum SeededCounterMachine {
         #spec(State.self, actions: Action.self, named: "SeededCounterMachine") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 value: .oneOf(IntRange(0, through: 2)))
-            let seededCounterMachine = Algorithm(label: "SeededCounterMachine") {
+            Algorithm("seededCounterMachine", label: "SeededCounterMachine") {
                 While(Action.advance, true) {
                     Either {
                         Guard(state.value < 2)
@@ -93,7 +92,6 @@ enum SeededCounterMachine {
                     }
                 }
             }
-            seededCounterMachine
         }
     }
 }
@@ -120,14 +118,13 @@ enum GeneratedRestrictedProcessDomain {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GeneratedRestrictedProcessDomain") { state in
-            let generatedRestrictedProcessDomain = Algorithm(label: "GeneratedRestrictedProcessDomain") {
+            Algorithm("generatedRestrictedProcessDomain", label: "GeneratedRestrictedProcessDomain") {
                 Each(Member.all) { _ in
                     Do(Action.increment) {
                         Assign(state.count, to: state.count + 1)
                     }
                 }
             }
-            generatedRestrictedProcessDomain
         }
     }
 }
@@ -146,7 +143,7 @@ enum GeneratedSequentialCounter {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GeneratedSequentialCounter") { state in
-            let generatedSequentialCounter = Algorithm(label: "GeneratedSequentialCounter") {
+            Algorithm("generatedSequentialCounter", label: "GeneratedSequentialCounter") {
                 Do(Action.increment) {
                     Let(state.count + 1) { nextCount in
                         Assign(state.count, to: nextCount.expr)
@@ -156,7 +153,6 @@ enum GeneratedSequentialCounter {
                     Stop()
                 }
             }
-            generatedSequentialCounter
         }
     }
 }
@@ -175,14 +171,13 @@ enum GeneratedSavedValueSwap {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GeneratedSavedValueSwap") { state in
-            let generatedSavedValueSwap = Algorithm(label: "GeneratedSavedValueSwap") {
+            Algorithm("generatedSavedValueSwap", label: "GeneratedSavedValueSwap") {
                 Do(Action.swap) {
                     let originalLeft = state.left
                     Assign(state.left, to: state.right)
                     Assign(state.right, to: originalLeft)
                 }
             }
-            generatedSavedValueSwap
         }
     }
 }
@@ -200,7 +195,7 @@ enum GeneratedPairPattern {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GeneratedPairPattern") { state in
-            let generatedPairPattern = Algorithm(label: "GeneratedPairPattern") {
+            Algorithm("generatedPairPattern", label: "GeneratedPairPattern") {
                 Do(Action.choose) {
                     With(SetExpr<Pair<Int, Bool>>.literal(
                         Pair(first: 1, second: true),
@@ -211,7 +206,6 @@ enum GeneratedPairPattern {
                     }
                 }
             }
-            generatedPairPattern
         }
     }
 }
@@ -229,14 +223,13 @@ enum GeneratedDuplicateSuccessor {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GeneratedDuplicateSuccessor") { state in
-            let generatedDuplicateSuccessor = Algorithm(label: "GeneratedDuplicateSuccessor") {
+            Algorithm("generatedDuplicateSuccessor", label: "GeneratedDuplicateSuccessor") {
                 Do(Action.choose) {
                     With(SetExpr<Int>.literal(1, 2)) { _ in
                         Assign(state.selected, to: 1)
                     }
                 }
             }
-            generatedDuplicateSuccessor
         }
     }
 }
@@ -265,14 +258,13 @@ enum GeneratedRangeInitializedAlgorithm {
         #spec(State.self, actions: Action.self, named: "GeneratedRangeInitializedAlgorithm") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 hour: .oneOf(IntRange(1, through: 3)))
-            let generatedRangeInitializedAlgorithm = Algorithm(label: "GeneratedRangeInitializedAlgorithm") {
+            Algorithm("generatedRangeInitializedAlgorithm", label: "GeneratedRangeInitializedAlgorithm") {
                 Each(Node.all) { _ in
                     Do(Action.advance, when: state.hour < 3) {
                         Assign(state.hour, to: state.hour + 1)
                     }
                 }
             }
-            generatedRangeInitializedAlgorithm
         }
     }
 }
@@ -299,7 +291,7 @@ enum GeneratedIntegerChoiceAlgorithm {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GeneratedIntegerChoice") { state in
-            let generatedIntegerChoice = Algorithm(label: "GeneratedIntegerChoice") {
+            Algorithm("generatedIntegerChoice", label: "GeneratedIntegerChoice") {
                 Each(Node.all) { _ in
                     Do(Action.choose) {
                         Choose(1...3) { choice in
@@ -308,7 +300,6 @@ enum GeneratedIntegerChoiceAlgorithm {
                     }
                 }
             }
-            generatedIntegerChoice
         }
     }
 }
@@ -330,7 +321,7 @@ enum GeneratedProcessLocalInvariant {
 
     static var spec: TLASpec {
         #spec("GeneratedProcessLocalInvariant") {
-            let generatedProcessLocalInvariant = Algorithm(label: "GeneratedProcessLocalInvariant") {
+            Algorithm("generatedProcessLocalInvariant", label: "GeneratedProcessLocalInvariant") {
                 Each(Node.all, scoped: { selfID, process in
                     let count = process.localVar(_name: "count", initial: 0)
                     Do(Label.receive) {
@@ -342,7 +333,6 @@ enum GeneratedProcessLocalInvariant {
                     }
                 })
             }
-            generatedProcessLocalInvariant
         }
     }
 }
@@ -380,7 +370,7 @@ enum GeneratedDependentInitialAlgorithm {
                 mirrors: .value(FormalDictionary<Node, Phase>.mapping(over: Node.all) { node in
                     If(node == Node.left && State.initial(\.seed) == true, then: Phase.active, else: Phase.inactive)
                 }))
-            let generatedDependentInitialAlgorithm = Algorithm(label: "GeneratedDependentInitialAlgorithm") {
+            Algorithm("generatedDependentInitialAlgorithm", label: "GeneratedDependentInitialAlgorithm") {
                 Each(Node.all) { _ in
                     Do(Action.Label.stop) {
                         state.mirrors.set(state.mirrors)
@@ -388,7 +378,6 @@ enum GeneratedDependentInitialAlgorithm {
                     }
                 }
             }
-            generatedDependentInitialAlgorithm
         }
     }
 }
@@ -402,7 +391,7 @@ enum GeneratedAlgorithmMachine {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GeneratedAlgorithmMachine") { state in
-            let generatedAlgorithmMachine = Algorithm(label: "GeneratedAlgorithmMachine") {
+            Algorithm("generatedAlgorithmMachine", label: "GeneratedAlgorithmMachine") {
                 let count = state.pc
                 Do(Step.tick) {
                     If(count < 12) {
@@ -413,7 +402,6 @@ enum GeneratedAlgorithmMachine {
                 }
                 Invariant("valid") { count >= 1 && count <= 12 }
             }
-            generatedAlgorithmMachine
         }
     }
 }

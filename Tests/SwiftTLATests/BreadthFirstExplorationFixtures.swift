@@ -15,7 +15,7 @@ enum ConvergingFrontiers {
         #spec(State.self, actions: Action.self, named: "ConvergingFrontiers") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 node: .oneOf(SetExpr<Int>.literal(1, 3)))
-            let convergingFrontiers = Algorithm(label: "ConvergingFrontiers") {
+            Algorithm("convergingFrontiers", label: "ConvergingFrontiers") {
                 While(Action.advance, true) {
                     Guard(state.node <= 128)
                     If(state.node == 3 || state.node == 128) {
@@ -27,7 +27,6 @@ enum ConvergingFrontiers {
                     }
                 }
             }
-            convergingFrontiers
         }
     }
 }

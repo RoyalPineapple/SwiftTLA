@@ -130,11 +130,9 @@ struct SequenceFoldExportTests {
                     let state = State.initially(in: scope, values: .value([]))
                     Do(Action.advance, when: state.values.count == 0) { Assign(state.values, to: [1, 2]) }
                     let abstract = Instance(of: TotalTarget.Machine.self) {}
-                    abstract
                     let Total = Refinement(instance: abstract) {
                         Map(\\.value, from: Fold(state.values.expr, startingWith: 0) { item, total in item + total })
                     }
-                    Total
                 }
             }
         }

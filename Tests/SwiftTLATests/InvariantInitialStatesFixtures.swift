@@ -18,7 +18,7 @@ enum InvariantInitialStatesModel: Sendable {
             let state = State.initially(in: initialScope,
                 value: .oneOf(IntRange(0, through: 1)))
 
-            let invariantInitialStates = Algorithm(label: "InvariantInitialStates") {
+            Algorithm("invariantInitialStates", label: "InvariantInitialStates") {
                 Each(Set<Int>([1, 2]), scoped: { _, process in
                     let choice = process.localVar(in: Set<Int>([0, 1]))
                     Do(Action.Label.idle) { Assign(choice, to: choice) }
@@ -27,7 +27,6 @@ enum InvariantInitialStatesModel: Sendable {
                 let AllowedInitial = Invariant { state.value == 1 && At(Action.Label.active, Expr<Int>(1)) }
                 InitialStates(satisfying: AllowedInitial)
             }
-            invariantInitialStates
 
         }
     }

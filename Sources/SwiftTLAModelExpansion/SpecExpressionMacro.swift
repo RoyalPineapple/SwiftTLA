@@ -108,6 +108,9 @@ extension SpecExpressionExpansion {
         let parameterScope = hasSeparateScope ? params[1] : params.first
         let rewriter = DSLRewriter(context: context, parameterScope: parameterScope)
         var rewritten = rewriter.rewrite(closure).as(ClosureExprSyntax.self) ?? closure
+        for item in redundantRegistrations(in: closure) {
+            context.diagnose(Diagnostic(node: Syntax(item), message: RedundantRegistrationDiagnostic()))
+        }
         let items = specBuilderItems(in: closure)
         if items.count != closure.statements.count {
             var originals = rewritten.statements.makeIterator()
@@ -375,6 +378,9 @@ private final class DSLRewriter: SyntaxRewriter {
         var visited = super.visit(node).as(FunctionCallExprSyntax.self) ?? node
         if ["Algorithm", "Each", "Process"].contains(parser.compilerGrammarName(in: node.calledExpression) ?? ""),
            let original = ModelSpecificationSyntax.algorithmBody(node) {
+            for item in redundantRegistrations(in: original, algorithm: true) {
+                context.diagnose(Diagnostic(node: Syntax(item), message: RedundantRegistrationDiagnostic()))
+            }
             let items = specBuilderItems(in: original, algorithm: true)
             if items.count != original.statements.count, var body = ModelSpecificationSyntax.algorithmBody(visited) {
                 var statements = body.statements.makeIterator()
@@ -630,6 +636,11 @@ private struct FairnessProfileBindingDiagnostic: DiagnosticMessage {
     let message = "FairnessProfile requires an immutable named let binding inside #spec."
 }
 
+private struct RedundantRegistrationDiagnostic: DiagnosticMessage {
+    let diagnosticID = MessageID(domain: "SwiftTLA", id: "redundant-registration")
+    let severity: DiagnosticSeverity = .error
+    let message = "The let binding already registers this declaration. Remove the bare name."
+}
 private struct BuilderLabelDiagnostic: DiagnosticMessage {
     let diagnosticID = MessageID(domain: "SwiftTLA", id: "invalid-builder-label")
     let severity: DiagnosticSeverity = .error

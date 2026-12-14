@@ -547,8 +547,7 @@ package enum FlashWithMutexModel {
                 nodes.allSatisfy { p in state.proc[p].CacheState != "CACHE_E" || state.proc[p].CacheData == state.currData }
             }
 
-            let cacheSymmetry = Symmetry(independently: nodes, data)
-            cacheSymmetry
+            Symmetry("cacheSymmetry", independently: nodes, data)
         }
     }
 }

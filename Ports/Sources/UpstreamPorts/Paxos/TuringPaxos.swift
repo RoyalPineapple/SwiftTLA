@@ -201,8 +201,7 @@ package enum TuringPaxosModel {
                 Map(\.votes, projecting: votes)
                 Map(\.maxBal, projecting: state.maxBal)
             }
-            let memberSymmetry = Symmetry(independently: acceptors, values)
-            memberSymmetry
+            Symmetry("memberSymmetry", independently: acceptors, values)
         }
     }
 }

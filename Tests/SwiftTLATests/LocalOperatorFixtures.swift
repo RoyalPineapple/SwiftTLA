@@ -10,8 +10,7 @@ struct UnboundedLocalRecursionFixture: Sendable {
                     If(number == 0, then: 0,
                         else: number.expr + recursion(number.expr - 1))
                 }, in: { recursion in recursion(4) == 10 }))
-            let sum = Validation {}.checkingDeadlock(false)
-            sum
+            Validation("sum") {}.checkingDeadlock(false)
         }
     }
 }

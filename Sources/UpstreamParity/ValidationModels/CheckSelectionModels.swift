@@ -17,30 +17,22 @@ enum SelectedChecksModel {
             let state = State.initially(in: scope,
                 value: .oneOf(SetExpr<Int>.literal(0, 1)))
 
-            let Advance = Algorithm {
+            Algorithm("Advance") {
                 Do(Action.advance, when: state.value == 0) {
                     Assign(state.value, to: 1)
                     Goto(Action.advance)
                 }
             }
-            Advance
             let safe = Invariant("Safe") { state.value >= 0 }
             let initiallyZero = Invariant("InitiallyZero") { state.value == 0 }
             let reached = Reachable("Reached") { state.value == 1 }
             let staysZero = Always("StaysZero", state.value == 0)
-            safe
-            initiallyZero
-            reached
-            staysZero
-            let All = Validation {}
+            Validation("All") {}
                 .expect(initiallyZero, .violated).expect(staysZero, .violated).expectDeadlock(.violated)
-            All
             let advancesFromZero = Expect(sending: .advance, from: .init(value: 0), toProduce: .init(value: 1))
             let rejectsAfterAdvance = Expect(sending: .advance, from: .init(value: 1), toFailWith: .noMatchingSuccessor)
-            let Selected = Validation {}.checking(only: [safe, advancesFromZero, reached, rejectsAfterAdvance]).checkingDeadlock(false)
-            Selected
-            let graphOnly = Validation(label: "Graph only") {}.checking(only: []).checkingDeadlock(false)
-            graphOnly
+            Validation("Selected") {}.checking(only: [safe, advancesFromZero, reached, rejectsAfterAdvance]).checkingDeadlock(false)
+            Validation("graphOnly", label: "Graph only") {}.checking(only: []).checkingDeadlock(false)
         }
     }
 }
@@ -58,18 +50,13 @@ enum UnselectedPredicateModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "UnselectedPredicate") { state in
-            let Blocked = Algorithm {
+            Algorithm("Blocked") {
                 Do(Action.wait, when: state.divisor < 0) { Goto(Action.wait) }
             }
-            Blocked
-            let invariant = Invariant("UndefinedInvariant") { 1 / state.divisor == 0 }
-            let goal = Reachable("UndefinedGoal") { 1 / state.divisor == 0 }
-            let temporal = Always("UndefinedTemporal", 1 / state.divisor == 0)
-            invariant
-            goal
-            temporal
-            let graphOnly = Validation(label: "Graph only") {}.checking(only: []).checkingDeadlock(false)
-            graphOnly
+            Invariant("UndefinedInvariant") { 1 / state.divisor == 0 }
+            Reachable("UndefinedGoal") { 1 / state.divisor == 0 }
+            Always("UndefinedTemporal", 1 / state.divisor == 0)
+            Validation("graphOnly", label: "Graph only") {}.checking(only: []).checkingDeadlock(false)
         }
     }
 }

@@ -20,12 +20,11 @@ enum InvalidTypedDSLUnknownField {
 
   static var spec: TLASpec {
     #spec(State.self, actions: Action.self) { state in
-      let invalidTypedDSLUnknownField = Algorithm(label: "InvalidTypedDSLUnknownField") {
+      Algorithm("invalidTypedDSLUnknownField", label: "InvalidTypedDSLUnknownField") {
         Do(Action.advance) {
           Assign(state.cars[.one].person, to: 2)
         }
       }
-      invalidTypedDSLUnknownField
     }
   }
 }

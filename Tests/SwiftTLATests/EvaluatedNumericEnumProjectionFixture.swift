@@ -21,13 +21,12 @@ enum EvaluatedNumericEnumProjectionFixture {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "EvaluatedNumericEnumProjectionFixture") { state in
-            let algorithm = Algorithm(label: "EvaluatedNumericEnumProjection") {
+            Algorithm("algorithm", label: "EvaluatedNumericEnumProjection") {
                 Do(Action.advance) {
                     Assign(state.number, to: Number.one)
                     Assign(state.sum, to: Expr<Int>(state.number.stateExpr) + 9223372036854775807)
                 }
             }
-            algorithm
         }
     }
 }

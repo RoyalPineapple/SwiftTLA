@@ -102,8 +102,7 @@ package enum InternalMemoryModel {
                 .leadsTo(state.requestPhase[p] == "done", state.requestPhase[p] != "done")
             ]) }
             // ISpec has no fairness clauses. LISpec adds one grouped obligation per processor.
-            let ISpec = FairnessProfile(excluding: [Action.Label.serviceRequest, Action.Label.sendReply])
-            ISpec
+            FairnessProfile("ISpec", excluding: [Action.Label.serviceRequest, Action.Label.sendReply])
         }
     }
 }

@@ -24,13 +24,11 @@ private enum IdentitySensitiveSymmetryModel {
         #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 member: .value(Member.a))
-            let members = Symmetry(Set(Member.all))
-            members
-            let algorithm = Algorithm {
+            Symmetry("members", Set(Member.all))
+            Algorithm("algorithm") {
                 Do(Action.advance) { Assign(state.member, to: Member.b) }
                 Invariant("staysA") { state.member == Member.a }
             }
-            algorithm
         }
     }
 }

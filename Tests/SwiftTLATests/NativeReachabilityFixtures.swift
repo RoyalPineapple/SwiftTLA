@@ -15,7 +15,7 @@ enum BranchingControl {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "BranchingControl") { state in
-            let branchingControl = Algorithm(label: "BranchingControl") {
+            Algorithm("branchingControl", label: "BranchingControl") {
 
                 Invariant("AtMostOne") { state.value <= 1 }
                 Do(Action.enter) { Goto(Action.choose) }
@@ -23,7 +23,6 @@ enum BranchingControl {
                     Choose(1...2) { choice in Assign(state.value, to: choice) }
                 }
             }
-            branchingControl
         }
     }
 }
@@ -41,12 +40,11 @@ enum BlockedControl {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "BlockedControl") { state in
-            let blockedControl = Algorithm(label: "BlockedControl") {
+            Algorithm("blockedControl", label: "BlockedControl") {
                 Do(Action.wait, when: state.value == 1) {
                     Assign(state.value, to: 2)
                 }
             }
-            blockedControl
         }
     }
 }
@@ -65,10 +63,9 @@ enum InvalidAssumption {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "InvalidAssumption") { state in
             Assume(false)
-            let invalidAssumption = Algorithm(label: "InvalidAssumption") {
+            Algorithm("invalidAssumption", label: "InvalidAssumption") {
                 Do(Action.advance) { Assign(state.value, to: 1) }
             }
-            invalidAssumption
         }
     }
 }

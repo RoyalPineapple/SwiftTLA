@@ -223,14 +223,12 @@ enum ParameterizedStringCandidateFailuresModel: Sendable {
                         else: 1.modulo(state.modulus)))
                 }
             }
-            let bothFail = SwiftTLA.Validation(label: "Both fail") {
+            SwiftTLA.Validation("bothFail", label: "Both fail") {
                 Bind(config.members, to: Set<String>(["alpha", "zed"]))
             }
-            bothFail
-            let laterFailure = SwiftTLA.Validation(label: "Later failure") {
+            SwiftTLA.Validation("laterFailure", label: "Later failure") {
                 Bind(config.members, to: Set<String>(["zed"]))
             }
-            laterFailure
         }
     }
 }
@@ -262,14 +260,12 @@ enum ParameterizedModelValueCandidateFailuresModel: Sendable {
                         else: 1.modulo(state.modulus)))
                 }
             }
-            let bothFail = SwiftTLA.Validation(label: "Both fail") {
+            SwiftTLA.Validation("bothFail", label: "Both fail") {
                 Bind(config.members, to: Set<Member>([.alpha, .zed]))
             }
-            bothFail
-            let laterFailure = SwiftTLA.Validation(label: "Later failure") {
+            SwiftTLA.Validation("laterFailure", label: "Later failure") {
                 Bind(config.members, to: Set<Member>([.zed]))
             }
-            laterFailure
         }
     }
 }
@@ -299,10 +295,9 @@ enum ParameterDerivedDictionaryKeyFailuresModel: Sendable {
                         else: 1.modulo(state.modulus)))
                 }
             }
-            let configured = SwiftTLA.Validation {
+            SwiftTLA.Validation("configured") {
                 Bind(config.tables, to: [["zed": 1, "alpha": 2]])
             }
-            configured
         }
     }
 }

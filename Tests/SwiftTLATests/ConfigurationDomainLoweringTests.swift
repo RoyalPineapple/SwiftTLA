@@ -12,8 +12,7 @@ struct ConfigurationDomainLoweringTests {
                     static var spec: TLASpec {
                         #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
                             Do(Action.stay) { state.count.set(state.count) }
-                            let pairs = Validation(label: "Pairs") { Bind(config.groups, to: Set<Set<Int>>([Set<Int>([1, 2])])) }
-                            pairs
+                            Validation("pairs", label: "Pairs") { Bind(config.groups, to: Set<Set<Int>>([Set<Int>([1, 2])])) }
                         }
                     }
                 }

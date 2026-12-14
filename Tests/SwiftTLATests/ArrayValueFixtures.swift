@@ -37,10 +37,8 @@ enum ArrayValueMachine {
             }
             Do(Action.select) { Assign(state.row, to: state.row.selecting { element in element != 2 }) }
             Invariant("Shape") { state.row.count <= 4 && state.choices.count == 3 && state.choices[1.expr] == Choice.one }
-            let empty = SwiftTLA.Validation(label: "Empty") { Bind(config.input, to: Array<Int>([])) }
-            empty
-            let repeated = SwiftTLA.Validation(label: "Repeated") { Bind(config.input, to: Array<Int>([2, 1, 2])) }
-            repeated
+            SwiftTLA.Validation("empty", label: "Empty") { Bind(config.input, to: Array<Int>([])) }
+            SwiftTLA.Validation("repeated", label: "Repeated") { Bind(config.input, to: Array<Int>([2, 1, 2])) }
         }
     }
 }

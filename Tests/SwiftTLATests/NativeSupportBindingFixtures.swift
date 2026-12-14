@@ -109,14 +109,13 @@ enum NativeSupportBindingModel {
         #spec(State.self, actions: Action.self, named: "NativeSupportBindingModel") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 count: .value(State.initial(\.seed) + 1))
-            let algorithm = Algorithm(label: "NativeSupportBindingModel") {
+            Algorithm("algorithm", label: "NativeSupportBindingModel") {
                 Do(Action.advance) {
                     Assign(state.count, to: state.count + 1)
                     Assign(state.minimum, to: state.minimum)
                 }
                 Do(Action.overflow) { Assign(state.count, to: state.count + 9_223_372_036_854_775_807) }
             }
-            algorithm
         }
     }
 }

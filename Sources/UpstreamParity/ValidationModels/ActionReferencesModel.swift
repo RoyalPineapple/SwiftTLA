@@ -26,8 +26,7 @@ package enum ActionReferencesModel {
             Invariant("InRange") { state.count >= 0 && state.count <= 2 }
             Eventually("EventuallyAdvanced", state.count > 0)
             WeakFairness(advance)
-            let ActionReferences = Validation {}
-            ActionReferences
+            Validation("ActionReferences") {}
         }
     }
 }

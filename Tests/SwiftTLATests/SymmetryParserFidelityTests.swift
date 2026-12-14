@@ -123,8 +123,7 @@ private enum GeneratedSymmetryModel {
     static var spec: TLASpec {
         #spec(State.self, named: "GeneratedSymmetry") { state in
             let value = state.value
-            let TxId = Symmetry(Set(Transaction.all))
-            TxId
+            Symmetry("TxId", Set(Transaction.all))
             Invariant("TypeOK") { value >= 0 }
         }
     }
@@ -148,18 +147,14 @@ private enum GeneratedParameterSymmetryModel {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "GeneratedParameterSymmetry") { state, config in
             let membersSymmetry = Symmetry(config.members)
-            membersSymmetry
-            let algorithm = Algorithm(label: "Stay") {
+            Algorithm("algorithm", label: "Stay") {
                 Do(Action.stay) { Assign(state.value, to: state.value) }
             }
-            algorithm
             Invariant("TypeOK") { state.value >= 0 }
-            let first = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([1, 2])) }
+            SwiftTLA.Validation("first") { Bind(config.members, to: Set<Int>([1, 2])) }
                 .usingSymmetry(membersSymmetry)
-            first
-            let second = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([3, 4])) }
+            SwiftTLA.Validation("second") { Bind(config.members, to: Set<Int>([3, 4])) }
                 .usingSymmetry(membersSymmetry)
-            second
         }
     }
 }

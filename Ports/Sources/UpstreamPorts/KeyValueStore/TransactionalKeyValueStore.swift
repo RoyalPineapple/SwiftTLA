@@ -101,8 +101,7 @@ package enum TransactionalKeyValueStoreModel {
                 }
             }
 
-            let transactionSymmetry = Symmetry(config.transactions)
-            transactionSymmetry
+            Symmetry("transactionSymmetry", config.transactions)
             let stores = Functions(from: config.keys, to: config.values.inserting(Value.absent))
             Invariant("TypeInvariant") {
                 stores.contains(state.store) && state.openTransactions.isSubset(of: config.transactions)

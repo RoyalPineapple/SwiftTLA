@@ -250,8 +250,7 @@ package enum CheckpointCoordinationModel {
                 }
             }
 
-            let NodeSymmetry = Symmetry(members)
-            NodeSymmetry
+            Symmetry("NodeSymmetry", members)
         }
     }
 }

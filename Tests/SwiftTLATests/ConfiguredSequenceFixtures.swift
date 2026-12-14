@@ -21,7 +21,7 @@ enum ConfiguredAlgorithmBindingMachine {
             let state = State.initially(in: initialScope,
                 row: .value(Array<Int>([])))
 
-            let bindings = Algorithm(label: "Bindings") {
+            Algorithm("bindings", label: "Bindings") {
                 let lengths = IntRange(1, through: config.limit)
                 let domain = Sequences(of: Set<Int>([7]), lengths: lengths)
                 let rows = domain
@@ -31,7 +31,6 @@ enum ConfiguredAlgorithmBindingMachine {
                 }
                 Invariant("Bounded") { state.row.count <= config.limit }
             }
-            bindings
             SwiftTLA.Validation("one", label: "One") {
                 Bind(config.limit, to: 1)
             }

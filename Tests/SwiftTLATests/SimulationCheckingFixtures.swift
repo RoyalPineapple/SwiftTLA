@@ -82,9 +82,8 @@ enum LaterTraceSafetySimulationModel {
                 }
             }
             let NonNegative = Invariant { state.value >= 0 && checkingScope.checkingLevel <= 3 }
-            let sampled = Validation {}.checking(only: [NonNegative])
+            Validation("sampled") {}.checking(only: [NonNegative])
                 .checkingDeadlock(false).simulating(traces: 2, maximumDepth: 2)
-            sampled
         }
     }
 }
@@ -112,10 +111,9 @@ enum SampledTemporalViolationModel {
         #spec(State.self, actions: Action.self, named: "SampledTemporalViolation") { state in
             Do(Action.advance, when: state.value < 2) { Assign(state.value, to: state.value + 1) }
             let EventuallyThree = Temporal(.eventually(state.value == 3))
-            let sampled = Validation {}.checking(only: [EventuallyThree])
+            Validation("sampled") {}.checking(only: [EventuallyThree])
                 .checkingDeadlock(false).simulating(traces: 1, maximumDepth: 2)
                 .expect(EventuallyThree, .violated)
-            sampled
         }
     }
 }
@@ -134,9 +132,8 @@ enum SampledTemporalNonproofModel {
         #spec(State.self, actions: Action.self, named: "SampledTemporalNonproof") { state in
             Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 1) }
             let EventuallyZero = Temporal(.eventually(state.value == 0))
-            let sampled = Validation {}.checking(only: [EventuallyZero])
+            Validation("sampled") {}.checking(only: [EventuallyZero])
                 .checkingDeadlock(false).simulating(traces: 1, maximumDepth: 1)
-            sampled
         }
     }
 }
@@ -155,15 +152,12 @@ enum SampledFairTemporalModel {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "SampledFairTemporal") { state in
             let advance = Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 1) }
-            let stay = Do(Action.stay) { Skip() }
-            advance
-            stay
+            Do(Action.stay) { Skip() }
             WeakFairness(advance)
             Constraint(state.value == 0)
             let EventuallyOne = Temporal(.eventually(state.value == 1))
-            let sampled = Validation {}.checking(only: [EventuallyOne])
+            Validation("sampled") {}.checking(only: [EventuallyOne])
                 .checkingDeadlock(false).simulating(traces: 1, maximumDepth: 1)
-            sampled
         }
     }
 }
@@ -181,13 +175,11 @@ enum SampledFairTemporalViolationModel {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "SampledFairTemporalViolation") { state in
             let advance = Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 1) }
-            advance
             WeakFairness(advance)
             let EventuallyTwo = Temporal(.eventually(state.value == 2))
-            let sampled = Validation {}.checking(only: [EventuallyTwo])
+            Validation("sampled") {}.checking(only: [EventuallyTwo])
                 .checkingDeadlock(false).simulating(traces: 1, maximumDepth: 1)
                 .expect(EventuallyTwo, .violated)
-            sampled
         }
     }
 }

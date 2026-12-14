@@ -29,13 +29,12 @@ private enum DescribedIntegerState {
         #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 rank: .value(Int.low))
-            let describedIntegerState = Algorithm(label: "DescribedIntegerState") {
+            Algorithm("describedIntegerState", label: "DescribedIntegerState") {
                 Do(Action.advance) {
                     Assign(state.rank, to: Int.high)
                     Assign(state.literal, to: state.literal + 1)
                 }
             }
-            describedIntegerState
         }
     }
 }
@@ -53,13 +52,12 @@ private enum BoundedExecutionCounter {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let boundedExecutionCounter = Algorithm(label: "BoundedExecutionCounter") {
+            Algorithm("boundedExecutionCounter", label: "BoundedExecutionCounter") {
                 While(Action.advance, true) {
                     Guard(state.count < 3)
                     Assign(state.count, to: state.count + 1)
                 }
             }
-            boundedExecutionCounter
         }
     }
 }
@@ -78,14 +76,13 @@ private enum SavedValueExecutionSwap {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let savedValueExecutionSwap = Algorithm(label: "SavedValueExecutionSwap") {
+            Algorithm("savedValueExecutionSwap", label: "SavedValueExecutionSwap") {
                 While(Swift.swap, true) {
                     let originalLeft = state.left
                     Assign(state.left, to: state.right)
                     Assign(state.right, to: originalLeft)
                 }
             }
-            savedValueExecutionSwap
         }
     }
 }
@@ -102,7 +99,7 @@ private enum ConstrainedExecutionChoice {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let constrainedExecutionChoice = Algorithm(label: "ConstrainedExecutionChoice") {
+            Algorithm("constrainedExecutionChoice", label: "ConstrainedExecutionChoice") {
                 While(Action.select, true) {
                     Choose(1...3) { choice in
                         Assign(state.selected, to: choice.expr)
@@ -110,7 +107,6 @@ private enum ConstrainedExecutionChoice {
                 }
                 StateConstraint(state.selected <= 1)
             }
-            constrainedExecutionChoice
         }
     }
 }
@@ -129,7 +125,7 @@ private enum AmbiguousExecutionChoice {
         #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 selected: .oneOf(IntRange(0, through: 1)))
-            let ambiguousExecutionChoice = Algorithm(label: "AmbiguousExecutionChoice") {
+            Algorithm("ambiguousExecutionChoice", label: "AmbiguousExecutionChoice") {
                 While(Action.select, true) {
                     Guard(state.selected < 2)
                     Choose(1...3) { choice in
@@ -139,7 +135,6 @@ private enum AmbiguousExecutionChoice {
                 StateConstraint(state.selected <= 2)
                 Invariant("BelowTwo") { state.selected < 2 }
             }
-            ambiguousExecutionChoice
         }
     }
 }

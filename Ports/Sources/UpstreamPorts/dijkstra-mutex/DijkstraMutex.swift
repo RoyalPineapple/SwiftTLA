@@ -67,8 +67,7 @@ package enum DijkstraMutexModel {
                 outsideProtocol: .value(flags), outsideFinalCheck: .value(flags),
                 preferredProcess: .oneOf(config.processes))
 
-            let NonCriticalMayStutter = FairnessProfile(excluding: [Action.Label.nonCritical])
-            NonCriticalMayStutter
+            FairnessProfile("NonCriticalMayStutter", excluding: [Action.Label.nonCritical])
             Algorithm("Mutex") {
                 Invariant("MutualExclusion") {
                     config.processes.allSatisfy { first in

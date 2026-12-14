@@ -55,10 +55,9 @@ enum DependentDivisionInitialModel {
             let state = State.initially(in: initialScope,
                 divisor: .oneOf(SetExpr<Int>.literal(0, 1)),
                 quotient: .value(1 / State.initial(\.divisor)))
-            let algorithm = Algorithm(label: "DependentDivisionInitial") {
+            Algorithm("algorithm", label: "DependentDivisionInitial") {
                 Do(Action.stay) { Assign(state.quotient, to: state.quotient) }
             }
-            algorithm
         }
     }
 }
@@ -80,12 +79,11 @@ enum SelectedInitialInvariantFailureModel {
             let state = State.initially(in: initialScope,
                 divisor: .oneOf(SetExpr<Int>.literal(0, 1)))
 
-            let algorithm = Algorithm(label: "SelectedInitialInvariantFailure") {
+            Algorithm("algorithm", label: "SelectedInitialInvariantFailure") {
                 Do(Action.stay) { Assign(state.quotient, to: state.quotient) }
                 let Allowed = Invariant { state.quotient == 1 / state.divisor }
                 InitialStates(satisfying: Allowed)
             }
-            algorithm
 
         }
     }
@@ -109,12 +107,11 @@ enum InitialFailureOrderModel {
                 divisor: .oneOf(SetExpr<Int>.literal(0, 1)),
                 quotient: .value(1 / (1 - State.initial(\.divisor))))
 
-            let algorithm = Algorithm(label: "InitialFailureOrder") {
+            Algorithm("algorithm", label: "InitialFailureOrder") {
                 Do(Action.stay) { Assign(state.quotient, to: state.quotient) }
                 let Allowed = Invariant { state.quotient == 1.modulo(state.divisor - 1) }
                 InitialStates(satisfying: Allowed)
             }
-            algorithm
 
         }
     }
@@ -139,10 +136,9 @@ enum DependentFunctionReadInitialModel {
                 table: .value([0: 42]),
                 key: .oneOf(SetExpr<Int>.literal(0, 1)),
                 result: .value(State.initial(\.table)[State.initial(\.key)]))
-            let algorithm = Algorithm(label: "DependentFunctionReadInitial") {
+            Algorithm("algorithm", label: "DependentFunctionReadInitial") {
                 Do(Action.stay) { Assign(state.result, to: state.result) }
             }
-            algorithm
         }
     }
 }

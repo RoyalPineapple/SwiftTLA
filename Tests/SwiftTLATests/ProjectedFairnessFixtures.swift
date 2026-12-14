@@ -46,7 +46,6 @@ enum ProjectedStuttering {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ProjectedStuttering") { state in
             let toggle = Do(Action.toggle) { Assign(state.noise, to: 1 - state.noise) }
-            toggle
             WeakFairness(toggle, on: state.progress)
             StrongFairness(toggle, on: state.progress)
             Temporal("Changed", .eventually(state.noise == 1))

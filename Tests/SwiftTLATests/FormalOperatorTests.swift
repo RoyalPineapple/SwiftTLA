@@ -26,12 +26,11 @@ private enum GeneratedHigherOrderFormalModel {
                     ))]
                 )
             )
-            let generatedHigherOrderFormalModel = Algorithm(label: "GeneratedHigherOrderFormalModel") {
+            Algorithm("generatedHigherOrderFormalModel", label: "GeneratedHigherOrderFormalModel") {
                 Do(Action.advance) {
                     Assign(state.counter, to: state.counter.expr + 1)
                 }
             }
-            generatedHigherOrderFormalModel
         }
     }
 }

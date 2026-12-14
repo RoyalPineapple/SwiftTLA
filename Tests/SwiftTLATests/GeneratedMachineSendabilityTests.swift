@@ -17,10 +17,9 @@ public enum TransferableCounter {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "TransferableCounter") { state in
-            let transferableCounter = Algorithm(label: "TransferableCounter") {
+            Algorithm("transferableCounter", label: "TransferableCounter") {
                 Do(Action.advance) { Assign(state.count, to: state.count + 1) }
             }
-            transferableCounter
         }
     }
 }
@@ -39,10 +38,9 @@ public enum ExplicitlyTransferableCounter: Sendable {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ExplicitlyTransferableCounter") { state in
-            let explicitlyTransferableCounter = Algorithm(label: "ExplicitlyTransferableCounter") {
+            Algorithm("explicitlyTransferableCounter", label: "ExplicitlyTransferableCounter") {
                 Do(Action.advance) { Assign(state.count, to: state.count + 1) }
             }
-            explicitlyTransferableCounter
         }
     }
 }

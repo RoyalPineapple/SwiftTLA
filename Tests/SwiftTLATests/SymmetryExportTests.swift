@@ -164,12 +164,9 @@ private enum SymmetryScenarioModel {
             Constant("a", Member.a)
             Constant("b", Member.b)
             let members = Symmetry(Set(Member.all))
-            members
             Do(Action.Label.choose, over: Member.all) { member in Assign(state.value, to: member) }
-            let ordinary = Validation {}
-            ordinary
-            let reduced = Validation {}.usingSymmetry(members)
-            reduced
+            Validation("ordinary") {}
+            Validation("reduced") {}.usingSymmetry(members)
         }
     }
 }

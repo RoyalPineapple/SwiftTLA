@@ -27,7 +27,6 @@ enum FairRefinementTarget {
             let advance = Do(Action.advance, when: state.value == 0) {
                 Assign(state.value, to: config.N)
             }
-            advance
             WeakFairness(advance)
             SwiftTLA.Validation("FairTarget") {
                 Bind(config.N, to: 1)
@@ -58,15 +57,12 @@ enum StutteringRefinementSource {
             Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 1) }
 
             let abstract = Instance(of: FairRefinementTarget.Machine.self) { Bind(\.N, to: 1) }
-            abstract
-            let Full = Refinement(instance: abstract) {
+            Refinement("Full", instance: abstract) {
                 Map(\.value, from: state.value)
             }
-            Full
-            let Safety = Refinement(instance: abstract, behavior: .initialAndNext) {
+            Refinement("Safety", instance: abstract, behavior: .initialAndNext) {
                 Map(\.value, from: state.value)
             }
-            Safety
         }
     }
 }

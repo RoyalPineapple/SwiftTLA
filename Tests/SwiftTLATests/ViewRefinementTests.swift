@@ -193,9 +193,7 @@ private enum RefinementViewWalk {
                 state.history.set(state.history + 1)
             }
             let abstract = Instance(of: FairRefinementTarget.Machine.self) { Bind(\.N, to: 1) }
-            abstract
             let scaled = Instance(of: FairRefinementTarget.Machine.self) { Bind(\.N, to: 1) }
-            scaled
             Refinement("History", instance: abstract, behavior: .initialAndNext) {
                 Map(\.value, from: state.history)
             }

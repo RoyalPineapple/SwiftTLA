@@ -17,10 +17,9 @@ enum IncompatibleCheckedRecordView {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "IncompatibleCheckedRecordView") { state in
-            let model = Algorithm(label: "IncompatibleCheckedRecordView") {
+            Algorithm("model", label: "IncompatibleCheckedRecordView") {
                 Do(Action.inspect, when: state.count.expr.assuming(Record.self).count == 0) {}
             }
-            model
         }
     }
 }
@@ -49,10 +48,9 @@ enum FiniteCheckedRecordView {
         #spec(State.self, actions: Action.self, named: "FiniteCheckedRecordView") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 level: .value(Level.one))
-            let model = Algorithm(label: "FiniteCheckedRecordView") {
+            Algorithm("model", label: "FiniteCheckedRecordView") {
                 Do(Action.inspect, when: state.level.expr.assuming(Record.self).count == 0) {}
             }
-            model
         }
     }
 }
@@ -76,10 +74,9 @@ enum NestedCheckedRecordView {
         #spec(State.self, actions: Action.self, named: "NestedCheckedRecordView") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 record: .value(Source(nested: 1)))
-            let model = Algorithm(label: "NestedCheckedRecordView") {
+            Algorithm("model", label: "NestedCheckedRecordView") {
                 Do(Action.inspect, when: state.record.expr.assuming(Expected.self).nested.count == 0) {}
             }
-            model
         }
     }
 }
@@ -97,10 +94,9 @@ enum NestedCheckedSequenceView {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "NestedCheckedSequenceView") { state in
-            let model = Algorithm(label: "NestedCheckedSequenceView") {
+            Algorithm("model", label: "NestedCheckedSequenceView") {
                 Do(Action.inspect, when: state.numbers.expr.assuming(Array<Array<Int>>.self) == [[1]]) {}
             }
-            model
         }
     }
 }
@@ -120,10 +116,9 @@ enum NestedCheckedSetView {
         #spec(State.self, actions: Action.self, named: "NestedCheckedSetView") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 members: .value(Set<Int>([1])))
-            let model = Algorithm(label: "NestedCheckedSetView") {
+            Algorithm("model", label: "NestedCheckedSetView") {
                 Do(Action.inspect, when: state.members.expr.assuming(SetExpr<[Int]>.self).isEmpty) {}
             }
-            model
         }
     }
 }

@@ -92,8 +92,7 @@ package enum MultiPaxosSMRModel {
             let validValues = writes.mapping { w in Value.second(w) }.inserting(noValue)
             let validLeaders = replicas.mapping { r in Value.second(r) }.inserting(noLeader)
             // ConditionalPerm returns the empty set for Small’s singleton Writes and Reads.
-            let replicaSymmetry = Symmetry(replicas)
-            replicaSymmetry
+            Symmetry("replicaSymmetry", replicas)
             Assume(replicas.count >= 1 && writes.count >= 1 && maxBallot >= 2)
             // The two CHOOSE permutations are unique for Small's singleton Writes and Reads.
             let state = State.initially(in: scope,

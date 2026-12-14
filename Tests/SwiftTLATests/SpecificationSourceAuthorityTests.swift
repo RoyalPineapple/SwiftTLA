@@ -64,13 +64,12 @@ struct SpecificationSourceAuthorityTests {
         static var spec: TLASpec {
             #spec(State.self, actions: Step.self, named: "ConditionalUnion") { state in
                 let value = state.value
-                let conditionalUnion = Algorithm(label: "ConditionalUnion") {
+                Algorithm("conditionalUnion", label: "ConditionalUnion") {
                     Do(Step.update) {
                         let selected = If(true, \(branches))
                         Assign(value, to: selected)
                     }
                 }
-                conditionalUnion
             }
         }
         """)

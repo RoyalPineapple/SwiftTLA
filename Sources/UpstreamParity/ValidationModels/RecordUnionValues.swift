@@ -47,8 +47,7 @@ package enum RecordUnionSentinelModel {
             Do(Action.clear, when: state.value != Value.second(Sentinel.noBlock)) {
                 Assign(state.value, to: Value.second(Sentinel.noBlock))
             }
-            let recordsAndModelValueSentinel = Validation(label: "Records and model-value sentinel") {}
-            recordsAndModelValueSentinel
+            Validation("recordsAndModelValueSentinel", label: "Records and model-value sentinel") {}
         }
     }
 }
@@ -82,12 +81,10 @@ package enum RecordUnionOrderingModel {
                 Value.second(Tail.second(Third(a: [], c: false)))
             ])))
 
-            let SelectRecord = Algorithm {
+            Algorithm("SelectRecord") {
                 Do(Action.finish) { Assign(state.value, to: state.value); Stop() }
             }
-            SelectRecord
-            let allRecordAlternatives = Validation(label: "All record alternatives") {}
-            allRecordAlternatives
+            Validation("allRecordAlternatives", label: "All record alternatives") {}
         }
     }
 }
@@ -115,12 +112,10 @@ package enum RecordUnionFieldDomainModel {
                 Value.second(Flag(value: false)), Value.first(Count(value: -1))
             ])))
 
-            let SelectRecord = Algorithm {
+            Algorithm("SelectRecord") {
                 Do(Action.finish) { Assign(state.value, to: state.value); Stop() }
             }
-            SelectRecord
-            let allFieldDomains = Validation(label: "All field domains") {}
-            allFieldDomains
+            Validation("allFieldDomains", label: "All field domains") {}
         }
     }
 }
@@ -195,7 +190,7 @@ package enum SignedBlockAlternativesModel {
                 ledger: .value(["hash": .second(NoBlock.value)]),
                 pending: .value([.second(NoBlock.value)]))
 
-            let CheckBlock = Algorithm {
+            Algorithm("CheckBlock") {
                 Do(Action.finish) {
                     Assign(state.value, to: state.value)
                     Assign(state.ledger, to: state.ledger)
@@ -203,9 +198,7 @@ package enum SignedBlockAlternativesModel {
                     Stop()
                 }
             }
-            CheckBlock
-            let allAlternatives = Validation(label: "All signed-block alternatives") {}
-            allAlternatives
+            Validation("allAlternatives", label: "All signed-block alternatives") {}
         }
     }
 }

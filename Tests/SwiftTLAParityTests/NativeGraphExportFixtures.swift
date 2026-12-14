@@ -14,25 +14,22 @@ enum ReachabilityExportModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ReachabilityExport") { state, checkingScope in
-            let counter = Algorithm(label: "Counter") {
+            Algorithm("counter", label: "Counter") {
                 Do(Action.advance, when: state.value < 2) {
                     Assign(state.value, to: state.value + 1)
                     Goto(Action.advance)
                 }
             }
-            counter
             Reachable("Positive") { state.value > 0 }
             Reachable("BeyondLimit") { state.value > 2 }
-            let levelView = Validation { }.viewing(Pair.literal(state.value, checkingScope.checkingLevel))
+            Validation("levelView") { }.viewing(Pair.literal(state.value, checkingScope.checkingLevel))
                 .checking(only: [])
                 .checkingDeadlock(false)
                 .postcondition(checkingScope.checkingDiameter == 3, name: "TraceAccepted")
-            levelView
-            let rejectedView = Validation { }.viewing(Pair.literal(state.value, checkingScope.checkingLevel))
+            Validation("rejectedView") { }.viewing(Pair.literal(state.value, checkingScope.checkingLevel))
                 .checking(only: [])
                 .checkingDeadlock(false)
                 .postcondition(checkingScope.checkingDiameter == 4, name: "TooDeep", expecting: .violated)
-            rejectedView
         }
     }
 }

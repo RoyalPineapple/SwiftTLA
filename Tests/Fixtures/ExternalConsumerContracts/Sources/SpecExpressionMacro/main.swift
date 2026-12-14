@@ -40,7 +40,7 @@ enum Counter {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let counterAlgorithm = Algorithm(label: "Counting algorithm") {
+            Algorithm("counterAlgorithm", label: "Counting algorithm") {
                 Each(Node.all, scoped: { _, process in
                     let visits = process.localVar(initial: 0)
                     Do(Action.Label.advance, when: state.value < 1) {
@@ -51,11 +51,8 @@ enum Counter {
                     }
                 })
             }
-            counterAlgorithm
-            let complete = Validation(label: "Complete run") {}.checkingDeadlock(false)
-            complete
-            let repeated = Validation(label: "Complete run") {}.checkingDeadlock(false)
-            repeated
+            Validation("complete", label: "Complete run") {}.checkingDeadlock(false)
+            Validation("repeated", label: "Complete run") {}.checkingDeadlock(false)
         }
     }
 }

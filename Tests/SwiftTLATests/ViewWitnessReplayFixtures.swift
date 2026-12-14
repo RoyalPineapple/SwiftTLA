@@ -16,7 +16,6 @@ enum ViewLassoCounter {
                 state.phase.set(1 - state.phase)
                 state.history.set(state.history + 1)
             }
-            advance
             WeakFairness(advance, on: state.history)
             Eventually("reachesEnd", state.history == 2)
             Reachable("atEnd") { state.history == 2 }
@@ -46,7 +45,6 @@ enum RepeatableViewedCycle {
                 state.phase.set(1 - state.phase)
                 state.history.set(1 - state.history)
             }
-            advance
             Do(Action.abandon, when: state.history == 1) {
                 state.phase.set(0)
                 state.history.set(2)

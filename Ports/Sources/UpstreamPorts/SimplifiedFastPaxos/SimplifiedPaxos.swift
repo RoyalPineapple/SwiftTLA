@@ -164,8 +164,7 @@ package enum SimplifiedPaxosModel {
             }
             Temporal("PaxosConsistency", .alwaysStep(on: state.decision) { before, after in before == Value.none })
             // Check the selected step property on the full graph; the published CFG also uses symmetry.
-            let paxosSymmetry = Symmetry(independently: values, replicas)
-            paxosSymmetry
+            Symmetry("paxosSymmetry", independently: values, replicas)
         }
     }
 }

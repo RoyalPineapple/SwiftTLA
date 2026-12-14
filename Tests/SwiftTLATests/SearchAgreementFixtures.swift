@@ -122,8 +122,7 @@ enum SearchAgreementViewedCounter {
                 Assign(state.phase, to: 1 - state.phase)
                 Assign(state.history, to: state.history + 1)
             }
-            let byPhase = Validation { }.viewing(state.phase)
-            byPhase
+            Validation("byPhase") { }.viewing(state.phase)
         }
     }
 }

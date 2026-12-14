@@ -41,13 +41,12 @@ private enum UnreachableCounter {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "UnreachableCounter") { state in
-            let counter = Algorithm(label: "Counter", fairness: .weak) {
+            Algorithm("counter", label: "Counter", fairness: .weak) {
                 While(Action.advance, true) {
                     Assign(state.count, to: 1 - state.count)
                 }
                 Eventually("ReachesTwo", state.count == 2)
             }
-            counter
         }
     }
 }

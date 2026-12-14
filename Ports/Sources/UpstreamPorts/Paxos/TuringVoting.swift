@@ -111,8 +111,7 @@ package enum TuringVotingModel {
             Refinement("ConsensusSpecBar", instance: consensus, behavior: .initialAndNext) {
                 Map(\.chosen, projecting: chosen)
             }
-            let ballotSymmetry = Symmetry(independently: acceptors, values)
-            ballotSymmetry
+            Symmetry("ballotSymmetry", independently: acceptors, values)
         }
     }
 }

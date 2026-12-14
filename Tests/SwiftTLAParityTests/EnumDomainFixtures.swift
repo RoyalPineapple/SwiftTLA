@@ -25,13 +25,12 @@ enum IntEnumToggleModel {
             let state = State.initially(in: initialScope,
                 mode: .value(Mode.idle))
 
-            let algorithm = Algorithm(label: "Toggle") {
+            Algorithm("algorithm", label: "Toggle") {
                 Do(Action.toggle) {
                     Assign(state.mode, to: If(state.mode == Mode.idle, then: Mode.active, else: Mode.idle))
                     Goto(Action.toggle)
                 }
             }
-            algorithm
             Invariant("TypeOK") { state.mode == Mode.idle || state.mode == Mode.active }
         }
     }
@@ -60,13 +59,12 @@ enum StringEnumToggleModel {
             let state = State.initially(in: initialScope,
                 status: .value(Status.on))
 
-            let algorithm = Algorithm(label: "Toggle") {
+            Algorithm("algorithm", label: "Toggle") {
                 Do(Action.toggle) {
                     Assign(state.status, to: If(state.status == Status.on, then: Status.off, else: Status.on))
                     Goto(Action.toggle)
                 }
             }
-            algorithm
             Invariant("TypeOK") {
                 (state.status == Status.on || state.status == Status.off)
                     && state.status.assuming(String.self).assuming(Status.self) == state.status

@@ -22,13 +22,9 @@ enum GuardedEnabledness {
             let guardedStay = Do(Action.guardedStay) {
                 Guard(state.count == 0 || divide.enabled)
             }
-            let blocked = Do(Action.blocked) {
+            Do(Action.blocked) {
                 Guard(state.count > 0 && divide.enabled)
             }
-            divide
-            stay
-            guardedStay
-            blocked
             Constraint(state.count == 0 || divide.enabled)
             Invariant("guardedInvariant") { state.count == 0 || divide.enabled }
             Invariant("demandedInvariant") { divide.enabled }

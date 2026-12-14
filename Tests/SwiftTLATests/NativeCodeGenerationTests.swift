@@ -633,13 +633,12 @@ struct NativeCodeGenerationTests {
             enum Step: String, CaseIterable, Sendable { case advance, Terminating }
             static var spec: TLASpec {
                 #spec(State.self, actions: Step.self) { state in
-                    let nativeCounter = Algorithm(label: "NativeCounter") {
+                    Algorithm("nativeCounter", label: "NativeCounter") {
                         While(Step.advance, true) {
                             Guard(state.count < 3)
                             Assign(state.count, to: state.count + 1)
                         }
                     }
-                    nativeCounter
                 }
             }
         }
@@ -718,10 +717,9 @@ struct NativeCodeGenerationTests {
             enum Step: String, CaseIterable, Sendable { case advance, Terminating }
             static var spec: TLASpec {
                 #spec(State.self, actions: Step.self) { state in
-                    let nativeUnion = Algorithm(label: "NativeUnion") {
+                    Algorithm("nativeUnion", label: "NativeUnion") {
                         Do(Step.advance) { Assign(state.value, to: Value.second(Pair<Right, Int>.literal(Expr<Right>(Right.right), Expr<Int>(1) / 0).first())) }
                     }
-                    nativeUnion
                 }
             }
         }
@@ -829,10 +827,9 @@ extension NativeCodeGenerationTests {
             enum Step: String, CaseIterable, Sendable { case advance, Terminating }
             static var spec: TLASpec {
                 #spec(State.self, actions: Step.self) { state in
-                    let nestedSource = Algorithm(label: "NestedSource") {
+                    Algorithm("nestedSource", label: "NestedSource") {
                         Do(Step.advance) { Assign(state.count, to: \(update)) }
                     }
-                    nestedSource
                 }
             }
         }

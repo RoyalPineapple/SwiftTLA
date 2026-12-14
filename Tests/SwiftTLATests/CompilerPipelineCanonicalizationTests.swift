@@ -47,12 +47,11 @@ private enum CompilerPipelineGeneratedModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "CompilerPipelineGeneratedModel") { state in
-            let compilerPipelineGeneratedModel = Algorithm(label: "CompilerPipelineGeneratedModel") {
+            Algorithm("compilerPipelineGeneratedModel", label: "CompilerPipelineGeneratedModel") {
                 Do(Action.increment) {
                     Assign(state.counter, to: state.counter + 1)
                 }
             }
-            compilerPipelineGeneratedModel
         }
     }
 }
@@ -70,12 +69,11 @@ private enum CompilerPipelineExplicitFormalNameModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "CompilerPipelineExplicitFormalName") { state in
-            let compilerPipelineExplicitFormalName = Algorithm(label: "CompilerPipelineExplicitFormalName") {
+            Algorithm("compilerPipelineExplicitFormalName", label: "CompilerPipelineExplicitFormalName") {
                 Do(Action.increment) {
                     Assign(state.counter, to: state.counter + 1)
                 }
             }
-            compilerPipelineExplicitFormalName
         }
     }
 }
@@ -93,12 +91,11 @@ private enum CompilerPipelineAlgorithmModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "CompilerPipelineAlgorithmModel") { state in
-            let compilerPipelineAlgorithmModel = Algorithm(label: "CompilerPipelineAlgorithmModel") {
+            Algorithm("compilerPipelineAlgorithmModel", label: "CompilerPipelineAlgorithmModel") {
                 Do(Action.increment) {
                     Assign(state.count, to: state.count + 1)
                 }
             }
-            compilerPipelineAlgorithmModel
         }
     }
 }
@@ -121,13 +118,12 @@ private enum CompilerPipelineInitializationModel {
             let state = State.initially(in: initialScope,
                 computed: .value(State.initial(\.seed) + 1),
                 choice: .oneOf(SetExpr<Int>.literal(1, 2)))
-            let compilerPipelineInitializationModel = Algorithm(label: "CompilerPipelineInitializationModel") {
+            Algorithm("compilerPipelineInitializationModel", label: "CompilerPipelineInitializationModel") {
                 Do(Action.done) {
                     Assign(state.computed, to: state.computed)
                     Assign(state.choice, to: state.choice)
                 }
             }
-            compilerPipelineInitializationModel
         }
     }
 }

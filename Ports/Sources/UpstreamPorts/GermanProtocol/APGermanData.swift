@@ -214,8 +214,7 @@ package enum APGermanDataModel {
                 Map(\.currentCommand, from: state.currentCommand)
                 Map(\.requester, from: state.requester)
             }
-            let symmetry = Symmetry(independently: nodes, data)
-            symmetry
+            Symmetry("symmetry", independently: nodes, data)
         }
     }
 }

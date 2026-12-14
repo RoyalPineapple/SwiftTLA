@@ -14,7 +14,7 @@ enum QualifiedPropertyClaims {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "QualifiedPropertyClaims") { state in
-            let loop = Algorithm(label: "Loop") {
+            Algorithm("loop", label: "Loop") {
                 Do(Action.stay) {
                     Assign(state.value, to: state.value)
                     Goto(Action.stay)
@@ -27,9 +27,7 @@ enum QualifiedPropertyClaims {
                 EventuallyAlways("stable", state.value == 0)
                 LeadsTo("response", state.value == 0, state.value == 0)
             }
-            loop
-            let all = Validation(label: "All") {}
-            all
+            Validation("all", label: "All") {}
         }
     }
 }

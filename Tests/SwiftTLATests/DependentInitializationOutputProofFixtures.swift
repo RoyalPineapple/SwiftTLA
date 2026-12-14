@@ -20,13 +20,12 @@ enum DependentInitializationOutputProofModel {
                 choice: .oneOf(If(State.initial(\.seed) == 0,
                     then: SetExpr<Int>.literal(0),
                     else: SetExpr<Int>.literal(0, 1))))
-            let proof = Algorithm(label: "DependentInitializationOutputProofModel") {
+            Algorithm("proof", label: "DependentInitializationOutputProofModel") {
                 Do(Action.finish) {
                     Assign(state.choice, to: state.choice)
                     Stop()
                 }
             }
-            proof
         }
     }
 }

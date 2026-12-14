@@ -71,6 +71,26 @@ import SwiftTLAMacros
         return try specification.loweredSourceModel()
     }
 
+    @Test("a bare name after a registering let is reported as redundant")
+    func redundantRegistrationAfterLet() throws {
+        let closure = try sourceClosure("""
+        {
+            let nodeSymmetry = Symmetry(nodes)
+            nodeSymmetry
+            Symmetry("valueSymmetry", values)
+            let Small = Validation {}.usingSymmetry(nodeSymmetry)
+            let Bakery = Algorithm {
+                let MutualExclusion = Invariant { true }
+                MutualExclusion
+            }
+        }
+        """)
+        let redundant = redundantRegistrations(in: closure).map(\.trimmedDescription)
+        #expect(redundant == ["nodeSymmetry"])
+        let algorithm = try #require(closure.statements.last?.item.as(VariableDeclSyntax.self)?
+            .bindings.first?.initializer?.value.as(FunctionCallExprSyntax.self)?.trailingClosure)
+        #expect(redundantRegistrations(in: algorithm, algorithm: true).map(\.trimmedDescription) == ["MutualExclusion"])
+    }
     @Test("copy blocks bind both members to declared state fields of their own receiver")
     func copyBlocksRequireDeclaredFields() throws {
         func parseCopy(_ body: String) throws -> TLASpec {
@@ -89,7 +109,6 @@ import SwiftTLAMacros
                     let alias = state.x
                     Do(TestControlLabel.advance, in: State.self) { work in \(body) }
                 }
-                counter
             }
             """))
         }
@@ -212,7 +231,6 @@ import SwiftTLAMacros
                     }
                 }
             }
-            Counter
         }
         """
         let closure = try sourceClosure(source)
@@ -276,7 +294,6 @@ import SwiftTLAMacros
                     Stop()
                 }
             }
-            Counter
         }
         """
         let parsed = parseAlgorithm(
@@ -302,10 +319,9 @@ import SwiftTLAMacros
                 values: .value(Function<Node, Int>.mapping { _ in
                 If(State.initial(\\.enabled) == true, then: 1, else: 0)
             }))
-            let MappingScope = Algorithm {
+            Algorithm("MappingScope") {
                 Do(TestControlLabel.done) { Stop() }
             }
-            MappingScope
         }
         """
         let parsed = parseAlgorithm(
@@ -326,14 +342,13 @@ import SwiftTLAMacros
         #spec(State.self, actions: TestControlLabel.self) { scope in
             let state = State.initially(in: scope,
                 enabled: .value(true))
-            let EachScope = Algorithm {
+            Algorithm("EachScope") {
                 Each(Node.all) { _ in
                     Do(TestControlLabel.advance, when: state.enabled == true) {
                         Stop()
                     }
                 }
             }
-            EachScope
         }
         """
         let parsed = parseAlgorithm(
@@ -354,13 +369,12 @@ import SwiftTLAMacros
         #spec(State.self, actions: TestControlLabel.self) { scope in
             let state = State.initially(in: scope,
                 enabled: .value(true))
-            let MacroScope = Algorithm {
+            Algorithm("MacroScope") {
                 let waitUntilEnabled = Macro { (value: MacroParameter<Bool>) in
                     Guard(state.enabled == value.expr)
                 }
                 Do(TestControlLabel.advance) { waitUntilEnabled(state.enabled) }
             }
-            MacroScope
         }
         """
         let parsed = parseAlgorithm(try sourceClosure(source))
@@ -380,7 +394,7 @@ import SwiftTLAMacros
                 phases: .value(Function<Node, Phase>.mapping { node in
                 If(node == Node.one, then: .ready, else: .done)
             }))
-            let EnumScope = Algorithm {
+            Algorithm("EnumScope") {
                 Each(Worker.all, scoped: { _, scope in
                     let current: LocalVariable<Node> = scope.localVar(_name: "\(localName)", initial: .one)
                     Do(TestControlLabel.advance, when: state.phases[current] == .ready) {
@@ -388,7 +402,6 @@ import SwiftTLAMacros
                     }
                 })
             }
-            EnumScope
         }
         """
         let parsed = parseAlgorithm(
@@ -428,7 +441,7 @@ import SwiftTLAMacros
         #spec(State.self, actions: TestControlLabel.self) { scope in
             let state = State.initially(in: scope,
                 values: .value(TupleExpr<Int>()))
-            let TupleAppend = Algorithm {
+            Algorithm("TupleAppend") {
                 Do(TestControlLabel.advance) {
                     Let(state.values.expr.appending(1)) { extended in
                         Assert(extended.expr.count == 1)
@@ -436,7 +449,6 @@ import SwiftTLAMacros
                     Stop()
                 }
             }
-            TupleAppend
         }
         """
         let parsed = parseAlgorithm(try sourceClosure(source))
@@ -457,13 +469,12 @@ import SwiftTLAMacros
             let state = State.initially(in: scope,
                 values: .value(TupleExpr<Int>.literal(1, 2)),
                 count: .value(0))
-            let TupleCount = Algorithm {
+            Algorithm("TupleCount") {
                 Do(TestControlLabel.advance) {
                     Assign(state.count, to: state.values.count)
                     Stop()
                 }
             }
-            TupleCount
         }
         """
         let parsed = parseAlgorithm(try sourceClosure(source))
@@ -487,13 +498,12 @@ import SwiftTLAMacros
                 lengths: 1...2
             )),
                 count: .value(0))
-            let ZeroBasedCount = Algorithm {
+            Algorithm("ZeroBasedCount") {
                 Do(TestControlLabel.advance) {
                     Assign(state.count, to: state.input.count)
                     Stop()
                 }
             }
-            ZeroBasedCount
         }
         """
         let parsed = parseAlgorithm(try sourceClosure(source))
@@ -516,7 +526,7 @@ import SwiftTLAMacros
             let state = State.initially(in: scope,
                 pending: .value(SetExpr<TupleExpr<Int>>.literal(TupleExpr<Int>.literal(1))),
                 count: .value(0))
-            let BoundTupleCount = Algorithm {
+            Algorithm("BoundTupleCount") {
                 Do(TestControlLabel.advance) {
                     With(state.pending) { \(binder) in
                         Assign(state.count, to: \(binder).expr.count)
@@ -529,7 +539,6 @@ import SwiftTLAMacros
                     }
                 }
             }
-            BoundTupleCount
         }
         """
         let parsed = parseAlgorithm(try sourceClosure(source))
@@ -561,7 +570,7 @@ import SwiftTLAMacros
                     TupleExpr<Node>.literal(Node.one, Node.two),
                     TupleExpr<Node>.literal(Node.two, Node.one)
                 )))
-            let TupleDomain = Algorithm {
+            Algorithm("TupleDomain") {
                 let domain = SetExpr<TupleExpr<Node>>.literal(
                     TupleExpr<Node>.literal(Node.one, Node.two),
                     TupleExpr<Node>.literal(Node.two, Node.one)
@@ -571,7 +580,6 @@ import SwiftTLAMacros
                     Stop()
                 }
             }
-            TupleDomain
         }
         """
         let nodes = parserTestEnum(
@@ -600,7 +608,6 @@ import SwiftTLAMacros
                     Stop()
                 }
             }
-            algorithm
         }
         """
         let parsed = parseAlgorithm(try sourceClosure(source))
@@ -704,7 +711,6 @@ import SwiftTLAMacros
                     Stop()
                 }
             }
-            Counter
         }
         """
         let parsed = parseAlgorithm(try sourceClosure(source))
@@ -821,7 +827,7 @@ import SwiftTLAMacros
         #spec(State.self, actions: TestControlLabel.self) { scope in
             let state = State.initially(in: scope,
                 count: .value(0))
-            let FormalClosureBoundary = Algorithm {
+            Algorithm("FormalClosureBoundary") {
                 Do(TestControlLabel.advance) {
                     let imported: Expr<Int> = ModuleCall("Instance", "Value", state.count)
                     Assign(state.count, to: imported)
@@ -836,7 +842,6 @@ import SwiftTLAMacros
                     }, in: { recursion in recursion(ballot.expr) })
                 }
             }
-            FormalClosureBoundary
         }
         """
 
@@ -1099,7 +1104,6 @@ import SwiftTLAMacros
                     }
                 }
             }
-            Counter
         }
         """
         let closure = try sourceClosure(source)
@@ -1123,7 +1127,7 @@ import SwiftTLAMacros
         #spec(State.self, actions: TestControlLabel.self) { scope in
             let state = State.initially(in: scope,
                 value: .value(0))
-            let Temporal = Algorithm {
+            Algorithm("Temporal") {
                 Do(TestControlLabel.advance) {
                     Assign(state.value, to: state.value + 1)
                 }
@@ -1133,7 +1137,6 @@ import SwiftTLAMacros
                 AlwaysEventually("recurs", state.value > 0)
                 EventuallyAlways("settles", state.value >= 0)
             }
-            Temporal
         }
         """
         let parsed = parseAlgorithm(try sourceClosure(source))
@@ -1156,7 +1159,7 @@ import SwiftTLAMacros
                 (.left, 0),
                 (.right, 0)
             )))
-            let ScopedFormalLambda = Algorithm {
+            Algorithm("ScopedFormalLambda") {
                 Each(Worker.all) { worker in
                     Do(TestControlLabel.advance) {
                         Assign(state.counters, to: state.counters.updating(worker, to: Expr<Int>(
@@ -1171,7 +1174,6 @@ import SwiftTLAMacros
                     }
                 }
             }
-            ScopedFormalLambda
         }
         """
         let closure = try sourceClosure(source)
@@ -1233,7 +1235,7 @@ import SwiftTLAMacros
         #spec(State.self, actions: TestControlLabel.self) { scope in
             let state = State.initially(in: scope,
                 selected: .value(0))
-            let ThreeWith = Algorithm {
+            Algorithm("ThreeWith") {
                 Do(TestControlLabel.choose) {
                     With(
                         SetExpr<Int>.literal(1, 2),
@@ -1244,7 +1246,6 @@ import SwiftTLAMacros
                     }
                 }
             }
-            ThreeWith
         }
         """
         let closure = try sourceClosure(source)
@@ -1266,7 +1267,7 @@ import SwiftTLAMacros
         #spec(State.self, actions: TestControlLabel.self) { scope in
             let state = State.initially(in: scope,
                 lock: .value(1))
-            let MacroLock = Algorithm {
+            Algorithm("MacroLock") {
                 let acquire = Macro { (value: MacroParameter<Int>) in
                     Guard(value == 1)
                     Assign(value, to: 0)
@@ -1275,7 +1276,6 @@ import SwiftTLAMacros
                     Do(TestControlLabel.acquire) { acquire(state.lock) }
                 }
             }
-            MacroLock
         }
         """
         let sourceEnums = [parserTestEnum("Node", cases: ["left": .string("left"), "right": .string("right")])]
@@ -1360,13 +1360,12 @@ import SwiftTLAMacros
             let state = State.initially(in: scope,
                 destination: .value(0),
                 source: .value(7))
-            let CopyValue = Algorithm {
+            Algorithm("CopyValue") {
                 let copy = Macro { (target: MacroParameter<Int>, value: MacroParameter<Int>) in
                     Assign(target, to: value.expr)
                 }
                 Do(TestControlLabel.copy) { copy(state.destination, state.source) }
             }
-            CopyValue
         }
         """
         let closure = try sourceClosure(source)
@@ -1389,13 +1388,12 @@ import SwiftTLAMacros
             let state = State.initially(in: scope,
                 destination: .value(0),
                 source: .value(7))
-            let OffsetValue = Algorithm {
+            Algorithm("OffsetValue") {
                 let copy = Macro { (target: MacroParameter<Int>, value: MacroParameter<Int>) in
                     Assign(target, to: value.expr)
                 }
                 Do(TestControlLabel.copy) { copy(state.destination, state.source.expr + 1) }
             }
-            OffsetValue
         }
         """
         let closure = try sourceClosure(source)
@@ -1471,7 +1469,7 @@ import SwiftTLAMacros
         #spec(State.self, actions: TestControlLabel.self) { scope in
             let state = State.initially(in: scope,
                 output: .value(0))
-            let ProcedureSource = Algorithm {
+            Algorithm("ProcedureSource") {
                 Procedure(ProcedureName.work, parameters: Int.self, scoped: { value, scope in
                     let offset = scope.localVar(_name: "\(localName)", initial: 1)
                     Do(TestControlLabel.enter, when: value.expr >= 0) {
@@ -1482,7 +1480,6 @@ import SwiftTLAMacros
                 Do(TestControlLabel.start) { Call(ProcedureName.work, with: 7) }
                 Do(TestControlLabel.finished) { Stop() }
             }
-            ProcedureSource
         }
         """
         let closure = try sourceClosure(source)
@@ -1529,13 +1526,12 @@ import SwiftTLAMacros
         #spec(State.self, actions: TestControlLabel.self) { scope in
             let state = State.initially(in: scope,
                 count: .value(0))
-            let ParameterlessMacro = Algorithm {
+            Algorithm("ParameterlessMacro") {
                 let increment = Macro {
                     Assign(state.count, to: state.count + 1)
                 }
                 Do(TestControlLabel.increment) { increment() }
             }
-            ParameterlessMacro
         }
         """
         let closure = try sourceClosure(source)
@@ -1561,10 +1557,9 @@ import SwiftTLAMacros
                     successor[node].count == 1
                 }
             }))
-            let FunctionDomain = Algorithm {
+            Algorithm("FunctionDomain") {
                 Do(TestControlLabel.done) { Stop() }
             }
-            FunctionDomain
         }
         """
         let sourceEnums = [parserTestEnum(
@@ -1602,7 +1597,7 @@ import SwiftTLAMacros
                 values: .value(Function<Node, Int>.mapping { _ in 0 }),
                 grouped: .value(Function<Node, SetExpr<Node>>.mapping { _ in SetExpr<Node>() }),
                 members: .value(SetExpr<Node>()))
-            let FunctionSetInvariant = Algorithm {
+            Algorithm("FunctionSetInvariant") {
                 Do(TestControlLabel.done) { Stop() }
                 Invariant("TypeOK") {
                     Functions(from: Node.all, to: SetExpr<Int>.literal(0, 1)).contains(state.values.expr)
@@ -1613,7 +1608,6 @@ import SwiftTLAMacros
                         ).contains(state.grouped.expr)
                 }
             }
-            FunctionSetInvariant
         }
         """
         let parsed = parseAlgorithm(
@@ -1640,10 +1634,9 @@ import SwiftTLAMacros
                 cars: .value(Function<Car, CarState>.mapping { _ in
                 CarState(floor: 4, door: Door.closed)
             }))
-            let RecordFunction = Algorithm {
+            Algorithm("RecordFunction") {
                 Do(TestControlLabel.hold) { Assign(state.cars, to: state.cars.expr) }
             }
-            RecordFunction
         }
         """
         let closure = try sourceClosure(source)
@@ -1681,10 +1674,9 @@ import SwiftTLAMacros
         #spec(State.self, actions: TestControlLabel.self) { scope in
             let state = State.initially(in: scope,
                 votes: .value(Function<Acceptor, SetExpr<Int>>.mapping { _ in SetExpr() }))
-            let Votes = Algorithm {
+            Algorithm("Votes") {
                 Do(TestControlLabel.hold) { Assign(state.votes, to: state.votes.expr) }
             }
-            Votes
         }
         """
         let closure = try sourceClosure(source)
@@ -1750,10 +1742,9 @@ import SwiftTLAMacros
             )
             let state = State.initially(in: scope,
                 current: .value(selected))
-            let StaticChoice = Algorithm {
+            Algorithm("StaticChoice") {
                 Do(TestControlLabel.done) { Stop() }
             }
-            StaticChoice
         }
         """
         let closure = try sourceClosure(source)
@@ -1787,7 +1778,6 @@ import SwiftTLAMacros
                     Do(TestControlLabel.mark) { mark(node) }
                 }
             }
-            MacroProcess
         }
         """
         let closure = try sourceClosure(source)
@@ -1943,7 +1933,6 @@ import SwiftTLAMacros
                     }
                 }
             }
-            Counter
         }
         """
         for root in ["count", "pc"] {

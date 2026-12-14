@@ -194,14 +194,13 @@ private enum DictionaryKeyIdentityModel {
                 links: .value([.first: .second, .second: .first]),
                 labels: .value([.first: .first, .second: .second]))
 
-            let dictionaryKeyIdentity = Algorithm(label: "DictionaryKeyIdentity") {
+            Algorithm("dictionaryKeyIdentity", label: "DictionaryKeyIdentity") {
                 Do(Action.update) {
                     Assign(state.values[.first], to: state.values[state.links.expr[.first]])
                     Assign(state.labels[.first], to: state.links[.first])
                     Stop()
                 }
             }
-            dictionaryKeyIdentity
         }
     }
 }

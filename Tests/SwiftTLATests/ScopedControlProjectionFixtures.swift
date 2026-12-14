@@ -8,7 +8,7 @@ struct ScopedControlProjectionMachine {
 
     static var spec: TLASpec {
         #spec("ScopedControlProjectionMachine") {
-            let algorithm = Algorithm(label: "ScopedControlProjectionMachine", scoped: { scope in
+            Algorithm("algorithm", label: "ScopedControlProjectionMachine", scoped: { scope in
                 Procedure(Routine.outer) {
                     Do(Step.enter) { Call(Routine.inner) }
                     Do(Step.resume) { Return() }
@@ -19,7 +19,6 @@ struct ScopedControlProjectionMachine {
                 Do(Step.start) { Call(Routine.outer) }
                 Do(Step.finish) { Stop() }
             })
-            algorithm
         }
     }
 }

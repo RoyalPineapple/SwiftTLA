@@ -17,8 +17,7 @@ enum TraceReplayCounter {
         #spec(State.self, actions: Action.self, named: "TraceReplayCounter") { state in
             Do(Action.Next) { Assign(state.x, to: state.x + 1) }
             let BelowThree = Invariant("BelowThree") { state.x < 3 }
-            let infinite = Validation(label: "Infinite") {}.expect(BelowThree, .violated)
-            infinite
+            Validation("infinite", label: "Infinite") {}.expect(BelowThree, .violated)
         }
     }
 }
@@ -37,8 +36,7 @@ enum TraceReplayInitialFailure {
         #spec(State.self, actions: Action.self, named: "TraceReplayInitialFailure") { state in
             Do(Action.Next) { Assign(state.x, to: state.x + 1) }
             let BelowThree = Invariant("BelowThree") { state.x < 3 }
-            let initialFailure = Validation(label: "Initial failure") {}.expect(BelowThree, .violated)
-            initialFailure
+            Validation("initialFailure", label: "Initial failure") {}.expect(BelowThree, .violated)
             Validation("sampledFailure") {}.checking(only: [BelowThree]).checkingDeadlock(false)
                 .simulating(traces: 2, maximumDepth: 3).expect(BelowThree, .violated)
             Validation("sampledUnchecked") {}.checking(only: []).checkingDeadlock(false)
@@ -86,8 +84,7 @@ enum TraceReplayDeadlock {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "TraceReplayDeadlock") { state in
             Do(Action.Next, when: state.x < 0) { Assign(state.x, to: state.x + 1) }
-            let deadlock = Validation(label: "Deadlock") {}.expectDeadlock(.violated)
-            deadlock
+            Validation("deadlock", label: "Deadlock") {}.expectDeadlock(.violated)
         }
     }
 }
@@ -109,8 +106,7 @@ enum TraceReplayQueries {
             Reachable("Started") { state.x == 0 }
             Reachable("ReachedTwo") { state.x == 2 }
             Reachable("Later") { state.x == 4 }
-            let mixedQueries = Validation(label: "Mixed queries") {}.expect(BelowThree, .violated)
-            mixedQueries
+            Validation("mixedQueries", label: "Mixed queries") {}.expect(BelowThree, .violated)
         }
     }
 }

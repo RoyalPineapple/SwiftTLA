@@ -145,8 +145,7 @@ package enum GermanCMPWithMutexModel {
                         nodes.allSatisfy { peer in node == peer || (state.cache[peer] != CacheState.exclusive && state.responseChannel[peer] != Command.grantExclusive && state.acknowledgementChannel[peer] != Command.acknowledge) }
                 }
             }
-            let nodeSymmetry = Symmetry(nodes)
-            nodeSymmetry
+            Symmetry("nodeSymmetry", nodes)
         }
     }
 }

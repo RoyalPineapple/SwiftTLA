@@ -670,6 +670,13 @@ checking and formal export.
 | `Reachable("Solution") { … }` | Makes `.Solution` available for selection. |
 | `LeadsTo("Progress", waiting, served)` | Makes `.Progress` available for temporal checking. |
 
+Inside `#spec`, a declaration registers itself where it appears. Write a `let`
+only when Swift reads the handle again, for example in `.usingSymmetry(_:)` or
+`.expect(_:_:)`. Write the name as a literal when nothing reads it:
+`Algorithm("Bakery") { … }`, `Validation("Small") {}`,
+`Symmetry("nodeSymmetry", nodes)`, `FairnessProfile("ISpec", excluding: […])`.
+A bare name after a `let` that already registered the declaration fails
+compilation.
 ### Declaring and selecting an invariant
 
 In the [clock](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift),
@@ -890,8 +897,8 @@ Fairness belongs to behavior because it changes allowed executions.
 
 Symmetry is never inferred from a process population or a value type. The one
 exception is a model's key type parameter, below. In
-`#spec`, an immutable `let` binding owns each finite symmetry declaration, and
-the author registers that binding once:
+`#spec`, a finite symmetry declaration registers itself. Bind it with `let`
+when a scenario selects it, or give it a literal name when nothing does:
 
 ```swift
 let memberSymmetry = Symmetry(Set(Member.all))
@@ -918,9 +925,9 @@ Every configured value therefore selects its own members without changing the
 model's state or action types. Potential members of distinct symmetry
 declarations must remain disjoint.
 
-The Swift binding supplies the declaration's stable name and the generated
-TLA+ permutation operator name. An inline declaration, mutable binding, empty
-set, overlapping domains, composite member, or duplicate registration fails
+The Swift binding or the literal name supplies the declaration's stable name
+and the generated TLA+ permutation operator name. An unnamed declaration,
+mutable binding, empty set, overlapping domains, composite member, or duplicate registration fails
 compilation. The native checker retains the complete unreduced graph. A plain
 model export also keeps TLC unreduced; it retains the permutation operator so
 an explicit reduction request or validation scenario can select it.
@@ -990,8 +997,7 @@ one covered by the published upstream liveness comparison.
 
 ```swift
 // In the spec
-let NonCriticalMayStutter = FairnessProfile(excluding: [Action.Label.nonCritical])
-NonCriticalMayStutter
+FairnessProfile("NonCriticalMayStutter", excluding: [Action.Label.nonCritical])
 
 // In DijkstraMutexChecks.threeProcessLiveness
 Run.run("Liveness3Processors", configuration: .init(processes: [.one, .two, .three]),
@@ -1619,7 +1625,7 @@ Fixed collections follow the member-ID parameter contract above. The
 `ModelCollection` API they replaced has been deleted.
 
 Registered refinements have model-owned property handles and participate in every scenario by default.
-Declaring the refinement registers it. Use the binding to refer to it in a validation scenario.
+Declaring the refinement registers it. Bind it with `let` to refer to it in a validation scenario, or give it a literal name when nothing does.
 `.expect(refinement, .violated)` changes the expected outcome without disabling the refinement or other checks.
 A distinct handle with the same name does not resolve to the registered refinement.
 Generated native checking and TLA+ export use the same resolved refinement identity and mappings.
@@ -2290,7 +2296,7 @@ Hosted equivalence is separate from settling the syntax and semantics.
 | ID | Decision |
 | --- | --- |
 | B-01 | Settled: typed parameter-dependent domains and model-owned finite scenario bindings use the same resolved parameter identities and generated `Configuration`; `Each` and dictionary state use stable member IDs, not application objects. Runner limits stop validation and never constrain the model. The fixed `ModelCollection` authoring API is removed. Acceptance still requires source-aligned tests and hosted parity for applicable configurations |
-| B-02 | Settled: name-bearing declarations use their specified immutable Swift binding or typed enum identity; `Algorithm("name")` and `Validation("name")` register inline. Declaring a named component also registers it. Inline control statements need no extra identity. Optional `label:` is presentation-only |
+| B-02 | Settled: name-bearing declarations use their specified immutable Swift binding or typed enum identity; `Algorithm("name")`, `Validation("name")`, `Symmetry("name", …)` and `FairnessProfile("name", excluding:)` register inline; a bare name after a registering `let` fails compilation. Declaring a named component also registers it. Inline control statements need no extra identity. Optional `label:` is presentation-only |
 | B-03 | Settled: typed `.expect(property, .violated)` and `.expectDeadlock(.violated)` change scenario admission only; checking retains its default selections and typed result shapes |
 | B-04 | Settled for this DSL surface: only the explicit bound-step, `Next`, process-member, and projected fairness forms above declare obligations; inner process steps have no independent handles. Explicit finite symmetry is opt-in for a registered, immutable binding; symmetry over a key type parameter is derived from the configuration. Only a safety-only TLC scenario may select either. Native checking remains unreduced. Unsupported scopes and reductions fail rather than silently changing meaning; independent parity evidence is still required |
 | B-05 | Bounded current contract: ordinary supported Swift values and the typed operations above retain their types; immutable local expressions, bound `Macro` statements and helper functions (a `static func` of the model whose body is `let`s and one expression, recursive like a TLA+ `RECURSIVE` operator when its parameters are values; its Swift meaning runs in the generated machine and its TLA+ meaning is one definition with an operator parameter for each closure parameter and a `LAMBDA` at each call; named cases: kvsnap and the SwiftTLA libraries) are the supported reuse forms, not arbitrary Swift function bodies. Inference must resolve completely before emission; checked `Int` arithmetic and other specified evaluation failures must agree in generated Swift and TLA+, including failure identity and evaluation order. Reachable overflow is a checking failure, not a compile-time rejection. One-based DSL sequence indices apply. Additional value or helper forms require a named case and a new native/formal contract |

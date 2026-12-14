@@ -153,8 +153,7 @@ package enum BufferedRandomAccessFileModel {
                 Map(\.content, projecting: logicalFile)
                 Map(\.pointer, from: state.cursor)
             }
-            let symbolSymmetry = Symmetry(symbols)
-            symbolSymmetry
+            Symmetry("symbolSymmetry", symbols)
         }
     }
 }

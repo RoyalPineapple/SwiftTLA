@@ -28,8 +28,7 @@ package enum SymmetryConformanceScope2: Sendable {
                 chosen: .value(Function<Member, Int>.mapping { _ in 0 }.assuming(FormalDictionary<Member, Int>.self)))
             Constant("m0", Member.m0)
             Constant("m1", Member.m1)
-            let memberSymmetry = Symmetry(Set(Member.all))
-            memberSymmetry
+            Symmetry("memberSymmetry", Set(Member.all))
 
             Do(Action.Label.choose, over: Member.all) { member in
                 Guard(state.chosen[member] == 0)
@@ -67,8 +66,7 @@ package enum SymmetryConformanceScope3: Sendable {
             Constant("m0", Member.m0)
             Constant("m1", Member.m1)
             Constant("m2", Member.m2)
-            let memberSymmetry = Symmetry(Set(Member.all))
-            memberSymmetry
+            Symmetry("memberSymmetry", Set(Member.all))
 
             Do(Action.Label.choose, over: Member.all) { member in
                 Guard(state.chosen[member] == 0)
@@ -107,8 +105,7 @@ package enum SymmetryConformanceScope4: Sendable {
             Constant("m1", Member.m1)
             Constant("m2", Member.m2)
             Constant("m3", Member.m3)
-            let memberSymmetry = Symmetry(Set(Member.all))
-            memberSymmetry
+            Symmetry("memberSymmetry", Set(Member.all))
 
             Do(Action.Label.choose, over: Member.all) { member in
                 Guard(state.chosen[member] == 0)
@@ -148,8 +145,7 @@ package enum SymmetryConformanceScope5: Sendable {
             Constant("m2", Member.m2)
             Constant("m3", Member.m3)
             Constant("m4", Member.m4)
-            let memberSymmetry = Symmetry(Set(Member.all))
-            memberSymmetry
+            Symmetry("memberSymmetry", Set(Member.all))
 
             Do(Action.Label.choose, over: Member.all) { member in
                 Guard(state.chosen[member] == 0)

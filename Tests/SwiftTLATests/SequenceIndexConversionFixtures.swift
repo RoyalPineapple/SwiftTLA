@@ -39,7 +39,7 @@ enum SequenceIndexConversionMachine: Sendable {
             let empty = state.empty
 
 
-            let conversion = Algorithm(label: "Conversion") {
+            Algorithm("conversion", label: "Conversion") {
                 Do(Action.rotate) {
                     Assign(state.zero, to: ZeroBasedSequenceOperators.rotation(of: state.zero, leftBy: 1))
                     Assign(state.one, to: ZSequences.oneBased(from: state.zero))
@@ -47,7 +47,6 @@ enum SequenceIndexConversionMachine: Sendable {
                 }
                 Invariant("agrees") { state.one == ZSequences.oneBased(from: state.zero) && state.members.count == 3 && empty.count == 0 }
             }
-            conversion
             SwiftTLA.Validation("empty", label: "Empty") {
                 Bind(config.input, to: Array<Int>([]))
             }

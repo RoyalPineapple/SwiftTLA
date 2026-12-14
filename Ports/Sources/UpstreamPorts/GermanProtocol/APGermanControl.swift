@@ -133,8 +133,7 @@ package enum APGermanControlModel {
                 Map(\.currentCommand, from: state.currentCommand)
                 Map(\.requester, from: state.requester)
             }
-            let nodeSymmetry = Symmetry(nodes)
-            nodeSymmetry
+            Symmetry("nodeSymmetry", nodes)
         }
     }
 }

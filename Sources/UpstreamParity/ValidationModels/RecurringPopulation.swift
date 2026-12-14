@@ -18,7 +18,7 @@ package enum RecurringPopulation {
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            let Toggle = Algorithm {
+            Algorithm("Toggle") {
                 Each(config.members, fairness: .weak, scoped: { member, process in
                     let visited = process.localVar(initial: false)
                     While(Action.Label.toggle, true) {
@@ -40,7 +40,6 @@ package enum RecurringPopulation {
                         .expect(EachProgress, .violated)
                 })
             }
-            Toggle
 
         }
     }

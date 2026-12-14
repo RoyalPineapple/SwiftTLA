@@ -33,26 +33,22 @@ package enum ConfiguredDictionaryValues: Sendable {
             Invariant("hasCapacity") {
                 Exists(in: config.jugs, and: Set<Int>([3, 5])) { jug, amount in state.contents[jug] == amount } == !config.jugs.isEmpty
             }
-            let Empty = SwiftTLA.Validation {
+            SwiftTLA.Validation("Empty") {
                 Bind(config.jugs, to: Set<FormalString>([]))
                 Bind(config.capacity, to: [:])
             }.expectDeadlock(.violated)
-            Empty
-            let typedEmpty = SwiftTLA.Validation(label: "Typed empty") {
+            SwiftTLA.Validation("typedEmpty", label: "Typed empty") {
                 Bind(config.jugs, to: Set<FormalString>([]))
                 Bind(config.capacity, to: Dictionary<FormalString, Int>())
             }.expectDeadlock(.violated)
-            typedEmpty
-            let oneJug = SwiftTLA.Validation(label: "One jug") {
+            SwiftTLA.Validation("oneJug", label: "One jug") {
                 Bind(config.jugs, to: Set<FormalString>(["small"]))
                 Bind(config.capacity, to: ["small": 3])
             }
-            oneJug
-            let twoJugs = SwiftTLA.Validation(label: "Two jugs") {
+            SwiftTLA.Validation("twoJugs", label: "Two jugs") {
                 Bind(config.jugs, to: Set<FormalString>(["small", "big"]))
                 Bind(config.capacity, to: ["small": 3, "big": 5])
             }
-            twoJugs
         }
     }
 }

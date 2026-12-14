@@ -60,6 +60,14 @@ public func FairnessProfile<Label: CaseIterable & RawRepresentable & Sendable>(
     .init(name: _name, excludedLabels: labels.map { .init(name: $0.rawValue) })
 }
 
+// Inside `#spec`, a literal name registers the profile without a binding.
+// swiftlint:disable:next identifier_name
+public func FairnessProfile<Label: CaseIterable & RawRepresentable & Sendable>(
+    _ name: String, excluding labels: [Label]
+) -> FairnessProfileDecl where Label.RawValue == String {
+    .init(name: name, excludedLabels: labels.map { .init(name: $0.rawValue) })
+}
+
 public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     public let properties: Set<Property>
     public let checkDeadlock: Bool
