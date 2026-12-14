@@ -42,6 +42,18 @@ class RestoreGraphTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(error, result.stderr)
 
+    def test_missing_graph_with_complete_receipt(self):
+        self.verify()
+        (self.graph / "graph-events.bin.gz").unlink()
+        self.verify("expected regular graph-events.bin.gz")
+        self.verify("expected regular graph-events.bin.gz", comparison=False)
+
+    def test_malformed_oracle_receipt(self):
+        self.verify()
+        (self.oracle / "oracle.json").write_text("{")
+        self.verify("JSONDecodeError")
+        self.verify("JSONDecodeError", comparison=False)
+
     def test_graph_substitution(self):
         self.verify()
         self.verify(comparison=False)

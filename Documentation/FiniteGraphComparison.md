@@ -61,7 +61,7 @@ content identity covering the TLA+ modules, configuration, pinned toolchain,
 bridge, and TLC arguments. This identity can distinguish unchanged oracle
 inputs from a changed SwiftTLA revision.
 
-[`Verification/FiniteGraph/cases.json`](../Verification/FiniteGraph/cases.json)
+[`Ports/Verification/FiniteGraph/cases.json`](../Ports/Verification/FiniteGraph/cases.json)
 declares the currently represented upstream configurations. The generated
 machine scenarios are declared in the SwiftTLA corpus. Both lists are
 enumerated by the validator, so a newly declared case enters the appropriate

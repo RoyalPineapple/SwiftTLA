@@ -11,6 +11,7 @@ import subprocess
 FIXTURE = "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation"
 EXAMPLE = "Examples/DraftSaveiOS"
 SOURCE_FILES = {
+    "LICENSE": "LICENSE",
     "Sources/DraftSave.swift": f"{FIXTURE}/DraftSave.swift",
     "Sources/DraftSaveClient.swift": f"{FIXTURE}/DraftSaveClient.swift",
     "Sources/DraftSaveWalkthrough.swift": f"{FIXTURE}/DraftSaveWalkthrough.swift",

@@ -1,5 +1,5 @@
 import Foundation
-import SwiftTLA
+@testable import SwiftTLA
 import SwiftTLAMacros
 import SwiftTLANativeCompiler
 import Testing
@@ -35,6 +35,41 @@ struct AuthoredInvariantWitnessTests {
         #expect(arm.fileID == declaration.fileID)
         #expect(witness.branch(at: 0) == nil)
         #expect(try text(at: arm, in: source) == "When(selection == 2)")
+    }
+
+    @Test("Replay rejects the right action label with a different enabled argument")
+    func rejectsWrongReplayArgument() throws {
+        typealias Machine = InvariantSourceModel.Machine
+        let start = try Machine.makeMachine()
+        let report = try start.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 4)
+        guard case .counterexample(let witness) = report.outcome else {
+            Issue.record("Expected an invariant counterexample")
+            return
+        }
+        try #require(witness.trace.map(\.action) == [nil, .choose(selection: 2)])
+        let arrival = witness.trace[1].state
+        try #require(try witness.replay(from: start).machine.snapshot == arrival)
+        try #require(try start.replay(witness).snapshot == arrival)
+
+        let wrongArgument = Machine.Action.choose(selection: 1)
+        try #require(try start.isEnabled(wrongArgument))
+        var alternate = start
+        try alternate.send(wrongArgument)
+        try #require(alternate.state.result == 1 && alternate.snapshot != arrival)
+
+        var trace = witness.trace
+        trace[1].action = wrongArgument
+        let changed = SafetyCounterexample(violations: witness.violations, trace: trace,
+            checking: witness.checking, admission: witness.admission, configurationSource: witness.configurationSource,
+            branchIDs: witness.branchIDs, locations: witness.locations, branchEvidence: witness.branchEvidence)
+        do {
+            _ = try changed.replay(from: start)
+            Issue.record("Expected public replay to reject the changed argument")
+        } catch CounterexampleReplayError.snapshotMismatch(step: 1) {}
+        do {
+            _ = try start.replay(changed)
+            Issue.record("Expected graph replay to reject the changed argument")
+        } catch ExplorationError.replayMismatch(step: 1) {}
     }
 
     @Test("Moving an invariant changes generated diagnostic coordinates while preserving its program and exports")

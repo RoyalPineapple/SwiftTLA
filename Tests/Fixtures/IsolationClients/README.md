@@ -32,6 +32,8 @@ target, and dependency revisions for each client run. The fixture's declared
 macOS 14 and iOS 17 floors describe its manifest. The macOS run supplies evidence
 for its selected SDK and runtime. [Resolved dependencies](Package.resolved)
 
+For distribution qualification, use copies of this fixture with `SWIFTTLA_PACKAGE_REVISION` set to the full published commit. The same manifest then resolves SwiftTLA through HTTPS. See [the remote Release checks](../../../Documentation/RemoteClientRehearsal.md#qualify-a-release-build).
+
 ## Migrate a payload delivery
 
 The prior MeterAndLog fixture passed the case constructor to `Deliver`. The

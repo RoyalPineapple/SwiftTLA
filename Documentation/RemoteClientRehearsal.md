@@ -15,11 +15,13 @@ paired machine.
 Run the CI workflow manually on the candidate branch with `remote_clients`
 enabled. Its macOS and Ubuntu jobs each assemble the external client in an
 empty directory and resolve the selected Git SHA from the public remote.
-Each job requires all three accessory tests, compares the checkout and
-lockfile before and after the test, and retains the manifest, dependency
-resolution, toolchain and results for 14 days. Record the workflow attempt
-and revision before relying on the result. The [iOS rehearsal](../Examples/DraftSaveiOS/README.md)
-uses a separate app and Xcode.
+Each job runs the accessory tests and Ticket Office walkthrough in Release,
+checks the actual SwiftTLA checkout and lockfile before and after execution,
+and retains the manifest, toolchain, logs, and formal exports for 14 days.
+Enable `remote_clients_swift_62` to add the Swift 6.2 macOS job to the same run
+alongside the current toolchains. Record the exact SHA and workflow attempt.
+The [iOS rehearsal](../Examples/DraftSaveiOS/README.md) uses a separate app and
+Xcode.
 
 ## Prepare the client
 
@@ -39,14 +41,11 @@ The script prints the full SHA and writes the copyable dependency declaration
 to the new `Package.swift`. An ordinary feature target imports the
 `SwiftTLA` and `SwiftTLAMacros` products. This example additionally uses
 `SwiftTLADeclarations` in the shared policy and `SwiftTLAModelExpansion`
-in the custom macro host.
+in the custom macro host. The same package also includes the Ticket Office walkthrough, copied with its source and license from the candidate. It shares the dependency build for qualification. The [first-use walkthrough](TicketOfficeWalkthrough.md) shows how to install it in a blank package.
 
 ## Resolve and test
 
-Use fresh macOS and Ubuntu runners with a Swift toolchain that supports the
-project's SwiftSyntax 602 dependency. The manifest declares tools version
-5.9, the default Swift 5 language mode and macOS 14 as its deployment target.
-Record the actual toolchain and, on macOS, the selected Xcode and SDK.
+Use a Swift 6.2 or newer toolchain on macOS and Ubuntu. SwiftTLA's linked-library protocols use `SendableMetatype`, introduced in Swift 6.2. The accessory client's manifest format is Swift Tools 5.9 and its targets use Swift 5 language mode. The [isolation clients](../Tests/Fixtures/IsolationClients/README.md) exercise Swift 6 language mode separately. Record the actual compiler and, on macOS, the selected Xcode and SDK. [Swift Evolution SE-0470](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0470-isolated-conformances.md)
 Use runners without SwiftPM mirrors or Git URL rewrites. Xcode has its own
 plugin trust check for remote dependencies. Review the macro source before
 approving it and keep macro validation enabled.
@@ -60,7 +59,7 @@ swift package resolve
 python3 "$repo/scripts/prepare-remote-client.py" --verify "$revision" "$client"
 ```
 
-Run the portable test suite on a hosted macOS runner.
+For a focused Debug diagnosis on a hosted macOS runner, run the portable test suite.
 
 ```bash
 swift test -j 1 --disable-automatic-resolution --filter AccessoryResetPairTests
@@ -105,6 +104,59 @@ The rehearsal covers the paired Swift machine and native checking. The iOS
 app and formal export are separate exercises. Formal export uses the
 `SwiftTLANativeCompiler` product in tooling. Running TLC against its output
 also requires the separately pinned Java and TLC tools.
+
+## Qualify a Release build
+
+Use fresh macOS and Ubuntu runners and the same published candidate SHA in each row. Exercise the minimum Swift 6.2 toolchain and the current toolchain separately. Set job count according to the runner and retain the actual compiler version and target triple for each run. Run the independent [iOS rehearsal](../Examples/DraftSaveiOS/README.md) using the same published SHA and `xcodebuild`.
+
+| Client | What to require |
+| --- | --- |
+| AccessoryResetClient | All three accessory tests and the `TicketOfficeWalkthrough` executable in Release. The fixture uses Swift 5 language mode and directly pins SwiftSyntax `602.0.0` to compile its own host macro next to SwiftTLA. Retain the single shared SwiftSyntax pin and both Ticket Office export directories. |
+| IsolationClients | `checksAndSendsFromMainActor`, `checksAndSendsFromDetachedTask` and `connectedDeliveryKeepsOrderAndAcceptsAnExternalReading` in Release, first in Swift 6 nonisolated mode and then with default MainActor isolation. |
+| GeneratedMachineDocumentation | `generatedExportMatchesGuide` and `clockSafetySelection` in Release. These exercise the separate `SwiftTLANativeCompiler` source export and a rejected selection as well as a configured result. |
+
+The preparer copies each client's authored sources and license from the exact selected revision. Set `SWIFTTLA_PACKAGE_REVISION` for both resolution and testing when using the isolation and export fixtures. Keep the two isolation-mode copies separate so each gets its own compiled targets and test result.
+
+```bash
+# Run from the qualification checkout. Set jobs=1 on macOS and jobs=3 on Ubuntu.
+set -euo pipefail
+repo="$(pwd -P)"
+export SWIFTTLA_PACKAGE_REVISION="$(git rev-parse HEAD)"
+unset SWIFTTLA_PACKAGE_PATH SWIFTTLA_ISOLATION_CONTROL SWIFTTLA_UPSTREAM_EXAMPLES
+client_parent="$(mktemp -d "${TMPDIR:-/tmp}/swifttla-release.XXXXXX")"
+python3 "$repo/scripts/prepare-remote-client.py" "$SWIFTTLA_PACKAGE_REVISION" "$client_parent/accessory"
+python3 "$repo/scripts/prepare-remote-client.py" --fixture isolation "$SWIFTTLA_PACKAGE_REVISION" "$client_parent/nonisolated"
+python3 "$repo/scripts/prepare-remote-client.py" --fixture isolation "$SWIFTTLA_PACKAGE_REVISION" "$client_parent/main-actor"
+python3 "$repo/scripts/prepare-remote-client.py" --fixture export "$SWIFTTLA_PACKAGE_REVISION" "$client_parent/export"
+```
+
+In each disposable client directory run the following on the selected hosted runner. For each isolation copy set `SWIFTTLA_ISOLATION_MODE` to its directory name. Use `AccessoryResetPairTests` as the accessory filter, `checksAndSendsFromMainActor|checksAndSendsFromDetachedTask|connectedDeliveryKeepsOrderAndAcceptsAnExternalReading` as the isolation filter, and `generatedExportMatchesGuide|clockSafetySelection` as the export filter. Inspect the retained log for all named cases, since SwiftPM can succeed with an empty selection.
+
+```bash
+swift --version
+swift -print-target-info
+swift package resolve
+python3 "$repo/scripts/prepare-remote-client.py" --verify --checkout .build/checkouts/SwiftTLA \
+    "$SWIFTTLA_PACKAGE_REVISION" .
+cp Package.resolved Package-before.resolved
+swift package show-dependencies --format json > dependencies.json
+swift test --configuration release -j "$jobs" --disable-automatic-resolution --filter "$filter" 2>&1 | tee release.log
+```
+
+Run the walkthrough as well from the accessory package, retaining its report and `TicketOfficeExports`.
+
+```bash
+swift run --configuration release -j "$jobs" --disable-automatic-resolution TicketOfficeWalkthrough 2>&1 | tee ticket-office-release.log
+```
+
+After the final command in each package, check the same lock and clean Git checkout again.
+
+```bash
+python3 "$repo/scripts/prepare-remote-client.py" --verify --checkout .build/checkouts/SwiftTLA \
+    --unchanged-lockfile Package-before.resolved "$SWIFTTLA_PACKAGE_REVISION" .
+```
+
+Wrap the Ubuntu build and test commands with `scripts/run-with-swift-resource-monitor.sh`, as in the hosted example above. Record cold resolution separately from clean Release compilation and warm recompilation after one client edit. Retain the lock, dependency graph, logs and linked client image. A macro is a build-host executable. For application footprint, inspect which dependencies enter the linked client image and report its on-disk size separately from any test runner, tool or macro binary. Match host, toolchain, dependency lock, job count and cache conditions before comparing costs.
 
 ## Rehearse a migration from SwiftTLA 0.1.0
 

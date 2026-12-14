@@ -3,12 +3,11 @@
 Select a published commit containing the Draft Save example, direct public
 replay and `NativeCheckReport.Coverage.oneLineSummary`. The app uses that
 commit as its exact remote SwiftTLA dependency. It copies the authored Draft
-Save model, client and walkthrough into an independent app project. SwiftTLA `0.1.0` and the
+Save model, client, walkthrough and license into an independent app project. SwiftTLA `0.1.0` and the
 pre-9S baseline lack APIs used by this rehearsal.
 
 From the candidate checkout, use Git and Python 3 to prepare the project in a
-new directory. The copied `mise.toml` selects the repository's pinned Tuist
-version.
+new directory. Use Tuist 4.203.1, the version in the copied `mise.toml`. An installed executable at that version works in a fresh directory.
 
 ```bash
 set -euo pipefail
@@ -18,8 +17,9 @@ client_parent="$(mktemp -d "${TMPDIR:-/tmp}/swifttla-draft-save-ios.XXXXXX")"
 client="$client_parent/DraftSaveDemo"
 python3 "$repo/scripts/prepare-draft-save-ios.py" "$revision" "$client"
 cd "$client"
-mise install
-mise exec -- tuist generate --no-open
+test "$(tuist version)" = 4.203.1
+mkdir Tuist
+tuist generate --no-open
 xcodebuild -resolvePackageDependencies -workspace DraftSaveDemo.xcworkspace -scheme DraftSaveDemo
 python3 "$repo/scripts/prepare-remote-client.py" --verify "$revision" \
     "$client/DraftSaveDemo.xcworkspace/xcshareddata/swiftpm"
@@ -42,7 +42,10 @@ read -r -p 'iOS simulator UDID: ' simulator_udid
 The guard runs the `DraftSaveDemo` scheme's `DraftSaveDemoUITests` through
 `xcodebuild`. It checks the remote revision in the workspace lockfile before
 and after the tests, uses the checkout's Xcode capacity controls, and cleans
-up its private DerivedData. Macro trust and signing use the Xcode settings.
+up its private DerivedData. Preserve the verification line for the actual
+SwiftTLA checkout under `DerivedData/SourcePackages/checkouts/SwiftTLA` in the
+successful run log. That checkout supplies the compiled package. Macro trust
+and signing use the Xcode settings.
 
 The project declares iOS 17 and Swift 5 language mode. Record the Xcode and
 Swift versions, simulator OS and SDK, resolved SHA, and `Package.resolved`

@@ -17,11 +17,11 @@ on:
         default: ubuntu-24.04
         options: [ubuntu-24.04, macos-15]
       remote_clients:
-        description: Also exercise the published Git revision in fresh external SwiftPM clients
+        description: Exercise the published Git revision in fresh external Release SwiftPM clients
         type: boolean
         default: false
       remote_clients_swift_62:
-        description: Use Xcode 26.0.1 and Swift 6.2 in the macOS remote_clients row
+        description: Include an Xcode 26.0.1 and Swift 6.2 remote client alongside the current toolchains
         type: boolean
         default: false
       upstream_examples:
@@ -30,7 +30,7 @@ on:
         default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && inputs.remote_clients && '-remote-clients' || '' }}
   cancel-in-progress: true
 
 # Read-only token. `actions: read` lets the semantic probes download the pinned TLC
@@ -152,7 +152,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, macos-15]
+        runner: ${{ fromJSON(inputs.remote_clients_swift_62 && '["ubuntu-24.04", "xcode-27", "macos-15"]' || '["ubuntu-24.04", "xcode-27"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
@@ -162,7 +162,7 @@ jobs:
           persist-credentials: false
       - name: Resolve the selected public revision and exercise the standalone client
         env:
-          SWIFT_62_CLIENT: ${{ inputs.remote_clients_swift_62 && matrix.runner == 'macos-15' }}
+          SWIFT_62_CLIENT: ${{ matrix.runner == 'macos-15' }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
@@ -170,18 +170,27 @@ jobs:
           evidence="$RUNNER_TEMP/remote-evidence"
           mkdir "$evidence"
           client="$RUNNER_TEMP/AccessoryResetClient"
+          python3 scripts/test-prepare-remote-client.py
           python3 scripts/prepare-remote-client.py "$SWIFT_TLA_SHA" "$client"
           cd "$client"
           swift_command=(swift)
-          if [[ "$SWIFT_62_CLIENT" == true ]]; then
-            export DEVELOPER_DIR=/Applications/Xcode_26.0.1.app/Contents/Developer
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            if [[ "$SWIFT_62_CLIENT" == true ]]; then
+              export DEVELOPER_DIR=/Applications/Xcode_26.0.1.app/Contents/Developer
+            else
+              export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+            fi
             swift_command=(xcrun swift)
           fi
           "${swift_command[@]}" --version | tee "$evidence/swift.txt"
           "${swift_command[@]}" -print-target-info > "$evidence/target.json"
-          launch=("${swift_command[@]}" test -j 1)
+          printf 'revision=%s\nrunner=%s\narchitecture=%s\nconfiguration=release\n' \
+            "$SWIFT_TLA_SHA" "$RUNNER_OS" "$(uname -m)" > "$evidence/build-context.txt"
+          launch=("${swift_command[@]}")
+          jobs=1
           if [[ "$RUNNER_OS" == Linux ]]; then
-            launch=(bash "$repo/scripts/run-with-swift-resource-monitor.sh" swift test -j 3)
+            launch=(bash "$repo/scripts/run-with-swift-resource-monitor.sh" swift)
+            jobs=3
           else
             xcodebuild -version > "$evidence/xcode.txt"
             xcrun --sdk macosx --show-sdk-version > "$evidence/sdk.txt"
@@ -190,17 +199,43 @@ jobs:
             grep -Fx 'Xcode 26.0.1' "$evidence/xcode.txt"
             grep -Fx 'Build version 17A400' "$evidence/xcode.txt"
             grep -Eq '(^|[[:space:]])Apple Swift version 6\.2(\.0)?([[:space:]]|$)' "$evidence/swift.txt"
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            grep -Fx 'Xcode 27.2' "$evidence/xcode.txt"
           fi
-          "${swift_command[@]}" package resolve 2>&1 | tee "$evidence/resolution.log"
-          python3 "$repo/scripts/prepare-remote-client.py" --verify "$SWIFT_TLA_SHA" "$client"
-          test "$(git -C .build/checkouts/SwiftTLA rev-parse HEAD)" = "$SWIFT_TLA_SHA"
+          { time "${swift_command[@]}" package resolve; } 2>&1 | tee "$evidence/resolution.log"
+          verify=(python3 "$repo/scripts/prepare-remote-client.py" --verify --checkout .build/checkouts/SwiftTLA)
+          "${verify[@]}" "$SWIFT_TLA_SHA" "$client" | tee "$evidence/checkout-before.log"
           cp Package.swift Package.resolved "$evidence/"
-          "${launch[@]}" --disable-automatic-resolution --filter AccessoryResetPairTests 2>&1 | tee "$evidence/tests.log"
-          cmp Package.resolved "$evidence/Package.resolved"
-          test "$(git -C .build/checkouts/SwiftTLA rev-parse HEAD)" = "$SWIFT_TLA_SHA"
+          build_flags=(-c release -j "$jobs" --disable-automatic-resolution)
+          { time "${launch[@]}" test "${build_flags[@]}" --filter AccessoryResetPairTests; } 2>&1 | tee "$evidence/tests.log"
           for test in MissingResetNoticeReplaysAndInstallingItRepairsThePair RejectedDeliveryLeavesBothParticipantsAndTheirQueuesUntouched SettledResetMatchesTheInterleavingAcrossThePendingNotice; do
             grep -E "Test Case .*test${test}.* passed" "$evidence/tests.log"
           done
+          { time "${launch[@]}" run "${build_flags[@]}" TicketOfficeWalkthrough; } 2>&1 | tee "$evidence/walkthrough.log"
+          for config in without-reservation with-reservation; do
+            test -n "$(find "TicketOfficeExports/$config" -name '*.tla' -type f -size +0c -print -quit)"
+            test -n "$(find "TicketOfficeExports/$config" -name '*.cfg' -type f -size +0c -print -quit)"
+          done
+          cp -R TicketOfficeExports "$evidence/"
+          model_source=Sources/TicketOfficeWalkthrough/TicketOffice.swift
+          cp "$model_source" "$RUNNER_TEMP/TicketOffice.swift"
+          trap 'cp "$RUNNER_TEMP/TicketOffice.swift" "$model_source"' EXIT
+          python3 -c 'from pathlib import Path; import sys
+          file = Path(sys.argv[1])
+          text = file.read_text()
+          assert text.count("state.booked.count") == 1
+          file.write_text(text.replace("state.booked.count", "state.bookd.count"))' "$model_source"
+          if "${launch[@]}" build "${build_flags[@]}" --product TicketOfficeWalkthrough > "$evidence/misspelled-field.log" 2>&1; then
+            echo 'The misspelled field compiled'
+            exit 1
+          fi
+          python3 -c 'import re, sys; print(re.sub(r"\x1b\[[0-9;]*m", "", sys.stdin.read()), end="")' \
+            < "$evidence/misspelled-field.log" |
+            grep -E 'TicketOffice\.swift:[0-9]+:[0-9]+: error:.*bookd'
+          cp "$RUNNER_TEMP/TicketOffice.swift" "$model_source"
+          trap - EXIT
+          { time "${launch[@]}" run "${build_flags[@]}" TicketOfficeWalkthrough; } 2>&1 | tee "$evidence/walkthrough-restored.log"
+          "${verify[@]}" --unchanged-lockfile "$evidence/Package.resolved" "$SWIFT_TLA_SHA" "$client" | tee "$evidence/checkout-after.log"
       - name: Retain the remote dependency, platform and client evidence
         if: always()
         uses: actions/upload-artifact@v6
@@ -228,6 +263,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
+
+      - name: Validate semantic probe registration and provenance
+        if: matrix.suite == 'ordinary'
+        run: |
+          set -euo pipefail
+          python3 scripts/test-check-semantic-probes.py
+          python3 scripts/test-validation-provenance.py
 
       # The dependencies (swift-syntax is a large part of the build) change only with Package.resolved, so
       # their build products are kept between runs.
@@ -301,8 +343,6 @@ jobs:
           scripts/setup-finite-graph-tools.sh --tool-root "$FINITE_GRAPH_TOOL_ROOT" --skip-inputs
           unset FINITE_GRAPH_GITHUB_TOKEN
           log=.build/test-diagnostics/semantic-probes.log
-          python3 scripts/test-check-semantic-probes.py
-          python3 scripts/test-validation-provenance.py
           selection=$(python3 scripts/check-semantic-probes.py --filter)
           test -n "$selection"
           result=0
@@ -493,7 +533,7 @@ jobs:
             echo "Missing adoption evidence result bundle: .build/adoption-evidence/camera-adoption-contracts.xcresult"
             exit 1
           }
-          for suite in GeneratedAppleModelTests CameraAdoptionProofTests LiveConfigurationSessionTests; do
+          for suite in GeneratedAppleModelTests CameraAdoptionProofTests SortedMergeCorrectnessTests LiveConfigurationSessionTests; do
             grep -A1 "Test Suite '$suite' passed at" .build/adoption-evidence/camera-adoption-contracts.log \
               | grep -Eq 'Executed [1-9][0-9]* tests, with 0 failures \(0 unexpected\)' \
               || { echo "$suite did not run a nonempty passing suite"; exit 1; }
