@@ -60,9 +60,13 @@ package enum PaxosCommitModel {
     }
 
     package struct State {
-        package var rmState: FormalDictionary<Manager, FormalString>
+        package var rmState: FormalDictionary<Manager, RMState>
         package var aState: FormalDictionary<Manager, FormalDictionary<Acceptor, AcceptedState>>
         package var msgs: FormalSet<Message> = FormalSet<Message>()
+    }
+
+    package enum RMState: String, CaseIterable, Sendable {
+        case working, prepared, committed, aborted
     }
 
     package enum Action: Hashable, Sendable {
@@ -90,7 +94,7 @@ package enum PaxosCommitModel {
             let outcomes = Set<FormalString>(["prepared", "aborted"])
             let initial = AcceptedState.expression(mbal: 0, bal: -1, val: Expr<FormalString>("none"))
             let machineState = State.initially(in: scope,
-                rmState: .value(FormalDictionary<Manager, FormalString>.mapping(over: managers) { _ in "working" }),
+                rmState: .value(FormalDictionary<Manager, RMState>.mapping(over: managers) { _ in RMState.working }),
                 aState: .value(FormalDictionary<Manager, FormalDictionary<Acceptor, AcceptedState>>.mapping(over: managers) { _ in
                 FormalDictionary<Acceptor, AcceptedState>.mapping(over: acceptors) { _ in initial }
             }))
@@ -102,22 +106,22 @@ package enum PaxosCommitModel {
             let decisions = machineState.msgs.filter { m in m.recordFields == Set<String>(["type"]) }.mapping { m in m.assuming(Decision.self) }
 
             Do(Action.Label.prepare, over: managers) { manager in
-                Guard(machineState.rmState[manager] == "working")
-                machineState.rmState[manager].set("prepared")
+                Guard(machineState.rmState[manager] == RMState.working)
+                machineState.rmState[manager].set(RMState.prepared)
                 machineState.msgs.insert(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: Expr<FormalString>("phase2a"), ins: manager, bal: 0, val: Expr<FormalString>("prepared"))))))
             }
             Do(Action.Label.abort, over: managers) { manager in
-                Guard(machineState.rmState[manager] == "working")
-                machineState.rmState[manager].set("aborted")
+                Guard(machineState.rmState[manager] == RMState.working)
+                machineState.rmState[manager].set(RMState.aborted)
                 machineState.msgs.insert(Message.first(PhaseMessage.second(PhaseTwo.first(Proposal.expression(type: Expr<FormalString>("phase2a"), ins: manager, bal: 0, val: Expr<FormalString>("aborted"))))))
             }
             Do(Action.Label.receiveCommit, over: managers) { manager in
                 Guard(machineState.msgs.contains(Message.second(Decision.expression(type: Expr<FormalString>("Commit")))))
-                machineState.rmState[manager].set("committed")
+                machineState.rmState[manager].set(RMState.committed)
             }
             Do(Action.Label.receiveAbort, over: managers) { manager in
                 Guard(machineState.msgs.contains(Message.second(Decision.expression(type: Expr<FormalString>("Abort")))))
-                machineState.rmState[manager].set("aborted")
+                machineState.rmState[manager].set(RMState.aborted)
             }
             Do(Action.Label.requestPromise, over: laterBallots, managers) { ballot, manager in
                 machineState.msgs.insert(Message.first(PhaseMessage.first(PhaseOne.first(Prepare.expression(type: Expr<FormalString>("phase1a"), ins: manager, bal: ballot)))))
@@ -166,7 +170,7 @@ package enum PaxosCommitModel {
                     When(!aborted.isEmpty) { machineState.msgs.insert(Message.second(Decision.expression(type: Expr<FormalString>("Abort")))) }
                 }
             }
-            let states = Set<FormalString>(["working", "prepared", "committed", "aborted"])
+            let states = RMState.all
             let previousBallots = IntRange(-1, through: 1)
             let previousValues = Set<FormalString>(["prepared", "aborted", "none"])
             Invariant("PCTypeOK") {

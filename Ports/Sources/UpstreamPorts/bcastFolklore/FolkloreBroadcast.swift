@@ -8,6 +8,10 @@ import SwiftTLAMacros
 package enum FolkloreBroadcastModel {
     package typealias Message = Pair<Int, FormalString>
 
+    package enum Phase: String, CaseIterable, Sendable {
+        case v0 = "V0", v1 = "V1", ac = "AC", cr = "CR"
+    }
+
     package struct Configuration {
         @TLAName("N") package let processCount: Int
         @TLAName("T") package let threshold: Int
@@ -17,7 +21,7 @@ package enum FolkloreBroadcastModel {
     package struct State {
         @TLAName("Corr") package var correct: Set<Int>
         @TLAName("nCrashed") package var crashes: Int = 0
-        @TLAName("pc") package var phases: [Int: FormalString]
+        @TLAName("pc") package var phases: [Int: Phase]
         @TLAName("rcvd") package var inboxes: [Int: Set<Message>]
         package var sent: Set<Message> = Set<Message>()
     }
@@ -34,27 +38,27 @@ package enum FolkloreBroadcastModel {
             let echo: FormalString = "ECHO"
             let state = State.initially(in: scope,
                 correct: .value(processes),
-                phases: .oneOf(Functions(from: processes, to: Set<FormalString>(["V0", "V1"]))),
+                phases: .oneOf(Functions(from: processes, to: Set<Phase>([.v0, .v1]))),
                 inboxes: .value(Dictionary<Int, Set<Message>>.mapping(over: processes) { _ in Set<Message>() }))
 
             Do(Action.deliverOrCrash) {
                 With(state.correct) { process in
-                    Guard(state.phases[process] != "CR")
+                    Guard(state.phases[process] != Phase.cr)
                     With(Subsets(of: state.sent)) { delivery in
                         Guard(state.inboxes[process].isSubset(of: delivery))
                         state.inboxes[process].set(delivery)
                         Either {
-                            When(state.phases[process] == "V1") {
-                                state.phases[process].set("AC")
+                            When(state.phases[process] == Phase.v1) {
+                                state.phases[process].set(Phase.ac)
                                 state.sent.insert(Pair<Int, FormalString>.literal(process, echo))
                             }
-                            When((state.phases[process] == "V0" || state.phases[process] == "V1") && !delivery.isEmpty) {
-                                state.phases[process].set("AC")
+                            When((state.phases[process] == Phase.v0 || state.phases[process] == Phase.v1) && !delivery.isEmpty) {
+                                state.phases[process].set(Phase.ac)
                                 state.sent.insert(Pair<Int, FormalString>.literal(process, echo))
                             }
                             When(state.crashes < config.faultLimit) {
                                 state.crashes += 1
-                                state.phases[process].set("CR")
+                                state.phases[process].set(Phase.cr)
                                 state.correct.remove(process)
                             }
                             When(true) { Skip() }
@@ -66,16 +70,16 @@ package enum FolkloreBroadcastModel {
             let messages = processes.mapping { p in Pair<Int, FormalString>.literal(p, echo) }
             Invariant("TypeOK") {
                 state.sent.isSubset(of: messages)
-                state.phases.keys == processes && processes.allSatisfy { p in Set<FormalString>(["V0", "V1", "AC", "CR"]).contains(state.phases[p]) }
+                state.phases.keys == processes && processes.allSatisfy { p in Phase.all.contains(state.phases[p]) }
                 state.inboxes.keys == processes && processes.allSatisfy { p in state.inboxes[p].isSubset(of: messages) }
                 IntRange(0, through: config.processCount).contains(state.crashes)
                 state.correct.isSubset(of: processes)
             }
-            let accepted = state.correct.contains { p in state.phases[p] == "AC" }
-            let allAccepted = state.correct.allSatisfy { p in state.phases[p] == "AC" }
-            Temporal("UnforgLtl", .conditional(state.correct.allSatisfy { p in state.phases[p] == "V0" },
+            let accepted = state.correct.contains { p in state.phases[p] == Phase.ac }
+            let allAccepted = state.correct.allSatisfy { p in state.phases[p] == Phase.ac }
+            Temporal("UnforgLtl", .conditional(state.correct.allSatisfy { p in state.phases[p] == Phase.v0 },
                                    then: .always(!accepted), else: .always(true)))
-            Temporal("CorrLtl", .conditional(state.correct.allSatisfy { p in state.phases[p] == "V1" },
+            Temporal("CorrLtl", .conditional(state.correct.allSatisfy { p in state.phases[p] == Phase.v1 },
                                  then: .eventually(accepted), else: .always(true)))
             LeadsTo("RelayLtl", accepted, allAccepted)
             // An unsent ECHO witnesses the published existential immediately. Once all are sent,

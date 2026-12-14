@@ -6,10 +6,14 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum SafraTerminationDetectionModel {
+    package enum Color: String, CaseIterable, Sendable {
+        case white, black
+    }
+
     package struct Token: Hashable, Sendable {
         package let pos: Int
         package let q: Int
-        package let color: FormalString
+        package let color: Color
     }
 
     package struct Configuration {
@@ -18,7 +22,7 @@ package enum SafraTerminationDetectionModel {
 
     package struct State {
         package var active: [Int: Bool]
-        package var color: [Int: FormalString]
+        package var color: [Int: Color]
         package var counter: [Int: Int]
         package var pending: [Int: Int]
         package var token: Token
@@ -38,9 +42,9 @@ package enum SafraTerminationDetectionModel {
             let nodeCount = config.n
             Assume(nodeCount > 0)
             let nodes = 0..<nodeCount
-            let colors = Set<FormalString>(["white", "black"])
+            let colors = Color.all
             let zeroCounts = Dictionary<Int, Int>.mapping(over: nodes) { _ in 0 }
-            let initialTokens = nodes.mapping { position in Token.expression(pos: position, q: 0, color: Expr<FormalString>("black")) }
+            let initialTokens = nodes.mapping { position in Token.expression(pos: position, q: 0, color: Color.black) }
             let state = State.initially(in: scope,
                 active: .oneOf(Functions(from: nodes, to: Bool.all)),
                 color: .oneOf(Functions(from: nodes, to: colors)),
@@ -49,15 +53,15 @@ package enum SafraTerminationDetectionModel {
                 token: .oneOf(initialTokens))
 
             let initiate = Do(Action.Label.initiateProbe, when: state.token.pos == 0
-                && (state.token.color == "black" || state.color[0] == "black" || state.counter[0] + state.token.q > 0)) {
-                state.token.set(Token.expression(pos: nodeCount - 1, q: 0, color: Expr<FormalString>("white")))
-                state.color[0].set("white")
+                && (state.token.color == Color.black || state.color[0] == Color.black || state.counter[0] + state.token.q > 0)) {
+                state.token.set(Token.expression(pos: nodeCount - 1, q: 0, color: Color.white))
+                state.color[0].set(Color.white)
             }
             let pass = Do(Action.Label.passToken, over: IntRange(1, through: nodeCount - 1)) { node in
                 Guard(!state.active[node] && state.token.pos == node)
                 state.token.set(Token.expression(pos: node - 1, q: state.token.q + state.counter[node],
-                    color: If(state.color[node] == "black", then: "black", else: state.token.color)))
-                state.color[node].set("white")
+                    color: If(state.color[node] == Color.black, then: Color.black, else: state.token.color)))
+                state.color[node].set(Color.white)
             }
             WeakFairness(anyOf: [initiate, pass])
 
@@ -73,7 +77,7 @@ package enum SafraTerminationDetectionModel {
                 Guard(state.pending[recipient] > 0)
                 state.pending[recipient].set(state.pending[recipient] - 1)
                 state.counter[recipient].set(state.counter[recipient] - 1)
-                state.color[recipient].set("black")
+                state.color[recipient].set(Color.black)
                 state.active[recipient].set(true)
             }
             Do(Action.Label.deactivate, over: nodes) { node in
@@ -90,8 +94,8 @@ package enum SafraTerminationDetectionModel {
                     && nodes.contains(state.token.pos) && Int.all.contains(state.token.q) && colors.contains(state.token.color)
             }
             let inFlight = Sum(state.pending, over: nodes)
-            let detected = state.token.pos == 0 && state.token.color == "white" && state.token.q + state.counter[0] == 0
-                && state.color[0] == "white" && !state.active[0]
+            let detected = state.token.pos == 0 && state.token.color == Color.white && state.token.q + state.counter[0] == 0
+                && state.color[0] == Color.white && !state.active[0]
             Invariant("TerminationDetection") {
                 !detected || (inFlight == 0 && nodes.allSatisfy { node in !state.active[node] })
             }
@@ -102,8 +106,8 @@ package enum SafraTerminationDetectionModel {
                 (passedNodes.allSatisfy { node in !state.active[node] }
                     && state.token.q == If(state.token.pos == nodeCount - 1, then: 0, else: Sum(state.counter, over: passedNodes)))
                     || Sum(state.counter, over: remainingNodes) + state.token.q > 0
-                    || remainingNodes.contains { node in state.color[node] == "black" }
-                    || state.token.color == "black"
+                    || remainingNodes.contains { node in state.color[node] == Color.black }
+                    || state.token.color == Color.black
             }
         }
     }

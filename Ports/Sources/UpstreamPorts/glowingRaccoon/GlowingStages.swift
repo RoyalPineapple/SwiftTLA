@@ -11,13 +11,19 @@ package enum GlowingStagesModel {
         @TLAName("PRIMER") package let initialPrimer: Int
     }
 
+    package enum Stage: String, CaseIterable, Sendable {
+        case initial = "init", ready, annealed, extended, denatured
+    }
+
+    package typealias Temperature = GlowingCleanModel.Temperature
+
     package struct State {
-        package var tee: FormalString = "Hot"
+        package var tee: Temperature = .hot
         package var primer: Int
         package var dna: Int
         package var template: Int = 0
         package var hybrid: Int = 0
-        package var stage: FormalString = "init"
+        package var stage: Stage = .initial
         package var cycle: Int = 0
     }
 
@@ -35,31 +41,31 @@ package enum GlowingStagesModel {
                 primer: .value(config.initialPrimer),
                 dna: .value(config.initialDNA))
 
-            let heat = Do(Action.heat, when: state.tee == "Hot" && (state.stage == "init" || state.stage == "extended")) {
-                state.stage.set("denatured")
-                state.tee.set("TooHot")
+            let heat = Do(Action.heat, when: state.tee == Temperature.hot && (state.stage == Stage.initial || state.stage == Stage.extended)) {
+                state.stage.set(Stage.denatured)
+                state.tee.set(Temperature.tooHot)
                 state.primer += state.hybrid
                 state.template.set(state.template + state.hybrid + 2 * state.dna)
                 state.dna.set(0)
                 state.hybrid.set(0)
             }
-            let cool = Do(Action.cool, when: state.tee == "TooHot" && state.stage == "denatured") {
-                state.tee.set("Hot")
-                state.stage.set("ready")
+            let cool = Do(Action.cool, when: state.tee == Temperature.tooHot && state.stage == Stage.denatured) {
+                state.tee.set(Temperature.hot)
+                state.stage.set(Stage.ready)
             }
-            let anneal = Do(Action.anneal, when: state.tee == "Hot" && state.stage == "ready") {
+            let anneal = Do(Action.anneal, when: state.tee == Temperature.hot && state.stage == Stage.ready) {
                 With(IntRange(1, through: If(state.primer < state.template, then: state.primer, else: state.template))) { k in
-                    state.tee.set("Warm")
-                    state.stage.set("annealed")
+                    state.tee.set(Temperature.warm)
+                    state.stage.set(Stage.annealed)
                     state.primer.set(state.primer - k)
                     state.template.set(state.template - k)
                     state.hybrid.set(state.hybrid + k)
                 }
             }
-            let extend = Do(Action.extend, when: state.tee == "Warm" && state.stage == "annealed") {
-                state.stage.set("extended")
+            let extend = Do(Action.extend, when: state.tee == Temperature.warm && state.stage == Stage.annealed) {
+                state.stage.set(Stage.extended)
                 state.cycle += 1
-                state.tee.set("Hot")
+                state.tee.set(Temperature.hot)
                 state.dna += state.hybrid
                 state.hybrid.set(0)
             }
@@ -70,9 +76,9 @@ package enum GlowingStagesModel {
             WeakFairness(extend)
 
             Invariant("TypeOK") {
-                Set<FormalString>(["Warm", "Hot", "TooHot"]).contains(state.tee)
+                Temperature.all.contains(state.tee)
                 state.primer >= 0 && state.dna >= 0 && state.template >= 0 && state.hybrid >= 0 && state.cycle >= 0
-                Set<FormalString>(["init", "ready", "annealed", "extended", "denatured"]).contains(state.stage)
+                Stage.all.contains(state.stage)
             }
             let cleanInstance = Instance(of: GlowingCleanModel.Machine.self) {
                 Bind(\.initialDNA, to: config.initialDNA)

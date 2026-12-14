@@ -8,6 +8,10 @@ import SwiftTLAMacros
 package enum ByzantineBroadcastModel {
     package typealias Message = Pair<Int, FormalString>
 
+    package enum Phase: String, CaseIterable, Sendable {
+        case v0 = "V0", v1 = "V1", se = "SE", ac = "AC"
+    }
+
     package struct Configuration {
         @TLAName("N") package let processCount: Int
         @TLAName("T") package let threshold: Int
@@ -18,7 +22,7 @@ package enum ByzantineBroadcastModel {
     package struct State {
         @TLAName("Corr") package var correct: Set<Int>
         @TLAName("Faulty") package var faulty: Set<Int>
-        @TLAName("pc") package var phases: [Int: FormalString]
+        @TLAName("pc") package var phases: [Int: Phase]
         @TLAName("rcvd") package var inboxes: [Int: Set<Message>]
         package var sent: Set<Message> = Set<Message>()
     }
@@ -33,7 +37,7 @@ package enum ByzantineBroadcastModel {
                 && config.threshold <= (config.processCount - 1).integerDivided(by: 3))
             let processes = IntRange(1, through: config.processCount)
             let echo: FormalString = "ECHO"
-            let initialPhases = If(config.noBroadcast, then: Set<FormalString>(["V0"]), else: Set<FormalString>(["V0", "V1"]))
+            let initialPhases = If(config.noBroadcast, then: Set<Phase>([.v0]), else: Set<Phase>([.v0, .v1]))
             let state = State.initially(in: scope,
                 correct: .oneOf(Subsets(of: processes).filter { members in members.count == config.processCount - config.faultLimit }),
                 faulty: .value(processes.subtracting(State.initial(\.correct))),
@@ -53,15 +57,15 @@ package enum ByzantineBroadcastModel {
                             With(Subsets(of: state.sent.union(byzantineMessages))) { incoming in
                                 let received = previouslyReceived.union(incoming)
                                 Either {
-                                    When(current == "V1" || (current == "V0" && received.count >= relay && received.count < accept)) {
+                                    When(current == Phase.v1 || (current == Phase.v0 && received.count >= relay && received.count < accept)) {
                                         state.inboxes[p].set(received)
-                                        state.phases[p].set("SE")
+                                        state.phases[p].set(Phase.se)
                                         state.sent.insert(Pair<Int, FormalString>.literal(p, echo))
                                     }
-                                    When(current != "AC" && received.count >= accept) {
+                                    When(current != Phase.ac && received.count >= accept) {
                                         state.inboxes[p].set(received)
-                                        state.phases[p].set("AC")
-                                        state.sent.set(If(current == "SE", then: state.sent, else: state.sent.inserting(Pair<Int, FormalString>.literal(p, echo))))
+                                        state.phases[p].set(Phase.ac)
+                                        state.sent.set(If(current == Phase.se, then: state.sent, else: state.sent.inserting(Pair<Int, FormalString>.literal(p, echo))))
                                     }
                                 }
                             }
@@ -76,7 +80,7 @@ package enum ByzantineBroadcastModel {
             WeakFairnessNext(preserving: receivedFromFaulty)
             let messages = processes.mapping { p in Pair<Int, FormalString>.literal(p, echo) }
             Invariant("TypeOK") {
-                state.phases.keys == processes && processes.allSatisfy { p in Set<FormalString>(["V0", "V1", "SE", "AC"]).contains(state.phases[p]) }
+                state.phases.keys == processes && processes.allSatisfy { p in Phase.all.contains(state.phases[p]) }
                 state.correct.isSubset(of: processes) && state.faulty.isSubset(of: processes) && state.sent.isSubset(of: messages)
                 state.inboxes.keys == processes && processes.allSatisfy { p in state.inboxes[p].isSubset(of: state.sent.union(byzantineMessages)) }
             }
@@ -86,11 +90,11 @@ package enum ByzantineBroadcastModel {
                 state.correct.count >= config.processCount - config.threshold && state.faulty.count <= config.threshold
                 byzantineMessages.isSubset(of: messages) && byzantineMessages.count == state.faulty.count
             }
-            let allAccept = state.correct.allSatisfy { p in state.phases[p] == "AC" }
-            let someAccept = state.correct.contains { p in state.phases[p] == "AC" }
-            Temporal("CorrLtl", .conditional(state.correct.allSatisfy { p in state.phases[p] == "V1" }, then: .eventually(allAccept), else: .always(true)))
+            let allAccept = state.correct.allSatisfy { p in state.phases[p] == Phase.ac }
+            let someAccept = state.correct.contains { p in state.phases[p] == Phase.ac }
+            Temporal("CorrLtl", .conditional(state.correct.allSatisfy { p in state.phases[p] == Phase.v1 }, then: .eventually(allAccept), else: .always(true)))
             Temporal("RelayLtl", .leadsTo(someAccept, allAccept))
-            Temporal("UnforgLtl", .conditional(state.correct.allSatisfy { p in state.phases[p] == "V0" }, then: .always(!someAccept), else: .always(true)))
+            Temporal("UnforgLtl", .conditional(state.correct.allSatisfy { p in state.phases[p] == Phase.v0 }, then: .always(!someAccept), else: .always(true)))
             Invariant("Unforg") { !someAccept }
         }
     }

@@ -11,8 +11,12 @@ package enum GlowingCleanModel {
         @TLAName("PRIMER") package let initialPrimer: Int
     }
 
+    package enum Temperature: String, CaseIterable, Sendable {
+        case warm = "Warm", hot = "Hot", tooHot = "TooHot"
+    }
+
     package struct State {
-        package var tee: FormalString = "Hot"
+        package var tee: Temperature = .hot
         package var primer: Int
         package var dna: Int
         package var template: Int = 0
@@ -34,30 +38,30 @@ package enum GlowingCleanModel {
                 dna: .value(config.initialDNA))
             let total = state.template + state.primer + 2 * (state.dna + state.hybrid)
 
-            Do(Action.heat, when: state.tee == "Hot") {
-                state.tee.set("TooHot")
+            Do(Action.heat, when: state.tee == Temperature.hot) {
+                state.tee.set(Temperature.tooHot)
                 state.primer += state.hybrid
                 state.template.set(state.template + state.hybrid + 2 * state.dna)
                 state.dna.set(0)
                 state.hybrid.set(0)
             }
-            Do(Action.cool, when: state.tee == "TooHot") { state.tee.set("Hot") }
-            Do(Action.anneal, when: state.tee == "Hot") {
+            Do(Action.cool, when: state.tee == Temperature.tooHot) { state.tee.set(Temperature.hot) }
+            Do(Action.anneal, when: state.tee == Temperature.hot) {
                 With(IntRange(1, through: If(state.primer < state.template, then: state.primer, else: state.template))) { k in
-                    state.tee.set("Warm")
+                    state.tee.set(Temperature.warm)
                     state.primer.set(state.primer - k)
                     state.template.set(state.template - k)
                     state.hybrid.set(state.hybrid + k)
                 }
             }
-            Do(Action.extend, when: state.tee == "Warm") {
-                state.tee.set("Hot")
+            Do(Action.extend, when: state.tee == Temperature.warm) {
+                state.tee.set(Temperature.hot)
                 state.dna += state.hybrid
                 state.hybrid.set(0)
             }
 
             Invariant("TypeOK") {
-                Set<FormalString>(["Warm", "Hot", "TooHot"]).contains(state.tee)
+                Temperature.all.contains(state.tee)
                 state.primer >= 0 && state.dna >= 0 && state.template >= 0 && state.hybrid >= 0
             }
             Invariant("primerPositive") { state.primer >= 0 }
