@@ -65,30 +65,20 @@ enum AuthoredStringDictionaryModel {
     typealias Text = Swift.String
     typealias Values = [Text: Int]
 
-    enum Raw: String, CaseIterable, FiniteTLAValueDomain {
-        case decomposed = "e\u{301}"
-        static var defaultValue: Self { .decomposed }
-        static let finiteValues = allCases
-    }
-
     struct State {
         var values: Values
-        var raw: FormalString
         var marked = false
     }
 
-    enum Action: String, CaseIterable, Sendable { case update, mark, discardComposed, importRaw }
+    enum Action: String, CaseIterable, Sendable { case update, mark, updateDecomposed, discardComposed }
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope, values: .value(["é": 1, "spare": 9]),
-                                        raw: .value(Expr(Raw.decomposed).assuming(FormalString.self)))
+            let state = State.initially(in: scope, values: .value(["é": 1, "spare": 9]))
             Do(Action.update) { Assign(state.values["é"], to: 2) }
             Do(Action.mark) { Assign(state.marked, to: true) }
+            Do(Action.updateDecomposed) { Assign(state.values, to: state.values.updatingValue(7, forKey: "e\u{301}")) }
             Do(Action.discardComposed) { Assign(state.values, to: state.values.removingValue(forKey: "é")) }
-            Do(Action.importRaw) {
-                Assign(state.values, to: state.values.updatingValue(7, forKey: state.raw.assuming(Text.self)))
-            }
         }
     }
 }

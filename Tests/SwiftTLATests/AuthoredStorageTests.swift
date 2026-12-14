@@ -22,20 +22,16 @@ struct AuthoredStorageTests {
         #expect(fields[1].contains("checkedProjection("))
     }
 
-    @Test("Authored string equality uses Swift canonical equivalence and keeps the formal boundary checked")
+    @Test("Machine strings are NFC: canonically equivalent spellings are one value")
     func authoredStringEquality() throws {
         let members = try generatedMemberSources(of: "AuthoredStringModel", in: "AuthoredStringFixtures.swift")
         #expect(!members.isEmpty)
         let generated = members.values.joined(separator: "\n")
-        #expect(generated.contains("SwiftTLA._nativeAuthoredStringsEqual("))
-        #expect(generated.split(separator: "\n").contains {
-            $0.contains("_nativeAuthoredStringsEqual(") && $0.contains("configuration.")
-        })
         #expect(!generated.contains("checkedProjection("))
-        let compact = generated.filter { !$0.isWhitespace && $0 != "`" }
-        let selectedRead = "_selectedInitial.map{SwiftTLA._NativeString(sourceString:$0.label)}"
-        #expect(compact.contains(selectedRead))
-        #expect(!compact.contains("try" + selectedRead))
+        #expect(!generated.contains("_NativeString"))
+        // Literals are written in NFC, whichever spelling the author typed.
+        #expect(!generated.contains("e\u{301}"))
+        #expect(!generated.contains("\\u{301}"))
 
         let composed = "é"
         let decomposed = "e\u{301}"
@@ -43,21 +39,23 @@ struct AuthoredStorageTests {
         let composedConfiguration = try AuthoredStringModel.Configuration(needle: composed)
         #expect(configuration == composedConfiguration)
         #expect(Set([configuration, composedConfiguration]).count == 1)
+
         var machine = try AuthoredStringModel.Machine.makeMachine(configuration: configuration)
+        #expect(machine.state.label.utf8.elementsEqual(composed.utf8))
         var equivalentState = machine.state
         equivalentState.label = decomposed
         #expect(machine.state == equivalentState)
         #expect(Set([machine.state, equivalentState]).count == 1)
-        #expect(machine.configuration.needle.utf8.elementsEqual(decomposed.utf8))
-        #expect(machine.state.label.utf8.elementsEqual(composed.utf8))
-        let selected = try AuthoredStringModel.Machine.makeMachine(machine.state, configuration: configuration)
+        var formal = Hasher(), equivalentFormal = Hasher()
+        String._formalHash(composed, into: &formal)
+        String._formalHash(decomposed, into: &equivalentFormal)
+        #expect(formal.finalize() == equivalentFormal.finalize())
+        #expect(machine.state.label.tlaValue == decomposed.tlaValue)
+
+        let selected = try AuthoredStringModel.Machine.makeMachine(equivalentState, configuration: configuration)
         #expect(selected.snapshot == machine.snapshot)
         try machine.send(.advance)
         #expect(machine.state.advanced)
-        #expect(machine.state.label.utf8.elementsEqual(composed.utf8))
-        #expect(machine.state.raw.formalString.utf8.elementsEqual(decomposed.utf8))
-        #expect(throws: TLAStateProjectionDiagnostic.self) { try machine.send(.importRaw) }
-        #expect(machine.state.label.utf8.elementsEqual(composed.utf8))
     }
 
     private func state(_ label: String, _ count: Int, a: Set<Model.Node>, b: Set<Model.Node>) -> Model.State {

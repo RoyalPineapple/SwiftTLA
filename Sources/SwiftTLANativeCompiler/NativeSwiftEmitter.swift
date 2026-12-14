@@ -596,13 +596,12 @@ struct NativeSwiftEmitter {
         }
     }
 
-    /// A record field argument from a literal. A string in canonical composition is the author's `String` literal itself.
+    /// A record field argument from a literal. A string literal is written in Unicode NFC, the form the machine stores.
     func fieldLiteralArgument(_ value: CompiledValue, as fieldType: CompiledValueType, type: CompiledValueType, index: Int) throws -> String {
-        guard case .string(let text) = value, case .swiftString? = authoredFieldStorage(type, index: index),
-              text.precomposedStringWithCanonicalMapping.utf8.elementsEqual(text.utf8) else {
+        guard case .string(let text) = value, case .swiftString? = authoredFieldStorage(type, index: index) else {
             return fieldArgument(try literal(value, as: fieldType), type: type, index: index)
         }
-        return fieldName(type, index: index, escaped: false) + ": " + String(reflecting: text)
+        return fieldName(type, index: index, escaped: false) + ": " + String(reflecting: text.precomposedStringWithCanonicalMapping)
     }
 
     func finiteCaseName(_ members: [CompiledValue], index: Int) -> String {
@@ -646,7 +645,7 @@ struct NativeSwiftEmitter {
         switch (value, type) {
         case (.integer(let value), .int): return value == Int.min ? "SwiftTLA._nativeIntMinimum()" : String(value)
         case (.boolean(let value), .bool): return String(value)
-        case (.string(let value), .string): return String(reflecting: value)
+        case (.string(let value), .string): return String(reflecting: value.precomposedStringWithCanonicalMapping)
         case (.constant(let value), .modelValue):
             guard let caseName = typeDeclarations.modelValueCases[value] else {
                 throw unsupported("unresolved model value")
@@ -1574,8 +1573,8 @@ struct NativeSwiftEmitter {
                   let parameter = program.layout.parameters.first(where: { $0.binder == id }),
                   model.authoredConfigurationTypes[parameter.reference.name] == .swiftString else { return nil }
             return "configuration.`\(parameter.reference.name)`"
-        case .value(.string(let text)) where text.precomposedStringWithCanonicalMapping.utf8.elementsEqual(text.utf8):
-            return String(reflecting: text)
+        case .value(.string(let text)):
+            return String(reflecting: text.precomposedStringWithCanonicalMapping)
         default:
             return nil
         }

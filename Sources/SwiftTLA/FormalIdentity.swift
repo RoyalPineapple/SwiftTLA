@@ -290,7 +290,10 @@ extension Int {
 
 extension String {
     @inlinable public static func _formallyEqual(_ lhs: String, _ rhs: String) -> Bool { lhs == rhs }
-    @inlinable public static func _formalHash(_ value: String, into hasher: inout Hasher) { _FormalHash.string(value, into: &hasher) }
+    /// Swift equality on strings is canonical equivalence, so the formal hash reads the NFC form.
+    @inlinable public static func _formalHash(_ value: String, into hasher: inout Hasher) {
+        _FormalHash.string(_nativeSwiftString(value), into: &hasher)
+    }
 }
 
 extension Bool {
