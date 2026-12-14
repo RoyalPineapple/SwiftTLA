@@ -1,7 +1,8 @@
 # Proposal: one graph type for the engine models
 
-Status: proposed. Step 1 of the engine-model plan. Nothing in the compiler changes for this note.
-The trial in section 6 converts one model and measures it.
+Status: in trial. The type, its operators and the Swift surface for StronglyConnectedComponents are
+built. The model itself still takes `count`, `offsets` and `targets`: section 9 says what the
+compiler needs before it can take one `graph` field.
 
 ## 1. The problem
 
@@ -154,12 +155,27 @@ The first attempt declared the type and library inside `SwiftTLA`. SwiftPM refus
 
 So the types take the machines' route: their source sits beside the engine models, outside the
 runtime, and `swifttla-generate` writes their plain Swift into `Sources/SwiftTLA/Generated`. The
-generator accepts only `@TLAModel` files today and needs extending.
+generator accepts a file that holds only `@TLAShared` types and `@TLALibrary` enums, as well as a
+model.
+
+## 9. What the compiler refuses
+
+Both were found by converting StronglyConnectedComponents and running `swifttla-generate` on it.
+
+1. **A library cannot read the array fields of a shared type.** `EngineGraphs.isGraph` stops with
+   "Helper function 'isGraph' uses an expression the model language does not support". The same
+   function compiles when the model declares it. `composeLibrary` reads the types the library
+   declares itself and does not add the linked `@TLAShared` types.
+2. **A record has no configuration domain.** `let graph: NumberedGraph` stops with "Invalid
+   Configuration input domain". `@TLADomain` can spell the set of all such records as a mapping over
+   `Int.all` and `Sequences(of: Int.all)`. The machine is then generated, but the export stops with
+   "The mathematical integer domain cannot be exhaustively enumerated". It needs the TLA+ record set
+   `[count: Int, offsets: Seq(Int), targets: Seq(Int)]`, which the language does not have.
 
 ## Questions this trial answers
 
-1. Does a `@TLAShared` struct with array fields work as a configuration field?
-2. Does reading through it cost speed on the hot path? The existing benchmark does not run the
-   search on a graph with edges, so the trial adds one that does, on `main` and on the branch.
-3. Can the engine plugin link a library declared inside `SwiftTLA`? No (section 8).
-4. Do a typed `NodeID` and optionals work inside a model?
+1. Does a `@TLAShared` struct with array fields work as a configuration field? Not yet (section 9).
+2. Does reading through it cost speed on the hot path? Not measured.
+3. Can the engine plugin link a library declared inside `SwiftTLA`? Yes, when it is generated there
+   (section 8).
+4. Do a typed `NodeID` and optionals work inside a model? Not tried. `NodeID` is on the Swift side only.
