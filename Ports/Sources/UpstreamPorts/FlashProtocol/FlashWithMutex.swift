@@ -21,48 +21,48 @@ package enum FlashWithMutexModel {
 
     package typealias Atom = OneOf<Symbol, Text>
 
-    package struct Processor: Hashable, Sendable, FormalCollectionElement {
-        package let ProcCmd: FormalString
+    package struct Processor: Hashable, Sendable {
+        package let ProcCmd: String
         package let InvMarked: Bool
-        package let CacheState: FormalString
+        package let CacheState: String
         package let CacheData: Atom
     }
 
-    package struct Directory: Hashable, Sendable, FormalCollectionElement {
+    package struct Directory: Hashable, Sendable {
         package let Pending: Bool
         package let Local: Bool
         package let Dirty: Bool
         package let HeadVld: Bool
         package let HeadPtr: Atom
         package let ShrVld: Bool
-        package let ShrSet: FormalSet<Atom>
-        package let InvSet: FormalSet<Atom>
+        package let ShrSet: Set<Atom>
+        package let InvSet: Set<Atom>
     }
 
-    package struct Message: Hashable, Sendable, FormalCollectionElement {
-        package let Cmd: FormalString
+    package struct Message: Hashable, Sendable {
+        package let Cmd: String
         package let Proc: Atom
         package let Data: Atom
     }
 
-    package struct Signal: Hashable, Sendable, FormalCollectionElement {
-        package let Cmd: FormalString
+    package struct Signal: Hashable, Sendable {
+        package let Cmd: String
     }
 
     package struct Configuration {
-        @TLADomain(FormalSet<FormalSet<Atom>>([FormalSet<Atom>([Atom.first(Symbol.n1), Atom.first(Symbol.n2)]), FormalSet<Atom>([Atom.second(Text.n1), Atom.second(Text.n2)])])) package let nodes: FormalSet<Atom>
-        @TLADomain(FormalSet<FormalSet<Atom>>([FormalSet<Atom>([Atom.first(Symbol.d1), Atom.first(Symbol.d2)]), FormalSet<Atom>([Atom.second(Text.d1), Atom.second(Text.d2)])])) package let data: FormalSet<Atom>
-        @TLADomain(FormalSet<Atom>([Atom.first(Symbol.undefined), Atom.second(Text.undefined)])) package let undefined: Atom
+        @TLADomain(Set<Set<Atom>>([Set<Atom>([Atom.first(Symbol.n1), Atom.first(Symbol.n2)]), Set<Atom>([Atom.second(Text.n1), Atom.second(Text.n2)])])) package let nodes: Set<Atom>
+        @TLADomain(Set<Set<Atom>>([Set<Atom>([Atom.first(Symbol.d1), Atom.first(Symbol.d2)]), Set<Atom>([Atom.second(Text.d1), Atom.second(Text.d2)])])) package let data: Set<Atom>
+        @TLADomain(Set<Atom>([Atom.first(Symbol.undefined), Atom.second(Text.undefined)])) package let undefined: Atom
     }
 
     package struct State {
         @TLAName("Home") package var home: Atom
-        @TLAName("Proc") package var proc: FormalDictionary<Atom, Processor>
+        @TLAName("Proc") package var proc: [Atom: Processor]
         @TLAName("Dir") package var dir: Directory
         @TLAName("MemData") package var memData: Atom
-        @TLAName("UniMsg") package var uniMsg: FormalDictionary<Atom, Message>
-        @TLAName("InvMsg") package var invMsg: FormalDictionary<Atom, Signal>
-        @TLAName("RpMsg") package var rpMsg: FormalDictionary<Atom, Signal>
+        @TLAName("UniMsg") package var uniMsg: [Atom: Message]
+        @TLAName("InvMsg") package var invMsg: [Atom: Signal]
+        @TLAName("RpMsg") package var rpMsg: [Atom: Signal]
         @TLAName("WbMsg") package var wbMsg: Message
         @TLAName("ShWbMsg") package var shWbMsg: Message
         @TLAName("NakcMsg") package var nakcMsg: Signal
@@ -71,13 +71,13 @@ package enum FlashWithMutexModel {
         @TLAName("PendReqSrc") package var pendReqSrc: Atom
         @TLAName("PendReqCmd") package var pendReqCmd: Atom
         @TLAName("Collecting") package var collecting: Bool = false
-        @TLAName("FwdCmd") package var fwdCmd: FormalString
+        @TLAName("FwdCmd") package var fwdCmd: String
         @TLAName("FwdSrc") package var fwdSrc: Atom
     }
 
     package enum Action: Hashable, Sendable {
         @TLAName("Store") case store(src: Atom, value: Atom)
-        @TLAName("PI_Remote") case piRemote(src: Atom, kind: FormalString)
+        @TLAName("PI_Remote") case piRemote(src: Atom, kind: String)
         @TLAName("PI_Local_Get_Get") case piLocalGetGet
         @TLAName("PI_Local_GetX_GetX") case piLocalGetXGetX
         @TLAName("PI_Local_Get_Put") case piLocalGetPut
@@ -119,31 +119,31 @@ package enum FlashWithMutexModel {
 
             let state = State.initially(in: scope,
                 home: .oneOf(nodes),
-                proc: .value(FormalDictionary<Atom, Processor>.mapping(over: nodes) { _ in
-                Processor.expression(ProcCmd: Expr<FormalString>("NODE_None"), InvMarked: false, CacheState: Expr<FormalString>("CACHE_I"), CacheData: undefined)
+                proc: .value(Dictionary<Atom, Processor>.mapping(over: nodes) { _ in
+                Processor.expression(ProcCmd: Expr<String>("NODE_None"), InvMarked: false, CacheState: Expr<String>("CACHE_I"), CacheData: undefined)
             }),
                 dir: .value(Directory.expression(
                 Pending: false, Local: false, Dirty: false, HeadVld: false, HeadPtr: undefined,
-                ShrVld: false, ShrSet: FormalSet<Atom>(), InvSet: FormalSet<Atom>())),
+                ShrVld: false, ShrSet: Set<Atom>(), InvSet: Set<Atom>())),
                 memData: .oneOf(data),
-                uniMsg: .value(FormalDictionary<Atom, Message>.mapping(over: nodes) { _ in
-                Message.expression(Cmd: Expr<FormalString>("UNI_None"), Proc: undefined, Data: undefined)
+                uniMsg: .value(Dictionary<Atom, Message>.mapping(over: nodes) { _ in
+                Message.expression(Cmd: Expr<String>("UNI_None"), Proc: undefined, Data: undefined)
             }),
-                invMsg: .value(FormalDictionary<Atom, Signal>.mapping(over: nodes) { _ in Signal.expression(Cmd: Expr<FormalString>("INV_None")) }),
-                rpMsg: .value(FormalDictionary<Atom, Signal>.mapping(over: nodes) { _ in Signal.expression(Cmd: Expr<FormalString>("RP_None")) }),
-                wbMsg: .value(Message.expression(Cmd: Expr<FormalString>("WB_None"), Proc: undefined, Data: undefined)),
-                shWbMsg: .value(Message.expression(Cmd: Expr<FormalString>("SHWB_None"), Proc: undefined, Data: undefined)),
-                nakcMsg: .value(Signal.expression(Cmd: Expr<FormalString>("NAKC_None"))),
+                invMsg: .value(Dictionary<Atom, Signal>.mapping(over: nodes) { _ in Signal.expression(Cmd: Expr<String>("INV_None")) }),
+                rpMsg: .value(Dictionary<Atom, Signal>.mapping(over: nodes) { _ in Signal.expression(Cmd: Expr<String>("RP_None")) }),
+                wbMsg: .value(Message.expression(Cmd: Expr<String>("WB_None"), Proc: undefined, Data: undefined)),
+                shWbMsg: .value(Message.expression(Cmd: Expr<String>("SHWB_None"), Proc: undefined, Data: undefined)),
+                nakcMsg: .value(Signal.expression(Cmd: Expr<String>("NAKC_None"))),
                 currData: .value(State.initial(\.memData)),
                 prevData: .value(State.initial(\.memData)),
                 pendReqSrc: .value(undefined),
                 pendReqCmd: .value(undefined),
-                fwdCmd: .value(Expr<FormalString>("UNI_None")),
+                fwdCmd: .value(Expr<String>("UNI_None")),
                 fwdSrc: .value(undefined))
 
             let requests = Set<String>(["Get", "GetX"])
-            let unicastRequests = Set<FormalString>(["UNI_Get", "UNI_GetX"])
-            let invalidOrShared = Set<FormalString>(["CACHE_I", "CACHE_S"])
+            let unicastRequests = Set<String>(["UNI_Get", "UNI_GetX"])
+            let invalidOrShared = Set<String>(["CACHE_I", "CACHE_S"])
 
             Do(Action.Label.store, over: nodes, data) { src, value in
                 Guard(state.proc[src].CacheState == "CACHE_E")
@@ -162,7 +162,7 @@ package enum FlashWithMutexModel {
                 Guard(!state.dir.Pending && state.dir.Dirty)
                 state.proc[state.home].ProcCmd.set("NODE_Get")
                 state.dir.Pending.set(true)
-                state.uniMsg[state.home].set(Message.expression(Cmd: Expr<FormalString>("UNI_Get"), Proc: state.dir.HeadPtr, Data: undefined))
+                state.uniMsg[state.home].set(Message.expression(Cmd: Expr<String>("UNI_Get"), Proc: state.dir.HeadPtr, Data: undefined))
                 state.fwdCmd.set(If(state.dir.HeadPtr != state.home, then: "UNI_Get", else: state.fwdCmd))
                 state.pendReqSrc.set(state.home)
                 state.pendReqCmd.set(Atom.second(Text.get))
@@ -174,7 +174,7 @@ package enum FlashWithMutexModel {
                 Guard(!state.dir.Pending && state.dir.Dirty)
                 state.proc[state.home].ProcCmd.set("NODE_GetX")
                 state.dir.Pending.set(true)
-                state.uniMsg[state.home].set(Message.expression(Cmd: Expr<FormalString>("UNI_GetX"), Proc: state.dir.HeadPtr, Data: undefined))
+                state.uniMsg[state.home].set(Message.expression(Cmd: Expr<String>("UNI_GetX"), Proc: state.dir.HeadPtr, Data: undefined))
                 state.fwdCmd.set(If(state.dir.HeadPtr != state.home, then: "UNI_GetX", else: state.fwdCmd))
                 state.pendReqSrc.set(state.home)
                 state.pendReqCmd.set(Atom.second(Text.getX))
@@ -185,17 +185,17 @@ package enum FlashWithMutexModel {
                 Guard(state.proc[state.home].ProcCmd == "NODE_None" && state.proc[state.home].CacheState == "CACHE_I")
                 Guard(!state.dir.Pending && !state.dir.Dirty)
                 state.dir.Local.set(true)
-                state.proc[state.home].set(Processor.expression(ProcCmd: Expr<FormalString>("NODE_None"), InvMarked: false, CacheState: If(state.proc[state.home].InvMarked, then: "CACHE_I", else: "CACHE_S"), CacheData: If(state.proc[state.home].InvMarked, then: undefined, else: state.memData)))
+                state.proc[state.home].set(Processor.expression(ProcCmd: Expr<String>("NODE_None"), InvMarked: false, CacheState: If(state.proc[state.home].InvMarked, then: "CACHE_I", else: "CACHE_S"), CacheData: If(state.proc[state.home].InvMarked, then: undefined, else: state.memData)))
             }
 
             Do(Action.Label.piLocalGetXPutX) {
                 Guard(state.proc[state.home].ProcCmd == "NODE_None" && invalidOrShared.contains(state.proc[state.home].CacheState))
                 Guard(!state.dir.Pending && !state.dir.Dirty)
-                state.proc[state.home].set(Processor.expression(ProcCmd: Expr<FormalString>("NODE_None"), InvMarked: false, CacheState: Expr<FormalString>("CACHE_E"), CacheData: state.memData))
+                state.proc[state.home].set(Processor.expression(ProcCmd: Expr<String>("NODE_None"), InvMarked: false, CacheState: Expr<String>("CACHE_E"), CacheData: state.memData))
                 If(state.dir.HeadVld) {
                     let invalidate = nodes.filter { p in p != state.home && ((state.dir.ShrVld && state.dir.ShrSet.contains(p)) || state.dir.HeadPtr == p) }
-                    state.invMsg.set(FormalDictionary<Atom, Signal>.mapping(over: nodes) { p in Signal.expression(Cmd: If(invalidate.contains(p), then: "INV_Inv", else: "INV_None")) })
-                    state.dir.set(Directory.expression(Pending: true, Local: true, Dirty: true, HeadVld: false, HeadPtr: undefined, ShrVld: false, ShrSet: FormalSet<Atom>(), InvSet: invalidate))
+                    state.invMsg.set(Dictionary<Atom, Signal>.mapping(over: nodes) { p in Signal.expression(Cmd: If(invalidate.contains(p), then: "INV_Inv", else: "INV_None")) })
+                    state.dir.set(Directory.expression(Pending: true, Local: true, Dirty: true, HeadVld: false, HeadPtr: undefined, ShrVld: false, ShrSet: Set<Atom>(), InvSet: invalidate))
                     state.pendReqSrc.set(state.home)
                     state.collecting.set(true)
                     state.prevData.set(state.currData)
@@ -207,7 +207,7 @@ package enum FlashWithMutexModel {
 
             Do(Action.Label.piRemotePutX, over: nodes) { dst in
                 Guard(dst != state.home && state.proc[dst].ProcCmd == "NODE_None" && state.proc[dst].CacheState == "CACHE_E")
-                state.wbMsg.set(Message.expression(Cmd: Expr<FormalString>("WB_Wb"), Proc: dst, Data: state.proc[dst].CacheData))
+                state.wbMsg.set(Message.expression(Cmd: Expr<String>("WB_Wb"), Proc: dst, Data: state.proc[dst].CacheData))
                 state.proc[dst].CacheState.set("CACHE_I")
                 state.proc[dst].CacheData.set(undefined)
             }
@@ -237,7 +237,7 @@ package enum FlashWithMutexModel {
 
             Do(Action.Label.niNak, over: nodes) { dst in
                 Guard(state.uniMsg[dst].Cmd == "UNI_Nak")
-                state.uniMsg[dst].set(Message.expression(Cmd: Expr<FormalString>("UNI_None"), Proc: undefined, Data: undefined))
+                state.uniMsg[dst].set(Message.expression(Cmd: Expr<String>("UNI_None"), Proc: undefined, Data: undefined))
                 state.proc[dst].ProcCmd.set("NODE_None")
                 state.proc[dst].InvMarked.set(false)
             }
@@ -252,7 +252,7 @@ package enum FlashWithMutexModel {
                 Guard(src != state.home && state.uniMsg[src].Cmd == "UNI_Get" && state.uniMsg[src].Proc == state.home)
                 Guard(state.rpMsg[src].Cmd != "RP_Replace")
                 Guard(state.dir.Pending || (state.dir.Dirty && state.dir.Local && state.proc[state.home].CacheState != "CACHE_E") || (state.dir.Dirty && !state.dir.Local && state.dir.HeadPtr == src))
-                state.uniMsg[src].set(Message.expression(Cmd: Expr<FormalString>("UNI_Nak"), Proc: state.home, Data: undefined))
+                state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_Nak"), Proc: state.home, Data: undefined))
             }
 
             Do(Action.Label.niLocalGetGet, over: nodes) { src in
@@ -260,7 +260,7 @@ package enum FlashWithMutexModel {
                 Guard(state.rpMsg[src].Cmd != "RP_Replace")
                 Guard(!state.dir.Pending && state.dir.Dirty && !state.dir.Local && state.dir.HeadPtr != src)
                 state.dir.Pending.set(true)
-                state.uniMsg[src].set(Message.expression(Cmd: Expr<FormalString>("UNI_Get"), Proc: state.dir.HeadPtr, Data: undefined))
+                state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_Get"), Proc: state.dir.HeadPtr, Data: undefined))
                 state.fwdCmd.set(If(state.dir.HeadPtr != state.home, then: "UNI_Get", else: state.fwdCmd))
                 state.pendReqSrc.set(src)
                 state.pendReqCmd.set(Atom.second(Text.get))
@@ -270,14 +270,14 @@ package enum FlashWithMutexModel {
             Do(Action.Label.niLocalGetXNak, over: nodes) { src in
                 Guard(src != state.home && state.uniMsg[src].Cmd == "UNI_GetX" && state.uniMsg[src].Proc == state.home)
                 Guard(state.dir.Pending || (state.dir.Dirty && state.dir.Local && state.proc[state.home].CacheState != "CACHE_E") || (state.dir.Dirty && !state.dir.Local && state.dir.HeadPtr == src))
-                state.uniMsg[src].set(Message.expression(Cmd: Expr<FormalString>("UNI_Nak"), Proc: state.home, Data: undefined))
+                state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_Nak"), Proc: state.home, Data: undefined))
             }
 
             Do(Action.Label.niLocalGetXGetX, over: nodes) { src in
                 Guard(src != state.home && state.uniMsg[src].Cmd == "UNI_GetX" && state.uniMsg[src].Proc == state.home)
                 Guard(!state.dir.Pending && state.dir.Dirty && !state.dir.Local && state.dir.HeadPtr != src)
                 state.dir.Pending.set(true)
-                state.uniMsg[src].set(Message.expression(Cmd: Expr<FormalString>("UNI_GetX"), Proc: state.dir.HeadPtr, Data: undefined))
+                state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_GetX"), Proc: state.dir.HeadPtr, Data: undefined))
                 state.fwdCmd.set(If(state.dir.HeadPtr != state.home, then: "UNI_GetX", else: state.fwdCmd))
                 state.pendReqSrc.set(src)
                 state.pendReqCmd.set(Atom.second(Text.getX))
@@ -291,12 +291,12 @@ package enum FlashWithMutexModel {
                 If(state.dir.Dirty) {
                     state.memData.set(state.proc[state.home].CacheData)
                     state.proc[state.home].CacheState.set("CACHE_S")
-                    state.uniMsg[src].set(Message.expression(Cmd: Expr<FormalString>("UNI_Put"), Proc: state.home, Data: state.proc[state.home].CacheData))
+                    state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_Put"), Proc: state.home, Data: state.proc[state.home].CacheData))
                     state.dir.Dirty.set(false)
                     state.dir.HeadVld.set(true)
                     state.dir.HeadPtr.set(src)
                 } else: {
-                    state.uniMsg[src].set(Message.expression(Cmd: Expr<FormalString>("UNI_Put"), Proc: state.home, Data: state.memData))
+                    state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_Put"), Proc: state.home, Data: state.memData))
                     If(state.dir.HeadVld) {
                         state.dir.ShrVld.set(true)
                         state.dir.InvSet.set(state.dir.ShrSet.inserting(src))
@@ -311,7 +311,7 @@ package enum FlashWithMutexModel {
             Do(Action.Label.niRemoteNak, over: nodes, nodes) { src, dst in
                 Guard(src != dst && dst != state.home && unicastRequests.contains(state.uniMsg[src].Cmd))
                 Guard(state.uniMsg[src].Proc == dst && state.proc[dst].CacheState != "CACHE_E")
-                state.uniMsg[src].set(Message.expression(Cmd: Expr<FormalString>("UNI_Nak"), Proc: dst, Data: undefined))
+                state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_Nak"), Proc: dst, Data: undefined))
                 state.nakcMsg.Cmd.set("NAKC_Nakc")
                 state.fwdCmd.set("UNI_None")
                 state.fwdSrc.set(src)
@@ -320,9 +320,9 @@ package enum FlashWithMutexModel {
             Do(Action.Label.niRemoteGetPut, over: nodes, nodes) { src, dst in
                 Guard(src != dst && dst != state.home && state.uniMsg[src].Cmd == "UNI_Get")
                 Guard(state.uniMsg[src].Proc == dst && state.proc[dst].CacheState == "CACHE_E")
-                state.uniMsg[src].set(Message.expression(Cmd: Expr<FormalString>("UNI_Put"), Proc: dst, Data: state.proc[dst].CacheData))
+                state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_Put"), Proc: dst, Data: state.proc[dst].CacheData))
                 If(src != state.home) {
-                    state.shWbMsg.set(Message.expression(Cmd: Expr<FormalString>("SHWB_ShWb"), Proc: src, Data: state.proc[dst].CacheData))
+                    state.shWbMsg.set(Message.expression(Cmd: Expr<String>("SHWB_ShWb"), Proc: src, Data: state.proc[dst].CacheData))
                 }
                 state.proc[dst].CacheState.set("CACHE_S")
                 state.fwdCmd.set("UNI_None")
@@ -332,9 +332,9 @@ package enum FlashWithMutexModel {
             Do(Action.Label.niRemoteGetXPutX, over: nodes, nodes) { src, dst in
                 Guard(src != dst && dst != state.home && state.uniMsg[src].Cmd == "UNI_GetX")
                 Guard(state.uniMsg[src].Proc == dst && state.proc[dst].CacheState == "CACHE_E")
-                state.uniMsg[src].set(Message.expression(Cmd: Expr<FormalString>("UNI_PutX"), Proc: dst, Data: state.proc[dst].CacheData))
+                state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_PutX"), Proc: dst, Data: state.proc[dst].CacheData))
                 If(src != state.home) {
-                    state.shWbMsg.set(Message.expression(Cmd: Expr<FormalString>("SHWB_FAck"), Proc: src, Data: undefined))
+                    state.shWbMsg.set(Message.expression(Cmd: Expr<String>("SHWB_FAck"), Proc: src, Data: undefined))
                 }
                 state.proc[dst].CacheState.set("CACHE_I")
                 state.proc[dst].CacheData.set(undefined)
@@ -346,11 +346,11 @@ package enum FlashWithMutexModel {
                 Guard(src != state.home && state.uniMsg[src].Cmd == "UNI_GetX" && state.uniMsg[src].Proc == state.home)
                 Guard(!state.dir.Pending && (!state.dir.Dirty || (state.dir.Local && state.proc[state.home].CacheState == "CACHE_E")))
                 If(state.dir.Dirty) {
-                    state.uniMsg[src].set(Message.expression(Cmd: Expr<FormalString>("UNI_PutX"), Proc: state.home, Data: state.proc[state.home].CacheData))
+                    state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_PutX"), Proc: state.home, Data: state.proc[state.home].CacheData))
                     state.proc[state.home].CacheState.set("CACHE_I")
                     state.proc[state.home].CacheData.set(undefined)
                 } else: {
-                    state.uniMsg[src].set(Message.expression(Cmd: Expr<FormalString>("UNI_PutX"), Proc: state.home, Data: state.memData))
+                    state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_PutX"), Proc: state.home, Data: state.memData))
                     let noOtherSharers = !state.dir.HeadVld || (state.dir.HeadPtr == src && state.dir.ShrSet.removing(src).isEmpty)
                     If(state.dir.Local || noOtherSharers) {
                         state.proc[state.home].CacheState.set("CACHE_I")
@@ -361,7 +361,7 @@ package enum FlashWithMutexModel {
                     }
                     If(!noOtherSharers) {
                         let invalidate = nodes.filter { p in p != state.home && p != src && ((state.dir.ShrVld && state.dir.ShrSet.contains(p)) || (state.dir.HeadVld && state.dir.HeadPtr == p)) }
-                        state.invMsg.set(FormalDictionary<Atom, Signal>.mapping(over: nodes) { p in Signal.expression(Cmd: If(invalidate.contains(p), then: "INV_Inv", else: "INV_None")) })
+                        state.invMsg.set(Dictionary<Atom, Signal>.mapping(over: nodes) { p in Signal.expression(Cmd: If(invalidate.contains(p), then: "INV_Inv", else: "INV_None")) })
                         state.dir.InvSet.set(invalidate)
                         state.dir.Pending.set(true)
                         state.pendReqSrc.set(src)
@@ -369,53 +369,53 @@ package enum FlashWithMutexModel {
                         state.collecting.set(true)
                         state.prevData.set(state.currData)
                     } else: {
-                        state.dir.InvSet.set(FormalSet<Atom>())
+                        state.dir.InvSet.set(Set<Atom>())
                     }
                 }
                 If(state.dir.Dirty) {
-                    state.dir.InvSet.set(FormalSet<Atom>())
+                    state.dir.InvSet.set(Set<Atom>())
                 }
                 state.dir.Local.set(false)
                 state.dir.Dirty.set(true)
                 state.dir.HeadVld.set(true)
                 state.dir.HeadPtr.set(src)
                 state.dir.ShrVld.set(false)
-                state.dir.ShrSet.set(FormalSet<Atom>())
+                state.dir.ShrSet.set(Set<Atom>())
             }
 
             Do(Action.Label.niLocalPut) {
                 Guard(state.uniMsg[state.home].Cmd == "UNI_Put")
-                state.proc[state.home].set(Processor.expression(ProcCmd: Expr<FormalString>("NODE_None"), InvMarked: false, CacheState: If(state.proc[state.home].InvMarked, then: "CACHE_I", else: "CACHE_S"), CacheData: If(state.proc[state.home].InvMarked, then: undefined, else: state.uniMsg[state.home].Data)))
+                state.proc[state.home].set(Processor.expression(ProcCmd: Expr<String>("NODE_None"), InvMarked: false, CacheState: If(state.proc[state.home].InvMarked, then: "CACHE_I", else: "CACHE_S"), CacheData: If(state.proc[state.home].InvMarked, then: undefined, else: state.uniMsg[state.home].Data)))
                 state.dir.Dirty.set(false)
                 state.memData.set(state.uniMsg[state.home].Data)
                 state.dir.Pending.set(false)
                 state.dir.Local.set(true)
-                state.uniMsg[state.home].set(Message.expression(Cmd: Expr<FormalString>("UNI_None"), Proc: undefined, Data: undefined))
+                state.uniMsg[state.home].set(Message.expression(Cmd: Expr<String>("UNI_None"), Proc: undefined, Data: undefined))
             }
 
             Do(Action.Label.niRemotePut, over: nodes) { dst in
                 Guard(dst != state.home)
                 Guard(state.uniMsg[dst].Cmd == "UNI_Put")
-                state.proc[dst].set(Processor.expression(ProcCmd: Expr<FormalString>("NODE_None"), InvMarked: false, CacheState: If(state.proc[dst].InvMarked, then: "CACHE_I", else: "CACHE_S"), CacheData: If(state.proc[dst].InvMarked, then: undefined, else: state.uniMsg[dst].Data)))
-                state.uniMsg[dst].set(Message.expression(Cmd: Expr<FormalString>("UNI_None"), Proc: undefined, Data: undefined))
+                state.proc[dst].set(Processor.expression(ProcCmd: Expr<String>("NODE_None"), InvMarked: false, CacheState: If(state.proc[dst].InvMarked, then: "CACHE_I", else: "CACHE_S"), CacheData: If(state.proc[dst].InvMarked, then: undefined, else: state.uniMsg[dst].Data)))
+                state.uniMsg[dst].set(Message.expression(Cmd: Expr<String>("UNI_None"), Proc: undefined, Data: undefined))
             }
 
             Do(Action.Label.niLocalPutXAcksDone) {
                 Guard(state.uniMsg[state.home].Cmd == "UNI_PutX")
-                state.proc[state.home].set(Processor.expression(ProcCmd: Expr<FormalString>("NODE_None"), InvMarked: false, CacheState: Expr<FormalString>("CACHE_E"), CacheData: state.uniMsg[state.home].Data))
+                state.proc[state.home].set(Processor.expression(ProcCmd: Expr<String>("NODE_None"), InvMarked: false, CacheState: Expr<String>("CACHE_E"), CacheData: state.uniMsg[state.home].Data))
                 state.dir.HeadVld.set(false)
                 state.dir.HeadPtr.set(undefined)
                 state.dir.Pending.set(false)
                 state.dir.Local.set(true)
-                state.uniMsg[state.home].set(Message.expression(Cmd: Expr<FormalString>("UNI_None"), Proc: undefined, Data: undefined))
+                state.uniMsg[state.home].set(Message.expression(Cmd: Expr<String>("UNI_None"), Proc: undefined, Data: undefined))
             }
 
             Do(Action.Label.niRemotePutX, over: nodes) { dst in
                 Guard(dst != state.home)
                 Guard(state.uniMsg[dst].Cmd == "UNI_PutX")
                 Guard(state.proc[dst].ProcCmd == "NODE_GetX")
-                state.proc[dst].set(Processor.expression(ProcCmd: Expr<FormalString>("NODE_None"), InvMarked: false, CacheState: Expr<FormalString>("CACHE_E"), CacheData: state.uniMsg[dst].Data))
-                state.uniMsg[dst].set(Message.expression(Cmd: Expr<FormalString>("UNI_None"), Proc: undefined, Data: undefined))
+                state.proc[dst].set(Processor.expression(ProcCmd: Expr<String>("NODE_None"), InvMarked: false, CacheState: Expr<String>("CACHE_E"), CacheData: state.uniMsg[dst].Data))
+                state.uniMsg[dst].set(Message.expression(Cmd: Expr<String>("UNI_None"), Proc: undefined, Data: undefined))
             }
 
             Do(Action.Label.niInv, over: nodes) { dst in
@@ -441,7 +441,7 @@ package enum FlashWithMutexModel {
             Do(Action.Label.niWb) {
                 Guard(state.wbMsg.Cmd == "WB_Wb")
                 state.memData.set(state.wbMsg.Data)
-                state.wbMsg.set(Message.expression(Cmd: Expr<FormalString>("WB_None"), Proc: undefined, Data: undefined))
+                state.wbMsg.set(Message.expression(Cmd: Expr<String>("WB_None"), Proc: undefined, Data: undefined))
                 state.dir.Dirty.set(false)
                 state.dir.HeadVld.set(false)
                 state.dir.HeadPtr.set(undefined)
@@ -451,7 +451,7 @@ package enum FlashWithMutexModel {
                 Guard(state.shWbMsg.Cmd == "SHWB_FAck")
                 state.dir.Pending.set(false)
                 state.dir.HeadPtr.set(If(state.dir.Dirty, then: state.shWbMsg.Proc, else: state.dir.HeadPtr))
-                state.shWbMsg.set(Message.expression(Cmd: Expr<FormalString>("SHWB_None"), Proc: undefined, Data: undefined))
+                state.shWbMsg.set(Message.expression(Cmd: Expr<String>("SHWB_None"), Proc: undefined, Data: undefined))
             }
 
             Do(Action.Label.niShWb) {
@@ -462,7 +462,7 @@ package enum FlashWithMutexModel {
                 state.dir.InvSet.set(state.dir.ShrSet.inserting(state.shWbMsg.Proc))
                 state.dir.ShrSet.insert(state.shWbMsg.Proc)
                 state.memData.set(state.shWbMsg.Data)
-                state.shWbMsg.set(Message.expression(Cmd: Expr<FormalString>("SHWB_None"), Proc: undefined, Data: undefined))
+                state.shWbMsg.set(Message.expression(Cmd: Expr<String>("SHWB_None"), Proc: undefined, Data: undefined))
             }
 
             Do(Action.Label.niReplace, over: nodes) { src in
@@ -476,12 +476,12 @@ package enum FlashWithMutexModel {
 
             let nodeOrUndefined = nodes.inserting(undefined)
             let dataOrUndefined = data.inserting(undefined)
-            let unicastCommands = Set<FormalString>(["UNI_None", "UNI_Get", "UNI_GetX", "UNI_Put", "UNI_PutX", "UNI_Nak"])
+            let unicastCommands = Set<String>(["UNI_None", "UNI_Get", "UNI_GetX", "UNI_Put", "UNI_PutX", "UNI_Nak"])
             Invariant("TypeOK") {
                 nodes.contains(state.home) && state.proc.keys == nodes
                 nodes.allSatisfy { n in
-                    Set<FormalString>(["NODE_None", "NODE_Get", "NODE_GetX"]).contains(state.proc[n].ProcCmd)
-                        && Set<FormalString>(["CACHE_I", "CACHE_S", "CACHE_E"]).contains(state.proc[n].CacheState)
+                    Set<String>(["NODE_None", "NODE_Get", "NODE_GetX"]).contains(state.proc[n].ProcCmd)
+                        && Set<String>(["CACHE_I", "CACHE_S", "CACHE_E"]).contains(state.proc[n].CacheState)
                         && dataOrUndefined.contains(state.proc[n].CacheData)
                 }
                 nodeOrUndefined.contains(state.dir.HeadPtr) && state.dir.ShrSet.isSubset(of: nodes) && state.dir.InvSet.isSubset(of: nodes)
@@ -490,16 +490,16 @@ package enum FlashWithMutexModel {
                 nodes.allSatisfy { n in
                     unicastCommands.contains(state.uniMsg[n].Cmd) && nodeOrUndefined.contains(state.uniMsg[n].Proc)
                         && dataOrUndefined.contains(state.uniMsg[n].Data)
-                        && Set<FormalString>(["INV_None", "INV_Inv", "INV_InvAck"]).contains(state.invMsg[n].Cmd)
-                        && Set<FormalString>(["RP_None", "RP_Replace"]).contains(state.rpMsg[n].Cmd)
+                        && Set<String>(["INV_None", "INV_Inv", "INV_InvAck"]).contains(state.invMsg[n].Cmd)
+                        && Set<String>(["RP_None", "RP_Replace"]).contains(state.rpMsg[n].Cmd)
                 }
-                Set<FormalString>(["WB_None", "WB_Wb"]).contains(state.wbMsg.Cmd)
+                Set<String>(["WB_None", "WB_Wb"]).contains(state.wbMsg.Cmd)
                     && nodeOrUndefined.contains(state.wbMsg.Proc) && dataOrUndefined.contains(state.wbMsg.Data)
-                Set<FormalString>(["SHWB_None", "SHWB_ShWb", "SHWB_FAck"]).contains(state.shWbMsg.Cmd)
+                Set<String>(["SHWB_None", "SHWB_ShWb", "SHWB_FAck"]).contains(state.shWbMsg.Cmd)
                     && nodeOrUndefined.contains(state.shWbMsg.Proc) && dataOrUndefined.contains(state.shWbMsg.Data)
-                Set<FormalString>(["NAKC_None", "NAKC_Nakc"]).contains(state.nakcMsg.Cmd)
+                Set<String>(["NAKC_None", "NAKC_Nakc"]).contains(state.nakcMsg.Cmd)
                 nodeOrUndefined.contains(state.pendReqSrc) && nodeOrUndefined.contains(state.fwdSrc)
-                FormalSet<Atom>([Atom.second(Text.uniNone), Atom.second(Text.get), Atom.second(Text.getX), Atom.second(Text.put), Atom.second(Text.putX), Atom.second(Text.nak)]).inserting(undefined).contains(state.pendReqCmd)
+                Set<Atom>([Atom.second(Text.uniNone), Atom.second(Text.get), Atom.second(Text.getX), Atom.second(Text.put), Atom.second(Text.putX), Atom.second(Text.nak)]).inserting(undefined).contains(state.pendReqCmd)
                     && unicastCommands.contains(state.fwdCmd)
             }
             Invariant("CacheStateProp") {

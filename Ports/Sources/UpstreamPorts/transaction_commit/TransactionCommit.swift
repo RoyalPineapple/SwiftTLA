@@ -22,7 +22,7 @@ package enum TransactionCommitModel {
     }
 
     package struct State {
-        @TLAName("rmState") package var resourceManagerStates: FormalDictionary<Manager, Phase>
+        @TLAName("rmState") package var resourceManagerStates: [Manager: Phase]
     }
 
     package enum Action: Hashable, Sendable {
@@ -31,13 +31,13 @@ package enum TransactionCommitModel {
     }
 
     package struct Configuration {
-        @TLAName("RM") package let resourceManagers: FormalSet<Manager>
+        @TLAName("RM") package let resourceManagers: Set<Manager>
     }
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "TCommit") { (scope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: scope,
-                resourceManagerStates: .value(FormalDictionary<Manager, Phase>.mapping(over: config.resourceManagers) { _ in Phase.working }))
+                resourceManagerStates: .value(Dictionary<Manager, Phase>.mapping(over: config.resourceManagers) { _ in Phase.working }))
             let canCommit = config.resourceManagers.allSatisfy { manager in
                 state.resourceManagerStates[manager] == Phase.prepared || state.resourceManagerStates[manager] == Phase.committed
             }

@@ -21,7 +21,7 @@ package enum LockHSModel {
     }
     package typealias Stutter = OneOf<Idle, Pending>
     package struct State {
-        @TLAName("pc") package var locations: [Int: FormalString]
+        @TLAName("pc") package var locations: [Int: String]
         package var lock = 1
         @TLAName("h_turn") package var turnHistory = 1
         @TLAName("s") package var acquisition: Stutter
@@ -36,7 +36,7 @@ package enum LockHSModel {
         #spec(State.self, actions: Action.self, named: "LockHS") { (scope: SpecificationScope) in
             let processes = IntRange(1, through: 2)
             let state = State.initially(in: scope,
-                locations: .value(Dictionary<Int, FormalString>.mapping(over: processes) { _ in "l0" }),
+                locations: .value(Dictionary<Int, String>.mapping(over: processes) { _ in "l0" }),
                 acquisition: .oneOf(Set<Stutter>([Stutter.first(Idle(top: HistoryTag.idle))])))
             let idle = state.acquisition == Stutter.first(Idle(top: HistoryTag.idle))
             let pending = state.acquisition.assuming(Pending.self)
@@ -80,7 +80,7 @@ package enum LockHSModel {
                 (0...1).contains(state.lock)
                 processes.contains(state.turnHistory)
                 state.locations.keys == processes
-                processes.allSatisfy { process in Set<FormalString>(["l0", "l1", "cs", "l2"]).contains(state.locations[process]) }
+                processes.allSatisfy { process in Set<String>(["l0", "l1", "cs", "l2"]).contains(state.locations[process]) }
                 idle || (pending.id == HistoryTag.acquire && processes.contains(pending.ctxt) && (1...2).contains(pending.val))
             }
             Invariant("InvHS") {

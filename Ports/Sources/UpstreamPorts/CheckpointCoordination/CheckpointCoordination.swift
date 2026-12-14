@@ -16,18 +16,18 @@ package enum CheckpointCoordinationModel {
         @TLAName("NoCheckpointLease") case none
     }
 
-    package struct CheckpointLease: Hashable, Sendable, FormalCollectionElement {
+    package struct CheckpointLease: Hashable, Sendable {
         package let node: Member
         package let counter: Int
     }
-    package struct LogCheckpoint: Hashable, Sendable, FormalCollectionElement {
+    package struct LogCheckpoint: Hashable, Sendable {
         package let log: [Member]
         package let counter: Int
     }
     package typealias Lease = OneOf<CheckpointLease, EmptyLease>
     package typealias Link = Pair<Member, Member>
     package struct Configuration {
-        @TLAName("Node") @TLADomain(FormalSet<FormalSet<Member>>([FormalSet<Member>([Member.n1, Member.n2, Member.n3])])) package let node: FormalSet<Member>
+        @TLAName("Node") @TLADomain(Set<Set<Member>>([Set<Member>([Member.n1, Member.n2, Member.n3])])) package let node: Set<Member>
         @TLAName("Majority") package let majority: Int
         @TLAName("MaxLog") package let maxLog: Int
         @TLAName("MaxNat") package let maxNat: Int
@@ -35,15 +35,15 @@ package enum CheckpointCoordinationModel {
     }
 
     package struct State {
-        @TLAName("IsNodeUp") package var isNodeUp: FormalDictionary<Member, Bool>
-        @TLAName("NetworkPath") package var networkPath: FormalDictionary<Link, Bool>
+        @TLAName("IsNodeUp") package var isNodeUp: [Member: Bool]
+        @TLAName("NetworkPath") package var networkPath: [Link: Bool]
         @TLAName("Leader") package var leader: Member = Member.noNode
-        @TLAName("ReplicatedLog") package var replicatedLog: FormalDictionary<Member, [Member]>
-        @TLAName("ExecutionCounter") package var executionCounter: FormalDictionary<Member, Int>
-        @TLAName("LastVotePayload") package var lastVotePayload: FormalDictionary<Member, Int>
+        @TLAName("ReplicatedLog") package var replicatedLog: [Member: [Member]]
+        @TLAName("ExecutionCounter") package var executionCounter: [Member: Int]
+        @TLAName("LastVotePayload") package var lastVotePayload: [Member: Int]
         @TLAName("CurrentLease") package var currentLease: [Member: Lease]
-        @TLAName("CanTakeCheckpoint") package var canTakeCheckpoint: FormalDictionary<Member, Bool>
-        @TLAName("IsTakingCheckpoint") package var isTakingCheckpoint: FormalDictionary<Member, Bool>
+        @TLAName("CanTakeCheckpoint") package var canTakeCheckpoint: [Member: Bool]
+        @TLAName("IsTakingCheckpoint") package var isTakingCheckpoint: [Member: Bool]
         @TLAName("TimeoutCounter") package var timeoutCounter: Int = 1
         @TLAName("LatestCheckpoint") package var latestCheckpoint: LogCheckpoint
     }
@@ -77,23 +77,23 @@ package enum CheckpointCoordinationModel {
             }
             let blank = SequenceMapping(length: maxLog) { _ in Member.noNode.expr }
             let state = State.initially(in: scope,
-                isNodeUp: .value(FormalDictionary<Member, Bool>.mapping(over: members) { _ in true }),
-                networkPath: .value(FormalDictionary<Link, Bool>.mapping(over: links) { _ in true }),
-                replicatedLog: .value(FormalDictionary<Member, [Member]>.mapping(over: members) { _ in blank }),
-                executionCounter: .value(FormalDictionary<Member, Int>.mapping(over: members) { _ in 1 }),
-                lastVotePayload: .value(FormalDictionary<Member, Int>.mapping(over: members) { _ in 1 }),
+                isNodeUp: .value(Dictionary<Member, Bool>.mapping(over: members) { _ in true }),
+                networkPath: .value(Dictionary<Link, Bool>.mapping(over: links) { _ in true }),
+                replicatedLog: .value(Dictionary<Member, [Member]>.mapping(over: members) { _ in blank }),
+                executionCounter: .value(Dictionary<Member, Int>.mapping(over: members) { _ in 1 }),
+                lastVotePayload: .value(Dictionary<Member, Int>.mapping(over: members) { _ in 1 }),
                 currentLease: .value(Dictionary<Member, Lease>.mapping(over: members) { _ in noLease }),
-                canTakeCheckpoint: .value(FormalDictionary<Member, Bool>.mapping(over: members) { _ in false }),
-                isTakingCheckpoint: .value(FormalDictionary<Member, Bool>.mapping(over: members) { _ in false }),
+                canTakeCheckpoint: .value(Dictionary<Member, Bool>.mapping(over: members) { _ in false }),
+                isTakingCheckpoint: .value(Dictionary<Member, Bool>.mapping(over: members) { _ in false }),
                 latestCheckpoint: .value(LogCheckpoint.expression(log: blank, counter: 1)))
 
-            let oneWay = FormalDictionary<Link, Bool>.mapping(over: links) { link in
+            let oneWay = Dictionary<Link, Bool>.mapping(over: links) { link in
                 state.isNodeUp[link.first()] && state.isNodeUp[link.second()] && state.networkPath[link]
             }
-            let connected = FormalDictionary<Link, Bool>.mapping(over: links) { link in
+            let connected = Dictionary<Link, Bool>.mapping(over: links) { link in
                 oneWay[link] && oneWay[Pair<Member, Member>.literal(link.second(), link.first())]
             }
-            let quorum = FormalDictionary<Member, Bool>.mapping(over: members) { leader in
+            let quorum = Dictionary<Member, Bool>.mapping(over: members) { leader in
                 state.isNodeUp[leader] && members.filter { n in connected[Pair<Member, Member>.literal(leader, n)] }.count >= majoritySize
             }
             let indices = IntRange(1, through: maxLog)
@@ -151,7 +151,7 @@ package enum CheckpointCoordinationModel {
                       lease.assuming(CheckpointLease.self).counter < state.lastVotePayload[lease.assuming(CheckpointLease.self).node]) ||
                      (incorrectlyReplaceLeaderLease && lease.assuming(CheckpointLease.self).node == state.leader))
                 Let(firstOpen) { index in
-                    state.replicatedLog.set(FormalDictionary<Member, [Member]>.mapping(over: members) { n in
+                    state.replicatedLog.set(Dictionary<Member, [Member]>.mapping(over: members) { n in
                         If(oneWay[Pair<Member, Member>.literal(state.leader, n)], then: SequenceMapping(length: maxLog) { i in
                             If(i == index, then: prospect.expr,
                                else: If(i <= state.replicatedLog[n].count, then: state.replicatedLog[n].at(i), else: NoNode))
@@ -194,10 +194,10 @@ package enum CheckpointCoordinationModel {
                 Guard(members.contains { n in
                     state.timeoutCounter >= 1 && state.timeoutCounter <= state.replicatedLog[n].count && state.replicatedLog[n].at(state.timeoutCounter) != NoNode
                 })
-                state.canTakeCheckpoint.set(FormalDictionary<Member, Bool>.mapping(over: members) { n in
+                state.canTakeCheckpoint.set(Dictionary<Member, Bool>.mapping(over: members) { n in
                     state.canTakeCheckpoint[n] && state.currentLease[n].assuming(CheckpointLease.self).counter > state.timeoutCounter
                 })
-                state.isTakingCheckpoint.set(FormalDictionary<Member, Bool>.mapping(over: members) { n in
+                state.isTakingCheckpoint.set(Dictionary<Member, Bool>.mapping(over: members) { n in
                     state.isTakingCheckpoint[n] && state.currentLease[n].assuming(CheckpointLease.self).counter > state.timeoutCounter
                 })
                 state.timeoutCounter += 1

@@ -11,13 +11,13 @@ package enum BufferedRandomAccessFileModel {
         @TLAName("ArbitrarySymbol") case arbitrary
         package static var defaultValue: Self { .arbitrary }
     }
-    package struct FileArray: Hashable, Sendable, FormalCollectionElement {
+    package struct FileArray: Hashable, Sendable {
         package let elems: [Byte]
     }
     package struct Configuration {
         @TLAName("MaxOffset") package let maxOffset: Int
         @TLAName("BuffSz") package let bufferSize: Int
-        @TLAName("Symbols") @TLADomain(FormalSet<FormalSet<Byte>>([[.a, .b]])) package let symbols: FormalSet<Byte>
+        @TLAName("Symbols") @TLADomain(Set<Set<Byte>>([[.a, .b]])) package let symbols: Set<Byte>
     }
 
     package struct State {

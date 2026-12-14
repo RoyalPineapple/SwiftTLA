@@ -11,14 +11,14 @@ package enum ReachableModel {
     }
 
     package struct Configuration {
-        @TLAName("Nodes") package let nodes: FormalSet<Node>
+        @TLAName("Nodes") package let nodes: Set<Node>
         @TLAName("Root") package let start: Node
     }
 
     package struct State {
-        package var marked: FormalSet<Node>
-        @TLAName("vroot") package var frontier: FormalSet<Node>
-        @TLAName("pc") package var location: FormalString = "a"
+        package var marked: Set<Node>
+        @TLAName("vroot") package var frontier: Set<Node>
+        @TLAName("pc") package var location: String = "a"
     }
 
     package enum Action: String, CaseIterable, Sendable {
@@ -30,17 +30,17 @@ package enum ReachableModel {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCReachable") { (scope: SpecificationScope, config: Configuration.Fields) in
             let nodes = config.nodes
             let start = config.start
-            let root = FormalSet<Node>().inserting(start)
+            let root = Set<Node>().inserting(start)
             let pairs = Subsets(of: nodes).filter { neighbors in neighbors.count == 2 }
             let successors = Select(from: Functions(from: nodes, to: pairs)) { _ in true }
 
-            FormalDefinition("FollowsEdges", taking: [Node].self, FormalDictionary<Node, FormalSet<Node>>.self) { path, graph -> Expr<Bool> in
+            FormalDefinition("FollowsEdges", taking: [Node].self, Dictionary<Node, Set<Node>>.self) { path, graph -> Expr<Bool> in
                 IntRange(1, through: path.count - 1).allSatisfy { i in
                     graph[path[i]].contains(path[i + 1])
                 }
             }
             let paths = Sequences(of: nodes, lengths: IntRange(1, through: nodes.count))
-            FormalDefinition("ReachableFrom", taking: FormalSet<Node>.self, FormalDictionary<Node, FormalSet<Node>>.self) { starts, graph -> Expr<FormalSet<Node>> in
+            FormalDefinition("ReachableFrom", taking: Set<Node>.self, Dictionary<Node, Set<Node>>.self) { starts, graph -> Expr<Set<Node>> in
                 nodes.filter { end in
                     paths.contains { path in
                         starts.contains(path[1]) && path[path.count] == end
@@ -50,7 +50,7 @@ package enum ReachableModel {
             }
 
             let state = State.initially(in: scope,
-                marked: .value(FormalSet<Node>()), frontier: .value(root))
+                marked: .value(Set<Node>()), frontier: .value(root))
 
             let processFrontierOrFinish = Do(Action.processFrontierOrFinish) {
                 Guard(state.location == "a")
@@ -74,13 +74,13 @@ package enum ReachableModel {
             WeakFairness(anyOf: [processFrontierOrFinish, terminating])
 
             let wellTyped = state.marked.isSubset(of: nodes) && state.frontier.isSubset(of: nodes)
-                && Set<FormalString>(["a", "Done"]).contains(state.location) && (state.location != "Done" || state.frontier.isEmpty)
+                && Set<String>(["a", "Done"]).contains(state.location) && (state.location != "Done" || state.frontier.isEmpty)
             let discovered = state.marked.union(state.frontier)
-            let reachable = FormalCall(as: FormalSet<Node>.self, "ReachableFrom", root, successors)
-            let remaining = FormalCall(as: FormalSet<Node>.self, "ReachableFrom", state.frontier, successors)
+            let reachable = FormalCall(as: Set<Node>.self, "ReachableFrom", root, successors)
+            let remaining = FormalCall(as: Set<Node>.self, "ReachableFrom", state.frontier, successors)
             Invariant("TypeOK") { wellTyped }
             Invariant("Inv1") { wellTyped && state.marked.allSatisfy { node in successors[node].isSubset(of: discovered) } }
-            Invariant("Inv2") { state.marked.union(remaining) == FormalCall(as: FormalSet<Node>.self, "ReachableFrom", discovered, successors) }
+            Invariant("Inv2") { state.marked.union(remaining) == FormalCall(as: Set<Node>.self, "ReachableFrom", discovered, successors) }
             Invariant("Inv3") { reachable == state.marked.union(remaining) }
             Invariant("PartialCorrectness") { state.location != "Done" || state.marked == reachable }
             Eventually("Termination", state.location == "Done")

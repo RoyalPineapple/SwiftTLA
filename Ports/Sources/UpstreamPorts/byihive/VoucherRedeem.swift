@@ -47,19 +47,19 @@ package enum VoucherRedeemModel {
     }
 
     package struct Configuration {
-        @TLAName("V") package let vouchers: FormalSet<Voucher>
-        @TLAName("H") package let holders: FormalSet<Participant>
-        @TLAName("C") package let collectors: FormalSet<Participant>
+        @TLAName("V") package let vouchers: Set<Voucher>
+        @TLAName("H") package let holders: Set<Participant>
+        @TLAName("C") package let collectors: Set<Participant>
     }
 
     package struct State {
-        @TLAName("vState") package var voucherStatus: FormalDictionary<Voucher, VoucherStatus>
-        @TLAName("vlcState") package var lifecyclePhase: FormalDictionary<Voucher, LifecyclePhase>
-        @TLAName("hState") package var holderState: FormalDictionary<Participant, ParticipantPhase>
-        @TLAName("cState") package var collectorState: FormalDictionary<Participant, ParticipantPhase>
+        @TLAName("vState") package var voucherStatus: [Voucher: VoucherStatus]
+        @TLAName("vlcState") package var lifecyclePhase: [Voucher: LifecyclePhase]
+        @TLAName("hState") package var holderState: [Participant: ParticipantPhase]
+        @TLAName("cState") package var collectorState: [Participant: ParticipantPhase]
         @TLAName("vtpState") package var transactionProviderState: ProviderPhase = ProviderPhase.initial
-        @TLAName("vtpRPrepared") package var preparedParticipants: FormalSet<Participant>
-        @TLAName("msgs") package var messages: FormalSet<Message>
+        @TLAName("vtpRPrepared") package var preparedParticipants: Set<Participant>
+        @TLAName("msgs") package var messages: Set<Message>
     }
 
     package enum Action: Hashable, Sendable {
@@ -83,12 +83,12 @@ package enum VoucherRedeemModel {
             let collectors = config.collectors
             let participants = holders.union(collectors)
             let state = State.initially(in: scope,
-                voucherStatus: .value(FormalDictionary<Voucher, VoucherStatus>.mapping(over: vouchers) { _ in VoucherStatus.valid }),
-                lifecyclePhase: .value(FormalDictionary<Voucher, LifecyclePhase>.mapping(over: vouchers) { _ in LifecyclePhase.working }),
-                holderState: .value(FormalDictionary<Participant, ParticipantPhase>.mapping(over: holders) { _ in ParticipantPhase.holding }),
-                collectorState: .value(FormalDictionary<Participant, ParticipantPhase>.mapping(over: collectors) { _ in ParticipantPhase.waiting }),
-                preparedParticipants: .value(FormalSet<Participant>()),
-                messages: .value(FormalSet<Message>()))
+                voucherStatus: .value(Dictionary<Voucher, VoucherStatus>.mapping(over: vouchers) { _ in VoucherStatus.valid }),
+                lifecyclePhase: .value(Dictionary<Voucher, LifecyclePhase>.mapping(over: vouchers) { _ in LifecyclePhase.working }),
+                holderState: .value(Dictionary<Participant, ParticipantPhase>.mapping(over: holders) { _ in ParticipantPhase.holding }),
+                collectorState: .value(Dictionary<Participant, ParticipantPhase>.mapping(over: collectors) { _ in ParticipantPhase.waiting }),
+                preparedParticipants: .value(Set<Participant>()),
+                messages: .value(Set<Message>()))
             let redeemMessage: Message = Message.second(OtherMessage.second(Broadcast(type: MessageKind.redeem)))
             let abortMessage: Message = Message.second(OtherMessage.second(Broadcast(type: MessageKind.abort)))
 

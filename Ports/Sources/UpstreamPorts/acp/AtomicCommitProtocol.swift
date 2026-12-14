@@ -40,7 +40,7 @@ package enum AtomicCommitProtocolModel {
     package typealias Vote = OneOf<VoteSymbol, VoteText>
     package typealias Decision = OneOf<DecisionSymbol, DecisionText>
 
-    package struct Participant: Hashable, Sendable, FormalCollectionElement {
+    package struct Participant: Hashable, Sendable {
         package let vote: Vote
         package let alive: Bool
         package let decision: Decision
@@ -49,24 +49,24 @@ package enum AtomicCommitProtocolModel {
     }
 
     package struct Coordinator: Hashable, Sendable {
-        package let request: FormalDictionary<Member, Bool>
-        package let vote: FormalDictionary<Member, Vote>
-        package let broadcast: FormalDictionary<Member, Decision>
+        package let request: [Member: Bool]
+        package let vote: [Member: Vote]
+        package let broadcast: [Member: Decision]
         package let decision: Decision
         package let alive: Bool
         package let faulty: Bool
     }
 
     package struct Configuration {
-        @TLADomain(FormalSet<FormalSet<Member>>([
+        @TLADomain(Set<Set<Member>>([
             [], [.p0], [.p1], [.p2], [.p0, .p1], [.p0, .p2], [.p1, .p2], [.p0, .p1, .p2], [.ap1, .ap2, .ap3]
         ]))
-        package let participants: FormalSet<Member>
+        package let participants: Set<Member>
         package let stringTags: Bool
     }
 
     package struct State {
-        package var participant: FormalDictionary<Member, Participant>
+        package var participant: [Member: Participant]
         package var coordinator: Coordinator
     }
 
@@ -101,9 +101,9 @@ package enum AtomicCommitProtocolModel {
             let state = State.initially(in: scope,
                 participant: .oneOf(Functions(from: participants, to: initialParticipants)),
                 coordinator: .value(Coordinator.expression(
-                    request: FormalDictionary<Member, Bool>.mapping(over: participants) { _ in false },
-                    vote: FormalDictionary<Member, Vote>.mapping(over: participants) { _ in waiting },
-                    broadcast: FormalDictionary<Member, Decision>.mapping(over: participants) { _ in notsent },
+                    request: Dictionary<Member, Bool>.mapping(over: participants) { _ in false },
+                    vote: Dictionary<Member, Vote>.mapping(over: participants) { _ in waiting },
+                    broadcast: Dictionary<Member, Decision>.mapping(over: participants) { _ in notsent },
                     decision: undecided, alive: true, faulty: false)))
             let collecting = state.coordinator.alive && state.coordinator.decision == undecided
             let allRequested = participants.allSatisfy { member in state.coordinator.request[member] }

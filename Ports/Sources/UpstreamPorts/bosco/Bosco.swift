@@ -14,7 +14,7 @@ package enum BoscoModel {
         case v0 = "V0", v1 = "V1", s0 = "S0", s1 = "S1", d0 = "D0", d1 = "D1", u0 = "U0", u1 = "U1"
     }
 
-    package struct Vote: Hashable, FormalCollectionElement {
+    package struct Vote: Hashable {
         package let sender: Int
         package let echo: Echo
     }
@@ -27,8 +27,8 @@ package enum BoscoModel {
 
     package struct State {
         @TLAName("pc") package var phase: [Int: Phase]
-        @TLAName("rcvd") package var received: [Int: FormalSet<Vote>]
-        package var sent: FormalSet<Vote> = FormalSet<Vote>()
+        @TLAName("rcvd") package var received: [Int: Set<Vote>]
+        package var sent: Set<Vote> = Set<Vote>()
     }
 
     package enum Action: Hashable, Sendable {
@@ -52,7 +52,7 @@ package enum BoscoModel {
 
             let state = State.initially(in: scope,
                 phase: .oneOf(Functions(from: correct, to: Set<Phase>([.v0, .v1]))),
-                received: .value(Dictionary<Int, FormalSet<Vote>>.mapping(over: correct) { _ in FormalSet<Vote>() }))
+                received: .value(Dictionary<Int, Set<Vote>>.mapping(over: correct) { _ in Set<Vote>() }))
 
             Do(Action.Label.receiveAndAdvance, over: correct) { process in
                 With(Subsets(of: state.sent.union(byzantineVotes))) { inbox in

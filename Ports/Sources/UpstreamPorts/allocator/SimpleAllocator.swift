@@ -15,19 +15,19 @@ package enum SimpleAllocatorModel {
     }
 
     package struct Configuration {
-        @TLAName("Clients") @TLADomain(FormalSet<FormalSet<Client>>([FormalSet<Client>([.c1, .c2, .c3])])) package let clients: FormalSet<Client>
-        @TLAName("Resources") @TLADomain(FormalSet<FormalSet<Resource>>([FormalSet<Resource>([.r1, .r2])])) package let resources: FormalSet<Resource>
+        @TLAName("Clients") @TLADomain(Set<Set<Client>>([Set<Client>([.c1, .c2, .c3])])) package let clients: Set<Client>
+        @TLAName("Resources") @TLADomain(Set<Set<Resource>>([Set<Resource>([.r1, .r2])])) package let resources: Set<Resource>
     }
 
     package struct State {
-        package var unsat: FormalDictionary<Client, FormalSet<Resource>>
-        package var alloc: FormalDictionary<Client, FormalSet<Resource>>
+        package var unsat: [Client: Set<Resource>]
+        package var alloc: [Client: Set<Resource>]
     }
 
     package enum Action: Hashable, Sendable {
-        @TLAName("Request") case request(client: Client, requested: FormalSet<Resource>)
-        @TLAName("Allocate") case allocate(client: Client, granted: FormalSet<Resource>)
-        @TLAName("Return") case giveBack(client: Client, returned: FormalSet<Resource>)
+        @TLAName("Request") case request(client: Client, requested: Set<Resource>)
+        @TLAName("Allocate") case allocate(client: Client, granted: Set<Resource>)
+        @TLAName("Return") case giveBack(client: Client, returned: Set<Resource>)
     }
 
     package static var spec: TLASpec {
@@ -37,8 +37,8 @@ package enum SimpleAllocatorModel {
             let resources = config.resources
             let choices = Subsets(of: resources)
             let state = State.initially(in: scope,
-                unsat: .value(FormalDictionary<Client, FormalSet<Resource>>.mapping(over: clients) { _ in FormalSet<Resource>() }),
-                alloc: .value(FormalDictionary<Client, FormalSet<Resource>>.mapping(over: clients) { _ in FormalSet<Resource>() }))
+                unsat: .value(Dictionary<Client, Set<Resource>>.mapping(over: clients) { _ in Set<Resource>() }),
+                alloc: .value(Dictionary<Client, Set<Resource>>.mapping(over: clients) { _ in Set<Resource>() }))
             Do(Action.Label.request, over: clients, choices) { client, requested in
                 Guard(state.unsat[client].isEmpty && state.alloc[client].isEmpty && !requested.isEmpty)
                 state.unsat[client].set(requested)

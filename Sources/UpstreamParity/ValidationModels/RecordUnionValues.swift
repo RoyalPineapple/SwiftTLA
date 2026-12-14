@@ -6,8 +6,8 @@ package enum RecordUnionSentinelModel {
     package enum Sentinel: CaseIterable {
         @TLAName("NoBlock") case noBlock
     }
-    package struct Block: Hashable, Sendable, FormalCollectionElement { package let account: FormalString; package let balance: Int }
-    package struct SignedBlock: Hashable, Sendable, FormalCollectionElement { package let block: Block; package let signature: FormalString }
+    package struct Block: Hashable, Sendable { package let account: String; package let balance: Int }
+    package struct SignedBlock: Hashable, Sendable { package let block: Block; package let signature: String }
     package typealias Value = OneOf<SignedBlock, Sentinel>
 
     package struct State {
@@ -51,9 +51,9 @@ package enum RecordUnionSentinelModel {
 
 @TLAModel
 package enum RecordUnionOrderingModel {
-    package struct First: Hashable, Sendable, FormalCollectionElement { package let a: Int; package let z: Int }
-    package struct Second: Hashable, Sendable, FormalCollectionElement { package let a: Int; package let b: Int }
-    package struct Third: Hashable, Sendable, FormalCollectionElement { package let a: [Int]; package let c: Bool }
+    package struct First: Hashable, Sendable { package let a: Int; package let z: Int }
+    package struct Second: Hashable, Sendable { package let a: Int; package let b: Int }
+    package struct Third: Hashable, Sendable { package let a: [Int]; package let c: Bool }
     package typealias Tail = OneOf<Second, Third>
     package typealias Value = OneOf<First, Tail>
 
@@ -88,8 +88,8 @@ package enum RecordUnionOrderingModel {
 
 @TLAModel
 package enum RecordUnionFieldDomainModel {
-    package struct Count: Hashable, Sendable, FormalCollectionElement { package let value: Int }
-    package struct Flag: Hashable, Sendable, FormalCollectionElement { package let value: Bool }
+    package struct Count: Hashable, Sendable { package let value: Int }
+    package struct Flag: Hashable, Sendable { package let value: Bool }
     package typealias Value = OneOf<Count, Flag>
 
     package struct State {
@@ -122,32 +122,32 @@ package enum SignedBlockAlternativesModel {
     package enum NoBlock: CaseIterable {
         @TLAName("NoBlock") case value
     }
-    package struct Genesis: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString; package let account: FormalString; package let balance: Int
+    package struct Genesis: Hashable, Sendable {
+        package let type: String; package let account: String; package let balance: Int
     }
-    package struct Send: Hashable, Sendable, FormalCollectionElement {
-        package let previous: FormalString; package let balance: Int; package let destination: FormalString; package let type: FormalString
+    package struct Send: Hashable, Sendable {
+        package let previous: String; package let balance: Int; package let destination: String; package let type: String
     }
-    package struct Open: Hashable, Sendable, FormalCollectionElement {
-        package let account: FormalString; package let source: FormalString; package let rep: FormalString; package let type: FormalString
+    package struct Open: Hashable, Sendable {
+        package let account: String; package let source: String; package let rep: String; package let type: String
     }
-    package struct Receive: Hashable, Sendable, FormalCollectionElement {
-        package let previous: FormalString; package let source: FormalString; package let type: FormalString
+    package struct Receive: Hashable, Sendable {
+        package let previous: String; package let source: String; package let type: String
     }
-    package struct ChangeRep: Hashable, Sendable, FormalCollectionElement {
-        package let previous: FormalString; package let rep: FormalString; package let type: FormalString
+    package struct ChangeRep: Hashable, Sendable {
+        package let previous: String; package let rep: String; package let type: String
     }
     package typealias Remaining = OneOf<Receive, ChangeRep>
     package typealias OtherBlocks = OneOf<Open, Remaining>
     package typealias NonGenesis = OneOf<Send, OtherBlocks>
     package typealias Block = OneOf<Genesis, NonGenesis>
-    package struct Signature: Hashable, Sendable, FormalCollectionElement { package let data: FormalString; package let signedWith: FormalString }
-    package struct SignedBlock: Hashable, Sendable, FormalCollectionElement { package let block: Block; package let signature: Signature }
+    package struct Signature: Hashable, Sendable { package let data: String; package let signedWith: String }
+    package struct SignedBlock: Hashable, Sendable { package let block: Block; package let signature: Signature }
     package typealias Value = OneOf<SignedBlock, NoBlock>
 
     package struct State {
         package var value: Value
-        package var ledger: [FormalString: Value]
+        package var ledger: [String: Value]
         package var pending: [Value]
     }
 

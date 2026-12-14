@@ -9,8 +9,8 @@ package enum EWD998SequenceChannel {
         case white, black
     }
 
-    package struct Payload: Hashable, Sendable { package let type: FormalString }
-    package struct Token: Hashable, Sendable { package let type: FormalString; package let q: Int; package let color: Color }
+    package struct Payload: Hashable, Sendable { package let type: String }
+    package struct Token: Hashable, Sendable { package let type: String; package let q: Int; package let color: Color }
     package typealias Message = OneOf<Payload, Token>
     package struct RingToken: Hashable, Sendable { package let pos: Int; package let q: Int; package let color: Color }
     package struct Configuration {
@@ -37,7 +37,7 @@ package enum EWD998SequenceChannel {
             Assume(n > 0)
             let nodes = 0..<n
             let colors = Color.all
-            let firstToken = Message.second(Token.expression(type: Expr<FormalString>("tok"), q: 0, color: Color.black))
+            let firstToken = Message.second(Token.expression(type: Expr<String>("tok"), q: 0, color: Color.black))
             let state = State.initially(in: scope,
                 active: .oneOf(Functions(from: nodes, to: Bool.all)),
                 color: .oneOf(Functions(from: nodes, to: colors)),
@@ -53,7 +53,7 @@ package enum EWD998SequenceChannel {
                     Guard(state.inbox[0][j].recordFields.contains("q"))
                     let tok = state.inbox[0][j].assuming(Token.self)
                     Guard(tok.color == Color.black || state.color[0] == Color.black || state.counter[0] + tok.q != 0)
-                    state.inbox[n - 1].append(Message.second(Token.expression(type: Expr<FormalString>("tok"), q: 0, color: Color.white)))
+                    state.inbox[n - 1].append(Message.second(Token.expression(type: Expr<String>("tok"), q: 0, color: Color.white)))
                     state.inbox[0].set(state.inbox[0].removing(at: j))
                     state.color[0].set(Color.white)
                 }
@@ -63,7 +63,7 @@ package enum EWD998SequenceChannel {
                 With(IntRange(1, through: state.inbox[i].count)) { j in
                     Guard(state.inbox[i][j].recordFields.contains("q"))
                     let tok = state.inbox[i][j].assuming(Token.self)
-                    state.inbox[i - 1].append(Message.second(Token.expression(type: Expr<FormalString>("tok"), q: tok.q + state.counter[i],
+                    state.inbox[i - 1].append(Message.second(Token.expression(type: Expr<String>("tok"), q: tok.q + state.counter[i],
                         color: If(state.color[i] == Color.black, then: Color.black, else: tok.color))))
                     state.inbox[i].set(state.inbox[i].removing(at: j))
                     state.color[i].set(Color.white)
@@ -74,7 +74,7 @@ package enum EWD998SequenceChannel {
                 Guard(state.active[i])
                 With(nodes.removing(i)) { j in
                     state.counter[i] += 1
-                    state.inbox[j].append(Message.first(Payload.expression(type: Expr<FormalString>("pl"))))
+                    state.inbox[j].append(Message.first(Payload.expression(type: Expr<String>("pl"))))
                 }
             }
             Do(Action.Label.receive, over: nodes) { i in

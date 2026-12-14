@@ -20,7 +20,7 @@ package enum AsynchInterfaceModel {
     }
 
     package struct Configuration {
-        @TLAName("Data") package let dataValues: FormalSet<Datum>
+        @TLAName("Data") package let dataValues: Set<Datum>
     }
 
     package struct State {

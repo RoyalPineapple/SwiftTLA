@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum FolkloreBroadcastModel {
-    package typealias Message = Pair<Int, FormalString>
+    package typealias Message = Pair<Int, String>
 
     package enum Phase: String, CaseIterable, Sendable {
         case v0 = "V0", v1 = "V1", ac = "AC", cr = "CR"
@@ -35,7 +35,7 @@ package enum FolkloreBroadcastModel {
             Assume(config.processCount > 0 && config.threshold >= config.faultLimit && config.faultLimit >= 0
                 && config.threshold <= (config.processCount - 1).integerDivided(by: 2))
             let processes = IntRange(1, through: config.processCount)
-            let echo: FormalString = "ECHO"
+            let echo: String = "ECHO"
             let state = State.initially(in: scope,
                 correct: .value(processes),
                 phases: .oneOf(Functions(from: processes, to: Set<Phase>([.v0, .v1]))),
@@ -50,11 +50,11 @@ package enum FolkloreBroadcastModel {
                         Either {
                             When(state.phases[process] == Phase.v1) {
                                 state.phases[process].set(Phase.ac)
-                                state.sent.insert(Pair<Int, FormalString>.literal(process, echo))
+                                state.sent.insert(Pair<Int, String>.literal(process, echo))
                             }
                             When((state.phases[process] == Phase.v0 || state.phases[process] == Phase.v1) && !delivery.isEmpty) {
                                 state.phases[process].set(Phase.ac)
-                                state.sent.insert(Pair<Int, FormalString>.literal(process, echo))
+                                state.sent.insert(Pair<Int, String>.literal(process, echo))
                             }
                             When(state.crashes < config.faultLimit) {
                                 state.crashes += 1
@@ -67,7 +67,7 @@ package enum FolkloreBroadcastModel {
                 }
             }
             WeakFairnessNext(preserving: state.crashes)
-            let messages = processes.mapping { p in Pair<Int, FormalString>.literal(p, echo) }
+            let messages = processes.mapping { p in Pair<Int, String>.literal(p, echo) }
             Invariant("TypeOK") {
                 state.sent.isSubset(of: messages)
                 state.phases.keys == processes && processes.allSatisfy { p in Phase.all.contains(state.phases[p]) }

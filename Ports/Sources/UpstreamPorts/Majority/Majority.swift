@@ -11,7 +11,7 @@ package enum MajorityModel {
         case A, B, C
     }
     package struct Configuration {
-        @TLAName("Value") package let choices: FormalSet<Element>
+        @TLAName("Value") package let choices: Set<Element>
         @TLAName("bound") package let maximumLength: Int
     }
 

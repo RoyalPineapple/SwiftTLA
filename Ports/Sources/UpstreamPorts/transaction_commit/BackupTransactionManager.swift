@@ -17,7 +17,7 @@ package enum BackupTransactionManagerModel {
         case commit, abort, hidden
     }
     package struct State {
-        @TLAName("rmState") package var resourceManagerStates: FormalDictionary<Manager, Phase>
+        @TLAName("rmState") package var resourceManagerStates: [Manager: Phase]
         @TLAName("tmState") package var coordinatorDecision: Decision
     }
 
@@ -34,7 +34,7 @@ package enum BackupTransactionManagerModel {
     }
 
     package struct Configuration {
-        @TLAName("RM") package let resourceManagers: FormalSet<Manager>
+        @TLAName("RM") package let resourceManagers: Set<Manager>
         @TLAName("RMMAYFAIL") package let resourceManagersMayFail: Bool
         @TLAName("TMMAYFAIL") package let transactionManagerMayFail: Bool
     }
@@ -42,7 +42,7 @@ package enum BackupTransactionManagerModel {
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "BackupTransactionManager") { (scope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: scope,
-                resourceManagerStates: .value(FormalDictionary<Manager, Phase>.mapping(over: config.resourceManagers) { _ in Phase.working }),
+                resourceManagerStates: .value(Dictionary<Manager, Phase>.mapping(over: config.resourceManagers) { _ in Phase.working }),
                 coordinatorDecision: .value(Decision.undecided))
             Algorithm("protocolSteps") {
                 let anyCommitted = config.resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.committed }

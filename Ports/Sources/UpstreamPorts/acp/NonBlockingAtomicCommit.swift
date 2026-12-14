@@ -19,31 +19,31 @@ package enum NonBlockingAtomicCommitModel {
         case undecided, commit, abort, notsent
     }
 
-    package struct Participant: Hashable, Sendable, FormalCollectionElement {
+    package struct Participant: Hashable, Sendable {
         package let vote: Vote
         package let alive: Bool
         package let decision: Decision
         package let faulty: Bool
-        package let forward: FormalDictionary<Member, Decision>
+        package let forward: [Member: Decision]
         package let voteSent: Bool
     }
 
     package struct Coordinator: Hashable, Sendable {
-        package let request: FormalDictionary<Member, Bool>
-        package let vote: FormalDictionary<Member, Vote>
-        package let broadcast: FormalDictionary<Member, Decision>
+        package let request: [Member: Bool]
+        package let vote: [Member: Vote]
+        package let broadcast: [Member: Decision]
         package let decision: Decision
         package let alive: Bool
         package let faulty: Bool
     }
 
     package struct Configuration {
-        package let participants: FormalSet<Member>
+        package let participants: Set<Member>
         package let decideBeforeForwarding: Bool
     }
 
     package struct State {
-        package var participant: FormalDictionary<Member, Participant>
+        package var participant: [Member: Participant]
         package var coordinator: Coordinator
     }
 
@@ -72,15 +72,15 @@ package enum NonBlockingAtomicCommitModel {
             let participants = config.participants
             // The faulty upstream variant delivers a decision before forwarding it to every peer.
             let decideBeforeForwarding = config.decideBeforeForwarding
-            let unsent = FormalDictionary<Member, Decision>.mapping(over: participants) { _ in Decision.notsent }
+            let unsent = Dictionary<Member, Decision>.mapping(over: participants) { _ in Decision.notsent }
             let initialParticipants = SetExpr<Vote>.literal(.yes, .no).mapping { vote in
                 Participant.expression(vote: vote, alive: true, decision: Decision.undecided, faulty: false, forward: unsent, voteSent: false)
             }
             let state = State.initially(in: scope,
                 participant: .oneOf(Functions(from: participants, to: initialParticipants)),
                 coordinator: .value(Coordinator.expression(
-                    request: FormalDictionary<Member, Bool>.mapping(over: participants) { _ in false },
-                    vote: FormalDictionary<Member, Vote>.mapping(over: participants) { _ in Vote.waiting },
+                    request: Dictionary<Member, Bool>.mapping(over: participants) { _ in false },
+                    vote: Dictionary<Member, Vote>.mapping(over: participants) { _ in Vote.waiting },
                     broadcast: unsent, decision: Decision.undecided, alive: true, faulty: false)))
             let collecting = state.coordinator.alive && state.coordinator.decision == Decision.undecided
             let allRequested = participants.allSatisfy { member in state.coordinator.request[member] }

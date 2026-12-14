@@ -12,14 +12,14 @@ package enum SailfishConsensus {
     package typealias Vertex = [Coordinate]
     package typealias Edge = Pair<Vertex,Vertex>
     package struct Configuration {
-        @TLADomain(Sequences(of: FormalSet<Member>([.n1, .n2, .n3, .n4]))) package let schedule: [Member]
+        @TLADomain(Sequences(of: Set<Member>([.n1, .n2, .n3, .n4]))) package let schedule: [Member]
     }
 
     package struct State {
-        package var vs: FormalSet<Vertex>
-        package var es: FormalSet<Edge> = FormalSet<Edge>()
-        package var round: FormalDictionary<Member, Int>
-        package var log: FormalDictionary<Member, [Vertex]>
+        package var vs: Set<Vertex>
+        package var es: Set<Edge> = Set<Edge>()
+        package var round: [Member: Int]
+        package var log: [Member: [Vertex]]
     }
 
     package enum Action: Hashable, Sendable {
@@ -36,9 +36,9 @@ package enum SailfishConsensus {
             let gst = If(schedule.count == 3, then: 3, else: 6)
             let genesis = [Coordinate]()
             let state = State.initially(in: scope,
-                vs: .value(FormalSet<Vertex>().inserting(genesis)),
-                round: .value(FormalDictionary<Member,Int>.mapping(over: correct) { _ in 0 }),
-                log: .value(FormalDictionary<Member,[Vertex]>.mapping(over: correct) { _ in [Vertex]() }))
+                vs: .value(Set<Vertex>().inserting(genesis)),
+                round: .value(Dictionary<Member, Int>.mapping(over: correct) { _ in 0 }),
+                log: .value(Dictionary<Member, [Vertex]>.mapping(over: correct) { _ in [Vertex]() }))
 
             FormalDefinition("Round", taking: Vertex.self) { v -> Expr<Int> in
                 If(v == genesis, then: 0, else: v[2].assuming(Int.self))
@@ -49,35 +49,35 @@ package enum SailfishConsensus {
             FormalDefinition("Children", taking: Vertex.self) { v -> Expr<Set<Vertex>> in
                 state.es.filter { e in e.first() == v }.mapping { e in e.second() }
             }
-            FormalDefinition("Quorum", taking: FormalSet<Member>.self) { ids -> Expr<Bool> in
+            FormalDefinition("Quorum", taking: Set<Member>.self) { ids -> Expr<Bool> in
                 If(schedule.count == 3, then: ids.contains(Member.n3) && ids.count >= 2, else: ids.count >= 3)
             }
             FormalDefinition("NoLeaderVoteQuorum", taking: Int.self, Member.self) { r, node -> Expr<Bool> in
                 FormalCall(as: Bool.self, "Quorum", state.vs.filter { vertex in
                     FormalCall(as: Int.self, "Round", vertex) == r
-                        && !FormalCall(as: FormalSet<Vertex>.self, "Children", vertex)
+                        && !FormalCall(as: Set<Vertex>.self, "Children", vertex)
                             .contains(FormalCall(as: Vertex.self, "LeaderVertex", r - 1))
                 }.mapping { vertex in vertex[1].assuming(Member.self) }.inserting(node))
             }
-            FormalDefinition("Ancestors", taking: Vertex.self) { root -> Expr<FormalSet<Vertex>> in
+            FormalDefinition("Ancestors", taking: Vertex.self) { root -> Expr<Set<Vertex>> in
                 LetRec("Above", over: IntRange(0, through: 5), taking: Int.self, { above, k in
-                    If(k == 0, then: FormalSet<Vertex>().inserting(root), else: above(k-1).flatMapping { vertex in
-                        FormalCall(as: FormalSet<Vertex>.self, "Children", vertex).inserting(vertex)
+                    If(k == 0, then: Set<Vertex>().inserting(root), else: above(k-1).flatMapping { vertex in
+                        FormalCall(as: Set<Vertex>.self, "Children", vertex).inserting(vertex)
                     })
                 }, in: { above in above(5) })
             }
-            FormalDefinition("ChosenVertex", taking: FormalSet<Vertex>.self) { group -> Expr<Vertex> in
+            FormalDefinition("ChosenVertex", taking: Set<Vertex>.self) { group -> Expr<Vertex> in
                 Select(from: group) { _ in true }
             }
-            FormalDefinition("OrderSet", taking: FormalSet<Vertex>.self) { input -> Expr<[Vertex]> in
-                LetRec("Order", over: Subsets(of: state.vs), taking: FormalSet<Vertex>.self, { order, rest in
+            FormalDefinition("OrderSet", taking: Set<Vertex>.self) { input -> Expr<[Vertex]> in
+                LetRec("Order", over: Subsets(of: state.vs), taking: Set<Vertex>.self, { order, rest in
                     If(rest.isEmpty, then: [Vertex](), else: order(rest.removing(FormalCall(as: Vertex.self, "ChosenVertex", rest)))
                         .appending(FormalCall(as: Vertex.self, "ChosenVertex", rest)))
                 }, in: { order in order(input) })
             }
             FormalDefinition("EarlierRounds", taking: Vertex.self) { v -> Expr<Set<Int>> in
                 (0..<FormalCall(as: Int.self, "Round", v)).filter { k in
-                    FormalCall(as: FormalSet<Vertex>.self, "Ancestors", v).contains(FormalCall(as: Vertex.self, "LeaderVertex", k))
+                    FormalCall(as: Set<Vertex>.self, "Ancestors", v).contains(FormalCall(as: Vertex.self, "LeaderVertex", k))
                 }
             }
             FormalDefinition("Latest", taking: Set<Int>.self) { earlier -> Expr<Int> in
@@ -90,7 +90,7 @@ package enum SailfishConsensus {
                 LetRec("Walk", over: state.vs, taking: Vertex.self, { walk, v in
                     If(v == genesis, then: [Vertex](), else: walk(FormalCall(as: Vertex.self, "PreviousLeader", v))
                         .concatenating(FormalCall(as: [Vertex].self, "OrderSet",
-                            FormalCall(as: FormalSet<Vertex>.self, "Ancestors", v).subtracting(FormalCall(as: FormalSet<Vertex>.self, "Ancestors",
+                            FormalCall(as: Set<Vertex>.self, "Ancestors", v).subtracting(FormalCall(as: Set<Vertex>.self, "Ancestors",
                                 FormalCall(as: Vertex.self, "PreviousLeader", v))).removing(v))).appending(v))
                 }, in: { walk in walk(root) })
             }
@@ -106,14 +106,14 @@ package enum SailfishConsensus {
                             let earlier = FormalCall(as: Vertex.self, "LeaderVertex", r-2)
                             let v = Pair<Member, Int>.literal(node, r).assuming(Vertex.self)
                             Guard(FormalCall(as: Bool.self, "Quorum", ids) && (r < gst || correct.isSubset(of: ids)))
-                            Guard(!delivered.contains(prev) || FormalCall(as: FormalSet<Vertex>.self, "Children", prev).contains(earlier)
+                            Guard(!delivered.contains(prev) || FormalCall(as: Set<Vertex>.self, "Children", prev).contains(earlier)
                                 || FormalCall(as: Bool.self, "Quorum", delivered.filter { x in
-                                    !FormalCall(as: FormalSet<Vertex>.self, "Children", x).contains(earlier)
+                                    !FormalCall(as: Set<Vertex>.self, "Children", x).contains(earlier)
                                 }.mapping { x in x[1].assuming(Member.self) }))
                             Guard(v != FormalCall(as: Vertex.self, "LeaderVertex", r) || delivered.contains(prev)
                                 || FormalCall(as: Bool.self, "NoLeaderVoteQuorum", r, node))
                             If(r > 2 && FormalCall(as: Bool.self, "Quorum", delivered.filter { x in
-                                FormalCall(as: FormalSet<Vertex>.self, "Children", x).contains(earlier)
+                                FormalCall(as: Set<Vertex>.self, "Children", x).contains(earlier)
                             }.mapping { x in x[1].assuming(Member.self) })) {
                                 state.log[node].set(FormalCall(as: [Vertex].self, "Linearize", earlier))
                             }
@@ -123,7 +123,7 @@ package enum SailfishConsensus {
                     }
                 }
             }
-            Do(Action.Label.byzantineNode, over: FormalSet<Member>([.n1])) { node in
+            Do(Action.Label.byzantineNode, over: Set<Member>([.n1])) { node in
                 With(rounds) { r in
                     let v = Pair<Member, Int>.literal(node, r).assuming(Vertex.self)
                     Guard(!state.vs.contains(v))
@@ -144,7 +144,7 @@ package enum SailfishConsensus {
             Constraint(correct.allSatisfy { n in state.round[n] >= 0 && state.round[n] <= 5 })
             Invariant("TypeOK") {
                 state.vs.removing(genesis).allSatisfy { v in nodes.contains(v[1].assuming(Member.self)) && FormalCall(as: Int.self,"Round",v) > 0
-                    && FormalCall(as: FormalSet<Vertex>.self,"Children",v).allSatisfy { c in FormalCall(as: Int.self,"Round",c) == FormalCall(as: Int.self,"Round",v)-1 } }
+                    && FormalCall(as: Set<Vertex>.self,"Children",v).allSatisfy { c in FormalCall(as: Int.self,"Round",c) == FormalCall(as: Int.self,"Round",v)-1 } }
                 state.es.allSatisfy { e in state.vs.contains(e.first()) && state.vs.contains(e.second()) }
                 correct.allSatisfy { n in state.round[n] >= 0 }
             }

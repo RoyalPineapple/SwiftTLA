@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLADeclarations
 
 @TLAShared
-package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+package enum Node: String, CaseIterable, FiniteTLAValueDomain {
     case n1, n2, noNode, other
     case ap1 = "n1_OF_NODE", ap2 = "n2_OF_NODE"
     case apNoNode = "noNode_OF_NODE", apOther = "other_OF_NODE"

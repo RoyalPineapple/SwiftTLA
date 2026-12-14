@@ -12,7 +12,7 @@ package enum AlternatingBitModel {
     }
 
     package struct Configuration {
-        @TLAName("Data") package let dataValues: FormalSet<Datum>
+        @TLAName("Data") package let dataValues: Set<Datum>
         @TLAName("msgQLen") package let messageQueueLimit: Int
         @TLAName("ackQLen") package let acknowledgementQueueLimit: Int
     }

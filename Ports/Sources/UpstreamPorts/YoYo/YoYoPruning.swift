@@ -36,7 +36,7 @@ package enum YoYoPruningModel {
         @TLAName("phase") package var phases: [Int: Direction]
         package var incoming: [Int: Set<Int>]
         package var outgoing: [Int: Set<Int>]
-        package var mailbox: [Int: FormalSet<Message>]
+        package var mailbox: [Int: Set<Message>]
         package var active: [Int: Bool]
     }
 
@@ -67,7 +67,7 @@ package enum YoYoPruningModel {
                 phases: .value(Dictionary<Int, Direction>.mapping(over: nodes) { _ in Direction.down }),
                 incoming: .value(Dictionary<Int, Set<Int>>.mapping(over: nodes) { n in neighbors[n].filter { m in m < n } }),
                 outgoing: .value(Dictionary<Int, Set<Int>>.mapping(over: nodes) { n in neighbors[n].filter { m in m > n } }),
-                mailbox: .value(Dictionary<Int, FormalSet<Message>>.mapping(over: nodes) { _ in FormalSet<Message>() }),
+                mailbox: .value(Dictionary<Int, Set<Message>>.mapping(over: nodes) { _ in Set<Message>() }),
                 active: .value(Dictionary<Int, Bool>.mapping(over: nodes) { _ in true }))
             FormalDefinition("Sender", taking: Message.self) { msg -> Expr<Int> in
                 If(msg.recordFields.contains("val"), then: msg.assuming(Down.self).sndr, else: msg.assuming(Up.self).sndr)
@@ -79,7 +79,7 @@ package enum YoYoPruningModel {
                 Guard(state.active[node] && state.phases[node] == Direction.down)
                 Guard(state.incoming[node].isEmpty && !state.outgoing[node].isEmpty)
                 let msg = Message.first(Down.expression(phase: Direction.down, sndr: node, val: node))
-                state.mailbox.set(Dictionary<Int, FormalSet<Message>>.mapping(over: nodes) { m in
+                state.mailbox.set(Dictionary<Int, Set<Message>>.mapping(over: nodes) { m in
                     If(state.outgoing[node].contains(m), then: state.mailbox[m].inserting(msg), else: state.mailbox[m])
                 })
                 state.phases[node].set(Direction.up)
@@ -91,7 +91,7 @@ package enum YoYoPruningModel {
                 Guard(downMsgs.mapping { msg in msg.assuming(Down.self).sndr } == state.incoming[node])
                 let value = FormalCall(as: Int.self, "Minimum", downMsgs.mapping { msg in msg.assuming(Down.self).val })
                 let msg = Message.first(Down.expression(phase: Direction.down, sndr: node, val: value))
-                state.mailbox.set(Dictionary<Int, FormalSet<Message>>.mapping(over: nodes) { m in
+                state.mailbox.set(Dictionary<Int, Set<Message>>.mapping(over: nodes) { m in
                     If(state.outgoing[node].contains(m), then: state.mailbox[m].inserting(msg), else: state.mailbox[m])
                 })
                 state.phases[node].set(Direction.up)
@@ -132,7 +132,7 @@ package enum YoYoPruningModel {
                     Let(state.incoming[node]) { previous in
                         let nextIncoming = If(rejected.isEmpty, then: If(wasLone, then: Set<Int>(), else: Set<Int>().inserting(keep[minimum])), else: rejected.subtracting(pruned))
                         let nextOutgoing = If(rejected.isEmpty, then: state.outgoing[node].subtracting(pruned).union(values.removing(minimum).mapping { v in keep[v] }), else: state.outgoing[node].subtracting(rejected.union(pruned)).union(values.mapping { v in keep[v] }))
-                        state.mailbox.set(Dictionary<Int, FormalSet<Message>>.mapping(over: nodes) { m in
+                        state.mailbox.set(Dictionary<Int, Set<Message>>.mapping(over: nodes) { m in
                             let reply = If(rejected.isEmpty && best.contains(m), then: Reply.yes, else: Reply.no)
                             return If(previous.contains(m),
                                 then: state.mailbox[m].inserting(Message.second(Up.expression(phase: Direction.up, sndr: node, reply: reply, prune: (rejected.isEmpty && wasLone) || m != keep[Select(from: downMsgs) { msg in msg.assuming(Down.self).sndr == m }.assuming(Down.self).val]))),

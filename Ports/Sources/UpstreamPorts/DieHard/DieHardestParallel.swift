@@ -7,14 +7,14 @@ import SwiftTLAMacros
 @TLAModel
 package enum DieHardestParallelModel {
     package struct Configuration {
-        @TLAName("Capacities") @TLADomain(Set<[[FormalString: Int]]>([[["j1": 9, "j2": 10], ["j1": 1, "j2": 3]]])) package let capacities: [[FormalString: Int]]
+        @TLAName("Capacities") @TLADomain(Set<[[String: Int]]>([[["j1": 9, "j2": 10], ["j1": 1, "j2": 3]]])) package let capacities: [[String: Int]]
         @TLAName("Goal") package let goal: Int
         @TLAName("Freeze") package let freeze: Bool
     }
 
     package struct State {
-        package var c1: [FormalString: Int]
-        package var c2: [FormalString: Int]
+        package var c1: [String: Int]
+        package var c2: [String: Int]
         package var s1: Int = 0
         package var s2: Int = 0
     }
@@ -31,8 +31,8 @@ package enum DieHardestParallelModel {
             let goal = config.goal
             let freeze = config.freeze
             let state = State.initially(in: scope,
-                c1: .value(Dictionary<FormalString, Int>.mapping(over: capacities[1].keys) { _ in 0 }),
-                c2: .value(Dictionary<FormalString, Int>.mapping(over: capacities[2].keys) { _ in 0 }))
+                c1: .value(Dictionary<String, Int>.mapping(over: capacities[1].keys) { _ in 0 }),
+                c2: .value(Dictionary<String, Int>.mapping(over: capacities[2].keys) { _ in 0 }))
 
             let firstStep = Macro {
                 With(capacities[1].keys, Set<Int>([0, 1, 2])) { j, operation in

@@ -21,7 +21,7 @@ package enum ConsensusModel {
     }
 
     package struct State {
-        package var chosen: FormalSet<Choice> = []
+        package var chosen: Set<Choice> = []
     }
 
     package enum Action: String, CaseIterable, Sendable {
@@ -30,7 +30,7 @@ package enum ConsensusModel {
     }
 
     package struct Configuration {
-        @TLAName("Value") package let choices: FormalSet<Choice>
+        @TLAName("Value") package let choices: Set<Choice>
     }
 
     package static var spec: TLASpec {

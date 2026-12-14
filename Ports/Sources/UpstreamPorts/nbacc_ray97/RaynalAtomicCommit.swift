@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum RaynalAtomicCommitModel {
-    package typealias Message = Pair<Int, FormalString>
+    package typealias Message = Pair<Int, String>
 
     package enum Phase: String, CaseIterable, Sendable {
         case yes = "YES", no = "NO", sent = "SENT", commit = "COMMIT", abort = "ABORT", crash = "CRASH"
@@ -31,8 +31,8 @@ package enum RaynalAtomicCommitModel {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "nbacc_ray97") { (scope: SpecificationScope, config: Configuration.Fields) in
             Assume(config.processCount >= 0)
             let processes = IntRange(1, through: config.processCount)
-            let yes: FormalString = "YES"
-            let no: FormalString = "NO"
+            let yes: String = "YES"
+            let no: String = "NO"
             let votes = Set<Phase>([.yes, .no])
             let state = State.initially(in: scope,
                 phases: .oneOf(Functions(from: processes, to: votes)),
@@ -49,18 +49,18 @@ package enum RaynalAtomicCommitModel {
                                     When(phase != Phase.crash) { state.phases[process].set(Phase.crash) }
                                     When(phase == Phase.yes) {
                                         state.phases[process].set(Phase.sent)
-                                        state.sent.insert(Pair<Int, FormalString>.literal(process, yes))
+                                        state.sent.insert(Pair<Int, String>.literal(process, yes))
                                     }
                                     When(phase == Phase.no) {
                                         state.phases[process].set(Phase.sent)
-                                        state.sent.insert(Pair<Int, FormalString>.literal(process, no))
+                                        state.sent.insert(Pair<Int, String>.literal(process, no))
                                     }
                                     // A NO vote is read from the old inbox; the YES test uses the new inbox.
                                     When(phase == Phase.sent && (suspected || processes.contains { sender in
-                                        previouslyReceived.contains(Pair<Int, FormalString>.literal(sender, no))
+                                        previouslyReceived.contains(Pair<Int, String>.literal(sender, no))
                                     })) { state.phases[process].set(Phase.abort) }
                                     When(phase == Phase.sent && !suspected && processes.allSatisfy { sender in
-                                        received.contains(Pair<Int, FormalString>.literal(sender, yes))
+                                        received.contains(Pair<Int, String>.literal(sender, yes))
                                     }) { state.phases[process].set(Phase.commit) }
                                     When(true) { Skip() }
                                 }
@@ -74,8 +74,8 @@ package enum RaynalAtomicCommitModel {
             let crashed = processes.filter { process in state.phases[process] == Phase.crash }
             WeakFairnessNext(on: state.phases, preserving: crashed)
 
-            let messages = processes.mapping { p in Pair<Int, FormalString>.literal(p, yes) }
-                .union(processes.mapping { p in Pair<Int, FormalString>.literal(p, no) })
+            let messages = processes.mapping { p in Pair<Int, String>.literal(p, yes) }
+                .union(processes.mapping { p in Pair<Int, String>.literal(p, no) })
             let phases = Phase.all
             Invariant("TypeOK") {
                 state.sent.isSubset(of: messages)

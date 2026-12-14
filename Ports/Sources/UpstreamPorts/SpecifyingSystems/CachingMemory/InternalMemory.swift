@@ -14,11 +14,11 @@ package enum InternalMemoryModel {
         case read = "Rd", write = "Wr"
     }
 
-    package struct Read: Hashable, Sendable, FormalCollectionElement {
+    package struct Read: Hashable, Sendable {
         package let op: OperationKind
         package let adr: Atom
     }
-    package struct Write: Hashable, Sendable, FormalCollectionElement {
+    package struct Write: Hashable, Sendable {
         package let op: OperationKind
         package let adr: Atom
         package let val: Atom
@@ -26,16 +26,16 @@ package enum InternalMemoryModel {
     package typealias Request = OneOf<Read, Write>
     package typealias Message = OneOf<Request, Atom>
     package struct Configuration {
-        @TLAName("Proc") @TLADomain(Subsets(of: FormalSet<Atom>([Atom.p1, Atom.p2]))) package let processes: FormalSet<Atom>
-        @TLAName("Adr") @TLADomain(Subsets(of: FormalSet<Atom>([Atom.a1, Atom.a2, Atom.a3]))) package let addresses: FormalSet<Atom>
-        @TLAName("Val") @TLADomain(Subsets(of: FormalSet<Atom>([Atom.v1, Atom.v2]))) package let values: FormalSet<Atom>
-        @TLAName("NoVal_1") @TLADomain(FormalSet<Atom>([Atom.noVal])) package let noValue: Atom
+        @TLAName("Proc") @TLADomain(Subsets(of: Set<Atom>([Atom.p1, Atom.p2]))) package let processes: Set<Atom>
+        @TLAName("Adr") @TLADomain(Subsets(of: Set<Atom>([Atom.a1, Atom.a2, Atom.a3]))) package let addresses: Set<Atom>
+        @TLAName("Val") @TLADomain(Subsets(of: Set<Atom>([Atom.v1, Atom.v2]))) package let values: Set<Atom>
+        @TLAName("NoVal_1") @TLADomain(Set<Atom>([Atom.noVal])) package let noValue: Atom
     }
 
     package struct State {
-        @TLAName("mem") package var memory: FormalDictionary<Atom, Atom>
-        @TLAName("ctl") package var requestPhase: FormalDictionary<Atom, FormalString>
-        @TLAName("buf") package var messageBuffer: FormalDictionary<Atom, Message>
+        @TLAName("mem") package var memory: [Atom: Atom]
+        @TLAName("ctl") package var requestPhase: [Atom: String]
+        @TLAName("buf") package var messageBuffer: [Atom: Message]
         @TLAName("memInt") package var memoryInterface: Pair<Atom, Message>
     }
 
@@ -59,8 +59,8 @@ package enum InternalMemoryModel {
             let firstProcess = Select(from: processes) { _ in true }
             let state = State.initially(in: scope,
                 memory: .oneOf(Functions(from: addresses, to: values)),
-                requestPhase: .value(FormalDictionary<Atom, FormalString>.mapping(over: processes) { _ in "rdy" }),
-                messageBuffer: .value(FormalDictionary<Atom, Message>.mapping(over: processes) { _ in Message.second(noValue) }),
+                requestPhase: .value(Dictionary<Atom, String>.mapping(over: processes) { _ in "rdy" }),
+                messageBuffer: .value(Dictionary<Atom, Message>.mapping(over: processes) { _ in Message.second(noValue) }),
                 memoryInterface: .value(Pair<Atom, Message>.literal(firstProcess, Message.second(noValue))))
 
             Do(Action.Label.acceptRequest, over: processes) { p in
@@ -91,7 +91,7 @@ package enum InternalMemoryModel {
             Invariant("TypeInvariant") {
                 state.memory.keys == addresses && addresses.allSatisfy { a in values.contains(state.memory[a]) }
                     && state.requestPhase.keys == processes && state.messageBuffer.keys == processes
-                    && processes.allSatisfy { p in Set<FormalString>(["rdy","busy","done"]).contains(state.requestPhase[p])
+                    && processes.allSatisfy { p in Set<String>(["rdy","busy","done"]).contains(state.requestPhase[p])
                         && requestMessages.union(replyValues).contains(state.messageBuffer[p])
                     }
             }

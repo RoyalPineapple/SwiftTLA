@@ -22,7 +22,7 @@ package enum EchoModel {
         case acknowledgement = "c"
     }
 
-    package struct Message: Hashable, Sendable, FormalCollectionElement {
+    package struct Message: Hashable, Sendable {
         package let kind: MessageKind
         package let sndr: NodeID
     }
@@ -33,20 +33,20 @@ package enum EchoModel {
     }
 
     package struct Configuration {
-        @TLAName("Node") package let nodes: FormalSet<NodeID>
+        @TLAName("Node") package let nodes: Set<NodeID>
         @TLADomain(from: \Configuration.nodes, { nodes in nodes })
         package let initiator: NodeID
         @TLAName("R")
         @TLADomain(from: \Configuration.nodes, { nodes in
             Subsets(of: nodes.flatMapping { (from: WithValue<NodeID>) in
                 nodes.mapping { (to: WithValue<NodeID>) in Pair<NodeID, NodeID>.literal(from, to) }
-            }.assuming(FormalSet<Pair<NodeID, NodeID>>.self))
+            }.assuming(Set<Pair<NodeID, NodeID>>.self))
         })
-        package let edges: FormalSet<Pair<NodeID, NodeID>>
+        package let edges: Set<Pair<NodeID, NodeID>>
     }
 
     package struct State {
-        package var inbox: [NodeID: FormalSet<Message>]
+        package var inbox: [NodeID: Set<Message>]
     }
 
     package enum Action: Hashable, Sendable {
@@ -88,16 +88,16 @@ package enum EchoModel {
                 }))
 
             let state = State.initially(in: scope,
-                inbox: .value(Dictionary<NodeID, FormalSet<Message>>.mapping(over: Node) { _ in FormalSet<Message>() }))
+                inbox: .value(Dictionary<NodeID, Set<Message>>.mapping(over: Node) { _ in Set<Message>() }))
 
             Algorithm("Echo") {
                 Each(Node) { (selfID: ProcessIdentifier<NodeID>, scope: ProcessScope) in
                     let parent: LocalVariable<OneOf<NodeID, NoNode>> = scope.localVar(
                         initial: OneOf<NodeID, NoNode>.second(NoNode.value)
                     )
-                    let children: LocalVariable<FormalSet<NodeID>> = scope.localVar(initial: FormalSet<NodeID>())
+                    let children: LocalVariable<Set<NodeID>> = scope.localVar(initial: Set<NodeID>())
                     let rcvd: LocalVariable<Int> = scope.localVar(initial: 0)
-                    let nbrs: LocalVariable<FormalSet<NodeID>> = scope.localVar(
+                    let nbrs: LocalVariable<Set<NodeID>> = scope.localVar(
                         initial: Node.filter { neighbor in
                             R.contains(Pair<NodeID, NodeID>.literal(neighbor, selfID))
                         }
@@ -106,7 +106,7 @@ package enum EchoModel {
                     Do(Action.Label.startBroadcast) {
                         If(selfID == initiator) {
                             state.inbox.set(
-                                Dictionary<NodeID, FormalSet<Message>>.mapping(over: Node) { (destination: WithValue<NodeID>) -> Expr<FormalSet<Message>> in
+                                Dictionary<NodeID, Set<Message>>.mapping(over: Node) { (destination: WithValue<NodeID>) -> Expr<Set<Message>> in
                                     If(nbrs.expr.contains(destination),
                                        then: state.inbox[destination].inserting(Message.expression(kind: MessageKind.message, sndr: selfID)),
                                        else: state.inbox[destination])
@@ -117,12 +117,12 @@ package enum EchoModel {
 
                     While(Action.Label.receiveUntilAllNeighborsReply, rcvd.expr < nbrs.expr.count) {
                         With(state.inbox[selfID]) { (message: WithValue<Message>) in
-                            Let(state.inbox.updating(selfID, to: state.inbox[selfID].removing(message))) { (networkAfterReceive: WithValue<[NodeID: FormalSet<Message>]>) in
+                            Let(state.inbox.updating(selfID, to: state.inbox[selfID].removing(message))) { (networkAfterReceive: WithValue<[NodeID: Set<Message>]>) in
                                 If(selfID != initiator && rcvd.expr == 0) {
                                     Assert(message.kind == .message)
                                     parent.set(OneOf<NodeID, NoNode>.first(message.sndr))
                                     state.inbox.set(
-                                        Dictionary<NodeID, FormalSet<Message>>.mapping(over: Node) { (destination: WithValue<NodeID>) -> Expr<FormalSet<Message>> in
+                                        Dictionary<NodeID, Set<Message>>.mapping(over: Node) { (destination: WithValue<NodeID>) -> Expr<Set<Message>> in
                                             If(nbrs.expr.removing(message.sndr).contains(destination),
                                                then: networkAfterReceive[destination].inserting(Message.expression(kind: MessageKind.message, sndr: selfID)),
                                                else: networkAfterReceive[destination])

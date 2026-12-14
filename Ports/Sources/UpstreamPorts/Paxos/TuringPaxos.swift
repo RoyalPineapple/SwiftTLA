@@ -12,24 +12,24 @@ package enum TuringPaxosModel {
         @TLAName("None") case none
         package static var defaultValue: Self { .none }
     }
-    package struct Prepare: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+    package struct Prepare: Hashable, Sendable {
+        package let type: String
         package let bal: Int
     }
-    package struct Promise: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+    package struct Promise: Hashable, Sendable {
+        package let type: String
         package let acc: Atom
         package let bal: Int
         package let mbal: Int
         package let mval: Atom
     }
-    package struct Propose: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+    package struct Propose: Hashable, Sendable {
+        package let type: String
         package let bal: Int
         package let val: Atom
     }
-    package struct Accept: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString
+    package struct Accept: Hashable, Sendable {
+        package let type: String
         package let acc: Atom
         package let bal: Int
         package let val: Atom
@@ -39,19 +39,19 @@ package enum TuringPaxosModel {
     package typealias Message = OneOf<PhaseOne, PhaseTwo>
     package struct Configuration {
         @TLAName("MaxBallot") @TLADomain(IntRange(1, through: 2)) package let maxBallot: Int
-        @TLADomain(FormalSet<FormalSet<Atom>>([FormalSet<Atom>([.v1, .v2]), FormalSet<Atom>([.v1])])) package let values: FormalSet<Atom>
-        @TLADomain(FormalSet<FormalSet<Atom>>([FormalSet<Atom>([.a1, .a2, .a3]), FormalSet<Atom>([.a1])])) package let acceptors: FormalSet<Atom>
-        @TLADomain(FormalSet<FormalSet<FormalSet<Atom>>>([
-                FormalSet<FormalSet<Atom>>([[Atom.a1, Atom.a2], [Atom.a1, Atom.a3], [Atom.a2, Atom.a3]]), FormalSet<FormalSet<Atom>>([[Atom.a1]])
-            ])) package let quorums: FormalSet<FormalSet<Atom>>
-        @TLAName("None") @TLADomain(FormalSet<Atom>([Atom.none])) package let none: Atom
+        @TLADomain(Set<Set<Atom>>([Set<Atom>([.v1, .v2]), Set<Atom>([.v1])])) package let values: Set<Atom>
+        @TLADomain(Set<Set<Atom>>([Set<Atom>([.a1, .a2, .a3]), Set<Atom>([.a1])])) package let acceptors: Set<Atom>
+        @TLADomain(Set<Set<Set<Atom>>>([
+                Set<Set<Atom>>([[Atom.a1, Atom.a2], [Atom.a1, Atom.a3], [Atom.a2, Atom.a3]]), Set<Set<Atom>>([[Atom.a1]])
+            ])) package let quorums: Set<Set<Atom>>
+        @TLAName("None") @TLADomain(Set<Atom>([Atom.none])) package let none: Atom
     }
 
     package struct State {
-        package var maxBal: FormalDictionary<Atom, Int>
-        package var maxVBal: FormalDictionary<Atom, Int>
-        package var maxVal: FormalDictionary<Atom, Atom>
-        package var msgs: FormalSet<Message> = FormalSet<Message>()
+        package var maxBal: [Atom: Int]
+        package var maxVBal: [Atom: Int]
+        package var maxVal: [Atom: Atom]
+        package var msgs: Set<Message> = Set<Message>()
     }
 
     package enum Action: Hashable, Sendable {
@@ -71,9 +71,9 @@ package enum TuringPaxosModel {
             let quorums = config.quorums
             let noValue = config.none
             let state = State.initially(in: scope,
-                maxBal: .value(FormalDictionary<Atom, Int>.mapping(over: acceptors) { _ in -1 }),
-                maxVBal: .value(FormalDictionary<Atom, Int>.mapping(over: acceptors) { _ in -1 }),
-                maxVal: .value(FormalDictionary<Atom, Atom>.mapping(over: acceptors) { _ in noValue }))
+                maxBal: .value(Dictionary<Atom, Int>.mapping(over: acceptors) { _ in -1 }),
+                maxVBal: .value(Dictionary<Atom, Int>.mapping(over: acceptors) { _ in -1 }),
+                maxVal: .value(Dictionary<Atom, Atom>.mapping(over: acceptors) { _ in noValue }))
 
             let prepares = state.msgs.filter { m in m.recordFields == Set<String>(["type", "bal"]) }.mapping { m in m.assuming(Prepare.self) }
             let promises = state.msgs.filter { m in m.recordFields == Set<String>(["type", "acc", "bal", "mbal", "mval"]) }.mapping { m in m.assuming(Promise.self) }
@@ -81,14 +81,14 @@ package enum TuringPaxosModel {
             let accepts = state.msgs.filter { m in m.recordFields == Set<String>(["type", "acc", "bal", "val"]) }.mapping { m in m.assuming(Accept.self) }
 
             Do(Action.Label.prepare, over: ballots) { b in
-                state.msgs.insert(Message.first(PhaseOne.first(Prepare.expression(type: Expr<FormalString>("1a"), bal: b))))
+                state.msgs.insert(Message.first(PhaseOne.first(Prepare.expression(type: Expr<String>("1a"), bal: b))))
             }
             Do(Action.Label.promise, over: acceptors) { a in
                 With(ballots) { b in
-                    Guard(state.msgs.contains(Message.first(PhaseOne.first(Prepare.expression(type: Expr<FormalString>("1a"), bal: b)))))
+                    Guard(state.msgs.contains(Message.first(PhaseOne.first(Prepare.expression(type: Expr<String>("1a"), bal: b)))))
                     Guard(b > state.maxBal[a])
                     state.msgs.insert(Message.first(PhaseOne.second(Promise.expression(
-                        type: Expr<FormalString>("1b"), acc: a, bal: b, mbal: state.maxVBal[a], mval: state.maxVal[a]))))
+                        type: Expr<String>("1b"), acc: a, bal: b, mbal: state.maxVBal[a], mval: state.maxVal[a]))))
                     state.maxBal[a].set(b)
                 }
             }
@@ -99,22 +99,22 @@ package enum TuringPaxosModel {
                     let voted = replies.filter { m in m.mbal >= 0 }
                     Guard(quorum.allSatisfy { a in replies.contains { m in m.acc == a } })
                     Guard(voted.isEmpty || voted.contains { m in m.mval == v && voted.allSatisfy { other in m.mbal >= other.mbal } })
-                    state.msgs.insert(Message.second(PhaseTwo.first(Propose.expression(type: Expr<FormalString>("2a"), bal: b, val: v))))
+                    state.msgs.insert(Message.second(PhaseTwo.first(Propose.expression(type: Expr<String>("2a"), bal: b, val: v))))
                 }
             }
             Do(Action.Label.accept, over: acceptors) { a in
                 With(ballots, values) { b, v in
-                    Guard(state.msgs.contains(Message.second(PhaseTwo.first(Propose.expression(type: Expr<FormalString>("2a"), bal: b, val: v)))))
+                    Guard(state.msgs.contains(Message.second(PhaseTwo.first(Propose.expression(type: Expr<String>("2a"), bal: b, val: v)))))
                     Guard(b >= state.maxBal[a])
                     state.maxBal[a].set(b)
                     state.maxVBal[a].set(b)
                     state.maxVal[a].set(v)
-                    state.msgs.insert(Message.second(PhaseTwo.second(Accept.expression(type: Expr<FormalString>("2b"), acc: a, bal: b, val: v))))
+                    state.msgs.insert(Message.second(PhaseTwo.second(Accept.expression(type: Expr<String>("2b"), acc: a, bal: b, val: v))))
                 }
             }
 
-            let votes = FormalDictionary<Atom, FormalSet<Pair<Int, Atom>>>.mapping(over: acceptors) { a in
-                accepts.filter { m in m.acc == a }.mapping { m in Pair<Int, Atom>.literal(m.bal, m.val) }.assuming(FormalSet<Pair<Int, Atom>>.self)
+            let votes = Dictionary<Atom, Set<Pair<Int, Atom>>>.mapping(over: acceptors) { a in
+                accepts.filter { m in m.acc == a }.mapping { m in Pair<Int, Atom>.literal(m.bal, m.val) }.assuming(Set<Pair<Int, Atom>>.self)
             }
             let previousBallots = IntRange(-1, through: maxBallot)
             let previousValues = values.inserting(noValue)
@@ -141,7 +141,7 @@ package enum TuringPaxosModel {
                 state.maxBal[m.acc] >= m.bal && (m.mbal < 0 || votes[m.acc].contains(Pair<Int, Atom>.literal(m.mbal, m.mval)))
             }
             let safeProposals = proposals.allSatisfy { (m: WithValue<Propose>) in
-                quorums.contains { (quorum: WithValue<FormalSet<Atom>>) in
+                quorums.contains { (quorum: WithValue<Set<Atom>>) in
                     quorum.allSatisfy { a in state.maxBal[a] >= m.bal }
                         && IntRange(-1, through: m.bal - 1).contains { (c: WithValue<Int>) in
                             (c == -1 || quorum.contains { a in votes[a].contains(Pair<Int, Atom>.literal(c, m.val)) })
@@ -164,7 +164,7 @@ package enum TuringPaxosModel {
             let votesSafe = acceptors.allSatisfy { (a: WithValue<Atom>) in
                 votes[a].allSatisfy { (vote: WithValue<Pair<Int, Atom>>) in
                     IntRange(0, through: vote.first() - 1).allSatisfy { (c: WithValue<Int>) in
-                        quorums.contains { (quorum: WithValue<FormalSet<Atom>>) in
+                        quorums.contains { (quorum: WithValue<Set<Atom>>) in
                             quorum.allSatisfy { (member: WithValue<Atom>) in
                                 votes[member].contains(Pair<Int, Atom>.literal(c, vote.second()))
                                     || (state.maxBal[member] > c && !votes[member].contains { (prior: WithValue<Pair<Int, Atom>>) in prior.first() == c })

@@ -15,16 +15,16 @@ package enum DisruptorMPMCModel {
     package typealias Slot = OneOf<Int, Empty>
     package struct Buffer: Hashable, Sendable {
         package let slots: [Int: Slot]
-        package let readers: [Int: FormalSet<ThreadID>]
-        package let writers: [Int: FormalSet<ThreadID>]
+        package let readers: [Int: Set<ThreadID>]
+        package let writers: [Int: Set<ThreadID>]
     }
     package struct ReadPosition: Hashable, Sendable {
         package let reader: ThreadID
         package let sequence: Int
     }
     package struct Configuration {
-        @TLAName("Writers") package let writers: FormalSet<ThreadID>
-        @TLAName("Readers") package let readers: FormalSet<ThreadID>
+        @TLAName("Writers") package let writers: Set<ThreadID>
+        @TLAName("Readers") package let readers: Set<ThreadID>
         @TLAName("Size") package let bufferSize: Int
         @TLAName("MaxPublished") package let maxPublished: Int
         @TLAName("NULL_1") package let emptySlot: Empty
@@ -37,11 +37,11 @@ package enum DisruptorMPMCModel {
     package struct State {
         @TLAName("ringbuffer") package var buffer: Buffer
         @TLAName("next_sequence") package var nextSequence: Int = 0
-        @TLAName("claimed_sequence") package var claimedSequence: FormalDictionary<ThreadID, Int>
+        @TLAName("claimed_sequence") package var claimedSequence: [ThreadID: Int]
         package var published: [Int: Bool]
-        @TLAName("read") package var readPosition: FormalDictionary<ThreadID, Int>
-        package var consumed: FormalDictionary<ThreadID, [Int]>
-        @TLAName("pc") package var phase: FormalDictionary<ThreadID, Phase>
+        @TLAName("read") package var readPosition: [ThreadID: Int]
+        package var consumed: [ThreadID: [Int]]
+        @TLAName("pc") package var phase: [ThreadID: Phase]
     }
 
     package enum Action: Hashable, Sendable {
@@ -63,16 +63,16 @@ package enum DisruptorMPMCModel {
             Assume(bufferSize > 0 && maxPublished > 0)
             let threads = writers.union(readers)
             let indices = IntRange(0, through: bufferSize - 1)
-            let emptyAccess = Dictionary<Int, FormalSet<ThreadID>>.mapping(over: indices) { _ in FormalSet<ThreadID>() }
+            let emptyAccess = Dictionary<Int, Set<ThreadID>>.mapping(over: indices) { _ in Set<ThreadID>() }
             let state = State.initially(in: scope,
                 buffer: .value(Buffer.expression(
                     slots: Dictionary<Int, Slot>.mapping(over: indices) { _ in Slot.second(emptySlot) },
                     readers: emptyAccess, writers: emptyAccess)),
-                claimedSequence: .value(FormalDictionary<ThreadID, Int>.mapping(over: writers) { _ in -1 }),
+                claimedSequence: .value(Dictionary<ThreadID, Int>.mapping(over: writers) { _ in -1 }),
                 published: .value(Dictionary<Int, Bool>.mapping(over: indices) { _ in false }),
-                readPosition: .value(FormalDictionary<ThreadID, Int>.mapping(over: readers) { _ in -1 }),
-                consumed: .value(FormalDictionary<ThreadID, [Int]>.mapping(over: readers) { _ in [Int]() }),
-                phase: .value(FormalDictionary<ThreadID, Phase>.mapping(over: threads) { _ in Phase.advance }))
+                readPosition: .value(Dictionary<ThreadID, Int>.mapping(over: readers) { _ in -1 }),
+                consumed: .value(Dictionary<ThreadID, [Int]>.mapping(over: readers) { _ in [Int]() }),
+                phase: .value(Dictionary<ThreadID, Phase>.mapping(over: threads) { _ in Phase.advance }))
 
             // Each lap reuses the slot and reverses the bit that means published.
             FormalDefinition("IsPublished", taking: Int.self) { sequence -> Expr<Bool> in

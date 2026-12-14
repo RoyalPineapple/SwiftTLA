@@ -19,18 +19,18 @@ package enum MultiCarElevator {
     }
 
     package typealias Location = OneOf<Int, CarID>
-    package struct Rider: Hashable, Sendable, FormalCollectionElement {
+    package struct Rider: Hashable, Sendable {
         package let location: Location
         package let destination: Int
         package let waiting: Bool
     }
-    package struct Car: Hashable, Sendable, FormalCollectionElement {
+    package struct Car: Hashable, Sendable {
         package let floor: Int
         package let direction: Direction
         package let doorsOpen: Bool
         package let buttonsPressed: Set<Int>
     }
-    package struct Call: Hashable, Sendable, FormalCollectionElement {
+    package struct Call: Hashable, Sendable {
         package let floor: Int
         package let direction: Direction
     }
@@ -41,15 +41,15 @@ package enum MultiCarElevator {
     }
 
     package struct Configuration {
-        @TLAName("Person") package let people: FormalSet<PersonID>
-        @TLAName("Elevator") package let cars: FormalSet<CarID>
+        @TLAName("Person") package let people: Set<PersonID>
+        @TLAName("Elevator") package let cars: Set<CarID>
         @TLAName("FloorCount") @TLADomain(IntRange(1, through: 5)) package let floorCount: Int
     }
 
     package struct State {
-        @TLAName("PersonState") package var riders: FormalDictionary<PersonID, Rider>
-        @TLAName("ActiveElevatorCalls") package var calls: FormalSet<Call> = []
-        @TLAName("ElevatorState") package var cars: FormalDictionary<CarID, Car>
+        @TLAName("PersonState") package var riders: [PersonID: Rider]
+        @TLAName("ActiveElevatorCalls") package var calls: Set<Call> = []
+        @TLAName("ElevatorState") package var cars: [CarID: Car]
     }
 
     package enum Action: Hashable, Sendable {
@@ -90,11 +90,11 @@ package enum MultiCarElevator {
             FormalDefinition("CanServiceCall", taking: CarID.self, Call.self) { e, c -> Expr<Bool> in
                 state.cars[e].floor == c.floor && state.cars[e].direction == c.direction
             }
-            FormalDefinition("PeopleWaiting", taking: Int.self, Direction.self) { f, d -> Expr<FormalSet<PersonID>> in
+            FormalDefinition("PeopleWaiting", taking: Int.self, Direction.self) { f, d -> Expr<Set<PersonID>> in
                 people.filter { p in state.riders[p].location == Location.first(f) && state.riders[p].waiting
                     && FormalCall(as: Direction.self, "GetDirection", f, state.riders[p].destination) == d }
             }
-            FormalDefinition("GettingOff", taking: CarID.self) { e -> Expr<FormalSet<PersonID>> in
+            FormalDefinition("GettingOff", taking: CarID.self) { e -> Expr<Set<PersonID>> in
                 people.filter { p in state.riders[p].location == Location.second(e)
                     && state.riders[p].destination == state.cars[e].floor }
             }
@@ -128,19 +128,19 @@ package enum MultiCarElevator {
             }
             let enterElevator = Do(Action.Label.enterElevator, over: cars) { car in
                 let carState = state.cars[car]
-                let gettingOn = FormalCall(as: FormalSet<PersonID>.self, "PeopleWaiting", carState.floor, carState.direction)
+                let gettingOn = FormalCall(as: Set<PersonID>.self, "PeopleWaiting", carState.floor, carState.direction)
                 Guard(carState.doorsOpen && carState.direction != Direction.stationary && !gettingOn.isEmpty)
                 let destinations = gettingOn.mapping { p in state.riders[p].destination }
                 state.cars[car].buttonsPressed.set(carState.buttonsPressed.union(destinations))
-                state.riders.set(FormalDictionary<PersonID, Rider>.mapping(over: people) { p in
+                state.riders.set(Dictionary<PersonID, Rider>.mapping(over: people) { p in
                     If(gettingOn.contains(p), then: Rider.expression(location: Location.second(car),
                         destination: state.riders[p].destination, waiting: state.riders[p].waiting), else: state.riders[p])
                 })
             }
             let exitElevator = Do(Action.Label.exitElevator, over: cars) { car in
-                let gettingOff = FormalCall(as: FormalSet<PersonID>.self, "GettingOff", car)
+                let gettingOff = FormalCall(as: Set<PersonID>.self, "GettingOff", car)
                 Guard(state.cars[car].doorsOpen && !gettingOff.isEmpty)
-                state.riders.set(FormalDictionary<PersonID, Rider>.mapping(over: people) { p in
+                state.riders.set(Dictionary<PersonID, Rider>.mapping(over: people) { p in
                     If(gettingOff.contains(p), then: Rider.expression(location: Location.first(state.cars[car].floor),
                         destination: state.riders[p].destination, waiting: false), else: state.riders[p])
                 })
@@ -208,7 +208,7 @@ package enum MultiCarElevator {
                 people.allSatisfy { p in cars.allSatisfy { e in state.riders[p].location != Location.second(e)
                     || state.cars[e].floor == state.riders[p].destination
                     || state.cars[e].direction == FormalCall(as: Direction.self, "GetDirection", state.cars[e].floor, state.riders[p].destination) } }
-                state.calls.allSatisfy { c in !FormalCall(as: FormalSet<PersonID>.self, "PeopleWaiting", c.floor, c.direction).isEmpty }
+                state.calls.allSatisfy { c in !FormalCall(as: Set<PersonID>.self, "PeopleWaiting", c.floor, c.direction).isEmpty }
             }
             // Floor zero selects the rider's arrival obligation, which reads only the person field.
             let callSubjects = calls.mapping { c in

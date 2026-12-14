@@ -11,13 +11,13 @@ package enum TuringConsensusModel {
     }
 
     package struct State {
-        package var chosen: FormalSet<Choice> = []
+        package var chosen: Set<Choice> = []
     }
 
     package enum Action: String, CaseIterable, Sendable { case choose = "Next" }
 
     package struct Configuration {
-        @TLAName("Value") package let choices: FormalSet<Choice>
+        @TLAName("Value") package let choices: Set<Choice>
     }
 
     package static var spec: TLASpec {

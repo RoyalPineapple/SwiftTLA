@@ -8,8 +8,8 @@ import SwiftTLAMacros
 @PortModel
 package enum GermanCMPWithMutexModel {
     package struct Configuration {
-        @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(FormalSet<Node>.self)))
-        package let nodes: FormalSet<Node>
+        @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
+        package let nodes: Set<Node>
         @TLADomain(Set<Node>([.noNode, .apNoNode]))
         package let noNode: Node
         @TLADomain(Set<Node>([.other, .apOther]))
@@ -17,12 +17,12 @@ package enum GermanCMPWithMutexModel {
     }
 
     package struct State {
-        package var cache: FormalDictionary<Node, CacheState>
-        @TLAName("chan1") package var requestChannel: FormalDictionary<Node, Command>
-        @TLAName("chan2") package var responseChannel: FormalDictionary<Node, Command>
-        @TLAName("chan3") package var acknowledgementChannel: FormalDictionary<Node, Command>
-        @TLAName("invSet") package var awaitingInvalidation: FormalSet<Node>
-        @TLAName("shrSet") package var sharers: FormalSet<Node>
+        package var cache: [Node: CacheState]
+        @TLAName("chan1") package var requestChannel: [Node: Command]
+        @TLAName("chan2") package var responseChannel: [Node: Command]
+        @TLAName("chan3") package var acknowledgementChannel: [Node: Command]
+        @TLAName("invSet") package var awaitingInvalidation: Set<Node>
+        @TLAName("shrSet") package var sharers: Set<Node>
         @TLAName("exGntd") package var exclusiveGranted: Bool = false
         @TLAName("curCmd") package var currentCommand: Command = Command.empty
         @TLAName("curPtr") package var requester: Node
@@ -50,12 +50,12 @@ package enum GermanCMPWithMutexModel {
             Assume(!nodes.contains(other) && other != noNode)
             let requests = SetExpr<Command>.literal(.requestShared, .requestExclusive)
             let grants = SetExpr<Command>.literal(.grantShared, .grantExclusive)
-            let emptyChannel = FormalDictionary<Node, Command>.mapping(over: nodes) { _ in Command.empty }
+            let emptyChannel = Dictionary<Node, Command>.mapping(over: nodes) { _ in Command.empty }
             let state = State.initially(in: scope,
-                cache: .value(FormalDictionary<Node, CacheState>.mapping(over: nodes) { _ in CacheState.invalid }),
+                cache: .value(Dictionary<Node, CacheState>.mapping(over: nodes) { _ in CacheState.invalid }),
                 requestChannel: .value(emptyChannel), responseChannel: .value(emptyChannel),
-                acknowledgementChannel: .value(emptyChannel), awaitingInvalidation: .value(FormalSet<Node>()),
-                sharers: .value(FormalSet<Node>()), requester: .value(noNode))
+                acknowledgementChannel: .value(emptyChannel), awaitingInvalidation: .value(Set<Node>()),
+                sharers: .value(Set<Node>()), requester: .value(noNode))
 
             Do(Action.Label.sendRequest, over: nodes) { node in
                 Guard(state.requestChannel[node] == Command.empty)

@@ -47,19 +47,19 @@ package enum VoucherTransferModel {
     }
 
     package struct Configuration {
-        @TLAName("V") package let vouchers: FormalSet<Voucher>
-        @TLAName("SH") package let sourceHolders: FormalSet<Participant>
-        @TLAName("DH") package let destinationHolders: FormalSet<Participant>
+        @TLAName("V") package let vouchers: Set<Voucher>
+        @TLAName("SH") package let sourceHolders: Set<Participant>
+        @TLAName("DH") package let destinationHolders: Set<Participant>
     }
 
     package struct State {
-        @TLAName("vState") package var voucherStatus: FormalDictionary<Voucher, VoucherStatus>
-        @TLAName("vlcState") package var lifecyclePhase: FormalDictionary<Voucher, LifecyclePhase>
-        @TLAName("shState") package var sourceHolderState: FormalDictionary<Participant, ParticipantPhase>
-        @TLAName("dhState") package var destinationHolderState: FormalDictionary<Participant, ParticipantPhase>
+        @TLAName("vState") package var voucherStatus: [Voucher: VoucherStatus]
+        @TLAName("vlcState") package var lifecyclePhase: [Voucher: LifecyclePhase]
+        @TLAName("shState") package var sourceHolderState: [Participant: ParticipantPhase]
+        @TLAName("dhState") package var destinationHolderState: [Participant: ParticipantPhase]
         @TLAName("vtpState") package var transactionProviderState: ProviderPhase = ProviderPhase.initial
-        @TLAName("vtpTPrepared") package var preparedParticipants: FormalSet<Participant>
-        @TLAName("msgs") package var messages: FormalSet<Message>
+        @TLAName("vtpTPrepared") package var preparedParticipants: Set<Participant>
+        @TLAName("msgs") package var messages: Set<Message>
     }
 
     package enum Action: Hashable, Sendable {
@@ -83,12 +83,12 @@ package enum VoucherTransferModel {
             let destinationHolders = config.destinationHolders
             let participants = sourceHolders.union(destinationHolders)
             let state = State.initially(in: scope,
-                voucherStatus: .value(FormalDictionary<Voucher, VoucherStatus>.mapping(over: vouchers) { _ in VoucherStatus.valid }),
-                lifecyclePhase: .value(FormalDictionary<Voucher, LifecyclePhase>.mapping(over: vouchers) { _ in LifecyclePhase.working }),
-                sourceHolderState: .value(FormalDictionary<Participant, ParticipantPhase>.mapping(over: sourceHolders) { _ in ParticipantPhase.holding }),
-                destinationHolderState: .value(FormalDictionary<Participant, ParticipantPhase>.mapping(over: destinationHolders) { _ in ParticipantPhase.waiting }),
-                preparedParticipants: .value(FormalSet<Participant>()),
-                messages: .value(FormalSet<Message>()))
+                voucherStatus: .value(Dictionary<Voucher, VoucherStatus>.mapping(over: vouchers) { _ in VoucherStatus.valid }),
+                lifecyclePhase: .value(Dictionary<Voucher, LifecyclePhase>.mapping(over: vouchers) { _ in LifecyclePhase.working }),
+                sourceHolderState: .value(Dictionary<Participant, ParticipantPhase>.mapping(over: sourceHolders) { _ in ParticipantPhase.holding }),
+                destinationHolderState: .value(Dictionary<Participant, ParticipantPhase>.mapping(over: destinationHolders) { _ in ParticipantPhase.waiting }),
+                preparedParticipants: .value(Set<Participant>()),
+                messages: .value(Set<Message>()))
             let transferMessage: Message = Message.second(OtherMessage.second(Broadcast(type: MessageKind.transfer)))
             let abortMessage: Message = Message.second(OtherMessage.second(Broadcast(type: MessageKind.abort)))
 

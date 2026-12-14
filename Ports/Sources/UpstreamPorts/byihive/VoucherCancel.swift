@@ -47,19 +47,19 @@ package enum VoucherCancelModel {
     }
 
     package struct Configuration {
-        @TLAName("V") package let vouchers: FormalSet<Voucher>
-        @TLAName("H") package let holders: FormalSet<Participant>
-        @TLAName("I") package let issuers: FormalSet<Participant>
+        @TLAName("V") package let vouchers: Set<Voucher>
+        @TLAName("H") package let holders: Set<Participant>
+        @TLAName("I") package let issuers: Set<Participant>
     }
 
     package struct State {
-        @TLAName("vState") package var voucherStatus: FormalDictionary<Voucher, VoucherStatus>
-        @TLAName("vlcState") package var lifecyclePhase: FormalDictionary<Voucher, LifecyclePhase>
-        @TLAName("hState") package var holderState: FormalDictionary<Participant, ParticipantPhase>
-        @TLAName("iState") package var issuerState: FormalDictionary<Participant, ParticipantPhase>
+        @TLAName("vState") package var voucherStatus: [Voucher: VoucherStatus]
+        @TLAName("vlcState") package var lifecyclePhase: [Voucher: LifecyclePhase]
+        @TLAName("hState") package var holderState: [Participant: ParticipantPhase]
+        @TLAName("iState") package var issuerState: [Participant: ParticipantPhase]
         @TLAName("vtpState") package var transactionProviderState: ProviderPhase = ProviderPhase.initial
-        @TLAName("vtpCPrepared") package var preparedParticipants: FormalSet<Participant>
-        @TLAName("msgs") package var messages: FormalSet<Message>
+        @TLAName("vtpCPrepared") package var preparedParticipants: Set<Participant>
+        @TLAName("msgs") package var messages: Set<Message>
     }
 
     package enum Action: Hashable, Sendable {
@@ -83,12 +83,12 @@ package enum VoucherCancelModel {
             let issuers = config.issuers
             let participants = holders.union(issuers)
             let state = State.initially(in: scope,
-                voucherStatus: .value(FormalDictionary<Voucher, VoucherStatus>.mapping(over: vouchers) { _ in VoucherStatus.valid }),
-                lifecyclePhase: .value(FormalDictionary<Voucher, LifecyclePhase>.mapping(over: vouchers) { _ in LifecyclePhase.working }),
-                holderState: .value(FormalDictionary<Participant, ParticipantPhase>.mapping(over: holders) { _ in ParticipantPhase.holding }),
-                issuerState: .value(FormalDictionary<Participant, ParticipantPhase>.mapping(over: issuers) { _ in ParticipantPhase.waiting }),
-                preparedParticipants: .value(FormalSet<Participant>()),
-                messages: .value(FormalSet<Message>()))
+                voucherStatus: .value(Dictionary<Voucher, VoucherStatus>.mapping(over: vouchers) { _ in VoucherStatus.valid }),
+                lifecyclePhase: .value(Dictionary<Voucher, LifecyclePhase>.mapping(over: vouchers) { _ in LifecyclePhase.working }),
+                holderState: .value(Dictionary<Participant, ParticipantPhase>.mapping(over: holders) { _ in ParticipantPhase.holding }),
+                issuerState: .value(Dictionary<Participant, ParticipantPhase>.mapping(over: issuers) { _ in ParticipantPhase.waiting }),
+                preparedParticipants: .value(Set<Participant>()),
+                messages: .value(Set<Message>()))
             let cancelMessage: Message = Message.second(OtherMessage.second(Broadcast(type: MessageKind.cancel)))
             let abortMessage: Message = Message.second(OtherMessage.second(Broadcast(type: MessageKind.abort)))
 

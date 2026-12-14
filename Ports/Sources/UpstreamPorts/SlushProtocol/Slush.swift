@@ -36,14 +36,14 @@ package enum SlushModel {
         case query = "QueryMessageType", reply = "QueryReplyMessageType", termination = "TerminationMessageType"
     }
 
-    package struct Exchange: Hashable, Sendable, FormalCollectionElement {
+    package struct Exchange: Hashable, Sendable {
         package let type: MessageKind
         package let src: ID
         package let dst: ID
         package let color: Color
     }
 
-    package struct Termination: Hashable, Sendable, FormalCollectionElement {
+    package struct Termination: Hashable, Sendable {
         package let type: MessageKind
         package let pid: ID
     }
@@ -54,22 +54,22 @@ package enum SlushModel {
         @TLAName("SlushIterationCount") package let slushIterationCount: Int
         @TLAName("SampleSetSize") package let sampleSetSize: Int
         @TLAName("PickFlipThreshold") package let pickFlipThreshold: Int
-        @TLAName("Node") @TLADomain(Subsets(of: FormalSet<ID>([.n1, .n2, .n3, .n4]))) package let node: FormalSet<ID>
-        @TLAName("SlushLoopProcess") @TLADomain(Subsets(of: FormalSet<ID>([.l1, .l2, .l3, .l4]))) package let slushLoopProcess: FormalSet<ID>
-        @TLAName("SlushQueryProcess") @TLADomain(Subsets(of: FormalSet<ID>([.q1, .q2, .q3, .q4]))) package let slushQueryProcess: FormalSet<ID>
+        @TLAName("Node") @TLADomain(Subsets(of: Set<ID>([.n1, .n2, .n3, .n4]))) package let node: Set<ID>
+        @TLAName("SlushLoopProcess") @TLADomain(Subsets(of: Set<ID>([.l1, .l2, .l3, .l4]))) package let slushLoopProcess: Set<ID>
+        @TLAName("SlushQueryProcess") @TLADomain(Subsets(of: Set<ID>([.q1, .q2, .q3, .q4]))) package let slushQueryProcess: Set<ID>
         @TLAName("HostMapping")
-        @TLADomain(FormalSet<FormalSet<FormalSet<ID>>>([
-            FormalSet<FormalSet<ID>>([[ID.n1, ID.l1, ID.q1], [ID.n2, ID.l2, ID.q2], [ID.n3, ID.l3, ID.q3]]),
-            FormalSet<FormalSet<ID>>([[ID.n1, ID.l1, ID.q1], [ID.n2, ID.l2, ID.q2], [ID.n3, ID.l3, ID.q3], [ID.n4, ID.l4, ID.q4]])
+        @TLADomain(Set<Set<Set<ID>>>([
+            Set<Set<ID>>([[ID.n1, ID.l1, ID.q1], [ID.n2, ID.l2, ID.q2], [ID.n3, ID.l3, ID.q3]]),
+            Set<Set<ID>>([[ID.n1, ID.l1, ID.q1], [ID.n2, ID.l2, ID.q2], [ID.n3, ID.l3, ID.q3], [ID.n4, ID.l4, ID.q4]])
         ]))
-        package let hostMapping: FormalSet<FormalSet<ID>>
-        @TLAName("NoColor") @TLADomain(FormalSet<Color>([.none])) package let noColor: Color
-        @TLAName("NoMessage") @TLADomain(FormalSet<MissingMessage>([.none])) package let noMessage: MissingMessage
+        package let hostMapping: Set<Set<ID>>
+        @TLAName("NoColor") @TLADomain(Set<Color>([.none])) package let noColor: Color
+        @TLAName("NoMessage") @TLADomain(Set<MissingMessage>([.none])) package let noMessage: MissingMessage
     }
 
     package struct State {
-        package var pick: FormalDictionary<ID, Color>
-        package var message: FormalSet<Message> = FormalSet<Message>()
+        package var pick: [ID: Color]
+        package var message: Set<Message> = Set<Message>()
     }
 
     package enum Action: Hashable, Sendable {
@@ -103,7 +103,7 @@ package enum SlushModel {
                     && group.contains { member in queryProcesses.contains(member) }
             }
             Assume(HostMappingType)
-            let hostOf = FormalDictionary<ID, ID>.mapping(over: loopProcesses.union(queryProcesses)) { pid in
+            let hostOf = Dictionary<ID, ID>.mapping(over: loopProcesses.union(queryProcesses)) { pid in
                 Select(from: members) { node in hostGroups.contains { group in group.contains(node) && group.contains(pid) } }
             }
             let colors = SetExpr<Color>.literal(.red, .blue)
@@ -112,7 +112,7 @@ package enum SlushModel {
             }
 
             let state = State.initially(in: scope,
-                pick: .value(FormalDictionary<ID, Color>.mapping(over: members) { _ in noColorValue }))
+                pick: .value(Dictionary<ID, Color>.mapping(over: members) { _ in noColorValue }))
             Algorithm("Slush") {
 
                 let envelopes = state.message.filter { m in m.recordFields == Set<String>(["type", "src", "dst", "color"]) }
@@ -141,7 +141,7 @@ package enum SlushModel {
                 }
 
                 Each(loopProcesses) { pid, process in
-                    let sampleSet = process.localVar(initial: FormalSet<ID>())
+                    let sampleSet = process.localVar(initial: Set<ID>())
                     let loopVariant = process.localVar(initial: 0)
                     let replyEnvelopes = envelopes.filter { m in
                         m.assuming(Exchange.self).type == MessageKind.reply && m.assuming(Exchange.self).dst == pid && sampleSet.contains(m.assuming(Exchange.self).src)
@@ -172,7 +172,7 @@ package enum SlushModel {
                             }
                             state.message.set(state.message.subtracting(received))
                         }
-                        sampleSet.set(FormalSet<ID>())
+                        sampleSet.set(Set<ID>())
                         loopVariant += 1
                         Goto(Action.Label.execute)
                     }

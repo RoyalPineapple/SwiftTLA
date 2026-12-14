@@ -11,15 +11,15 @@ package enum AllGraphSpanTreesModel {
     }
 
     package struct Configuration {
-        @TLAName("Nodes") package let nodes: FormalSet<Node>
+        @TLAName("Nodes") package let nodes: Set<Node>
         @TLAName("Root") package let root: Node
         @TLAName("MaxCardinality") package let maxCardinality: Int
     }
 
     package struct State {
-        @TLAName("Edges") package var edges: FormalSet<FormalSet<Node>>
-        @TLAName("mom") package var parent: FormalDictionary<Node, Node>
-        @TLAName("dist") package var distanceFromRoot: FormalDictionary<Node, Int>
+        @TLAName("Edges") package var edges: Set<Set<Node>>
+        @TLAName("mom") package var parent: [Node: Node]
+        @TLAName("dist") package var distanceFromRoot: [Node: Int]
     }
 
     package enum Action: String, CaseIterable, Sendable { case relax = "Next" }
@@ -33,15 +33,15 @@ package enum AllGraphSpanTreesModel {
             Assume(nodes.contains(root) && maxCardinality >= nodes.count)
             let possibleEdges = Subsets(of: nodes).filter { edge in edge.count == 2 }
             let state = State.initially(in: scope,
-                edges: .oneOf(Subsets(of: possibleEdges.assuming(FormalSet<FormalSet<Node>>.self))),
-                parent: .value(FormalDictionary<Node, Node>.mapping(over: nodes) { n in n.expr }),
-                distanceFromRoot: .value(FormalDictionary<Node, Int>.mapping(over: nodes) { n in
+                edges: .oneOf(Subsets(of: possibleEdges.assuming(Set<Set<Node>>.self))),
+                parent: .value(Dictionary<Node, Node>.mapping(over: nodes) { n in n.expr }),
+                distanceFromRoot: .value(Dictionary<Node, Int>.mapping(over: nodes) { n in
                     If(n == root, then: 0, else: maxCardinality)
                 }))
 
             let relax = Do(Action.relax) {
                 With(nodes, nodes) { n, m in
-                    Guard(state.edges.contains(FormalSet<Node>().inserting(n).inserting(m)) && state.distanceFromRoot[m] < 1 + state.distanceFromRoot[n])
+                    Guard(state.edges.contains(Set<Node>().inserting(n).inserting(m)) && state.distanceFromRoot[m] < 1 + state.distanceFromRoot[n])
                     With(IntRange(state.distanceFromRoot[m] + 1, through: state.distanceFromRoot[n] - 1)) { distance in
                         state.distanceFromRoot[n].set(distance)
                         state.parent[n].set(m)
@@ -58,10 +58,10 @@ package enum AllGraphSpanTreesModel {
             let postCondition = nodes.allSatisfy { n in
                 let rootIsCorrect = n == root && state.distanceFromRoot[n] == 0 && state.parent[n] == n
                 let unreachable = state.distanceFromRoot[n] == maxCardinality && state.parent[n] == n && nodes.allSatisfy { m in
-                    !state.edges.contains(FormalSet<Node>().inserting(n).inserting(m)) || state.distanceFromRoot[m] == maxCardinality
+                    !state.edges.contains(Set<Node>().inserting(n).inserting(m)) || state.distanceFromRoot[m] == maxCardinality
                 }
                 let linked = state.distanceFromRoot[n] >= 1 && state.distanceFromRoot[n] < maxCardinality
-                    && state.edges.contains(FormalSet<Node>().inserting(n).inserting(state.parent[n])) && state.distanceFromRoot[n] == state.distanceFromRoot[state.parent[n]] + 1
+                    && state.edges.contains(Set<Node>().inserting(n).inserting(state.parent[n])) && state.distanceFromRoot[n] == state.distanceFromRoot[state.parent[n]] + 1
                 return rootIsCorrect || unreachable || linked
             }
             Always("Safety", relax.enabled || postCondition)

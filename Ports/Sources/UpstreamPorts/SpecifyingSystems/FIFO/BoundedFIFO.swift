@@ -18,7 +18,7 @@ package enum BoundedFIFOModel {
     }
 
     package struct Configuration {
-        @TLAName("Message") package let messages: FormalSet<Datum>
+        @TLAName("Message") package let messages: Set<Datum>
         package let constrainQueue: Bool
         @TLAName("qLen") package let queueLimit: Int
     }
@@ -89,12 +89,12 @@ package enum BoundedFIFOChecks {
     package static let oneAPMessage = unbounded("OneAPMessage", messages: [.ap1], queueLimit: 1)
     package static let scenarios = [upstream, apmcInnerFIFO, oneMessage, oneAPMessage]
 
-    private static func bounded(_ name: String, messages: FormalSet<BoundedFIFOModel.Datum>, queueLimit: Int) -> Run {
+    private static func bounded(_ name: String, messages: Set<BoundedFIFOModel.Datum>, queueLimit: Int) -> Run {
         .run(name, configuration: .init(messages: messages, constrainQueue: true, queueLimit: queueLimit),
              checking: [.TypeInvariant])
     }
 
-    private static func unbounded(_ name: String, messages: FormalSet<BoundedFIFOModel.Datum>, queueLimit: Int) -> Run {
+    private static func unbounded(_ name: String, messages: Set<BoundedFIFOModel.Datum>, queueLimit: Int) -> Run {
         .run(name, configuration: .init(messages: messages, constrainQueue: false, queueLimit: queueLimit),
              checking: [], expectingViolations: [.ChannelTypeInvariants], checkingMode: .decisiveCounterexample)
     }

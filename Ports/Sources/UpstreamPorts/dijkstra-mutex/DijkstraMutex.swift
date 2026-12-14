@@ -22,12 +22,12 @@ package enum DijkstraMutexModel {
     }
 
     package struct Configuration {
-        @TLAName("Proc") package let processes: FormalSet<Process>
+        @TLAName("Proc") package let processes: Set<Process>
     }
 
     package struct State {
-        @TLAName("b") package var outsideProtocol: FormalDictionary<Process, Bool>
-        @TLAName("c") package var outsideFinalCheck: FormalDictionary<Process, Bool>
+        @TLAName("b") package var outsideProtocol: [Process: Bool]
+        @TLAName("c") package var outsideFinalCheck: [Process: Bool]
         @TLAName("k") package var preferredProcess: Process
     }
 
@@ -54,12 +54,12 @@ package enum DijkstraMutexModel {
 
     }
 
-    private typealias ActiveTemporary = OneOf<Process, FormalSet<Process>>
+    private typealias ActiveTemporary = OneOf<Process, Set<Process>>
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DijkstraMutex") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
-            let flags = FormalDictionary<Process, Bool>.mapping(over: config.processes) { _ in true }
+            let flags = Dictionary<Process, Bool>.mapping(over: config.processes) { _ in true }
             let state = State.initially(in: scope,
                 outsideProtocol: .value(flags), outsideFinalCheck: .value(flags),
                 preferredProcess: .oneOf(config.processes))
@@ -74,7 +74,7 @@ package enum DijkstraMutexModel {
                     }
                 }
                 Each(config.processes, fairness: .weak) { (selfID: ProcessIdentifier<Process>, scope: ProcessScope) in
-                    let temp = scope.localVar(initial: OneOf<TemporaryInitial, OneOf<Process, FormalSet<Process>>>.first(.notAssigned)
+                    let temp = scope.localVar(initial: OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.first(.notAssigned)
                     )
 
                     Do(Action.Label.announceIntent) {
@@ -94,8 +94,8 @@ package enum DijkstraMutexModel {
                     }
 
                     Do(Action.Label.readOwner) {
-                        temp.set(OneOf<TemporaryInitial, OneOf<Process, FormalSet<Process>>>.second(
-                                OneOf<Process, FormalSet<Process>>.first(state.preferredProcess.expr)
+                        temp.set(OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.second(
+                                OneOf<Process, Set<Process>>.first(state.preferredProcess.expr)
                             ))
                     }
 
@@ -119,7 +119,7 @@ package enum DijkstraMutexModel {
 
                     Do(Action.Label.beginPeerCheck) {
                         state.outsideFinalCheck[selfID].set(false)
-                        temp.set(OneOf<TemporaryInitial, OneOf<Process, FormalSet<Process>>>.second(OneOf<Process, FormalSet<Process>>.second(
+                        temp.set(OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.second(OneOf<Process, Set<Process>>.second(
                                 config.processes.removing(selfID)
                             )
                         ))
@@ -127,10 +127,10 @@ package enum DijkstraMutexModel {
 
                     Do(Action.Label.checkNextPeer) {
                         let active = temp.expr.assuming(ActiveTemporary.self)
-                        let remaining = active.assuming(FormalSet<Process>.self)
+                        let remaining = active.assuming(Set<Process>.self)
                         If(!remaining.isEmpty) {
                             With(remaining) { process in
-                                temp.set(OneOf<TemporaryInitial, OneOf<Process, FormalSet<Process>>>.second(OneOf<Process, FormalSet<Process>>.second(
+                                temp.set(OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.second(OneOf<Process, Set<Process>>.second(
                                         remaining.removing(process)
                                     )
                                 ))

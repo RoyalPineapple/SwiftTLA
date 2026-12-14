@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum ByzantineBroadcastModel {
-    package typealias Message = Pair<Int, FormalString>
+    package typealias Message = Pair<Int, String>
 
     package enum Phase: String, CaseIterable, Sendable {
         case v0 = "V0", v1 = "V1", se = "SE", ac = "AC"
@@ -36,14 +36,14 @@ package enum ByzantineBroadcastModel {
             Assume(config.processCount > 0 && config.threshold >= config.faultLimit && config.faultLimit >= 0
                 && config.threshold <= (config.processCount - 1).integerDivided(by: 3))
             let processes = IntRange(1, through: config.processCount)
-            let echo: FormalString = "ECHO"
+            let echo: String = "ECHO"
             let initialPhases = If(config.noBroadcast, then: Set<Phase>([.v0]), else: Set<Phase>([.v0, .v1]))
             let state = State.initially(in: scope,
                 correct: .oneOf(Subsets(of: processes).filter { members in members.count == config.processCount - config.faultLimit }),
                 faulty: .value(processes.subtracting(State.initial(\.correct))),
                 phases: .oneOf(Functions(from: processes, to: initialPhases)),
                 inboxes: .value(Dictionary<Int, Set<Message>>.mapping(over: processes) { _ in Set<Message>() }))
-            let byzantineMessages = state.faulty.mapping { p in Pair<Int, FormalString>.literal(p, echo) }
+            let byzantineMessages = state.faulty.mapping { p in Pair<Int, String>.literal(p, echo) }
 
             Do(Action.deliverOrRelay) {
                 Either {
@@ -60,12 +60,12 @@ package enum ByzantineBroadcastModel {
                                     When(current == Phase.v1 || (current == Phase.v0 && received.count >= relay && received.count < accept)) {
                                         state.inboxes[p].set(received)
                                         state.phases[p].set(Phase.se)
-                                        state.sent.insert(Pair<Int, FormalString>.literal(p, echo))
+                                        state.sent.insert(Pair<Int, String>.literal(p, echo))
                                     }
                                     When(current != Phase.ac && received.count >= accept) {
                                         state.inboxes[p].set(received)
                                         state.phases[p].set(Phase.ac)
-                                        state.sent.set(If(current == Phase.se, then: state.sent, else: state.sent.inserting(Pair<Int, FormalString>.literal(p, echo))))
+                                        state.sent.set(If(current == Phase.se, then: state.sent, else: state.sent.inserting(Pair<Int, String>.literal(p, echo))))
                                     }
                                 }
                             }
@@ -78,7 +78,7 @@ package enum ByzantineBroadcastModel {
                 state.inboxes[receiver].intersection(byzantineMessages)
             }
             WeakFairnessNext(preserving: receivedFromFaulty)
-            let messages = processes.mapping { p in Pair<Int, FormalString>.literal(p, echo) }
+            let messages = processes.mapping { p in Pair<Int, String>.literal(p, echo) }
             Invariant("TypeOK") {
                 state.phases.keys == processes && processes.allSatisfy { p in Phase.all.contains(state.phases[p]) }
                 state.correct.isSubset(of: processes) && state.faulty.isSubset(of: processes) && state.sent.isSubset(of: messages)

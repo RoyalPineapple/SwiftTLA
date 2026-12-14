@@ -38,14 +38,14 @@ package enum TwoPhaseCommitModel {
     package typealias Message = OneOf<Prepared, Broadcast>
 
     package struct State {
-        @TLAName("rmState") package var resourceManagerStates: FormalDictionary<Manager, Phase>
+        @TLAName("rmState") package var resourceManagerStates: [Manager: Phase]
         @TLAName("tmState") package var coordinatorState: Coordinator = Coordinator.undecided
-        @TLAName("tmPrepared") package var preparedManagers: FormalSet<Manager>
-        @TLAName("msgs") package var messages: FormalSet<Message>
+        @TLAName("tmPrepared") package var preparedManagers: Set<Manager>
+        @TLAName("msgs") package var messages: Set<Message>
     }
 
     package struct Configuration {
-        @TLAName("RM") package let resourceManagers: FormalSet<Manager>
+        @TLAName("RM") package let resourceManagers: Set<Manager>
     }
 
     package enum Action: Hashable, Sendable {
@@ -62,8 +62,8 @@ package enum TwoPhaseCommitModel {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "TwoPhase") { (scope: SpecificationScope, config: Configuration.Fields) in
             let resourceManagers = config.resourceManagers
             let state = State.initially(in: scope,
-                resourceManagerStates: .value(FormalDictionary<Manager, Phase>.mapping(over: resourceManagers) { _ in Phase.working }),
-                preparedManagers: .value(FormalSet<Manager>()), messages: .value(FormalSet<Message>()))
+                resourceManagerStates: .value(Dictionary<Manager, Phase>.mapping(over: resourceManagers) { _ in Phase.working }),
+                preparedManagers: .value(Set<Manager>()), messages: .value(Set<Message>()))
             let commitMessage: Message = Message.second(Broadcast(type: MessageKind.commit))
             let abortMessage: Message = Message.second(Broadcast(type: MessageKind.abort))
 

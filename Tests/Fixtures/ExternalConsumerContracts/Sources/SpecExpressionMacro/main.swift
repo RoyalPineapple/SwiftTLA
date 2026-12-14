@@ -16,12 +16,12 @@ enum Counter {
 
     }
 
-    struct Car: Hashable, Sendable, FormalCollectionElement {
+    struct Car: Hashable, Sendable {
         let floor: Int
         let doorsOpen: Bool
     }
 
-    enum CarID: String, FiniteTLAValueDomain, FormalCollectionElement {
+    enum CarID: String, FiniteTLAValueDomain {
         case one
         case two
 
@@ -31,7 +31,7 @@ enum Counter {
 
     struct State {
         var value = 0
-        var cars: FormalDictionary<CarID, Car> = [
+        var cars: [CarID: Car] = [
             CarID.one: Car(floor: 1, doorsOpen: false),
             CarID.two: Car(floor: 2, doorsOpen: false)
         ]

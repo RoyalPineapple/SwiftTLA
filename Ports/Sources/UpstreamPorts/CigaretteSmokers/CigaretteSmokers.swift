@@ -21,18 +21,18 @@ package enum CigaretteSmokersModel {
         }
     }
 
-    package struct Smoker: Hashable, Sendable, FormalCollectionElement {
+    package struct Smoker: Hashable, Sendable {
         package let smoking: Bool
     }
 
     package struct Configuration {
-        @TLAName("Ingredients") package let ingredients: FormalSet<Ingredient>
-        @TLAName("Offers") package let offers: FormalSet<FormalSet<Ingredient>>
+        @TLAName("Ingredients") package let ingredients: Set<Ingredient>
+        @TLAName("Offers") package let offers: Set<Set<Ingredient>>
     }
 
     package struct State {
-        package var smokers: FormalDictionary<Ingredient, Smoker>
-        @TLAName("dealer") package var offered: FormalSet<Ingredient>
+        package var smokers: [Ingredient: Smoker]
+        @TLAName("dealer") package var offered: Set<Ingredient>
     }
 
     package enum Action: String, CaseIterable, Sendable { case startSmoking, stopSmoking }
@@ -48,19 +48,19 @@ package enum CigaretteSmokersModel {
                 })
 
             let state = State.initially(in: scope,
-                smokers: .value(FormalDictionary<Ingredient, Smoker>.mapping(over: ingredients) { _ in
+                smokers: .value(Dictionary<Ingredient, Smoker>.mapping(over: ingredients) { _ in
                     Smoker.expression(smoking: false)
                 }),
                 offered: .oneOf(offers))
 
             Do(Action.startSmoking, when: !state.offered.isEmpty) {
                 state.smokers.set(
-                    FormalDictionary<Ingredient, Smoker>.mapping(over: ingredients) { ingredient in
+                    Dictionary<Ingredient, Smoker>.mapping(over: ingredients) { ingredient in
                         Smoker.expression(smoking:
-                            FormalSet<Ingredient>().inserting(ingredient.expr).union(state.offered) == ingredients)
+                            Set<Ingredient>().inserting(ingredient.expr).union(state.offered) == ingredients)
                     }
                 )
-                state.offered.set(FormalSet<Ingredient>())
+                state.offered.set(Set<Ingredient>())
             }
             Do(Action.stopSmoking, when: state.offered.isEmpty) {
                 Let(Select(from: ingredients) { ingredient in

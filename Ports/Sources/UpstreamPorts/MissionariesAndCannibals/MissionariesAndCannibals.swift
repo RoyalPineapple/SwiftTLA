@@ -25,13 +25,13 @@ package enum MissionariesAndCannibalsModel {
     }
 
     package struct Configuration {
-        @TLAName("Missionaries") package let missionaries: FormalSet<Person>
-        @TLAName("Cannibals") package let cannibals: FormalSet<Person>
+        @TLAName("Missionaries") package let missionaries: Set<Person>
+        @TLAName("Cannibals") package let cannibals: Set<Person>
     }
 
     package struct State {
         @TLAName("bank_of_boat") package var boat: Bank = .east
-        @TLAName("who_is_on_bank") package var people: FormalDictionary<Bank, FormalSet<Person>>
+        @TLAName("who_is_on_bank") package var people: [Bank: Set<Person>]
     }
 
     package enum Action: String, CaseIterable, Sendable {
@@ -44,8 +44,8 @@ package enum MissionariesAndCannibalsModel {
             let banks = Bank.all
             let people = config.missionaries.union(config.cannibals)
             let state = State.initially(in: scope,
-                people: .value(FormalDictionary<Bank, FormalSet<Person>>.mapping(over: banks) { bank in
-                    If(bank == Bank.east, then: people, else: FormalSet<Person>())
+                people: .value(Dictionary<Bank, Set<Person>>.mapping(over: banks) { bank in
+                    If(bank == Bank.east, then: people, else: Set<Person>())
                 }))
 
             Do(Action.crossRiver) {
@@ -61,7 +61,7 @@ package enum MissionariesAndCannibalsModel {
                         || arriving.intersection(config.cannibals).count
                             <= arriving.intersection(config.missionaries).count)
                     state.people.set(
-                        FormalDictionary<Bank, FormalSet<Person>>.mapping(over: banks) { bank in
+                        Dictionary<Bank, Set<Person>>.mapping(over: banks) { bank in
                             If(bank == state.boat, then: departing, else: arriving)
                         })
                     state.boat.set(other)
@@ -87,8 +87,8 @@ package enum MissionariesAndCannibalsChecks {
     package static let apPair = run("APPair", missionaries: [.apM1], cannibals: [.apC1])
     package static let scenarios = [missionariesAndCannibals, apMissionariesAndCannibals, pair, apPair]
 
-    private static func run(_ name: String, missionaries: FormalSet<MissionariesAndCannibalsModel.Person>,
-                            cannibals: FormalSet<MissionariesAndCannibalsModel.Person>) -> Run {
+    private static func run(_ name: String, missionaries: Set<MissionariesAndCannibalsModel.Person>,
+                            cannibals: Set<MissionariesAndCannibalsModel.Person>) -> Run {
         .run(name, configuration: .init(missionaries: missionaries, cannibals: cannibals),
              checking: [.TypeOK], expectingViolations: [.Solution])
     }
