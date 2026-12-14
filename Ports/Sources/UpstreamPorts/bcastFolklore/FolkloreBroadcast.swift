@@ -26,8 +26,8 @@ package enum FolkloreBroadcastModel {
         package var sent: Set<Message> = Set<Message>()
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case deliverOrCrash = "Next"
+    package enum Action: Hashable, Sendable {
+        @TLAName("Step") case deliverOrCrash(process: Int)
     }
 
     package static var spec: TLASpec {
@@ -41,28 +41,27 @@ package enum FolkloreBroadcastModel {
                 phases: .oneOf(Functions(from: processes, to: Set<Phase>([.v0, .v1]))),
                 inboxes: .value(Dictionary<Int, Set<Message>>.mapping(over: processes) { _ in Set<Message>() }))
 
-            Do(Action.deliverOrCrash) {
-                With(state.correct) { process in
-                    Guard(state.phases[process] != Phase.cr)
-                    With(Subsets(of: state.sent)) { delivery in
-                        Guard(state.inboxes[process].isSubset(of: delivery))
-                        state.inboxes[process].set(delivery)
-                        Either {
-                            When(state.phases[process] == Phase.v1) {
-                                state.phases[process].set(Phase.ac)
-                                state.sent.insert(Pair<Int, String>.literal(process, echo))
-                            }
-                            When((state.phases[process] == Phase.v0 || state.phases[process] == Phase.v1) && !delivery.isEmpty) {
-                                state.phases[process].set(Phase.ac)
-                                state.sent.insert(Pair<Int, String>.literal(process, echo))
-                            }
-                            When(state.crashes < config.faultLimit) {
-                                state.crashes += 1
-                                state.phases[process].set(Phase.cr)
-                                state.correct.remove(process)
-                            }
-                            When(true) { Skip() }
+            Do(Action.Label.deliverOrCrash, over: processes) { process in
+                Guard(state.correct.contains(process))
+                Guard(state.phases[process] != Phase.cr)
+                With(Subsets(of: state.sent)) { delivery in
+                    Guard(state.inboxes[process].isSubset(of: delivery))
+                    state.inboxes[process].set(delivery)
+                    Either {
+                        When(state.phases[process] == Phase.v1) {
+                            state.phases[process].set(Phase.ac)
+                            state.sent.insert(Pair<Int, String>.literal(process, echo))
                         }
+                        When((state.phases[process] == Phase.v0 || state.phases[process] == Phase.v1) && !delivery.isEmpty) {
+                            state.phases[process].set(Phase.ac)
+                            state.sent.insert(Pair<Int, String>.literal(process, echo))
+                        }
+                        When(state.crashes < config.faultLimit) {
+                            state.crashes += 1
+                            state.phases[process].set(Phase.cr)
+                            state.correct.remove(process)
+                        }
+                        When(true) { Skip() }
                     }
                 }
             }

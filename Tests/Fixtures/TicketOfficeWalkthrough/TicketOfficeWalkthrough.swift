@@ -1,6 +1,6 @@
 import Foundation
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 
 @main
 struct TicketOfficeWalkthrough {
@@ -88,7 +88,7 @@ struct TicketOfficeWalkthrough {
         try export(configuration: withReservation, directory: "with-reservation")
     }
 
-    private static func check(_ start: TicketOffice.Machine) throws -> NativeCheckReport<TicketOffice.Machine> {
+    private static func check(_ start: TicketOffice.Machine) throws -> CheckReport<TicketOffice.Machine> {
         try start.checkReport(properties: [.oneSeat], checkDeadlock: false, maximumStates: 32)
     }
 

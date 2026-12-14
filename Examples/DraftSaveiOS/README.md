@@ -1,7 +1,7 @@
 # Rehearse the iOS client from a remote SwiftTLA commit
 
 Select a published commit containing the Draft Save example, direct public
-replay and `NativeCheckReport.Coverage.oneLineSummary`. The app uses that
+replay and `CheckReport.Coverage.oneLineSummary`. The app uses that
 commit as its exact remote SwiftTLA dependency. It copies the authored Draft
 Save model, client, walkthrough and license into an independent app project. SwiftTLA `0.1.0` and the
 pre-9S baseline lack APIs used by this rehearsal.
@@ -66,7 +66,7 @@ supported OS version requires a matching simulator or device test.
 
 The app's transport and journal are in memory. The standalone SwiftPM fixture
 exercises restart, migration and outbox reconciliation separately. Formal
-export belongs in a tooling client with `SwiftTLANativeCompiler`. Running TLC
+export belongs in a tooling client with `SwiftTLACompiler`. Running TLC
 also requires the separately pinned Java and TLC tools.
 
 The test target opens the app, drives the check and replay from the UI,

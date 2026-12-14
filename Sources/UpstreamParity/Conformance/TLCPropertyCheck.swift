@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import SwiftTLACompiler
 
 package enum TLCPropertyCheckError: Error, Equatable, Sendable {
   case outputAlreadyExists

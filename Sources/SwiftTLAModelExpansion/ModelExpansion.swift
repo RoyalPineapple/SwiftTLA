@@ -5,7 +5,7 @@ import SwiftDiagnostics
 import SwiftTLADeclarationExpansion
 import SwiftTLA
 import SwiftTLACompilerSupport
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 
 /// The default linked declarations shared by built-in and author-defined model plugins.
 public var standardLinkedDeclarations: [any TLALinked.Type] { TLAStandardLibrary.linked }

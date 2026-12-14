@@ -1,6 +1,6 @@
 import AVPipeline
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import XCTest
 
 final class CameraAdoptionProofTests: XCTestCase {

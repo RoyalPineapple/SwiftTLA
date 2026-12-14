@@ -154,7 +154,7 @@ The first attempt declared the type and library inside `SwiftTLA`. SwiftPM refus
 `@TLAShared` and `@TLALibrary` come from `SwiftTLADeclarations`, which depends on `SwiftTLA`.
 
 So the types take the machines' route: their source sits beside the engine models, outside the
-runtime, and `swifttla-generate` writes their plain Swift into `Sources/SwiftTLA/Generated`. The
+runtime, and `swifttla-generate` writes their plain Swift into `Sources/SwiftTLA/Engine`. The
 generator accepts a file that holds only `@TLAShared` types and `@TLALibrary` enums, as well as a
 model.
 

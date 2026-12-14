@@ -1,5 +1,5 @@
 @testable import SwiftTLAModelExpansion
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 import Foundation
 import SwiftParser
 import SwiftSyntax
@@ -152,31 +152,31 @@ import UpstreamParity
     #expect(try compiledValue(predicate) == .bool(true))
   }
 
-  @Test("SpecParser preserves explicit choice binders")
+  @Test("ModelParser preserves explicit choice binders")
   func specParserBoundChoiceCall() throws {
     let source = "ActionExpr.exists(\"selected\", from: q) { member in picked.becomes(Expr<Int>(member)) }"
     let statement = try #require(Parser.parse(source: source).statements.first)
     let expr = try #require(statement.item.as(ExprSyntax.self))
-    let decodedAction = SpecParser.decodeActionExpr(expr)
+    let decodedAction = ModelParser.decodeActionExpr(expr)
     #expect(decodedAction == ActionExpr.existsAction("selected", .variable("q"),
       .assign(.named("picked"), .variable("selected"))))
   }
 
-  @Test("SpecParser parses singleton()")
+  @Test("ModelParser parses singleton()")
   func specParserSingleton() throws {
     let source = "StateExpr.singleton(x)"
     let statement = try #require(Parser.parse(source: source).statements.first)
     let expr = try #require(statement.item.as(ExprSyntax.self))
-    let decodedState = SpecParser.decodeStateExpr(expr)
+    let decodedState = ModelParser.decodeStateExpr(expr)
     #expect(decodedState == StateExpr.setLiteral([.variable("x")]))
   }
 
-  @Test("SpecParser parses functionLiteral(p, in: domain, body)")
+  @Test("ModelParser parses functionLiteral(p, in: domain, body)")
   func specParserFunctionLiteral() throws {
     let source = "StateExpr.functionLiteral(StateExpr.set([1]), \"value\", value + 3)"
     let statement = try #require(Parser.parse(source: source).statements.first)
     let expr = try #require(statement.item.as(ExprSyntax.self))
-    let decodedFunction = SpecParser.decodeStateExpr(expr)
+    let decodedFunction = ModelParser.decodeStateExpr(expr)
     #expect(decodedFunction == .functionLiteral(
       .setLiteral([.int(1)]),
       "value",

@@ -1,6 +1,7 @@
 import Dispatch
 import Foundation
 import SwiftTLA
+import SwiftTLACompiler
 
 package enum ValidationVerdict: String, Codable, Sendable {
     case satisfied

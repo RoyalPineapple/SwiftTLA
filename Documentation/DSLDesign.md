@@ -611,7 +611,7 @@ A compound statement (`If`, `Either`, `With`, `Choose`, `Let`) that contains a `
 PlusCal requires a label after it (3.7), and a step has none.
 
 Each rule is enforced on the authored model, before the compiler reschedules a step's ordered reads and writes.
-`Sources/SwiftTLA/AlgorithmBuilder.swift` (`AlgorithmValidator`) holds the checks; `PlusCalTranslatorRuleTests` has a rejected model for each rule.
+`Sources/SwiftTLA/DSL/AlgorithmBuilder.swift` (`AlgorithmValidator`) holds the checks; `PlusCalTranslatorRuleTests` has a rejected model for each rule.
 
 ### Getting stuck and finishing
 
@@ -1386,7 +1386,7 @@ generated state types or the symbolic TLA+ module.
 For typed model expressions, `Expr(low)..<Expr(high)` builds a finite set of
 integers from `low` up to but excluding `high`. The model evaluates each bound
 once and returns the empty set when `low >= high`. Plain Swift `0..<3` produces
-a `Range<Int>`. [Range controls](../Tests/SwiftTLATests/StateExprRangeTests.swift)
+a `Range<Int>`. [Range controls](../Tests/SwiftTLATests/DSL/StateExprRangeTests.swift)
 
 The next section defines configurable `Each` populations. Fixed
 `ModelCollection` declarations must be replaced by a typed set-valued
@@ -1990,7 +1990,7 @@ in its `State`, build it with its own cases (`.node(.leaf, value, .leaf)`,
 recurse over it as over any value (see below). Swift's type system proves the
 structure: every tree is finite and well formed, and every `switch` handles
 every case. TLC does the search. `SearchTreeProbe` in
-`Tests/SwiftTLATests/RecursiveDataFixtures.swift` is the named case;
+`Tests/SwiftTLATests/Semantics/RecursiveDataFixtures.swift` is the named case;
 `RecursiveDataContractTests` checks each rule below.
 
 - **Storage.** The generated machine stores and computes with the authored
@@ -2195,7 +2195,7 @@ libraries with the same short name at the call produce a source diagnostic.
 
 When exporting from source with `CompiledModel`, pass the same linked metatypes
 to its `linked:` argument alongside `TLAStandardLibrary.linked`. Importing
-`SwiftTLANativeCompiler` makes this registry available. Tools that qualify the
+`SwiftTLACompiler` makes this registry available. Tools that qualify the
 registry can depend on and import `SwiftTLAStandardLibraries`, then use
 `SwiftTLAStandardLibraries.TLAStandardLibrary.linked`. Update any old
 `SwiftTLA.TLAStandardLibrary` qualification to that module. The built-in
@@ -2216,7 +2216,7 @@ identify paths to replace, not permission to delete necessary semantics.
 | Parallel application authoring through `Variable` / raw `Action` declarations | Scoped typed authoring | Application callers migrated; formal boundary needs identified separately |
 | Manual application record schemas, field tables, and formal conversions | Generated projections from supported Swift record declarations | Required record behavior and strict decoding covered |
 | Repeated source-type resolution and type reconstruction | One resolved typed model | Both emitters consume the stored types |
-| `CompiledEvaluator` in Swift model checking | Exploration of generated transitions | Done for state and action enumeration: the in-process interpreter is removed. The evaluator remains only for compile-time closed expressions and formal export |
+| `IREvaluator` in Swift model checking | Exploration of generated transitions | Done for state and action enumeration: the in-process interpreter is removed. The evaluator remains only for compile-time closed expressions and formal export |
 | Hand-maintained generated-model check lists and `.cfg` files | Derived scenario configuration | Generated declarations reproduce the checks and bindings |
 | Repeated scenario bindings in implementation registries | Registration derived from DSL scenarios | All required scenarios discoverable without duplicate records |
 | State counts used as a substitute for equivalence | Canonical graph and outcome comparison | Comparison and mismatch reporting operational; counts retained only as diagnostics |

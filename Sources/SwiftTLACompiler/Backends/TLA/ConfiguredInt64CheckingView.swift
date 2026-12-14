@@ -1,0 +1,189 @@
+import TLAPlusParser
+import TLAPlusSyntax
+import SwiftTLA
+
+extension ConfiguredInt64 {
+    /// Decode the configured view used by mathematical source checks. The actual
+    /// helper block has to match before any of its callers can change meaning.
+    package static func checkingModuleView(_ text: String) throws -> String {
+        try checkingModuleComponents(text).view
+    }
+
+    package static func checkingModuleComponents(_ text: String) throws -> (wire: Self?, view: String) {
+        guard isDeclared(in: text) else { return (nil, text) }
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        let markers = lines.dropFirst().prefix(while: { $0.hasPrefix("\\*") })
+            .indices.filter { lines[$0] == Substring(declaration) }
+        guard markers.count == 1, let marker = markers.first else { throw invalidCheckingView() }
+        lines.remove(at: marker)
+        let body = lines.joined(separator: "\n")
+        let bytes = Array(body.utf8)
+        guard let module = try? Parser.parse(source: bytes).requireSingleCompleteModule() else {
+            throw invalidCheckingView()
+        }
+        // A copy in a comment, or a longer definition sharing the expected prefix,
+        // is not the local arithmetic instance selected by this module.
+        let locals = module.localDeclarations
+        let localDefinitions = Set(locals.compactMap { OperatorDeclSyntax($0.declarationNode)?.name.text })
+        let helpers = try locals.compactMap { local -> (Self, Range<AbsolutePosition>)? in
+            guard let instance = InstanceDeclSyntax(local.declarationNode),
+                  instance.module.text == "Integers" else { return nil }
+            let name = instance.name.text
+            guard name.hasSuffix("Math"), name.count > 4 else { return nil }
+            let prefix = String(name.dropLast(4))
+            let base = ConfiguredInt64(prefix: prefix)
+            var extensions: Set<CompiledOperation> = []
+            if localDefinitions.contains(base.subtract) { extensions.insert(.subtract) }
+            if localDefinitions.contains(base.multiply) { extensions.insert(.multiply) }
+            let wire = ConfiguredInt64(prefix: prefix, extendedArithmetic: extensions)
+            let start = local.positionAfterSkippingLeadingTrivia
+            let definitions = try wire.definitions.utf8
+            let end = start.advanced(by: definitions.count)
+            guard end.utf8Offset <= bytes.count,
+                  bytes[start.utf8Offset..<end.utf8Offset].elementsEqual(definitions),
+                  locals.contains(where: { $0.endPosition == end }) else { return nil }
+            return (wire, start..<end)
+        }
+        guard helpers.count == 1, let (wire, range) = helpers.first else { throw invalidCheckingView() }
+        return (wire, try wire.decode(Syntax(module), bytes: bytes, removing: range))
+    }
+
+    /// The text overload is for an existing source boundary. Compiled operands
+    /// that already have a syntax tree keep their positioned children.
+    package func checkingView(_ text: String) throws -> String {
+        let bytes = Array(text.utf8)
+        let parsed = Parser.parseExpression(source: bytes)
+        guard (try? parsed.requireCompleteSyntax()) != nil else { throw Self.invalidCheckingView() }
+        return try decode(parsed.root, bytes: bytes)
+    }
+
+    func checkingView(_ expression: ExprSyntax) throws -> String {
+        try decode(Syntax(expression), bytes: expression.syntaxTextBytes)
+    }
+
+    private enum DecodeStep {
+        case visit(Syntax)
+        case apply(OperatorApplicationExprSyntax, String, Int)
+    }
+
+    /// The parser supplies argument boundaries, including commas nested in binders.
+    /// Collapse each call after its operands and copy every untouched byte verbatim.
+    private func decode(_ root: Syntax, bytes: [UInt8], removing helpers: Range<AbsolutePosition>? = nil) throws -> String {
+        var operators = [add: "+", less: "<", lessEqual: "<=", greater: ">", greaterEqual: ">="]
+        var guards = [canAdd: "+"]
+        if extendedArithmetic.contains(.subtract) {
+            operators[subtract] = "-"
+            guards[canSubtract] = "-"
+        }
+        if extendedArithmetic.contains(.multiply) {
+            operators[multiply] = "*"
+            guards[canMultiply] = "*"
+        }
+        let names = Set(operators.keys).union(guards.keys).union([inRange])
+        let internalNames: Set<String> = [subtract, canSubtract, multiply, canMultiply, multiplyOutcome]
+        let marker = "\"\(Self.tag)\""
+        var edits: [SourceEdit] = []
+        var pending: [DecodeStep] = [.visit(root)]
+        let start = root.position.utf8Offset
+
+        func render(_ range: Range<AbsolutePosition>, _ changes: ArraySlice<SourceEdit>) -> String {
+            var output: [UInt8] = []
+            var cursor = range.lowerBound.utf8Offset - start
+            for edit in changes {
+                output += bytes[cursor..<(edit.range.lowerBound.utf8Offset - start)]
+                output += edit.replacementBytes
+                cursor = edit.range.upperBound.utf8Offset - start
+            }
+            output += bytes[cursor..<(range.upperBound.utf8Offset - start)]
+            return String(decoding: output, as: UTF8.self)
+        }
+
+        while let step = pending.popLast() {
+            switch step {
+            case .visit(let node):
+                if let helpers, node.kind == .localDeclaration, helpers.contains(node.positionAfterSkippingLeadingTrivia) {
+                    if node.positionAfterSkippingLeadingTrivia == helpers.lowerBound {
+                        edits.append(SourceEdit(range: helpers, replacement: ""))
+                    }
+                } else if let call = OperatorApplicationExprSyntax(node),
+                          let name = DeclReferenceExprSyntax(call.base)?.baseName.text, names.contains(name) {
+                    guard call.arguments.count == (name == inRange ? 1 : 2) else { throw Self.invalidCheckingView() }
+                    pending.append(.apply(call, name, edits.count))
+                    for argument in call.arguments.reversed() { pending.append(.visit(Syntax(argument))) }
+                } else if let tuple = ExprSyntax(node), tuple.expressionKind == .tuple,
+                          let tag = tuple.operands.first, tag.expressionKind == .stringLiteral,
+                          tag.trimmedDescription == marker {
+                    let limbs = tuple.operands.dropFirst().compactMap { field -> Int? in
+                        let text = field.trimmedDescription
+                        guard let number = Int(text), String(number) == text else { return nil }
+                        return number
+                    }
+                    guard tuple.operands.count == 5, let value = Self.checkedLiteralValue(limbs) else {
+                        throw Self.invalidCheckingView()
+                    }
+                    edits.append(SourceEdit(range: tuple.trimmedRange,
+                        replacement: InitialIntFailureObservation.checkedIntegerLiteral(value)))
+                } else if let token = TokenSyntax(node) {
+                    guard token.text != marker, !names.contains(token.text), !internalNames.contains(token.text) else {
+                        throw Self.invalidCheckingView()
+                    }
+                } else {
+                    for child in node.children(viewMode: .sourceAccurate).reversed() { pending.append(.visit(child)) }
+                }
+
+            case .apply(let call, let name, let index):
+                var children = edits[index...]
+                let operands = call.arguments.map { operand in
+                    let range = operand.trimmedRange
+                    let changes = children.prefix { $0.range.lowerBound < range.upperBound }
+                    children.removeFirst(changes.count)
+                    return render(range, changes)
+                }
+                let replacement: String
+                if name == inRange {
+                    replacement = InitialIntFailureObservation.initialIntStatePredicate(named: operands[0])
+                } else if let op = operators[name] {
+                    replacement = "(\(operands[0]) \(op) \(operands[1]))"
+                } else if let operation = guards[name] {
+                    replacement = Self.mathematicalArithmeticGuard(operation, operands[0], operands[1])
+                } else {
+                    throw Self.invalidCheckingView()
+                }
+                edits.removeSubrange(index...)
+                edits.append(SourceEdit(range: call.trimmedRange, replacement: replacement))
+            }
+        }
+        return render(root.range, edits[...])
+    }
+
+    package static func checkedLiteralValue(_ limbs: [Int]) -> Int? {
+        guard limbs.count == 4, let high = Int16(exactly: limbs[0]),
+              let first = UInt16(exactly: limbs[1]), let second = UInt16(exactly: limbs[2]),
+              let low = UInt16(exactly: limbs[3]) else { return nil }
+        let bits = UInt64(UInt16(bitPattern: high)) << 48 | UInt64(first) << 32
+            | UInt64(second) << 16 | UInt64(low)
+        return Int(exactly: Int64(bitPattern: bits))
+    }
+
+    private static func mathematicalArithmeticGuard(_ operation: String, _ lhs: String, _ rhs: String) -> String {
+        let low = InitialIntFailureObservation.checkedIntegerLiteral(.min)
+        let high = InitialIntFailureObservation.checkedIntegerLiteral(.max)
+        let limit = operation == "*" ? 40_000 : 1_000_000_000
+        let small = "(\(lhs) >= -\(limit) /\\ \(lhs) <= \(limit) /\\ \(rhs) >= -\(limit) /\\ \(rhs) <= \(limit))"
+        let exact: String
+        switch operation {
+        case "+":
+            exact = "(IF \(rhs) > 0 THEN \(lhs) <= \(high) - (\(rhs)) ELSE IF \(rhs) < 0 THEN \(lhs) >= \(low) - (\(rhs)) ELSE TRUE)"
+        case "-":
+            exact = "(IF \(rhs) > 0 THEN \(lhs) >= \(low) + (\(rhs)) ELSE IF \(rhs) < 0 THEN \(lhs) <= \(high) + (\(rhs)) ELSE TRUE)"
+        default:
+            exact = "(\(lhs) * \(rhs) >= \(low) /\\ \(lhs) * \(rhs) <= \(high))"
+        }
+        return "(IF \(small) THEN TRUE ELSE \(exact))"
+    }
+
+    static func invalidCheckingView() -> CompilationDiagnostic {
+        CompiledValueType.diagnostic("rendering.configuredInt64",
+            "expected canonical configured integer literals and calls with a matching emitted helper definition")
+    }
+}

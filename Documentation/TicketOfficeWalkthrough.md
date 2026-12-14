@@ -41,7 +41,7 @@ let package = Package(
         .executableTarget(name: "TicketOfficeWalkthrough", dependencies: [
             .product(name: "SwiftTLA", package: "SwiftTLA"),
             .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
-            .product(name: "SwiftTLANativeCompiler", package: "SwiftTLA")
+            .product(name: "SwiftTLACompiler", package: "SwiftTLA")
         ])
     ],
     swiftLanguageModes: [.v5]

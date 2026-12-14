@@ -1,0 +1,352 @@
+import SwiftSyntax
+import SwiftTLA
+import SwiftTLACompilerSupport
+
+/// What the generated Swift takes from the model's Swift source beyond its compiled program: Swift spellings and
+/// storage choices, the registered header, the preferred start and the diagnostic locations.
+///
+/// It is computed from the parse in one place (`TLASpecVerifier.surface`); nothing is read from syntax after that.
+package struct GeneratedSurface: Sendable {
+    package var typeName: String
+    /// The model is an enum namespace whose generated machine is the nested `Machine`.
+    package var namespace = false
+    package var hasPublicActionDeclarations = false
+    /// The Swift spelling of each action, keyed by its formal name.
+    package var authoredActionNames: [String: String] = [:]
+    /// Swift enum cases in the registered action type, including cases with no modeled step.
+    package var authoredActionCases: Set<String> = []
+    package var payloadLabels: [String: [String]] = [:]
+    package var constrainedConfigurationFields: Set<String> = []
+    /// The author's Swift type of each configuration field, by field name.
+    package var authoredConfigurationTypes: [String: AuthoredSwiftType] = [:]
+    package var sourceSetIdentities: Set<String> = []
+    /// The shared declarations (`@TLAShared`) of linked modules the model names. Each is a top-level Swift type.
+    package var sharedTypeNames: Set<String> = []
+    /// The author's Swift type of each field of each record the model declares, by the record's type.
+    package var authoredRecordFields: [CompiledValueType: [String: AuthoredSwiftType]] = [:]
+    /// The resolved types of local declarations with a possible authored `==` or `hash(into:)` witness.
+    package var customEqualityTypes: Set<CompiledValueType> = []
+    package var isParameterlessRefinementTarget = false
+    /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
+    package var branchLocations: [Int: String] = [:]
+    /// The authored location of each invariant, keyed by the source property name.
+    package var invariantLocations: [String: String] = [:]
+    package var effectsType: String?
+    package var authoredHeader: SpecTypeHeader?
+    package var preferredStart: [(String, CompiledValue, CompiledValueType)]?
+    /// The authored arguments of each `Expect`, by name.
+    package var publicActionArguments: [String: String] = [:]
+    /// Set when the model is a pair of machines. Its generated surface is the pair's, not a single model's.
+    package var pair: PairedModelSurface?
+
+    package init(typeName: String) {
+        self.typeName = typeName
+    }
+}
+
+/// The emitter's one input: the compiled program and the surface the parse read from the Swift source.
+package final class MacroCompilation: Sendable {
+    package let program: IRProgram
+    package let surface: GeneratedSurface
+    let api: GeneratedMachineAPI
+    /// The set and dictionary types that generated code computes with as the author's Swift `Set` and
+    /// `Dictionary`, and those it computes with as `FormalSet` and `FormalDictionary`, where the author's
+    /// spelling decides. Every other collection type keeps the default: formal identity exactly when its
+    /// members contain one of the model's own types.
+    package let swiftCollections: Set<CompiledValueType>
+    package let formalCollections: Set<CompiledValueType>
+    /// The integer-keyed function types the author stores only as `ZeroBasedSequence`; generated code computes with it.
+    package let zeroBasedCollections: Set<CompiledValueType>
+
+    package init(program: IRProgram, surface: GeneratedSurface) throws {
+        self.program = program
+        self.surface = surface
+        api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
+            authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
+        (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
+        try Self.rejectCustomEquality(program: program, surface: surface)
+    }
+
+    /// A value in model state compares by its formal identity, so a type whose Swift equality is the author's own
+    /// cannot be stored: generated code could not keep both.
+    private static func rejectCustomEquality(program: IRProgram, surface: GeneratedSurface) throws {
+        guard !surface.customEqualityTypes.isEmpty else { return }
+        var pending = Array(program.variableTypes.values) + Array(program.bindingTypes.values)
+        var visited: Set<CompiledValueType> = []
+        while let type = pending.popLast() {
+            guard visited.insert(type).inserted else { continue }
+            let name: String? = switch type {
+            case .named(let name): name.hasSuffix("?") ? String(name.dropLast()) : name
+            case .nominalRecord(let name, _): name
+            default: nil
+            }
+            if let name, surface.customEqualityTypes.contains(type) {
+                throw CompilationDiagnostic(code: .customEqualityInModelState, stage: .validation,
+                    path: "types.\(name)", expected: "a type that compares by its formal identity",
+                    actual: "\(name) writes its own == or hash(into:)",
+                    nextSafeAction: "Remove the hand-written == and hash(into:) from \(name); "
+                        + "model state compares every value by its formal identity.")
+            }
+            pending.append(contentsOf: type.components)
+        }
+    }
+
+    private enum CollectionSpelling { case swift, formal, zeroBased }
+
+    /// Collects the author's spelling of every set and dictionary type in the model's State, Configuration and
+    /// records. A type spelled one way everywhere is computed that way, when its Swift form is sound: a Swift
+    /// `Set` or `Dictionary` only of members whose Swift equality is their formal equality.
+    private static func collectionSpellings(program: IRProgram, surface: GeneratedSurface) throws
+        -> (swift: Set<CompiledValueType>, formal: Set<CompiledValueType>, zeroBased: Set<CompiledValueType>) {
+        var spellings: [CompiledValueType: Set<CollectionSpelling>] = [:]
+        var visitedRecords: Set<CompiledValueType> = []
+        func walk(_ type: CompiledValueType, _ authored: AuthoredSwiftType) {
+            switch (type, authored) {
+            case (.set(let element), .swiftSet(let member)):
+                spellings[type, default: []].insert(.swift)
+                walk(element, member)
+            case (.set(let element), .formalSet(let member)):
+                spellings[type, default: []].insert(.formal)
+                walk(element, member)
+            case (.dictionary(let key, let value), .swiftDictionary(let keyType, let valueType)):
+                spellings[type, default: []].insert(.swift)
+                walk(key, keyType)
+                walk(value, valueType)
+            case (.dictionary(let key, let value), .formalDictionary(let keyType, let valueType)):
+                spellings[type, default: []].insert(.formal)
+                walk(key, keyType)
+                walk(value, valueType)
+            case (.dictionary(_, let value), .zeroBasedSequence(let element)):
+                spellings[type, default: []].insert(.zeroBased)
+                walk(value, element)
+            case (.array(let element), .array(let member)):
+                walk(element, member)
+            case (.tuple(let elements), .tuple(let members)) where elements.count == members.count:
+                for (element, member) in zip(elements, members) { walk(element, member) }
+            case (.oneOf(let first, let second), .oneOf(let firstType, let secondType)):
+                walk(first, firstType)
+                walk(second, secondType)
+            case (.nominalRecord(_, let fields), .nominal):
+                guard visitedRecords.insert(type).inserted, let authoredFields = surface.authoredRecordFields[type] else { return }
+                for field in fields {
+                    if let fieldType = authoredFields[field.name] { walk(field.type, fieldType) }
+                }
+            default: break
+            }
+        }
+        if surface.authoredHeader?.state != nil {
+            for variable in program.layout.variables {
+                if let authored = variable.authoredSwiftType, let type = program.variableTypes[variable.id] { walk(type, authored) }
+            }
+        }
+        for parameter in program.layout.parameters {
+            if let authored = surface.authoredConfigurationTypes[parameter.reference.name],
+               let type = program.bindingTypes[parameter.binder] { walk(type, authored) }
+        }
+        for record in surface.authoredRecordFields.keys { walk(record, .nominal("")) }
+        // The first conflict in spelling order, so the same model always reports the same one.
+        if let (type, spelled) = spellings.filter({ $0.value.count > 1 }).min(by: { $0.key.swiftType < $1.key.swiftType }) {
+            let names = spelled.map { spelling -> String in
+                switch spelling {
+                case .swift: "a Swift Set or Dictionary"
+                case .formal: "a FormalSet or FormalDictionary"
+                case .zeroBased: "a ZeroBasedSequence"
+                }
+            }.sorted()
+            throw CompilationDiagnostic(code: .mixedCollectionSpelling, stage: .validation,
+                path: "types.\(type.swiftType)", expected: "one spelling of each collection type in a model",
+                actual: names.joined(separator: " and "),
+                nextSafeAction: "Spell every \(type.swiftType) in this model's State, Configuration and records the same way.")
+        }
+        var swift: Set<CompiledValueType> = [], formal: Set<CompiledValueType> = [], zeroBased: Set<CompiledValueType> = []
+        for (type, spelled) in spellings {
+            if spelled == [.zeroBased] {
+                zeroBased.insert(type)
+                continue
+            }
+            if spelled == [.formal] {
+                formal.insert(type)
+                continue
+            }
+            let members: [CompiledValueType]
+            switch type {
+            case .set(let element): members = [element]
+            case .dictionary(let key, let value):
+                // Swift witnesses on an authored type can be supplied by an extension outside this macro's input.
+                // The generated formal dictionary uses the resolved key identity and projects back to State.
+                guard !NativeTypeDeclarations.containsNominal(key) else { continue }
+                members = [key, value]
+            default: continue
+            }
+            if members.allSatisfy({ swiftEqualityIsFormal($0, program: program, surface: surface) }) { swift.insert(type) }
+        }
+        return (swift, formal, zeroBased)
+    }
+
+    /// Swift `==` and `hash(into:)` of the Swift type the model stores for `type` agree with formal equality.
+    private static func swiftEqualityIsFormal(_ type: CompiledValueType, program: IRProgram, surface: GeneratedSurface) -> Bool {
+        switch type {
+        case .int, .bool, .string: return true
+        case .named(let name):
+            // Two cases with one formal value are distinct Swift values.
+            guard !surface.customEqualityTypes.contains(type), let cases = program.enums.cases[name] else { return false }
+            return Set(cases.map(\.value)).count == cases.count
+        case .nominalRecord(_, let fields):
+            guard !surface.customEqualityTypes.contains(type), surface.authoredRecordFields[type] != nil else { return false }
+            return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface) }
+        case .array(let element), .set(let element):
+            return swiftEqualityIsFormal(element, program: program, surface: surface)
+        case .dictionary(let key, let value):
+            return swiftEqualityIsFormal(key, program: program, surface: surface)
+                && swiftEqualityIsFormal(value, program: program, surface: surface)
+        case .tuple(let elements):
+            return elements.allSatisfy { swiftEqualityIsFormal($0, program: program, surface: surface) }
+        case .oneOf(let first, let second):
+            // Two alternatives never equal in Swift must never hold one formal value.
+            return swiftEqualityIsFormal(first, program: program, surface: surface)
+                && swiftEqualityIsFormal(second, program: program, surface: surface)
+                && (try? CompiledValueType.preservingUnion(first, second, namedDomains: program.enums.domains)) != nil
+        default: return false
+        }
+    }
+
+    var branchLocations: [Int: String] { surface.branchLocations }
+    var supportsPublicActions: Bool {
+        hasPublicActionDeclarations || (namespace && authoredHeader?.actions != nil && !api.actions.isEmpty)
+    }
+    var hasPublicActionDeclarations: Bool { surface.hasPublicActionDeclarations }
+    var publicActionArguments: [String: String] { surface.publicActionArguments }
+    package var isParameterlessRefinementTarget: Bool { surface.isParameterlessRefinementTarget }
+    /// Every record the model declares is stored as the author's own struct.
+    var authoredStorageRecords: Set<CompiledValueType> { Set(surface.authoredRecordFields.keys) }
+    var authoredRecordFields: [CompiledValueType: [String: AuthoredSwiftType]] { surface.authoredRecordFields }
+    var sourceSetIdentities: Set<String> { surface.sourceSetIdentities }
+    var sharedTypeNames: Set<String> { surface.sharedTypeNames }
+    var constrainedConfigurationFields: Set<String> { surface.constrainedConfigurationFields }
+    var authoredConfigurationTypes: [String: AuthoredSwiftType] { surface.authoredConfigurationTypes }
+    var preferredStart: [(String, CompiledValue, CompiledValueType)]? { surface.preferredStart }
+    var authoredHeader: SpecTypeHeader? { surface.authoredHeader }
+    var effectsType: String? { surface.effectsType }
+    var typeName: String { surface.typeName }
+    var pair: PairedModelSurface? { surface.pair }
+    package var isPair: Bool { pair != nil }
+    var namespace: Bool { surface.namespace }
+    var machineTypeName: String {
+        namespace && !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) ? typeName + "." + machineName : typeName
+    }
+    /// A pair's `Machine` is the machine the application runs. The checked machine has its own name.
+    var machineName: String { pair == nil ? "Machine" : PairedModelSurface.interleavingName }
+    package func containsSourceNominal(_ type: CompiledValueType) -> Bool {
+        var pending = [type]
+        while let value = pending.popLast() {
+            if case .nominalRecord = value { return true }
+            if case .named(let name) = value, program.enums.cases[name] != nil { return true }
+            pending.append(contentsOf: value.components)
+        }
+        return false
+    }
+
+    package var authoredStateIdentityFields: [String] {
+        api.variables.compactMap { variable in
+            guard let type = program.variableTypes[variable.id], containsSourceNominal(type) else { return nil }
+            return variable.argumentLabel
+        }
+    }
+
+    package var authoredConfigurationIdentityFields: [String] {
+        program.layout.parameters.compactMap { parameter in
+            guard let type = program.bindingTypes[parameter.binder], containsSourceNominal(type) else { return nil }
+            return parameter.reference.name
+        }
+    }
+
+    package var terminalActionName: String? {
+        api.actions.first { program.layout.actions[$0.compiledAction.ordinal].isTermination }?.swiftIdentifier
+    }
+
+    package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] {
+        api.actions.compactMap { action in
+            let bindings = zip(program[action.compiledAction].bindings, action.bindings).filter { $0.1.isPublic }
+            let positions = bindings.enumerated().compactMap { position, binding -> Int? in
+                guard let type = program.bindingTypes[binding.0.binder], containsSourceNominal(type) else { return nil }
+                return position
+            }
+            guard !positions.isEmpty else { return nil }
+            return (action.swiftIdentifier.filter { $0 != "`" }, positions)
+        }
+    }
+
+    package var authoredDeliveryPayloadActions: [String] {
+        api.actions.compactMap { action in
+            let bindings = zip(program[action.compiledAction].bindings, action.bindings).filter { $0.1.isPublic }
+            guard !bindings.isEmpty, bindings.allSatisfy({ PairedMachines.isDeliveryPayloadType($0.0.generatedSwiftType) }) else {
+                return nil
+            }
+            return action.swiftIdentifier.filter { $0 != "`" }
+        }
+    }
+}
+
+/// Emits Swift through the same resolved-program visitor used by the source macro.
+package enum SwiftNativeCompiler {
+    static func hostTypeAlias(_ name: String, registered: String?) -> String? {
+        guard name != registered else { return nil }
+        return registered ?? "Machine." + name
+    }
+
+    package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
+        var emitter = SwiftEmitter(model: compilation)
+        if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
+            return try emitter.assumptionMembers()
+        }
+        var members = try emitter.machineMembers()
+        if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
+        var declarations: [DeclSyntax] = []
+        if compilation.authoredHeader?.configuration != nil {
+            declarations.append("""
+                static func Validation(_ name: \(raw: nativeStringType), label: \(raw: nativeStringType)? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
+                    configuration._validation(name, label: label)
+                }
+                """)
+        }
+        guard compilation.namespace else { return members + declarations }
+        let machineConformance = compilation.api.actions.isEmpty
+            ? "SwiftTLA.GeneratedModelMachine" : "SwiftTLA.PublicDispatchMachine"
+        if let pair = compilation.pair {
+            let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: machineConformance)") {
+                for member in members { member }
+            }
+            return try [DeclSyntax(machine)] + emitter.pairedMembers(pair)
+        }
+        let owner = compilation.typeName
+        var aliases: [DeclSyntax] = []
+        if let header = compilation.authoredHeader {
+            for name in [header.state, header.actions, header.configuration].compactMap({ $0 }) {
+                aliases.append("public typealias \(raw: name) = \(raw: owner).\(raw: name)")
+            }
+        }
+        let header = compilation.authoredHeader
+        for (role, registered) in [("State", header?.state), ("Action", header?.actions)] {
+            if let target = hostTypeAlias(role, registered: registered) {
+                declarations.append("public typealias \(raw: role) = \(raw: target)")
+            }
+        }
+        if header?.configuration == nil && !compilation.program.layout.parameters.isEmpty {
+            declarations.append("public typealias Configuration = Machine.Configuration")
+        }
+        if let effects = compilation.effectsType {
+            declarations.append("public typealias Effects = \(raw: effects).Declaration")
+            aliases.append("public typealias Effects = \(raw: owner).Effects")
+        }
+        let conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel, \(machineConformance)" :
+            (compilation.program.layout.parameters.isEmpty ? machineConformance : "SwiftTLA.ConfiguredGeneratedModel, \(machineConformance)")
+        let machine = try StructDeclSyntax("public struct Machine: \(raw: conformance)") {
+            for alias in aliases { alias }
+            for member in members { member }
+        }
+        if compilation.hasPublicActionDeclarations {
+            declarations.append("typealias Expect = Machine.Expect")
+        }
+        return [DeclSyntax(machine)] + declarations
+    }
+}

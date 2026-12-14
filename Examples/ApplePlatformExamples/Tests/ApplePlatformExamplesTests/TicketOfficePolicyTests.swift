@@ -62,7 +62,7 @@ struct TicketOfficePolicyTests {
 }
 
 private struct SeatPolicyEvidence: CustomTestStringConvertible {
-    let report: NativeCheckReport<TicketOffice.Machine>
+    let report: CheckReport<TicketOffice.Machine>
     let reserveFirst: Bool
 
     private var expected: ValidationExpectation { reserveFirst ? .satisfied : .violated }

@@ -1,7 +1,7 @@
 # Compiler entry points
 
 The attached macro and `CompiledModel` both pass a model declaration through
-`TLASpecVerifier.verifiedModel` and use the resulting `CompiledProgram`.
+`TLASpecVerifier.verifiedModel` and use the resulting `IRProgram`.
 Give them the same declaration, linked Swift metatypes, and configuration
 when comparing their output. The runtime result-builder value has its own
 consumers and can carry different information about Swift syntax and links.

@@ -20,7 +20,7 @@ let package = Package(
         .library(name: "SwiftTLAStandardLibraries", targets: ["SwiftTLAStandardLibraries"]),
         .library(name: "SwiftTLAPortChecker", targets: ["SwiftTLAPortChecker", "UpstreamParity"]),
         .library(name: "SwiftTLAModelExpansion", targets: ["SwiftTLAModelExpansion"]),
-        .library(name: "SwiftTLANativeCompiler", targets: ["SwiftTLANativeCompiler"])
+        .library(name: "SwiftTLACompiler", targets: ["SwiftTLACompiler"])
     ],
     dependencies: [
         .package(url: "https://github.com/RoyalPineapple/TLAPlusSyntax.git", exact: "0.1.1"),
@@ -48,7 +48,15 @@ let package = Package(
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
         ], swiftSettings: settings),
-        .target(name: "SwiftTLANativeCompiler", dependencies: [
+        // Every compiler phase, from parsing the Swift model to emitting Swift and TLA+ (Documentation/Compiler.md).
+        .target(name: "SwiftTLACompiler", dependencies: [
+            crypto,
+            .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+            .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
+            .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
+            .product(name: "PlusCalSyntax", package: "TLAPlusSyntax"),
+            .product(name: "TLCParser", package: "TLAPlusSyntax"),
+            .product(name: "TLCSyntax", package: "TLAPlusSyntax"),
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             "SwiftTLA",
             "SwiftTLACompilerSupport",
@@ -81,7 +89,7 @@ let package = Package(
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], swiftSettings: settings),
         .target(name: "SwiftTLAModelExpansion", dependencies: [
-            "SwiftTLA", "SwiftTLANativeCompiler", "SwiftTLACompilerSupport", "SwiftTLADeclarationExpansion", "SwiftTLAModelPluginMacro",
+            "SwiftTLA", "SwiftTLACompiler", "SwiftTLACompilerSupport", "SwiftTLADeclarationExpansion", "SwiftTLAModelPluginMacro",
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -120,7 +128,7 @@ let package = Package(
                 "SwiftTLA",
                 "SwiftTLAMacros",
                 "SwiftTLACompilerSupport",
-                "SwiftTLANativeCompiler",
+                "SwiftTLACompiler",
                 crypto,
                 .product(name: "PlusCalParser", package: "TLAPlusSyntax"),
                 .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
@@ -131,7 +139,7 @@ let package = Package(
             ],
             swiftSettings: settings
         ),
-        .target(name: "SwiftTLAPortChecker", dependencies: ["SwiftTLA", "UpstreamParity"], path: "Sources/TLCValidate")
+        .target(name: "SwiftTLAPortChecker", dependencies: ["SwiftTLA", "SwiftTLACompiler", "UpstreamParity"], path: "Sources/TLCValidate")
     ]
 )
 
@@ -167,7 +175,7 @@ if hasPorts {
             "UpstreamPorts", "UpstreamFormalModules",
             "UpstreamParity",
             "SwiftTLAModelExpansion", "PortTestScope",
-            "SwiftTLANativeCompiler",
+            "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
             crypto
         ], path: "Tests/SwiftTLAParityTests", swiftSettings: settings)
@@ -198,7 +206,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SwiftTLAMacros",
             "SwiftTLADeclarationExpansion", "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
             "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",
-            "SwiftTLANativeCompiler",
+            "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity",
             .product(name: "SwiftParser", package: "swift-syntax"),

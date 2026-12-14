@@ -50,7 +50,7 @@ source model → resolution and type checking → resolved program
                                                └→ TLA+ module + configuration → rendered bundle
 ```
 
-The syntax parser (`SpecParser`) defines what a `#spec` source model means.
+The syntax parser (`ModelParser`) defines what a `#spec` source model means.
 It is the producer of the source model: `@TLAModel` and `CompiledModel` parse
 the closure from source. `#spec` also expands to runtime result-builder
 calls, but the value they build is not a product input and is not kept in

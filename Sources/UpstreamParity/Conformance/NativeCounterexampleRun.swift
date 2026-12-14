@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import SwiftTLACompiler
 
 package struct NativeCounterexampleRun: Sendable {
     package let rendered: RenderedSpecification

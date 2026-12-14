@@ -1,5 +1,5 @@
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 
 public struct PortModel: Sendable {
     package let id: String

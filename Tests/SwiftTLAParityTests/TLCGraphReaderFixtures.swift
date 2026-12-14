@@ -6,6 +6,7 @@ import Synchronization
 #endif
 import Testing
 import SwiftTLA
+import SwiftTLACompiler
 @testable import UpstreamParity
 
 func testReferencePin() throws -> TLCReferencePin {

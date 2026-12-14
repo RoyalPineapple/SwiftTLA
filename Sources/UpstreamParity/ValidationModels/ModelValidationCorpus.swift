@@ -1,6 +1,6 @@
 import Foundation
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 
 private let fixtureModelRegistrations: [PortModel] = [
     .init(id: "checking-postcondition", file: "ValidationModels/CheckingPostcondition.swift", scenarios: { try CheckingPostconditionModel.Machine.validationScenarios() }),

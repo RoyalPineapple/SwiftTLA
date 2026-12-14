@@ -8,7 +8,7 @@ final class TicketOfficeDemo {
     private var office: TicketOffice.PurchaseSession?
     private(set) var display: TicketOffice.Display?
     private(set) var reserveFirst = true
-    private(set) var report: NativeCheckReport<TicketOffice.Machine>?
+    private(set) var report: CheckReport<TicketOffice.Machine>?
     private(set) var busy = false
     private(set) var lastAction: TicketOffice.Action?
     // A manual action can follow the witness or leave it. Only a matching prefix can continue.
@@ -68,7 +68,7 @@ final class TicketOfficeDemo {
         !busy && display?.enabled.contains(action) == true
     }
 
-    nonisolated static func check(configuration: TicketOffice.Configuration) throws -> NativeCheckReport<TicketOffice.Machine> {
+    nonisolated static func check(configuration: TicketOffice.Configuration) throws -> CheckReport<TicketOffice.Machine> {
         let start = try TicketOffice.Machine.makeMachine(configuration: configuration)
         // A sold seat is a valid stopping point. Search for a second owner.
         return try start.checkReport(properties: [.oneSeat], checkDeadlock: false, maximumStates: 32)

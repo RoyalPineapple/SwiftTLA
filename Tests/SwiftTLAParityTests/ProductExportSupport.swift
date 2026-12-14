@@ -1,7 +1,8 @@
 import SwiftTLACompilerSupport
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 
-extension CompiledSpecification {
+extension LoweredModule {
     /// The product export of a specification built at run time: the resolved program renders it,
     /// as `CompiledModel.render(validation:linking:)` does for a model read from source.
     ///
@@ -9,7 +10,7 @@ extension CompiledSpecification {
     /// run time has none, so a test names the finite domains its state and processes use.
     func productExport(registering domains: [any FiniteTLAValueDomain.Type] = []) throws -> RenderedSpecification {
         let metadata = SourceTypeMetadata(enums: domains.map { registeredDomain($0) })
-        return try CompiledProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: self)).render(validation: nil)
+        return try IRProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: self)).render(validation: nil)
     }
 }
 

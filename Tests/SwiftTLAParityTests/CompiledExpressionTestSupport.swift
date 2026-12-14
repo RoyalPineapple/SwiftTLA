@@ -1,7 +1,8 @@
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import Testing
 
-extension CompiledLayout {
+extension DeclTable {
   func testVariableID(named name: String) -> VariableID? {
     variables.first { $0.declaration.name == name }?.id
   }
@@ -43,7 +44,7 @@ func compiledValue(
     guard case .value(let initializer) = initialization else {
       throw CompiledEvaluationError.uninitializedVariable(variable)
     }
-    values[variable] = try CompiledEvaluator(variableValues: values, operators: compilation.semantics.operators)
+    values[variable] = try IREvaluator(variableValues: values, operators: compilation.semantics.operators)
       .evaluate(initializer)
   }
   let resultVariableID = try #require(compilation.layout.testVariableID(named: resultName))

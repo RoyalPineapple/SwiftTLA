@@ -1,5 +1,5 @@
 import Foundation
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import SwiftTLA
 
 package struct TemporalSymmetryCheckOutcome: Equatable, Sendable {
@@ -445,6 +445,5 @@ extension TemporalSymmetryCheck {
     }
     return permutations
   }
-
 
 }

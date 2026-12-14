@@ -248,11 +248,11 @@ generated machine behind actor isolation.
 
 ## Check the exported model with TLC
 
-In a verification tool that depends on `SwiftTLANativeCompiler`, pass the
+In a verification tool that depends on `SwiftTLACompiler`, pass the
 clock’s source file and the same typed validation selection to the compiler.
 
 ```swift
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 
 let compiled = try CompiledModel(contentsOf: clockSourceURL, declarationNamed: "ClockModel")
 let bundle = try compiled.render(validation: ClockChecks.clockSafety).tlaBundle

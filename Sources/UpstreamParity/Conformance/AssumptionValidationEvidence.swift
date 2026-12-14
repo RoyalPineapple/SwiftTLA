@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import SwiftTLACompiler
 
 package struct NativeAssumptionReport: Codable, Sendable {
     package let schema: String

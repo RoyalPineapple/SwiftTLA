@@ -164,7 +164,7 @@ public struct TicketOfficeView: View {
         .disabled(demo.busy)
     }
 
-    private func checkResult(_ report: NativeCheckReport<TicketOffice.Machine>) -> some View {
+    private func checkResult(_ report: CheckReport<TicketOffice.Machine>) -> some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 12) {
                 Text("At most one buyer holds a ticket").font(.headline)

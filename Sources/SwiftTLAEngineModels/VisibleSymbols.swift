@@ -27,7 +27,7 @@ import SwiftTLAMacros
 ///
 /// The statements of a step run in order, and each reads what the ones before it wrote.
 ///
-/// It replaces `FormalModuleClosure.validateImportedSymbols`. Each line of that code maps to a step:
+/// It replaces `ModuleLinker.validateImportedSymbols`. Each line of that code maps to a step:
 ///
 ///     for entry in entries {                                  -> `nextModule`
 ///         var symbols = Set(recursiveFuncs + definitions)     -> `nextLocal`, `insert`
@@ -41,49 +41,49 @@ import SwiftTLAMacros
 /// The hand-written code reported the first clashing symbol in the iteration order of a `Set`, which
 /// is not fixed; this one reports the first in the order the related module added its symbols.
 @TLAModel
-enum VisibleSymbols {
-    struct Configuration: Sendable {
-        let atomCount: Int
-        let chainOffsets: [Int]
-        let chainAtoms: [Int]
-        let moduleCount: Int
-        let localOffsets: [Int]
-        let locals: [Int]
-        let edgeOffsets: [Int]
-        let edgeTargets: [Int]
-        let edgeChains: [Int]
+package enum VisibleSymbols {
+    package struct Configuration: Sendable {
+        package let atomCount: Int
+        package let chainOffsets: [Int]
+        package let chainAtoms: [Int]
+        package let moduleCount: Int
+        package let localOffsets: [Int]
+        package let locals: [Int]
+        package let edgeOffsets: [Int]
+        package let edgeTargets: [Int]
+        package let edgeChains: [Int]
     }
 
-    struct State {
+    package struct State {
         /// Where each module's visible symbols start in `members`: `start[m] + 1` is the first.
-        var start: [Int]
-        var members: [Int] = []
+        package var start: [Int]
+        package var members: [Int] = []
         /// The intern table: entry `k` is the symbol `atomCount + k`, the atom `pairAtoms[k]` joined to the
         /// symbol `pairSymbols[k]`.
-        var pairAtoms: [Int] = []
-        var pairSymbols: [Int] = []
+        package var pairAtoms: [Int] = []
+        package var pairSymbols: [Int] = []
         /// The module being folded.
-        var module: Int = 0
+        package var module: Int = 0
         /// The position in `locals` of the local symbol read last.
-        var local: Int = 0
+        package var local: Int = 0
         /// The position in `edgeTargets` of the relationship read last.
-        var edge: Int = 0
+        package var edge: Int = 0
         /// The position in `members` of the related module's symbol read last.
-        var member: Int = 0
+        package var member: Int = 0
         /// Whether the symbol being added came from a relationship.
-        var fromEdge: Bool = false
+        package var fromEdge: Bool = false
         /// The symbol being formed, and the positions in `chainAtoms` still to apply: `low` through
         /// `position`, from the last to the first.
-        var value: Int = 0
-        var position: Int = 0
-        var low: Int = 0
+        package var value: Int = 0
+        package var position: Int = 0
+        package var low: Int = 0
         /// The entry of the intern table compared last.
-        var probe: Int = 0
+        package var probe: Int = 0
         /// The first symbol the module showed twice, or zero.
-        var clash: Int = 0
+        package var clash: Int = 0
     }
 
-    enum Action: String, CaseIterable, Sendable {
+    package enum Action: String, CaseIterable, Sendable {
         case nextModule
         case finish
         case nextLocal
@@ -97,7 +97,7 @@ enum VisibleSymbols {
         case Terminating
     }
 
-    static var spec: TLASpec {
+    package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self,
               named: "VisibleSymbols") { (initialScope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: initialScope,
@@ -316,7 +316,7 @@ extension VisibleSymbols.Configuration {
     /// Atoms numbered from one up to `atomCount`. `chains[c - 1]` lists the atoms of chain `c`;
     /// `locals[m - 1]` lists the chains of the local symbols of module `m`; `edges[m - 1]` lists the
     /// related module and the namespace chain of each relationship of module `m`.
-    init(atomCount: Int, chains: [[Int]], locals: [[Int]], edges: [[(module: Int, chain: Int)]]) {
+    package init(atomCount: Int, chains: [[Int]], locals: [[Int]], edges: [[(module: Int, chain: Int)]]) {
         self.init(atomCount: atomCount,
                   chainOffsets: chains.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
                   chainAtoms: Array(chains.joined()),
@@ -333,7 +333,7 @@ extension VisibleSymbols.Configuration {
     /// a last `nextLocal` and a last `nextEdge`; each symbol takes a step to read it, a `qualify` and an
     /// `insert`, and each atom it is qualified with takes a `qualify` and an `intern` step for each entry
     /// of the table, which holds at most one entry for each atom of each symbol.
-    var stepBound: Int {
+    package var stepBound: Int {
         var sizes = [0]
         for module in 1..<(moduleCount + 1) {
             sizes.append(localOffsets[module] - localOffsets[module - 1]

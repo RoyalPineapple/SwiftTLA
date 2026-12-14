@@ -52,51 +52,51 @@ import SwiftTLAMacros
 /// Each step that writes an array element is a `Do` step with no condition, so the generated machine
 /// writes the array's own buffer.
 @TLAModel
-enum ShortestTraceSearch {
-    struct Configuration: Sendable {
-        let stateCount: Int
+package enum ShortestTraceSearch {
+    package struct Configuration: Sendable {
+        package let stateCount: Int
         /// One entry for each state and one more: the number of edges that leave earlier states.
-        let offsets: [Int]
-        let targets: [Int]
-        let initial: [Int]
+        package let offsets: [Int]
+        package let targets: [Int]
+        package let initial: [Int]
         /// The state to find a trace to, or zero to visit every reachable state.
-        let goal: Int
+        package let goal: Int
     }
 
-    struct State {
+    package struct State {
         /// One for an initial state, one more than the level of the state it was found from for any
         /// other visited state, zero for a state not visited.
-        var level: [Int]
+        package var level: [Int]
         /// The state each state was found from. Zero for an initial state and for a state not visited.
-        var parent: [Int]
+        package var parent: [Int]
         /// The position in `targets` of the edge each state was found by. Zero where `parent` is zero.
-        var parentEdge: [Int]
+        package var parentEdge: [Int]
         /// Visited states in the order of discovery.
-        var queue: [Int] = []
+        package var queue: [Int] = []
         /// Initial states read so far. The one read last is `initial[admitted]`.
-        var admitted: Int = 0
+        package var admitted: Int = 0
         /// States taken from the queue so far. The one taken last is `queue[head]`.
-        var head: Int = 0
+        package var head: Int = 0
         /// The state taken last, `queue[head]`: its edges are being read. Zero before the first is taken.
-        var current: Int = 0
+        package var current: Int = 0
         /// The position in `targets` of the last edge of `current` that has been dealt with.
-        var edge: Int = 0
+        package var edge: Int = 0
         /// The state being considered for a visit: the initial state read last, or the target of the edge
         /// after `edge`.
-        var candidate: Int = 0
+        package var candidate: Int = 0
         /// The goal has a level.
-        var found: Bool = false
+        package var found: Bool = false
         /// The next state to write into the trace, zero when there is none.
-        var walker: Int = 0
+        package var walker: Int = 0
         /// The trace from an initial state to the goal. Empty until the goal is found; then one entry for each
         /// level of the goal, zero until written.
-        var trace: [Int] = []
+        package var trace: [Int] = []
         /// For each entry of `trace`, the position in `targets` of the edge that leads to it. Zero for the
         /// initial state and for an entry not yet written.
-        var traceEdges: [Int] = []
+        package var traceEdges: [Int] = []
     }
 
-    enum Action: String, CaseIterable, Sendable {
+    package enum Action: String, CaseIterable, Sendable {
         case admit
         case take
         case endSearch
@@ -112,7 +112,7 @@ enum ShortestTraceSearch {
         case Terminating
     }
 
-    static var spec: TLASpec {
+    package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self,
               named: "ShortestTraceSearch") { (initialScope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: initialScope,
@@ -346,5 +346,5 @@ extension ShortestTraceSearch.Configuration {
     /// A step limit no run reaches. Reading the initial states takes at most two steps for each and one
     /// to leave the loop. Each state is taken once, discovered once and put in the trace once, and each of
     /// those returns to a step that selects the next one. Each edge is read once.
-    var stepBound: Int { 2 * initial.count + targets.count + 6 * stateCount + 8 }
+    package var stepBound: Int { 2 * initial.count + targets.count + 6 * stateCount + 8 }
 }

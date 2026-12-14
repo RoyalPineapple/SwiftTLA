@@ -138,4 +138,4 @@ In Xcode, use **Add Package Dependencies** with the same URL, revision and produ
 
 ## Documentation
 
-[Swift Testing walkthrough](Documentation/GettingStarted.md) · [Language guide](Documentation/DSLDesign.md) · [Generated machines](Documentation/GeneratedMachines.md) · [SwiftTLA in practice](Documentation/SwiftTLAInPractice.md)
+[Swift Testing walkthrough](Documentation/GettingStarted.md) · [Language guide](Documentation/DSLDesign.md) · [Generated machines](Documentation/GeneratedMachines.md) · [SwiftTLA in practice](Documentation/SwiftTLAInPractice.md) · [How the compiler works](Documentation/Compiler.md)

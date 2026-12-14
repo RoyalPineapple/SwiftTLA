@@ -3,7 +3,7 @@ import Bluetooth
 import CoreBluetooth
 import Foundation
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import XCTest
 
 final class GeneratedAppleModelTests: XCTestCase {

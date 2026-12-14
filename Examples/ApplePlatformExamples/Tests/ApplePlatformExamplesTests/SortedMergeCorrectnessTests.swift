@@ -1,6 +1,6 @@
 import MergeAlgorithm
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import XCTest
 
 /// Every nondecreasing list over `values` with at most `maximumCount` elements.

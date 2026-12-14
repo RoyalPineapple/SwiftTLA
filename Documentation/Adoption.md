@@ -57,7 +57,7 @@ Pin a published commit containing the API the client uses. The historical
 `0.1.0` tag resolves to `610283d522ee7fc42a8bad3a7c8397cdfdebac87` and exports
 `SwiftTLA` and `SwiftTLAMacros`. The published pre-9S baseline
 `19f22fad7ad87a6f4c8cddc18ebd9f96f7e9f2e7` adds `checkReport` and the separate
-`SwiftTLANativeCompiler` product. Direct public replay, portable authored IDs
+`SwiftTLACompiler` product. Direct public replay, portable authored IDs
 and `Coverage.oneLineSummary` used in the Draft Save walkthrough require the
 9S revision containing those changes.
 

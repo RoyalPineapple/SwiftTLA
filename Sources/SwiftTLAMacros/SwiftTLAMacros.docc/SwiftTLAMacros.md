@@ -53,7 +53,7 @@ style.
 ## Compiler outcomes
 
 `try CompiledModel(contentsOf: sourceURL, declarationNamed: "Model")`, from
-`SwiftTLANativeCompiler`, returns the compiled specification used by formal
+`SwiftTLACompiler`, returns the compiled specification used by formal
 rendering and bounded checking. The `spec` declaration is what the compiler reads
 from source; its run-time value is not what the generated machine or the exported
 TLA+ come from. `makeMachine()` evaluates generated initialization

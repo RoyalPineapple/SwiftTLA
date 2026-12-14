@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import SwiftTLA
+import SwiftTLACompiler
 @testable import UpstreamParity
 @Suite(.serialized)
 struct TLCGraphReaderTests {
