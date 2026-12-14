@@ -14,7 +14,6 @@ private enum StructuredCarModel {
         static var defaultValue: Self { .north }
         static let finiteValues = allCases
 
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     enum Door: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
@@ -24,7 +23,6 @@ private enum StructuredCarModel {
         static var defaultValue: Self { .closed }
         static let finiteValues = allCases
 
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     struct CarState: Hashable, Sendable, FormalCollectionElement {
@@ -46,7 +44,7 @@ private enum StructuredCarModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "StructuredCar") { state in
-            let structuredCar = Algorithm(label: "StructuredCar") {
+            Algorithm("structuredCar", label: "StructuredCar") {
 
                 Each(Car.all) { car in
                     Do(Action.Label.open, when: state.cars[car].door == Door.closed) {
@@ -54,7 +52,6 @@ private enum StructuredCarModel {
                     }
                 }
             }
-            structuredCar
         }
     }
 }

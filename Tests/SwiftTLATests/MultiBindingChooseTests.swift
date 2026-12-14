@@ -50,7 +50,7 @@ private enum MultiBindingChooseModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "MultiBindingChoose") { state in
-            let multiBindingChoose = Algorithm(label: "MultiBindingChoose") {
+            Algorithm("multiBindingChoose", label: "MultiBindingChoose") {
                 Each(Node.all) { _ in
                     Do(Action.choose) {
                         Choose(1...2, 10...11) { first, second in
@@ -59,7 +59,6 @@ private enum MultiBindingChooseModel {
                     }
                 }
             }
-            multiBindingChoose
         }
     }
 }

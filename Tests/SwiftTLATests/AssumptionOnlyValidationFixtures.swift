@@ -7,10 +7,8 @@ struct AssumptionOnlyFixture: Sendable {
         #spec("AssumptionOnlyFixture") { scope in
             let limit = scope.parameter(as: Int.self, in: 0...3)
             Assume(limit % 2 == 0)
-            let even = Validation(label: "Even value") { Bind(limit, to: 2) }.checkingDeadlock(false)
-            even
-            let odd = Validation(label: "Odd value") { Bind(limit, to: 3) }.checkingDeadlock(false)
-            odd
+            Validation("even", label: "Even value") { Bind(limit, to: 2) }.checkingDeadlock(false)
+            Validation("odd", label: "Odd value") { Bind(limit, to: 3) }.checkingDeadlock(false)
         }
     }
 }
@@ -22,10 +20,8 @@ struct PrintedAssumptionFixture: Sendable {
             Extends(.tlc)
             let limit = scope.parameter(as: Int.self, in: 0...3)
             Assume((limit == 2 && PrintT(limit)) || Print("No solution", returning: limit) == 3)
-            let solution = Validation { Bind(limit, to: 2) }.checkingDeadlock(false)
-            solution
-            let fallback = Validation { Bind(limit, to: 3) }.checkingDeadlock(false)
-            fallback
+            Validation("solution") { Bind(limit, to: 2) }.checkingDeadlock(false)
+            Validation("fallback") { Bind(limit, to: 3) }.checkingDeadlock(false)
         }
     }
 }

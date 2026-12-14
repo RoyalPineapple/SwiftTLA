@@ -78,13 +78,12 @@ struct StatementMacroBindingTests {
             enum Action: String, CaseIterable, Sendable { case apply }
             static var spec: TLASpec {
                 #spec(State.self, actions: Action.self) { state in
-                    let algorithm = Algorithm(label: "MalformedMacro") {
+                    Algorithm("algorithm", label: "MalformedMacro") {
                         let copy = Macro { (target: MacroParameter<Int>, value: MacroParameter<Int>) in
                             Assign(target, to: value.expr)
                         }
                         Do(Action.apply) { \(invocation) }
                     }
-                    algorithm
                 }
             }
         }

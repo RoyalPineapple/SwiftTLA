@@ -17,10 +17,9 @@ struct GeneratedMachineDocumentationTests {
                 static var spec: TLASpec {
                     #spec(State.self, actions: Action.self) { state in
                         Do(Action.copy) { Assign(state.value, to: 3) }
-                        let control = Algorithm {
+                        Algorithm("control") {
                             Do(Action.resetThenCopy) { Assign(state.value, to: 4) }
                         }
-                        control
                     }
                 }
             }
@@ -234,11 +233,10 @@ struct GeneratedMachineDocumentationTests {
                 enum Action: String, CaseIterable, Sendable { case tick }
                 static var spec: TLASpec {
                     #spec(State.self, actions: Action.self, named: "HourRangeFixture") { state in
-                        let clock = Algorithm {
+                        Algorithm("clock") {
                             Loop(Action.tick) { Assign(state.hour, to: state.hour + 1) }
                             Invariant("ValidHour") { state.hour >= 0 && state.hour <= 23 }
                         }
-                        clock
                     }
                 }
             }

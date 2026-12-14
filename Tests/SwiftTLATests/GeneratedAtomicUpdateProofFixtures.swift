@@ -14,11 +14,10 @@ enum GeneratedAtomicCopyProofModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GeneratedAtomicCopyProofModel") { state in
-            let copy = Do(Action.copy) {
+            Do(Action.copy) {
                 Assign(state.first, to: state.second)
                 Assign(state.second, to: state.first)
             }
-            copy
         }
     }
 }
@@ -36,11 +35,10 @@ enum RenamedAtomicCopyProofModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "RenamedAtomicCopyProofModel") { state in
-            let copy = Do(Action.copy) {
+            Do(Action.copy) {
                 Assign(state.left, to: state.right)
                 Assign(state.right, to: state.left)
             }
-            copy
         }
     }
 }
@@ -211,8 +209,7 @@ enum GeneratedMixedPrefixOverflowModel {
                     Assign(state.flag, to: false)
                 }
             }
-            let validation = Validation(label: "Overflow") {}
-            validation
+            Validation("validation", label: "Overflow") {}
         }
     }
 }

@@ -42,8 +42,7 @@ package enum IndependentAtomicSteps {
                 Assign(state.copied, to: state.value)
             }
             Invariant("ordered") { state.value == state.copied && state.value >= 0 && state.value <= 2 }
-            let Complete = Validation {}
-            Complete
+            Validation("Complete") {}
         }
     }
 }

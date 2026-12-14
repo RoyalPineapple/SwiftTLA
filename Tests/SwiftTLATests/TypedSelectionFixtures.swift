@@ -13,14 +13,13 @@ enum IncreasingSelection {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let increasingSelection = Algorithm(label: "IncreasingSelection") {
+            Algorithm("increasingSelection", label: "IncreasingSelection") {
                 While(Action.advance, true) {
                     Assign(state.position, to: Select(from: Set<Int>([1, 2, 3])) { candidate in
                         candidate.expr > state.position
                     })
                 }
             }
-            increasingSelection
         }
     }
 }
@@ -38,12 +37,11 @@ enum ClosedMissingSelection {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let closedMissingSelection = Algorithm {
+            Algorithm("closedMissingSelection") {
                 Do(Action.advance) {
                     Assign(state.position, to: Select(from: Set<Int>([1])) { _ in false })
                 }
             }
-            closedMissingSelection
         }
     }
 }
@@ -61,12 +59,11 @@ enum MissingStringSelection {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let missingStringSelection = Algorithm {
+            Algorithm("missingStringSelection") {
                 Do(Action.select) {
                     Assign(state.selected, to: Select(from: Set<FormalString>(["alpha"])) { _ in false })
                 }
             }
-            missingStringSelection
         }
     }
 }
@@ -84,12 +81,11 @@ enum NestedMissingSelection {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let nestedMissingSelection = Algorithm {
+            Algorithm("nestedMissingSelection") {
                 Do(Action.advance) {
                     Assign(state.position, to: Select(from: Set<Int>([1])) { _ in false } + 1)
                 }
             }
-            nestedMissingSelection
         }
     }
 }
@@ -131,12 +127,11 @@ enum NestedOverflowSelection {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let nestedOverflowSelection = Algorithm {
+            Algorithm("nestedOverflowSelection") {
                 Do(Action.advance) {
                     Assign(state.position, to: Select(from: Set<Int>([9_223_372_036_854_775_807])) { _ in true } + 1)
                 }
             }
-            nestedOverflowSelection
         }
     }
 }
@@ -154,12 +149,11 @@ enum BooleanSelection {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "BooleanSelection") { state in
-            let booleanSelection = Algorithm {
+            Algorithm("booleanSelection") {
                 Do(Action.select) {
                     Assign(state.flag, to: Select(from: Set<Bool>([true, false])) { _ in true })
                 }
             }
-            booleanSelection
         }
     }
 }
@@ -185,12 +179,11 @@ enum EnumSelection {
         #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 selected: .value(Mode.zed))
-            let enumSelection = Algorithm {
+            Algorithm("enumSelection") {
                 Do(Action.select) {
                     Assign(state.selected, to: Select(from: Mode.all) { _ in true })
                 }
             }
-            enumSelection
         }
     }
 }
@@ -208,12 +201,11 @@ enum StringSelection {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let stringSelection = Algorithm {
+            Algorithm("stringSelection") {
                 Do(Action.select) {
                     Assign(state.selected, to: Select(from: Set<FormalString>(["zed", "alpha"])) { _ in true })
                 }
             }
-            stringSelection
         }
     }
 }
@@ -231,12 +223,11 @@ enum CanonicalUnicodeStringSelection {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let canonicalUnicodeStringSelection = Algorithm {
+            Algorithm("canonicalUnicodeStringSelection") {
                 Do(Action.select) {
                     Assign(state.selected, to: Select(from: Set<FormalString>(["é", "z"])) { _ in true })
                 }
             }
-            canonicalUnicodeStringSelection
         }
     }
 }
@@ -279,12 +270,11 @@ enum SequenceSelection {
         #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 selected: .value([2]))
-            let sequenceSelection = Algorithm {
+            Algorithm("sequenceSelection") {
                 Do(Action.select) {
                     Assign(state.selected, to: Select(from: Set<[Int]>([[2], [1, 0], [1]])) { _ in true })
                 }
             }
-            sequenceSelection
         }
     }
 }
@@ -305,7 +295,7 @@ enum ConditionalSelectionFailure {
         #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 attempt: .oneOf(SetExpr<Bool>.literal(false, true)))
-            let conditionalSelectionFailure = Algorithm {
+            Algorithm("conditionalSelectionFailure") {
                 Do(Action.select) {
                     If(state.attempt) {
                         Assign(state.selected, to: Select(from: Set<Int>([1])) { _ in false })
@@ -314,7 +304,6 @@ enum ConditionalSelectionFailure {
                     }
                 }
             }
-            conditionalSelectionFailure
         }
     }
 }
@@ -332,7 +321,7 @@ enum ConditionalChoiceConditionFailure {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let conditionalChoiceConditionFailure = Algorithm {
+            Algorithm("conditionalChoiceConditionFailure") {
                 Do(Action.select) {
                     If(Select(from: Set<Bool>([true])) { _ in false }) {
                         Assign(state.selected, to: 1)
@@ -341,7 +330,6 @@ enum ConditionalChoiceConditionFailure {
                     }
                 }
             }
-            conditionalChoiceConditionFailure
         }
     }
 }
@@ -363,12 +351,11 @@ enum DynamicSequenceSelection {
             let state = State.initially(in: initialScope,
                 candidates: .value(Set<[Int]>([[2], [1, 0], [1]])),
                 selected: .value([2]))
-            let dynamicSequenceSelection = Algorithm {
+            Algorithm("dynamicSequenceSelection") {
                 Do(Action.select) {
                     Assign(state.selected, to: Select(from: state.candidates) { _ in true })
                 }
             }
-            dynamicSequenceSelection
         }
     }
 }
@@ -390,12 +377,11 @@ enum DynamicBooleanSequenceSelection {
             let state = State.initially(in: initialScope,
                 candidates: .value(Set<[Bool]>([[true], [false, true], [false]])),
                 selected: .value([true]))
-            let dynamicBooleanSequenceSelection = Algorithm {
+            Algorithm("dynamicBooleanSequenceSelection") {
                 Do(Action.select) {
                     Assign(state.selected, to: Select(from: state.candidates) { _ in true })
                 }
             }
-            dynamicBooleanSequenceSelection
         }
     }
 }

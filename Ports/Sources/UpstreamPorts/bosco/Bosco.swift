@@ -8,10 +8,13 @@ import SwiftTLAMacros
 package enum BoscoModel {
     package enum Echo: String, CaseIterable, Sendable {
         case zero = "ECHO0", one = "ECHO1"
-        package static var defaultValue: Self { .zero }
     }
 
-    package struct Vote: Hashable, FormalCollectionElement {
+    package enum Phase: String, CaseIterable, Sendable {
+        case v0 = "V0", v1 = "V1", s0 = "S0", s1 = "S1", d0 = "D0", d1 = "D1", u0 = "U0", u1 = "U1"
+    }
+
+    package struct Vote: Hashable {
         package let sender: Int
         package let echo: Echo
     }
@@ -23,9 +26,9 @@ package enum BoscoModel {
     }
 
     package struct State {
-        @TLAName("pc") package var phase: [Int: FormalString]
-        @TLAName("rcvd") package var received: [Int: FormalSet<Vote>]
-        package var sent: FormalSet<Vote> = FormalSet<Vote>()
+        @TLAName("pc") package var phase: [Int: Phase]
+        @TLAName("rcvd") package var received: [Int: Set<Vote>]
+        package var sent: Set<Vote> = Set<Vote>()
     }
 
     package enum Action: Hashable, Sendable {
@@ -48,8 +51,8 @@ package enum BoscoModel {
             let byzantineVotes = faulty.flatMapping { sender in echoes.mapping { echo in Vote.expression(sender: sender, echo: echo) } }
 
             let state = State.initially(in: scope,
-                phase: .oneOf(Functions(from: correct, to: Set<FormalString>(["V0", "V1"]))),
-                received: .value(Dictionary<Int, FormalSet<Vote>>.mapping(over: correct) { _ in FormalSet<Vote>() }))
+                phase: .oneOf(Functions(from: correct, to: Set<Phase>([.v0, .v1]))),
+                received: .value(Dictionary<Int, Set<Vote>>.mapping(over: correct) { _ in Set<Vote>() }))
 
             Do(Action.Label.receiveAndAdvance, over: correct) { process in
                 With(Subsets(of: state.sent.union(byzantineVotes))) { inbox in
@@ -59,24 +62,24 @@ package enum BoscoModel {
                     let ones = inbox.filter { vote in vote.echo == Echo.one }.count
                     let reachedQuorum = inbox.mapping { vote in vote.sender }.count >= population - tolerance
                     Either {
-                        When(state.phase[process] == "V0") {
+                        When(state.phase[process] == Phase.v0) {
                             state.sent.insert(Vote.expression(sender: process, echo: Echo.zero))
-                            state.phase[process].set("S0")
+                            state.phase[process].set(Phase.s0)
                         }
-                        When(state.phase[process] == "V1") {
+                        When(state.phase[process] == Phase.v1) {
                             state.sent.insert(Vote.expression(sender: process, echo: Echo.one))
-                            state.phase[process].set("S1")
+                            state.phase[process].set(Phase.s1)
                         }
-                        When(reachedQuorum && (state.phase[process] == "S0" || state.phase[process] == "S1")) {
+                        When(reachedQuorum && (state.phase[process] == Phase.s0 || state.phase[process] == Phase.s1)) {
                             Either {
-                                When(zeros >= decideAt) { state.phase[process].set("D0") }
-                                When(ones >= decideAt) { state.phase[process].set("D1") }
+                                When(zeros >= decideAt) { state.phase[process].set(Phase.d0) }
+                                When(ones >= decideAt) { state.phase[process].set(Phase.d1) }
                                 When(zeros < decideAt && ones < decideAt) {
                                     Either {
-                                        When(zeros >= proposeAt && ones < proposeAt) { state.phase[process].set("U0") }
-                                        When(ones >= proposeAt && zeros < proposeAt) { state.phase[process].set("U1") }
+                                        When(zeros >= proposeAt && ones < proposeAt) { state.phase[process].set(Phase.u0) }
+                                        When(ones >= proposeAt && zeros < proposeAt) { state.phase[process].set(Phase.u1) }
                                         When(zeros >= proposeAt && ones >= proposeAt) {
-                                            state.phase[process].set(If(state.phase[process] == "S0", then: "U0", else: "U1"))
+                                            state.phase[process].set(If(state.phase[process] == Phase.s0, then: Phase.u0, else: Phase.u1))
                                         }
                                     }
                                 }
@@ -88,15 +91,15 @@ package enum BoscoModel {
             }
             Invariant("TypeOK") {
                 state.sent.isSubset(of: messages)
-                Functions(from: correct, to: Set<FormalString>(["V0", "V1", "S0", "S1", "D0", "D1", "U0", "U1"])).contains(state.phase)
+                Functions(from: correct, to: Phase.all).contains(state.phase)
                 state.received.keys == correct && correct.allSatisfy { process in state.received[process].isSubset(of: messages) }
             }
-            let decidedZero = correct.contains { process in state.phase[process] == "D0" }
-            let decidedOne = correct.contains { process in state.phase[process] == "D1" }
+            let decidedZero = correct.contains { process in state.phase[process] == Phase.d0 }
+            let decidedOne = correct.contains { process in state.phase[process] == Phase.d1 }
             Invariant("Lemma3_0") { !decidedZero || !decidedOne }
             Invariant("Lemma3_1") { !decidedOne || !decidedZero }
-            Invariant("Lemma4_0") { !decidedZero || !correct.contains { process in state.phase[process] == "U1" } }
-            Invariant("Lemma4_1") { !decidedOne || !correct.contains { process in state.phase[process] == "U0" } }
+            Invariant("Lemma4_0") { !decidedZero || !correct.contains { process in state.phase[process] == Phase.u1 } }
+            Invariant("Lemma4_1") { !decidedOne || !correct.contains { process in state.phase[process] == Phase.u0 } }
         }
     }
 }

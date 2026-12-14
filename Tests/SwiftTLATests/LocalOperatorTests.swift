@@ -67,12 +67,11 @@ private enum GeneratedTypedLocalRecursionModel {
                 }, in: { recursion in recursion(4) })
             )
             Invariant("CountsDown") { FormalCall(as: Int.self, "CountDown") == 0 }
-            let generatedTypedLocalRecursionModel = Algorithm(label: "GeneratedTypedLocalRecursionModel") {
+            Algorithm("generatedTypedLocalRecursionModel", label: "GeneratedTypedLocalRecursionModel") {
                 Do(Action.advance) {
                     Assign(state.counter, to: state.counter.expr + 1)
                 }
             }
-            generatedTypedLocalRecursionModel
         }
     }
 }
@@ -95,12 +94,11 @@ private enum GeneratedTypedFormalDefinitionAlgorithm {
                     If(current == 0, then: true, else: recursion(current.expr - 1))
                 }, in: { recursion in recursion(ballot) })
             }
-            let generatedTypedFormalDefinitionAlgorithm = Algorithm(label: "GeneratedTypedFormalDefinitionAlgorithm") {
+            Algorithm("generatedTypedFormalDefinitionAlgorithm", label: "GeneratedTypedFormalDefinitionAlgorithm") {
                 Do(Action.advance) {
                     Assign(state.counter, to: state.counter.expr + 1)
                 }
             }
-            generatedTypedFormalDefinitionAlgorithm
         }
     }
 }
@@ -125,12 +123,11 @@ private enum GeneratedTopLevelTypedFormalDefinitionModel {
                 }, in: { recursion in recursion(ballot) })
             }
             Invariant("SafeAtStart") { FormalCall(as: Bool.self, "SafeAt", 0) }
-            let generatedTopLevelTypedFormalDefinitionModel = Algorithm(label: "GeneratedTopLevelTypedFormalDefinitionModel") {
+            Algorithm("generatedTopLevelTypedFormalDefinitionModel", label: "GeneratedTopLevelTypedFormalDefinitionModel") {
                 Do(Action.advance) {
                     Assign(state.counter, to: state.counter.expr + 1)
                 }
             }
-            generatedTopLevelTypedFormalDefinitionModel
         }
     }
 }

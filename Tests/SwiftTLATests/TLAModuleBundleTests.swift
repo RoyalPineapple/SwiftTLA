@@ -30,10 +30,9 @@ private enum ImportedFormalModuleGeneratedModel {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "WF_ImportedFormalModuleGeneratedModel") { state in
             Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2))
-            let importedFormalModuleGeneratedModel = Algorithm(label: "ImportedFormalModuleGeneratedModel") {
+            Algorithm("importedFormalModuleGeneratedModel", label: "ImportedFormalModuleGeneratedModel") {
                 Do(Action.keep) { Assign(state.value, to: state.value.expr) }
             }
-            importedFormalModuleGeneratedModel
         }
     }
 }
@@ -52,10 +51,9 @@ private enum InstancedFormalModuleGeneratedModel {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "InstancedFormalModuleGeneratedModel") { state in
             Instance("Folding", of: Folds.module)
-            let instancedFormalModuleGeneratedModel = Algorithm(label: "InstancedFormalModuleGeneratedModel") {
+            Algorithm("instancedFormalModuleGeneratedModel", label: "InstancedFormalModuleGeneratedModel") {
                 Do(Action.keep) { Assign(state.value, to: state.value.expr) }
             }
-            instancedFormalModuleGeneratedModel
         }
     }
 }

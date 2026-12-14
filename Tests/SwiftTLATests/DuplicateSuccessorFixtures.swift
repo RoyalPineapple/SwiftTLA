@@ -5,11 +5,8 @@ import SwiftTLAMacros
 /// and equal dictionaries built in different insertion orders.
 @TLAModel
 package enum DuplicateUnionSuccessorModel {
-    package enum Tag: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case none = "None"
-        package static var defaultValue: Self { .none }
-        package static let finiteValues = allCases
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum Tag: CaseIterable {
+        @TLAName("None") case none
     }
     package struct Mark: Hashable, Sendable, FormalCollectionElement {
         package let label: FormalString

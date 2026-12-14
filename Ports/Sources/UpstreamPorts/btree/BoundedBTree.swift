@@ -5,24 +5,30 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum BoundedBTree {
-    package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case absent = "nil", missing, x, y, z, ready
-        case get = "get_value", find = "find_leaf_to_add", which = "which_to_split", add = "add_to_leaf"
-        case splitLeaf = "split_leaf", splitInner = "split_inner", rootLeaf = "split_root_leaf"
-        case rootInner = "split_root_inner", update = "update_leaf"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum Atom: CaseIterable {
+        @TLAName("nil") case absent
+        case missing, x, y, z, ready
+        @TLAName("get_value") case get
+        @TLAName("find_leaf_to_add") case find
+        @TLAName("which_to_split") case which
+        @TLAName("add_to_leaf") case add
+        @TLAName("split_leaf") case splitLeaf
+        @TLAName("split_inner") case splitInner
+        @TLAName("split_root_leaf") case rootLeaf
+        @TLAName("split_root_inner") case rootInner
+        @TLAName("update_leaf") case update
     }
     package typealias Index = Pair<Int,Int>
     package typealias Node = OneOf<Int,Atom>
     package typealias Entry = OneOf<Int,Atom>
     package typealias Arguments = [Entry]
     package typealias Argument = OneOf<Arguments,Atom>
-    package typealias Reply = OneOf<FormalString,Atom>
+    package typealias Reply = OneOf<String,Atom>
     package struct Configuration {
         @TLAName("MaxKey") package let maxKey: Int
         @TLAName("MaxNode") package let maxNode: Int
         @TLAName("MaxOccupancy") package let capacity: Int
-        @TLAName("Vals") @TLADomain(Subsets(of:Atom.all.assuming(FormalSet<Atom>.self))) package let values: FormalSet<Atom>
+        @TLAName("Vals") package let values: Set<Atom>
     }
 
     package struct State {
@@ -252,7 +258,7 @@ package enum BoundedBTree {
                 IntRange(1,through:machineState.toSplit.count).allSatisfy { i in nodes.contains(machineState.toSplit[i]) }
                 machineState.op == noReply || machineState.op == Reply.first("get") || machineState.op == Reply.first("insert") || machineState.op == Reply.first("update")
                 machineState.ret == noReply || machineState.ret == Reply.second(Atom.missing) || machineState.ret == Reply.first("ok") || machineState.ret == Reply.first("error") || values.contains { v in machineState.ret == Reply.second(v) }
-                FormalSet<Atom>([.ready,.get,.find,.which,.add,.splitLeaf,.splitInner,.rootLeaf,.rootInner,.update]).contains(machineState.state)
+                Set<Atom>([.ready,.get,.find,.which,.add,.splitLeaf,.splitInner,.rootLeaf,.rootInner,.update]).contains(machineState.state)
             }
             Invariant("InnersMustHaveLast") { inners.allSatisfy { n in machineState.lastOf[n] != noNode } }
             Invariant("LeavesCantHaveLast") { leaves.allSatisfy { n in machineState.lastOf[n] == noNode } }
@@ -270,11 +276,7 @@ package enum BoundedBTree {
 package enum BoundedBTreeChecks {
     package typealias Run = BoundedBTree.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws {
-            try .run("Upstream",
-                     configuration: .init(maxKey: 4, maxNode: 8, capacity: 2, values: [.x, .y, .z]),
-                     checking: [.TypeOk, .InnersMustHaveLast, .LeavesCantHaveLast, .KeyOrderPreserved, .KeysInLeavesAreUnique, .FreeNodesRemain])
-        }
-    }
+    package static let upstream = Run.run("Upstream",
+        configuration: .init(maxKey: 4, maxNode: 8, capacity: 2, values: [.x, .y, .z]),
+        checking: [.TypeOk, .InnersMustHaveLast, .LeavesCantHaveLast, .KeyOrderPreserved, .KeysInLeavesAreUnique, .FreeNodesRemain])
 }

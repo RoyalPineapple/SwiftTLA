@@ -3,26 +3,26 @@ import SwiftTLAMacros
 
 @TLAModel
 public enum GeneratedTypedSurface {
-  public struct Packet: Hashable, Sendable, FormalCollectionElement {
+  public struct Packet: Hashable, Sendable {
     let count: Int
     let ready: Bool
     let labels: Set<Step>
     let text: String
   }
 
-  public enum Step: String, CaseIterable, FormalCollectionElement {
+  public enum Step: String, CaseIterable {
     case advance
   }
 
   public struct State {
     public var value: Int
     public var packet: Packet
-    public var archive: FormalSet<Packet>
+    public var archive: Set<Packet>
 
     public static var initial: Self {
       .init(value: 0,
         packet: Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"),
-        archive: FormalSet<Packet>([
+        archive: Set<Packet>([
           Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"),
           Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")]))
     }
@@ -96,7 +96,7 @@ guard let formalPacket = projection.value(for: packetToken),
 @TLAModel
 enum SparseDictionarySurface {
   typealias Slots = [Int: Int]
-  typealias Flags = FormalDictionary<Int, Bool>
+  typealias Flags = [Int: Bool]
 
   struct State {
     var values: Slots

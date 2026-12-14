@@ -7,24 +7,23 @@ import SwiftTLAMacros
 // Upstream: specifications/SingleLaneBridge/SingleLaneBridge.tla, MC.tla, MC.cfg.
 @TLAModel
 package enum SingleLaneBridgeModel {
-    package enum Car: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Car: String, CaseIterable {
         case rightOne = "r1"
         case rightTwo = "r2"
         case leftOne = "l1"
         case leftTwo = "l2"
 
-        package var tlaValue: TLAValue { .string(rawValue) }
     }
 
     package struct Configuration {
-        @TLAName("CarsRight") package let rightLane: FormalSet<Car>
-        @TLAName("CarsLeft") package let leftLane: FormalSet<Car>
+        @TLAName("CarsRight") package let rightLane: Set<Car>
+        @TLAName("CarsLeft") package let leftLane: Set<Car>
         @TLAName("Bridge") package let bridge: Set<Int>
         @TLAName("Positions") package let positions: Set<Int>
     }
 
     package struct State {
-        @TLAName("Location") package var location: FormalDictionary<Car, Int>
+        @TLAName("Location") package var location: [Car: Int]
         @TLAName("WaitingBeforeBridge") package var waiting: [Car]
     }
 
@@ -55,19 +54,19 @@ package enum SingleLaneBridgeModel {
             Assume(firstPosition < bridgeStart && lastPosition > bridgeEnd && config.bridge.count < config.positions.count)
             let waitingCars = config.rightLane.filter { _ in lastPosition - bridgeEnd == 1 }
                 .union(config.leftLane.filter { _ in bridgeStart - firstPosition == 1 })
-            FormalDefinition("FirstWaitingCar", taking: FormalSet<Car>.self) { remaining -> Expr<Car> in
+            FormalDefinition("FirstWaitingCar", taking: Set<Car>.self) { remaining -> Expr<Car> in
                 // Upstream CHOOSE admits any waiting car when several arrive together.
                 Select(from: remaining) { _ in true }
             }
-            let initialQueue = LetRec("SeqFromSet", taking: FormalSet<Car>.self,
-                { (queue: LocalRecursion<FormalSet<Car>, [Car]>, remaining: WithValue<FormalSet<Car>>) in
+            let initialQueue = LetRec("SeqFromSet", taking: Set<Car>.self,
+                { (queue: LocalRecursion<Set<Car>, [Car]>, remaining: WithValue<Set<Car>>) in
                     If(remaining.isEmpty, then: [Car](),
                        else: queue(remaining.removing(FormalCall(as: Car.self, "FirstWaitingCar", remaining)))
                            .prepending(FormalCall(as: Car.self, "FirstWaitingCar", remaining)))
                 }, in: { queue in queue(waitingCars) })
 
             let state = State.initially(in: scope,
-                location: .value(FormalDictionary<Car, Int>.mapping(over: cars) { car in
+                location: .value(Dictionary<Car, Int>.mapping(over: cars) { car in
                     If(config.rightLane.contains(car), then: lastPosition, else: firstPosition)
                 }),
                 waiting: .value(initialQueue))

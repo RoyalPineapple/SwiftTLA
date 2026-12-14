@@ -22,10 +22,9 @@ enum ConfiguredModuleMachine {
             let state = State.initially(in: initialScope,
                 value: .value(config.maximum))
 
-            let worker = Algorithm(label: "Worker") {
+            Algorithm("worker", label: "Worker") {
                 Do(Action.keep) { Assign(state.value, to: state.value) }
             }
-            worker
             SwiftTLA.Validation("zero", label: "Zero") {
                 Bind(config.maximum, to: 0)
             }
@@ -59,7 +58,7 @@ enum ConfiguredSequenceMachine {
                 sequence: .oneOf(ZSequences.sequences(over: Set<Int>([0, 1]))),
                 length: .value(ZeroBasedSequenceOperators.length(of: State.initial(\.sequence))))
 
-            let worker = Algorithm(label: "Worker") {
+            Algorithm("worker", label: "Worker") {
                 Do(Action.rotate) {
                     Assign(state.sequence, to: ZeroBasedSequenceOperators.rotation(of: state.sequence, leftBy: 1))
                 }
@@ -70,7 +69,6 @@ enum ConfiguredSequenceMachine {
                     }
                 }
             }
-            worker
             SwiftTLA.Validation("empty", label: "Empty") {
                 Bind(config.maximum, to: 0)
             }

@@ -8,16 +8,15 @@ import SwiftTLAMacros
 /// PlusCal auxiliary-variables collection.
 @TLAModel(refinementTarget: true)
 package enum PetersonModel {
-    package enum Process: Int, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Process: Int, CaseIterable {
         case one = 1
         case two = 2
 
 
-        package var tlaValue: TLAValue { .int(rawValue) }
     }
 
     package struct State {
-        @TLAName("c") package var interested: FormalDictionary<Process, Bool>
+        @TLAName("c") package var interested: [Process: Bool]
         package var turn: Process
     }
 
@@ -34,7 +33,7 @@ package enum PetersonModel {
         #spec(State.self, actions: Action.self, named: "Peterson") { (scope: SpecificationScope) in
             Extends(.integers)
             let state = State.initially(in: scope,
-                interested: .value(FormalDictionary<Process, Bool>.mapping(over: Process.all) { _ in false }),
+                interested: .value(Dictionary<Process, Bool>.mapping(over: Process.all) { _ in false }),
                 turn: .value(Process.one))
             Algorithm("Peterson") {
                 Each(Process.all) { process in

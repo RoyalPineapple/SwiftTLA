@@ -8,17 +8,17 @@ import SwiftTLAMacros
 @TLAModel
 package enum APSpanningModel {
     package struct Configuration {
-        @TLAName("Proc") package let processes: Set<FormalString>
-        @TLAName("NoPrnt") package let noParent: FormalString
-        package let root: FormalString
-        @TLADomain(keys: \Configuration.processes, values: Subsets(of: FormalString.all))
-        package let neighbors: [FormalString: Set<FormalString>]
+        @TLAName("Proc") package let processes: Set<String>
+        @TLAName("NoPrnt") package let noParent: String
+        package let root: String
+        @TLADomain(keys: \Configuration.processes, values: Subsets(of: String.all))
+        package let neighbors: [String: Set<String>]
     }
 
     package struct State {
-        @TLAName("prnt") package var parent: [FormalString: FormalString]
-        @TLAName("rpt") package var reported: [FormalString: Bool]
-        @TLAName("msg") package var messages: Set<Pair<FormalString, FormalString>> = []
+        @TLAName("prnt") package var parent: [String: String]
+        @TLAName("rpt") package var reported: [String: Bool]
+        @TLAName("msg") package var messages: Set<Pair<String, String>> = []
     }
 
     package enum Action: String, CaseIterable, Sendable {
@@ -30,26 +30,26 @@ package enum APSpanningModel {
             Extends(.integers)
             let processes = config.processes
             let root = config.root
-            let pairs = processes.flatMapping { (source: WithValue<FormalString>) in
-                processes.mapping { (destination: WithValue<FormalString>) in Pair<FormalString, FormalString>.literal(source, destination) }
+            let pairs = processes.flatMapping { (source: WithValue<String>) in
+                processes.mapping { (destination: WithValue<String>) in Pair<String, String>.literal(source, destination) }
             }
             Assume(!processes.contains(config.noParent))
             Assume(processes.allSatisfy { node in config.neighbors[node].isSubset(of: processes) })
             let missing = config.noParent
             let state = State.initially(in: scope,
-                parent: .value(Dictionary<FormalString, FormalString>.mapping(over: processes) { _ in missing }),
-                reported: .value(Dictionary<FormalString, Bool>.mapping(over: processes) { _ in false }))
+                parent: .value(Dictionary<String, String>.mapping(over: processes) { _ in missing }),
+                reported: .value(Dictionary<String, Bool>.mapping(over: processes) { _ in false }))
 
             Do(Action.takeSpanningTreeStep) {
-                With(processes, processes) { (node: WithValue<FormalString>, candidateParent: WithValue<FormalString>) in
-                    let incomingMessage = Pair<FormalString, FormalString>.literal(candidateParent, node)
+                With(processes, processes) { (node: WithValue<String>, candidateParent: WithValue<String>) in
+                    let incomingMessage = Pair<String, String>.literal(candidateParent, node)
                     If(node != root && state.parent[node] == missing && state.messages.contains(incomingMessage)) {
                         state.parent[node].set(candidateParent.expr)
                     } else: {
                         Either {
                             When(node == root || state.parent[node] != missing) {
                                 With(processes) { destination in
-                                    let link = Pair<FormalString, FormalString>.literal(node, destination)
+                                    let link = Pair<String, String>.literal(node, destination)
                                     Guard(config.neighbors[node].contains(destination) && !state.messages.contains(link))
                                     state.messages.insert(link)
                                 }

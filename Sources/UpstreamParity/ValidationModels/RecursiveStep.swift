@@ -20,8 +20,7 @@ package enum RecursiveStep {
                     }, in: { sum in sum(4) }))
             }
             Reachable("computed") { state.total == 10 }
-            let Complete = Validation {}.expectDeadlock(.violated)
-            Complete
+            Validation("Complete") {}.expectDeadlock(.violated)
         }
     }
 }

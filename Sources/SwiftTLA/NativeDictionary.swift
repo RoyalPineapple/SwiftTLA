@@ -1,5 +1,5 @@
 /// A finite mapping that uses the declared model identity of both keys and values.
-public typealias FormalDictionary<Key: FormalCollectionElement, Value: FormalCollectionElement> = _NativeDictionary<Key, Value>
+package typealias FormalDictionary<Key: FormalCollectionElement, Value: FormalCollectionElement> = _NativeDictionary<Key, Value>
 
 extension _NativeDictionary: FormalDictionaryValue where Key: TLAValueType & Hashable, Value: TLAValueType {}
 

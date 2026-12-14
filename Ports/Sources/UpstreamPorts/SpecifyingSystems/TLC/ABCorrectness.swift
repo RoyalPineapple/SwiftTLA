@@ -6,13 +6,12 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum ABCorrectnessModel {
-    package enum Datum: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Datum: CaseIterable {
         case d1, d2
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {
-        @TLAName("Data") package let dataValues: FormalSet<Datum>
+        @TLAName("Data") package let dataValues: Set<Datum>
     }
 
     package struct State {

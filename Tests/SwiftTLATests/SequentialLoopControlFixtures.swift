@@ -13,13 +13,12 @@ enum GuardedEndlessLoop {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "GuardedEndlessLoop") { state in
-            let loop = Algorithm(label: "Loop") {
+            Algorithm("loop", label: "Loop") {
                 While(Action.advance, true) {
                     Guard(state.value < 1)
                     Assign(state.value, to: state.value + 1)
                 }
             }
-            loop
         }
     }
 }
@@ -37,12 +36,11 @@ enum FinishingLoop {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "FinishingLoop") { state in
-            let loop = Algorithm(label: "Loop") {
+            Algorithm("loop", label: "Loop") {
                 While(Action.advance, state.value < 1) {
                     Assign(state.value, to: state.value + 1)
                 }
             }
-            loop
         }
     }
 }

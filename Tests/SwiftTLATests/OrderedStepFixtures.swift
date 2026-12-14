@@ -14,13 +14,12 @@ enum OrderedAlgorithmCopyProofModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "OrderedAlgorithmCopyProofModel") { state in
-            let algorithm = Algorithm(label: "OrderedAlgorithmCopyProofModel") {
+            Algorithm("algorithm", label: "OrderedAlgorithmCopyProofModel") {
                 While(Action.copy, true) {
                     Assign(state.first, to: state.second)
                     Assign(state.second, to: state.first)
                 }
             }
-            algorithm
         }
     }
 }
@@ -40,7 +39,7 @@ enum SequentialCopyProofModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "SequentialCopyProofModel") { state in
-            let algorithm = Algorithm(label: "SequentialCopyProofModel") {
+            Algorithm("algorithm", label: "SequentialCopyProofModel") {
                 Do(Action.copy) {
                     Assign(state.first, to: state.second)
                     Assign(state.second, to: state.first)
@@ -50,7 +49,6 @@ enum SequentialCopyProofModel {
                     Assign(state.second, to: 2)
                 }
             }
-            algorithm
         }
     }
 }
@@ -71,12 +69,11 @@ enum SequentialDependentIntInitialProofModel {
         #spec(State.self, actions: Action.self, named: "SequentialDependentIntInitialProofModel") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 second: .value((State.initial(\.first) + 2) + 1))
-            let algorithm = Algorithm {
+            Algorithm("algorithm") {
                 Do(Action.advance) {
                     Assign(state.first, to: state.second + 1)
                 }
             }
-            algorithm
         }
     }
 }
@@ -144,12 +141,11 @@ enum NestedAdditionOverflowModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "NestedAdditionOverflow") { state in
-            let algorithm = Algorithm(label: "NestedAdditionOverflow") {
+            Algorithm("algorithm", label: "NestedAdditionOverflow") {
                 Do(Action.advance) {
                     Assign(state.count, to: (state.count + 1) + 1)
                 }
             }
-            algorithm
         }
     }
 }
@@ -217,13 +213,12 @@ enum OrderedAssertionModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "OrderedAssertion") { state in
-            let orderedAssertion = Algorithm(label: "OrderedAssertion") {
+            Algorithm("orderedAssertion", label: "OrderedAssertion") {
                 Do(Action.advance) {
                     Assign(state.value, to: 1)
                     Assert(state.value == 1)
                 }
             }
-            orderedAssertion
         }
     }
 }
@@ -241,13 +236,12 @@ enum FailingAssertionModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "FailingAssertion") { state in
-            let algorithm = Algorithm(label: "Check") {
+            Algorithm("algorithm", label: "Check") {
                 Do(Action.check) {
                     Assert(state.value == 1)
                     Stop()
                 }
             }
-            algorithm
         }
     }
 }

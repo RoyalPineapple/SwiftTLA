@@ -121,11 +121,9 @@ enum ConstantProjectionRefinement {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
             let advance = Do(Action.advance, when: state.stage == 0) { state.stage.set(1) }
-            advance
             WeakFairness(advance)
 
             let abstract = Instance(of: FairRefinementTarget.Machine.self) { Bind(\.N, to: 1) }
-            abstract
             Refinement("Step", instance: abstract, behavior: .initialAndNext) {
                 Map(\.value, projecting: Expr<Int>(0))
             }

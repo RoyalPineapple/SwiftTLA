@@ -15,7 +15,7 @@ extension NativeSwiftEmitter {
                   case .array(let row)? = program.variableTypes[slot.id] else {
                 throw unsupported("missing queue \(queue) of a pair")
             }
-            let name = "\(fieldRead("item", type: row, index: 0)).formalString"
+            let name = fieldRead("item", type: row, index: 0)
             let sent = String(reflecting: " · \(member.role) sent ")
             return " + (snapshot.\(variable(slot.id)).isEmpty ? \"\" : \(sent) + "
                 + "snapshot.\(variable(slot.id)).map { item in \(name) }.joined(separator: \", \"))"
@@ -56,10 +56,10 @@ extension NativeSwiftEmitter {
                 let authored = zip(step.payload, names).map { ($0.label == "_" ? "" : "\($0.label): ") + "let \($1)" }
                 let generated = zip(visible, names).map { $0.argumentPrefix + "let \($1)" }
                 let toGenerated = zip(visible, zip(step.payload, names)).map { binding, value in
-                    binding.argumentPrefix + (value.0.isString ? "SwiftTLA._NativeString(sourceString: \(value.1))" : value.1)
+                    binding.argumentPrefix + value.1
                 }
                 let toAuthored = zip(step.payload, names).map {
-                    ($0.label == "_" ? "" : "\($0.label): ") + ($0.isString ? "\($1).formalString" : $1)
+                    ($0.label == "_" ? "" : "\($0.label): ") + $1
                 }
                 func call(_ name: String, _ arguments: [String]) -> String {
                     "." + name + (arguments.isEmpty ? "" : "(" + arguments.joined(separator: ", ") + ")")
@@ -78,7 +78,7 @@ extension NativeSwiftEmitter {
         let deliveries = try pair.deliverySteps.map { "." + (try action($0)).swiftIdentifier }
         let states = try pair.members.map { member in
             let fields = try member.fields.map {
-                "\($0.name): \(checked.lowercasedFirst).state.\(try field($0.variable))" + ($0.isString ? ".formalString" : "")
+                "\($0.name): \(checked.lowercasedFirst).state.\(try field($0.variable))"
             }.joined(separator: ", ")
             return "\(member.role): \(member.typeName).\(member.stateType)(\(fields))"
         }.joined(separator: ", ")

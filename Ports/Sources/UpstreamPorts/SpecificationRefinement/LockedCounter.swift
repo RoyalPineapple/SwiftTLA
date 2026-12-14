@@ -7,7 +7,7 @@ import SwiftTLAMacros
 @TLAModel
 package enum LockedCounter {
     package struct State {
-        @TLAName("pc") package var phase: [Int: FormalString]
+        @TLAName("pc") package var phase: [Int: String]
         package var counter: Int = 0
         @TLAName("tmp") package var savedCounter: [Int: Int]
         @TLAName("lock") package var lockOwner: Int = 0
@@ -22,7 +22,7 @@ package enum LockedCounter {
         #spec(State.self, actions: Action.self, named: "good") { (scope: SpecificationScope) in
             let threads = IntRange(1, through: 2)
             let state = State.initially(in: scope,
-                phase: .value(Dictionary<Int, FormalString>.mapping(over: threads) { _ in "start" }),
+                phase: .value(Dictionary<Int, String>.mapping(over: threads) { _ in "start" }),
                 savedCounter: .value(Dictionary<Int, Int>.mapping(over: threads) { _ in 0 }))
 
             Do(Action.Label.read, over: threads) { thread in
@@ -42,7 +42,7 @@ package enum LockedCounter {
 
             // The read is invisible to the atomic counter. The write must perform the increment.
             let atomic = Instance(of: AtomicCounter.Machine.self) {}
-            let atomicPhase = Dictionary<Int, FormalString>.mapping(over: threads) { thread in
+            let atomicPhase = Dictionary<Int, String>.mapping(over: threads) { thread in
                 If(state.phase[thread] == "inc", then: "start", else: state.phase[thread])
             }
             Refinement("Refinement", instance: atomic) {

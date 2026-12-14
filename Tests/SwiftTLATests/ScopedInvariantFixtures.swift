@@ -19,7 +19,7 @@ enum ScopedInvariantMachine {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ScopedInvariantMachine") { state, config in
             let top = Invariant { true }
-            let visits = Algorithm(label: "Visits") {
+            Algorithm("visits", label: "Visits") {
 
                 let stable = Invariant { state.value == 0 }
                 Each(config.nodes, scoped: { member, process in
@@ -33,13 +33,10 @@ enum ScopedInvariantMachine {
                         Bind(config.nodes, to: [1, 2])
                     }.expect(unvisited, .violated)
                 })
-                stable
                 SwiftTLA.Validation("selected", label: "Selected") {
                     Bind(config.nodes, to: [1, 2])
                 }.checking(only: [stable, top])
             }
-            visits
-            top
 
         }
     }

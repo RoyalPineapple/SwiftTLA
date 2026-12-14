@@ -21,14 +21,11 @@ package enum NonEmptySubsetSelectionModel: Sendable {
             let state = State.initially(in: scope,
                 selectedKeys: .oneOf(NonEmptySubsets(of: config.members)))
 
-            let selection = Algorithm {
+            Algorithm("selection") {
                 Do(Action.keep) { Assign(state.selectedKeys, to: state.selectedKeys.expr) }
             }
-            selection
-            let twoMembers = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([1, 2])) }
-            twoMembers
-            let threeMembers = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([1, 2, 3])) }
-            threeMembers
+            SwiftTLA.Validation("twoMembers") { Bind(config.members, to: Set<Int>([1, 2])) }
+            SwiftTLA.Validation("threeMembers") { Bind(config.members, to: Set<Int>([1, 2, 3])) }
         }
     }
 }

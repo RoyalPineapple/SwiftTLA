@@ -14,20 +14,18 @@ enum SymbolicConfigurationModel {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SymbolicConfiguration") { (initialScope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: initialScope, sequence: .value(config.input))
-            let symbolicConfiguration = Algorithm(label: "SymbolicConfiguration") {
+            Algorithm("symbolicConfiguration", label: "SymbolicConfiguration") {
                 Invariant("Elements") { Sequences(of: config.members).contains(state.sequence) }
                 Do(Action.append) {
                     Guard(state.sequence.count < config.limit && config.members.contains(1))
                     state.sequence.set(state.sequence.appending(1))
                 }
             }
-            symbolicConfiguration
-            let example = SwiftTLA.Validation(label: "Example") {
+            SwiftTLA.Validation("example", label: "Example") {
                 Bind(config.members, to: Set<Int>([1, 2]))
                 Bind(config.input, to: Array<Int>([1, 2]))
                 Bind(config.limit, to: 1_000_000_000)
             }
-            example
         }
     }
 }

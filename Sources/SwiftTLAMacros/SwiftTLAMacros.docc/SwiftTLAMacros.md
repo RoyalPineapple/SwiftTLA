@@ -36,12 +36,11 @@ enum Counter {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let counter = Algorithm {
+            Algorithm("counter") {
                 Do(Action.advance, when: state.count < 1) {
                     state.count += 1
                 }
             }
-            counter
         }
     }
 }

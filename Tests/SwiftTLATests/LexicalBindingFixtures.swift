@@ -16,7 +16,7 @@ enum SavedValuesMachine {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "SavedValues") { state in
-            let save = Algorithm(label: "Save") {
+            Algorithm("save", label: "Save") {
                 Do(Action.save) {
                     let first = state.value
                     let second = first + 1
@@ -29,7 +29,6 @@ enum SavedValuesMachine {
                     }
                 }
             }
-            save
         }
     }
 }

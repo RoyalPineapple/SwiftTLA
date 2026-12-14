@@ -13,11 +13,10 @@ enum HourRangeFixture {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "HourRangeFixture") { state in
-            let clock = Algorithm {
+            Algorithm("clock") {
                 Loop(Action.tick) { state.hour += 1 }
                 Invariant("ValidHour") { (0...23).contains(state.hour) }
             }
-            clock
         }
     }
 }

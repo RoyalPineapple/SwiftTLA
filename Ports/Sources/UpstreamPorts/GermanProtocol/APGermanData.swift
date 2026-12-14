@@ -7,10 +7,9 @@ import SwiftTLAMacros
 
 @PortModel
 package enum APGermanDataModel {
-    package enum Payload: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Payload: String, CaseIterable {
         case d1, d2, noData
         case ap1 = "d1_OF_DATA", ap2 = "d2_OF_DATA", apNoData = "noData_OF_DATA"
-        package static let finiteValues = allCases
         package static var defaultValue: Self { .noData }
         package var tlaValue: TLAValue {
             switch self {
@@ -20,33 +19,33 @@ package enum APGermanDataModel {
         }
     }
 
-    package struct Line: Sendable, Hashable, FormalCollectionElement {
+    package struct Line: Sendable, Hashable {
         package let state: CacheState
         package let data: Payload
     }
-    package struct Message: Sendable, Hashable, FormalCollectionElement {
+    package struct Message: Sendable, Hashable {
         package let cmd: Command
         package let data: Payload
     }
 
     package struct Configuration {
-        @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(FormalSet<Node>.self)))
-        package let nodes: FormalSet<Node>
+        @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
+        package let nodes: Set<Node>
         @TLADomain(Set<Node>([.noNode, .apNoNode]))
         package let noNode: Node
-        @TLADomain(NonEmptySubsets(of: Set<Payload>([.d1, .d2, .ap1, .ap2]).assuming(FormalSet<Payload>.self)))
-        package let data: FormalSet<Payload>
+        @TLADomain(NonEmptySubsets(of: Set<Payload>([.d1, .d2, .ap1, .ap2]).assuming(Set<Payload>.self)))
+        package let data: Set<Payload>
         @TLADomain(Set<Payload>([.noData, .apNoData]))
         package let noData: Payload
     }
 
     package struct State {
-        package var cache: FormalDictionary<Node, Line>
-        @TLAName("chan1") package var requestChannel: FormalDictionary<Node, Message>
-        @TLAName("chan2") package var responseChannel: FormalDictionary<Node, Message>
-        @TLAName("chan3") package var acknowledgementChannel: FormalDictionary<Node, Message>
-        @TLAName("invSet") package var awaitingInvalidation: FormalSet<Node>
-        @TLAName("shrSet") package var sharers: FormalSet<Node>
+        package var cache: [Node: Line]
+        @TLAName("chan1") package var requestChannel: [Node: Message]
+        @TLAName("chan2") package var responseChannel: [Node: Message]
+        @TLAName("chan3") package var acknowledgementChannel: [Node: Message]
+        @TLAName("invSet") package var awaitingInvalidation: Set<Node>
+        @TLAName("shrSet") package var sharers: Set<Node>
         @TLAName("exGntd") package var exclusiveGranted: Bool = false
         @TLAName("curCmd") package var currentCommand: Command = Command.empty
         @TLAName("curPtr") package var requester: Node
@@ -76,16 +75,16 @@ package enum APGermanDataModel {
             let payloads = data.inserting(noData)
             let requests = SetExpr<Command>.literal(.requestShared, .requestExclusive)
             let grants = SetExpr<Command>.literal(.grantShared, .grantExclusive)
-            let emptyChannel = FormalDictionary<Node, Message>.mapping(over: nodes) { _ in
+            let emptyChannel = Dictionary<Node, Message>.mapping(over: nodes) { _ in
                 Message.expression(cmd: Command.empty, data: noData)
             }
             let state = State.initially(in: scope,
-                cache: .value(FormalDictionary<Node, Line>.mapping(over: nodes) { _ in
+                cache: .value(Dictionary<Node, Line>.mapping(over: nodes) { _ in
                     Line.expression(state: CacheState.invalid, data: noData)
                 }),
                 requestChannel: .value(emptyChannel), responseChannel: .value(emptyChannel),
-                acknowledgementChannel: .value(emptyChannel), awaitingInvalidation: .value(FormalSet<Node>()),
-                sharers: .value(FormalSet<Node>()), requester: .value(noNode),
+                acknowledgementChannel: .value(emptyChannel), awaitingInvalidation: .value(Set<Node>()),
+                sharers: .value(Set<Node>()), requester: .value(noNode),
                 memoryData: .oneOf(data), latestData: .value(State.initial(\.memoryData)))
 
             Do(Action.Label.writeData, over: nodes, data) { node, d in
@@ -214,8 +213,7 @@ package enum APGermanDataModel {
                 Map(\.currentCommand, from: state.currentCommand)
                 Map(\.requester, from: state.requester)
             }
-            let symmetry = Symmetry(independently: nodes, data)
-            symmetry
+            Symmetry("symmetry", independently: nodes, data)
         }
     }
 }

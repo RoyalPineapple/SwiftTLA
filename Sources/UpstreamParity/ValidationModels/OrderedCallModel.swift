@@ -13,7 +13,7 @@ package enum OrderedCallModel {
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "OrderedCall") { state in
-            let OrderedCall = Algorithm {
+            Algorithm("OrderedCall") {
                 Procedure(ProcedureName.copy, parameters: Int.self) { value in
                     Do(ProcedureStep.enter) {
                         Assign(state.output, to: value.expr)
@@ -26,9 +26,7 @@ package enum OrderedCallModel {
                 }
                 Do(Action.finished) { Stop() }
             }
-            OrderedCall
-            let Complete = Validation {}
-            Complete
+            Validation("Complete") {}
         }
     }
 }

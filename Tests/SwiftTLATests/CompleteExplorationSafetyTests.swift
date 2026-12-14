@@ -55,8 +55,7 @@ private enum CompleteExplorationSafetyModel {
             }
             Invariant("belowEleven") { state.value < 11 }
             Invariant("belowThirteen") { state.value < 13 }
-            let completeSafety = Validation(label: "Complete safety") {}
-            completeSafety
+            Validation("completeSafety", label: "Complete safety") {}
         }
     }
 }

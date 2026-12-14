@@ -17,7 +17,7 @@ package enum MixedStepComposition {
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let Advance = Algorithm {
+            Algorithm("Advance") {
                 Each(Process.all, scoped: { _, process in
                     let advanced = process.localVar(initial: false)
                     Do(Action.advance, when: state.value < 2) {
@@ -31,12 +31,10 @@ package enum MixedStepComposition {
                     }
                 })
             }
-            Advance
             Do(Action.reset, when: state.value == 1) {
                 Assign(state.value, to: 0)
             }
-            let Complete = Validation {}.expectDeadlock(.violated)
-            Complete
+            Validation("Complete") {}.expectDeadlock(.violated)
         }
     }
 }

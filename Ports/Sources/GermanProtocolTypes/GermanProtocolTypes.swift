@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLADeclarations
 
 @TLAShared
-package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+package enum Node: String, CaseIterable, FiniteTLAValueDomain {
     case n1, n2, noNode, other
     case ap1 = "n1_OF_NODE", ap2 = "n2_OF_NODE"
     case apNoNode = "noNode_OF_NODE", apOther = "other_OF_NODE"
@@ -21,12 +21,12 @@ package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionE
 }
 
 @TLAShared
-package enum CacheState: String, CaseIterable, FormalCollectionElement {
+package enum CacheState: String, CaseIterable {
     case invalid = "I", shared = "S", exclusive = "E"
 }
 
 @TLAShared
-package enum Command: String, CaseIterable, FormalCollectionElement {
+package enum Command: String, CaseIterable {
     case empty = "Empty", requestShared = "ReqS", requestExclusive = "ReqE"
     case grantShared = "GntS", grantExclusive = "GntE", invalidate = "Inv", acknowledge = "InvAck"
 }

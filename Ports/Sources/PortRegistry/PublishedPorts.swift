@@ -24,7 +24,7 @@ package func publishedPorts() -> PortCatalog {
 }
 
 private let models: [PortModel] = [
-    .init(id: "bounded-btree", file: "btree/BoundedBTree.swift", scenarios: { try [BoundedBTreeChecks.upstream] }),
+    .init(id: "bounded-btree", file: "btree/BoundedBTree.swift", scenarios: { [BoundedBTreeChecks.upstream] }),
     .init(id: "test-graphs-workers", file: "TLC/OrderedGraphChecker.swift", scenarios: { try OrderedGraphCheckerChecks.scenarios }),
     .init(id: "sailfish", file: "dag-consensus/SailfishConsensus.swift", scenarios: { try SailfishConsensusChecks.scenarios }),
     .init(id: "specification-refinement-abstract", file: "SpecificationRefinement/AtomicCounter.swift", scenarios: { [AtomicCounterChecks.upstream] }),

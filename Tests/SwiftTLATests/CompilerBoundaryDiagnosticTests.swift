@@ -377,7 +377,6 @@ struct CompilerBoundaryDiagnosticTests {
                         Do(Control.advance) { Stop() }
                     })
                 })
-                counter
             }
             """)
         ] {
@@ -424,7 +423,6 @@ struct CompilerBoundaryDiagnosticTests {
                             Do(Step.advance) { Skip() }
                         }
                     })
-                    algorithm
                 }
             }
         }
@@ -467,7 +465,6 @@ struct CompilerBoundaryDiagnosticTests {
                     let algorithm = Algorithm(scoped: { scope in
                         \(body)
                     })
-                    algorithm
                 }
             }
         }
@@ -501,7 +498,6 @@ struct CompilerBoundaryDiagnosticTests {
                         Do(Step.start) { Call(Routine.scan) }
                         Do(Step.finished) { Stop() }
                     }
-                    algorithm
                 }
             }
         }
@@ -544,7 +540,6 @@ struct CompilerBoundaryDiagnosticTests {
                         Do(Step.advance) { Stop() }
                         \(insideAlgorithm ? propertySource : "")
                     })
-                    algorithm
                 }
             }
         }
@@ -619,11 +614,9 @@ struct CompilerBoundaryDiagnosticTests {
                     let TD = Instance(of: AbstractModel.self) {
                         Bind(\\.N, to: tpos)
                     }
-                    TD
-                    let TDSpec = Refinement(instance: TD) {
+                    Refinement("TDSpec", instance: TD) {
                         Map(\\.value, from: tpos)
                     }
-                    TDSpec
                 }
             }
         }
@@ -654,11 +647,9 @@ struct CompilerBoundaryDiagnosticTests {
                     let count = Var<Int>("count")
                     Variable(count, 0)
                     let advance = Do(Step.TD) { Assign(count, to: count + 1) }
-                    advance
                     let TD = Instance(of: AbstractModel.self) {
                         Bind(\\.N, to: 1)
                     }
-                    TD
                 }
             }
         }
@@ -760,7 +751,6 @@ struct CompilerBoundaryDiagnosticTests {
                     let counter = Algorithm(scoped: { scope in
                         Do(Step.advance) { Stop() }
                     })
-                    counter
                 }
             }
         }
@@ -802,7 +792,6 @@ struct CompilerBoundaryDiagnosticTests {
                         \(algorithmPredicate)
                         Do(Step.advance) { Stop() }
                     })
-                    algorithm
                 }
             }
         }
@@ -835,9 +824,7 @@ struct CompilerBoundaryDiagnosticTests {
                     let counter = Algorithm(scoped: { scope in
                         Do(Step.advance) { Stop() }
                     })
-                    counter
-                    let Invalid = Validation { Bind(limit, to: true) }
-                    Invalid
+                    Validation("Invalid") { Bind(limit, to: true) }
                 }
             }
         }
@@ -866,7 +853,6 @@ struct CompilerBoundaryDiagnosticTests {
                     let count = Var<Int>("count")
                     Variable(count, 0)
                     let incomplete = Validation {}
-                    incomplete
                 }
             }
         }
@@ -894,10 +880,8 @@ struct CompilerBoundaryDiagnosticTests {
                     let value = Var<Int>("value")
                     Variable(value, 0)
                     let members = Symmetry(Set(Member.all))
-                    members
                     Eventually("progress", value == 1)
                     let check = Validation {}.usingSymmetry(members)
-                    check
                 }
             }
         }
@@ -928,9 +912,7 @@ struct CompilerBoundaryDiagnosticTests {
                     let value = Var<Int>("value")
                     Variable(value, 0)
                     let first = Symmetry(Set(Member.all))
-                    first
                     let second = Symmetry(Set(Member.all))
-                    second
                 }
             }
         }
@@ -961,11 +943,8 @@ struct CompilerBoundaryDiagnosticTests {
                             Do(Step.ncs) { Goto(Step.ncs) }
                         }
                     })
-                    algorithm
                     let profile = FairnessProfile(excluding: [Step.ncs])
-                    profile
                     let check = Validation {}.usingFairness(profile).behavior(.initialAndNext)
-                    check
                 }
             }
         }
@@ -997,9 +976,7 @@ struct CompilerBoundaryDiagnosticTests {
                             Do(Step.ncs) { Goto(Step.ncs) }
                         }
                     })
-                    algorithm
                     let profile = FairnessProfile(excluding: [Step.other])
-                    profile
                 }
             }
         }
@@ -1281,7 +1258,6 @@ struct CompilerBoundaryDiagnosticTests {
                         Do(Step.start) { Skip() }
                         Do(Step.finish) { Stop() }
                     })
-                    algorithm
                 }
             }
         }

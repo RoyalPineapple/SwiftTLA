@@ -1495,7 +1495,6 @@ private enum Node: String, FiniteTLAValueDomain, CaseIterable {
     static var defaultValue: Self { .first }
     static let finiteValues: [Node] = [.first, .second]
 
-    var tlaValue: TLAValue { .string(rawValue) }
 }
 
 private enum EmptyNode: String, FiniteTLAValueDomain {
@@ -1504,7 +1503,6 @@ private enum EmptyNode: String, FiniteTLAValueDomain {
     static var defaultValue: Self { .none }
     static let finiteValues: [EmptyNode] = []
 
-    var tlaValue: TLAValue { .string(rawValue) }
 }
 
 private enum OtherNode: String, FiniteTLAValueDomain {
@@ -1513,7 +1511,6 @@ private enum OtherNode: String, FiniteTLAValueDomain {
     static var defaultValue: Self { .one }
     static let finiteValues: [OtherNode] = [.one]
 
-    var tlaValue: TLAValue { .string(rawValue) }
 }
 
 private enum AlgorithmLabel: String, CaseIterable {
@@ -1538,7 +1535,6 @@ private enum FunctionDomainGeneratedModel {
         static var defaultValue: Self { .first }
         static let finiteValues = allCases
 
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     static var spec: TLASpec {
@@ -1603,7 +1599,6 @@ private enum StaticFilteredFunctionSelectionModel {
         static var defaultValue: Self { .first }
         static let finiteValues = allCases
 
-        var tlaValue: TLAValue { .string(rawValue) }
     }
 
     static var spec: TLASpec {

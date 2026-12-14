@@ -145,6 +145,9 @@ package enum TLASpecVerifier {
     private static func validateActionNamePlacement(in members: MemberBlockItemListSyntax, registeredAction: String?) throws {
         for member in members {
             guard let enumeration = member.decl.as(EnumDeclSyntax.self), enumeration.name.text != registeredAction else { continue }
+            // A model-value enum's case names its TLC model value.
+            if SourceDeclarationTypes.isModelValueEnum(
+                SourceDeclarationTypes.inheritedTypeNames(in: enumeration.inheritanceClause)) { continue }
             for entry in enumeration.memberBlock.members {
                 guard let declaration = entry.decl.as(EnumCaseDeclSyntax.self),
                       let name = SourceDeclarationTypes.actionNameAttributes(in: declaration).first else { continue }

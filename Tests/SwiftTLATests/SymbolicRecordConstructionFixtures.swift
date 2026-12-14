@@ -33,8 +33,7 @@ enum SymbolicRecordConstructionModel {
                 Assign(state.packet, to: Packet.expression(
                     payload: Payload.expression(value: saved.payload.value + 1), ready: true))
             }
-            let configured = SwiftTLA.Validation(label: "Configured") { Bind(config.start, to: Payload(value: 2)) }
-            configured
+            SwiftTLA.Validation("configured", label: "Configured") { Bind(config.start, to: Payload(value: 2)) }
         }
     }
 }

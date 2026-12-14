@@ -7,7 +7,7 @@ import SwiftTLAMacros
 @TLAModel(refinementTarget: true)
 package enum AtomicCounter {
     package struct State {
-        @TLAName("pc") package var phase: [Int: FormalString]
+        @TLAName("pc") package var phase: [Int: String]
         package var counter: Int = 0
     }
 
@@ -19,7 +19,7 @@ package enum AtomicCounter {
         #spec(State.self, actions: Action.self, named: "abstract") { (scope: SpecificationScope) in
             let threads = IntRange(1, through: 2)
             let state = State.initially(in: scope,
-                phase: .value(Dictionary<Int, FormalString>.mapping(over: threads) { _ in "start" }))
+                phase: .value(Dictionary<Int, String>.mapping(over: threads) { _ in "start" }))
 
             Do(Action.Label.increment, over: threads) { thread in
                 Guard(state.phase[thread] == "start")

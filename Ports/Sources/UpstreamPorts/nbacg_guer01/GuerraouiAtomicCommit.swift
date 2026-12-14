@@ -6,6 +6,10 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum GuerraouiAtomicCommitModel {
+    package enum Phase: String, CaseIterable, Sendable {
+        case yes = "YES", no = "NO", sent = "SENT", abort = "ABORT", commit = "COMMIT", byz = "BYZ"
+    }
+
     package struct Configuration {
         @TLAName("N") package let processCount: Int
     }
@@ -17,7 +21,7 @@ package enum GuerraouiAtomicCommitModel {
         @TLAName("nSntNoF") package var faultyNoVotes: Int = 0
         @TLAName("nRcvdYes") package var yesVotesReceived: [Int: Int]
         @TLAName("nRcvdNo") package var noVotesReceived: [Int: Int]
-        @TLAName("pc") package var phases: [Int: FormalString]
+        @TLAName("pc") package var phases: [Int: Phase]
         @TLAName("someFail") package var suspectsFailure: [Int: Bool]
     }
 
@@ -29,7 +33,7 @@ package enum GuerraouiAtomicCommitModel {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "nbacg_guer01") { (scope: SpecificationScope, config: Configuration.Fields) in
             let processes = IntRange(1, through: config.processCount)
             let zero = Dictionary<Int, Int>.mapping(over: processes) { _ in 0 }
-            let votes = Set<FormalString>(["YES", "NO"])
+            let votes = Set<Phase>([.yes, .no])
             let state = State.initially(in: scope,
                 yesVotesReceived: .value(zero),
                 noVotesReceived: .value(zero),
@@ -40,29 +44,29 @@ package enum GuerraouiAtomicCommitModel {
                 With(processes) { process in
                     let phase = state.phases[process]
                     Either {
-                        When(phase != "BYZ") {
-                            state.faultyYesVotes.set(If(phase == "YES", then: state.faultyYesVotes + 1, else: state.faultyYesVotes))
-                            state.faultyNoVotes.set(If(phase == "NO", then: state.faultyNoVotes + 1, else: state.faultyNoVotes))
-                            state.phases[process].set("BYZ")
+                        When(phase != Phase.byz) {
+                            state.faultyYesVotes.set(If(phase == Phase.yes, then: state.faultyYesVotes + 1, else: state.faultyYesVotes))
+                            state.faultyNoVotes.set(If(phase == Phase.no, then: state.faultyNoVotes + 1, else: state.faultyNoVotes))
+                            state.phases[process].set(Phase.byz)
                         }
-                        When(phase == "SENT" && state.yesVotesReceived[process] < state.yesVotesSent + state.faultyYesVotes) {
+                        When(phase == Phase.sent && state.yesVotesReceived[process] < state.yesVotesSent + state.faultyYesVotes) {
                             state.yesVotesReceived[process] += 1
                         }
-                        When(phase == "SENT" && state.noVotesReceived[process] < state.noVotesSent + state.faultyNoVotes) {
+                        When(phase == Phase.sent && state.noVotesReceived[process] < state.noVotesSent + state.faultyNoVotes) {
                             state.noVotesReceived[process] += 1
                         }
-                        When(phase == "YES" && !state.suspectsFailure[process]) {
+                        When(phase == Phase.yes && !state.suspectsFailure[process]) {
                             state.yesVotesSent += 1
-                            state.phases[process].set("SENT")
+                            state.phases[process].set(Phase.sent)
                         }
-                        When(phase == "NO" && !state.suspectsFailure[process]) {
+                        When(phase == Phase.no && !state.suspectsFailure[process]) {
                             state.noVotesSent += 1
-                            state.phases[process].set("SENT")
+                            state.phases[process].set(Phase.sent)
                         }
-                        When(votes.contains(phase) && state.suspectsFailure[process]) { state.phases[process].set("ABORT") }
-                        When(phase == "SENT" && state.noVotesReceived[process] > 0) { state.phases[process].set("ABORT") }
-                        When(phase == "SENT" && state.noVotesReceived[process] == 0 && state.yesVotesReceived[process] >= config.processCount) {
-                            state.phases[process].set("COMMIT")
+                        When(votes.contains(phase) && state.suspectsFailure[process]) { state.phases[process].set(Phase.abort) }
+                        When(phase == Phase.sent && state.noVotesReceived[process] > 0) { state.phases[process].set(Phase.abort) }
+                        When(phase == Phase.sent && state.noVotesReceived[process] == 0 && state.yesVotesReceived[process] >= config.processCount) {
+                            state.phases[process].set(Phase.commit)
                         }
                         When(true) { Skip() }
                     }
@@ -70,10 +74,10 @@ package enum GuerraouiAtomicCommitModel {
             }
 
             // Exactly the Crash branch adds a process to this set.
-            let crashed = processes.filter { process in state.phases[process] == "BYZ" }
+            let crashed = processes.filter { process in state.phases[process] == Phase.byz }
             WeakFairnessNext(preserving: crashed)
             let counts = IntRange(0, through: config.processCount)
-            let phases = Set<FormalString>(["YES", "NO", "SENT", "ABORT", "COMMIT", "BYZ"])
+            let phases = Phase.all
             Invariant("TypeOK") {
                 counts.contains(state.yesVotesSent) && counts.contains(state.noVotesSent) && counts.contains(state.faultyYesVotes) && counts.contains(state.faultyNoVotes)
                 Functions(from: processes, to: IntRange(0, through: state.yesVotesSent + state.faultyYesVotes)).contains(state.yesVotesReceived)
@@ -81,15 +85,15 @@ package enum GuerraouiAtomicCommitModel {
                 Functions(from: processes, to: phases).contains(state.phases)
                 Functions(from: processes, to: Bool.all).contains(state.suspectsFailure)
             }
-            let committed = processes.contains { p in state.phases[p] == "COMMIT" }
-            let aborted = processes.contains { p in state.phases[p] == "ABORT" }
+            let committed = processes.contains { p in state.phases[p] == Phase.commit }
+            let aborted = processes.contains { p in state.phases[p] == Phase.abort }
             Always("AgrrLtl", !(committed && aborted))
-            Temporal("AbortValidityLtl", .conditional(processes.contains { p in state.phases[p] == "NO" }, then: .always(!committed), else: .always(true)))
-            Temporal("CommitValidityLtl", .conditional(processes.allSatisfy { p in state.phases[p] == "YES" && !state.suspectsFailure[p] },
+            Temporal("AbortValidityLtl", .conditional(processes.contains { p in state.phases[p] == Phase.no }, then: .always(!committed), else: .always(true)))
+            Temporal("CommitValidityLtl", .conditional(processes.allSatisfy { p in state.phases[p] == Phase.yes && !state.suspectsFailure[p] },
                 then: .always(!aborted), else: .always(true)))
             // ([] healthy) => (<> decided) is equivalent to <> (!healthy || decided).
-            Temporal("TerminationLtl", .eventually(processes.contains { p in state.phases[p] == "BYZ" || state.suspectsFailure[p] }
-                || processes.allSatisfy { p in state.phases[p] == "COMMIT" || state.phases[p] == "ABORT" }))
+            Temporal("TerminationLtl", .eventually(processes.contains { p in state.phases[p] == Phase.byz || state.suspectsFailure[p] }
+                || processes.allSatisfy { p in state.phases[p] == Phase.commit || state.phases[p] == Phase.abort }))
         }
     }
 }

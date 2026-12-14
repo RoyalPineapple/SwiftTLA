@@ -14,7 +14,7 @@ enum ConstraintReachabilityCounter {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ConstraintReachabilityCounter") { state in
-            let counter = Algorithm(label: "Counter") {
+            Algorithm("counter", label: "Counter") {
                 Do(Action.advance) {
                     Assign(state.count, to: state.count + 1)
                     Goto(Action.advance)
@@ -22,7 +22,6 @@ enum ConstraintReachabilityCounter {
                 StateConstraint(state.count < 2)
                 Reachable("excluded") { state.count == 2 }
             }
-            counter
         }
     }
 }
@@ -44,14 +43,13 @@ enum ConstraintBoundaryCounter {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConstraintBoundaryCounter") { state, config in
-            let counter = Algorithm(label: "Counter") {
+            Algorithm("counter", label: "Counter") {
                 Do(Action.advance) {
                     Assign(state.count, to: state.count + 1)
                     Goto(Action.advance)
                 }
                 StateConstraint(state.count < 2)
             }
-            counter
             Invariant("Bounded") { state.count < config.safetyLimit }
         }
     }
@@ -73,14 +71,13 @@ enum ConstraintInitialCounter {
             let state = State.initially(in: initialScope,
                 count: .oneOf(IntRange(0, through: 2)))
 
-            let counter = Algorithm(label: "Counter") {
+            Algorithm("counter", label: "Counter") {
                 Do(Action.stay) {
                     Skip()
                     Goto(Action.stay)
                 }
                 StateConstraint(state.count < 2)
             }
-            counter
             Invariant("Bounded") { state.count < 2 }
         }
     }

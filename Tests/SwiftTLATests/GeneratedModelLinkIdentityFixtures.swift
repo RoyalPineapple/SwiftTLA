@@ -11,9 +11,7 @@ enum ValidationSliceFixture {
             #spec(State.self, actions: Action.self, named: "SliceValidation") { state in
                 Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 1) }
                 let bounded = Invariant { state.value <= 1 }
-                bounded
-                let safety = SwiftTLA.Validation {}.checking(only: [bounded])
-                safety
+                SwiftTLA.Validation("safety") {}.checking(only: [bounded])
             }
         }
     }
@@ -30,9 +28,7 @@ enum LongerValidationOwner {
                 #spec(State.self, actions: Action.self, named: "SliceValidation") { state in
                     Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 1) }
                     let bounded = Invariant { state.value <= 1 }
-                    bounded
-                    let safety = SwiftTLA.Validation {}.checking(only: [bounded])
-                    safety
+                    SwiftTLA.Validation("safety") {}.checking(only: [bounded])
                 }
             }
         }

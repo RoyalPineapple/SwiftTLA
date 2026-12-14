@@ -19,14 +19,13 @@ enum ReachabilityCounter {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ReachabilityCounter") { state, config in
-            let counter = Algorithm(label: "Counter") {
+            Algorithm("counter", label: "Counter") {
                 Do(Action.advance, when: state.count < 2) {
                     Assign(state.count, to: state.count + 1)
                     Goto(Action.advance)
                 }
                 StateConstraint(state.count <= config.exploredThrough)
             }
-            counter
             Invariant("Bounded") { state.count <= 2 }
             Reachable("Target") { state.count == config.target }
         }

@@ -6,28 +6,27 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum PublishedVoteProofModel {
-    package enum Proposal: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case one = "v1", two = "v2"
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum Proposal: CaseIterable {
+        @TLAName("v1") case one
+        @TLAName("v2") case two
     }
 
-    package enum Voter: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Voter: CaseIterable {
         case a1, a2, a3
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {
-        @TLAName("Value") @TLADomain(Subsets(of: Proposal.all.assuming(FormalSet<Proposal>.self))) package let value: FormalSet<Proposal>
-        @TLAName("Acceptor") @TLADomain(Subsets(of: Voter.all.assuming(FormalSet<Voter>.self))) package let acceptor: FormalSet<Voter>
+        @TLAName("Value") package let value: Set<Proposal>
+        @TLAName("Acceptor") package let acceptor: Set<Voter>
         @TLAName("Ballot") @TLADomain(Set<Set<Int>>([Set([0, 1, 2])])) package let ballot: Set<Int>
-        @TLAName("Quorum") @TLADomain(FormalSet<FormalSet<FormalSet<Voter>>>([
-                FormalSet<FormalSet<Voter>>([[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]])
-            ])) package let quorum: FormalSet<FormalSet<Voter>>
+        @TLAName("Quorum") @TLADomain(Set<Set<Set<Voter>>>([
+                Set<Set<Voter>>([[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]])
+            ])) package let quorum: Set<Set<Voter>>
     }
 
     package struct State {
-        package var votes: FormalDictionary<Voter, FormalSet<Pair<Int, Proposal>>>
-        package var maxBal: FormalDictionary<Voter, Int>
+        package var votes: [Voter: Set<Pair<Int, Proposal>>]
+        package var maxBal: [Voter: Int]
     }
 
     package enum Action: Hashable, Sendable {
@@ -45,8 +44,8 @@ package enum PublishedVoteProofModel {
             Assume(quorums.allSatisfy { quorum in quorum.isSubset(of: voters) })
             Assume(quorums.allSatisfy { first in quorums.allSatisfy { second in !first.intersection(second).isEmpty } })
             let state = State.initially(in: scope,
-                votes: .value(FormalDictionary<Voter, FormalSet<Pair<Int, Proposal>>>.mapping(over: voters) { _ in FormalSet<Pair<Int, Proposal>>() }),
-                maxBal: .value(FormalDictionary<Voter, Int>.mapping(over: voters) { _ in -1 }))
+                votes: .value(Dictionary<Voter, Set<Pair<Int, Proposal>>>.mapping(over: voters) { _ in Set<Pair<Int, Proposal>>() }),
+                maxBal: .value(Dictionary<Voter, Int>.mapping(over: voters) { _ in -1 }))
 
             FormalDefinition("SafeAt", taking: Int.self, Proposal.self, plusCalPhase: .define) { ballot, value -> Expr<Bool> in
                 LetRec("SA", over: ballots, taking: Int.self, { (recursion: LocalRecursion<Int, Bool>, currentBallot) in
@@ -98,8 +97,8 @@ package enum PublishedVoteProofModel {
             )
 
             Invariant("TypeOK") {
-                state.votes.keys == voters.assuming(FormalSet<Voter>.self)
-                state.maxBal.keys == voters.assuming(FormalSet<Voter>.self)
+                state.votes.keys == voters.assuming(Set<Voter>.self)
+                state.maxBal.keys == voters.assuming(Set<Voter>.self)
                 voters.allSatisfy { a in
                     state.votes[a].allSatisfy { vote in ballots.contains(vote.first()) && proposals.contains(vote.second()) }
                         && (state.maxBal[a] == -1 || ballots.contains(state.maxBal[a]))
@@ -179,7 +178,7 @@ package enum PublishedVoteProofModel {
             }
             // Consensus sees only chosen values. Raising a ballot or casting a vote short of a quorum can leave that view unchanged.
             Refinement("Refines", instance: C, behavior: .initialAndNext) {
-                Map(\.chosen, projecting: FormalCall(as: FormalSet<Proposal>.self, "chosen"))
+                Map(\.chosen, projecting: FormalCall(as: Set<Proposal>.self, "chosen"))
             }
         }
     }

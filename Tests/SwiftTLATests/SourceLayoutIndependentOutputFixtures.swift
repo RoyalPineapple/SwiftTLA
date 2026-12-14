@@ -19,7 +19,7 @@ enum SourceLayoutModel {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
             Assume(SequenceMapping(length: 2) { index in index.expr * 2 } == [2, 4])
-            let sourceLayoutModel = Algorithm(label: "SourceLayoutModel") {
+            Algorithm("sourceLayoutModel", label: "SourceLayoutModel") {
                 Do(Action.advance) {
                     With(IntRange(1, through: 2)) { selected in
                         let doubled = selected.expr + selected.expr
@@ -33,9 +33,7 @@ enum SourceLayoutModel {
                     }
                 }
             }
-            let bounded = Validation {}.checkingDeadlock(false)
-            sourceLayoutModel
-            bounded
+            Validation("bounded") {}.checkingDeadlock(false)
         }
     }
 }

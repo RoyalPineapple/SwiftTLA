@@ -192,9 +192,7 @@ package final class MacroCompilation: Sendable {
             guard !surface.customEqualityTypes.contains(type), let cases = program.enums.cases[name] else { return false }
             return Set(cases.map(\.value)).count == cases.count
         case .nominalRecord(_, let fields):
-            // A Swift `String` compares canonically equivalent spellings as equal.
-            guard !surface.customEqualityTypes.contains(type), let authored = surface.authoredRecordFields[type],
-                  !authored.values.contains(.swiftString) else { return false }
+            guard !surface.customEqualityTypes.contains(type), surface.authoredRecordFields[type] != nil else { return false }
             return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface) }
         case .array(let element), .set(let element):
             return swiftEqualityIsFormal(element, program: program, surface: surface)

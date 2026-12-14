@@ -57,7 +57,7 @@ enum SequentialInputSum {
             let state = State.initially(in: initialScope,
                 pending: .value(config.input))
 
-            let sum = Algorithm(label: "SequentialInputSum") {
+            Algorithm("sum", label: "SequentialInputSum") {
                 While(Action.add, state.pending.count > 0) {
                     Assign(state.total, to: state.total + state.pending.head())
                     Assign(state.pending, to: state.pending.tail())
@@ -66,7 +66,6 @@ enum SequentialInputSum {
                     Assign(state.log, to: state.log.appending(state.total))
                 }
             }
-            sum
         }
     }
 }
@@ -89,13 +88,12 @@ enum SequentialDoubling {
             let state = State.initially(in: initialScope,
                 value: .oneOf(SetExpr<Int>.literal(1, 2305843009213693952)))
 
-            let doubling = Algorithm(label: "SequentialDoubling") {
+            Algorithm("doubling", label: "SequentialDoubling") {
                 While(Action.grow, state.rounds < 3) {
                     Assign(state.value, to: state.value + state.value)
                     Assign(state.rounds, to: state.rounds + 1)
                 }
             }
-            doubling
         }
     }
 }
@@ -115,7 +113,7 @@ enum SequentialTwoArmStep {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "SequentialTwoArmStep") { state in
-            let algorithm = Algorithm(label: "SequentialTwoArmStep") {
+            Algorithm("algorithm", label: "SequentialTwoArmStep") {
                 Do(Action.prepare) {
                     Assign(state.value, to: 1)
                 }
@@ -127,7 +125,6 @@ enum SequentialTwoArmStep {
                     }
                 }
             }
-            algorithm
         }
     }
 }
@@ -147,7 +144,7 @@ enum SequentialTwoMemberChoice {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "SequentialTwoMemberChoice") { state in
-            let algorithm = Algorithm(label: "SequentialTwoMemberChoice") {
+            Algorithm("algorithm", label: "SequentialTwoMemberChoice") {
                 Do(Action.prepare) {
                     Assign(state.value, to: 1)
                 }
@@ -155,7 +152,6 @@ enum SequentialTwoMemberChoice {
                     With(IntRange(2, through: 3)) { selected in Assign(state.value, to: selected) }
                 }
             }
-            algorithm
         }
     }
 }
@@ -175,7 +171,7 @@ enum SequentialBlockedStep {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "SequentialBlockedStep") { state in
-            let algorithm = Algorithm(label: "SequentialBlockedStep") {
+            Algorithm("algorithm", label: "SequentialBlockedStep") {
                 Do(Action.prepare) {
                     Assign(state.value, to: 1)
                 }
@@ -184,7 +180,6 @@ enum SequentialBlockedStep {
                     Assign(state.value, to: 0)
                 }
             }
-            algorithm
         }
     }
 }

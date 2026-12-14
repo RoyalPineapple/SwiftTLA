@@ -6,21 +6,20 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum PublishedSpanTreeModel {
-    package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Node: CaseIterable {
         case n1, n2, n3, n4, n5
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {
-        @TLAName("Nodes") package let nodes: FormalSet<Node>
+        @TLAName("Nodes") package let nodes: Set<Node>
         @TLAName("Root") package let root: Node
         @TLAName("MaxCardinality") package let maxCardinality: Int
-        @TLAName("Edges") package let edges: FormalSet<FormalSet<Node>>
+        @TLAName("Edges") package let edges: Set<Set<Node>>
     }
 
     package struct State {
-        @TLAName("mom") package var parent: FormalDictionary<Node, Node>
-        @TLAName("dist") package var distanceFromRoot: FormalDictionary<Node, Int>
+        @TLAName("mom") package var parent: [Node: Node]
+        @TLAName("dist") package var distanceFromRoot: [Node: Int]
     }
 
     package enum Action: String, CaseIterable, Sendable {
@@ -37,14 +36,14 @@ package enum PublishedSpanTreeModel {
             Assume(nodes.contains(root) && maxCardinality >= nodes.count)
             Assume(edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 })
             let state = State.initially(in: scope,
-                parent: .value(FormalDictionary<Node, Node>.mapping(over: nodes) { n in n.expr }),
-                distanceFromRoot: .value(FormalDictionary<Node, Int>.mapping(over: nodes) { n in
+                parent: .value(Dictionary<Node, Node>.mapping(over: nodes) { n in n.expr }),
+                distanceFromRoot: .value(Dictionary<Node, Int>.mapping(over: nodes) { n in
                 If(n == root, then: 0, else: maxCardinality)
             }))
 
             let relax = Do(Action.relax) {
                 With(nodes, nodes) { n, m in
-                    Guard(edges.contains(FormalSet<Node>().inserting(n).inserting(m)) && state.distanceFromRoot[m] < 1 + state.distanceFromRoot[n])
+                    Guard(edges.contains(Set<Node>().inserting(n).inserting(m)) && state.distanceFromRoot[m] < 1 + state.distanceFromRoot[n])
                     With(IntRange(state.distanceFromRoot[m] + 1, through: state.distanceFromRoot[n] - 1)) { distance in
                         state.distanceFromRoot[n].set(distance)
                         state.parent[n].set(m)
@@ -60,10 +59,10 @@ package enum PublishedSpanTreeModel {
             let postCondition = nodes.allSatisfy { n in
                 let rootIsCorrect = n == root && state.distanceFromRoot[n] == 0 && state.parent[n] == n
                 let unreachable = state.distanceFromRoot[n] == maxCardinality && state.parent[n] == n && nodes.allSatisfy { m in
-                    !edges.contains(FormalSet<Node>().inserting(n).inserting(m)) || state.distanceFromRoot[m] == maxCardinality
+                    !edges.contains(Set<Node>().inserting(n).inserting(m)) || state.distanceFromRoot[m] == maxCardinality
                 }
                 let linked = state.distanceFromRoot[n] >= 1 && state.distanceFromRoot[n] < maxCardinality
-                    && edges.contains(FormalSet<Node>().inserting(n).inserting(state.parent[n])) && state.distanceFromRoot[n] == state.distanceFromRoot[state.parent[n]] + 1
+                    && edges.contains(Set<Node>().inserting(n).inserting(state.parent[n])) && state.distanceFromRoot[n] == state.distanceFromRoot[state.parent[n]] + 1
                 return rootIsCorrect || unreachable || linked
             }
             Always("Safety", relax.enabled || postCondition)

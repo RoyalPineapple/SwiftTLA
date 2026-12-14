@@ -38,7 +38,7 @@ enum GeneratedSwiftRecord {
             let previousCount = state.previousCount
             let archive = state.archive
             let lookup = state.lookup
-            let generatedSwiftRecord = Algorithm(label: "GeneratedSwiftRecord") {
+            Algorithm("generatedSwiftRecord", label: "GeneratedSwiftRecord") {
                 Each(Set<Int>([0]), scoped: { _, process in
                     let localPacket = process.localVar(initial: Packet(count: 0, ready: false))
                     Do(Action.Label.advance) {
@@ -60,7 +60,6 @@ enum GeneratedSwiftRecord {
                     }
                 })
             }
-            generatedSwiftRecord
             Invariant("RecordCardinality") {
                 SetExpr<Packet>(Packet(count: 1, ready: false), Packet(count: 2, ready: false),
                     Packet(count: 1, ready: false)).cardinality == 2

@@ -17,7 +17,7 @@ enum ConditionalStepProofModel {
         #spec(State.self, actions: Action.self, named: "ConditionalStepProofModel") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 chooseFirst: .oneOf(SetExpr<Bool>.literal(false, true)))
-            let algorithm = Algorithm(label: "ConditionalStepProofModel", fairness: .weak) {
+            Algorithm("algorithm", label: "ConditionalStepProofModel", fairness: .weak) {
                 Do(Action.choose) {
                     Assign(state.chooseFirst, to: !state.chooseFirst)
                     If(state.chooseFirst) {
@@ -27,7 +27,6 @@ enum ConditionalStepProofModel {
                     }
                 }
             }
-            algorithm
         }
     }
 }

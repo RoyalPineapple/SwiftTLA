@@ -31,12 +31,9 @@ package enum ParameterizedAtomicSteps: Sendable {
                 Assert(state.copied == destination)
             }
             Invariant("ordered") { state.value == state.copied && state.value >= 0 && state.value <= 1 }
-            let Empty = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([])) }.expectDeadlock(.violated)
-            Empty
-            let One = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([0])) }
-            One
-            let Two = SwiftTLA.Validation { Bind(config.members, to: Set<Int>([0, 1])) }
-            Two
+            SwiftTLA.Validation("Empty") { Bind(config.members, to: Set<Int>([])) }.expectDeadlock(.violated)
+            SwiftTLA.Validation("One") { Bind(config.members, to: Set<Int>([0])) }
+            SwiftTLA.Validation("Two") { Bind(config.members, to: Set<Int>([0, 1])) }
         }
     }
 }

@@ -8,17 +8,14 @@ import SwiftTLAMacros
 // Upstream: specifications/chang_roberts/ChangRoberts.tla.
 @TLAModel
 package enum ChangRobertsModel {
-    package enum ProcessState: String, CaseIterable, FiniteTLAValueDomain {
+    package enum ProcessState: String, CaseIterable {
         case candidate = "cand"
         case lost
         case won
-
     }
 
     package struct State {
         @TLAName("msgs") package var messages: [Int: Set<Int>]
-        package var initiator: [Int: Bool]
-        package var state: [Int: ProcessState]
     }
 
     package enum Action: Hashable, Sendable {
@@ -41,16 +38,17 @@ package enum ChangRobertsModel {
                 })
 
             let ring = State.initially(in: model,
-                messages: .value(Dictionary<Int, Set<Int>>.mapping(over: nodes) { _ in Set<Int>() }),
-                initiator: .oneOf(Functions(from: nodes, to: Bool.all)),
-                state: .value(Dictionary<Int, ProcessState>.mapping(over: nodes) { node in
-                    If(State.initial(\.initiator)[node], then: ProcessState.candidate, else: ProcessState.lost)
-                }))
+                messages: .value(Dictionary<Int, Set<Int>>.mapping(over: nodes) { _ in Set<Int>() }))
             Algorithm("ChangRoberts") {
-                Each(nodes, fairness: .weak) { node in
+                Each(nodes, fairness: .weak) { (node: ProcessIdentifier<Int>, process: ProcessScope) in
+                    let initiator: LocalVariable<Bool> = process.localVar(in: Bool.all)
+                    let state: LocalVariable<ProcessState> = process.localVar(
+                        initial: If(initiator, then: ProcessState.candidate, else: ProcessState.lost))
+                    let initiators = initiator.family(for: Int.self)
+                    let states = state.family(for: Int.self)
                     let successor = If(node == config.nodeCount, then: 1, else: node + 1)
                     Do(Action.Label.sendIDIfInitiator) {
-                        If(ring.initiator[node]) {
+                        If(initiator) {
                             ring.messages[successor].set(ring.messages[successor].inserting(config.nodeIDs[node]))
                         }
                     }
@@ -60,44 +58,44 @@ package enum ChangRobertsModel {
                             Let(ring.messages.updating(node, to: ring.messages[node].removing(candidate))) {
                                 (received: WithValue<[Int: Set<Int>]>) in
                                 // The smaller ID survives a contest. A node that has already lost relays every ID it receives.
-                                If(ring.state[node] == ProcessState.lost || candidate < config.nodeIDs[node]) {
+                                If(state == ProcessState.lost || candidate < config.nodeIDs[node]) {
                                     ring.messages.set(received.updating(successor, to: received[successor].inserting(candidate)))
-                                    If(ring.state[node] != ProcessState.lost) {
-                                        ring.state[node].set(ProcessState.lost)
+                                    If(state != ProcessState.lost) {
+                                        state.set(ProcessState.lost)
                                     }
                                 } else: {
                                     ring.messages.set(received.expr)
                                     // Seeing its own ID again tells this contender that the ID made it all the way around the ring.
                                     If(candidate == config.nodeIDs[node]) {
-                                        ring.state[node].set(ProcessState.won)
+                                        state.set(ProcessState.won)
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                Invariant("TypeOK") {
-                    ring.messages.keys == nodes && ring.initiator.keys == nodes && ring.state.keys == nodes
-                    nodes.allSatisfy { node in
-                        Set<ProcessState>([.candidate, .lost, .won]).contains(ring.state[node])
-                            && ring.messages[node].allSatisfy { message in
-                                nodes.contains { owner in message == config.nodeIDs[owner] }
-                            }
+                    Invariant("TypeOK") {
+                        ring.messages.keys == nodes && initiators.keys == nodes && states.keys == nodes
+                        nodes.allSatisfy { node in
+                            ProcessState.all.contains(states[node])
+                                && ring.messages[node].allSatisfy { message in
+                                    nodes.contains { owner in message == config.nodeIDs[owner] }
+                                }
+                        }
                     }
-                }
-                Invariant("Correctness") {
-                    nodes.allSatisfy { node in
-                        ring.state[node] != ProcessState.won || (ring.initiator[node]
-                            && nodes.allSatisfy { other in
-                                other == node || (ring.state[other] == ProcessState.lost
-                                    && (!ring.initiator[other] || config.nodeIDs[other] > config.nodeIDs[node]))
-                            })
+                    Invariant("Correctness") {
+                        nodes.allSatisfy { node in
+                            states[node] != ProcessState.won || (initiators[node]
+                                && nodes.allSatisfy { other in
+                                    other == node || (states[other] == ProcessState.lost
+                                        && (!initiators[other] || config.nodeIDs[other] > config.nodeIDs[node]))
+                                })
+                        }
                     }
+                    let hasCandidate = nodes.contains { node in states[node] == ProcessState.candidate }
+                    let hasWinner = nodes.contains { node in states[node] == ProcessState.won }
+                    Temporal("Liveness", .conditional(hasCandidate, then: .eventually(hasWinner), else: .always(true)))
                 }
-                let hasCandidate = nodes.contains { node in ring.state[node] == ProcessState.candidate }
-                let hasWinner = nodes.contains { node in ring.state[node] == ProcessState.won }
-                Temporal("Liveness", .conditional(hasCandidate, then: .eventually(hasWinner), else: .always(true)))
             }
         }
     }

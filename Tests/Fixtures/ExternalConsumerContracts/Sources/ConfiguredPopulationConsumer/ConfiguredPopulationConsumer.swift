@@ -5,17 +5,17 @@ import SwiftTLAMacros
 
 @TLAModel
 enum DeviceContract {
-    enum DeviceID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    enum DeviceID: String, CaseIterable, FiniteTLAValueDomain {
         case east, west
         static var defaultValue: Self { .east }
         static let finiteValues = allCases
     }
 
     struct Configuration {
-        @TLADomain(NonEmptySubsets(of: DeviceID.all.assuming(FormalSet<DeviceID>.self)))
-        let devices: FormalSet<DeviceID>
+        @TLADomain(NonEmptySubsets(of: DeviceID.all.assuming(Set<DeviceID>.self)))
+        let devices: Set<DeviceID>
     }
-    struct State { var phase: FormalDictionary<DeviceID, Int> }
+    struct State { var phase: [DeviceID: Int] }
     enum Action: Hashable, Sendable {
         case advance(on: DeviceID)
         @TLAName("Terminating") case terminated
@@ -24,7 +24,7 @@ enum DeviceContract {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Devices") { (scope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: scope,
-                phase: .value(FormalDictionary<DeviceID, Int>.mapping(over: config.devices) { _ in 0 }))
+                phase: .value(Dictionary<DeviceID, Int>.mapping(over: config.devices) { _ in 0 }))
             Algorithm("advance") {
                 Each(config.devices) { device in
                     Do(Action.Label.advance) {

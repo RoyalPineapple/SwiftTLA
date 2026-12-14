@@ -13,7 +13,7 @@ enum ActionConstrainedCounter {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ActionConstrainedCounter") { state in
-            let counter = Algorithm(label: "ActionConstrainedCounter") {
+            Algorithm("counter", label: "ActionConstrainedCounter") {
                 While(Action.advance, true) {
                     Guard(state.count < 3)
                     Assign(state.count, to: state.count + 1)
@@ -21,7 +21,6 @@ enum ActionConstrainedCounter {
                 ActionConstraint(on: state.count) { before, after in after <= 1 }
                 Invariant("BelowTwo") { state.count < 2 }
             }
-            counter
         }
     }
 }
@@ -39,7 +38,7 @@ enum ActionConstrainedRegisterCounter {
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ActionConstrainedRegisterCounter") { state, checkingScope in
             let inspections = checkingScope.checkingRegister(as: Int.self, initial: 0)
-            let counter = Algorithm(label: "ActionConstrainedRegisterCounter") {
+            Algorithm("counter", label: "ActionConstrainedRegisterCounter") {
                 While(Action.advance, true) {
                     Guard(state.count < 3)
                     Assign(state.count, to: state.count + 1)
@@ -48,7 +47,6 @@ enum ActionConstrainedRegisterCounter {
                     (before < after) && inspections.set(inspections + 1) && after <= 1
                 }
             }
-            counter
         }
     }
 }

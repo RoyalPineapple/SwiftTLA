@@ -6,27 +6,25 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum ParallelReachableModel {
-    package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Node: CaseIterable {
         case n1, n2, n3, n4
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Worker: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Worker: CaseIterable {
         case p1, p2
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {
-        @TLAName("Nodes") package let nodes: FormalSet<Node>
+        @TLAName("Nodes") package let nodes: Set<Node>
         @TLAName("Root") package let start: Node
-        @TLAName("Procs") package let workers: FormalSet<Worker>
+        @TLAName("Procs") package let workers: Set<Worker>
     }
 
     package struct State {
-        package var marked: FormalSet<Node>
-        @TLAName("vroot") package var frontier: FormalSet<Node>
-        @TLAName("u") package var current: FormalDictionary<Worker, Node>
-        @TLAName("toVroot") package var pending: FormalDictionary<Worker, FormalSet<Node>>
+        package var marked: Set<Node>
+        @TLAName("vroot") package var frontier: Set<Node>
+        @TLAName("u") package var current: [Worker: Node]
+        @TLAName("toVroot") package var pending: [Worker: Set<Node>]
     }
 
     package enum Action: Hashable, Sendable {
@@ -44,9 +42,9 @@ package enum ParallelReachableModel {
             let pairs = Subsets(of: nodes).filter { neighbors in neighbors.count == 2 }
             let successors = Select(from: Functions(from: nodes, to: pairs)) { _ in true }
             let state = State.initially(in: scope,
-                marked: .value(FormalSet<Node>()), frontier: .value(FormalSet<Node>().inserting(start)),
-                current: .value(FormalDictionary<Worker, Node>.mapping(over: workers) { _ in start }),
-                pending: .value(FormalDictionary<Worker, FormalSet<Node>>.mapping(over: workers) { _ in FormalSet<Node>() }))
+                marked: .value(Set<Node>()), frontier: .value(Set<Node>().inserting(start)),
+                current: .value(Dictionary<Worker, Node>.mapping(over: workers) { _ in start }),
+                pending: .value(Dictionary<Worker, Set<Node>>.mapping(over: workers) { _ in Set<Node>() }))
             Algorithm("ParReach") {
                 Each(workers, fairness: .weak) { worker in
                     // Choosing a node leaves it on the frontier, so two workers can pick the same node before either marks it.

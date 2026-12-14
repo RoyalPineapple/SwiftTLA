@@ -6,16 +6,15 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum VoucherLifeCycleModel {
-    package enum Voucher: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Voucher: CaseIterable {
         case v1, v2, v3
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Status: String, CaseIterable, FormalCollectionElement { case phantom, valid, redeemed, cancelled }
-    package enum Phase: String, CaseIterable, FormalCollectionElement { case initial = "init", working, done }
+    package enum Status: String, CaseIterable { case phantom, valid, redeemed, cancelled }
+    package enum Phase: String, CaseIterable { case initial = "init", working, done }
     package struct State {
-        @TLAName("vState") package var voucherStatus: FormalDictionary<Voucher, Status>
-        @TLAName("vlcState") package var lifecyclePhase: FormalDictionary<Voucher, Phase>
+        @TLAName("vState") package var voucherStatus: [Voucher: Status]
+        @TLAName("vlcState") package var lifecyclePhase: [Voucher: Phase]
     }
 
     package enum Action: Hashable, Sendable {
@@ -26,14 +25,14 @@ package enum VoucherLifeCycleModel {
     }
 
     package struct Configuration {
-        @TLAName("V") package let vouchers: FormalSet<Voucher>
+        @TLAName("V") package let vouchers: Set<Voucher>
     }
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "VoucherLifeCycle") { (scope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: scope,
-                voucherStatus: .value(FormalDictionary<Voucher, Status>.mapping(over: config.vouchers) { _ in Status.phantom }),
-                lifecyclePhase: .value(FormalDictionary<Voucher, Phase>.mapping(over: config.vouchers) { _ in Phase.initial }))
+                voucherStatus: .value(Dictionary<Voucher, Status>.mapping(over: config.vouchers) { _ in Status.phantom }),
+                lifecyclePhase: .value(Dictionary<Voucher, Phase>.mapping(over: config.vouchers) { _ in Phase.initial }))
 
             Do(Action.Label.issue, over: config.vouchers) { v in
                 Guard(state.voucherStatus[v] == Status.phantom && state.lifecyclePhase[v] == Phase.initial)

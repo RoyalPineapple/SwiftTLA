@@ -3,14 +3,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum RecordUnionSentinelModel {
-    package enum Sentinel: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case noBlock = "NoBlock"
-        package static var defaultValue: Self { .noBlock }
-        package static let finiteValues = allCases
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum Sentinel: CaseIterable {
+        @TLAName("NoBlock") case noBlock
     }
-    package struct Block: Hashable, Sendable, FormalCollectionElement { package let account: FormalString; package let balance: Int }
-    package struct SignedBlock: Hashable, Sendable, FormalCollectionElement { package let block: Block; package let signature: FormalString }
+    package struct Block: Hashable, Sendable, FormalCollectionElement { package let account: String; package let balance: Int }
+    package struct SignedBlock: Hashable, Sendable, FormalCollectionElement { package let block: Block; package let signature: String }
     package typealias Value = OneOf<SignedBlock, Sentinel>
 
     package struct State {
@@ -47,8 +44,7 @@ package enum RecordUnionSentinelModel {
             Do(Action.clear, when: state.value != Value.second(Sentinel.noBlock)) {
                 Assign(state.value, to: Value.second(Sentinel.noBlock))
             }
-            let recordsAndModelValueSentinel = Validation(label: "Records and model-value sentinel") {}
-            recordsAndModelValueSentinel
+            Validation("recordsAndModelValueSentinel", label: "Records and model-value sentinel") {}
         }
     }
 }
@@ -82,12 +78,10 @@ package enum RecordUnionOrderingModel {
                 Value.second(Tail.second(Third(a: [], c: false)))
             ])))
 
-            let SelectRecord = Algorithm {
+            Algorithm("SelectRecord") {
                 Do(Action.finish) { Assign(state.value, to: state.value); Stop() }
             }
-            SelectRecord
-            let allRecordAlternatives = Validation(label: "All record alternatives") {}
-            allRecordAlternatives
+            Validation("allRecordAlternatives", label: "All record alternatives") {}
         }
     }
 }
@@ -115,50 +109,45 @@ package enum RecordUnionFieldDomainModel {
                 Value.second(Flag(value: false)), Value.first(Count(value: -1))
             ])))
 
-            let SelectRecord = Algorithm {
+            Algorithm("SelectRecord") {
                 Do(Action.finish) { Assign(state.value, to: state.value); Stop() }
             }
-            SelectRecord
-            let allFieldDomains = Validation(label: "All field domains") {}
-            allFieldDomains
+            Validation("allFieldDomains", label: "All field domains") {}
         }
     }
 }
 
 @TLAModel
 package enum SignedBlockAlternativesModel {
-    package enum NoBlock: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case value = "NoBlock"
-        package static var defaultValue: Self { .value }
-        package static let finiteValues = allCases
-        package var tlaValue: TLAValue { .constant(rawValue) }
+    package enum NoBlock: CaseIterable {
+        @TLAName("NoBlock") case value
     }
     package struct Genesis: Hashable, Sendable, FormalCollectionElement {
-        package let type: FormalString; package let account: FormalString; package let balance: Int
+        package let type: String; package let account: String; package let balance: Int
     }
     package struct Send: Hashable, Sendable, FormalCollectionElement {
-        package let previous: FormalString; package let balance: Int; package let destination: FormalString; package let type: FormalString
+        package let previous: String; package let balance: Int; package let destination: String; package let type: String
     }
     package struct Open: Hashable, Sendable, FormalCollectionElement {
-        package let account: FormalString; package let source: FormalString; package let rep: FormalString; package let type: FormalString
+        package let account: String; package let source: String; package let rep: String; package let type: String
     }
     package struct Receive: Hashable, Sendable, FormalCollectionElement {
-        package let previous: FormalString; package let source: FormalString; package let type: FormalString
+        package let previous: String; package let source: String; package let type: String
     }
     package struct ChangeRep: Hashable, Sendable, FormalCollectionElement {
-        package let previous: FormalString; package let rep: FormalString; package let type: FormalString
+        package let previous: String; package let rep: String; package let type: String
     }
     package typealias Remaining = OneOf<Receive, ChangeRep>
     package typealias OtherBlocks = OneOf<Open, Remaining>
     package typealias NonGenesis = OneOf<Send, OtherBlocks>
     package typealias Block = OneOf<Genesis, NonGenesis>
-    package struct Signature: Hashable, Sendable, FormalCollectionElement { package let data: FormalString; package let signedWith: FormalString }
+    package struct Signature: Hashable, Sendable, FormalCollectionElement { package let data: String; package let signedWith: String }
     package struct SignedBlock: Hashable, Sendable, FormalCollectionElement { package let block: Block; package let signature: Signature }
     package typealias Value = OneOf<SignedBlock, NoBlock>
 
     package struct State {
         package var value: Value
-        package var ledger: [FormalString: Value]
+        package var ledger: [String: Value]
         package var pending: [Value]
     }
 
@@ -195,7 +184,7 @@ package enum SignedBlockAlternativesModel {
                 ledger: .value(["hash": .second(NoBlock.value)]),
                 pending: .value([.second(NoBlock.value)]))
 
-            let CheckBlock = Algorithm {
+            Algorithm("CheckBlock") {
                 Do(Action.finish) {
                     Assign(state.value, to: state.value)
                     Assign(state.ledger, to: state.ledger)
@@ -203,9 +192,7 @@ package enum SignedBlockAlternativesModel {
                     Stop()
                 }
             }
-            CheckBlock
-            let allAlternatives = Validation(label: "All signed-block alternatives") {}
-            allAlternatives
+            Validation("allAlternatives", label: "All signed-block alternatives") {}
         }
     }
 }

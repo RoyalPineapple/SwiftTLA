@@ -12,23 +12,22 @@ import SwiftTLAMacros
 /// preserves its formal representation.
 @TLAModel
 package enum DijkstraMutexModel {
-    package enum Process: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
-        case one = "p1"
-        case two = "p2"
-        case three = "p3"
-        case four = "p4"
+    package enum Process: CaseIterable {
+        @TLAName("p1") case one
+        @TLAName("p2") case two
+        @TLAName("p3") case three
+        @TLAName("p4") case four
 
 
-        package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {
-        @TLAName("Proc") package let processes: FormalSet<Process>
+        @TLAName("Proc") package let processes: Set<Process>
     }
 
     package struct State {
-        @TLAName("b") package var outsideProtocol: FormalDictionary<Process, Bool>
-        @TLAName("c") package var outsideFinalCheck: FormalDictionary<Process, Bool>
+        @TLAName("b") package var outsideProtocol: [Process: Bool]
+        @TLAName("c") package var outsideFinalCheck: [Process: Bool]
         @TLAName("k") package var preferredProcess: Process
     }
 
@@ -50,25 +49,22 @@ package enum DijkstraMutexModel {
 
     /// The published model's value before a process first writes `temp`.
     /// It is distinct from every process and set value.
-    enum TemporaryInitial: String, TLAValueType {
-        case notAssigned = "defaultInitValue"
+    enum TemporaryInitial: CaseIterable {
+        @TLAName("defaultInitValue") case notAssigned
 
-        static var defaultValue: Self { .notAssigned }
-        var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    private typealias ActiveTemporary = OneOf<Process, FormalSet<Process>>
+    private typealias ActiveTemporary = OneOf<Process, Set<Process>>
 
     package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DijkstraMutex") { (scope: SpecificationScope, config: Configuration.Fields) in
             Extends(.integers)
-            let flags = FormalDictionary<Process, Bool>.mapping(over: config.processes) { _ in true }
+            let flags = Dictionary<Process, Bool>.mapping(over: config.processes) { _ in true }
             let state = State.initially(in: scope,
                 outsideProtocol: .value(flags), outsideFinalCheck: .value(flags),
                 preferredProcess: .oneOf(config.processes))
 
-            let NonCriticalMayStutter = FairnessProfile(excluding: [Action.Label.nonCritical])
-            NonCriticalMayStutter
+            FairnessProfile("NonCriticalMayStutter", excluding: [Action.Label.nonCritical])
             Algorithm("Mutex") {
                 Invariant("MutualExclusion") {
                     config.processes.allSatisfy { first in
@@ -78,7 +74,7 @@ package enum DijkstraMutexModel {
                     }
                 }
                 Each(config.processes, fairness: .weak) { (selfID: ProcessIdentifier<Process>, scope: ProcessScope) in
-                    let temp = scope.localVar(initial: OneOf<TemporaryInitial, OneOf<Process, FormalSet<Process>>>.first(.notAssigned)
+                    let temp = scope.localVar(initial: OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.first(.notAssigned)
                     )
 
                     Do(Action.Label.announceIntent) {
@@ -98,8 +94,8 @@ package enum DijkstraMutexModel {
                     }
 
                     Do(Action.Label.readOwner) {
-                        temp.set(OneOf<TemporaryInitial, OneOf<Process, FormalSet<Process>>>.second(
-                                OneOf<Process, FormalSet<Process>>.first(state.preferredProcess.expr)
+                        temp.set(OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.second(
+                                OneOf<Process, Set<Process>>.first(state.preferredProcess.expr)
                             ))
                     }
 
@@ -123,7 +119,7 @@ package enum DijkstraMutexModel {
 
                     Do(Action.Label.beginPeerCheck) {
                         state.outsideFinalCheck[selfID].set(false)
-                        temp.set(OneOf<TemporaryInitial, OneOf<Process, FormalSet<Process>>>.second(OneOf<Process, FormalSet<Process>>.second(
+                        temp.set(OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.second(OneOf<Process, Set<Process>>.second(
                                 config.processes.removing(selfID)
                             )
                         ))
@@ -131,10 +127,10 @@ package enum DijkstraMutexModel {
 
                     Do(Action.Label.checkNextPeer) {
                         let active = temp.expr.assuming(ActiveTemporary.self)
-                        let remaining = active.assuming(FormalSet<Process>.self)
+                        let remaining = active.assuming(Set<Process>.self)
                         If(!remaining.isEmpty) {
                             With(remaining) { process in
-                                temp.set(OneOf<TemporaryInitial, OneOf<Process, FormalSet<Process>>>.second(OneOf<Process, FormalSet<Process>>.second(
+                                temp.set(OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.second(OneOf<Process, Set<Process>>.second(
                                         remaining.removing(process)
                                     )
                                 ))

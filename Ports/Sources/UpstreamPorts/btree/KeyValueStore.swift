@@ -7,7 +7,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum KeyValueStoreModel {
-    package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Atom: String, CaseIterable {
         case a = "A", b = "B", c = "C"
         case x = "X", y = "Y", z = "Z", nilValue = "NIL"
         case missing, ok, error, get, insert, update, delete
@@ -24,8 +24,8 @@ package enum KeyValueStoreModel {
     package enum Phase: String, CaseIterable { case ready, working }
     package typealias Arguments = OneOf<Atom, [Atom]>
     package struct Configuration {
-        @TLAName("Keys") package let keys: FormalSet<Atom>
-        @TLAName("Vals") package let values: FormalSet<Atom>
+        @TLAName("Keys") package let keys: Set<Atom>
+        @TLAName("Vals") package let values: Set<Atom>
         @TLAName("NIL") package let noResult: Atom
         @TLAName("MISSING") package let missingValue: Atom
     }
@@ -34,7 +34,7 @@ package enum KeyValueStoreModel {
         @TLAName("op") package var operation: Atom
         @TLAName("args") package var arguments: Arguments
         @TLAName("ret") package var result: Atom
-        @TLAName("dict") package var entries: FormalDictionary<Atom, Atom>
+        @TLAName("dict") package var entries: [Atom: Atom]
         @TLAName("state") package var phase: Phase = Phase.ready
     }
 
@@ -61,7 +61,7 @@ package enum KeyValueStoreModel {
 
             let state = State.initially(in: scope,
                 operation: .value(noResult), arguments: .value(Arguments.first(noResult)), result: .value(noResult),
-                entries: .value(FormalDictionary<Atom, Atom>.mapping(over: keys) { _ in missingValue }))
+                entries: .value(Dictionary<Atom, Atom>.mapping(over: keys) { _ in missingValue }))
             let empty = [Atom]()
             let arguments = state.arguments.assuming(Array<Atom>.self)
 

@@ -7,26 +7,25 @@ import SwiftTLAMacros
 // Upstream: specifications/Prisoners_Single_Switch/Prisoner.tla.
 @TLAModel
 package enum PrisonerSingleSwitchModel {
-    package enum Light: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Light: String, CaseIterable {
         case off, on
-
     }
 
     package struct Configuration {
-        @TLAName("Prisoner") package let prisoners: Set<FormalString>
+        @TLAName("Prisoner") package let prisoners: Set<String>
         @TLAName("Light_Unknown") package let initialLightIsUnknown: Bool
     }
 
     package struct State {
         package var count: Int = 1
         package var announced: Bool = false
-        package var signalled: [FormalString: Int]
+        package var signalled: [String: Int]
         package var light: Light
-        @TLAName("has_visited") package var visitedPrisoners: Set<FormalString> = Set<FormalString>()
+        @TLAName("has_visited") package var visitedPrisoners: Set<String> = Set<String>()
     }
 
     package enum Action: Hashable, Sendable {
-        @TLAName("WardenAction") case visitSwitchRoom(prisoner: FormalString)
+        @TLAName("WardenAction") case visitSwitchRoom(prisoner: String)
     }
 
     package static var spec: TLASpec {
@@ -39,7 +38,7 @@ package enum PrisonerSingleSwitchModel {
                 then: 2 * config.prisoners.count - 1, else: config.prisoners.count)
 
             let state = State.initially(in: scope,
-                signalled: .value(Dictionary<FormalString, Int>.mapping(over: otherPrisoners) { _ in 0 }),
+                signalled: .value(Dictionary<String, Int>.mapping(over: otherPrisoners) { _ in 0 }),
                 light: .oneOf(If(config.initialLightIsUnknown,
                 then: SetExpr<Light>.literal(.off, .on),
                 else: SetExpr<Light>.literal(.off))))
@@ -75,13 +74,13 @@ package enum PrisonerSingleSwitchModel {
 package enum PrisonerSingleSwitchChecks {
     package typealias Run = PrisonerSingleSwitchModel.Machine.ValidationScenario
 
-    private static let group: Set<FormalString> = ["Alice", "Bob", "Eve"]
+    private static let group: Set<String> = ["Alice", "Bob", "Eve"]
     package static let prisonerValidation = run("prisonerValidation", label: "Prisoner", prisoners: group, unknownLight: false)
     package static let prisonerLightUnknown = run("PrisonerLightUnknown", prisoners: group, unknownLight: true)
     package static let prisonerSolo = run("PrisonerSolo", prisoners: ["Alice"], unknownLight: false)
     package static let prisonerSoloLightUnknown = run("PrisonerSoloLightUnknown", prisoners: ["Alice"], unknownLight: true)
 
-    private static func run(_ name: String, label: String? = nil, prisoners: Set<FormalString>, unknownLight: Bool) -> Run {
+    private static func run(_ name: String, label: String? = nil, prisoners: Set<String>, unknownLight: Bool) -> Run {
         .run(name, label: label, configuration: .init(prisoners: prisoners, initialLightIsUnknown: unknownLight),
              checking: [.TypeOK, .VictoryOK, .Terminating])
     }

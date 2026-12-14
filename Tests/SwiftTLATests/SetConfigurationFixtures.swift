@@ -12,25 +12,22 @@ enum SetConfiguredMachine {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SetConfiguredMachine") { state, config in
-            let selection = Algorithm(label: "Selection") {
+            Algorithm("selection", label: "Selection") {
                 Do(Action.adopt, when: state.selected.isEmpty) {
                     state.selected.set(config.nodes)
                     Goto(Action.adopt)
                 }
             }
-            selection
             Invariant("Members") { state.selected.isSubset(of: config.nodes) }
             Reachable("Quorum") { state.selected.cardinality >= config.quorum }
-            let oneNode = SwiftTLA.Validation(label: "One node") {
+            SwiftTLA.Validation("oneNode", label: "One node") {
                 Bind(config.nodes, to: Set<Int>([1]))
                 Bind(config.quorum, to: 1)
             }.expectDeadlock(.violated)
-            oneNode
-            let threeNodes = SwiftTLA.Validation(label: "Three nodes") {
+            SwiftTLA.Validation("threeNodes", label: "Three nodes") {
                 Bind(config.nodes, to: Set<Int>([1, 2, 3]))
                 Bind(config.quorum, to: 2)
             }.expectDeadlock(.violated)
-            threeNodes
         }
     }
 }

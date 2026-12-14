@@ -6,9 +6,8 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum LamportDistributedMutexModel {
-    package enum MessageKind: String, TLAValueType {
+    package enum MessageKind: String, CaseIterable {
         case request = "req", acknowledgement = "ack", release = "rel"
-        package static var defaultValue: Self { .request }
     }
 
     package struct Message: Hashable, Sendable {

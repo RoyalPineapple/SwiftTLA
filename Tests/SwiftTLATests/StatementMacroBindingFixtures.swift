@@ -20,7 +20,7 @@ enum StatementMacroBindingModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in
-            let algorithm = Algorithm(label: "MacroBindings") {
+            Algorithm("algorithm", label: "MacroBindings") {
                 let count = Macro {
                     Assign(state.count, to: state.count + 1)
                 }
@@ -44,7 +44,6 @@ enum StatementMacroBindingModel {
                     copy(state.destination, state.source)
                 }
             }
-            algorithm
         }
     }
 }

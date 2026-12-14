@@ -8,11 +8,8 @@ struct RefinementBindingLiteralTests {
     private static let source = #"""
         @TLAModel
         enum ConstantBindingModel {
-            enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+            enum Node: CaseIterable {
                 case n1, other
-                static let finiteValues = allCases
-                static var defaultValue: Self { .n1 }
-                var tlaValue: TLAValue { .constant(rawValue) }
             }
             struct State { var owner: Node = Node.n1 }
             enum Action: String, CaseIterable, Sendable { case hand }

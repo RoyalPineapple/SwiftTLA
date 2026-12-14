@@ -40,11 +40,8 @@ let invalidLabels = #spec("InvalidLabels") {
 
 let invalidRefinementLabels = #spec("InvalidRefinementLabels") {
     let target = Instance("Target", of: TLASpec("Abstract") {})
-    target
     let empty = Refinement(instance: target, mappings: [], label: "")
     let interpolated = Refinement(instance: target, mappings: [], label: "Claim \(1)")
-    empty
-    interpolated
 }
 
 let undefinedComposedProperty = Temporal()

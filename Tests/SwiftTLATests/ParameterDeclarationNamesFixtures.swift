@@ -19,17 +19,15 @@ enum LabeledParametersModel {
 
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "LabeledParameters") { state, config in
-            let visits = Algorithm(label: "Visits") {
+            Algorithm("visits", label: "Visits") {
                 Do(Action.visit, when: config.enabled && state.count < config.limit) {
                     Assign(state.count, to: state.count + 1)
                 }
             }
-            visits
-            let oneVisit = SwiftTLA.Validation(label: "One visit") {
+            SwiftTLA.Validation("oneVisit", label: "One visit") {
                 Bind(config.limit, to: 1)
                 Bind(config.enabled, to: true)
             }
-            oneVisit
         }
     }
 }
@@ -60,11 +58,9 @@ enum UpstreamDeclarationNames {
 
 @TLAModel
 enum ParameterAndModelValueNames {
-    enum Node: String, CaseIterable, FiniteTLAValueDomain {
-        case leader = "Leader", other = "Other"
-        static let finiteValues = allCases
-        static var defaultValue: Self { .leader }
-        var tlaValue: TLAValue { .constant(rawValue) }
+    enum Node: CaseIterable {
+        @TLAName("Leader") case leader
+        @TLAName("Other") case other
     }
 
     struct Configuration {

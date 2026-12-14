@@ -32,7 +32,6 @@ enum ParserNode: String, FiniteTLAValueDomain {
     static var defaultValue: Self { .left }
     static let finiteValues: [ParserNode] = [.left, .right]
 
-    var tlaValue: TLAValue { .string(rawValue) }
 }
 
 let cameraModeDefinition = parserTestEnum(
@@ -68,10 +67,9 @@ enum DefinePhaseGeneratedModel {
         #spec(State.self, actions: Action.self, named: "DefinePhaseGeneratedModel") { (initialScope: SpecificationScope) in
             let state = State.initially(in: initialScope,
                 mode: .value(Mode.define))
-            let phase = Algorithm(label: "Phase") {
+            Algorithm("phase", label: "Phase") {
                 Do(Action.stay) { Assign(state.mode, to: state.mode) }
             }
-            phase
             FormalDefinition("Visible", parameters: [], body: true, plusCalPhase: .define)
             Invariant("Shown") { FormalCall(as: Bool.self, "Visible") }
         }

@@ -9,7 +9,7 @@ import Testing
 struct DieHarderCorpusStateGraphTests {
     @Test("Capacity keys must match the configured jugs exactly")
     func capacitiesCoverEveryJug() throws {
-        for capacities: [FormalString: Int] in [[:], ["flask": 7, "other": 1]] {
+        for capacities: [String: Int] in [[:], ["flask": 7, "other": 1]] {
             #expect(throws: GeneratedMachineStateDiagnostic.self) {
                 try DieHarderModel.Configuration(jugs: ["flask"], capacities: capacities, goal: 7)
             }
