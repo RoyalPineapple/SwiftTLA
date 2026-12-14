@@ -326,7 +326,7 @@ public func _singleNativeOutcome<Outcome: Sendable>(
 @_documentation(visibility: internal)
 public func _nativeFormalInt(_ value: Int) -> TLAValue { .int(value) }
 
-/// Bind raw formal string construction in library scope without normalization.
+/// The formal value of a machine string, in Unicode NFC. A string the caller supplied may not be composed.
 @_documentation(visibility: internal)
 public func _nativeFormalString(_ value: String) -> TLAValue { .string(_nativeSwiftString(value)) }
 
