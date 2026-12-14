@@ -1386,7 +1386,7 @@ generated state types or the symbolic TLA+ module.
 For typed model expressions, `Expr(low)..<Expr(high)` builds a finite set of
 integers from `low` up to but excluding `high`. The model evaluates each bound
 once and returns the empty set when `low >= high`. Plain Swift `0..<3` produces
-a `Range<Int>`. [Range controls](../Tests/SwiftTLATests/StateExprRangeTests.swift)
+a `Range<Int>`. [Range controls](../Tests/SwiftTLATests/DSL/StateExprRangeTests.swift)
 
 The next section defines configurable `Each` populations. Fixed
 `ModelCollection` declarations must be replaced by a typed set-valued
@@ -1990,7 +1990,7 @@ in its `State`, build it with its own cases (`.node(.leaf, value, .leaf)`,
 recurse over it as over any value (see below). Swift's type system proves the
 structure: every tree is finite and well formed, and every `switch` handles
 every case. TLC does the search. `SearchTreeProbe` in
-`Tests/SwiftTLATests/RecursiveDataFixtures.swift` is the named case;
+`Tests/SwiftTLATests/Semantics/RecursiveDataFixtures.swift` is the named case;
 `RecursiveDataContractTests` checks each rule below.
 
 - **Storage.** The generated machine stores and computes with the authored

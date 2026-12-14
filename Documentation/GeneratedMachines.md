@@ -202,7 +202,7 @@ algorithm's validation scope. The diagnostic asks for a label between the
 writes. Put the writes in separate `Do` steps when the two control points are
 intended. If the operation must stay atomic, compute the result before its
 single write and preserve the original checks and evaluation order. The
-[PlusCal control test](../Tests/SwiftTLATests/PlusCalTranslatorRuleTests.swift)
+[PlusCal control test](../Tests/SwiftTLATests/Backends/PlusCal/PlusCalTranslatorRuleTests.swift)
 checks the diagnostic and compiles the split form.
 
 ### Text in state
@@ -319,7 +319,7 @@ The reference uses the action's declared identity, including its
 both take an `Int` and describe themselves as `DiscardReading(value: 0)`.
 The wire still selects `record`, whose formal name is `StoreReading`. Choosing
 `Log.Action.Delivery.discard` selects a different action with the same
-payload signature. [Identity control](../Tests/SwiftTLATests/PairedSpecificationTests.swift)
+payload signature. [Identity control](../Tests/SwiftTLATests/Semantics/PairedSpecificationTests.swift)
 
 Application code sends concrete actions to the generated pair.
 
@@ -332,7 +332,7 @@ try pair.send(.log(.record(value: 5)))    // previous = 12, last = 5
 A successful `Machine.send` settles the wired queues before returning.
 Checking and replay via `Interleaving` can observe each queued delivery
 as a separate step. In a connected session, unwired effects still go to
-the app's receivers. [Paired dispatch tests](../Tests/SwiftTLATests/PairedMachineCheckingTests.swift)
+the app's receivers. [Paired dispatch tests](../Tests/SwiftTLATests/Checker/PairedMachineCheckingTests.swift)
 
 The wire checks payload types in their declared order. Two values of the
 same type can still be swapped. In the standalone client, the receiver
@@ -671,7 +671,7 @@ recorded by an evaluated `PrintT` call, in evaluation order. `PrintT` returns
 true. A skipped branch does not record a value. These product APIs need no TLC
 installation or upstream corpus.
 
-The [printed-assumption fixture](../Tests/SwiftTLATests/AssumptionOnlyValidationFixtures.swift)
+The [printed-assumption fixture](../Tests/SwiftTLATests/Checker/AssumptionOnlyValidationFixtures.swift)
 shows both a solution branch and a fallback branch. The
 [Stones model](../Ports/Sources/UpstreamPorts/Stones/Stones.swift) uses the same API
 for a recursive puzzle. `LetRec(_:taking:_:in:)` defines a typed recursive
@@ -682,7 +682,7 @@ each argument that the model reaches.
 `SequenceMapping(length:_:)` builds a one-based formal sequence. Its generated
 Swift value is an array in the same order. `prepending(_:)` puts one value at
 the start of a typed sequence. The
-[sequence test](../Tests/SwiftTLATests/SequenceMappingTests.swift)
+[sequence test](../Tests/SwiftTLATests/Semantics/SequenceMappingTests.swift)
 compares the native value with its TLA+ output.
 
 ## API reference

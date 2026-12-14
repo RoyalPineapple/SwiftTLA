@@ -928,7 +928,7 @@
     "find": "context = Context(behavior: behavior, scenario: scenario, hasActionConstraint: Machine.hasActionConstraint,",
     "replace": "context = Context(behavior: .specification, scenario: scenario, hasActionConstraint: Machine.hasActionConstraint,",
     "expect_layer": "tests",
-    "expect_test": "NativeCheckReportTests/incompleteScope",
+    "expect_test": "CheckReportTests/incompleteScope",
     "why": "An initial-and-next invocation is labeled as checking the full specification, even though its actual search and state limit are unchanged."
   },
   {
@@ -1088,7 +1088,7 @@
     "find": "+ (renderer.shapeOperators?.definitions ?? []) + renderer.checkedCallDeclarations(),",
     "replace": "+ (renderer.shapeOperators?.definitions ?? []),",
     "expect_layer": "tests",
-    "expect_test": "AlgorithmPlusCalRendererTests/checkedGuardRetainsItsDefinition",
+    "expect_test": "PlusCalEmitterTests/checkedGuardRetainsItsDefinition",
     "why": "The original direct checked helper stays inside the disposable translation region while the authored guard requests its prelude definition, leaving two declarations of the same operator."
   },
   {
@@ -1288,7 +1288,7 @@
     "find": "case .assert(let expression):\n                // pcal.trans emits TLC!Assert. Reserve its names before assigning binders.\n                requiredStandardModules.insert(.tlc)",
     "replace": "case .assert(let expression):",
     "expect_layer": "tests",
-    "expect_test": "AlgorithmPlusCalRendererTests/rendersProcessAlgorithm",
+    "expect_test": "PlusCalEmitterTests/rendersProcessAlgorithm",
     "why": "The official translation of Echo calls Assert twice. Without TLC the translated module fails semantic analysis."
   },
   {
@@ -1438,7 +1438,7 @@
     "find": "requirements: .init(properties: expectations, deadlock: deadlockExpectation,",
     "replace": "requirements: .init(properties: [:], deadlock: deadlockExpectation,",
     "expect_layer": "tests",
-    "expect_test": "NativeCheckReportTests/goalIntent",
+    "expect_test": "CheckReportTests/goalIntent",
     "why": "The same unreachable goal is informational for a direct query, fails a scenario requiring a witness, and meets a scenario expecting it unreachable. Omitting expectations conflates these results."
   },
   {
@@ -1448,7 +1448,7 @@
     "find": "observed = try postcondition.evaluate(traversalSummary).map { $0 ? .satisfied : .violated }",
     "replace": "observed = nil",
     "expect_layer": "tests",
-    "expect_test": "NativeCheckReportTests/postconditionOutcome",
+    "expect_test": "CheckReportTests/postconditionOutcome",
     "why": "Search exhaustion alone establishes no checking-diameter postcondition. The same exhausted traversal must supply its actual result, while a limited run leaves the postcondition undetermined."
   },
   {
@@ -1458,7 +1458,7 @@
     "find": "traversalFairness = scopes.map(FairnessScope.init)",
     "replace": "traversalFairness = []",
     "expect_layer": "tests",
-    "expect_test": "NativeCheckReportTests/incompleteDefaultFairness",
+    "expect_test": "CheckReportTests/incompleteDefaultFairness",
     "why": "The traversal still uses weak fairness selected by the machine. The interrupted report must carry those scopes without implying that temporal analysis ran."
   },
   {
@@ -1468,7 +1468,7 @@
     "find": "return try (goals: paths(goalWitnesses), temporalSafety: paths(temporalProbeWitnesses))",
     "replace": "return try (goals: [:], temporalSafety: paths(temporalProbeWitnesses))",
     "expect_layer": "tests",
-    "expect_test": "NativeCheckReportTests/reachedGoalSurvivesEarlyStop",
+    "expect_test": "CheckReportTests/reachedGoalSurvivesEarlyStop",
     "why": "The traversal emits a match before the interruption. When reachability was required to fail, this observed match must fail the selection even with other results undetermined."
   },
   {
@@ -1478,7 +1478,7 @@
     "find": "startingSelection: startingSelection, selectedViewName: selectedViewName)",
     "replace": "startingSelection: startingSelection, selectedViewName: nil)",
     "expect_layer": "tests",
-    "expect_test": "NativeCheckReportTests/namedViewDuringInitialAdmission",
+    "expect_test": "CheckReportTests/namedViewDuringInitialAdmission",
     "why": "The traversal and formal operator stay identical. The initial-budget report must also identify the named source declaration."
   },
   {
@@ -1488,7 +1488,7 @@
     "find": "searchIdentity = traversal?.identity ?? search.identity",
     "replace": "searchIdentity = search.identity",
     "expect_layer": "tests",
-    "expect_test": "NativeCheckReportTests/unavailableFairnessPreservesSafety",
+    "expect_test": "CheckReportTests/unavailableFairnessPreservesSafety",
     "why": "A custom scenario advertises VIEW metadata but delegates to a full-snapshot traversal. Reporting the declared option mislabels both early exits."
   },
   {
@@ -1498,7 +1498,7 @@
     "find": "if case .stateLimitExceeded(let limit) = error, let traversal = traversalCoverage() {\n                return ObservedNativeStateLimit(maximumStates: limit, traversal: traversal)\n            }",
     "replace": "if case .stateLimitExceeded = error { return error }",
     "expect_layer": "tests",
-    "expect_test": "NativeCheckReportTests/namedViewDuringInitialAdmission",
+    "expect_test": "CheckReportTests/namedViewDuringInitialAdmission",
     "why": "The public outcome still reports a limit. The earlier admitted VIEW identity and actual coverage must survive initial admission's interruption."
   },
   {
@@ -1508,7 +1508,7 @@
     "find": "else { exclusions?.successorStateCandidates += 1 }",
     "replace": "else { exclusions?.actionCandidates += 1 }",
     "expect_layer": "tests",
-    "expect_test": "NativeCheckReportTests/reportsStateConstraintRejections",
+    "expect_test": "CheckReportTests/reportsStateConstraintRejections",
     "why": "The reached goal still matches an excluded successor. The report must count the state-constraint rejection without making it an excluded action."
   },
   {
@@ -1518,7 +1518,7 @@
     "find": "fairnessResolved: { fairnessResolution = $0 ? .resolved : .unavailable },",
     "replace": "fairnessResolved: { _ in fairnessResolution = .resolved },",
     "expect_layer": "tests",
-    "expect_test": "NativeCheckReportTests/unavailableFairnessPreservesSafety",
+    "expect_test": "CheckReportTests/unavailableFairnessPreservesSafety",
     "why": "The native search still finds the safety violation, but a throwing fairness query cannot be reported as a successful resolution."
   },
   {
@@ -1528,7 +1528,7 @@
     "find": "usesSampledInitialStates ? .sampledCandidates : .configuredCandidates",
     "replace": ".configuredCandidates",
     "expect_layer": "tests",
-    "expect_test": "NativeCheckReportTests/selectedInitialSampling",
+    "expect_test": "CheckReportTests/selectedInitialSampling",
     "why": "Graph traversal explores two sampled starts and the ordinary configured run explores all three. Their start selections differ regardless of the graph algorithm."
   },
   {
@@ -1538,7 +1538,7 @@
     "find": "onCompletion?(control.state.tracesDone, exclusions)",
     "replace": "onCompletion?(0, exclusions)",
     "expect_layer": "tests",
-    "expect_test": "NativeCheckReportTests/selectedInitialSampling",
+    "expect_test": "CheckReportTests/selectedInitialSampling",
     "why": "The simulation still produces a result. Its report must retain the actual completed trace count independently of its outcome and budget."
   },
   {
@@ -1618,7 +1618,7 @@
     "find": "counts[source, default: 0] > 1 || tlaDeclarationStem(source) != source",
     "replace": "counts[source, default: 0] > 1",
     "expect_layer": "tests",
-    "expect_test": "AlgorithmPlusCalRendererTests",
+    "expect_test": "PlusCalEmitterTests",
     "why": "A unique control label can still be illegal as a translated operator. The exported label and jump must use the same fresh name while retaining the authored identity."
   },
   {
@@ -1748,7 +1748,7 @@
     "find": "if let path = partialFindings.goals[property] {\n                try appendReachedGoal(property, path: path, boundary: nil)",
     "replace": "if let path = partialFindings.goals[property] {\n                try appendReachedGoal(property, path: path, boundary: false)",
     "expect_layer": "tests",
-    "expect_test": "NativeCheckReportTests/interruptedGoalDiscoveryPath",
+    "expect_test": "CheckReportTests/interruptedGoalDiscoveryPath",
     "why": "The reached goal keeps its path but an interrupted capture does not establish whether the match belongs to the constrained graph. The public report and coverage must preserve that unknown classification."
   },
   {

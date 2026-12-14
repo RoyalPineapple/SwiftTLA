@@ -261,7 +261,7 @@ let cancellingDiscardsTheClip = Invariant {
 }
 ```
 
-To see whether that rule earns its keep, we [introduced a one-line bug](../Tests/SwiftTLATests/TransitionEffectDeliveryTests.swift#L54-L82).
+To see whether that rule earns its keep, we [introduced a one-line bug](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L54-L82).
 
 ```diff
  state.phase.set(Phase.discarding)
@@ -311,7 +311,7 @@ Swift: .writerFinished(attempt: 1) → currentAttempt: 1, lastFailedAttempt: 0, 
 TLC: ["location": ["beginLine": 28, "endColumn": 3373, "beginColumn": 770, "endLine": 28, "module": "CameraWorkflow"], "name": "writerFinished", "context": ["attempt": 1], "parameters": ["attempt"]] requested [["keepClip(attempt:)", [[0, 1, "", 0]]]]
 ```
 
-The [test](../Tests/SwiftTLATests/TransitionEffectDeliveryTests.swift#L149-L172) checks the invariant, writer action, request count, name and attempt. [Run 49094861804](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/49094861804/job/151019467790) exercised both protocol and enum effect declarations.
+The [test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L149-L172) checks the invariant, writer action, request count, name and attempt. [Run 49094861804](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/49094861804/job/151019467790) exercised both protocol and enum effect declarations.
 
 The [native check](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/CameraAdoptionProofTests.swift#L31-L54) explored every reachable state for two attempt IDs and two media IDs, reached all five goals and satisfied the rule for returning to live preview. The [live camera](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraLiveMachine.swift) runs the same transitions with larger limits. SwiftTLA checks the request. The [AVFoundation driver](../Examples/ApplePlatformExamples/Sources/AVPipelineExample/CameraDriver.swift) and the file system carry out the deletion.
 
