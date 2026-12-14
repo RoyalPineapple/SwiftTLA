@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import SwiftTLACompiler
 
 package enum ScenarioEvidenceComparison {
     package static func compare<Scenario: ModelValidationScenario>(

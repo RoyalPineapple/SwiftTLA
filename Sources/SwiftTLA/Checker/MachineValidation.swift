@@ -1,0 +1,1051 @@
+import Dispatch
+
+/// Hashes select candidate identities; only complete identity equality identifies a state.
+private struct SeenIdentities<Identity: Hashable> {
+    private static var pageSize: Int { 16_384 }
+
+    private struct Entry {
+        let hash: Int
+        let id: Int
+    }
+
+    /// One probe of the table: the identity's hash and either its state ID or the free slot
+    /// where the probe stopped. Inserting an absent identity places it in that slot without
+    /// probing again, unless the table has grown or the slot was taken since.
+    struct Lookup {
+        let hash: Int
+        let id: Int?
+        fileprivate let slot: Int
+        fileprivate let tableSize: Int
+    }
+
+    private var entries = Array(repeating: Entry(hash: 0, id: -1), count: 16_384)
+    private var pages: [[Identity]] = []
+    private(set) var count = 0
+
+    func lookup(_ identity: Identity, hash: Int) -> Lookup {
+        let mask = entries.count - 1
+        var slot = hash & mask
+        while true {
+            let entry = entries[slot]
+            if entry.id < 0 { return Lookup(hash: hash, id: nil, slot: slot, tableSize: entries.count) }
+            if entry.hash == hash && pages[entry.id / Self.pageSize][entry.id % Self.pageSize] == identity {
+                return Lookup(hash: hash, id: entry.id, slot: slot, tableSize: entries.count)
+            }
+            slot = (slot + 1) & mask
+        }
+    }
+
+    /// `lookup` must be the absent result of probing for `identity`.
+    mutating func insert(_ identity: Identity, at lookup: Lookup) -> Int {
+        let id = count
+        if pages.isEmpty || pages[pages.count - 1].count == Self.pageSize {
+            var page: [Identity] = []
+            page.reserveCapacity(Self.pageSize)
+            pages.append(page)
+        }
+        pages[pages.count - 1].append(identity)
+        count += 1
+        if count > entries.count - entries.count / 4 {
+            grow()
+            place(hash: lookup.hash, id: id)
+        } else if lookup.tableSize == entries.count && entries[lookup.slot].id < 0 {
+            entries[lookup.slot] = Entry(hash: lookup.hash, id: id)
+        } else {
+            place(hash: lookup.hash, id: id)
+        }
+        return id
+    }
+
+    private mutating func grow() {
+        let previous = entries
+        entries = Array(repeating: Entry(hash: 0, id: -1), count: previous.count * 2)
+        for entry in previous where entry.id >= 0 { place(hash: entry.hash, id: entry.id) }
+    }
+
+    private mutating func place(hash: Int, id: Int) {
+        let mask = entries.count - 1
+        var slot = hash & mask
+        while entries[slot].id >= 0 { slot = (slot + 1) & mask }
+        entries[slot] = Entry(hash: hash, id: id)
+    }
+}
+
+/// The generated control machine owns admission, layer boundaries and source order.
+/// The driver binds its IDs to the Swift identity table and concrete frontier.
+private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
+    private let maximumStates: Int
+    private var control: ExplorationControl.Machine
+    private var seen = SeenIdentities<Identity>()
+    // Admission and identity insertion share one order. The frontier index plus
+    // `released` is therefore the state ID assigned by `seen`.
+    private var pending: [Machine?] = []
+    private var released = 0
+
+    var state: ExplorationControl.State { control.state }
+
+    init(maximumStates: Int) throws {
+        self.maximumStates = maximumStates
+        control = try ExplorationControl.Machine.makeMachine(configuration: .init(budget: maximumStates))
+    }
+
+    mutating func send(_ action: ExplorationControl.Action) throws { try control.send(action) }
+
+    func lookup(_ value: Identity, hash: Int) -> SeenIdentities<Identity>.Lookup {
+        seen.lookup(value, hash: hash)
+    }
+
+    mutating func recordIdentity(_ value: Identity, at lookup: SeenIdentities<Identity>.Lookup) -> Int {
+        seen.insert(value, at: lookup)
+    }
+
+    mutating func admit(_ machine: Machine, initial: Bool) throws {
+        guard state.discovered < maximumStates else {
+            guard initial else { throw SuccessorBudgetExhausted() }
+            try send(.initialOverBudget)
+            throw ExplorationError.stateLimitExceeded(maximumStates)
+        }
+        try send(initial ? .admitInitial : .discoverSuccessor)
+        pending.append(machine)
+    }
+
+    mutating func stopAtSuccessorBudget() throws -> Never {
+        try send(.successorOverBudget)
+        throw ExplorationError.stateLimitExceeded(maximumStates)
+    }
+
+    mutating func startLayer(checking context: inout CheckingContext<Machine.CheckingRegisters>,
+                             needsSuccessorLevel: Bool) throws {
+        try context.advanceLevel()
+        if needsSuccessorLevel && context.currentLevel == Int.max { throw ExplorationError.levelOverflow }
+        try send(.startLayer)
+    }
+
+    mutating func takeSource() throws -> (id: Int, machine: Machine) {
+        let id = state.head
+        let index = id - released
+        let machine = pending[index]!
+        pending[index] = nil
+        try send(.takeSource)
+        return (id, machine)
+    }
+
+    mutating func releaseExpanded() {
+        let expanded = state.head - released
+        if expanded >= 65_536 && expanded * 2 >= pending.count {
+            pending.removeFirst(expanded)
+            released += expanded
+        }
+    }
+}
+
+/// On-demand exploration for a concrete counterexample. Successor rows can be
+/// inspected before admission and are cached for repeated source lookups.
+package struct ExplorationPrefix<Machine: StateMachine> {
+    private let initial: Machine
+    private var frontier: ExplorationFrontier<Machine, Machine.Snapshot>
+    private var context: CheckingContext<Machine.CheckingRegisters>
+    private var expanded: [Machine.Snapshot: [(action: Machine.Action, machine: Machine)]] = [:]
+    private var awaitingAdmission: Machine.Snapshot?
+
+    package init(initialMachines: [Machine], maximumStates: Int) throws {
+        guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
+        guard let initial = initialMachines.first else { throw ExplorationError.noInitialStates }
+        self.initial = initial
+        context = CheckingContext(registers: try initial.initialCheckingRegisters())
+        frontier = try ExplorationFrontier(maximumStates: maximumStates)
+        for machine in initialMachines {
+            guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
+            try discover(machine, initial: true)
+        }
+        if frontier.state.discovered > 0 { try frontier.send(.finishAdmission) }
+    }
+
+    private mutating func discover(_ machine: Machine, initial isInitial: Bool) throws {
+        guard machine.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
+        guard try machine.satisfiesStateConstraint() else { return }
+        let snapshot = machine.snapshot
+        let lookup = frontier.lookup(snapshot, hash: snapshot.hashValue)
+        guard lookup.id == nil else { return }
+        do {
+            try frontier.admit(machine, initial: isInitial)
+        } catch is SuccessorBudgetExhausted {
+            // Bulk evaluation already returned. There are no buffered visitor failures to drain.
+            try frontier.stopAtSuccessorBudget()
+        }
+        _ = frontier.recordIdentity(snapshot, at: lookup)
+    }
+
+    package mutating func successors(of snapshot: Machine.Snapshot) throws -> [(action: Machine.Action, machine: Machine)] {
+        while expanded[snapshot] == nil {
+            try Task.checkCancellation()
+            if let source = awaitingAdmission {
+                for successor in expanded[source]! { try discover(successor.machine, initial: false) }
+                try frontier.send(.finishSource)
+                awaitingAdmission = nil
+            }
+            guard frontier.state.head < frontier.state.discovered else { throw ExplorationError.traceTargetNotReachable }
+            if frontier.state.head == frontier.state.layerEnd {
+                frontier.releaseExpanded()
+                try frontier.startLayer(checking: &context, needsSuccessorLevel: false)
+            }
+            let source = try frontier.takeSource().machine
+            // Recover the entire row before any admission can preempt evaluation.
+            let successors = try source.successors(checking: &context)
+            let sourceSnapshot = source.snapshot
+            expanded[sourceSnapshot] = successors
+            awaitingAdmission = sourceSnapshot
+        }
+        return expanded[snapshot]!
+    }
+}
+
+/// A successor cannot be admitted. Set the control machine's terminal outcome after the visitor
+/// returns any evaluation failures it recorded before this interruption.
+private struct SuccessorBudgetExhausted: Error {}
+
+private protocol ValidationVisitorInterruption: Error {
+    func retaining(_ failures: [NativeMachineEvaluationError]) -> any Error
+}
+
+private struct ValidationVisitorFailure<Action: Hashable & Sendable>: ValidationVisitorInterruption {
+    let action: Action
+    let reason: any Error
+    var pendingFailures: [NativeMachineEvaluationError] = []
+
+    func retaining(_ failures: [NativeMachineEvaluationError]) -> any Error {
+        guard reason is SuccessorBudgetExhausted || reason is MachineActionEvaluationFailure<Action> else { return self }
+        var interruption = self
+        interruption.pendingFailures += failures
+        return interruption
+    }
+}
+
+/// A state-budget interruption can carry failures already evaluated in the current visitor. Other
+/// consumer errors retain their original meaning, including errors whose type matches model failures.
+@_documentation(visibility: internal)
+public func _preserveNativeEvaluationFailures(_ error: any Error, _ failures: [NativeMachineEvaluationError]) -> any Error {
+    guard !failures.isEmpty, let interruption = error as? any ValidationVisitorInterruption else { return error }
+    return interruption.retaining(failures)
+}
+
+package struct ValidationActionFailureOccurrence: Equatable, Sendable {
+    package let source: Int
+    package let failure: NativeAlternativeFailure
+}
+
+/// The generated machine is the execution authority for native validation.
+/// This traversal retains only the seen-state index and the pending frontier;
+/// callers persist evidence as events arrive.
+public enum MachineValidationEvent<Machine: StateMachine>: Sendable {
+    case state(id: Int, snapshot: Machine.Snapshot, initial: Bool, predecessor: Int?, action: Machine.Action?)
+    case edge(source: Int, action: Machine.Action, target: Int)
+    case invariantFailure(property: Machine.Property, snapshot: Machine.Snapshot, predecessor: Int?, action: Machine.Action?)
+    /// A finite temporal safety finding on an arrival outside retained graph topology.
+    case temporalSafetyProbeFailure(property: Machine.Property, snapshot: Machine.Snapshot, predecessor: Int?, action: Machine.Action?)
+    case deadlock(state: Int)
+    case reachability(property: Machine.Property, snapshot: Machine.Snapshot, predecessor: Int?, action: Machine.Action?)
+    case evaluationFailure(source: Int, action: Machine.Action, reason: NativeMachineEvaluationError)
+}
+
+/// Formal identity of an observed VIEW: its evaluated value, which writes its own formal projection,
+/// or the positions of the state variables it is a tuple of. Field positions use the complete
+/// projection's canonical field order and the VIEW's declared tuple order.
+public enum ValidationCaptureIdentity: Sendable {
+    case evaluated(any _NativeFormalValue)
+    case tupleFields([Int])
+}
+
+public struct MachineValidationObservation<Machine: StateMachine>: Sendable {
+    public let event: MachineValidationEvent<Machine>
+    public let checkingLevel: Int?
+    public let identity: ValidationCaptureIdentity?
+
+    public init(event: MachineValidationEvent<Machine>, checkingLevel: Int?, identity: ValidationCaptureIdentity?) {
+        self.event = event
+        self.checkingLevel = checkingLevel
+        self.identity = identity
+    }
+}
+
+/// Distinguishes observed complete-state edges from VIEW redirects in the edge stream.
+package struct ValidationViewEvidence: Sendable {
+    package var omittedInitial = false
+    /// Zero-based positions in the emitted edge stream.
+    package var redirectedEdges: Set<Int> = []
+
+    package var omittedSnapshots: Bool { omittedInitial || !redirectedEdges.isEmpty }
+}
+
+package struct ObservedBranchEvidence: Sendable {
+    package let yields: [NativeBranchYield]
+    /// The visitor stopped early or some coalesced yields cannot be assigned to a destination.
+    package let isPartial: Bool
+}
+
+private enum ObservedBranchDestination {
+    case edge(Int)
+    case violation
+}
+
+package struct ValidationBranchEvidence: Sendable {
+    package var edges: [Int: ObservedBranchEvidence] = [:]
+    package var decisiveArrival: ObservedBranchEvidence?
+
+    fileprivate mutating func record(_ batches: [[NativeBranchYield]], for destinations: [ObservedBranchDestination?],
+                                     delivered: Int, stoppedEarly: Bool) {
+        // Generated visitors append one batch per invocation in callback order. A
+        // conformance that cannot account for every callback supplies no evidence here.
+        let retainedCounts = batches.map { $0.lazy.filter(\.retained).count }
+        guard retainedCounts.reduce(0, +) == delivered, destinations.count <= delivered else { return }
+        var index = 0
+        for (batchIndex, batch) in batches.enumerated() {
+            let retained = retainedCounts[batchIndex]
+            let stoppedInBatch = stoppedEarly && batchIndex == batches.count - 1
+            for yield in batch where yield.retained {
+                guard destinations.indices.contains(index) else { return }
+                defer { index += 1 }
+                guard let destination = destinations[index] else { continue }
+                let evidence = ObservedBranchEvidence(yields: retained == 1 ? batch : [yield],
+                    isPartial: stoppedInBatch || (retained > 1 && batch.count > retained))
+                switch destination {
+                case .edge(let position): edges[position] = evidence
+                case .violation: decisiveArrival = evidence
+                }
+            }
+        }
+    }
+}
+
+public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable {
+    public enum Completion: Equatable, Sendable {
+        case exhausted
+        case decisiveViolation
+        case decisiveReachability
+        case evaluationFailure(NativeMachineEvaluationError)
+    }
+
+    public let completion: Completion
+    /// The first model evaluation failure, even when another checking outcome stops exploration.
+    public let firstEvaluationFailure: NativeMachineEvaluationError?
+    public let initialStates: Int
+    public let states: Int
+    public let edges: Int
+    /// Highest one-based BFS level among discovered states.
+    public let maximumLevel: Int
+    public let violatedInvariants: Set<Property>
+    public let reachedProperties: Set<Property>
+    public let deadlockFound: Bool
+    /// Exhausted traversal only: selected fairness scope, then emitted state ID.
+    public let fairnessEnabledness: [[Bool]]?
+    public let timing: MachineValidationTiming
+    /// Ordered typed events only when exhaustive visits captured every failure callback.
+    /// An empty sequence is a checked absence of action failures. A nil value is unavailable.
+    package let orderedActionFailureHistory: [ValidationActionFailureOccurrence]?
+    /// A run that retains a graph returns the first failure of a fairness query here instead of throwing it.
+    package let fairnessFailure: (any Error)?
+    package let viewEvidence: ValidationViewEvidence?
+    package let branchEvidence: ValidationBranchEvidence?
+    package let traversal: NativeTraversalCoverage?
+    package let decisiveArrivalExclusion: NativeCounterexampleAdmission?
+    package let checkingContextAccess: NativeCheckingContextAccess?
+}
+
+/// Carries the observed prefix when a report requested traversal scope and reached its state budget.
+package struct ObservedNativeStateLimit: Error {
+    package let maximumStates: Int
+    package let traversal: NativeTraversalCoverage
+}
+
+public struct MachineValidationTiming: Sendable {
+    public let elapsedNanoseconds: UInt64
+    public let successorNanoseconds: UInt64
+    public let invariantNanoseconds: UInt64
+    public let reachabilityNanoseconds: UInt64
+    public let constraintNanoseconds: UInt64
+    public let seenLookupNanoseconds: UInt64
+    public let seenHashNanoseconds: UInt64
+    public let seenProbeNanoseconds: UInt64
+    public let seenInsertNanoseconds: UInt64
+    public let configurationNanoseconds: UInt64
+    public let eventNanoseconds: UInt64
+    public let successorCalls: Int
+}
+
+/// Checks generated Swift transitions without retaining a graph or invoking TLC.
+/// A decisive result contains only the explored prefix; only `exhausted`
+/// establishes that all states and edges were visited within the limit.
+public enum MachineValidator {
+    public static func run<Machine: StateMachine>(
+        initialOutcomes: InitialEvaluationOutcomes<Machine>,
+        maximumStates: Int,
+        checking: ModelChecks<Machine.Property>,
+        stopOnViolation: Bool,
+        stopOnReachability: Bool = false,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
+        emit: (MachineValidationEvent<Machine>) throws -> Void
+    ) throws -> MachineValidationSummary<Machine.Property> {
+        try runWithIdentity(initialMachines: initialOutcomes.states,
+            initialFailure: initialOutcomes.firstFailure, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation,
+            stopOnReachability: stopOnReachability, fairness: fairness, identity: { machine, _ in machine.snapshot },
+            usesView: false, emit: { event, _, _ in try emit(event) })
+    }
+
+    public static func run<Machine: StateMachine>(
+        initialMachines: [Machine],
+        maximumStates: Int,
+        checking: ModelChecks<Machine.Property>,
+        stopOnViolation: Bool,
+        stopOnReachability: Bool = false,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
+        emit: (MachineValidationEvent<Machine>) throws -> Void
+    ) throws -> MachineValidationSummary<Machine.Property> {
+        try runWithIdentity(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation,
+            stopOnReachability: stopOnReachability, fairness: fairness, identity: { machine, _ in machine.snapshot }, usesView: false, emit: { event, _, _ in try emit(event) })
+    }
+
+    /// The identity is a typed state function. Equal identities share one exploration node;
+    /// the completed result is then a view graph, not a full-state reachability graph.
+    /// Events still carry complete representative snapshots.
+    public static func run<Machine: StateMachine, Identity: Hashable & Sendable>(
+        initialOutcomes: InitialEvaluationOutcomes<Machine>,
+        maximumStates: Int,
+        checking: ModelChecks<Machine.Property>,
+        stopOnViolation: Bool,
+        stopOnReachability: Bool = false,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
+        identity: (Machine) throws -> Identity,
+        emit: (MachineValidationEvent<Machine>) throws -> Void
+    ) throws -> MachineValidationSummary<Machine.Property> {
+        try runWithIdentity(initialMachines: initialOutcomes.states,
+            initialFailure: initialOutcomes.firstFailure, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation,
+            stopOnReachability: stopOnReachability, fairness: fairness, identity: { machine, _ in try identity(machine) },
+            usesView: true, emit: { event, _, _ in try emit(event) })
+    }
+
+    public static func run<Machine: StateMachine, Identity: Hashable & Sendable>(
+        initialMachines: [Machine],
+        maximumStates: Int,
+        checking: ModelChecks<Machine.Property>,
+        stopOnViolation: Bool,
+        stopOnReachability: Bool = false,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
+        identity: (Machine) throws -> Identity,
+        emit: (MachineValidationEvent<Machine>) throws -> Void
+    ) throws -> MachineValidationSummary<Machine.Property> {
+        try runWithIdentity(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation,
+            stopOnReachability: stopOnReachability, fairness: fairness, identity: { machine, _ in try identity(machine) },
+            usesView: true, emit: { event, _, _ in try emit(event) })
+    }
+
+    /// The checking level is the BFS depth exposed by TLCGet("level"): initial
+    /// states have level one, and a successor has its source level plus one.
+    public static func run<Machine: StateMachine, Identity: Hashable & Sendable>(
+        initialOutcomes: InitialEvaluationOutcomes<Machine>,
+        maximumStates: Int,
+        checking: ModelChecks<Machine.Property>,
+        stopOnViolation: Bool,
+        stopOnReachability: Bool = false,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
+        identity: (Machine, Int) throws -> Identity,
+        emit: (MachineValidationEvent<Machine>) throws -> Void
+    ) throws -> MachineValidationSummary<Machine.Property> {
+        try runWithIdentity(initialMachines: initialOutcomes.states,
+            initialFailure: initialOutcomes.firstFailure, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation,
+            stopOnReachability: stopOnReachability, fairness: fairness, identity: identity,
+            usesView: true, emit: { event, _, _ in try emit(event) })
+    }
+
+    public static func run<Machine: StateMachine, Identity: Hashable & Sendable>(
+        initialMachines: [Machine],
+        maximumStates: Int,
+        checking: ModelChecks<Machine.Property>,
+        stopOnViolation: Bool,
+        stopOnReachability: Bool = false,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
+        identity: (Machine, Int) throws -> Identity,
+        emit: (MachineValidationEvent<Machine>) throws -> Void
+    ) throws -> MachineValidationSummary<Machine.Property> {
+        try runWithIdentity(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation,
+            stopOnReachability: stopOnReachability, fairness: fairness, identity: identity, usesView: true, emit: { event, _, _ in try emit(event) })
+    }
+
+    public static func capture<Machine: StateMachine>(
+        initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>,
+        stopOnViolation: Bool, stopOnReachability: Bool,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        observe: (MachineValidationObservation<Machine>) throws -> Void
+    ) throws -> MachineValidationSummary<Machine.Property> {
+        try runWithIdentity(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+            fairness: fairness, identity: { machine, _ in machine.snapshot }, usesView: false) { event, level, _ in
+            try observe(.init(event: event, checkingLevel: level, identity: nil))
+        }
+    }
+
+    /// Generated scenarios project an identity for evidence only when a state event needs it.
+    public static func capture<Machine: StateMachine, Identity: Hashable & Sendable>(
+        initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>,
+        stopOnViolation: Bool, stopOnReachability: Bool,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        identity: (Machine, Int) throws -> Identity,
+        project: (Identity) throws -> ValidationCaptureIdentity,
+        observe: (MachineValidationObservation<Machine>) throws -> Void
+    ) throws -> MachineValidationSummary<Machine.Property> {
+        try runWithIdentity(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+            fairness: fairness, identity: identity, usesView: true) { event, level, value in
+            try observe(.init(event: event, checkingLevel: level, identity: try value.map(project)))
+        }
+    }
+
+    private static func runWithIdentity<Machine: StateMachine, Identity: Hashable & Sendable>(
+        initialMachines: [Machine],
+        initialFailure: NativeMachineEvaluationError? = nil,
+        maximumStates: Int,
+        checking: ModelChecks<Machine.Property>,
+        stopOnViolation: Bool,
+        stopOnReachability: Bool,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        identity: (Machine, Int) throws -> Identity,
+        usesView: Bool,
+        emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
+    ) throws -> MachineValidationSummary<Machine.Property> {
+        guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
+        let startedAt = DispatchTime.now().uptimeNanoseconds
+        let retainsGraph = checking.retainsGraph
+        let stopsOnEvaluationFailure = stopOnViolation || retainsGraph
+        let supported = Set(Machine.invariantProperties).union(Machine.reachabilityProperties)
+        if !retainsGraph, let unsupported = checking.properties.subtracting(supported)
+            .map({ Machine.formalPropertyNames[$0] ?? String(reflecting: $0) }).sorted().first {
+            throw ExplorationError.unsupportedValidationProperty(unsupported)
+        }
+
+        var frontier = try ExplorationFrontier<Machine, Identity>(maximumStates: maximumStates)
+        if initialFailure != nil { try frontier.send(.recordEvaluationFailure) }
+        var initialCount = 0
+        var edgeCount = 0
+        var viewEvidence: ValidationViewEvidence? = usesView && (retainsGraph || checking.capturesViewEvidence) ? .init() : nil
+        var viewRepresentatives: [Machine.Snapshot]? = viewEvidence == nil ? nil : []
+        let recordsBranches = retainsGraph && stopOnViolation && !Machine.authoredBranchLocations.isEmpty
+        var branchEvidence: ValidationBranchEvidence? = recordsBranches ? .init() : nil
+        var maximumLevel = 0
+        var violated: Set<Machine.Property> = []
+        var reached: Set<Machine.Property> = []
+        var deadlockFound = false
+        var decisiveArrivalExclusion: NativeCounterexampleAdmission?
+        var exclusions: NativeConstraintExclusions? = checking.capturesInvocationScope ? .init() : nil
+        let observesContext = retainsGraph || checking.capturesInvocationScope || checking.capturesCheckingContextAccess
+        let observations = observesContext ? CheckingContextObservations() : nil
+        var firstEvaluationFailure = initialFailure
+        var orderedActionFailureHistory: [ValidationActionFailureOccurrence]? =
+            !stopOnViolation && !stopOnReachability && !retainsGraph && initialFailure == nil ? [] : nil
+        var successorNanoseconds: UInt64 = 0
+        var invariantNanoseconds: UInt64 = 0
+        var reachabilityNanoseconds: UInt64 = 0
+        var constraintNanoseconds: UInt64 = 0
+        var seenHashNanoseconds: UInt64 = 0
+        var seenProbeNanoseconds: UInt64 = 0
+        var seenInsertNanoseconds: UInt64 = 0
+        var configurationNanoseconds: UInt64 = 0
+        var eventNanoseconds: UInt64 = 0
+        var successorCalls = 0
+        var fairnessEnabledness = fairness.map { _ in [Bool]() }
+        // Completed fairness queries must not preempt a decisive safety result.
+        var fairnessFailure: (any Error)?
+        let reachability = Set(Machine.reachabilityProperties).intersection(checking.properties)
+
+        func traversalCoverage() -> NativeTraversalCoverage? {
+            exclusions.map { exclusions in
+                .init(identity: usesView ? .view : .fullSnapshot, initialIdentities: initialCount, distinctStates: frontier.state.discovered,
+                      retainedTransitions: edgeCount, viewOmittedSnapshots: viewEvidence?.omittedSnapshots,
+                      checkingContextAccess: observations?.observed ?? .init(), exclusions: exclusions,
+                      queueCapacityRejections: Machine.pairQueueCapacity.flatMap { _ in observations?.queueCapacityRejections })
+            }
+        }
+
+        func errorWithScope(_ error: ExplorationError) -> any Error {
+            if case .stateLimitExceeded(let limit) = error, let traversal = traversalCoverage() {
+                return ObservedNativeStateLimit(maximumStates: limit, traversal: traversal)
+            }
+            return error
+        }
+
+        func stopAtSuccessorBudget() throws -> Never {
+            do {
+                try frontier.stopAtSuccessorBudget()
+            } catch let error as ExplorationError {
+                throw errorWithScope(error)
+            }
+        }
+
+        func summary(_ completion: MachineValidationSummary<Machine.Property>.Completion)
+            -> MachineValidationSummary<Machine.Property> {
+            .init(completion: completion, firstEvaluationFailure: firstEvaluationFailure,
+                  initialStates: initialCount, states: frontier.state.discovered,
+                  edges: edgeCount, maximumLevel: maximumLevel, violatedInvariants: violated,
+                  reachedProperties: reached, deadlockFound: deadlockFound,
+                  fairnessEnabledness: completion == .exhausted ? fairnessEnabledness : nil,
+                  timing: .init(
+                    elapsedNanoseconds: DispatchTime.now().uptimeNanoseconds - startedAt,
+                    successorNanoseconds: successorNanoseconds,
+                    invariantNanoseconds: invariantNanoseconds,
+                    reachabilityNanoseconds: reachabilityNanoseconds,
+                    constraintNanoseconds: constraintNanoseconds,
+                    seenLookupNanoseconds: seenHashNanoseconds + seenProbeNanoseconds,
+                    seenHashNanoseconds: seenHashNanoseconds,
+                    seenProbeNanoseconds: seenProbeNanoseconds,
+                    seenInsertNanoseconds: seenInsertNanoseconds,
+                    configurationNanoseconds: configurationNanoseconds,
+                    eventNanoseconds: eventNanoseconds,
+                    successorCalls: successorCalls),
+                  orderedActionFailureHistory: orderedActionFailureHistory,
+                  fairnessFailure: retainsGraph ? fairnessFailure : nil,
+                  viewEvidence: viewEvidence, branchEvidence: branchEvidence, traversal: traversalCoverage(),
+                  decisiveArrivalExclusion: decisiveArrivalExclusion, checkingContextAccess: observations?.observed)
+        }
+
+        func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil) throws {
+            let started = DispatchTime.now().uptimeNanoseconds
+            try emit(event, level, identity)
+            eventNanoseconds += DispatchTime.now().uptimeNanoseconds - started
+        }
+
+        guard let first = initialMachines.first else {
+            if let initialFailure {
+                try frontier.send(.initialEvaluationFailure)
+                return summary(.evaluationFailure(initialFailure))
+            }
+            try frontier.send(.noInitialStates)
+            throw ExplorationError.noInitialStates
+        }
+        let initialRegisters = try first.initialCheckingRegisters()
+        let arrivalRegisters = Machine._recordsArrivalCheckingRegisters ? ArrivalCheckingRegisters(initialRegisters) : nil
+        var context = CheckingContext(registers: initialRegisters, observations: observations, arrivalRegisters: arrivalRegisters)
+
+        func checkArrivalEvaluation(_ machine: Machine, atLevel level: Int) throws {
+            var probe = CheckingContext(registers: arrivalRegisters?.current ?? initialRegisters, observations: nil, level: level)
+            probe.startRecordingArrivalEvaluationFailure()
+            try machine._checkArrivalEvaluation(checking: &probe)
+        }
+
+        func constraintHolds(_ machine: Machine, initial: Bool = false) throws -> Bool {
+            let started = DispatchTime.now().uptimeNanoseconds
+            let result = try machine.satisfiesStateConstraint()
+            constraintNanoseconds += DispatchTime.now().uptimeNanoseconds - started
+            if !result {
+                if initial { exclusions?.initialStateCandidates += 1 } else { exclusions?.successorStateCandidates += 1 }
+            }
+            return result
+        }
+
+        func sameConfiguration(_ machine: Machine) -> Bool {
+            let started = DispatchTime.now().uptimeNanoseconds
+            let result = machine.hasSameConfiguration(as: first)
+            configurationNanoseconds += DispatchTime.now().uptimeNanoseconds - started
+            return result
+        }
+
+        func stateID(_ value: Identity) -> SeenIdentities<Identity>.Lookup {
+            let started = DispatchTime.now().uptimeNanoseconds
+            let hash = value.hashValue
+            let hashed = DispatchTime.now().uptimeNanoseconds
+            let result = frontier.lookup(value, hash: hash)
+            let finished = DispatchTime.now().uptimeNanoseconds
+            seenHashNanoseconds += hashed - started
+            seenProbeNanoseconds += finished - hashed
+            return result
+        }
+
+        func checkInvariants(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?,
+                             identity: Identity? = nil, excluded: Bool = false) throws -> Bool {
+            let started = DispatchTime.now().uptimeNanoseconds
+            // The configured formal check tests the action-evaluation invariant before a user invariant.
+            // Inspect excluded arrivals too, because those states will never be expanded.
+            if excluded { try checkArrivalEvaluation(machine, atLevel: level) }
+            let failures = try machine.violatedInvariants(checking: checking.properties, atLevel: level)
+            if stopOnViolation, !excluded, !failures.isEmpty { try checkArrivalEvaluation(machine, atLevel: level) }
+            invariantNanoseconds += DispatchTime.now().uptimeNanoseconds - started
+            for property in failures {
+                violated.insert(property)
+                try emitEvent(.invariantFailure(property: property, snapshot: machine.snapshot,
+                                           predecessor: predecessor, action: action), level: level, identity: identity)
+            }
+            return !failures.isEmpty
+        }
+
+        let temporalProbeSelection = retainsGraph ? checking.properties : checking.boundaryTemporalProperties
+        let temporalProbeConditions = try temporalProbeSelection.isEmpty ? [:] : first.temporalProperties(checking: temporalProbeSelection)
+        let temporalSafetyProbes = temporalProbeConditions.compactMap { property, condition in
+            let predicates = condition.safetyPredicates
+            return predicates.isEmpty ? nil : (property, predicates)
+        }.sorted {
+            (Machine.formalPropertyNames[$0.0] ?? String(reflecting: $0.0))
+                < (Machine.formalPropertyNames[$1.0] ?? String(reflecting: $1.0))
+        }
+        var probedTemporalFailures: Set<Machine.Property> = []
+        func checkTemporalSafetyProbe(from source: Machine, to successor: Machine,
+                                      predecessor: Int?, action: Machine.Action?) throws {
+            for (property, predicates) in temporalSafetyProbes where !probedTemporalFailures.contains(property) {
+                let failed = try predicates.contains { predicate in
+                    // The stutter probe handles the arriving state, and the actual
+                    // edge probe handles an implied action invariant.
+                    try !predicate(successor.snapshot, successor.snapshot)
+                        || (predecessor != nil && !predicate(source.snapshot, successor.snapshot))
+                }
+                if failed {
+                    probedTemporalFailures.insert(property)
+                    try emitEvent(.temporalSafetyProbeFailure(property: property, snapshot: successor.snapshot,
+                        predecessor: predecessor, action: action))
+                }
+            }
+        }
+
+        func checkReachability(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?, identity: Identity? = nil) throws -> Bool {
+            var found = false
+            let started = DispatchTime.now().uptimeNanoseconds
+            let matches = try machine.matchedReachabilityProperties(checking: checking.properties)
+            reachabilityNanoseconds += DispatchTime.now().uptimeNanoseconds - started
+            for property in matches {
+                guard reachability.contains(property) else {
+                    throw ExplorationError.undeclaredReachabilityProperty(String(reflecting: property))
+                }
+                if reached.insert(property).inserted {
+                    found = true
+                } else if !retainsGraph {
+                    continue
+                }
+                try emitEvent(.reachability(property: property, snapshot: machine.snapshot,
+                                       predecessor: predecessor, action: action), level: level, identity: identity)
+            }
+            return found
+        }
+
+        func insertDiscovered(_ machine: Machine, snapshot: Machine.Snapshot, identity value: Identity,
+                              lookup: SeenIdentities<Identity>.Lookup, level: Int, initial: Bool,
+                              predecessor: Int?, action: Machine.Action?) throws -> Int {
+            do {
+                try frontier.admit(machine, initial: initial)
+            } catch let error as ExplorationError {
+                throw errorWithScope(error)
+            }
+            let insertStarted = DispatchTime.now().uptimeNanoseconds
+            let id = frontier.recordIdentity(value, at: lookup)
+            seenInsertNanoseconds += DispatchTime.now().uptimeNanoseconds - insertStarted
+            viewRepresentatives?.append(snapshot)
+            for scope in fairness.indices { fairnessEnabledness[scope].append(false) }
+            maximumLevel = max(maximumLevel, level)
+            if initial { initialCount += 1 }
+            try emitEvent(.state(id: id, snapshot: snapshot, initial: initial,
+                            predecessor: predecessor, action: action), level: level, identity: value)
+            return id
+        }
+
+        for machine in initialMachines {
+            guard sameConfiguration(machine) else { throw ExplorationError.configurationMismatch }
+            guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
+            if usesView {
+                let admitted = try constraintHolds(machine, initial: true)
+                let snapshot = machine.snapshot
+                let value = admitted ? try identity(machine, 1) : nil
+                let lookup = value.map(stateID)
+                if let id = lookup?.id, let representative = viewRepresentatives?[id], representative != snapshot {
+                    viewEvidence?.omittedInitial = true
+                    try checkTemporalSafetyProbe(from: machine, to: machine, predecessor: nil, action: nil)
+                }
+                if !admitted || lookup?.id == nil {
+                    let reached = try checkReachability(machine, atLevel: 1, predecessor: nil, action: nil, identity: value)
+                    let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil,
+                        identity: value, excluded: !admitted)
+                    if !admitted { try checkTemporalSafetyProbe(from: machine, to: machine, predecessor: nil, action: nil) }
+                    if failed && stopOnViolation {
+                        if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
+                        try frontier.send(.initialViolation)
+                        return summary(.decisiveViolation)
+                    }
+                    if reached && stopOnReachability {
+                        try frontier.send(.initialReachability)
+                        return summary(.decisiveReachability)
+                    }
+                }
+                if admitted, let value, let lookup, lookup.id == nil {
+                    _ = try insertDiscovered(machine, snapshot: snapshot, identity: value, lookup: lookup,
+                        level: 1, initial: true, predecessor: nil, action: nil)
+                }
+                continue
+            }
+            let admitted = try constraintHolds(machine, initial: true)
+            let reached = try checkReachability(machine, atLevel: 1, predecessor: nil, action: nil)
+            let failed = try checkInvariants(machine, atLevel: 1, predecessor: nil, action: nil, excluded: !admitted)
+            if !admitted { try checkTemporalSafetyProbe(from: machine, to: machine, predecessor: nil, action: nil) }
+            if failed && stopOnViolation {
+                if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
+                try frontier.send(.initialViolation)
+                return summary(.decisiveViolation)
+            }
+            if reached && stopOnReachability {
+                try frontier.send(.initialReachability)
+                return summary(.decisiveReachability)
+            }
+            guard admitted else { continue }
+            let snapshot = machine.snapshot
+            let value = try identity(machine, 1)
+            let lookup = stateID(value)
+            if lookup.id == nil {
+                _ = try insertDiscovered(machine, snapshot: snapshot, identity: value, lookup: lookup,
+                    level: 1, initial: true, predecessor: nil, action: nil)
+            }
+        }
+        guard frontier.state.discovered > 0 else {
+            try frontier.send(.noInitialStates)
+            throw ExplorationError.noInitialStates
+        }
+        try frontier.send(.finishAdmission)
+
+        while frontier.state.head < frontier.state.discovered {
+            try frontier.startLayer(checking: &context, needsSuccessorLevel: true)
+            let successorLevel = context.currentLevel + 1
+            while frontier.state.head < frontier.state.layerEnd {
+                try Task.checkCancellation()
+                let (source, machine) = try frontier.takeSource()
+                let successorStartedAt = DispatchTime.now().uptimeNanoseconds
+                var processingNanoseconds: UInt64 = 0
+                var decision: MachineValidationSummary<Machine.Property>.Completion?
+                var stateEvaluationFailed = false
+                var inspectedDestinations: [ObservedBranchDestination?] = []
+                var branchBatches: [[NativeBranchYield]] = []
+                var delivered = 0
+                var stoppedVisitor = false
+                // `configurationChecked`: the caller already compared this successor's configuration.
+                func inspect(_ action: Machine.Action, _ successor: Machine, permitted: Bool,
+                             configurationChecked: Bool) throws -> Bool {
+                    let processingStartedAt = DispatchTime.now().uptimeNanoseconds
+                    let edgePosition = edgeCount
+                    defer {
+                        processingNanoseconds += DispatchTime.now().uptimeNanoseconds - processingStartedAt
+                        if recordsBranches {
+                            if decision == .decisiveViolation {
+                                inspectedDestinations.append(.violation)
+                            } else {
+                                inspectedDestinations.append(edgeCount > edgePosition ? .edge(edgePosition) : nil)
+                            }
+                        }
+                    }
+                    guard configurationChecked || sameConfiguration(successor) else {
+                        throw ExplorationError.configurationMismatch
+                    }
+                    if fairnessFailure == nil {
+                        do {
+                            for scope in fairness.indices where !fairnessEnabledness[scope][source]
+                                && fairness[scope].matches(action) {
+                                fairnessEnabledness[scope][source] = try fairness[scope].changes?(
+                                    machine.snapshot, successor.snapshot) ?? (machine.snapshot != successor.snapshot)
+                            }
+                        } catch { fairnessFailure = error }
+                    }
+                    if !permitted {
+                        exclusions?.actionCandidates += 1
+                        let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action)
+                        let failed = try checkInvariants(successor, atLevel: successorLevel,
+                            predecessor: source, action: action, excluded: true)
+                        try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action)
+                        if failed && stopOnViolation {
+                            decisiveArrivalExclusion = .excludedByActionConstraint
+                            decision = .decisiveViolation
+                            return false
+                        }
+                        if reached && stopOnReachability { decision = .decisiveReachability; return false }
+                        return true
+                    }
+                    // A view can merge different complete states. Check the constraint
+                    // before looking up an identity, and still check properties at the
+                    // excluded boundary; an excluded successor adds no graph edge.
+                    if usesView {
+                        if try !constraintHolds(successor) {
+                            let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action)
+                            let failed = try checkInvariants(successor, atLevel: successorLevel,
+                                predecessor: source, action: action, excluded: true)
+                            try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action)
+                            if failed && stopOnViolation {
+                                decisiveArrivalExclusion = .excludedByStateConstraint
+                                decision = .decisiveViolation
+                                return false
+                            }
+                            if reached && stopOnReachability { decision = .decisiveReachability; return false }
+                            return true
+                        }
+                    }
+                    let snapshot = successor.snapshot
+                    let value = try identity(successor, successorLevel)
+                    let lookup = stateID(value)
+                    if let target = lookup.id {
+                        if let representative = viewRepresentatives?[target], representative != snapshot {
+                            viewEvidence?.redirectedEdges.insert(edgeCount)
+                            try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action)
+                        }
+                        edgeCount += 1
+                        try emitEvent(.edge(source: source, action: action, target: target))
+                        return true
+                    }
+                    let admitted = try usesView || constraintHolds(successor)
+                    let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action, identity: value)
+                    let failed = try checkInvariants(successor, atLevel: successorLevel, predecessor: source, action: action,
+                        identity: value, excluded: !admitted)
+                    if !admitted { try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action) }
+                    if failed && stopOnViolation {
+                        if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
+                        decision = .decisiveViolation
+                        return false
+                    }
+                    if reached && stopOnReachability {
+                        decision = .decisiveReachability
+                        return false
+                    }
+                    guard admitted else { return true }
+                    let target = try insertDiscovered(successor, snapshot: snapshot, identity: value, lookup: lookup,
+                        level: successorLevel, initial: false, predecessor: source, action: action)
+                    edgeCount += 1
+                    try emitEvent(.edge(source: source, action: action, target: target))
+                    return true
+                }
+                func evaluationFailure(_ action: Machine.Action, _ reason: NativeMachineEvaluationError) throws -> Bool {
+                    stateEvaluationFailed = true
+                    if firstEvaluationFailure == nil {
+                        firstEvaluationFailure = reason
+                        try frontier.send(.recordEvaluationFailure)
+                    }
+                    try emitEvent(.evaluationFailure(source: source, action: action, reason: reason))
+                    if stopsOnEvaluationFailure {
+                        decision = .evaluationFailure(reason)
+                        return false
+                    }
+                    return true
+                }
+                func visitOutcomes(_ visit: (Machine.Action, Machine) throws -> Bool,
+                    onEvaluationFailure: (Machine.Action, NativeMachineEvaluationError) throws -> Bool) throws -> Bool {
+                    if recordsBranches {
+                        context.startRecordingBranchYields()
+                        defer { branchBatches = context.finishRecordingBranchYieldBatches() }
+                        return try machine.visitValidationOutcomes(checking: &context, { action, successor in
+                            delivered += 1
+                            let keepGoing = try visit(action, successor)
+                            stoppedVisitor = stoppedVisitor || !keepGoing
+                            return keepGoing
+                        }, onEvaluationFailure: { action, reason in
+                            let keepGoing = try onEvaluationFailure(action, reason)
+                            stoppedVisitor = stoppedVisitor || !keepGoing
+                            return keepGoing
+                        })
+                    }
+                    guard orderedActionFailureHistory != nil else {
+                        return try machine.visitValidationOutcomes(checking: &context, visit,
+                            onEvaluationFailure: onEvaluationFailure)
+                    }
+                    context.startRecordingActionFailureHistory()
+                    var callbackReasons: [NativeMachineEvaluationError] = []
+                    let found = try machine.visitValidationOutcomes(checking: &context, visit,
+                        onEvaluationFailure: { action, reason in
+                            callbackReasons.append(reason)
+                            return try onEvaluationFailure(action, reason)
+                        })
+                    let retained = context.finishRecordingActionFailureHistory()
+                    if callbackReasons.elementsEqual(retained.lazy.map(\.reason)) {
+                        for failure in retained {
+                            orderedActionFailureHistory?.append(.init(source: source, failure: failure))
+                        }
+                    } else {
+                        orderedActionFailureHistory = nil
+                    }
+                    return found
+                }
+                let hasSuccessor: Bool
+                if Machine.hasActionConstraint {
+                    var outcomes: [(action: Machine.Action, result: Result<Machine, NativeMachineEvaluationError>)] = []
+                    var foundSuccessor = false
+                    _ = try visitOutcomes({ action, successor in
+                        foundSuccessor = true
+                        outcomes.append((action, .success(successor)))
+                        return true
+                    }, onEvaluationFailure: { action, reason in
+                        outcomes.append((action, .failure(reason)))
+                        return !stopsOnEvaluationFailure
+                    })
+                    hasSuccessor = foundSuccessor
+                    outcomeLoop: for (action, outcome) in outcomes {
+                        switch outcome {
+                        case .success(let successor):
+                            guard sameConfiguration(successor) else { throw ExplorationError.configurationMismatch }
+                            let constraintStartedAt = DispatchTime.now().uptimeNanoseconds
+                            let permitted = try machine.satisfiesActionConstraint(to: successor, checking: &context)
+                            let constraintDuration = DispatchTime.now().uptimeNanoseconds - constraintStartedAt
+                            constraintNanoseconds += constraintDuration
+                            processingNanoseconds += constraintDuration
+                            do {
+                                if try !inspect(action, successor, permitted: permitted, configurationChecked: true) {
+                                    break outcomeLoop
+                                }
+                            } catch is SuccessorBudgetExhausted {
+                                try stopAtSuccessorBudget()
+                            }
+                        case .failure(let reason):
+                            if try !evaluationFailure(action, reason) { break outcomeLoop }
+                        }
+                    }
+                } else {
+                    do {
+                        hasSuccessor = try visitOutcomes({ action, successor in
+                            do {
+                                return try inspect(action, successor, permitted: true, configurationChecked: false)
+                            } catch {
+                                throw ValidationVisitorFailure(action: action, reason: error)
+                            }
+                        }, onEvaluationFailure: evaluationFailure)
+                    } catch let failure as ValidationVisitorFailure<Machine.Action> {
+                        if failure.reason is MachineActionEvaluationFailure<Machine.Action>, let prior = failure.pendingFailures.first {
+                            throw MachineActionEvaluationFailure(action: failure.action, reason: prior)
+                        }
+                        guard failure.reason is SuccessorBudgetExhausted else { throw failure.reason }
+                        for reason in failure.pendingFailures {
+                            if try !evaluationFailure(failure.action, reason) { break }
+                        }
+                        if decision == nil { try stopAtSuccessorBudget() }
+                        hasSuccessor = true
+                    }
+                }
+                branchEvidence?.record(branchBatches, for: inspectedDestinations, delivered: delivered, stoppedEarly: stoppedVisitor)
+                successorNanoseconds += DispatchTime.now().uptimeNanoseconds - successorStartedAt - processingNanoseconds
+                successorCalls += 1
+                if let decision {
+                    switch decision {
+                    case .decisiveViolation: try frontier.send(.successorViolation)
+                    case .decisiveReachability: try frontier.send(.successorReachability)
+                    case .evaluationFailure: try frontier.send(.successorEvaluationFailure)
+                    case .exhausted: throw ExplorationError.configurationMismatch
+                    }
+                    return summary(decision)
+                }
+                if !hasSuccessor && !stateEvaluationFailed {
+                    deadlockFound = true
+                    try emitEvent(.deadlock(state: source))
+                    if checking.checkDeadlock && stopOnViolation {
+                        try frontier.send(.successorViolation)
+                        return summary(.decisiveViolation)
+                    }
+                }
+                try frontier.send(.finishSource)
+            }
+            frontier.releaseExpanded()
+        }
+        if !retainsGraph, firstEvaluationFailure == nil, let fairnessFailure { throw fairnessFailure }
+        // The machine decides how an exhausted run ends: a recorded failure makes it a failure.
+        try frontier.send(frontier.state.failureRecorded ? .exhaustAfterFailure : .exhaust)
+        guard frontier.state.outcome == .evaluationFailure, let firstEvaluationFailure else { return summary(.exhausted) }
+        return summary(.evaluationFailure(firstEvaluationFailure))
+    }
+}

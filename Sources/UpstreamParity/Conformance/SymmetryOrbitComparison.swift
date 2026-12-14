@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import SwiftTLACompiler
 
 package struct SymmetryOrbit: Equatable, Encodable, Sendable {
   package let members: [String]

@@ -1,5 +1,5 @@
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 @testable import TicketBooking
 import XCTest
 

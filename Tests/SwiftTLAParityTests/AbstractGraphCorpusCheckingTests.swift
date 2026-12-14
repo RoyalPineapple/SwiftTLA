@@ -1,5 +1,6 @@
 import PortTestScope
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import Testing
 import UpstreamPorts
 import UpstreamParity

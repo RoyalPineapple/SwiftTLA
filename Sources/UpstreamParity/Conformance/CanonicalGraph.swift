@@ -5,6 +5,7 @@ import Glibc
 #endif
 import Foundation
 import SwiftTLA
+import SwiftTLACompiler
 
 package enum CanonicalValueError: Error, Equatable, Sendable, CustomStringConvertible {
     case duplicateFunctionKey(CanonicalValue)

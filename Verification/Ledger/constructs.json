@@ -8,7 +8,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/SignedIntegerSemanticsTests.swift",
+          "file": "Tests/SwiftTLATests/TypeCheck/SignedIntegerSemanticsTests.swift",
           "suite": "SignedIntegerSemanticsTests",
           "test": "largeIntegerRendering"
         }
@@ -25,17 +25,17 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/TLCConfigurationSelectionTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/TLCConfigurationSelectionTests.swift",
           "suite": "TLCConfigurationSelectionTests",
           "test": "rendersAssumptionOnlyConfiguration"
         },
         {
-          "file": "Tests/SwiftTLATests/TLCConfigurationSelectionTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/TLCConfigurationSelectionTests.swift",
           "suite": "TLCConfigurationSelectionTests",
           "test": "retainsBehaviorAcrossPasses"
         },
         {
-          "file": "Tests/SwiftTLATests/TLCConfigurationSelectionTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/TLCConfigurationSelectionTests.swift",
           "suite": "TLCConfigurationSelectionTests",
           "test": "preservesConfigurationDeclarations"
         }
@@ -77,8 +77,8 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/CompiledSpecificationRendererTests.swift",
-          "suite": "CompiledSpecificationRendererTests",
+          "file": "Tests/SwiftTLATests/Backends/TLA/TLAEmitterTests.swift",
+          "suite": "TLAEmitterTests",
           "test": "rendersResolvedActionNames"
         }
       ],
@@ -93,12 +93,12 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/StateDeclarationNamesTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/StateDeclarationNamesTests.swift",
           "suite": "StateDeclarationNamesTests",
           "test": "retainsVarsStateName"
         },
         {
-          "file": "Tests/SwiftTLATests/GeneratedRefinementBehaviorTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/Swift/GeneratedRefinementBehaviorTests.swift",
           "suite": "GeneratedRefinementBehaviorTests",
           "test": "retainsCompleteAbstractFrame"
         }
@@ -114,7 +114,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/GeneratedRefinementBehaviorTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/Swift/GeneratedRefinementBehaviorTests.swift",
           "suite": "GeneratedRefinementBehaviorTests",
           "test": "retainsAbstractModelValues"
         }
@@ -130,17 +130,17 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/StateDeclarationNamesTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/StateDeclarationNamesTests.swift",
           "suite": "StateDeclarationNamesTests",
           "test": "retainsFieldsNamedAfterBehavior"
         },
         {
-          "file": "Tests/SwiftTLATests/StateDeclarationNamesTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/StateDeclarationNamesTests.swift",
           "suite": "StateDeclarationNamesTests",
           "test": "retainsRenamedFailurePrefix"
         },
         {
-          "file": "Tests/SwiftTLATests/StateDeclarationNamesTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/StateDeclarationNamesTests.swift",
           "suite": "StateDeclarationNamesTests",
           "test": "retainsFormalNamesInAuthoredExport"
         }
@@ -156,7 +156,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/GeneratedRefinementBehaviorTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/Swift/GeneratedRefinementBehaviorTests.swift",
           "suite": "GeneratedRefinementBehaviorTests",
           "test": "retainsAbstractFiniteConstants"
         }
@@ -172,12 +172,12 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/StateDeclarationNamesTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/StateDeclarationNamesTests.swift",
           "suite": "StateDeclarationNamesTests",
           "test": "retainsRefinementSourceNames"
         },
         {
-          "file": "Tests/SwiftTLATests/StateDeclarationNamesTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/StateDeclarationNamesTests.swift",
           "suite": "StateDeclarationNamesTests",
           "test": "resolvesEscapedStateNames"
         }
@@ -193,12 +193,12 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/ConfigurationValueExportTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/ConfigurationValueExportTests.swift",
           "suite": "ConfigurationValueExportTests",
           "test": "preservesLiterals"
         },
         {
-          "file": "Tests/SwiftTLATests/ConfigurationValueExportTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/ConfigurationValueExportTests.swift",
           "suite": "ConfigurationValueExportTests",
           "test": "substitutesCompositeValues"
         }
@@ -214,12 +214,12 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/ConfigurationValueExportTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/ConfigurationValueExportTests.swift",
           "suite": "ConfigurationValueExportTests",
           "test": "substitutesCompositeValues"
         },
         {
-          "file": "Tests/SwiftTLATests/GeneratedRefinementBehaviorTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/Swift/GeneratedRefinementBehaviorTests.swift",
           "suite": "GeneratedRefinementBehaviorTests",
           "test": "retainsAbstractFiniteConstants"
         }
@@ -235,7 +235,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/GeneratedRefinementBehaviorTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/Swift/GeneratedRefinementBehaviorTests.swift",
           "suite": "GeneratedRefinementBehaviorTests",
           "test": "explicitSafetyOnlyRefinement"
         }
@@ -252,7 +252,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/SequenceMembershipTests.swift",
+          "file": "Tests/SwiftTLATests/Semantics/SequenceMembershipTests.swift",
           "suite": "SequenceMembershipTests",
           "test": "agreesWithEnumeration"
         }
@@ -269,8 +269,8 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/AlgorithmPlusCalRendererTests.swift",
-          "suite": "AlgorithmPlusCalRendererTests",
+          "file": "Tests/SwiftTLATests/Backends/PlusCal/PlusCalEmitterTests.swift",
+          "suite": "PlusCalEmitterTests",
           "test": "rendersProcedureParametersWithCompiledStateNames"
         }
       ],
@@ -285,7 +285,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/GeneratedAlgorithmMachineTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/Swift/GeneratedAlgorithmMachineTests.swift",
           "suite": "GeneratedAlgorithmMachineTests",
           "test": "terminationNameDoesNotHideAction"
         }
@@ -301,7 +301,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/StateDeclarationNamesTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/StateDeclarationNamesTests.swift",
           "suite": "StateDeclarationNamesTests",
           "test": "retainsFormalNamesInAuthoredExport"
         }
@@ -317,12 +317,12 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/ChoiceEvaluationFailureTests.swift",
+          "file": "Tests/SwiftTLATests/Semantics/ChoiceEvaluationFailureTests.swift",
           "suite": "ChoiceEvaluationFailureTests",
           "test": "eitherFailureOrder"
         },
         {
-          "file": "Tests/SwiftTLATests/ChoiceEvaluationFailureTests.swift",
+          "file": "Tests/SwiftTLATests/Semantics/ChoiceEvaluationFailureTests.swift",
           "suite": "ChoiceEvaluationFailureTests",
           "test": "eitherMixedFailureOrder"
         }
@@ -339,7 +339,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/AlgorithmBuilderParsingTests.swift",
+          "file": "Tests/SwiftTLATests/Frontend/AlgorithmBuilderParsingTests.swift",
           "suite": "AlgorithmBuilderParsingTests",
           "test": "parsesBoundTupleCounts"
         }
@@ -355,13 +355,13 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/AlgorithmPlusCalRendererTests.swift",
-          "suite": "AlgorithmPlusCalRendererTests",
+          "file": "Tests/SwiftTLATests/Backends/PlusCal/PlusCalEmitterTests.swift",
+          "suite": "PlusCalEmitterTests",
           "test": "rendersTopLevelTypedProperty"
         },
         {
-          "file": "Tests/SwiftTLATests/AlgorithmPlusCalRendererTests.swift",
-          "suite": "AlgorithmPlusCalRendererTests",
+          "file": "Tests/SwiftTLATests/Backends/PlusCal/PlusCalEmitterTests.swift",
+          "suite": "PlusCalEmitterTests",
           "test": "compiledAuthoredPropertiesPreserveLoweredIdentities"
         }
       ],
@@ -376,7 +376,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/ProcessFairnessExemptionTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/ProcessFairnessExemptionTests.swift",
           "suite": "ProcessFairnessExemptionTests",
           "test": "scenarioFairnessSelection"
         }
@@ -393,12 +393,12 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/FormalOperatorTests.swift",
+          "file": "Tests/SwiftTLATests/Semantics/FormalOperatorTests.swift",
           "suite": "FormalOperatorTests",
           "test": "resolvesImportedFormalOperators"
         },
         {
-          "file": "Tests/SwiftTLATests/TLAModuleBundleTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/TLAModuleBundleTests.swift",
           "suite": "TLAModuleBundleTests",
           "test": "namedModuleInstanceKeepsRecursiveCallsQualified"
         }
@@ -414,12 +414,12 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/InitialBranchFailureTests.swift",
+          "file": "Tests/SwiftTLATests/Semantics/InitialBranchFailureTests.swift",
           "suite": "InitialBranchFailureTests",
           "test": "preservesFailureAfterFallibleInitialPrefix"
         },
         {
-          "file": "Tests/SwiftTLATests/DependentInitializationOutputProofTests.swift",
+          "file": "Tests/SwiftTLATests/Semantics/DependentInitializationOutputProofTests.swift",
           "suite": "DependentInitializationOutputProofTests",
           "test": "emittedInitialStates"
         }
@@ -436,7 +436,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/ParameterResolutionTests.swift",
+          "file": "Tests/SwiftTLATests/Specialize/ParameterResolutionTests.swift",
           "suite": "ParameterResolutionTests",
           "test": "separatesParameterAndStateNames"
         }
@@ -461,7 +461,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/TypedFiniteConstantTests.swift",
+          "file": "Tests/SwiftTLATests/TypeCheck/TypedFiniteConstantTests.swift",
           "suite": "TypedFiniteConstantTests",
           "test": "builderRetainsAndExportsAClosedTypedFiniteSet"
         }
@@ -477,17 +477,17 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/LocalOperatorNameExportTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/LocalOperatorNameExportTests.swift",
           "suite": "LocalOperatorNameExportTests",
           "test": "keepsGeneratedNameBesideBoundVariable"
         },
         {
-          "file": "Tests/SwiftTLATests/LocalOperatorNameExportTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/LocalOperatorNameExportTests.swift",
           "suite": "LocalOperatorNameExportTests",
           "test": "keepsGeneratedNameBesideDeclaration"
         },
         {
-          "file": "Tests/SwiftTLATests/LocalOperatorNameExportTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/LocalOperatorNameExportTests.swift",
           "suite": "LocalOperatorNameExportTests",
           "test": "exportsRecursiveLocalOperator"
         }
@@ -504,7 +504,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/ParameterDeclarationNamesTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/ParameterDeclarationNamesTests.swift",
           "suite": "ParameterDeclarationNamesTests",
           "test": "keywordParametersRetainSourceAndFormalNames"
         }
@@ -521,7 +521,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/TypedFiniteConstantTests.swift",
+          "file": "Tests/SwiftTLATests/TypeCheck/TypedFiniteConstantTests.swift",
           "suite": "TypedFiniteConstantTests",
           "test": "builderRetainsAndExportsAClosedTypedFiniteSet"
         }
@@ -537,7 +537,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/TLAModuleBundleTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/TLAModuleBundleTests.swift",
           "suite": "TLAModuleBundleTests",
           "test": "namedModuleInstanceIsBundled"
         }
@@ -553,12 +553,12 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/TLAModuleBundleTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/TLAModuleBundleTests.swift",
           "suite": "TLAModuleBundleTests",
           "test": "compiledSpecRetainsImportedModule"
         },
         {
-          "file": "Tests/SwiftTLATests/TLAModuleBundleTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/TLAModuleBundleTests.swift",
           "suite": "TLAModuleBundleTests",
           "test": "importedOperatorIsBundledAndExecutable"
         }
@@ -574,7 +574,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/NativeCodeGenerationTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/Swift/NativeCodeGenerationTests.swift",
           "suite": "NativeCodeGenerationTests",
           "test": "recordFieldNames"
         }
@@ -591,7 +591,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/CompilerPipelineCanonicalizationTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/CompilerPipelineCanonicalizationTests.swift",
           "suite": "CompilerPipelineCanonicalizationTests",
           "test": "separatesLiteralConstructorsWithIdenticalRendering"
         }
@@ -608,7 +608,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/TypedFiniteConstantTests.swift",
+          "file": "Tests/SwiftTLATests/TypeCheck/TypedFiniteConstantTests.swift",
           "suite": "TypedFiniteConstantTests",
           "test": "builderRetainsAndExportsAClosedTypedFiniteSet"
         }
@@ -624,22 +624,22 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/AlternativeTraversalTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/AlternativeTraversalTests.swift",
           "suite": "AlternativeTraversalTests",
           "test": "operationalErrorsAreNotModelFailures"
         },
         {
-          "file": "Tests/SwiftTLATests/AlternativeTraversalTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/AlternativeTraversalTests.swift",
           "suite": "AlternativeTraversalTests",
           "test": "executionLimitWithholdsUnfinishedAlternative"
         },
         {
-          "file": "Tests/SwiftTLATests/AlternativeTraversalTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/AlternativeTraversalTests.swift",
           "suite": "AlternativeTraversalTests",
           "test": "consumerErrorIsNotAModelFailure"
         },
         {
-          "file": "Tests/SwiftTLATests/InitialBranchFailureTests.swift",
+          "file": "Tests/SwiftTLATests/Semantics/InitialBranchFailureTests.swift",
           "suite": "InitialBranchFailureTests",
           "test": "rejectsUnmappedFailure"
         }
@@ -655,7 +655,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/AlgorithmBuilderParsingTests.swift",
+          "file": "Tests/SwiftTLATests/Frontend/AlgorithmBuilderParsingTests.swift",
           "suite": "AlgorithmBuilderParsingTests",
           "test": "preservesScalarLoopFiltersAndRejectsUnsupportedBodies"
         }
@@ -671,7 +671,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/AlgorithmBuilderParsingTests.swift",
+          "file": "Tests/SwiftTLATests/Frontend/AlgorithmBuilderParsingTests.swift",
           "suite": "AlgorithmBuilderParsingTests",
           "test": "preservesScalarLoopFiltersAndRejectsUnsupportedBodies"
         }
@@ -703,7 +703,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/SimulationCheckingTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/SimulationCheckingTests.swift",
           "suite": "SimulationCheckingTests",
           "test": "fairnessUsesRawEnablednessAcrossConstraintsAndSampling"
         }
@@ -719,13 +719,13 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/CompiledSpecificationRendererTests.swift",
-          "suite": "CompiledSpecificationRendererTests",
+          "file": "Tests/SwiftTLATests/Backends/TLA/TLAEmitterTests.swift",
+          "suite": "TLAEmitterTests",
           "test": "structuredOperationSyntax"
         },
         {
-          "file": "Tests/SwiftTLATests/CompiledSpecificationRendererTests.swift",
-          "suite": "CompiledSpecificationRendererTests",
+          "file": "Tests/SwiftTLATests/Backends/TLA/TLAEmitterTests.swift",
+          "suite": "TLAEmitterTests",
           "test": "compilationRejectsMalformedCases"
         }
       ],
@@ -740,12 +740,12 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/StateExprStaticCallTests.swift",
+          "file": "Tests/SwiftTLATests/DSL/StateExprStaticCallTests.swift",
           "suite": "StateExprStaticCallTests",
           "test": "parseStaticFirstMatchWithFallback"
         },
         {
-          "file": "Tests/SwiftTLATests/StateExprStaticCallTests.swift",
+          "file": "Tests/SwiftTLATests/DSL/StateExprStaticCallTests.swift",
           "suite": "StateExprStaticCallTests",
           "test": "parseStaticFirstMatchNoFallback"
         }
@@ -761,7 +761,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/StateExprMemberAccessTests.swift",
+          "file": "Tests/SwiftTLATests/DSL/StateExprMemberAccessTests.swift",
           "suite": "StateExprMemberAccessTests",
           "test": "scopedRawMembers"
         }
@@ -777,7 +777,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/StateExprMemberAccessTests.swift",
+          "file": "Tests/SwiftTLATests/DSL/StateExprMemberAccessTests.swift",
           "suite": "StateExprMemberAccessTests",
           "test": "scopedRawMembers"
         }
@@ -793,7 +793,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/NativeCodeGenerationTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/Swift/NativeCodeGenerationTests.swift",
           "suite": "NativeCodeGenerationTests",
           "test": "nestedValueEmissionFitsASecondaryThreadStack"
         }
@@ -810,17 +810,17 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/DictionaryKeyIdentityTests.swift",
+          "file": "Tests/SwiftTLATests/Values/DictionaryKeyIdentityTests.swift",
           "suite": "DictionaryKeyIdentityTests",
           "test": "snapshotsAndGraphDistinguishFormallyDifferentDictionaryKeys"
         },
         {
-          "file": "Tests/SwiftTLATests/DictionaryKeyIdentityTests.swift",
+          "file": "Tests/SwiftTLATests/Values/DictionaryKeyIdentityTests.swift",
           "suite": "DictionaryKeyIdentityTests",
           "test": "generatedStateAndTransitionsPreserveEnumKeysAndValues"
         },
         {
-          "file": "Tests/SwiftTLATests/FormalIdentityAgreementTests.swift",
+          "file": "Tests/SwiftTLATests/Values/FormalIdentityAgreementTests.swift",
           "suite": "FormalIdentityAgreementTests",
           "test": "sets"
         }
@@ -845,7 +845,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/UnboundedSequenceTests.swift",
+          "file": "Tests/SwiftTLATests/Semantics/UnboundedSequenceTests.swift",
           "suite": "UnboundedSequenceTests",
           "test": "membershipAndEnumeration"
         }
@@ -861,7 +861,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/InitialBranchFailureTests.swift",
+          "file": "Tests/SwiftTLATests/Semantics/InitialBranchFailureTests.swift",
           "suite": "InitialBranchFailureTests",
           "test": "rejectsUnmappedFailure"
         }
@@ -877,17 +877,17 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/RecursiveFunctionDomainTests.swift",
+          "file": "Tests/SwiftTLATests/Specialize/RecursiveFunctionDomainTests.swift",
           "suite": "RecursiveFunctionDomainTests",
           "test": "checksDomainAcrossRecursiveCalls"
         },
         {
-          "file": "Tests/SwiftTLATests/NativeOperatorEvaluationTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/Swift/NativeOperatorEvaluationTests.swift",
           "suite": "NativeOperatorEvaluationTests",
           "test": "lambdaFramesCountTowardLimit"
         },
         {
-          "file": "Tests/SwiftTLATests/AlternativeTraversalTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/AlternativeTraversalTests.swift",
           "suite": "AlternativeTraversalTests",
           "test": "operationalErrorsAreNotModelFailures"
         }
@@ -971,7 +971,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/OrderedAssignmentLoweringTests.swift",
+          "file": "Tests/SwiftTLATests/Lower/OrderedAssignmentLoweringTests.swift",
           "suite": "OrderedAssignmentLoweringTests",
           "test": "rootIntInitializerObservations"
         }
@@ -1005,17 +1005,17 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/AlgorithmBuilderParsingTests.swift",
+          "file": "Tests/SwiftTLATests/Frontend/AlgorithmBuilderParsingTests.swift",
           "suite": "AlgorithmBuilderParsingTests",
           "test": "parsedInitializersRetainCheckedArithmetic"
         },
         {
-          "file": "Tests/SwiftTLATests/OrderedAssignmentLoweringTests.swift",
+          "file": "Tests/SwiftTLATests/Lower/OrderedAssignmentLoweringTests.swift",
           "suite": "OrderedAssignmentLoweringTests",
           "test": "rootIntInitializerObservations"
         },
         {
-          "file": "Tests/SwiftTLATests/InitialBranchFailureTests.swift",
+          "file": "Tests/SwiftTLATests/Semantics/InitialBranchFailureTests.swift",
           "suite": "InitialBranchFailureTests",
           "test": "preservesFailureAfterFallibleInitialPrefix"
         }
@@ -1104,7 +1104,7 @@
       "state": "open",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/OrderedStepTests.swift",
+          "file": "Tests/SwiftTLATests/Semantics/OrderedStepTests.swift",
           "suite": "OrderedStepTests",
           "test": "equalWritesRetainTheirOwnReadDeclarations"
         }
@@ -1137,12 +1137,12 @@
       "state": "open",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/SupersededAssignmentTests.swift",
+          "file": "Tests/SwiftTLATests/Lower/SupersededAssignmentTests.swift",
           "suite": "SupersededAssignmentTests",
           "test": "supersededOverflowRollsBack"
         },
         {
-          "file": "Tests/SwiftTLATests/SupersededAssignmentTests.swift",
+          "file": "Tests/SwiftTLATests/Lower/SupersededAssignmentTests.swift",
           "suite": "SupersededAssignmentTests",
           "test": "emittedSupersededAssignmentOutcome"
         }
@@ -1199,12 +1199,12 @@
       "state": "open",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/ShortestTraceSearchPerInputTLCTests.swift",
+          "file": "Tests/SwiftTLATests/Engine/ShortestTraceSearchPerInputTLCTests.swift",
           "suite": "ShortestTraceSearchPerInputTLCTests",
           "test": "comparesOneSearchInput"
         },
         {
-          "file": "Tests/SwiftTLATests/StronglyConnectedComponentsPerInputTLCTests.swift",
+          "file": "Tests/SwiftTLATests/Engine/StronglyConnectedComponentsPerInputTLCTests.swift",
           "suite": "StronglyConnectedComponentsPerInputTLCTests",
           "test": "comparesCycleWithOneWayExit"
         }
@@ -1333,52 +1333,52 @@
       "state": "open",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/ViewWitnessReplayTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/ViewWitnessReplayTests.swift",
           "suite": "ViewWitnessReplayTests",
           "test": "redirectedEdgeDoesNotProduceAFairLasso"
         },
         {
-          "file": "Tests/SwiftTLATests/ViewWitnessReplayTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/ViewWitnessReplayTests.swift",
           "suite": "ViewWitnessReplayTests",
           "test": "concreteProgressIsPreserved"
         },
         {
-          "file": "Tests/SwiftTLATests/ViewWitnessReplayTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/ViewWitnessReplayTests.swift",
           "suite": "ViewWitnessReplayTests",
           "test": "concreteCounterexampleIsPreserved"
         },
         {
-          "file": "Tests/SwiftTLATests/ViewWitnessReplayTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/ViewWitnessReplayTests.swift",
           "suite": "ViewWitnessReplayTests",
           "test": "fairCycleReplaysAcrossClosingEdge"
         },
         {
-          "file": "Tests/SwiftTLATests/ViewWitnessReplayTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/ViewWitnessReplayTests.swift",
           "suite": "ViewWitnessReplayTests",
           "test": "initialSnapshotOmissionIsDetectedWithoutAnyRedirectedEdge"
         },
         {
-          "file": "Tests/SwiftTLATests/ViewRefinementTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/ViewRefinementTests.swift",
           "suite": "ViewRefinementTests",
           "test": "redirectedEdgeLeavesRefinementUndetermined"
         },
         {
-          "file": "Tests/SwiftTLATests/ViewRefinementTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/ViewRefinementTests.swift",
           "suite": "ViewRefinementTests",
           "test": "mergedStartsLeaveRefinementUndetermined"
         },
         {
-          "file": "Tests/SwiftTLATests/ViewRefinementTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/ViewRefinementTests.swift",
           "suite": "ViewRefinementTests",
           "test": "supportedRefinementVerdictsSurviveView"
         },
         {
-          "file": "Tests/SwiftTLATests/ViewRefinementTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/ViewRefinementTests.swift",
           "suite": "ViewRefinementTests",
           "test": "parityRunnerRejectsUnavailableRefinement"
         },
         {
-          "file": "Tests/SwiftTLATests/ViewRefinementTests.swift",
+          "file": "Tests/SwiftTLATests/Checker/ViewRefinementTests.swift",
           "suite": "ViewRefinementTests",
           "test": "parityEvidencePreservesRefinementVerdicts"
         },
@@ -1487,12 +1487,12 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/AlgorithmBuilderParsingTests.swift",
+          "file": "Tests/SwiftTLATests/Frontend/AlgorithmBuilderParsingTests.swift",
           "suite": "AlgorithmBuilderParsingTests",
           "test": "parsedAndBuiltLiteralInitializersShareIdentity"
         },
         {
-          "file": "Tests/SwiftTLATests/OrderedAssignmentLoweringTests.swift",
+          "file": "Tests/SwiftTLATests/Lower/OrderedAssignmentLoweringTests.swift",
           "suite": "OrderedAssignmentLoweringTests",
           "test": "authoredRadixInitializers"
         }
@@ -1509,12 +1509,12 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/SpecBuilderTests.swift",
+          "file": "Tests/SwiftTLATests/DSL/SpecBuilderTests.swift",
           "suite": "SpecBuilderTests",
           "test": "literalAndExpressionInitializersShareIdentity"
         },
         {
-          "file": "Tests/SwiftTLATests/AlgorithmBuilderParsingTests.swift",
+          "file": "Tests/SwiftTLATests/Frontend/AlgorithmBuilderParsingTests.swift",
           "suite": "AlgorithmBuilderParsingTests",
           "test": "parsedAndBuiltLiteralInitializersShareIdentity"
         }
@@ -1531,7 +1531,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/CompilerPipelineCanonicalizationTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/TLA/CompilerPipelineCanonicalizationTests.swift",
           "suite": "CompilerPipelineCanonicalizationTests",
           "test": "preservesCompiledExpressionOccurrenceIdentity"
         }
@@ -1548,12 +1548,12 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/SpecificationSourceAuthorityTests.swift",
+          "file": "Tests/SwiftTLATests/Frontend/SpecificationSourceAuthorityTests.swift",
           "suite": "SpecificationSourceAuthorityTests",
           "test": "initializerResultTypes"
         },
         {
-          "file": "Tests/SwiftTLATests/OrderedAssignmentLoweringTests.swift",
+          "file": "Tests/SwiftTLATests/Lower/OrderedAssignmentLoweringTests.swift",
           "suite": "OrderedAssignmentLoweringTests",
           "test": "rootIntInitializerObservations"
         }
@@ -1570,7 +1570,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/SpecificationSourceAuthorityTests.swift",
+          "file": "Tests/SwiftTLATests/Frontend/SpecificationSourceAuthorityTests.swift",
           "suite": "SpecificationSourceAuthorityTests",
           "test": "initializerResultTypes"
         }
@@ -1587,7 +1587,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/InitializerDependencyOrderTests.swift",
+          "file": "Tests/SwiftTLATests/Lower/InitializerDependencyOrderTests.swift",
           "suite": "InitializerDependencyOrderTests",
           "test": "resolvedInitializersUseTheReachedIDPrefix"
         }
@@ -1630,7 +1630,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/GeneratedStateMachineTests.swift",
+          "file": "Tests/SwiftTLATests/Backends/Swift/GeneratedStateMachineTests.swift",
           "suite": "GeneratedStateMachineTests",
           "test": "specExpressionMacroCompilesExternally"
         }
@@ -1647,7 +1647,7 @@
       "state": "closed",
       "tests": [
         {
-          "file": "Tests/SwiftTLATests/SignedIntegerSemanticsTests.swift",
+          "file": "Tests/SwiftTLATests/TypeCheck/SignedIntegerSemanticsTests.swift",
           "suite": "SignedIntegerSemanticsTests",
           "test": "largeIntegerRendering"
         }

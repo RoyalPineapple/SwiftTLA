@@ -1,7 +1,7 @@
 import Foundation
 import GeneratedMachineDocumentation
 import SwiftTLA
-import SwiftTLANativeCompiler
+import SwiftTLACompiler
 import Testing
 
 struct PreferredLevelStartTests {

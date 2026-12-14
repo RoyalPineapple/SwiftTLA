@@ -1,6 +1,7 @@
 @testable import UpstreamPorts
 import Testing
 @testable import SwiftTLA
+@testable import SwiftTLACompiler
 import UpstreamParity
 
 struct KVsnapCorpusExecutionTests {

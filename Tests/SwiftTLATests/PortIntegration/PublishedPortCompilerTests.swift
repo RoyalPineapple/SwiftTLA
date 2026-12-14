@@ -8,7 +8,7 @@ import PortRegistry
 import UpstreamFormalModules
 import UpstreamPorts
 @testable import SwiftTLA
-@testable import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 @testable import UpstreamParity
 
 @Suite(PublishedPortsScope())
@@ -170,7 +170,7 @@ struct PublishedPortCompilerTests {
         ]
       )
 
-      let util = try FormalModuleClosure.resolve(root: KeyValueStoreUtil.module)
+      let util = try ModuleLinker.resolve(root: KeyValueStoreUtil.module)
         .linkedOperators.formalOperatorDefinitions
       #expect(try compiledValue(reduced, formalOperators: util) == .int(6))
       #expect(try compiledValue(index, formalOperators: util) == .int(2))

@@ -1,0 +1,698 @@
+package struct AlgorithmModel: Sendable {
+    package let name: String
+    package let displayLabel: String?
+    package let sequentialFairness: SequentialAlgorithmFairness
+    package let components: [AlgorithmComponentModel]
+
+    package init(
+        name: String,
+        displayLabel: String? = nil,
+        sequentialFairness: SequentialAlgorithmFairness = .none,
+        components: [AlgorithmComponentModel]
+    ) {
+        self.name = name
+        self.displayLabel = displayLabel
+        self.sequentialFairness = sequentialFairness
+        self.components = components
+    }
+
+    package var processes: [AlgorithmProcessModel] {
+        components.compactMap {
+            guard case .process(let process) = $0 else { return nil }
+            return process
+        }
+    }
+
+    /// A PlusCal `begin ... end algorithm` body has one scalar program
+    /// counter. Keep it distinct from a one-member `Each` process, whose
+    /// counter is a function and whose transition labels carry a parameter.
+    package var sequentialSteps: [AlgorithmStepModel] {
+        components.compactMap {
+            guard case .step(let step) = $0 else { return nil }
+            return step
+        }
+    }
+
+    package var procedures: [AlgorithmProcedureModel] {
+        components.compactMap {
+            guard case .procedure(let procedure) = $0 else { return nil }
+            return procedure
+        }
+    }
+
+    package var formalOperatorDefinitions: [FormalOperatorDefinition] {
+        components.compactMap {
+            guard case .formalOperator(let definition) = $0 else { return nil }
+            return definition
+        }
+    }
+
+    package var authoredIdentifiers: Set<String> {
+        func collect(_ components: [AlgorithmComponentModel], into names: inout Set<String>) {
+            for component in components {
+                switch component {
+                case .shared(let declaration), .local(let declaration):
+                    names.insert(declaration.root)
+                case .step(let step):
+                    names.insert(step.label.name)
+                    names.formUnion(step.statements.algorithmScopeNames)
+                case .process(let process):
+                    if let name = process.name { names.insert(name) }
+                    collect(process.components, into: &names)
+                case .procedure(let procedure):
+                    names.insert(procedure.name)
+                    procedure.parameters.forEach { names.insert($0.root) }
+                    procedure.locals.forEach { names.insert($0.root) }
+                    procedure.steps.forEach {
+                        names.insert($0.label.name)
+                        names.formUnion($0.statements.algorithmScopeNames)
+                    }
+                case .invariant(let invariant), .reachable(let invariant):
+                    names.insert(invariant.name)
+                case .temporal(let temporal):
+                    names.insert(temporal.name)
+                case .formalOperator(let definition):
+                    names.insert(definition.name)
+                case .stateConstraint, .actionConstraint, .invalidPlacement:
+                    continue
+                }
+            }
+        }
+
+        var names: Set<String> = ["self"]
+        collect(components, into: &names)
+        return names
+    }
+
+    /// Resolves ordered reads and writes before execution and export diverge.
+    package func resolvingAtomicSteps(
+        enclosingStateNames: Set<String> = [], enclosingIntRoots: Set<String> = []
+    ) -> AlgorithmModel {
+        var usedBindings = authoredIdentifiers.union(enclosingStateNames)
+        var nextBinding = 0
+        let scalarRoots = orderedIntCopyRoots(enclosingIntRoots: enclosingIntRoots)
+
+        func binding() -> String {
+            while true {
+                let candidate = "__atomic_\(nextBinding)"
+                nextBinding += 1
+                if usedBindings.insert(candidate).inserted {
+                    return candidate
+                }
+            }
+        }
+
+        func component(_ value: AlgorithmComponentModel) -> AlgorithmComponentModel {
+            switch value {
+            case .step(let step):
+                if let scalarRoots, let statements = scheduleDirectScalarCopies(step.statements, roots: scalarRoots,
+                    binding: binding) {
+                    return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition))
+                }
+                var displacedTargets: [String: String] = [:]
+                let controlledLoop = processes.isEmpty && procedures.isEmpty
+                    && step.loopCondition != nil && step.loopCondition != .value(.bool(true))
+                    && step.loopCondition != .value(.bool(false))
+                let statements = scheduleAtomicStatements(step.statements, binding: binding,
+                    retainingDisabledTargets: controlledLoop) {
+                    displacedTargets[$0] = $1
+                }
+                return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition,
+                    displacedAssignmentTargets: displacedTargets))
+            case .process(let process):
+                return .process(.init(typeName: process.typeName, name: process.name, population: process.population,
+                    fairness: process.fairness, components: process.components.map(component),
+                    resolvedElementType: process.resolvedElementType,
+                    fairnessExcludedLabels: process.fairnessExcludedLabels))
+            case .procedure(let procedure):
+                return .procedure(.init(name: procedure.name, parameters: procedure.parameters,
+                    components: procedure.components.map(component)))
+            default:
+                return value
+            }
+        }
+        return AlgorithmModel(name: name, sequentialFairness: sequentialFairness,
+            components: components.map(component))
+    }
+
+    private func orderedIntCopyRoots(enclosingIntRoots: Set<String>) -> Set<String>? {
+        guard processes.isEmpty, procedures.isEmpty, sequentialSteps.allSatisfy({ $0.loopCondition == nil }) else { return nil }
+        var roots = enclosingIntRoots
+        for component in components {
+            guard case .shared(let state) = component else { continue }
+            guard state.swiftTypeName == "Int",
+                  state.resolvedValueType == nil || state.resolvedValueType == .int,
+                  roots.insert(state.root).inserted else { return nil }
+        }
+        return roots.isEmpty ? nil : roots
+    }
+
+    package func plusCalProjection(enclosingVariables: [NamedVar]) -> AlgorithmModel {
+        let localRoots: Set<String> = Set(processes.flatMap { process in
+            process.components.compactMap { component in
+                guard case .local(let declaration) = component else { return nil }
+                return declaration.root
+            }
+        })
+        func lowerAnonymousLambdas(_ value: StateExpr) -> StateExpr {
+            StateExpr.renamingRecursiveCalls(
+                in: value,
+                using: { $0 },
+                lowerAnonymousLambdaApplications: true
+            )
+        }
+
+        func expression(_ value: StateExpr) -> StateExpr {
+            let family = localRoots.reduce(value) { projectedExpression, root in
+                projectedExpression.replacingProcessLocalFamily(named: root, with: .variable(root))
+            }
+            return lowerAnonymousLambdas(family.replacingCurrentProcess(with: .variable("self")))
+        }
+
+        func initialization(_ value: VariableInitialization) -> VariableInitialization {
+            switch value {
+            case .value, .closed: return value
+            case .expression(let initial): return .expression(expression(initial))
+            case .memberOf(let set): return .memberOf(expression(set))
+            }
+        }
+
+        func state(_ value: AlgorithmStateModel) -> AlgorithmStateModel {
+            .init(
+                root: value.root,
+                initialization: initialization(value.initialization),
+                tlaName: value.tlaName, displayLabel: value.displayLabel,
+                swiftTypeName: value.swiftTypeName,
+                resolvedValueType: value.resolvedValueType
+            )
+        }
+
+        func statements(_ values: [AlgorithmStatementModel]) -> [AlgorithmStatementModel] {
+            let projected = values.map { statement in
+                statement.replacingCurrentProcess(with: .variable("self"))
+            }.map { statement in
+                localRoots.reduce(statement) { projectedStatement, root in
+                    projectedStatement.replacingProcessLocalFamily(named: root, with: .variable(root))
+                }
+            }.map { statement in
+                statement.mappingExpressions(lowerAnonymousLambdas)
+            }
+            return projected
+        }
+
+        func step(_ value: AlgorithmStepModel) -> AlgorithmStepModel {
+            .init(
+                label: value.label,
+                statements: statements(value.statements),
+                loopCondition: value.loopCondition.map(expression)
+            )
+        }
+
+        func component(_ value: AlgorithmComponentModel) -> AlgorithmComponentModel {
+            switch value {
+            case .shared(let declaration): return .shared(state(declaration))
+            case .process(let process):
+                return .process(
+                    .init(
+                        typeName: process.typeName,
+                        name: process.name,
+                        population: process.population.map(expression),
+                        fairness: process.fairness,
+                        components: process.components.map(component),
+                        resolvedElementType: process.resolvedElementType,
+                        fairnessExcludedLabels: process.fairnessExcludedLabels
+                    )
+                )
+            case .procedure(let procedure):
+                return .procedure(
+                    .init(
+                        name: procedure.name,
+                        parameters: procedure.parameters.map {
+                            .init(root: $0.root, initial: expression($0.initial), swiftTypeName: $0.swiftTypeName)
+                        },
+                        components: procedure.components.map(component)
+                    )
+                )
+            case .invariant(let invariant):
+                return .invariant(.init(name: invariant.name, body: expression(invariant.body), reference: invariant.reference))
+            case .reachable(let predicate):
+                return .reachable(.init(name: predicate.name, body: expression(predicate.body), reference: predicate.reference))
+            case .temporal(let declaration):
+                return .temporal(.init(name: declaration.name, expr: declaration.expr.map(expression),
+                    bindings: declaration.bindings, reference: declaration.reference))
+            case .invalidPlacement:
+                return value
+            case .formalOperator(let definition):
+                return .formalOperator(
+                    .init(
+                        name: definition.name,
+                        parameters: definition.parameters,
+                        body: expression(definition.body),
+                        plusCalPhase: definition.plusCalPhase,
+                        plusCalDependencies: definition.plusCalDependencies
+                    )
+                )
+            case .stateConstraint(let constraint): return .stateConstraint(.init(
+                expression(constraint.expression), sourceOffset: constraint.sourceOffset))
+            case .actionConstraint(let constraint): return .actionConstraint(.init(
+                expression(constraint.expression), sourceOffset: constraint.sourceOffset))
+            case .local(let declaration): return .local(state(declaration))
+            case .step(let declaration): return .step(step(declaration))
+            }
+        }
+
+        let enclosingFields: [AlgorithmComponentModel] = enclosingVariables.compactMap { variable in
+            guard variable.origin == .source else { return nil }
+            return .shared(state(.init(root: variable.name, initialization: variable.initialization,
+                tlaName: variable.tlaName, displayLabel: variable.displayLabel,
+                swiftTypeName: variable.generatedSwiftType, resolvedValueType: variable.resolvedValueType)))
+        }
+        return .init(
+            name: name,
+            sequentialFairness: sequentialFairness,
+            components: enclosingFields + components.map(component)
+        )
+    }
+}
+
+package enum InvalidAlgorithmComponent: String, Sendable {
+    case genericFairness
+    case nestedCheckSelection
+    case assumption
+    case parameterizedStep
+
+    package var expectedPlacement: String {
+        switch self {
+        case .nestedCheckSelection: "a check selected at model or algorithm scope"
+        case .genericFairness:
+            "Algorithm(..., fairness:) for sequential fairness or Each(..., fairness:) for process fairness"
+        case .assumption:
+            "an assumption declared in the formal specification"
+        case .parameterizedStep:
+            "a parameterized Do declared directly in the formal specification"
+        }
+    }
+
+    package var actualPlacement: String {
+        switch self {
+        case .nestedCheckSelection: "a check selected inside a process or procedure"
+        case .genericFairness: "generic fairness declaration inside Algorithm"
+        case .assumption: "Assume declaration inside Algorithm"
+        case .parameterizedStep: "parameterized Do inside Algorithm"
+        }
+    }
+
+    package var nextSafeAction: String {
+        switch self {
+        case .nestedCheckSelection: "Move this check selection to the enclosing Algorithm."
+        case .genericFairness: "Move the fairness requirement to Algorithm or Each."
+        case .assumption: "Move the assumption outside Algorithm."
+        case .parameterizedStep: "Declare independent actions outside Algorithm, or use Each for processes and With for local choices."
+        }
+    }
+}
+
+/// One formal PlusCal procedure.
+package struct AlgorithmProcedureModel: Sendable {
+    package let name: String
+    package let parameters: [AlgorithmProcedureParameterModel]
+    package let components: [AlgorithmComponentModel]
+
+    package var locals: [AlgorithmStateModel] {
+        components.compactMap {
+            guard case .local(let state) = $0 else { return nil }
+            return state
+        }
+    }
+
+    package var steps: [AlgorithmStepModel] {
+        components.compactMap {
+            guard case .step(let step) = $0 else { return nil }
+            return step
+        }
+    }
+
+    package init(
+        name: String,
+        parameters: [AlgorithmProcedureParameterModel],
+        components: [AlgorithmComponentModel]
+    ) {
+        self.name = name
+        self.parameters = parameters
+        self.components = components
+    }
+}
+
+package struct AlgorithmProcedureParameterModel: Sendable {
+    package static func rootName(at position: Int) -> String { "parameter\(position)" }
+
+    package let root: String
+    package let initial: StateExpr
+    package let swiftTypeName: String?
+
+    package init(root: String, initial: StateExpr, swiftTypeName: String?) {
+        self.root = root
+        self.initial = initial
+        self.swiftTypeName = swiftTypeName
+    }
+}
+
+package enum AlgorithmProcessPopulation: Sendable {
+    case family(StateExpr)
+    case fixed(StateExpr)
+
+    package var domain: StateExpr {
+        switch self {
+        case .family(let set): set
+        case .fixed(let id): .setLiteral([id])
+        }
+    }
+
+    package var fixedID: StateExpr? {
+        guard case .fixed(let id) = self else { return nil }
+        return id
+    }
+
+    package func map(_ transform: (StateExpr) -> StateExpr) -> Self {
+        switch self {
+        case .family(let set): .family(transform(set))
+        case .fixed(let id): .fixed(transform(id))
+        }
+    }
+}
+
+package struct AlgorithmProcessModel: Sendable {
+    package let typeName: String
+    package let name: String?
+    package let resolvedElementType: CompiledValueType?
+    package let population: AlgorithmProcessPopulation
+    package var domain: StateExpr { population.domain }
+    package let fairness: AlgorithmFairness
+    package let fairnessExcludedLabels: [AlgorithmLabelModel]
+    package let components: [AlgorithmComponentModel]
+
+    package var steps: [AlgorithmStepModel] {
+        components.compactMap {
+            guard case .step(let step) = $0 else { return nil }
+            return step
+        }
+    }
+
+    package init(typeName: String, name: String? = nil, population: AlgorithmProcessPopulation, fairness: AlgorithmFairness,
+        components: [AlgorithmComponentModel], resolvedElementType: CompiledValueType? = nil,
+        fairnessExcludedLabels: [AlgorithmLabelModel] = []) {
+        self.typeName = typeName
+        self.name = name
+        self.resolvedElementType = resolvedElementType
+        self.population = population
+        self.fairness = fairness
+        self.fairnessExcludedLabels = fairnessExcludedLabels
+        self.components = components
+    }
+}
+
+package enum AlgorithmFairness: Sendable {
+    case none
+    case weak
+    case strong
+}
+
+package struct AlgorithmStateModel: Sendable {
+    package let root: String
+    package let initialization: VariableInitialization
+    package let tlaName: String?
+    package let displayLabel: String?
+    package let swiftTypeName: String?
+    package let resolvedValueType: CompiledValueType?
+    package let exposed: Bool
+
+    package init(
+        root: String,
+        initialization: VariableInitialization,
+        tlaName: String? = nil, displayLabel: String? = nil,
+        swiftTypeName: String? = nil,
+        resolvedValueType: CompiledValueType? = nil,
+        exposed: Bool = false
+    ) {
+        self.root = root
+        self.initialization = initialization.normalized
+        self.tlaName = tlaName
+        self.displayLabel = displayLabel
+        self.swiftTypeName = swiftTypeName
+        self.resolvedValueType = resolvedValueType
+        self.exposed = exposed
+    }
+}
+
+package struct AlgorithmStepModel: Sendable {
+    package let label: AlgorithmLabelModel
+    package let statements: [AlgorithmStatementModel]
+    /// A labeled PlusCal `while` loop. A true condition returns to `label`; a
+    /// false condition advances to the following step.
+    package let loopCondition: StateExpr?
+    package let displacedAssignmentTargets: [String: String]
+
+    package init(label: AlgorithmLabelModel, statements: [AlgorithmStatementModel], loopCondition: StateExpr? = nil) {
+        self.init(label: label, statements: statements, loopCondition: loopCondition, displacedAssignmentTargets: [:])
+    }
+
+    package init(label: AlgorithmLabelModel, statements: [AlgorithmStatementModel], loopCondition: StateExpr?,
+         displacedAssignmentTargets: [String: String]) {
+        self.label = label
+        self.statements = statements
+        self.loopCondition = loopCondition
+        self.displacedAssignmentTargets = displacedAssignmentTargets
+    }
+}
+
+package struct AlgorithmLabelModel: Sendable, Hashable {
+    package let name: String
+
+    package init(name: String) {
+        self.name = name
+    }
+}
+
+package indirect enum AlgorithmLValueModel: Sendable, Equatable {
+    case root(String)
+    case function(base: AlgorithmLValueModel, key: StateExpr)
+    /// One element of a sequence, at a one-based index that must be in range.
+    case element(base: AlgorithmLValueModel, index: StateExpr)
+    case field(AlgorithmLValueModel, String)
+
+    package var root: String {
+        switch self {
+        case .root(let root): return root
+        case .function(let base, _), .element(let base, _), .field(let base, _): return base.root
+        }
+    }
+
+    package var expression: StateExpr {
+        switch self {
+        case .root(let root): .variable(root)
+        case .function(let base, let key): .functionApply(base.expression, key)
+        case .element(let base, let index): .tupleDynamicAccess(base.expression, index)
+        case .field(let base, let name): .recordAccess(base.expression, name)
+        }
+    }
+
+    package func assigning(_ value: StateExpr) -> StateExpr {
+        switch self {
+        case .root: value
+        case .function(let base, let key): base.assigning(.except(base.expression, key, value))
+        case .element(let base, let index): base.assigning(.tupleReplacing(base.expression, index, value))
+        case .field(let base, let name): base.assigning(.except(base.expression, .value(.string(name)), value))
+        }
+    }
+}
+
+package struct AlgorithmAssignmentModel: Sendable, Equatable {
+    package let target: AlgorithmLValueModel
+    package let value: StateExpr
+
+    package init(target: AlgorithmLValueModel, value: StateExpr) {
+        self.target = target
+        self.value = value
+    }
+}
+
+package indirect enum AlgorithmStatementModel: Sendable, Equatable {
+    package static func conditional(_ arms: [(StateExpr, [Self])], otherwise: [Self]) -> Self {
+        precondition(!arms.isEmpty)
+        var tail = otherwise
+        for (predicate, body) in arms.reversed() {
+            tail = [.ifElse(predicate, body, tail)]
+        }
+        return tail[0]
+    }
+
+    package static func guardedChoice(
+        _ first: [Self], _ second: [Self], remaining: [[Self]]
+    ) -> Self {
+        var branches = [first, second] + remaining
+        let right = branches.removeLast()
+        var choice = Self.either(branches.removeLast(), right)
+        for branch in branches.reversed() {
+            choice = .either(branch, [choice])
+        }
+        return choice
+    }
+
+    package static func copyField(target: String, source: String) -> Self {
+        .set(target: .root(target), value: .variable(source))
+    }
+
+    case rejected(AlgorithmDiagnosticCode)
+    case when(StateExpr, armOffset: Int? = nil, observesQueueCapacity: Bool = false)
+    case assert(StateExpr)
+    case set(target: AlgorithmLValueModel, value: StateExpr)
+    case parallel([AlgorithmAssignmentModel])
+    case letBinding(variable: String, value: StateExpr, [AlgorithmStatementModel])
+    case with(variable: String, source: StateExpr, [AlgorithmStatementModel])
+    case ifElse(StateExpr, [AlgorithmStatementModel], [AlgorithmStatementModel])
+    case either([AlgorithmStatementModel], [AlgorithmStatementModel])
+    case choose(variable: String, domain: StateExpr, [AlgorithmStatementModel])
+    case goto(AlgorithmLabelModel)
+    case call(target: String, arguments: [StateExpr])
+    case `return`
+    case stop
+    case skip
+}
+
+private struct DirectScalarCopy {
+    let target: String
+    let read: String
+}
+
+private func directScalarCopyOperands(
+    _ statements: [AlgorithmStatementModel], roots: Set<String>
+) -> [DirectScalarCopy]? {
+    guard !statements.isEmpty else { return nil }
+    var copies: [DirectScalarCopy] = []
+    for statement in statements {
+        guard case .set(.root(let target), .variable(let read)) = statement,
+              roots.contains(target), roots.contains(read) else { return nil }
+        copies.append(.init(target: target, read: read))
+    }
+    return copies
+}
+
+private func scheduleDirectScalarCopies(
+    _ statements: [AlgorithmStatementModel], roots: Set<String>, binding: () -> String
+) -> [AlgorithmStatementModel]? {
+    enum Reference: Equatable {
+        case state(String)
+        case capture(Int)
+    }
+    guard let copies = directScalarCopyOperands(statements, roots: roots) else { return nil }
+
+    var writes = Dictionary(uniqueKeysWithValues: roots.map { ($0, Reference.state($0)) })
+    var reads: [Reference] = []
+    var binders: [String] = []
+    for copy in copies {
+        // The RHS uses the previous route even when it reads its own target.
+        reads.append(writes[copy.read, default: .state(copy.read)])
+        binders.append(binding())
+        writes[copy.target] = .capture(binders.count)
+    }
+
+    func expression(_ reference: Reference) -> StateExpr {
+        switch reference {
+        case .state(let root): .variable(root)
+        case .capture(let position): .variable(binders[position - 1])
+        }
+    }
+
+    let assignments = copies.enumerated().compactMap { offset, copy -> AlgorithmAssignmentModel? in
+        let position = offset + 1
+        guard writes[copy.target] == .capture(position) else { return nil }
+        return .init(target: .root(copy.target), value: .variable(binders[offset]))
+    }
+    var body: [AlgorithmStatementModel] = [.parallel(assignments)]
+    for (name, read) in zip(binders, reads).reversed() {
+        body = [.letBinding(variable: name, value: expression(read), body)]
+    }
+    return body
+}
+
+package func scheduleAtomicStatements(
+    _ statements: [AlgorithmStatementModel], binding: () -> String, retainingDisabledTargets: Bool = false,
+    displace: (String, String) -> Void
+) -> [AlgorithmStatementModel] {
+    // Snapshot each write where it occurs, then publish one assignment per
+    // root at the end of the atomic branch. PlusCal labels require that form.
+    struct Replacements {
+        var bindings: [String: StateExpr] = [:]
+
+        func recording(target: String, binding: String) -> Self {
+            var result = self
+            result.bindings[target] = .variable(binding)
+            return result
+        }
+    }
+
+    func schedule(
+        _ values: [AlgorithmStatementModel],
+        assignments: [AlgorithmAssignmentModel] = [],
+        replacements: Replacements = .init()
+    ) -> [AlgorithmStatementModel] {
+        let finalWrites = assignments.isEmpty ? [] : [AlgorithmStatementModel.parallel(assignments)]
+        guard let statement = values.first else { return finalWrites }
+        let suffix = Array(values.dropFirst())
+        func expression(_ value: StateExpr) -> StateExpr {
+            StateExpr.substituteVariables(replacements.bindings, in: value)
+        }
+        func continued(_ body: [AlgorithmStatementModel]) -> [AlgorithmStatementModel] {
+            schedule(body + suffix, assignments: assignments, replacements: replacements)
+        }
+        switch statement {
+        case .set(let target, let value):
+            let update = (target: target.root, binding: binding())
+            let updated = expression(target.assigning(value))
+            let next = replacements.recording(target: update.target, binding: update.binding)
+            if case .variable(let capture)? = replacements.bindings[update.target] {
+                displace(capture, update.target)
+            }
+            let pending = assignments.filter { $0.target.root != update.target }
+                + [.init(target: .root(update.target), value: .variable(update.binding))]
+            return [.letBinding(variable: update.binding, value: updated,
+                schedule(suffix, assignments: pending, replacements: next))]
+        case .when(.value(.bool(false)), _, _) where retainingDisabledTargets:
+            // The guard drops the pending writes, but checked captures before it can still fail.
+            for assignment in assignments {
+                if case .variable(let capture) = assignment.value { displace(capture, assignment.target.root) }
+            }
+            return [statement] + continued([])
+        case .when, .assert, .skip, .rejected:
+            return [statement.mappingExpressions(expression)] + continued([])
+        case .letBinding(let variable, let value, let body):
+            let name = binding()
+            let renamed = body.map {
+                $0.substitutingVariable(variable, with: .variable(name), assignmentTargets: .replaceWhenVariable)
+            }
+            return [.letBinding(variable: name, value: expression(value), continued(renamed))]
+        case .with(let variable, let source, let body):
+            let name = binding()
+            let renamed = body.map {
+                $0.substitutingVariable(variable, with: .variable(name), assignmentTargets: .replaceWhenVariable)
+            }
+            return [.with(variable: name, source: expression(source), continued(renamed))]
+        case .choose(let variable, let domain, let body):
+            return continued([.with(variable: variable,
+                source: expression(domain), body)])
+        case .ifElse(let condition, let then, let otherwise):
+            return [.ifElse(expression(condition), continued(then), continued(otherwise))]
+        case .either(let first, let second):
+            return [.either(continued(first), continued(second))]
+        case .stop:
+            return finalWrites + [.stop]
+        case .goto, .return:
+            return finalWrites + [statement]
+        case .call:
+            return finalWrites + [statement.mappingExpressions(expression)] + suffix
+        case .parallel:
+            preconditionFailure("Atomic statements must only be scheduled once")
+        }
+    }
+    return schedule(statements)
+}

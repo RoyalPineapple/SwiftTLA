@@ -30,7 +30,7 @@ public enum DraftSaveWalkthrough {
         try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: !repaired))
     }
 
-    private static func render(_ report: NativeCheckReport<DraftSave.Machine>, from start: DraftSave.Machine,
+    private static func render(_ report: CheckReport<DraftSave.Machine>, from start: DraftSave.Machine,
                                repaired: Bool) throws -> String {
         try Task.checkCancellation()
         let scope = report.coverage.oneLineSummary

@@ -22,7 +22,7 @@ import SwiftTLAMacros
 ///   3  the plan omits a declared variable or names one that is not declared (`offendingEntry` is zero);
 ///   4  it comes before `offender`, a variable declared earlier that was ready.
 ///
-/// It replaces the hand-written certification in `CompiledProgram.validateInitializationDependencies`.
+/// It replaces the hand-written certification in `IRProgram.validateInitializationDependencies`.
 /// That certification is the independent check on the initialization order the `DependencyOrder`
 /// machine gives the lowerer, so this model shares nothing with that one. Each line of the hand-written
 /// code maps to a step:
@@ -38,32 +38,32 @@ import SwiftTLAMacros
 ///             variables.isDisjoint(with: remaining) }       -> `compare`, one candidate a step, reason 4
 ///         remaining.remove(entry.variable)                  -> `compare` moves `cursor` on
 @TLAModel
-enum InitializationCertificate {
-    struct Configuration: Sendable {
-        let count: Int
-        let declared: Int
-        let entries: [Int]
+package enum InitializationCertificate {
+    package struct Configuration: Sendable {
+        package let count: Int
+        package let declared: Int
+        package let entries: [Int]
         /// One entry for each plan entry and one more: the number of reads of earlier entries.
-        let offsets: [Int]
-        let reads: [Int]
-        let complete: [Bool]
-        let independent: [Bool]
+        package let offsets: [Int]
+        package let reads: [Int]
+        package let complete: [Bool]
+        package let independent: [Bool]
     }
 
-    struct State {
-        var position: [Int]
+    package struct State {
+        package var position: [Int]
         /// Entries admitted so far.
-        var admitted: Int = 0
+        package var admitted: Int = 0
         /// The entry whose tie-break is certified, or zero before that starts.
-        var cursor: Int = 0
+        package var cursor: Int = 0
         /// The variable compared with the entry at `cursor`.
-        var candidate: Int = 0
-        var reason: Int = 0
-        var offendingEntry: Int = 0
-        var offender: Int = 0
+        package var candidate: Int = 0
+        package var reason: Int = 0
+        package var offendingEntry: Int = 0
+        package var offender: Int = 0
     }
 
-    enum Action: String, CaseIterable, Sendable {
+    package enum Action: String, CaseIterable, Sendable {
         case admit
         case cover
         case certify
@@ -74,7 +74,7 @@ enum InitializationCertificate {
         case Terminating
     }
 
-    static var spec: TLASpec {
+    package static var spec: TLASpec {
         #spec(State.self, actions: Action.self, configuration: Configuration.self,
               named: "InitializationCertificate") { (initialScope: SpecificationScope, config: Configuration.Fields) in
             let state = State.initially(in: initialScope,
@@ -240,7 +240,7 @@ enum InitializationCertificate {
 extension InitializationCertificate.Configuration {
     /// A plan over `count` numbered variables, the first `declared` of them declared: each entry names
     /// the variable it initializes, what it reads in increasing order, and its two flags.
-    init(count: Int, declared: Int,
+    package init(count: Int, declared: Int,
          entries: [(variable: Int, reads: [Int], complete: Bool, independent: Bool)]) {
         self.init(count: count, declared: declared, entries: entries.map(\.variable),
                   offsets: entries.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.reads.count) },
@@ -251,5 +251,5 @@ extension InitializationCertificate.Configuration {
     /// A step limit no run reaches. Admitting takes a step for each entry and one more, covering one,
     /// and the tie-break a `certify` for each entry and one more, and a `compare` for each declared
     /// variable before the entry's own and one for the entry's own.
-    var stepBound: Int { (entries.count + 2) * (declared + 3) + 8 }
+    package var stepBound: Int { (entries.count + 2) * (declared + 3) + 8 }
 }

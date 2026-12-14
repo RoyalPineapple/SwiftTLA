@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import SwiftTLACompiler
 
 package struct UpstreamTLCParityReport: Codable, Sendable {
     package let schema: String

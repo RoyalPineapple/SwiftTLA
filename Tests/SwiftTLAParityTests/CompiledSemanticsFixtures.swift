@@ -1,6 +1,6 @@
 import PortRegistry
 import Foundation
-import SwiftTLANativeCompiler
+@testable import SwiftTLACompiler
 @testable import SwiftTLA
 import Testing
 
@@ -44,7 +44,7 @@ func compiledFixture<Model>(_ model: Model.Type, in path: String, relativeTo tes
 
 /// The compilation a model's generated machine was built from: the syntax parser's reading of
 /// the model, not the runtime value of `Model.spec`.
-func syntaxSpecification<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> CompiledSpecification {
+func syntaxSpecification<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> LoweredModule {
     try compiledFixture(model, in: path, relativeTo: testFile).specification
 }
 

@@ -38,7 +38,7 @@ For distribution qualification, use copies of this fixture with `SWIFTTLA_PACKAG
 
 The prior MeterAndLog fixture passed the case constructor to `Deliver`. The
 legacy spelling is retained in the migration diagnostic controls.
-[Migration controls](../../SwiftTLATests/PairedSpecificationTests.swift)
+[Migration controls](../../SwiftTLATests/Semantics/PairedSpecificationTests.swift)
 
 ```swift
 Deliver(meter.effects.reading, to: log, as: Log.Action.record)

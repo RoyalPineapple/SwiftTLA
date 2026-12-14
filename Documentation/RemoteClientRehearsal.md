@@ -102,7 +102,7 @@ their queues untouched.
 
 The rehearsal covers the paired Swift machine and native checking. The iOS
 app and formal export are separate exercises. Formal export uses the
-`SwiftTLANativeCompiler` product in tooling. Running TLC against its output
+`SwiftTLACompiler` product in tooling. Running TLC against its output
 also requires the separately pinned Java and TLC tools.
 
 ## Qualify a Release build
@@ -113,7 +113,7 @@ Use fresh macOS and Ubuntu runners and the same published candidate SHA in each 
 | --- | --- |
 | AccessoryResetClient | All three accessory tests and the `TicketOfficeWalkthrough` executable in Release. The fixture uses Swift 5 language mode and directly pins SwiftSyntax `602.0.0` to compile its own host macro next to SwiftTLA. Retain the single shared SwiftSyntax pin and both Ticket Office export directories. |
 | IsolationClients | `checksAndSendsFromMainActor`, `checksAndSendsFromDetachedTask` and `connectedDeliveryKeepsOrderAndAcceptsAnExternalReading` in Release, first in Swift 6 nonisolated mode and then with default MainActor isolation. |
-| GeneratedMachineDocumentation | `generatedExportMatchesGuide` and `clockSafetySelection` in Release. These exercise the separate `SwiftTLANativeCompiler` source export and a rejected selection as well as a configured result. |
+| GeneratedMachineDocumentation | `generatedExportMatchesGuide` and `clockSafetySelection` in Release. These exercise the separate `SwiftTLACompiler` source export and a rejected selection as well as a configured result. |
 
 The preparer copies each client's authored sources and license from the exact selected revision. Set `SWIFTTLA_PACKAGE_REVISION` for both resolution and testing when using the isolation and export fixtures. Keep the two isolation-mode copies separate so each gets its own compiled targets and test result.
 

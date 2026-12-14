@@ -143,7 +143,7 @@ Both replay operations start at the recorded configuration and complete snapshot
 In the checked example, the public fields are equal across the first step
 while hidden control changes. At step 2, the graph replay reaches the
 recorded `.choose` successor and public replay rejects the ambiguous send.
-[Both replay outcomes in one test](../../../Tests/SwiftTLATests/CounterexampleTransitionsTests.swift)
+[Both replay outcomes in one test](../../../Tests/SwiftTLATests/Checker/CounterexampleTransitionsTests.swift)
 Authored locations carry a portable `fileID` and UTF-8 coordinates. The
 `file` property supplies the separate local mapping.
 

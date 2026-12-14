@@ -40,7 +40,7 @@ Use `ReachabilityGraph` when you need the retained states and edges.
 
 The generated export contains the TLA+ module and its configuration. It uses
 the same model as the generated machine. A verification tool reads the model's
-Swift source with `CompiledModel` from `SwiftTLANativeCompiler`.
+Swift source with `CompiledModel` from `SwiftTLACompiler`.
 
 ```swift
 let counter = try CompiledModel(contentsOf: sourceURL, declarationNamed: "BoundedCounter")
@@ -69,7 +69,7 @@ Read <doc:GeneratedMachineSurface> for the generated API. Read
 
 ### Compilation and bundles
 
-- ``CompiledSpecification``
+- ``LoweredModule``
 - ``CompilationIdentity``
 - ``CompilationDiagnostic``
 - ``TLAModuleBundle``
