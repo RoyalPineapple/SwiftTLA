@@ -501,6 +501,8 @@ package enum ValueNumbering {
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
 
+
+
             fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
                 guard isExternal else {
@@ -3457,6 +3459,7 @@ package enum ValueNumbering {
             public var state: State {
                 machine.state
             }
+
 
             public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 try machine.isEnabled(action)
