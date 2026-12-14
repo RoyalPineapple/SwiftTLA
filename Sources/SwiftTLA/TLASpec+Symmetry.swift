@@ -76,6 +76,7 @@ public func Symmetry<A: FormalSetValue, B: FormalSetValue>(
 ) -> SymmetrySetDecl {
   SymmetrySetDecl(_name, domain: .independentParameters(first.reference, second.reference))
 }
+
 /// Permute values within each set independently, registered under a literal name.
 public func Symmetry<A: FormalSetValue, B: FormalSetValue>(
   _ name: String, independently first: ModelParameter<A>, _ second: ModelParameter<B>

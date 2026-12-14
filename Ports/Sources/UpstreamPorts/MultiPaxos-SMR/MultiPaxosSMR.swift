@@ -5,7 +5,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum MultiPaxosSMRModel {
-    package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Atom: String, CaseIterable, FormalCollectionElement {
         case s1, s2, s3, w1, r1
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
@@ -63,7 +63,7 @@ package enum MultiPaxosSMRModel {
         @TLAName("Replicas") @TLADomain(FormalSet<FormalSet<Atom>>([FormalSet<Atom>([.s1, .s2, .s3])])) package let replicas: FormalSet<Atom>
         @TLAName("Writes") @TLADomain(FormalSet<FormalSet<Atom>>([FormalSet<Atom>([.w1])])) package let writes: FormalSet<Atom>
         @TLAName("Reads") @TLADomain(FormalSet<FormalSet<Atom>>([FormalSet<Atom>([.r1])])) package let reads: FormalSet<Atom>
-        @TLAName("MaxBallot") @TLADomain(IntRange(2, through: 2)) package let maxBallot: Int
+        @TLAName("MaxBallot") package let maxBallot: Int
     }
 
     package struct State {

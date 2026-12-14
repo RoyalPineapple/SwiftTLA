@@ -677,6 +677,7 @@ only when Swift reads the handle again, for example in `.usingSymmetry(_:)` or
 `Symmetry("nodeSymmetry", nodes)`, `FairnessProfile("ISpec", excluding: […])`.
 A bare name after a `let` that already registered the declaration fails
 compilation.
+
 ### Declaring and selecting an invariant
 
 In the [clock](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift),

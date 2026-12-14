@@ -8,11 +8,10 @@ import SwiftTLAMacros
 // Upstream: specifications/chang_roberts/ChangRoberts.tla.
 @TLAModel
 package enum ChangRobertsModel {
-    package enum ProcessState: String, CaseIterable, FiniteTLAValueDomain {
+    package enum ProcessState: String, CaseIterable {
         case candidate = "cand"
         case lost
         case won
-
     }
 
     package struct State {

@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum SimpleMathModel {
-    package enum Atom: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Atom: String, CaseIterable {
         case a, b, c, d, e, f, g
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

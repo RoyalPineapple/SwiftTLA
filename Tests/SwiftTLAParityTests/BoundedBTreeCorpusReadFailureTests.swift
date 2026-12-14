@@ -5,7 +5,7 @@ import UpstreamPorts
 struct BoundedBTreeCorpusReadFailureTests {
     @Test("GetValue reports the first argument failure and preserves the whole snapshot")
     func firstArgumentFailure() throws {
-        let config = try BoundedBTree.Machine.Configuration(maxKey: 1, maxNode: 1, capacity: 1, values: [.x])
+        let config = BoundedBTree.Machine.Configuration(maxKey: 1, maxNode: 1, capacity: 1, values: [.x])
         let initial = try BoundedBTree.Machine.makeMachine(configuration: config).state
         let failures: [(BoundedBTree.Argument, NativeMachineEvaluationError)] = [
             (.second(.absent), .noMatchingCase),

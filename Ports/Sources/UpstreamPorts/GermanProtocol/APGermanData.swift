@@ -7,10 +7,9 @@ import SwiftTLAMacros
 
 @PortModel
 package enum APGermanDataModel {
-    package enum Payload: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Payload: String, CaseIterable, FormalCollectionElement {
         case d1, d2, noData
         case ap1 = "d1_OF_DATA", ap2 = "d2_OF_DATA", apNoData = "noData_OF_DATA"
-        package static let finiteValues = allCases
         package static var defaultValue: Self { .noData }
         package var tlaValue: TLAValue {
             switch self {

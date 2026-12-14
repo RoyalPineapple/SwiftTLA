@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum ReachableModel {
-    package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Node: String, CaseIterable, FormalCollectionElement {
         case n1, n2, n3, n4
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

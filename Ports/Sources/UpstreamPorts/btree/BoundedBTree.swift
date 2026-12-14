@@ -5,7 +5,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum BoundedBTree {
-    package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Atom: String, CaseIterable, FormalCollectionElement {
         case absent = "nil", missing, x, y, z, ready
         case get = "get_value", find = "find_leaf_to_add", which = "which_to_split", add = "add_to_leaf"
         case splitLeaf = "split_leaf", splitInner = "split_inner", rootLeaf = "split_root_leaf"
@@ -22,7 +22,7 @@ package enum BoundedBTree {
         @TLAName("MaxKey") package let maxKey: Int
         @TLAName("MaxNode") package let maxNode: Int
         @TLAName("MaxOccupancy") package let capacity: Int
-        @TLAName("Vals") @TLADomain(Subsets(of:Atom.all.assuming(FormalSet<Atom>.self))) package let values: FormalSet<Atom>
+        @TLAName("Vals") package let values: FormalSet<Atom>
     }
 
     package struct State {
@@ -270,11 +270,7 @@ package enum BoundedBTree {
 package enum BoundedBTreeChecks {
     package typealias Run = BoundedBTree.Machine.ValidationScenario
 
-    package static var upstream: Run {
-        get throws {
-            try .run("Upstream",
-                     configuration: .init(maxKey: 4, maxNode: 8, capacity: 2, values: [.x, .y, .z]),
-                     checking: [.TypeOk, .InnersMustHaveLast, .LeavesCantHaveLast, .KeyOrderPreserved, .KeysInLeavesAreUnique, .FreeNodesRemain])
-        }
-    }
+    package static let upstream = Run.run("Upstream",
+        configuration: .init(maxKey: 4, maxNode: 8, capacity: 2, values: [.x, .y, .z]),
+        checking: [.TypeOk, .InnersMustHaveLast, .LeavesCantHaveLast, .KeyOrderPreserved, .KeysInLeavesAreUnique, .FreeNodesRemain])
 }

@@ -7,7 +7,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum KeyValueStoreModel {
-    package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Atom: String, CaseIterable, FormalCollectionElement {
         case a = "A", b = "B", c = "C"
         case x = "X", y = "Y", z = "Z", nilValue = "NIL"
         case missing, ok, error, get, insert, update, delete

@@ -6,12 +6,12 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum MultiCarElevator {
-    package enum PersonID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum PersonID: String, CaseIterable, FormalCollectionElement {
         case p1, p2, p3
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum CarID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum CarID: String, CaseIterable, FormalCollectionElement {
         case e1, e2, e3
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

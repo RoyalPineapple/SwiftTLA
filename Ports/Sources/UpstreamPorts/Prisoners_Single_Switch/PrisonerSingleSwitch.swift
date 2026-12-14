@@ -7,9 +7,8 @@ import SwiftTLAMacros
 // Upstream: specifications/Prisoners_Single_Switch/Prisoner.tla.
 @TLAModel
 package enum PrisonerSingleSwitchModel {
-    package enum Light: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Light: String, CaseIterable {
         case off, on
-
     }
 
     package struct Configuration {

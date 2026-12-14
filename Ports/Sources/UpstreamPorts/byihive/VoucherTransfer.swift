@@ -6,11 +6,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum VoucherTransferModel {
-    package enum Voucher: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Voucher: String, CaseIterable, FormalCollectionElement {
         case v1, v2, v3
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum Participant: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Participant: String, CaseIterable, FormalCollectionElement {
         case src1, src2, src3, dst1, dst2, dst3
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

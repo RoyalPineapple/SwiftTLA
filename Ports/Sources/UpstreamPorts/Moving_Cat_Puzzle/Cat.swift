@@ -7,11 +7,9 @@ import SwiftTLAMacros
 // Upstream: specifications/Moving_Cat_Puzzle/Cat.tla and APCat.tla.
 @TLAModel
 package enum CatModel {
-    package enum Direction: String, TLAValueType {
+    package enum Direction: String, CaseIterable {
         case left
         case right
-
-        package static var defaultValue: Self { .left }
     }
 
     package struct State {

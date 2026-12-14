@@ -13,7 +13,7 @@ import UpstreamFormalModules
 /// the complete generated local function through `Range(ops)`.
 @PortModel
 package enum KVsnapModel {
-    package enum Key: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Key: String, CaseIterable, FormalCollectionElement {
         case k1, k2
 
         package var tlaValue: TLAValue { .constant(rawValue) }
@@ -24,7 +24,7 @@ package enum KVsnapModel {
         }
     }
 
-    package enum Transaction: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Transaction: String, CaseIterable, FormalCollectionElement {
         case t1, t2, t3
 
         package var tlaValue: TLAValue { .constant(rawValue) }
@@ -35,7 +35,7 @@ package enum KVsnapModel {
         }
     }
 
-    package enum NoValue: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum NoValue: String, CaseIterable, FormalCollectionElement {
         case noVal = "NoVal"
 
         package var tlaValue: TLAValue { .constant(rawValue) }
@@ -46,7 +46,7 @@ package enum KVsnapModel {
         }
     }
 
-    package enum OperationKind: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum OperationKind: String, CaseIterable, FormalCollectionElement {
         case read, write
     }
 

@@ -7,7 +7,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum AlternatingBitModel {
-    package enum Datum: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Datum: String, CaseIterable, FormalCollectionElement {
         case d1, d2
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

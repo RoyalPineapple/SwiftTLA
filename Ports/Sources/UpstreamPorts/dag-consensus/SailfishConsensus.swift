@@ -5,7 +5,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum SailfishConsensus {
-    package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Member: String, CaseIterable, FormalCollectionElement {
         case n1, n2, n3, n4
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

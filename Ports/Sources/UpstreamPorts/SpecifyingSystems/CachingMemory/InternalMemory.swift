@@ -6,11 +6,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum InternalMemoryModel {
-    package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Atom: String, CaseIterable, FormalCollectionElement {
         case p1, p2, a1, a2, a3, v1, v2, noVal = "NoVal"
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum OperationKind: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum OperationKind: String, CaseIterable, FormalCollectionElement {
         case read = "Rd", write = "Wr"
         package var tlaValue: TLAValue { .string(rawValue) }
     }

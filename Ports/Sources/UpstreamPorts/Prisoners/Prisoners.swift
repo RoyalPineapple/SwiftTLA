@@ -7,7 +7,7 @@ import SwiftTLAMacros
 // Upstream: specifications/Prisoners/Prisoners.tla, Prisoners.cfg.
 @TLAModel
 package enum PrisonersModel {
-    package enum PrisonerID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum PrisonerID: String, CaseIterable, FormalCollectionElement {
         case p1, p2, p3, p4
 
         package var tlaValue: TLAValue { .constant(rawValue) }

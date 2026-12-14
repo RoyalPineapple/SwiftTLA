@@ -91,6 +91,7 @@ import SwiftTLAMacros
             .bindings.first?.initializer?.value.as(FunctionCallExprSyntax.self)?.trailingClosure)
         #expect(redundantRegistrations(in: algorithm, algorithm: true).map(\.trimmedDescription) == ["MutualExclusion"])
     }
+
     @Test("copy blocks bind both members to declared state fields of their own receiver")
     func copyBlocksRequireDeclaredFields() throws {
         func parseCopy(_ body: String) throws -> TLASpec {

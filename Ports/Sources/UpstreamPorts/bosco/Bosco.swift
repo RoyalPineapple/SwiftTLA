@@ -8,7 +8,6 @@ import SwiftTLAMacros
 package enum BoscoModel {
     package enum Echo: String, CaseIterable, Sendable {
         case zero = "ECHO0", one = "ECHO1"
-        package static var defaultValue: Self { .zero }
     }
 
     package struct Vote: Hashable, FormalCollectionElement {

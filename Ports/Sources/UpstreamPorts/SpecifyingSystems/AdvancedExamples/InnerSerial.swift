@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum InnerSerialModel {
-    package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Atom: String, CaseIterable, FormalCollectionElement {
         case p1, p2, r1, a1, v1, v2, done = "Done", initWr = "InitWr"
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
@@ -41,7 +41,7 @@ package enum InnerSerialModel {
         @TLAName("Adr") @TLADomain(Subsets(of: FormalSet<Atom>([Atom.a1]))) package let addresses: FormalSet<Atom>
         @TLAName("Val") @TLADomain(Subsets(of: FormalSet<Atom>([Atom.v1, Atom.v2]))) package let values: FormalSet<Atom>
         @TLAName("InitWr_1") @TLADomain(FormalSet<Atom>([Atom.initWr])) package let initialWrite: Atom
-        @TLAName("MaxQLen") @TLADomain(IntRange(1, through: 1)) package let maxQueueLength: Int
+        @TLAName("MaxQLen") package let maxQueueLength: Int
     }
 
     package struct State {

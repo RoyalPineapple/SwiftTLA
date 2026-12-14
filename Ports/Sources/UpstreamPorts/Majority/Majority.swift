@@ -7,7 +7,7 @@ import SwiftTLAMacros
 /// Boyer–Moore majority voting, with the upstream MCMajority configuration.
 @TLAModel
 package enum MajorityModel {
-    package enum Element: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Element: String, CaseIterable, FormalCollectionElement {
         case A, B, C
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

@@ -8,7 +8,7 @@ import SwiftTLAMacros
 package enum DieHardestParallelModel {
     package struct Configuration {
         @TLAName("Capacities") @TLADomain(Set<[[FormalString: Int]]>([[["j1": 9, "j2": 10], ["j1": 1, "j2": 3]]])) package let capacities: [[FormalString: Int]]
-        @TLAName("Goal") @TLADomain(Set<Int>([2])) package let goal: Int
+        @TLAName("Goal") package let goal: Int
         @TLAName("Freeze") package let freeze: Bool
     }
 

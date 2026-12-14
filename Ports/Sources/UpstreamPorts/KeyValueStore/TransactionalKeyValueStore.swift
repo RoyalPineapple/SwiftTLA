@@ -6,17 +6,17 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TransactionalKeyValueStoreModel {
-    package enum Key: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Key: String, CaseIterable, FormalCollectionElement {
         case k1, k2, k3
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Transaction: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Transaction: String, CaseIterable, FormalCollectionElement {
         case t1, t2, t3
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Value: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Value: String, CaseIterable, FormalCollectionElement {
         case v1, v2, v3, absent = "NoVal"
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

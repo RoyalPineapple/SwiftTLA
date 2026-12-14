@@ -8,7 +8,7 @@ import SwiftTLAMacros
 /// collection. `l2` explicitly returns to `l0`, mirroring the source loop.
 @TLAModel(refinementTarget: true)
 package enum LockModel {
-    package enum Process: Int, CaseIterable, FiniteTLAValueDomain {
+    package enum Process: Int, CaseIterable {
         case one = 1
         case two = 2
 

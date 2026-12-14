@@ -8,7 +8,6 @@ import SwiftTLAMacros
 package enum YoYoNoPruningModel {
     package enum Direction: String, CaseIterable, Sendable {
         case down, up
-        package static var defaultValue: Self { .down }
     }
 
     package enum Reply: String, CaseIterable, Sendable {

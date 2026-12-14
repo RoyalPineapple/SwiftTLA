@@ -8,7 +8,7 @@ import SwiftTLAMacros
 package enum DieHardestModel {
     package struct Configuration {
         @TLAName("Capacities") @TLADomain(Set<[[FormalString: Int]]>([[["j1": 5, "j2": 3], ["j1": 5, "j2": 3, "j3": 3]]])) package let capacities: [[FormalString: Int]]
-        @TLAName("Goal") @TLADomain(Set<Int>([4])) package let goal: Int
+        @TLAName("Goal") package let goal: Int
     }
 
     package struct State {

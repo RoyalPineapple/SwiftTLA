@@ -7,7 +7,7 @@ import SwiftTLAMacros
 // Upstream: specifications/SingleLaneBridge/SingleLaneBridge.tla, MC.tla, MC.cfg.
 @TLAModel
 package enum SingleLaneBridgeModel {
-    package enum Car: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Car: String, CaseIterable, FormalCollectionElement {
         case rightOne = "r1"
         case rightTwo = "r2"
         case leftOne = "l1"

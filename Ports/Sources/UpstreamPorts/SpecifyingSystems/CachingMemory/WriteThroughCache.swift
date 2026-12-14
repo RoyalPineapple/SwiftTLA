@@ -6,11 +6,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum WriteThroughCacheModel {
-    package enum Atom: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Atom: String, CaseIterable, FormalCollectionElement {
         case p1, p2, a1, a2, a3, v1, v2, noVal = "NoVal"
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum OperationKind: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum OperationKind: String, CaseIterable, FormalCollectionElement {
         case read = "Rd", write = "Wr"
         package var tlaValue: TLAValue { .string(rawValue) }
     }
@@ -27,7 +27,7 @@ package enum WriteThroughCacheModel {
     package typealias Request = OneOf<Read, Write>
     package typealias Message = OneOf<Request, Atom>
     package struct Configuration {
-        @TLAName("QLen") @TLADomain(IntRange(1, through: 1)) package let queueLimit: Int
+        @TLAName("QLen") package let queueLimit: Int
         @TLAName("Proc") @TLADomain(Subsets(of: FormalSet<Atom>([Atom.p1, Atom.p2]))) package let processes: FormalSet<Atom>
         @TLAName("Adr") @TLADomain(Subsets(of: FormalSet<Atom>([Atom.a1, Atom.a2, Atom.a3]))) package let addresses: FormalSet<Atom>
         @TLAName("Val") @TLADomain(Subsets(of: FormalSet<Atom>([Atom.v1, Atom.v2]))) package let values: FormalSet<Atom>

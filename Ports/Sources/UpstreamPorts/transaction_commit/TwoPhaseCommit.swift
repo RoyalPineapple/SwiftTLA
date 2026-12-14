@@ -7,7 +7,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TwoPhaseCommitModel {
-    package enum Manager: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Manager: String, CaseIterable, FormalCollectionElement {
         case r1, r2, r3
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

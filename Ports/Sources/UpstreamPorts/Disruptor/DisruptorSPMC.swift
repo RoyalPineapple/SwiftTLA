@@ -6,12 +6,11 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum DisruptorSPMCModel {
-    package enum ThreadID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum ThreadID: String, CaseIterable, FormalCollectionElement {
         case w, r1, r2, r3
-        package static var defaultValue: Self { ThreadID.w }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
-    package enum Empty: String, CaseIterable, FiniteTLAValueDomain {
+    package enum Empty: String, CaseIterable {
         case null = "NULL"
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

@@ -7,7 +7,7 @@ import SwiftTLAMacros
 // Upstream: specifications/MissionariesAndCannibals/MissionariesAndCannibals.tla.
 @TLAModel
 package enum MissionariesAndCannibalsModel {
-    package enum Person: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Person: String, CaseIterable, FormalCollectionElement {
         case m1, m2, m3, c1, c2, c3
         case apM1 = "m1_OF_PERSON", apM2 = "m2_OF_PERSON", apM3 = "m3_OF_PERSON"
         case apC1 = "c1_OF_PERSON", apC2 = "c2_OF_PERSON", apC3 = "c3_OF_PERSON"
@@ -20,9 +20,8 @@ package enum MissionariesAndCannibalsModel {
         }
     }
 
-    package enum Bank: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Bank: String, CaseIterable, FormalCollectionElement {
         case east = "E", west = "W"
-
     }
 
     package struct Configuration {

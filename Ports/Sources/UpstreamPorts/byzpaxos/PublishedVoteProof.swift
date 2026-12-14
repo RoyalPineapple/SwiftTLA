@@ -6,19 +6,19 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum PublishedVoteProofModel {
-    package enum Proposal: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Proposal: String, CaseIterable, FormalCollectionElement {
         case one = "v1", two = "v2"
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Voter: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Voter: String, CaseIterable, FormalCollectionElement {
         case a1, a2, a3
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {
-        @TLAName("Value") @TLADomain(Subsets(of: Proposal.all.assuming(FormalSet<Proposal>.self))) package let value: FormalSet<Proposal>
-        @TLAName("Acceptor") @TLADomain(Subsets(of: Voter.all.assuming(FormalSet<Voter>.self))) package let acceptor: FormalSet<Voter>
+        @TLAName("Value") package let value: FormalSet<Proposal>
+        @TLAName("Acceptor") package let acceptor: FormalSet<Voter>
         @TLAName("Ballot") @TLADomain(Set<Set<Int>>([Set([0, 1, 2])])) package let ballot: Set<Int>
         @TLAName("Quorum") @TLADomain(FormalSet<FormalSet<FormalSet<Voter>>>([
                 FormalSet<FormalSet<Voter>>([[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]])

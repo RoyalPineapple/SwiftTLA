@@ -5,7 +5,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum DijkstraScholtenModel {
-    package enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Node: String, CaseIterable, FormalCollectionElement {
         case leader = "Leader", p1 = "P1", p2 = "P2", p3 = "P3"
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

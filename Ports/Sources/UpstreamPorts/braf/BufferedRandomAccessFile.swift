@@ -5,7 +5,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum BufferedRandomAccessFileModel {
-    package enum Byte: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Byte: String, CaseIterable, FormalCollectionElement {
         case a = "A", b = "B", arbitrary = "ArbitrarySymbol"
         package static var defaultValue: Self { .arbitrary }
         package var tlaValue: TLAValue { .constant(rawValue) }
@@ -14,8 +14,8 @@ package enum BufferedRandomAccessFileModel {
         package let elems: [Byte]
     }
     package struct Configuration {
-        @TLAName("MaxOffset") @TLADomain(IntRange(3, through: 3)) package let maxOffset: Int
-        @TLAName("BuffSz") @TLADomain(IntRange(2, through: 2)) package let bufferSize: Int
+        @TLAName("MaxOffset") package let maxOffset: Int
+        @TLAName("BuffSz") package let bufferSize: Int
         @TLAName("Symbols") @TLADomain(FormalSet<FormalSet<Byte>>([[.a, .b]])) package let symbols: FormalSet<Byte>
     }
 

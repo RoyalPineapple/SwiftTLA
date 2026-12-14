@@ -6,12 +6,12 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum SimpleAllocatorModel {
-    package enum Client: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Client: String, CaseIterable, FormalCollectionElement {
         case c1, c2, c3
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Resource: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Resource: String, CaseIterable, FormalCollectionElement {
         case r1, r2
         package var tlaValue: TLAValue { .constant(rawValue) }
     }

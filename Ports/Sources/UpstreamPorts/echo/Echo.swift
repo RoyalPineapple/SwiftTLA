@@ -12,7 +12,7 @@ import SwiftTLAMacros
 /// independently scheduled PlusCal process.
 @TLAModel
 package enum EchoModel {
-    package enum NodeID: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum NodeID: String, CaseIterable, FormalCollectionElement {
         case a, b, c
 
         package var tlaValue: TLAValue { .string(rawValue) }
@@ -28,16 +28,14 @@ package enum EchoModel {
         package let sndr: NodeID
     }
 
-    package enum NoNode: String, TLAValueType {
+    package enum NoNode: String, CaseIterable {
         case value = "NoNode"
 
-        package static var defaultValue: Self { .value }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
     package struct Configuration {
-        @TLAName("Node") @TLADomain(Subsets(of: NodeID.all.assuming(FormalSet<NodeID>.self)))
-        package let nodes: FormalSet<NodeID>
+        @TLAName("Node") package let nodes: FormalSet<NodeID>
         @TLADomain(from: \Configuration.nodes, { nodes in nodes })
         package let initiator: NodeID
         @TLAName("R")

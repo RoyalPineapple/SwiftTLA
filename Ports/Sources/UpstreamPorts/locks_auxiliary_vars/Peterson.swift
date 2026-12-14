@@ -8,7 +8,7 @@ import SwiftTLAMacros
 /// PlusCal auxiliary-variables collection.
 @TLAModel(refinementTarget: true)
 package enum PetersonModel {
-    package enum Process: Int, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Process: Int, CaseIterable, FormalCollectionElement {
         case one = 1
         case two = 2
 

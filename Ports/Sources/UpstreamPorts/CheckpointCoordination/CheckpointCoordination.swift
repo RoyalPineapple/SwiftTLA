@@ -6,13 +6,13 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum CheckpointCoordinationModel {
-    package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Member: String, CaseIterable, FormalCollectionElement {
         case n1, n2, n3, noNode = "NoNode"
         package static var defaultValue: Self { .noNode }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum EmptyLease: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum EmptyLease: String, CaseIterable, FormalCollectionElement {
         case none = "NoCheckpointLease"
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
@@ -29,10 +29,10 @@ package enum CheckpointCoordinationModel {
     package typealias Link = Pair<Member, Member>
     package struct Configuration {
         @TLAName("Node") @TLADomain(FormalSet<FormalSet<Member>>([FormalSet<Member>([Member.n1, Member.n2, Member.n3])])) package let node: FormalSet<Member>
-        @TLAName("Majority") @TLADomain(IntRange(2, through: 2)) package let majority: Int
-        @TLAName("MaxLog") @TLADomain(IntRange(3, through: 3)) package let maxLog: Int
-        @TLAName("MaxNat") @TLADomain(IntRange(5, through: 5)) package let maxNat: Int
-        @TLADomain(Set<Bool>([false, true])) package let incorrectlyReplaceLeaderLease: Bool
+        @TLAName("Majority") package let majority: Int
+        @TLAName("MaxLog") package let maxLog: Int
+        @TLAName("MaxNat") package let maxNat: Int
+        package let incorrectlyReplaceLeaderLease: Bool
     }
 
     package struct State {

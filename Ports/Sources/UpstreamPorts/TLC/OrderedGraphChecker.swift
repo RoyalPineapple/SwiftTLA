@@ -5,16 +5,15 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum OrderedGraphChecker {
-    package enum Null: String, TLAValueType {
+    package enum Null: String, CaseIterable {
         case null
-        package static var defaultValue: Self { .null }
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
     package typealias Current = OneOf<Null,Int>
     package typealias Edge = Pair<Int,Int>
     package struct Configuration {
-        @TLADomain(Subsets(of: Int.all)) package let initials: Set<Int>
-        @TLADomain(Subsets(of: Int.all)) package let violations: Set<Int>
+        package let initials: Set<Int>
+        package let violations: Set<Int>
         @TLADomain(Sequences(of: Subsets(of: Int.all))) package let graph: [Set<Int>]
         @TLADomain(Subsets(of: Sequences(of: Int.all).assuming(Set<[Int]>.self))) package let witnesses: Set<[Int]>
         @TLAName("K") package let workers: Int

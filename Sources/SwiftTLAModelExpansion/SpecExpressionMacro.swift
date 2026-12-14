@@ -641,6 +641,7 @@ private struct RedundantRegistrationDiagnostic: DiagnosticMessage {
     let severity: DiagnosticSeverity = .error
     let message = "The let binding already registers this declaration. Remove the bare name."
 }
+
 private struct BuilderLabelDiagnostic: DiagnosticMessage {
     let diagnosticID = MessageID(domain: "SwiftTLA", id: "invalid-builder-label")
     let severity: DiagnosticSeverity = .error

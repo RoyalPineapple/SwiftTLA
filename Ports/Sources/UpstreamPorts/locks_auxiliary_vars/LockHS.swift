@@ -11,7 +11,6 @@ package enum LockHSModel {
     package enum HistoryTag: String, CaseIterable, Sendable {
         case idle = "top"
         case acquire = "l1"
-        package static var defaultValue: Self { .idle }
     }
 
     package struct Idle: Hashable, Sendable { package let top: HistoryTag }

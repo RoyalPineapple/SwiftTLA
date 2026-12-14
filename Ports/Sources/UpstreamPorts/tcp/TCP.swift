@@ -5,12 +5,12 @@ import SwiftTLAMacros
 
 @TLAModel
 package enum TCPModel {
-    package enum Peer: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Peer: String, CaseIterable, FormalCollectionElement {
         case a = "A", b = "B", client = "Client", server = "Server"
         package var tlaValue: TLAValue { .constant(rawValue) }
     }
 
-    package enum Phase: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Phase: String, CaseIterable, FormalCollectionElement {
         case listening = "LISTEN"
         case closed = "CLOSED"
         case synSent = "SYN-SENT"
@@ -26,7 +26,7 @@ package enum TCPModel {
         package var tlaValue: TLAValue { .string(rawValue) }
     }
 
-    package enum Segment: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
+    package enum Segment: String, CaseIterable, FormalCollectionElement {
         case syn = "SYN"
         case synAck = "SYN,ACK"
         case ack = "ACK"
