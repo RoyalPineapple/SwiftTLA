@@ -88,7 +88,8 @@ struct NativeRefinementCheckingTests {
             checking: .init(properties: [], checkDeadlock: false), behavior: .specification,
             fairness: [(name: "Next", isStrong: false, matches: { _ in true },
                         changes: { _, _ in throw NativeMachineEvaluationError.noMatchingCase })])
-        #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
+        // A fairness condition that fails to evaluate makes the refinement verdict unavailable.
+        #expect(throws: ExplorationError.refinementUnavailable(.fairnessUnavailable)) {
             _ = try machine.refinementFailures(in: &failedQuery, checking: [.Refines])
         }
     }

@@ -12,8 +12,8 @@ struct StateProjectionPerEvaluationTests {
     @Test("Invariants, successor visitors and transition predicates read the authored dictionary directly")
     func noProjection() throws {
         let functions = try generatedFunctions()
-        for name in ["_invariant0", "_invariant1", "_visitUpdates0", "_visitUpdates1", "_actionConstraintHolds"] {
-            let body = try #require(functions[name], "missing \(name)")
+        #expect(!functions.isEmpty)
+        for (name, body) in functions {
             #expect(!body.contains("_projected"), "\(name) declares no projection")
             #expect(!body.contains("checkedProjection("), "\(name) converts nothing")
             #expect(!body.contains("_NativeString"), "\(name) uses Swift strings")

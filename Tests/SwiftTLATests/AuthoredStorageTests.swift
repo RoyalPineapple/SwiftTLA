@@ -30,7 +30,7 @@ struct AuthoredStorageTests {
         #expect(!generated.contains("checkedProjection("))
         #expect(!generated.contains("_NativeString"))
         // Literals are written in NFC, whichever spelling the author typed.
-        #expect(!generated.contains("e\u{301}"))
+        #expect(!generated.unicodeScalars.contains("\u{301}"))
         #expect(!generated.contains("\\u{301}"))
 
         let composed = "é"
