@@ -97,7 +97,7 @@ let package = Package(
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], swiftSettings: settings),
         // Models of the engine's own state machines. The current version generates the next version's machines from them.
-        .target(name: "SwiftTLAEngineModels", dependencies: ["SwiftTLA", "SwiftTLAMacros"], swiftSettings: settings),
+        .target(name: "SwiftTLAEngineModels", dependencies: ["SwiftTLA", "SwiftTLADeclarations", "SwiftTLAMacros"], swiftSettings: settings),
         // The sorted-merge example's model, built here so that its exported TLA+ can be compared with TLC.
         .target(name: "SortedMergeExampleModel", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Examples/ApplePlatformExamples/Sources/MergeAlgorithm", exclude: ["MergeSession.swift"],

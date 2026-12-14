@@ -91,7 +91,34 @@ extension MacroExpansionHost {
         try AuthoredSwiftSource.parse(source)
     }
 
-    /// Generates the engine source layout: imports, one top-level `@TLAModel` enum, and optional extensions.
+    /// Generates one engine source file: a model, or the shared types and libraries the models link.
+    package static func expandEngineSource(_ file: SourceFileSyntax, in context: BasicMacroExpansionContext) throws -> String {
+        try isLinkedDeclarations(file) ? expandLinkedDeclarations(file, in: context) : expandEngineModel(file, in: context)
+    }
+
+    /// Whether the file holds imports, then only `@TLAShared` types and `@TLALibrary` enums.
+    private static func isLinkedDeclarations(_ file: SourceFileSyntax) -> Bool {
+        let declarations = file.statements.filter { !$0.item.is(ImportDeclSyntax.self) }
+        return !declarations.isEmpty && declarations.allSatisfy { statement in
+            guard let group = statement.item.asProtocol(DeclGroupSyntax.self), group.attributes.count == 1,
+                  case .attribute(let attribute)? = group.attributes.first, attribute.arguments == nil,
+                  let name = attribute.attributeName.as(IdentifierTypeSyntax.self)?.name.text else { return false }
+            return ["TLAShared", "TLALibrary"].contains(name)
+        }
+    }
+
+    private static func expandLinkedDeclarations(
+        _ file: SourceFileSyntax, in context: BasicMacroExpansionContext
+    ) throws -> String {
+        try AuthoredSwiftSource.requireComplete(file)
+        let expanded = file.expand(macroSpecs: macros, contextGenerator: { node in
+            BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
+        }, indentationWidth: .spaces(4))
+        guard !expanded.hasMaximumNestingLevelOverflow else { throw NestingLimitExceeded(code: "code") }
+        return expanded.description
+    }
+
+    /// Generates the engine model layout: imports, one top-level `@TLAModel` enum, and optional extensions.
     package static func expandEngineModel(_ file: SourceFileSyntax, in context: BasicMacroExpansionContext) throws -> String {
         try AuthoredSwiftSource.requireComplete(file)
         let imports = file.statements.prefix { $0.item.as(ImportDeclSyntax.self)?.attributes.isEmpty == true }
