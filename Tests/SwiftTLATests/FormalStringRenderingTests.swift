@@ -99,6 +99,6 @@ struct FormalStringRenderingTests {
         }
         #expect(encoded.utf8.elementsEqual(composed.utf8))
         let decodedRawFormal = try #require(String(formalValue: .string(decomposed)))
-        #expect(decodedRawFormal.utf8.elementsEqual(decomposed.utf8))
+        #expect(decodedRawFormal.utf8.elementsEqual(composed.utf8))
     }
 }

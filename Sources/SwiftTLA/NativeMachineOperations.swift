@@ -331,7 +331,9 @@ public func _nativeFormalInt(_ value: Int) -> TLAValue { .int(value) }
 public func _nativeFormalString(_ value: String) -> TLAValue { .string(value) }
 
 /// A formal string read into a generated machine, in Unicode NFC so Swift equality on it is formal equality.
-public func _nativeSwiftString(_ value: String) -> String { value.precomposedStringWithCanonicalMapping }
+public func _nativeSwiftString(_ value: String) -> String {
+    value.utf8.allSatisfy { $0 < 0x80 } ? value : value.precomposedStringWithCanonicalMapping
+}
 
 /// Bind Swift's canonical String equality in library scope, away from caller overloads.
 @_documentation(visibility: internal)

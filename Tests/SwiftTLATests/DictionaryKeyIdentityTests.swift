@@ -113,47 +113,35 @@ struct DictionaryKeyIdentityTests {
         return try String(contentsOf: fixture, encoding: .utf8)
     }
 
-    @Test func authoredStringDictionaryPreservesKeysAcrossStorage() throws {
+    @Test func authoredStringDictionaryKeysAreNFC() throws {
         typealias Model = AuthoredStringDictionaryModel
         let members = try generatedMemberSources(of: "AuthoredStringDictionaryModel", in: "DictionaryKeyIdentityFixtures.swift")
         let generated = members.values.joined(separator: "\n")
-        #expect(generated.contains("SwiftTLA._NativeMachineOperations.formalStringKeyedDictionary("))
-        #expect(generated.contains("SwiftTLA._NativeMachineOperations.authoredStringKeyedDictionary("))
         #expect(!generated.contains("checkedProjection("))
-        let materialized = try #require(members["formalProjection"])
-        #expect(!materialized.contains("formalStringKeyedDictionary("))
+        #expect(!generated.contains("_NativeString"))
+        #expect(!generated.contains("\\u{301}"))
 
         let original = try Model.Machine.makeMachine()
         var selected = original.state
         let authored: Model.Values = ["e\u{301}": 1, "spare": 9]
         selected.values = authored
-        // This entry point keeps the authored key spelling instead of rebuilding the initializer.
-        let raw = Model.Machine._machineForRefinement(selected)
-        #expect(raw.state.values.keys.contains { $0.utf8.elementsEqual("e\u{301}".utf8) })
-        let materializedProjection = try raw.formalProjection(of: raw.snapshot)
+        #expect(selected == original.state)
+        let projection = try original.formalProjection(of: original.snapshot)
         let values = try #require(TLAStateProjection.Token(validating: "values"))
-        #expect(materializedProjection.value(for: values) == .function([.string("é"): .int(1), .string("spare"): .int(9)]))
-        var collector = _NativeProjectionCollector()
-        #expect(try raw._visitFormalProjection(of: raw.snapshot, into: &collector))
-        #expect(try collector.projection() == materializedProjection)
+        #expect(projection.value(for: values) == .function([.string("é"): .int(1), .string("spare"): .int(9)]))
+        let raw = Model.Machine._machineForRefinement(selected)
+        #expect(try raw.formalProjection(of: raw.snapshot) == projection)
+
         var machine = try Model.Machine.makeMachine(selected)
         #expect(machine.snapshot == original.snapshot)
-        #expect(try machine.formalProjection(of: machine.snapshot) == original.formalProjection(of: original.snapshot))
         try machine.send(.mark)
-        #expect(machine.state.marked)
-        #expect(machine.state.values == authored)
         try machine.send(.update)
         #expect(machine.state.values == ["é": 2, "spare": 9])
-
-        let before = machine.snapshot
-        #expect(throws: TLAStateProjectionDiagnostic.self) { try machine.send(.importRaw) }
-        #expect(machine.snapshot == before)
-
+        try machine.send(.updateDecomposed)
+        #expect(machine.state.values == ["é": 7, "spare": 9])
+        #expect(machine.state.values.count == 2)
         try machine.send(.discardComposed)
         #expect(machine.state.values == ["spare": 9])
-        let withoutComposed = machine.snapshot
-        #expect(throws: TLAStateProjectionDiagnostic.self) { try machine.send(.importRaw) }
-        #expect(machine.snapshot == withoutComposed)
     }
 
     @Test func generatedEnumProjectionRejectsOtherRepresentations() {

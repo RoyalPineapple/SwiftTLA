@@ -81,7 +81,9 @@ package enum MacroExpansionHost {
         "TLADomain": MacroSpec(type: ConfigurationDomainMacro.self),
         "TLAEffects": MacroSpec(type: EffectsMacro.self),
         "spec": MacroSpec(type: SpecExpressionMacro.self),
-        "TLAShared": MacroSpec(type: SharedTypeMacro.self, conformances: ["TLALinked", "FiniteTLAValueDomain", "_GeneratedRecordValue"]),
+        "TLAShared": MacroSpec(type: SharedTypeMacro.self, conformances: [
+            "TLALinked", "FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum", "_GeneratedRecordValue"
+        ]),
         "TLALibrary": MacroSpec(type: LibraryMacro.self, conformances: ["TLALinked"])
     ]
 }

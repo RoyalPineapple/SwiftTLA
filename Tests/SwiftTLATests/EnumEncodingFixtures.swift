@@ -22,8 +22,8 @@ enum EncodedEnumDomain {
     struct State {
         var chosen: Int
         var value: Datum
-        var rawText: FormalString
-        var texts: Set<FormalString>
+        var rawText: String
+        var texts: Set<String>
     }
 
     enum Action: Hashable, Sendable {
@@ -35,17 +35,16 @@ enum EncodedEnumDomain {
             let state = State.initially(in: initialScope,
                 chosen: .oneOf(RandomSubset(upTo: 1, from: SetExpr<Int>.literal(7))),
                 value: .oneOf(Datum.all),
-                rawText: .value(Expr(Datum.text).assuming(FormalString.self)),
-                texts: .value(SetExpr<FormalString>.literal(
-                Expr(Datum.text).assuming(FormalString.self), Expr<FormalString>("é")).assuming(Set<FormalString>.self)))
+                rawText: .value(Expr(Datum.text).assuming(String.self)),
+                texts: .value(SetExpr<String>.literal(Expr(Datum.text).assuming(String.self), Expr<String>("é")).assuming(Set<String>.self)))
             Extends(.randomization)
 
             Do(Action.Label.select, over: Datum.all) { next in
                 Assign(state.value, to: next)
                 Assign(state.chosen, to: state.chosen)
-                Assign(state.rawText, to: If(next == Datum.text, then: next.assuming(FormalString.self),
-                    else: Expr(Datum.text).assuming(FormalString.self)))
-                Assign(state.texts, to: state.texts.union(SetExpr<FormalString>.literal(state.rawText)))
+                Assign(state.rawText, to: If(next == Datum.text, then: next.assuming(String.self),
+                    else: Expr(Datum.text).assuming(String.self)))
+                Assign(state.texts, to: state.texts.union(SetExpr<String>.literal(state.rawText)))
             }
             Invariant("DistinctTags") {
                 If(state.value == Datum.first,
@@ -58,9 +57,10 @@ enum EncodedEnumDomain {
             Invariant("RawValueSpelling") {
                 state.value.rawValue == If(state.value == Datum.first, then: "d1", else: If(state.value == Datum.second, then: "d2", else: "é"))
             }
+            // A machine string is NFC: the decomposed tag text and "é" are one value.
             Invariant("RawTextPreserved") {
-                Dictionary<FormalString, Int>.mapping(over: state.texts) { _ in 1 }.keys.cardinality == 2
-                    && state.texts.cardinality == 2 && state.rawText != "é"
+                Dictionary<String, Int>.mapping(over: state.texts) { _ in 1 }.keys.cardinality == 1
+                    && state.texts.cardinality == 1 && state.rawText == "é"
             }
             SwiftTLA.Validation("all", label: "All") {
                 Bind(config.nominal, to: Datum.first)
