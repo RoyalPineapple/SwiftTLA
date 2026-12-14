@@ -49,7 +49,7 @@ struct ScopedReachabilityTests {
     @Test("missing, duplicate, bare, and non-Boolean definitions fail compilation", arguments: 0..<4)
     func rejectsInvalidDefinition(variant: Int) throws {
         let definition = ["", "let goal = Reachable { true }\ngoal\ngoal", "let goal = Reachable()", "let goal = Reachable { 1 }"][variant]
-        let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         {
             \(definition)
             let check = Validation(label: "Check") {}.expect(goal, .satisfied)
@@ -58,7 +58,7 @@ struct ScopedReachabilityTests {
         """))
         #expect(throws: (any Error).self) {
             let compiled = try spec.compile()
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         }
     }
 
@@ -73,7 +73,7 @@ struct ScopedReachabilityTests {
             Validation("Check") {}.checking(only: [goal])
         }
         let compiled = try spec.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         #expect(program.behavior.reachabilityProperties.map(\.name) == ["Goal"])
         #expect(program.behavior.validationScenarios.count == 1)
     }

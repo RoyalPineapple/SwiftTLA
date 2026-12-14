@@ -18,7 +18,7 @@ struct ConjunctionFailureSelectionTests {
         ], actions: [.init(name: "step", body: .and(
             .guard_(condition),
             .assign(.named("value"), .add(.int(.max), .int(1)))))], invariants: [])
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
         guard case .and(.guard_(_), _) = try #require(program.behavior.actions.first).body else {
             Issue.record("The compiled action did not retain the guarded conjunction")
             return

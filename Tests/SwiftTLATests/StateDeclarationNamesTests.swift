@@ -51,7 +51,7 @@ struct StateDeclarationNamesTests {
             source.generatedRefinements.append(Refinement(_name: claimName, instance: instance) { mapping })
             let compilation = try source.compile()
             let variable = try #require(compilation.layout.testVariableID(named: name))
-            let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
             #expect(program.layout.generatedRefinementProperties.first?.declaration.name == claimName)
             #expect(!["Len", "Spec"].contains(try #require(program.generatedRefinements.first).name))
             let binding = try #require(program.generatedRefinements.first?.state.first)
@@ -92,14 +92,14 @@ struct StateDeclarationNamesTests {
                 Do(TestControlLabel.advance) { Assign(\(name), to: \(name) + 1) }
             }
             """)
-            let specification = SpecParser.parseSpecClosure(named: "BoundStateNames", source,
+            let specification = ModelParser.parseSpecClosure(named: "BoundStateNames", source,
                 sourceTypes: .init(enums: [parserTestEnum("TestControlLabel", cases: ["advance": .string("advance")])]))
             try #require(specification.diagnostics.isEmpty)
             let compiled = try specification.compile()
-            let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+            let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
             let api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions)
             #expect(api.variables.first?.argumentLabel == name)
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "BoundStateNames")))
+            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "BoundStateNames")))
             let native = try emitter.machineMembers().map(\.description).joined(separator: "\n")
             #expect(native.contains(".init(swiftName: \"\(name)\", formalName: \"\(formalName)\")"))
             let output = try compiled.productExport().tlaBundle.tla
@@ -122,7 +122,7 @@ struct StateDeclarationNamesTests {
             Variable(third, second + Int.max)
         }
         """)
-        let specification = SpecParser.parseSpecClosure(named: "BoundStateNames", source)
+        let specification = ModelParser.parseSpecClosure(named: "BoundStateNames", source)
         try #require(specification.diagnostics.isEmpty)
         let compiled = try specification.compile()
         #expect(try compiled.productExport().tlaBundle.tla.contains("[name |-> \"Spec__2\", value |-> "))
@@ -142,11 +142,11 @@ struct StateDeclarationNamesTests {
             workers
         }
         """)
-        let specification = SpecParser.parseSpecClosure(named: "BoundStateNames", source,
+        let specification = ModelParser.parseSpecClosure(named: "BoundStateNames", source,
             sourceTypes: .init(enums: [parserTestEnum("TestControlLabel", cases: ["advance": .string("advance")])]))
         try #require(specification.diagnostics.isEmpty)
         let compiled = try specification.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let module = try program.renderModule()
         let authored = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
         let formalName = "\(name)__2"
@@ -166,7 +166,7 @@ struct StateDeclarationNamesTests {
             Variable(count, 1)
         }
         """)
-        let specification = SpecParser.parseSpecClosure(named: "BoundStateNames", source)
+        let specification = ModelParser.parseSpecClosure(named: "BoundStateNames", source)
         try #require(specification.diagnostics.isEmpty)
         let compiled = try specification.compile()
         let output = try compiled.productExport().tlaBundle.tla
@@ -220,7 +220,7 @@ struct StateDeclarationNamesTests {
             "{ scope in scope.sharedVar(initial: 0) }",
             "{ let counter = Algorithm(label: \"Counter\", scoped: { scope in scope.sharedVar(initial: 0) }); counter }"
         ] {
-            let spec = SpecParser.parseSpecClosure(named: "AnonymousState", try parseSpecTestClosure(source))
+            let spec = ModelParser.parseSpecClosure(named: "AnonymousState", try parseSpecTestClosure(source))
             let diagnostic = try #require(spec.diagnostics.first)
             #expect(diagnostic.message.contains("unsupported") || diagnostic.message.contains("State"))
             #expect(diagnostic.sourceSpan.location != .unavailable)
@@ -288,7 +288,7 @@ struct StateDeclarationNamesTests {
 
     @Test("changing a state display label leaves formal identity unchanged")
     func stateLabelsArePresentationOnly() throws {
-        func compile(_ label: String) throws -> CompiledSpecification {
+        func compile(_ label: String) throws -> LoweredModule {
             let source = Parser.parse(source: """
             struct LabelIdentity {
                 struct State { @TLAName(label: "\(label)") var count = 0 }

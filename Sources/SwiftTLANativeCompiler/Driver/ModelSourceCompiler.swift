@@ -58,7 +58,7 @@ package enum TLASpecVerifier {
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations = LinkedDeclarations(TLAStandardLibrary.linked),
         armLocation: ((FunctionCallExprSyntax) -> String?)? = nil,
         invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil
-    ) throws -> (model: MacroCompilation, parsed: TLASpec, specification: CompiledSpecification) {
+    ) throws -> (model: MacroCompilation, parsed: TLASpec, specification: LoweredModule) {
         let verified = try verifiedModel(declaration, linked: linked, armLocation: armLocation,
             invariantLocation: invariantLocation) { parsed in
             let specification = try parsed.compile()
@@ -75,7 +75,7 @@ package enum TLASpecVerifier {
         let sourceMetadata: SourceTypeMetadata
         /// The shared declarations of linked modules that the model's types name: top-level Swift types.
         let sharedTypeNames: Set<String>
-        let parsed: SpecParser.ParsedSource
+        let parsed: ModelParser.ParsedSource
         var specification: TLASpec { parsed.specification }
         var sourceTypeResolver: SourceTypeResolver { SourceTypeResolver(metadata: sourceMetadata) }
     }
@@ -103,7 +103,7 @@ package enum TLASpecVerifier {
             actionNamespace: source.header?.actions)
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: memberList, actionNamespace: source.header?.actions,
             typeParameters: typeParameters, linked: shared)
-        var input = SpecParser.ParseInput(name: source.name, closure: source.closure)
+        var input = ModelParser.ParseInput(name: source.name, closure: source.closure)
         input.modelTypeName = typeName
         input.sourceTypes = sourceMetadata
         input.importedModules = linked.modules
@@ -139,7 +139,7 @@ package enum TLASpecVerifier {
         return ParsedModel(typeName: typeName, members: memberList, source: source, sourceMetadata: sourceMetadata,
             sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
                 .subtracting(memberList.compactMap { $0.decl.asProtocol(NamedDeclSyntax.self)?.name.text }),
-            parsed: try SpecParser.parse(input))
+            parsed: try ModelParser.parse(input))
     }
 
     private static func validateActionNamePlacement(in members: MemberBlockItemListSyntax, registeredAction: String?) throws {
@@ -159,7 +159,7 @@ package enum TLASpecVerifier {
     /// A pair is one ordinary model built from its two models and their wires. Kept apart from `verifiedModel`,
     /// whose frame is on the stack while the parser recurses.
     private static func pairedModel<Evidence>(
-        _ pair: PairedModelSource.Reading, compile: (TLASpec) throws -> (CompiledSpecification, Evidence)
+        _ pair: PairedModelSource.Reading, compile: (TLASpec) throws -> (LoweredModule, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
         // A pair is one ordinary model built from its two models and their wires.
         let combined = try pair.machines.combined()
@@ -172,7 +172,7 @@ package enum TLASpecVerifier {
         generated.effectsType = surface.hasEffects ? PairedModelSurface.requestsName : nil
         generated.pair = surface
         generated.invariantLocations = pair.invariantLocations
-        return (try MacroCompilation(program: try CompiledProgram(inputs: resolver.resolve(in: compilation)),
+        return (try MacroCompilation(program: try IRProgram(inputs: resolver.resolve(in: compilation)),
             surface: generated), evidence)
     }
 
@@ -180,7 +180,7 @@ package enum TLASpecVerifier {
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((FunctionCallExprSyntax) -> String?)?,
         invariantLocation: ((FunctionCallExprSyntax) -> String?)?,
-        compile: (TLASpec) throws -> (CompiledSpecification, Evidence)
+        compile: (TLASpec) throws -> (LoweredModule, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
         try AuthoredSwiftSource.requireComplete(declaration)
         if let pair = try PairedModelSource.read(in: declaration, linked: linked, invariantLocation: invariantLocation) {
@@ -196,7 +196,7 @@ package enum TLASpecVerifier {
                 throw ModelMacroError.emptyState
             }
             let resolver = read.sourceTypeResolver
-            let program = try CompiledProgram(inputs: resolver.resolve(in: compilation))
+            let program = try IRProgram(inputs: resolver.resolve(in: compilation))
             if let header = source.header, header.state == nil,
                !program.layout.variables.isEmpty || !program.behavior.actions.isEmpty {
                 throw SourceParseDiagnostic(message: "Register State for a specification with machine behavior.", source: source.closure)
@@ -324,9 +324,9 @@ public struct CompiledModel: Sendable {
     /// The specification the syntax parser read from this model's source.
     package let parsedSpecification: TLASpec
     /// The compilation of `parsedSpecification` that `program` was resolved from.
-    package let specification: CompiledSpecification
+    package let specification: LoweredModule
 
-    package var program: CompiledProgram { compilation.program }
+    package var program: IRProgram { compilation.program }
 
     /// How the generated machine runs each action, with the argument checks that build a whole domain.
     package var executionReport: MachineExecutionReport { SwiftNativeCompiler.executionReport(for: compilation) }

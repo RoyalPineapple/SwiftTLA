@@ -44,7 +44,7 @@ owns its written representation. The goal is complete adoption across TLA+, Plus
 configurations. Keep the program structured until it crosses a source-file or textual API
 boundary. Serialize once.
 
-Both compilers start from the same resolved `CompiledProgram`. SwiftTLA decides binding,
+Both compilers start from the same resolved `IRProgram`. SwiftTLA decides binding,
 capture, formal identity, types, evaluation order, failure payloads, scheduling, generated
 operators, property selection and fairness. The syntax library owns grammar, precedence,
 parentheses, trivia, source locations, construction, traversal, rewriting and printing.
@@ -63,7 +63,7 @@ line breaks or spacing must never change which modules the compiler thinks are i
 | Module frames and instances | `TLAModuleSource` constructs frames and `EXTENDS`, `CONSTANTS` and `VARIABLES` declarations for representable names. Mixed bodies preserve source sections and trivia at serialization. Headers, imports and instance targets use `ModuleNameSyntax`, including standalone `WF_` and `SF_`. Operator names, instance aliases and substitution names use `IdentifierSyntax`. Named `INSTANCE` declarations carry ordered `WITH` operands. Invalid compiler-owned names produce a diagnostic. A legacy operand whose complete spelling cannot be represented in the syntax tree can keep the declaration as source. External module files pass through the bundle API. |
 | Expressions and behavior | `TLAExpressionSource` retains typed operands where construction preserves grouping. Explicit empty operator applications and layouts where precedence would insert groups still use source. Some recursive `LET` and fold expressions, action failure and binding-history operators, and symmetry definitions also use source templates. `Init`, `Next` and `Spec` use typed definitions for inline operands and preserve the existing layout for multiline, nested-junction or legacy clauses. |
 | Configured integers | `ConfiguredInt64CheckingView` validates the exact helper block, visits typed calls and wire tuples, and copies unrelated bytes. The compiler builds the nine local arithmetic declarations as one typed list. The mathematical checking view returns source. |
-| PlusCal | `AlgorithmPlusCalRenderer` constructs the algorithm, statements, and contextual assignment fields with PlusCalSyntax. Legacy `define` operators and expression operands cross a strict fragment parse boundary. `PlusCalTranslationSection` inspects existing typed declarations directly. If a legacy declaration cannot strictly parse, placement uses recovered declaration headings and identifier tokens while preserving its source. |
+| PlusCal | `PlusCalEmitter` constructs the algorithm, statements, and contextual assignment fields with PlusCalSyntax. Legacy `define` operators and expression operands cross a strict fragment parse boundary. `PlusCalTranslationSection` inspects existing typed declarations directly. If a legacy declaration cannot strictly parse, placement uses recovered declaration headings and identifier tokens while preserving its source. |
 | TLC configuration | `TLCConfiguration` constructs generated directives and receives composite-constant replacements from the compiler. Constant names and their suffixes use `ConfigNameSyntax`. The right-hand side uses model-value syntax so a value such as `NEXT` stays distinct from a directive. Imported reference declarations that the parser cannot represent completely are copied verbatim during assembly. Reference behavior inspection rejects configurations with parse diagnostics. |
 
 A complete module supplied to validation by an external producer uses `TLAModuleBundle.external` and retains its original module bytes and declared import edges. Changing its TLC configuration preserves that provenance.
@@ -90,8 +90,8 @@ The `swift-test-suites` CI job supplies the tools. Report skipped checks separat
 The product owns the DSL, compiler, generated Swift machine, TLA+ output, and
 native checker. `Sources/SwiftTLA` holds the runtime, the compiler middle end,
 the TLA+ renderer, and the native checker. `Sources/SwiftTLANativeCompiler`
-holds the syntax parser (`SpecParser*`) and the Swift emitter
-(`NativeSwiftEmitter*`), with shared source and output helpers in
+holds the syntax parser (`ModelParser*`) and the Swift emitter
+(`SwiftEmitter*`), with shared source and output helpers in
 `Sources/SwiftTLACompilerSupport` and model expansion in
 `Sources/SwiftTLAModelExpansion`. The two plugin executables hold only macro
 entry points. Libraries and shared types can import `SwiftTLADeclarations` and
@@ -215,7 +215,7 @@ The replacement and deletion requirements in `DSLDesign.md` remain part of compl
 
 This section records the assurance design and, for each part, what exists now.
 
-The syntax parser (`SpecParser` in `SwiftTLANativeCompiler`) holds the meaning
+The syntax parser (`ModelParser` in `SwiftTLANativeCompiler`) holds the meaning
 of `#spec`. `@TLAModel` and `CompiledModel` read the closure from source with
 that parser, and the generated machine, the validation scenarios and the
 exported TLA+ all come from that reading; see the

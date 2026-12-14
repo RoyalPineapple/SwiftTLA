@@ -17,7 +17,7 @@ struct LocalDefinitionInPlaceExportTests {
         let spec = TLASpec(name: module, variables: [.init(name: "count", initial: .int(0))],
             actions: [.init(name: "advance", body: .assign(.named("count"), value))],
             invariants: [], formalOperatorDefinitions: definitions)
-        return try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        return try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
             .renderModule().renderedModuleSource
     }
 

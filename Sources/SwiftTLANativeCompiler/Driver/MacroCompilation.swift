@@ -46,7 +46,7 @@ package struct GeneratedSurface: Sendable {
 
 /// The emitter's one input: the compiled program and the surface the parse read from the Swift source.
 package final class MacroCompilation: Sendable {
-    package let program: CompiledProgram
+    package let program: IRProgram
     package let surface: GeneratedSurface
     let api: GeneratedMachineAPI
     /// The set and dictionary types that generated code computes with as the author's Swift `Set` and
@@ -58,7 +58,7 @@ package final class MacroCompilation: Sendable {
     /// The integer-keyed function types the author stores only as `ZeroBasedSequence`; generated code computes with it.
     package let zeroBasedCollections: Set<CompiledValueType>
 
-    package init(program: CompiledProgram, surface: GeneratedSurface) throws {
+    package init(program: IRProgram, surface: GeneratedSurface) throws {
         self.program = program
         self.surface = surface
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
@@ -69,7 +69,7 @@ package final class MacroCompilation: Sendable {
 
     /// A value in model state compares by its formal identity, so a type whose Swift equality is the author's own
     /// cannot be stored: generated code could not keep both.
-    private static func rejectCustomEquality(program: CompiledProgram, surface: GeneratedSurface) throws {
+    private static func rejectCustomEquality(program: IRProgram, surface: GeneratedSurface) throws {
         guard !surface.customEqualityTypes.isEmpty else { return }
         var pending = Array(program.variableTypes.values) + Array(program.bindingTypes.values)
         var visited: Set<CompiledValueType> = []
@@ -96,7 +96,7 @@ package final class MacroCompilation: Sendable {
     /// Collects the author's spelling of every set and dictionary type in the model's State, Configuration and
     /// records. A type spelled one way everywhere is computed that way, when its Swift form is sound: a Swift
     /// `Set` or `Dictionary` only of members whose Swift equality is their formal equality.
-    private static func collectionSpellings(program: CompiledProgram, surface: GeneratedSurface) throws
+    private static func collectionSpellings(program: IRProgram, surface: GeneratedSurface) throws
         -> (swift: Set<CompiledValueType>, formal: Set<CompiledValueType>, zeroBased: Set<CompiledValueType>) {
         var spellings: [CompiledValueType: Set<CollectionSpelling>] = [:]
         var visitedRecords: Set<CompiledValueType> = []
@@ -184,7 +184,7 @@ package final class MacroCompilation: Sendable {
     }
 
     /// Swift `==` and `hash(into:)` of the Swift type the model stores for `type` agree with formal equality.
-    private static func swiftEqualityIsFormal(_ type: CompiledValueType, program: CompiledProgram, surface: GeneratedSurface) -> Bool {
+    private static func swiftEqualityIsFormal(_ type: CompiledValueType, program: IRProgram, surface: GeneratedSurface) -> Bool {
         switch type {
         case .int, .bool, .string: return true
         case .named(let name):
@@ -295,7 +295,7 @@ package enum SwiftNativeCompiler {
     }
 
     package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
-        var emitter = NativeSwiftEmitter(model: compilation)
+        var emitter = SwiftEmitter(model: compilation)
         if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
             return try emitter.assumptionMembers()
         }

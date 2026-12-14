@@ -29,7 +29,7 @@ struct SpecificationSourceAuthorityTests {
         #expect(verified.program.variableTypes[variable.id] == .dictionary(.named("Key"), .int))
         let links = try #require(verified.program.layout.variables.first { $0.declaration.name == "links" })
         #expect(verified.program.variableTypes[links.id] == .dictionary(.named("Key"), .named("Key")))
-        var pending: [CompiledExpression] = []
+        var pending: [IRExpr] = []
         for (_, initialization) in verified.program.behavior.initializations {
             guard case .value(let initial) = initialization else {
                 Issue.record("Expected an authored dictionary initializer")
@@ -113,12 +113,12 @@ struct SpecificationSourceAuthorityTests {
                     #expect(parser.initialValueTypeName(from: expression) == expected)
                     continue
                 }
-                let specification = SpecParser.parseSpecClosure(named: "InitializerResultTypes",
+                let specification = ModelParser.parseSpecClosure(named: "InitializerResultTypes",
                     try parseSpecTestClosure("{ let value = Var(\"value\", \(parenthesized)) }"),
                     sourceTypes: metadata)
                 try #require(specification.diagnostics.isEmpty)
                 let compilation = try specification.compile()
-                let program = try CompiledProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: compilation))
+                let program = try IRProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: compilation))
                 let variable = try #require(program.layout.variables.first { $0.declaration.name == "value" })
                 #expect(program.variableTypes[variable.id] == scalar.0)
             }

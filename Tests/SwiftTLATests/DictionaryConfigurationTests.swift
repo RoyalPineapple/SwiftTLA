@@ -49,7 +49,7 @@ struct DictionaryConfigurationTests {
         "[\"small\": 3, \"small\": 5]", "[\"small\": true]", "capacity"
     ])
     func rejectsInvalidLiterals(_ value: String) throws {
-        let source = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
+        let source = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         { scope in
             let capacity = scope.parameter(as: [String: Int].self,
                 in: Functions(from: Set<String>(["small"]), to: Set<Int>([3, 5])))
@@ -61,7 +61,7 @@ struct DictionaryConfigurationTests {
         """))
         #expect(throws: (any Error).self) {
             let compilation = try source.compile()
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         }
     }
 }

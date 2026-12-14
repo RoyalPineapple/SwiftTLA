@@ -18,8 +18,8 @@ struct CompilerBoundaryDiagnosticTests {
     ])
     func malformedOperandsAreRejectedBeforeCheckingChildren(_ operation: CompiledOperation, count: Int, expectedCount: Int) throws {
         let specification = TLASpec(name: "MalformedOperands", variables: [], actions: [], invariants: [])
-        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let malformed = CompiledExpression(operation: operation,
+        let checker = try TypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let malformed = IRExpr(operation: operation,
             children: Array(repeating: .value(.integer(1)), count: count))
         do {
             _ = try checker.resolutionScope(malformed, expected: .int)
@@ -33,10 +33,10 @@ struct CompilerBoundaryDiagnosticTests {
 
     @Test func aBinderRequiresADeclarationInItsCheckingScope() throws {
         let specification = TLASpec(name: "BinderOwnership", variables: [], actions: [], invariants: [])
-        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let checker = try TypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
         let local = BinderID(ordinal: 0)
         let foreign = BinderID(ordinal: 1)
-        let literal = CompiledExpression.value(.integer(1))
+        let literal = IRExpr.value(.integer(1))
         let checked = try checker.resolutionScope(.letValue(local, literal, .boundValue(local)), expected: .int)
         #expect(checked.resultType == .int)
         do {
@@ -51,11 +51,11 @@ struct CompilerBoundaryDiagnosticTests {
     @Test("A local value cannot leak from one operand to its sibling")
     func aSiblingCannotReadAnExpiredBinding() throws {
         let specification = TLASpec(name: "ExpiredBinding", variables: [], actions: [], invariants: [])
-        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let checker = try TypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
         let outer = BinderID(ordinal: 0)
         let shadow = BinderID(ordinal: 1)
-        let first = CompiledExpression.letValue(shadow, .value(.integer(2)), .boundValue(shadow))
-        func expression(read: BinderID) -> CompiledExpression {
+        let first = IRExpr.letValue(shadow, .value(.integer(2)), .boundValue(shadow))
+        func expression(read: BinderID) -> IRExpr {
             .letValue(outer, .value(.integer(1)), .tupleLiteral([first, .boundValue(read)]))
         }
         let pair = CompiledValueType.tuple([.int, .int])
@@ -74,8 +74,8 @@ struct CompilerBoundaryDiagnosticTests {
 
     @Test func aRequiredCollectionElementTypeRemainsUnresolvedWithoutContext() throws {
         let specification = TLASpec(name: "UnresolvedOperands", variables: [], actions: [], invariants: [])
-        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let empty = CompiledExpression.setLiteral([])
+        let checker = try TypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let empty = IRExpr.setLiteral([])
         do {
             _ = try checker.resolutionScope(empty, expected: nil)
             Issue.record("An untyped set reached the resolved operand boundary")
@@ -89,11 +89,11 @@ struct CompilerBoundaryDiagnosticTests {
     @Test("The resolved conversion checks both endpoint types of an actual projected enum read")
     func wrongConversionEndpointsAreRejected() throws {
         let model = try compiledFixture(EvaluatedNumericEnumProjectionFixture.self, in: "EvaluatedNumericEnumProjectionFixture.swift")
-        var pending: [CompiledExpression] = []
+        var pending: [IRExpr] = []
         for action in model.program.behavior.actions {
             _ = action.map { pending.append($0); return $0 }
         }
-        var projection: CompiledExpression?
+        var projection: IRExpr?
         while let operand = pending.popLast() {
             if case .convert = operand.operation, operand.resultType == .int,
                case .named = operand.computationType {
@@ -108,8 +108,8 @@ struct CompilerBoundaryDiagnosticTests {
         var checks: [ResolvedProjectionPair: Bool] = [:]
         try conversion.validateResolvedConversion(from: source, in: types, checks: &checks)
 
-        let wrongSource = CompiledExpression(operation: source.operation, resultType: .bool, children: source.children)
-        let wrongDestination = CompiledExpression(operation: .convert, resultType: .string, children: [source])
+        let wrongSource = IRExpr(operation: source.operation, resultType: .bool, children: source.children)
+        let wrongDestination = IRExpr(operation: .convert, resultType: .string, children: [source])
         for (result, child) in [(conversion, wrongSource), (wrongDestination, source)] {
             do {
                 try result.validateResolvedConversion(from: child, in: types, checks: &checks)
@@ -1051,7 +1051,7 @@ struct CompilerBoundaryDiagnosticTests {
             }
             """).statements.first?.item.as(ClosureExprSyntax.self)
         )
-        let parsed = SpecParser.parseSpecClosure(named: "Rejected", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Rejected", closure)
 
         #expect(parsed.sourceAlgorithms.isEmpty)
         #expect(parsed.diagnostics.count == 1)
@@ -1088,7 +1088,7 @@ struct CompilerBoundaryDiagnosticTests {
         let closure = try #require(Parser.parse(source:
             "{ Extends(.sequences, .integers, .sequences) }"
         ).statements.first?.item.as(ClosureExprSyntax.self))
-        let parsed = SpecParser.parseSpecClosure(named: "StandardModules", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "StandardModules", closure)
         let built = TLASpec("StandardModules") {
             Extends(.sequences, .integers, .sequences)
         }
@@ -1112,7 +1112,7 @@ struct CompilerBoundaryDiagnosticTests {
         }
         """
         let closure = try #require(Parser.parse(source: source).statements.first?.item.as(ClosureExprSyntax.self))
-        let parsed = SpecParser.parseSpecClosure(named: "IdentityAlgorithm",
+        let parsed = ModelParser.parseSpecClosure(named: "IdentityAlgorithm",
             closure,
             sourceTypes: .init(enums: [SourceEnum(
                 typeName: "TestControlLabel",
@@ -1161,8 +1161,8 @@ struct CompilerBoundaryDiagnosticTests {
             .statements.first?.item.as(ClosureExprSyntax.self))
         let labelledClosure = try #require(Parser.parse(source: labelledSource)
             .statements.first?.item.as(ClosureExprSyntax.self))
-        let parsed = SpecParser.parseSpecClosure(named: "BoundBuilders", closure, sourceTypes: metadata)
-        let labelled = SpecParser.parseSpecClosure(named: "BoundBuilders", labelledClosure, sourceTypes: metadata)
+        let parsed = ModelParser.parseSpecClosure(named: "BoundBuilders", closure, sourceTypes: metadata)
+        let labelled = ModelParser.parseSpecClosure(named: "BoundBuilders", labelledClosure, sourceTypes: metadata)
 
         #expect(parsed.diagnostics.isEmpty)
         #expect(labelled.diagnostics.isEmpty)
@@ -1174,7 +1174,7 @@ struct CompilerBoundaryDiagnosticTests {
             with: #"SwiftTLA.Validation("complete", label: "Complete") {}"#)
         let inlineClosure = try #require(Parser.parse(source: inlineSource)
             .statements.first?.item.as(ClosureExprSyntax.self))
-        let inline = SpecParser.parseSpecClosure(named: "BoundBuilders", inlineClosure, sourceTypes: metadata)
+        let inline = ModelParser.parseSpecClosure(named: "BoundBuilders", inlineClosure, sourceTypes: metadata)
         #expect(inline.diagnostics.isEmpty)
         #expect(inline.validationScenarios.map(\.displayLabel) == ["Complete"])
         #expect(try inline.compile().identity == parsed.compile().identity)
@@ -1199,7 +1199,7 @@ struct CompilerBoundaryDiagnosticTests {
         ] {
             let closure = try #require(Parser.parse(source: "{ \(body) }")
                 .statements.first?.item.as(ClosureExprSyntax.self))
-            let parsed = SpecParser.parseSpecClosure(named: "InvalidBinding", closure)
+            let parsed = ModelParser.parseSpecClosure(named: "InvalidBinding", closure)
 
             #expect(parsed.diagnostics.count == 1)
             #expect(parsed.diagnostics[0].message.contains("immutable let binding"))
@@ -1230,7 +1230,7 @@ struct CompilerBoundaryDiagnosticTests {
         ] {
             let closure = try #require(Parser.parse(source: "{ \(body) }")
                 .statements.first?.item.as(ClosureExprSyntax.self))
-            let parsed = SpecParser.parseSpecClosure(named: "InvalidLabel", closure)
+            let parsed = ModelParser.parseSpecClosure(named: "InvalidLabel", closure)
 
             #expect(parsed.diagnostics.count == 1)
             #expect(parsed.sourceAlgorithms.isEmpty)

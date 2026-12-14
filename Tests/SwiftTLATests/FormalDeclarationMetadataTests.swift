@@ -14,7 +14,7 @@ import SwiftTLAMacros
         "dependsOn: [\"Known\", unknownDependency]"
     ])
     func rejectsUndecodableMetadata(_ metadata: String) throws {
-        let parsed = SpecParser.parseSpecClosure(named: "Metadata", try parseSpecTestClosure("""
+        let parsed = ModelParser.parseSpecClosure(named: "Metadata", try parseSpecTestClosure("""
         {
             FormalDefinition("Value", parameters: [], body: 7, \(metadata))
         }

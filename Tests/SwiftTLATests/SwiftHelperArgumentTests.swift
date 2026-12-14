@@ -27,7 +27,7 @@ struct SwiftHelperArgumentTests {
     func renderedArgumentOrder() throws {
         let model = try compiledFixture(SwiftHelperArgumentsModel.self, in: "SwiftHelperArgumentFixtures.swift")
         let program = model.program
-        let renderer = CompiledTLARenderer(moduleName: program.moduleName, reservedNames: [], layout: program.layout,
+        let renderer = TLAEmitter(moduleName: program.moduleName, reservedNames: [], layout: program.layout,
             bindings: .init(binders: program.binderNames), operators: .init(), actions: program.behavior.actions,
             functions: program.functions)
         let action = try #require(program.layout.actions.first { $0.declaration.name == "competingFailures" })

@@ -10,15 +10,15 @@ import SwiftTLAMacros
     @Test func parseLogical() throws {
         let x: StateExpr = .variable("x")
         let y: StateExpr = .variable("y")
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("x && y")) == StateExpr.and(x, y))
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("x || y")) == StateExpr.or(x, y))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("x && y")) == StateExpr.and(x, y))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("x || y")) == StateExpr.or(x, y))
     }
 
     @Test func parsePrefix() throws {
         let x: StateExpr = .variable("x")
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("!x")) == StateExpr.not(x))
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("-x")) == StateExpr.negate(x))
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("-1")) == StateExpr.value(.int(-1)))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("!x")) == StateExpr.not(x))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("-x")) == StateExpr.negate(x))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("-1")) == StateExpr.value(.int(-1)))
     }
 
     @Test("minimum integer negation remains structural")
@@ -34,12 +34,12 @@ import SwiftTLAMacros
         let index: StateExpr = .variable("index")
         let count: StateExpr = .variable("count")
         #expect(
-            SpecParser.decodeStateExpr(try parseSpecTestExpression("index <= count + 1"))
+            ModelParser.decodeStateExpr(try parseSpecTestExpression("index <= count + 1"))
                 == StateExpr.lessOrEqual(index, .add(count, .value(.int(1))))
         )
     }
 
     @Test func parseParenthesized() throws {
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("(x)")) == .variable("x"))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("(x)")) == .variable("x"))
     }
 }

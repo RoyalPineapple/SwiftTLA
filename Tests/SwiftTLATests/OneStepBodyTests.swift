@@ -349,7 +349,7 @@ struct OneStepBodyTests {
     func fixtureMachines() throws {
         func check<Model>(_ model: Model.Type, in file: String) throws {
             let program = try compiledFixture(model, in: file).program
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
+            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
             let machine = MachineFunctions(try emitter.machineMembers())
             #expect(machine.secondCopies() == [], "\(model)")
             for action in program.behavior.actions {
@@ -373,7 +373,7 @@ struct OneStepBodyTests {
     func stagesCapturedOperandOnce() throws {
         let program = try compiledFixture(ConditionalCapturedCollection.self, in: "SequentialRunToCompletionFixtures.swift").program
         let surface = GeneratedSurface(typeName: "ConditionalCapturedCollection")
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: surface))
+        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: surface))
         let machine = MachineFunctions(try emitter.machineMembers())
         let action = try #require(program.layout.actions.first { $0.renderedName == "advance" })
         let step = "_step\(action.id.ordinal)"

@@ -44,10 +44,10 @@ struct DependentInitializationOutputProofTests {
                 }
             }
         }
-        let fallibleProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: fallible.compile()))
+        let fallibleProgram = try IRProgram(inputs: SourceTypeResolver().resolve(in: fallible.compile()))
         #expect(fallibleProgram.layout.variables.contains { $0.declaration.name == "seed" })
         let choiceID = try #require(fallibleProgram.layout.variables.first { $0.declaration.name == "choice" }).id
-        var fallibleEmitter = NativeSwiftEmitter(model: try MacroCompilation(program: fallibleProgram, surface: GeneratedSurface(typeName: "DependentInitializationOutputProofModel")))
+        var fallibleEmitter = SwiftEmitter(model: try MacroCompilation(program: fallibleProgram, surface: GeneratedSurface(typeName: "DependentInitializationOutputProofModel")))
         let native = try #require(try fallibleEmitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
         })
@@ -92,9 +92,9 @@ struct DependentInitializationOutputProofTests {
             ("plainSet", plainSet),
             ("afterRange", afterRange),
         ] {
-            let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+            let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
             let choice = try #require(program.layout.variables.first { $0.declaration.name == "choice" }).id
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "DependentInitializationOutputProofModel")))
+            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "DependentInitializationOutputProofModel")))
             _ = try emitter.machineMembers()
             let tla = try program.renderModule().renderedModuleSource
             #expect(try specification.compile().productExport().tlaBundle.root.tla == tla)
@@ -130,7 +130,7 @@ struct DependentInitializationOutputProofTests {
         })
         #expect(named.program.variableTypes[namedSeed.id] == .named("Seed"))
         _ = try named.program.renderModule()
-        var namedEmitter = NativeSwiftEmitter(model: named)
+        var namedEmitter = SwiftEmitter(model: named)
         _ = try namedEmitter.machineMembers()
 
         let mathematicalSource = authoredSource.replacingOccurrences(of: "seed: .oneOf(IntRange(0, through: 1))",
@@ -153,7 +153,7 @@ struct DependentInitializationOutputProofTests {
         #expect(mathematicalDomain.children.isEmpty)
         #expect(mathematicalDomain.resultType == .set(.int))
         _ = try mathematical.program.renderModule()
-        var mathematicalEmitter = NativeSwiftEmitter(model: mathematical)
+        var mathematicalEmitter = SwiftEmitter(model: mathematical)
         _ = try mathematicalEmitter.machineMembers()
 
         let assumptionOnlySource = """
@@ -167,7 +167,7 @@ struct DependentInitializationOutputProofTests {
         let assumptionOnly = try TLASpecVerifier.parseAndVerify(assumptionOnlyDeclaration)
         #expect(assumptionOnly.program.layout.variables.isEmpty)
         #expect(assumptionOnly.program.behavior.initializations.isEmpty)
-        var assumptionOnlyEmitter = NativeSwiftEmitter(model: assumptionOnly)
+        var assumptionOnlyEmitter = SwiftEmitter(model: assumptionOnly)
         _ = try assumptionOnlyEmitter.machineMembers()
     }
 }

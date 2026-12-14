@@ -35,7 +35,7 @@ struct GeneratedGuardedChoiceProofTests {
             Issue.record("The source choice no longer lowers to the proved guarded candidate assignment")
             return
         }
-        var emitter = NativeSwiftEmitter(model: compiled)
+        var emitter = SwiftEmitter(model: compiled)
         _ = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })

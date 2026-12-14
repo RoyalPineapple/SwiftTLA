@@ -3,7 +3,7 @@ import SwiftTLANativeCompiler
 import Foundation
 @testable import SwiftTLA
 
-extension CompiledLayout {
+extension DeclTable {
     func testVariableID(named name: String) -> VariableID? {
         variables.first { $0.declaration.name == name }?.id
     }
@@ -343,7 +343,7 @@ func compiledFixture<Model>(_ model: Model.Type, in path: String, relativeTo tes
 
 /// The compilation a fixture model's generated machine was built from: the syntax parser's
 /// reading of the model, not the runtime value of `Model.spec`.
-func syntaxSpecification<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> CompiledSpecification {
+func syntaxSpecification<Model>(_ model: Model.Type, in path: String, relativeTo testFile: String = #filePath) throws -> LoweredModule {
     try compiledFixture(model, in: path, relativeTo: testFile).specification
 }
 
@@ -353,7 +353,7 @@ func syntaxSource<Model>(_ model: Model.Type, in path: String, relativeTo testFi
     try compiledFixture(model, in: path, relativeTo: testFile).parsedSpecification
 }
 
-extension CompiledSpecification {
+extension LoweredModule {
     /// The product export of a specification built at run time: the resolved program renders it,
     /// as `CompiledModel.render(validation:linking:)` does for a model read from source.
     ///
@@ -366,7 +366,7 @@ extension CompiledSpecification {
     /// The same export for a specification parsed from source text with these enum declarations.
     func productExport(sourceEnums: [SourceEnum]) throws -> RenderedSpecification {
         let metadata = SourceTypeMetadata(enums: sourceEnums)
-        return try CompiledProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: self)).render(validation: nil)
+        return try IRProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: self)).render(validation: nil)
     }
 }
 

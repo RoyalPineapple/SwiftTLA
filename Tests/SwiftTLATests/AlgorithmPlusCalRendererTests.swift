@@ -340,9 +340,9 @@ struct AlgorithmPlusCalRendererTests {
             }
         }
         let lowered = try source.loweredSourceModel()
-        let closure = try FormalModuleClosure.resolve(root: lowered)
-        let layout = CompiledLayout(source: lowered)
-        var lowerer = CompiledLowerer(spec: lowered, closure: closure, layout: layout)
+        let closure = try ModuleLinker.resolve(root: lowered)
+        let layout = DeclTable(source: lowered)
+        var lowerer = Lowerer(spec: lowered, closure: closure, layout: layout)
         let semantics = try lowerer.lower(spec: lowered)
         let sourcePlan = try #require(lowered.authoredPlusCalAlgorithmPlan)
         let plan = try lowerer.authoredPlusCalPlan(sourcePlan)

@@ -203,7 +203,7 @@ struct TypeOKPredicate {
     private typealias Operand = TLAExpressionSource
 }
 
-extension CompiledProgram {
+extension IRProgram {
     /// The name of the `TypeOK` invariant, its definition for the root module and the standard modules the
     /// module must extend for it, or nil when no state variable's type gives a conjunct. The direct module and
     /// the PlusCal module write the same names.

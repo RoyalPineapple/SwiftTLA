@@ -17,11 +17,11 @@ import Testing
         }
         """)
         let closure = try #require(source.as(ClosureExprSyntax.self))
-        let parsed = SpecParser.parseSpecClosure(named: "Signature", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Signature", closure)
         #expect(parsed.diagnostics.isEmpty)
         let compilation = try parsed.compile()
         #expect(throws: CompilationDiagnostic.self) {
-            try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         }
     }
 
@@ -34,7 +34,7 @@ import Testing
             }
         }
         let compilation = try specification.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let function = try #require(program.functions.first)
         #expect(function.parameters.map(\.type) == [.set(.int)])
     }
@@ -53,10 +53,10 @@ import Testing
         }
         let compilation = try specification.compile()
         weak var previousInputs: CompiledTypeInputs?
-        let checked = try { () throws -> CompiledProgram in
+        let checked = try { () throws -> IRProgram in
             let inputs = try SourceTypeResolver().resolve(in: compilation)
             previousInputs = inputs
-            var checker = try CompiledTypeChecker(inputs: inputs)
+            var checker = try TypeChecker(inputs: inputs)
             return try checker.checkProgram()
         }()
         withExtendedLifetime(checked) {
@@ -318,7 +318,7 @@ import Testing
             #expect(dependencies.operators == recursiveOperators)
         }
         let inputs = try SourceTypeResolver().resolve(in: compilation)
-        let checker = try CompiledTypeChecker(inputs: inputs)
+        let checker = try TypeChecker(inputs: inputs)
         let definitionID = try #require(compilation.semantics.operators.formalDefinitionIDs.first)
         let definition = try #require(compilation.semantics.operators[definitionID])
         #expect(try checker.resolutionScope(definition.body, expected: .int).resultType == .int)
@@ -336,11 +336,11 @@ import Testing
             .init(name: "count", initial: .int(0))
         ], actions: [], invariants: [], temporalProperties: [.init(name: "Progress", expr: property)])
         let compilation = try specification.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let declaration = try #require(compilation.semantics.behavior.temporalProperties.first)
         let propertyDeclaration = try #require(program.behavior.temporalProperties.first { $0.id == declaration.id })
         let resolved = propertyDeclaration.expression
-        var predicates: [CompiledExpression] = []
+        var predicates: [IRExpr] = []
         _ = resolved.map { predicates.append($0.expression) }
         #expect(!predicates.isEmpty)
         for predicate in predicates {
@@ -373,7 +373,7 @@ import Testing
             temporalProperties: [.init(name: "Progress", expr: property)])
         let compilation = try specification.compile()
         do {
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
             Issue.record("A temporal predicate must be Boolean")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.contains("temporalProperties.Progress"))
@@ -601,7 +601,7 @@ import Testing
         ], actions: [], invariants: [])
         let compilation = try specification.compile()
         do {
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
             Issue.record("A Boolean initializer must not initialize an integer variable")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasPrefix("nativeMachine.variables.count.initialization → "))
@@ -621,14 +621,14 @@ import Testing
         }
         let untyped = try specification(type: nil).compile()
         do {
-            var checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: untyped))
+            var checker = try TypeChecker(inputs: SourceTypeResolver().resolve(in: untyped))
             _ = try checker.checkProgram()
             Issue.record("An unresolved action binder must not reach program resolution")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unresolvedGeneratedValueShape)
             #expect(diagnostic.path == "nativeMachine.bindings.choice")
         }
-        let typed = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification(type: "Set<Int>").compile()))
+        let typed = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification(type: "Set<Int>").compile()))
         #expect(Array(typed.bindingTypes.values) == [.set(.int)])
     }
 
@@ -642,13 +642,13 @@ import Testing
             ], actions: [], invariants: [])
         }
         do {
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification(type: nil).compile()))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification(type: nil).compile()))
             Issue.record("The membership test must not infer the earlier collection's element type")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unresolvedGeneratedValueShape)
             #expect(diagnostic.path == "nativeMachine.variables.items")
         }
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification(type: "Set<Int>").compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification(type: "Set<Int>").compile()))
         #expect(program.variableTypes[VariableID(ordinal: 0)] == .set(.int))
         #expect(program.variableTypes[VariableID(ordinal: 1)] == .bool)
     }
@@ -660,7 +660,7 @@ import Testing
             .init(name: "items", initial: .set([]))
         ], actions: [action], invariants: [])
         do {
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: untyped.compile()))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: untyped.compile()))
             Issue.record("An action must not infer the element type of an empty initializer")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unresolvedGeneratedValueShape)
@@ -669,7 +669,7 @@ import Testing
         let typed = TLASpec(name: "KnownContext", variables: [
             .init(name: "items", initialization: .value(.set([])), generatedSwiftType: "Set<Int>", origin: .source)
         ], actions: [action], invariants: [])
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: typed.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: typed.compile()))
         #expect(program.variableTypes.values.contains(.set(.int)))
     }
 
@@ -679,7 +679,7 @@ import Testing
             .init(name: "compare", body: .guard_(.equal(.value(.set([])), .value(.set([])))))
         ], invariants: [])
         do {
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
             Issue.record("An unresolved set element type must not reach Swift emission")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unresolvedGeneratedValueShape)
@@ -692,21 +692,21 @@ import Testing
     @Test("deep filter and choice predicates preserve their domains without recursive checking")
     func nestedSetPredicates() throws {
         let specification = TLASpec(name: "SetPredicates", variables: [], actions: [], invariants: [])
-        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let domain = CompiledExpression.setLiteral([.value(.integer(1))])
-        var layers: [CompiledExpression] = [.value(.boolean(true))]
+        let checker = try TypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let domain = IRExpr.setLiteral([.value(.integer(1))])
+        var layers: [IRExpr] = [.value(.boolean(true))]
         defer { while layers.popLast() != nil {} }
         for index in 0..<1_000 {
             let predicate = try #require(layers.last)
             let binder = BinderID(ordinal: index)
-            let nested: CompiledExpression = index.isMultiple(of: 2)
+            let nested: IRExpr = index.isMultiple(of: 2)
                 ? .init(operation: .equal, children: [.choose(domain, binder, predicate), .value(.integer(1))])
                 : .init(operation: .equal, children: [.setFilter(domain, binder, predicate), domain])
             layers.append(nested)
         }
         var predicate = try checker.resolutionScope(try #require(layers.last), expected: .bool)
         #expect(predicate.resultType == .bool)
-        var checkedLayers: [CompiledExpression] = []
+        var checkedLayers: [IRExpr] = []
         defer {
             checkedLayers.reverse()
             while checkedLayers.popLast() != nil {}
@@ -722,15 +722,15 @@ import Testing
     @Test("a nested union constructor needs exactly one matching alternative")
     func resolvesNestedUnionConstructor() throws {
         let specification = TLASpec(name: "UnionConstructor", variables: [], actions: [], invariants: [])
-        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let checker = try TypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
         let inner = CompiledValueType.oneOf(.set(.int), .set(.bool))
         let outer = CompiledValueType.oneOf(.set(inner), .string)
-        let integers = CompiledExpression.setLiteral([.value(.integer(1))])
+        let integers = IRExpr.setLiteral([.value(.integer(1))])
         let checked = try checker.resolutionScope(.setLiteral([integers]), expected: outer)
         #expect(checked.resultType == outer)
         #expect(checked.computationType == .set(inner))
         #expect(checked.computation.children.first?.computationType == .set(.int))
-        for value in [CompiledExpression.setLiteral([]), .setLiteral([.value(.string("wrong"))])] {
+        for value in [IRExpr.setLiteral([]), .setLiteral([.value(.string("wrong"))])] {
             #expect(throws: CompilationDiagnostic.self) {
                 try checker.resolutionScope(.setLiteral([value]), expected: outer)
             }
@@ -740,8 +740,8 @@ import Testing
     @Test("deep set operations reuse reconciled operand types", arguments: [false, true])
     func nestedSetOperations(hasExpectedType: Bool) throws {
         let specification = TLASpec(name: "SetOperations", variables: [], actions: [], invariants: [])
-        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let domain = CompiledExpression.setLiteral([.value(.integer(1))])
+        let checker = try TypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let domain = IRExpr.setLiteral([.value(.integer(1))])
         let expression = (0..<128).reduce(domain) { nested, index in
             switch index % 3 {
             case 0: .init(operation: .union, children: [nested, domain])
@@ -763,8 +763,8 @@ import Testing
     @Test("deep Boolean expressions retain their Boolean type")
     func longBooleanChains() throws {
         let specification = TLASpec(name: "BooleanChains", variables: [], actions: [], invariants: [])
-        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let expression = (0..<1_000).reduce(CompiledExpression.value(.boolean(true))) { nested, index in
+        let checker = try TypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let expression = (0..<1_000).reduce(IRExpr.value(.boolean(true))) { nested, index in
             switch index % 3 {
             case 0: .init(operation: .not, children: [nested])
             case 1: .init(operation: .and, children: [nested, .value(.boolean(true))])
@@ -777,8 +777,8 @@ import Testing
     @Test("deep conditionals preserve branch types without recursive checking")
     func deepConditionals() throws {
         let specification = TLASpec(name: "ConditionalChains", variables: [], actions: [], invariants: [])
-        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let expression = (0..<1_000).reduce(CompiledExpression.value(.integer(1))) { nested, index in
+        let checker = try TypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let expression = (0..<1_000).reduce(IRExpr.value(.integer(1))) { nested, index in
             if index.isMultiple(of: 2) {
                 .ifThenElse(.value(.boolean(true)), nested, .value(.integer(0)))
             } else {
@@ -786,7 +786,7 @@ import Testing
             }
         }
         #expect(try checker.resolutionScope(expression, expected: .int).resultType == .int)
-        let invalid = CompiledExpression.ifThenElse(.value(.boolean(true)),
+        let invalid = IRExpr.ifThenElse(.value(.boolean(true)),
             .ifThenElse(.value(.integer(1)), .value(.integer(0)), .value(.integer(2))),
             .value(.string("later")))
         do {
@@ -800,8 +800,8 @@ import Testing
     @Test("mixed Boolean, conditional, and lexical nesting shares one checking worklist")
     func mixedExpressionNesting() throws {
         let specification = TLASpec(name: "MixedNesting", variables: [], actions: [], invariants: [])
-        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let expression = (0..<1_000).reduce(CompiledExpression.value(.boolean(true))) { nested, index in
+        let checker = try TypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let expression = (0..<1_000).reduce(IRExpr.value(.boolean(true))) { nested, index in
             switch index % 3 {
             case 0: .init(operation: .not, children: [nested])
             case 1: .ifThenElse(.value(.boolean(true)), nested, .value(.boolean(false)))
@@ -814,14 +814,14 @@ import Testing
     @Test("nested quantifiers retain their domains inside collection constructors")
     func nestedQuantifierDomains() throws {
         let specification = TLASpec(name: "QuantifierNesting", variables: [], actions: [], invariants: [])
-        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let domain = CompiledExpression.setLiteral([.value(.integer(1))])
-        let predicate = (0..<1_000).reduce(CompiledExpression.value(.boolean(true))) { nested, index in
+        let checker = try TypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let domain = IRExpr.setLiteral([.value(.integer(1))])
+        let predicate = (0..<1_000).reduce(IRExpr.value(.boolean(true))) { nested, index in
             let binder = BinderID(ordinal: index)
             return index.isMultiple(of: 2) ? .forAll(domain, binder, nested) : .exists(domain, binder, nested)
         }
         let binder = BinderID(ordinal: 1_000)
-        let cases: [(CompiledExpression, CompiledValueType)] = [
+        let cases: [(IRExpr, CompiledValueType)] = [
             (predicate, .bool),
             (.setMap(predicate, binder, domain), .set(.bool)),
             (.functionLiteral(domain, binder, predicate), .dictionary(.int, .bool))
@@ -829,7 +829,7 @@ import Testing
         for (expression, expected) in cases {
             let checked = try checker.resolutionScope(expression, expected: expected)
             #expect(checked.resultType == expected)
-            var quantifier: CompiledExpression
+            var quantifier: IRExpr
             switch expression.operation {
             case .setMap: quantifier = checked.children[0]
             case .functionLiteral: quantifier = checked.children[1]
@@ -845,11 +845,11 @@ import Testing
     @Test("deep arithmetic and comparison expressions share iterative checking")
     func deepArithmeticAndComparisons() throws {
         let specification = TLASpec(name: "ScalarNesting", variables: [], actions: [], invariants: [])
-        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let arithmetic = (0..<1_000).reduce(CompiledExpression.value(.integer(1))) { nested, index in
+        let checker = try TypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let arithmetic = (0..<1_000).reduce(IRExpr.value(.integer(1))) { nested, index in
             index.isMultiple(of: 2) ? .init(operation: .add, children: [nested, .value(.integer(0))]) : .init(operation: .negate, children: [nested])
         }
-        let comparison = (0..<1_000).reduce(CompiledExpression.value(.boolean(true))) { nested, _ in
+        let comparison = (0..<1_000).reduce(IRExpr.value(.boolean(true))) { nested, _ in
             .init(operation: .equal, children: [nested, .value(.boolean(true))])
         }
         #expect(try checker.resolutionScope(arithmetic, expected: .int).resultType == .int)
@@ -862,9 +862,9 @@ import Testing
     @Test("Boolean diagnostics retain the failing branch's ancestry and left-to-right order")
     func booleanBranchDiagnostics() throws {
         let specification = TLASpec(name: "BooleanBranches", variables: [], actions: [], invariants: [])
-        let checker = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let first = CompiledExpression.init(operation: .and, children: [.init(operation: .not, children: [.value(.integer(1))]), .value(.string("later"))])
-        let second = CompiledExpression.init(operation: .and, children: [.init(operation: .or, children: [.value(.boolean(true)), .value(.boolean(false))]), .init(operation: .not, children: [.value(.integer(1))])])
+        let checker = try TypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let first = IRExpr.init(operation: .and, children: [.init(operation: .not, children: [.value(.integer(1))]), .value(.string("later"))])
+        let second = IRExpr.init(operation: .and, children: [.init(operation: .or, children: [.value(.boolean(true)), .value(.boolean(false))]), .init(operation: .not, children: [.value(.integer(1))])])
         for expression in [first, second] {
             do {
                 _ = try checker.resolutionScope(expression, expected: .bool)
@@ -882,7 +882,7 @@ import Testing
                 .recordLiteral(.init(["execution": .tupleLiteral([])]))), origin: .compiler)
         ], actions: [], invariants: [])
         do {
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
             Issue.record("An unresolved element type must not reach Swift emission")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unresolvedGeneratedValueShape)
@@ -897,16 +897,16 @@ import Testing
         let specification = TLASpec(name: "InvalidOperand", variables: [
             .init(name: "count", initialization: .value(.int(0)), origin: .compiler)
         ], actions: [], invariants: [])
-        let inference = try CompiledTypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let inference = try TypeChecker(inputs: SourceTypeResolver().resolve(in: specification.compile()))
         let payload = String(repeating: "private-expression-payload", count: 1_000)
-        let expression = CompiledExpression.init(operation: .add, children: [.value(.string(payload)), .value(.integer(1))])
+        let expression = IRExpr.init(operation: .add, children: [.value(.string(payload)), .value(.integer(1))])
         do {
             _ = try inference.resolutionScope(expression, expected: .int)
             Issue.record("String operands must not be accepted as integers")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.hasSuffix(" <- value <- add"))
             #expect(!diagnostic.description.contains(payload))
-            #expect(!diagnostic.description.contains("CompiledExpression"))
+            #expect(!diagnostic.description.contains("IRExpr"))
         }
     }
 

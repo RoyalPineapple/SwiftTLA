@@ -2,9 +2,9 @@
 /// zero: `successors[n]` lists the nodes `n` calls. They are kept here only as the witnesses the adapter is
 /// compared with.
 enum HandWrittenCallCycles {
-    /// Whether `target` is reached from `start` through one or more calls. `CompiledLowerer` (LET operators,
-    /// through one `ShortestTraceSearch` per operator before that), `ProgramResolver.operatorParameterExport`
-    /// (definitions with an operator parameter) and `CompiledProgram.localDefinitionPlacement` each wrote this
+    /// Whether `target` is reached from `start` through one or more calls. `Lowerer` (LET operators,
+    /// through one `ShortestTraceSearch` per operator before that), `Specializer.operatorParameterExport`
+    /// (definitions with an operator parameter) and `IRProgram.localDefinitionPlacement` each wrote this
     /// depth-first search.
     static func reaches(_ target: Int, from start: Int, successors: [[Int]]) -> Bool {
         var pending = successors[start]

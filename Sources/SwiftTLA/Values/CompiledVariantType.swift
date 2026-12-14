@@ -84,21 +84,21 @@ package struct CompiledVariantArm: Hashable, Sendable {
     }
 }
 
-extension CompiledExpression {
+extension IRExpr {
     /// The `switch` as a `CASE` on the subject's tag whose values bind each named payload value with a `LET`: the
     /// meaning TLA+ gives it, written with the evaluator's own operations.
-    package func variantSwitchAsCase() -> CompiledExpression? {
+    package func variantSwitchAsCase() -> IRExpr? {
         guard case .variantSwitch(let arms) = operation, children.count == arms.count + 1 else { return nil }
         let subject = children[0]
-        var branches: [CompiledExpression] = []
+        var branches: [IRExpr] = []
         for (arm, body) in zip(arms, children.dropFirst()) {
-            let tag = CompiledExpression(operation: .recordAccess(CompiledVariantCase.tagField), children: [subject])
+            let tag = IRExpr(operation: .recordAccess(CompiledVariantCase.tagField), children: [subject])
             branches.append(.init(operation: .equal, children: [tag, .value(.string(arm.caseName))]))
             var value = body
             for (index, binder) in arm.binders.enumerated().reversed() {
                 guard let binder else { continue }
                 let payload = arm.payloadField(index)
-                var read = CompiledExpression(operation: .recordAccess(payload.field), children: [subject])
+                var read = IRExpr(operation: .recordAccess(payload.field), children: [subject])
                 if let position = payload.position { read = .init(operation: .tupleAccess(position), children: [read]) }
                 value = .init(operation: .letValue(binder), children: [read, value])
             }

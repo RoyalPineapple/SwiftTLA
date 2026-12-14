@@ -66,8 +66,8 @@ struct SwiftRecordTypeTests {
     @Test("record emission uses the original Swift type and preserves formal field ordering")
     func emitsOriginalRecordType() throws {
         let compilation = try TLASpec("RecordBoundary") { Var("value", 0) }.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordBoundary")))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordBoundary")))
         let record = CompiledValueType.nominalRecord("Model.Packet", [
             .init(name: "z", type: .int), .init(name: "a", type: .int)
         ])
@@ -97,8 +97,8 @@ struct SwiftRecordTypeTests {
     @Test("native record literals reject lossy and malformed field projections")
     func rejectsLossyRecordLiterals() throws {
         let compilation = try TLASpec("RecordBoundary") { Var("value", 0) }.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordBoundary")))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordBoundary")))
         let record = CompiledValueType.nominalRecord("Model.Packet", [.init(name: "value", type: .int)])
         let invalid: [TLAValue] = [
             .record([:]),
@@ -122,8 +122,8 @@ struct SwiftRecordTypeTests {
     @Test("record literal selection cannot erase fields to fit an earlier union alternative")
     func selectsExactRecordLiteralShape() throws {
         let compilation = try TLASpec("RecordBoundary") { Var("value", 0) }.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordBoundary")))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "RecordBoundary")))
         let small = CompiledValueType.nominalRecord("Model.Small", [.init(name: "value", type: .int)])
         let large = CompiledValueType.nominalRecord("Model.Large", [
             .init(name: "value", type: .int), .init(name: "extra", type: .bool)

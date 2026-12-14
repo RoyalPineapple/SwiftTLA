@@ -20,7 +20,7 @@ struct SymbolicActionExportTests {
         spec.parameters = [.init(reference: reference, swiftType: "Int", domain: .integerRange(.int(0), .int(3)))]
         spec.fairness = [.weakFairnessEachActionGroup(["select"])]
         let compilation = try spec.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let action = try #require(program.behavior.actions.first)
         let member = try #require(program.binderNames[action.bindings[0].binder])
         let other = try #require(program.binderNames[action.bindings[1].binder])
@@ -51,7 +51,7 @@ struct SymbolicActionExportTests {
             ])
         ])
         do {
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
             Issue.record("A mutable action domain was accepted")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unsupportedGeneratedValueShape)

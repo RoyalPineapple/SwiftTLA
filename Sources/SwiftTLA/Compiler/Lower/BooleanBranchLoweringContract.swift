@@ -3,8 +3,8 @@
 package enum BooleanBranchLoweringContract {
     package static func matches(
         source: StateExpr,
-        loweredOperands: [CompiledExpression],
-        result: CompiledExpression
+        loweredOperands: [IRExpr],
+        result: IRExpr
     ) -> Bool {
         let expected: CompiledOperation
         let arity: Int

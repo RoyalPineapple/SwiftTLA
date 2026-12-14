@@ -6,13 +6,13 @@ import SwiftTLACompilerSupport
 
 private let fixtures = "SequentialRunToCompletionFixtures.swift"
 
-private func emitter<Model>(_ model: Model.Type, in file: String = fixtures) throws -> NativeSwiftEmitter {
+private func emitter<Model>(_ model: Model.Type, in file: String = fixtures) throws -> SwiftEmitter {
     let program = try compiledFixture(model, in: file).program
-    return NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
+    return SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
 }
 
 /// The names of the functions the machine of `emitter`'s model declares.
-private func functionNames(_ emitter: inout NativeSwiftEmitter) throws -> Set<String> {
+private func functionNames(_ emitter: inout SwiftEmitter) throws -> Set<String> {
     Set(try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self)?.name.text })
 }
 
@@ -281,10 +281,10 @@ struct SequentialRunToCompletionTests {
         let action = try #require(model.program.behavior.actions.first)
         let value = try #require(model.program.layout.variables.first { $0.declaration.name == "value" }).id
         let binding = BinderID(ordinal: 9_000)
-        let literal = CompiledExpression.value(.boolean(true))
-        let pass = CompiledActionExpr.guard_(literal)
+        let literal = IRExpr.value(.boolean(true))
+        let pass = IRAction.guard_(literal)
         // UNCONFIRMED: each reason below was derived by reading the classifier.
-        let cases: [(CompiledActionExpr, TreeStepReason)] = [
+        let cases: [(IRAction, TreeStepReason)] = [
             (.or(pass, pass), .either),
             (.and(.assign(value, literal), .unchanged(value)), .fieldWrittenTwice("value")),
             (.and(.existsAction(binding, literal, pass), pass), .choiceNotFirst),

@@ -21,7 +21,7 @@
 ///   3  the plan omits a declared variable or names one that is not declared (`offendingEntry` is zero);
 ///   4  it comes before `offender`, a variable declared earlier that was ready.
 ///
-/// It replaces the hand-written certification in `CompiledProgram.validateInitializationDependencies`.
+/// It replaces the hand-written certification in `IRProgram.validateInitializationDependencies`.
 /// That certification is the independent check on the initialization order the `DependencyOrder`
 /// machine gives the lowerer, so this model shares nothing with that one. Each line of the hand-written
 /// code maps to a step:

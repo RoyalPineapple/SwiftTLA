@@ -56,7 +56,7 @@ import SwiftTLAMacros
     private func compile(
         _ parsed: TLASpec,
         named name: String
-    ) throws -> CompiledSpecification {
+    ) throws -> LoweredModule {
         var specification = parsed
         specification.name = name
         return try specification.compile()
@@ -1003,7 +1003,7 @@ import SwiftTLAMacros
                     }
                     return .int
                 }
-                let program = try CompiledProgram(inputs: inputs)
+                let program = try IRProgram(inputs: inputs)
                 let swiftMembers = try SwiftNativeCompiler.members(
                     for: MacroCompilation(program: program, surface: GeneratedSurface(typeName: "FilteredBuilder")))
                 let module = try program.renderModule()
@@ -2036,7 +2036,7 @@ import SwiftTLAMacros
                 }
                 #expect(parsed.layout.variables.count == 2)
                 #expect(parsed.semantics.behavior.actions.isEmpty)
-                _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsed))
+                _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: parsed))
             }
         }
     }

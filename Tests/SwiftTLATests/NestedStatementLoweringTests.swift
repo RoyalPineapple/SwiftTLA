@@ -82,7 +82,7 @@ struct NestedStatementLoweringTests {
         }
     }
 
-    private func writes(_ arm: CompiledActionExpr, variables: [VariableID: String]) throws -> [String] {
+    private func writes(_ arm: IRAction, variables: [VariableID: String]) throws -> [String] {
         var evaluated: [(BinderID, Int)] = []
         var targets: [BinderID: VariableID] = [:]
         var pending = [arm]

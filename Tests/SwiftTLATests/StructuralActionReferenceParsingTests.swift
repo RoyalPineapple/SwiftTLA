@@ -9,7 +9,7 @@ import SwiftTLAMacros
 @Suite(.serialized) struct StructuralActionReferenceParsingTests {
     @Test("action declarations carry fairness and enabled references")
     func actionDeclarationsCarryReferences() throws {
-        let parsed = SpecParser.parseSpecClosure(named: "StructuralActionReferences", try parseSpecTestClosure("""
+        let parsed = ModelParser.parseSpecClosure(named: "StructuralActionReferences", try parseSpecTestClosure("""
         {
             let count = Var<Int>("count", initial: 0)
             Variable(count)
@@ -30,7 +30,7 @@ import SwiftTLAMacros
 
     @Test("fairness rejects an undeclared action reference")
     func fairnessRejectsUndeclaredActionReference() throws {
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure("""
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure("""
         {
             WeakFairness(missing)
         }

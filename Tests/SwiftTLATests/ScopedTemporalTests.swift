@@ -39,7 +39,7 @@ struct ScopedTemporalTests {
     @Test("unregistered, repeated, bare, and malformed temporal definitions fail compilation", arguments: 0..<5)
     func rejectsInvalidDefinition(variant: Int) throws {
         let definition = ["", "let claim = Eventually(true)\nclaim\nclaim", "let claim = Eventually()", "let claim = Eventually(true, false)", "let claim = Eventually(1)"][variant]
-        let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         {
             \(definition)
             let check = Validation(label: "Check") {}.expect(claim, .satisfied)
@@ -48,7 +48,7 @@ struct ScopedTemporalTests {
         """))
         #expect(throws: (any Error).self) {
             let compiled = try spec.compile()
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         }
     }
 

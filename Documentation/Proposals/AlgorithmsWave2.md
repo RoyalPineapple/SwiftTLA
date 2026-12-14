@@ -82,11 +82,11 @@ Columns:
 
 | # | Where now | Now | Writable | Heat | Size (lines) | Answering model | Out |
 |---|---|---|---|---|---|---|---|
-| [1] | `CompiledProgram+InitializationDependencies.swift:16-31` fixed point; transfer :103-171 | H | yes over flattened nodes; recursive helpers make it natural | C | 15 + 70 transfer | none. Same question as `stateRequirements` (E-A1) | - (validation only) |
+| [1] | `IRProgram+InitializationDependencies.swift:16-31` fixed point; transfer :103-171 | H | yes over flattened nodes; recursive helpers make it natural | C | 15 + 70 transfer | none. Same question as `stateRequirements` (E-A1) | - (validation only) |
 | [2] | same file :59-60 | M `InitializationCertificate` (b560ce1) | done | C | 40 diagnostics | itself | - |
-| [3] | `CompiledLowerer.swift:1119-1170`, run at :1156 | M `DependencyOrder` | done | C | 10 adapter | `DependencyOrder` | S, T |
-| [4] | `CompiledLowerer.swift:1086-1117` | M `DependencyOrder` + `ShortestTraceSearch` once per action (8968b89) | done | C | 15 adapter | same | S, T |
-| [5] | `CompiledLowerer.swift:1906-1911` | M `ShortestTraceSearch` once per operator | done; better as one SCC run (§5 lane B) | C | 6 | `StronglyConnectedComponents` | T (`RECURSIVE`) |
+| [3] | `Lowerer.swift:1119-1170`, run at :1156 | M `DependencyOrder` | done | C | 10 adapter | `DependencyOrder` | S, T |
+| [4] | `Lowerer.swift:1086-1117` | M `DependencyOrder` + `ShortestTraceSearch` once per action (8968b89) | done | C | 15 adapter | same | S, T |
+| [5] | `Lowerer.swift:1906-1911` | M `ShortestTraceSearch` once per operator | done; better as one SCC run (§5 lane B) | C | 6 | `StronglyConnectedComponents` | T (`RECURSIVE`) |
 | [6] | `SpecCompilation.swift:1698-1742` `orderedDirectDefinitions` | H | yes | C | 25 algorithm + 20 diagnostics | `DependencyOrder` (first-ready scan, run once per group) | T |
 | [7] | `SpecCompilation.swift:364-373` `selectedNames` | H | yes | W-ish: once per merge round of [10], through `names(for:)` | 10 | `ShortestTraceSearch` goal 0 | - (membership only; :401 sorts) |
 | [9] | `SpecCompilation.swift:2108-2141` `directActionCalls` | H | product yes, but its output is strings `name__i_j` | C | 34 | none | T |
@@ -98,16 +98,16 @@ Columns:
 | [18] | `FormalModule.swift:322-353`, run :332 | M `ShortestTraceSearch` goal 0 (8968b89) | done | C (once per entry) | 13 adapter | itself | - |
 | [19] | `FormalModule.swift:362-433` | F (82d4727) | not an algorithm now (strings, `StateExpr` substitution) | C | 72 | - | T |
 | [20] | `FormalModule.swift:742-853` | M `VisibleSymbols` (133125e) | done; generic rewrite in §3 | C | 57 + 20 + 13 adapter | itself | - |
-| [21] | `CompiledTypeChecker.swift:245-260, 1074-1095, 1919-1941` | H | **no** | C (the heaviest compile-time code) | about 150, inside a 2,916-line stateful checker | none | S, T |
+| [21] | `TypeChecker.swift:245-260, 1074-1095, 1919-1941` | H | **no** | C (the heaviest compile-time code) | about 150, inside a 2,916-line stateful checker | none | S, T |
 | [22] | `CompiledValueType.swift:177-200` (+ unions :223-320) | H | **no** | C, 21 call sites | 25 (+100) | none | S |
-| [23] | `ProgramResolver.swift:306-441` | H | interning half only, with a Key that is itself a type tree; the rewrite needs trees | C | 120 | (`ValueNumbering` is close) | S, T |
+| [23] | `Specializer.swift:306-441` | H | interning half only, with a Key that is itself a type tree; the rewrite needs trees | C | 120 | (`ValueNumbering` is close) | S, T |
 | [24] | `ExpressionOutlining.swift:19-80`, run :49 | M `ValueNumbering` (c602e10) | done | C | 36 adapter | itself | S |
 | [25] | `GuardOutlining.swift:18-126` | H | the grouping step only; the signature is a tree serialisation | C | 100 | `ValueNumbering` could absorb it with binder-alias codes | S |
-| [41] | `NativeFunctionPlan.swift:37-161` | H | **no**: its output is an `indirect enum Body`; path-sensitive inlining | C | 125 | none | S |
+| [41] | `SwiftLowering.swift:37-161` | H | **no**: its output is an `indirect enum Body`; path-sensitive inlining | C | 125 | none | S |
 | [42] | `NativeTypeDeclarations.swift:101-244` | H | partly: the visit set over numbered types; names follow DFS pre-order | C | 145 | `ShortestTraceSearch` goal 0 for the set | S (type names) |
-| [43] | `NativeSwiftEmitter+ArgumentMembership.swift:4-269` | H | **no** for the plan (recursive output). `buildsUnboundedSet` :36-47 is reachability | C | 269 | `ShortestTraceSearch` goal 0 for :36-47 | S |
-| [44] | `NativeSwiftEmitter+CollectionCommit.swift:148-243` | H | not substantial: one `+=` of reader counting plus shape matching. Drop from the list | C | 95 | - | S |
-| [47] | `NativeSwiftEmitter.swift:834-866` `operatorInputs`; :1150-1172 helper worklist | H | closure part yes; the worklist is interleaved with emission | C | 33 + 23 | `ShortestTraceSearch` goal 0 | S (identical if faithful) |
+| [43] | `SwiftEmitter+ArgumentMembership.swift:4-269` | H | **no** for the plan (recursive output). `buildsUnboundedSet` :36-47 is reachability | C | 269 | `ShortestTraceSearch` goal 0 for :36-47 | S |
+| [44] | `SwiftEmitter+CollectionCommit.swift:148-243` | H | not substantial: one `+=` of reader counting plus shape matching. Drop from the list | C | 95 | - | S |
+| [47] | `SwiftEmitter.swift:834-866` `operatorInputs`; :1150-1172 helper worklist | H | closure part yes; the worklist is interleaved with emission | C | 33 + 23 | `ShortestTraceSearch` goal 0 | S (identical if faithful) |
 
 Extra compile and export items the scout missed. Each reader numbered its own, so "E-A" items
 come from the compile-time reader and "E-B" items from the export reader.
@@ -115,9 +115,9 @@ come from the compile-time reader and "E-B" items from the export reader.
 | # | Where | Now | Writable | Heat | Size | Answering model | Out |
 |---|---|---|---|---|---|---|---|
 | E-A1 | `CompiledExpressions.swift:58-294` `stateRequirements` | H | hard: operator-valued parameters, closures over scopes, trees | C, 14 call sites | 235 | none. **Duplicates [1]** | S, T (feeds [3], [4]) |
-| E-A2 | `CompiledProgram+LocalDefinitions.swift:65-73` `reaches` (mutual recursion); :106-122 `readsState` | H | yes | C | 25 | `StronglyConnectedComponents` / `ShortestTraceSearch` goal 0 | T (`LET RECURSIVE`) |
-| E-A3 | `ProgramResolver.swift:567-581` operator-parameter recursion check | H | yes | C | 15 | `StronglyConnectedComponents` | T |
-| E-B1 | `CompiledTLARenderer.swift:655-687` `orderedByCalls` | H | yes, but it **skips** back edges, where `PostOrderClosure` stops at the first cycle | W-ish (once per module render) | 33 | `PostOrderClosure` (needs a guarantee that higher-order definitions are acyclic; see lane B) | T |
+| E-A2 | `IRProgram+LocalDefinitions.swift:65-73` `reaches` (mutual recursion); :106-122 `readsState` | H | yes | C | 25 | `StronglyConnectedComponents` / `ShortestTraceSearch` goal 0 | T (`LET RECURSIVE`) |
+| E-A3 | `Specializer.swift:567-581` operator-parameter recursion check | H | yes | C | 15 | `StronglyConnectedComponents` | T |
+| E-B1 | `TLAEmitter.swift:655-687` `orderedByCalls` | H | yes, but it **skips** back edges, where `PostOrderClosure` stops at the first cycle | W-ish (once per module render) | 33 | `PostOrderClosure` (needs a guarantee that higher-order definitions are acyclic; see lane B) | T |
 | E-B2 | = [6] | | | | | | |
 | E-C1 | `FormalIdentity.swift:185-188` `equalityClasses` (static init generated by the macro, `ModelMacro.swift:77`) | H | yes, as `<Key>` | C (once per enum type) | 3 | not substantial | - |
 
@@ -125,7 +125,7 @@ come from the compile-time reader and "E-B" items from the export reader.
 
 | # | Where now | Now | Writable | Heat | Size | Answering model | Out |
 |---|---|---|---|---|---|---|---|
-| [T1] | `ShortestTrace.swift:14-25`; callers `ReachabilityGraph.swift:402-423, 694-715`, `NativeCheckReport.swift:120` | M `ShortestTraceSearch` | done | C, but each call is O(n) because of G1 | 25 adapter | itself | R |
+| [T1] | `ShortestTrace.swift:14-25`; callers `ReachabilityGraph.swift:402-423, 694-715`, `CheckReport.swift:120` | M `ShortestTraceSearch` | done | C, but each call is O(n) because of G1 | 25 adapter | itself | R |
 | [40e] | `LivenessChecker.swift:523-549` `shortestPath` | H | yes, no model change (§6) | C per call, called often (see §6) | 27 | `ShortestTraceSearch` | R (lasso prefix) |
 | [40h] | `LivenessChecker.swift:641-680` (`edgeOrder`, `graphActionOrder`, `cyclePathOrder`, `witnessOrder`) | H | comparisons; `cyclePathOrder` and `witnessOrder` are lexicographic over sequences, which the language does not have | C | 40 | - (not substantial on its own) | R |
 | [R1] | `ReachabilityGraph.swift:782-853` `refinementFailure` (`MachineValidationGraph.swift` was deleted in e8efe20) | H | **no** (§4) | W: every edge, abstract successors memoised | 72 | fairness part reuses `fairnessViolation` | R |
@@ -164,9 +164,9 @@ come from the compile-time reader and "E-B" items from the export reader.
 | [34] | `FormalIdentity.swift:21-52, 106-150` | H | no | 80 | bit ops, recursive values, strings |
 | [35] | `TLAValue.swift:411-465`; `CompiledValue.swift:196-243` | H | no | 100 | recursive values, string order |
 | [37] | `CompiledValue.swift:97-126` | H | no | 30 | recursive values (cold, compile time) |
-| [38] | `CompiledEvaluator.swift:407-486, 1074-1115` | H | no, and it should stay: it is the reference interpreter, an independent witness | 120 | trees; would remove a witness |
+| [38] | `IREvaluator.swift:407-486, 1074-1115` | H | no, and it should stay: it is the reference interpreter, an independent witness | 120 | trees; would remove a witness |
 | [48/54] | `CanonicalGraph.swift:1-150, 768-795`; `CanonicalBinaryState.swift` | H | no | about 1,000 | bytes, strings, recursive values (conformance only) |
-| [46] (extra) | emitted by `NativeSwiftEmitter+Machine.swift:421-460` | H | no | 40 | xor; and a quadratic matcher would cost 290 ns × n² |
+| [46] (extra) | emitted by `SwiftEmitter+Machine.swift:421-460` | H | no | 40 | xor; and a quadratic matcher would cost 290 ns × n² |
 
 **One Way flag on [46].** For element types that need an identity helper, the emitted set and
 dictionary equality is a quadratic multiset match (`remaining.firstIndex` / `remove`). That is
@@ -321,7 +321,7 @@ No two lanes below edit the same file. Lane D must merge before lane C starts.
 2. **[12] `functionsReadingStateByName` → `ShortestTraceSearch` goal 0** over the function call
    graph, from the initializers' direct callees.
    - Extract callees once into a stored property; today the same extraction is written three
-     times (:2799-2808, here, and `CompiledTLARenderer.swift:675-687`). That also removes the
+     times (:2799-2808, here, and `TLAEmitter.swift:675-687`). That also removes the
      recomputation per renderer. Leave the renderer's copy to lane B.
    - Out: **T**. Needs TLC.
 3. **`plusCalDefineSection` (:2796-2845) → existing models**:
@@ -340,8 +340,8 @@ No two lanes below edit the same file. Lane D must merge before lane C starts.
 
 ### Lane B: "is this function recursive" — one question, one model (cold).
 
-Files: `CompiledLowerer.swift` (:1906-1911), `CompiledProgram+LocalDefinitions.swift`,
-`ProgramResolver.swift` (:567-581), `CompiledTLARenderer.swift` (:655-687), and one small shared
+Files: `Lowerer.swift` (:1906-1911), `IRProgram+LocalDefinitions.swift`,
+`Specializer.swift` (:567-581), `TLAEmitter.swift` (:655-687), and one small shared
 adapter beside `TerminatingAlgorithm.swift`.
 
 1. Add one adapter, `recursiveNodes(successors:) -> Set<Int>`: a node is recursive when its
@@ -354,7 +354,7 @@ adapter beside `TerminatingAlgorithm.swift`.
    - Out: **T** (`RECURSIVE`, `LET RECURSIVE`). Needs TLC.
 2. E-B1 `orderedByCalls`: post-order of higher-order definitions. It skips back edges, so before
    switching to `PostOrderClosure`, establish whether a cycle can reach it. Higher-order
-   definitions cannot be `RECURSIVE` in TLA+ (`CompiledProgram+OperatorParameters.swift:10`).
+   definitions cannot be `RECURSIVE` in TLA+ (`IRProgram+OperatorParameters.swift:10`).
    - If they are always acyclic: `PostOrderClosure`, with the cycle output asserted empty.
    - If not: leave it and record why.
    - Out: **T**. Needs TLC.
@@ -362,15 +362,15 @@ adapter beside `TerminatingAlgorithm.swift`.
 
 ### Lane D: emitter gaps G1 and G2 (prerequisite for the warm lanes).
 
-Files: the emitter only (`NativeSwiftEmitter+Machine.swift` and wherever `SequenceMapping` over
+Files: the emitter only (`SwiftEmitter+Machine.swift` and wherever `SequenceMapping` over
 `IntRange` is emitted), plus regenerated `Sources/SwiftTLA/Generated`.
 
 - **G1:** emit `SequenceMapping(length:)` in an initial state as `(1...n).map`, not through
   `integerRange → sorted → Dictionary → sequenceElements`.
 - **G2:** let a step's element write before branches commit in place, as `CollectionWrite(…,
   allowingConditions: true)` already does for run-to-completion
-  (`NativeSwiftEmitter+RunToCompletion.swift:118`; the step path is
-  `NativeSwiftEmitter+Machine.swift:2289-2305`).
+  (`SwiftEmitter+RunToCompletion.swift:118`; the step path is
+  `SwiftEmitter+Machine.swift:2289-2305`).
 - Witness: every engine model's existing witness and model tests unchanged. Plus a timing
   check: makeMachine for the 500k-state `StronglyConnectedComponents` run, which the liveness
   lane measured at 549-622 ms; target under 50 ms.
@@ -529,7 +529,7 @@ away here: G1 through lane D, numbering because states are already numbered.
   compiler; product code has no type that exists only for a check". It may be justified as a
   user-facing diagnostic of an initialization plan; I did not settle this.
 - **Three copies of one extraction.** The callee extraction (`SpecCompilation.swift:2799-2808`,
-  `functionsReadingStateByName`, `CompiledTLARenderer.swift:675-687`) is written three times.
+  `functionsReadingStateByName`, `TLAEmitter.swift:675-687`) is written three times.
   Lanes A and B each remove one; the last copy should go with whichever merges second.
 - **No speed figure for generic models.** The benchmark has never reported. Run it before any
   hot model is made generic.

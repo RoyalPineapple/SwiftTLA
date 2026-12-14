@@ -4,7 +4,7 @@ import SwiftTLA
 struct AccessoryResetDemo {
     typealias Machine = AccessoryResetPair.Machine
     typealias Interleaving = AccessoryResetPair.Interleaving
-    typealias Report = NativeCheckReport<Interleaving>
+    typealias Report = CheckReport<Interleaving>
 
     static let stateLimit = 128
 

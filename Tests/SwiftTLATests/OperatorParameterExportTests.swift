@@ -12,8 +12,8 @@ import Testing
 /// The expected text in this suite is written by hand from the models declared here.
 @Suite("Operator parameters export as written")
 struct OperatorParameterExportTests {
-    static func program(_ spec: TLASpec) throws -> CompiledProgram {
-        try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+    static func program(_ spec: TLASpec) throws -> IRProgram {
+        try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
     }
 
     static func lambda(_ body: StateExpr) -> FormalOperator { .lambda(.init(parameters: ["x", "y"], body: body)) }

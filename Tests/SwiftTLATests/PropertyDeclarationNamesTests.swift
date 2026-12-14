@@ -13,7 +13,7 @@ struct PropertyDeclarationNamesTests {
             "{ Reachable() }",
             "{ let counter = Algorithm { Eventually() }; counter }"
         ] {
-            let spec = SpecParser.parseSpecClosure(named: "AnonymousProperty", try parseSpecTestClosure(source))
+            let spec = ModelParser.parseSpecClosure(named: "AnonymousProperty", try parseSpecTestClosure(source))
             let diagnostic = try #require(spec.diagnostics.first)
             #expect(diagnostic.message.contains("Supply the property condition in its declaration."))
             #expect(diagnostic.sourceSpan.location != .unavailable)
@@ -27,7 +27,7 @@ struct PropertyDeclarationNamesTests {
         let first = try labelledRefinements("label: \"Shared label\"", firstName: name).compile()
         let second = try labelledRefinements("label: \"Changed label\"", firstName: name).compile()
         #expect(first.identity == second.identity)
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: first))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: first))
         #expect(program.layout.refinementProperties.map(\.declaration.name) == [name, "secondClaim"])
         #expect(program.refinements.map(\.name).allSatisfy { !["Len", "Spec"].contains($0) })
         if let expected = ["WF_claim": "_WF_claim", "SF_claim": "_SF_claim", "_1": "v_1",
@@ -51,7 +51,7 @@ struct PropertyDeclarationNamesTests {
     }
 
     private func labelledRefinements(_ arguments: String, firstName: String = "firstClaim") throws -> TLASpec {
-        SpecParser.parseSpecClosure(named: "RefinementLabels", try parseSpecTestClosure("""
+        ModelParser.parseSpecClosure(named: "RefinementLabels", try parseSpecTestClosure("""
         {
             let abstract = TLASpec("Abstract") {
                 let value = Var<Int>("value")
@@ -126,7 +126,7 @@ struct PropertyDeclarationNamesTests {
         "label: 1", "label: \"\"", "label: \"text \\(1)\"", "label: \"one\", label: \"two\""
     ])
     func rejectsInvalidLabels(arguments: String) throws {
-        let spec = SpecParser.parseSpecClosure(named: "InvalidLabel", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "InvalidLabel", try parseSpecTestClosure("""
         {
             let safe = Invariant(\(arguments)) { true }
         }
@@ -137,8 +137,8 @@ struct PropertyDeclarationNamesTests {
     @Test("property binding names preserve selections independently of labels",
         arguments: ["safe", "Len", "Spec"], ["Invariant", "Reachable", "Always"])
     func excludesLabelsFromIdentity(name: String, kind: String) throws {
-        func compiled(_ label: String) throws -> CompiledSpecification {
-            try SpecParser.parseSpecClosure(named: "LabelIdentity", parseSpecTestClosure("""
+        func compiled(_ label: String) throws -> LoweredModule {
+            try ModelParser.parseSpecClosure(named: "LabelIdentity", parseSpecTestClosure("""
             { scope in
                 let count = Var<Int>("count")
                 Variable(count, 0)
@@ -154,14 +154,14 @@ struct PropertyDeclarationNamesTests {
         #expect(first.layout.properties.map(\.declaration.name) == [name])
         #expect(first.layout.propertyDisplayName(try #require(first.layout.properties.first).id) == "First label")
         #expect(first.description.invariants + first.description.reachabilityProperties + first.description.temporalProperties == [name])
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: first))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: first))
         let module = try program.renderModule()
         let selected = module.configuration.invariants + module.configuration.reachabilityProperties + module.configuration.properties
         #expect(selected.count == 1)
         let formalName = try #require(selected.first)
         #expect(!["Len", "Spec"].contains(formalName))
         #expect(module.renderedModuleSource.contains("\(formalName) =="))
-        let emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "LabelIdentity")))
+        let emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "LabelIdentity")))
         let nativeNames = try emitter.propertyIdentityDeclarations().map(\.description).joined(separator: "\n")
         #expect(nativeNames.contains(".\(name): \"\(formalName)\""))
         #expect(module.renderedModuleSource.split(separator: "\n").filter { $0.hasPrefix("Spec ==") }.count == 1)

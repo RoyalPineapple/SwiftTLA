@@ -11,7 +11,7 @@ struct SelectSeqContractsTests {
         try #require(Parser.parse(source: source).statements.first?.item.as(ExprSyntax.self))
     }
 
-    private func compilation(for expression: StateExpr) throws -> CompiledSpecification {
+    private func compilation(for expression: StateExpr) throws -> LoweredModule {
         try TLASpec(
             name: "SelectSeqContracts",
             variables: [NamedVar(
@@ -36,7 +36,7 @@ struct SelectSeqContractsTests {
     @Test("parser and typed facade produce one selection meaning")
     func parserAndFacadeHaveOneIdentity() throws {
         let built = TupleExpr<Int>.literal(3, 2, 2, 1).selecting(where: { item in item >= 2 })
-        let parsed = try #require(SpecParser.decodeStateExpr(try parseExpression(
+        let parsed = try #require(ModelParser.decodeStateExpr(try parseExpression(
             "TupleExpr<Int>.literal(3, 2, 2, 1).selecting(where: { item in item >= 2 })"
         )))
 

@@ -23,7 +23,7 @@ struct CheckingRegisterDeclarationTests {
     func retainsDeclarations() throws {
         let spec = try checkingRegisterDeclarationSpec()
         #expect(spec.checkingRegisters.map { $0.reference.name } == ["firstFreeze", "found"])
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         let freeze = try #require(program.layout.checkingRegisters.first)
         let parameter = try #require(program.layout.parameters.first)
         #expect(freeze.reference == spec.checkingRegisters[0].reference)
@@ -39,8 +39,8 @@ struct CheckingRegisterDeclarationTests {
 
     @Test("Native generation emits typed register storage and configuration-based initialization")
     func emitsTypedStorage() throws {
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: checkingRegisterDeclarationSpec().compile()))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "InitializedCheckingRegisters")))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: checkingRegisterDeclarationSpec().compile()))
+        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "InitializedCheckingRegisters")))
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(generated.contains("public var firstFreeze: \(nativeIntType)"))
         #expect(generated.contains("public var found: \(nativeBoolType)"))
@@ -64,7 +64,7 @@ struct CheckingRegisterDeclarationTests {
         var spec = TLASpec("WrongRegisterType") {}
         spec.checkingRegisters = [.init(reference: .init(name: "freeze"), swiftType: "Int", initial: .value(.bool(false)))]
         #expect(throws: CompilationDiagnostic.self) {
-            try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+            try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         }
     }
 
@@ -74,7 +74,7 @@ struct CheckingRegisterDeclarationTests {
             actions: [], invariants: [])
         spec.checkingRegisters = [.init(reference: .init(name: "freeze"), swiftType: "Int", initial: .variable("value"))]
         #expect(throws: CompilationDiagnostic.self) {
-            try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+            try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         }
     }
 

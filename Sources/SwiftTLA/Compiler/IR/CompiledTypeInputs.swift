@@ -4,7 +4,7 @@ package struct CompiledEnums: Sendable {
     package let domains: [String: Set<CompiledValue>]
 
     /// The TLA value of a projected read is determined by the declared integer cases.
-    func integerProjectionInput(_ rhs: CompiledExpression) -> CompiledExpression? {
+    func integerProjectionInput(_ rhs: IRExpr) -> IRExpr? {
         guard rhs.operation == .convert, rhs.resultType == .int, rhs.children.count == 1 else { return nil }
         let read = rhs.children[0]
         guard read.children.isEmpty else { return nil }
@@ -33,11 +33,11 @@ package struct CompiledEnums: Sendable {
     }
 
     /// A straight-line capture spine with a represented integer and a terminal write frame.
-    package func projectedAssignmentBinders(in action: CompiledActionExpr) -> [BinderID]? {
+    package func projectedAssignmentBinders(in action: IRAction) -> [BinderID]? {
         integerAssignmentBinders(in: action, requiresProjection: true)
     }
 
-    func integerAssignmentBinders(in action: CompiledActionExpr, requiresProjection: Bool) -> [BinderID]? {
+    func integerAssignmentBinders(in action: IRAction, requiresProjection: Bool) -> [BinderID]? {
         var body = action
         if case .and(.guard_, let continuation) = body { body = continuation }
         var binders: [BinderID] = []
@@ -103,7 +103,7 @@ package final class CompiledTypeInputs: Sendable {
     let moduleMetadata: CompiledModuleMetadata
     let moduleImports: CompiledModuleImports
     let requiredStandardModules: Set<StandardModule>
-    let layout: CompiledLayout
+    let layout: DeclTable
     let semantics: CompiledSemantics
     let bindings: CompiledBindingTable
     let authoredAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan?
@@ -114,7 +114,7 @@ package final class CompiledTypeInputs: Sendable {
     package let types: CompiledTypeContext
 
     package init(
-        compilation: CompiledSpecification,
+        compilation: LoweredModule,
         types: CompiledTypeContext,
         resolveSourceType: (String) throws -> CompiledValueType
     ) throws {
@@ -122,7 +122,7 @@ package final class CompiledTypeInputs: Sendable {
             let abstractInputs = try CompiledTypeInputs(compilation: refinement.abstract,
                 types: types, resolveSourceType: resolveSourceType)
             return .init(id: refinement.id, name: refinement.name, instance: refinement.instance, operator: refinement.operator,
-                abstract: try CompiledProgram(inputs: abstractInputs),
+                abstract: try IRProgram(inputs: abstractInputs),
                 variableMappings: refinement.variableMappings)
         }
         generatedRefinements = compilation.generatedRefinements

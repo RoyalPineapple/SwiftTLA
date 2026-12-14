@@ -14,10 +14,10 @@ import SwiftTLAMacros
         }
         """)
 
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: [cameraModeDefinition]))
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: [cameraModeDefinition]))
         #expect(parsed.invariants.first?.body == .equal(.variable("mode"), .value(.string("idle"))))
         #expect(
-            SpecParser.decodeStateExpr(try parseSpecTestExpression("CameraMode.idle"))
+            ModelParser.decodeStateExpr(try parseSpecTestExpression("CameraMode.idle"))
                 == .recordAccess(.variable("CameraMode"), "idle")
         )
     }
@@ -31,7 +31,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: [cameraModeDefinition]))
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: [cameraModeDefinition]))
         #expect(parsed.invariants.count == 1)
         #expect(parsed.invariants[0].body == .equal(.variable("mode"), .value(.string("idle"))))
     }
@@ -45,14 +45,14 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: [cameraModeDefinition]))
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: [cameraModeDefinition]))
         #expect(parsed.actions.count == 1)
         #expect(parsed.actions[0].body == .assign(.named("mode"), .value(.string("live"))))
     }
 
     @Test("qualified formal Action parses as an action declaration")
     func parsesQualifiedFormalAction() throws {
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure("""
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure("""
         {
             SwiftTLA.Action("advance") {
                 count.becomes(count + 1)
@@ -82,7 +82,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
         #expect(parsed.diagnostics.isEmpty)
         #expect(parsed.actions.count == 1)
         let action = try #require(parsed.actions.first)
@@ -95,7 +95,7 @@ import SwiftTLAMacros
     }
 
     @Test func declaredActionParametersRetainSourceAndFormalNames() throws {
-        let parsed = SpecParser.parseSpecClosure(named: "Parameters", try parseSpecTestClosure("""
+        let parsed = ModelParser.parseSpecClosure(named: "Parameters", try parseSpecTestClosure("""
         {
             let choice = ActionParameter("selection", values: [1, 2])
             Action("choose", parameters: [choice]) {
@@ -111,7 +111,7 @@ import SwiftTLAMacros
     }
 
     @Test func mutableActionParameterDeclarationsAreRejected() throws {
-        let parsed = SpecParser.parseSpecClosure(named: "Parameters", try parseSpecTestClosure("""
+        let parsed = ModelParser.parseSpecClosure(named: "Parameters", try parseSpecTestClosure("""
         {
             var choice = ActionParameter("selection", values: [1, 2])
         }
@@ -135,7 +135,7 @@ import SwiftTLAMacros
         }
         """
 
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure(source))
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure(source))
 
         try #require(parsed.diagnostics.isEmpty)
         #expect(parsed.actions[0].bindings.map(\.name) == ["from", "to", "round"])
@@ -158,7 +158,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
         #expect(parsed.actions.isEmpty)
         #expect(parsed.diagnostics.map(\.message) == [
             "Parameterized action 'transfer' parameter 'source' requires an explicitly written finite values array.",
@@ -178,7 +178,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
         #expect(parsed.actions.isEmpty)
         #expect(parsed.diagnostics.map(\.message) == [
@@ -214,7 +214,7 @@ import SwiftTLAMacros
             }
         }
         """
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure(source))
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure(source))
         #expect(parsed.invariants.isEmpty)
         let diagnostic = try #require(parsed.diagnostics.first)
         #expect(diagnostic.source == statement)
@@ -231,7 +231,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: [cameraModeDefinition]))
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: [cameraModeDefinition]))
         #expect(parsed.invariants.isEmpty)
         #expect(parsed.diagnostics.map(\.message) == [
             "Invariant 'bad' contains an unsupported invariant expression."
@@ -250,7 +250,7 @@ import SwiftTLAMacros
             parserTestEnum("CameraMode", cases: ["idle": .string("idle"), "error": .string("error")])
         ]
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: enums))
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: enums))
         #expect(parsed.invariants.count == 1)
         #expect(parsed.invariants[0].body == .notEqual(.variable("mode"), .value(.string("error"))))
     }
@@ -263,7 +263,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: [cameraModeDefinition]))
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: [cameraModeDefinition]))
         #expect(parsed.variables.count == 1)
         let variable = try #require(parsed.variables.first)
         #expect(variable.name == "mode")

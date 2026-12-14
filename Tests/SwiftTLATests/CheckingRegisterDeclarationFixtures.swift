@@ -3,7 +3,7 @@
 @testable import SwiftTLANativeCompiler
 
 func checkingRegisterDeclarationSpec() throws -> TLASpec {
-    SpecParser.parseSpecClosure(named: "InitializedCheckingRegisters", try parseSpecTestClosure("""
+    ModelParser.parseSpecClosure(named: "InitializedCheckingRegisters", try parseSpecTestClosure("""
         { scope in
             let initialFreeze = scope.parameter(as: Int.self, in: 0...999)
             let firstFreeze = scope.checkingRegister(as: Int.self, initial: initialFreeze)

@@ -29,7 +29,7 @@ struct SequenceMappingTests {
     @Test("an initial mapping over one through a length builds its array directly, without a set, a sort or a dictionary")
     func directInitialArray() throws {
         let program = try compiledFixture(ConfiguredSequenceMapping.self, in: "SequenceMappingFixtures.swift").program
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program,
+        var emitter = SwiftEmitter(model: try MacroCompilation(program: program,
             surface: GeneratedSurface(typeName: "ConfiguredSequenceMapping")))
         let machine = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(machine.contains("sequenceOffsets(length:"))

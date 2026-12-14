@@ -36,7 +36,7 @@ private func renderedLocalOperatorExpression(_ body: StateExpr) throws -> String
     definitions: [.init(name: "Rendered", parameters: [], body: body)], initial: call("Rendered"))
 }
 
-private func compiledLocalOperatorSpecification(_ body: StateExpr) throws -> CompiledSpecification {
+private func compiledLocalOperatorSpecification(_ body: StateExpr) throws -> LoweredModule {
   try TLASpec(
     name: "LocalOperatorCompilation",
     variables: [],
@@ -168,7 +168,7 @@ struct LocalOperatorTests {
         LocalOperator("Bounded", \(declaration))
       ], StateExpr.operatorApplication(.reference("Bounded", arity: 0), []))
       """)
-    #expect(SpecParser.decodeStateExpr(expression) == nil)
+    #expect(ModelParser.decodeStateExpr(expression) == nil)
   }
 
   @Test("an explicitly absent local operator domain remains unbounded")
@@ -178,13 +178,13 @@ struct LocalOperatorTests {
         LocalOperator("Constant", parameters: [], domain: nil, body: 7)
       ], StateExpr.operatorApplication(.reference("Constant", arity: 0), []))
       """)
-    let decoded = try #require(SpecParser.decodeStateExpr(expression))
+    let decoded = try #require(ModelParser.decodeStateExpr(expression))
     #expect(try compiledValue(decoded) == .int(7))
   }
 
   @Test("bounded local calls compile identically from parser and builder syntax")
   func boundedLocalCallsHaveOneCompiledForm() throws {
-    let parsed = try #require(SpecParser.decodeStateExpr(try parseExpression("""
+    let parsed = try #require(ModelParser.decodeStateExpr(try parseExpression("""
       StateExpr.letIn([
         LocalOperator(
           "Count",
@@ -249,7 +249,7 @@ struct LocalOperatorTests {
 
   @Test("operator calls compile identically from parser and builder syntax")
   func operatorCallsHaveOneCompiledForm() throws {
-    let parsed = try #require(SpecParser.decodeStateExpr(try parseExpression("""
+    let parsed = try #require(ModelParser.decodeStateExpr(try parseExpression("""
       StateExpr.letIn([
         LocalOperator(
           "AddOne",
@@ -400,7 +400,7 @@ struct LocalOperatorTests {
     }
     """
     let closure = try parseClosure(source)
-    let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+    let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
     #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
     #expect(parsed.formalOperatorDefinitions.count == 1)
@@ -457,7 +457,7 @@ struct LocalOperatorTests {
     }
     """
     let closure = try parseClosure(source)
-    let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+    let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
     #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
     let definition = try #require(parsed.formalOperatorDefinitions.first)
@@ -558,7 +558,7 @@ struct LocalOperatorTests {
     }
     """
     let closure = try parseClosure(source)
-    let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+    let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
     #expect(parsed.diagnostics.contains { $0.message.contains("FormalDefinition requires") })
   }
@@ -661,7 +661,7 @@ struct LocalOperatorTests {
   func parserRetainsLocalOperators() throws {
     let source = "StateExpr.letIn([LocalOperator(\"Truth\", parameters: [\"value\"], domain: StateExpr.integerRange(0, 1), body: true)], true)"
     let syntax = try parseExpression(source)
-    let parsed = SpecParser.decodeStateExpr(syntax)
+    let parsed = ModelParser.decodeStateExpr(syntax)
     let expected: StateExpr = .letIn(
       [LocalOperator(
         "Truth",

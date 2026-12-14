@@ -24,7 +24,7 @@ struct InitializerDependencyOrderTests {
             ("independent", .value(.int(11))),
             ("literal", .value(.int(7))),
         ]).compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let copy = try #require(program.layout.variables.first { $0.declaration.name == "copy" }?.id)
         let independent = try #require(program.layout.variables.first { $0.declaration.name == "independent" }?.id)
         let literal = try #require(program.layout.variables.first { $0.declaration.name == "literal" }?.id)
@@ -42,7 +42,7 @@ struct InitializerDependencyOrderTests {
                 return
             }
             if initializer.variable == copy {
-                let missingLiteral = CompiledEvaluator(variableValues: [independent: .integer(11)],
+                let missingLiteral = IREvaluator(variableValues: [independent: .integer(11)],
                     operators: compilation.semantics.operators, functions: program.functions)
                 do {
                     _ = try missingLiteral.evaluate(expression)
@@ -51,7 +51,7 @@ struct InitializerDependencyOrderTests {
                     #expect(missing == literal)
                 }
             }
-            let evaluator = CompiledEvaluator(variableValues: prefix,
+            let evaluator = IREvaluator(variableValues: prefix,
                 operators: compilation.semantics.operators, functions: program.functions)
             let previous = prefix.updateValue(try evaluator.evaluate(expression), forKey: initializer.variable)
             #expect(previous == nil)
@@ -78,7 +78,7 @@ struct InitializerDependencyOrderTests {
         let spec = TLASpec(name: "TinyInitializers", variables: variables, actions: [], invariants: [])
         let context = "dependencies \(dependencies), declarations \(declarations)"
 
-        let compilation: CompiledSpecification
+        let compilation: LoweredModule
         do {
             compilation = try spec.compile()
         } catch let diagnostic as CompilationDiagnostic {

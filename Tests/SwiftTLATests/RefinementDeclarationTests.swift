@@ -80,7 +80,7 @@ struct RefinementDeclarationTests {
     }
     let compilation = try source.compile()
     let inputs = try SourceTypeResolver().resolve(in: compilation)
-    let program = try CompiledProgram(inputs: inputs)
+    let program = try IRProgram(inputs: inputs)
     for refinements in [inputs.refinements, program.refinements] {
       #expect(refinements.map(\.name) == ["SecondClaim", "FirstClaim"])
       #expect(refinements.map(\.id) == compilation.refinements.map(\.id))
@@ -110,7 +110,7 @@ struct RefinementDeclarationTests {
       instance
       Refinement(_name: "Refines", instance: instance, mappings: [.init(value, from: count)])
     }
-    let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: concrete.compile()))
+    let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: concrete.compile()))
     let refinement = try #require(program.refinements.first)
     #expect(refinement.name == "Refines")
     #expect(refinement.abstract.variableTypes.values.allSatisfy { $0 == .int })
@@ -224,7 +224,7 @@ struct RefinementDeclarationTests {
     }
     """
     let closure = try #require(Parser.parse(source: source).statements.first?.item.as(ClosureExprSyntax.self))
-    let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+    let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
     #expect(parsed.diagnostics.isEmpty)
     #expect(parsed.moduleInstances.count == 1)
@@ -268,7 +268,7 @@ struct RefinementDeclarationTests {
     }
     """
     let closure = try #require(Parser.parse(source: source).statements.first?.item.as(ClosureExprSyntax.self))
-    let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+    let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
     #expect(parsed.diagnostics.isEmpty)
     #expect(parsed.refinements.first?.operator == .liveSpec)

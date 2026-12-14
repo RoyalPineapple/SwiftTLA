@@ -1,4 +1,4 @@
-extension CompiledProgram {
+extension IRProgram {
     /// Which extra arithmetic operators a scalar root needs when it uses wire integers.
     /// Nil leaves the module on ordinary TLA+ integers.
     var configuredInt64Arithmetic: Set<CompiledOperation>? {
@@ -91,7 +91,7 @@ extension CompiledProgram {
         }
     }
 
-    private func hasConfiguredLiteral(_ expression: CompiledExpression, type: CompiledValueType) -> Bool {
+    private func hasConfiguredLiteral(_ expression: IRExpr, type: CompiledValueType) -> Bool {
         guard expression.resultType == type, expression.children.isEmpty else { return false }
         switch (type, expression.operation) {
         case (.int, .value(.integer)), (.bool, .value(.boolean)): return true
@@ -113,12 +113,12 @@ extension CompiledProgram {
         }
     }
 
-    private func isConfiguredLiteralSet(_ expression: CompiledExpression, element: CompiledValueType) -> Bool {
+    private func isConfiguredLiteralSet(_ expression: IRExpr, element: CompiledValueType) -> Bool {
         expression.operation == .setLiteral && expression.resultType == .set(element)
             && expression.children.allSatisfy { hasConfiguredLiteral($0, type: element) }
     }
 
-    private func isConfiguredIntegerParameterDomain(_ domain: CompiledExpression) -> Bool {
+    private func isConfiguredIntegerParameterDomain(_ domain: IRExpr) -> Bool {
         guard domain.resultType == .set(.int) else { return false }
         if case .value(.set(let members)) = domain.operation {
             return domain.children.isEmpty && members.allSatisfy {
@@ -131,12 +131,12 @@ extension CompiledProgram {
             && domain.children.count == 2 && domain.children.allSatisfy { hasConfiguredLiteral($0, type: .int) }
     }
 
-    private static func isWideLiteral(_ expression: CompiledExpression) -> Bool {
+    private static func isWideLiteral(_ expression: IRExpr) -> Bool {
         guard case .value(.integer(let value)) = expression.operation else { return false }
         return Int32(exactly: value) == nil
     }
 
-    private func supportsConfiguredAction(_ root: CompiledActionExpr, needsWide: inout Bool,
+    private func supportsConfiguredAction(_ root: IRAction, needsWide: inout Bool,
                                           extendedArithmetic: inout Set<CompiledOperation>) -> Bool {
         var pending = [root]
         while let node = pending.popLast() {
@@ -175,7 +175,7 @@ extension CompiledProgram {
     }
 
     private func supportsConfiguredExpression(
-        _ root: CompiledExpression, allowsArithmetic: Bool, needsWide: inout Bool,
+        _ root: IRExpr, allowsArithmetic: Bool, needsWide: inout Bool,
         extendedArithmetic: inout Set<CompiledOperation>
     ) -> Bool {
         var pending = [(root, allowsArithmetic)]

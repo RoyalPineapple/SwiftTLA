@@ -27,7 +27,7 @@ import SwiftTLAMacros
 ///
 /// The statements of a step run in order, and each reads what the ones before it wrote.
 ///
-/// It replaces `FormalModuleClosure.validateImportedSymbols`. Each line of that code maps to a step:
+/// It replaces `ModuleLinker.validateImportedSymbols`. Each line of that code maps to a step:
 ///
 ///     for entry in entries {                                  -> `nextModule`
 ///         var symbols = Set(recursiveFuncs + definitions)     -> `nextLocal`, `insert`

@@ -114,7 +114,7 @@ struct ProcessFairnessExemptionTests {
         #expect(strictObligation.contains("ncs(_process)"))
         #expect(!relaxedObligation.contains("ncs(_process)"))
         #expect(relaxedObligation.contains("cs(_process)"))
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(
             in: syntaxSpecification(ScenarioFairnessSelectionModel.self, in: "ProcessFairnessExemptionFixtures.swift")))
         let profile = try #require(program.behavior.fairnessProfiles.first)
         let module = try program.renderModule().renderedModuleSource
@@ -255,7 +255,7 @@ struct ProcessFairnessExemptionTests {
                 invalidFairness
             }
             """
-            let parsed = SpecParser.parseSpecClosure(named: "InvalidFairness", try parseSpecTestClosure(source),
+            let parsed = ModelParser.parseSpecClosure(named: "InvalidFairness", try parseSpecTestClosure(source),
                 sourceTypes: .init(enums: [parserTestEnum("Step", cases: ["ncs": .string("ncs")])]))
             #expect(!parsed.diagnostics.isEmpty)
             #expect(throws: SourceParseDiagnostic.self) { _ = try parsed.compile() }

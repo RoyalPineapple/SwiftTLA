@@ -233,8 +233,8 @@ private struct PlainArraySteps: Equatable {
 /// The one step body of each action whose collection writes change the collection in place, by action name.
 private func inPlaceCommits<Model>(_ model: Model.Type) throws -> [String: String] {
     let compilation = try syntaxSpecification(model, in: "InPlaceCollectionStepFixtures.swift")
-    let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-    var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
+    let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+    var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
     var functions: [String: String] = [:]
     for member in try emitter.machineMembers() {
         if let function = member.as(FunctionDeclSyntax.self) { functions[function.name.text] = function.description }

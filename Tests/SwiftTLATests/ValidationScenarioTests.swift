@@ -39,7 +39,7 @@ struct ValidationScenarioTests {
         #expect(graph.transitions.count == 3)
         #expect(try compiledFixture(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift").render(validation: scenario).tlaBundle.tla.contains("BeyondLimit == ~("))
         let compiled = try syntaxSpecification(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let binding = try #require(program.behavior.validationScenarios.first?.bindings.values.first)
         #expect(binding.resultType == .int)
         #expect(binding.operation == .value(.integer(2)))
@@ -72,7 +72,7 @@ struct ValidationScenarioTests {
         spec.validationScenarios = [.init(name: original.name, bindings: bindings)]
         #expect(throws: CompilationDiagnostic.self) {
             let compilation = try spec.compile()
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         }
     }
 
@@ -113,7 +113,7 @@ struct ValidationScenarioTests {
             (temporal.reference, .violated)
         ]
         let compiled = try spec.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let scenario = try #require(program.behavior.validationScenarios.first)
         #expect(scenario.expectations[try #require(program.behavior.invariants.first).id] == .violated)
         #expect(scenario.expectations[try #require(program.behavior.reachabilityProperties.first).id] == .satisfied)

@@ -33,7 +33,7 @@ struct OrderedAssignmentLoweringTests {
             }
         }
         let compiled = try spec.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         #expect(program.requiresOrderedIntOutput(action.id))
         let rendered = try compiled.productExport()
@@ -174,9 +174,9 @@ struct OrderedAssignmentLoweringTests {
             (constantInitialSpec, ("", "initial: +(-(-(1 + 2)))")),
         ]
         for (specification, sourceDomain) in domains {
-            let program: CompiledProgram
+            let program: IRProgram
             do {
-                program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+                program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
             } catch {
                 Issue.record("Accepted Int builder failed compilation for \(sourceDomain?.initializer ?? "existing domain"): \(error)")
                 continue
@@ -202,14 +202,14 @@ struct OrderedAssignmentLoweringTests {
                 """
                 let parsed = try orderedSource(source).parsed
                 try #require(parsed.diagnostics.isEmpty)
-                let parsedProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsed.compile()))
+                let parsedProgram = try IRProgram(inputs: SourceTypeResolver().resolve(in: parsed.compile()))
                 // Keep failed source agreement from hiding later source cases in output generation.
                 _ = try parsedProgram.renderModule()
-                var parsedEmitter = NativeSwiftEmitter(model: try MacroCompilation(program: parsedProgram, surface: GeneratedSurface(typeName: "OrderedAssignment")))
+                var parsedEmitter = SwiftEmitter(model: try MacroCompilation(program: parsedProgram, surface: GeneratedSurface(typeName: "OrderedAssignment")))
                 _ = try parsedEmitter.machineMembers()
             }
             _ = try program.renderModule()
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedAssignment")))
+            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedAssignment")))
             let members = try emitter.machineMembers()
             if sourceDomain?.initializer == "initial: Int.min" {
                 let initial = try #require(members.first {
@@ -302,7 +302,7 @@ struct OrderedAssignmentLoweringTests {
                 try #require(parsedControl.diagnostics.isEmpty)
                 try OrderedIntSourceWitness.verify(collision.closure, parsed: parsedControl, enums: collision.enums,
                     authoredState: collision.state, header: collision.header)
-                let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsedControl.compile()))
+                let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: parsedControl.compile()))
                 let userPC = try #require(program.layout.variables.first {
                     $0.declaration.origin == .source && $0.declaration.name == "pc"
                 })
@@ -311,7 +311,7 @@ struct OrderedAssignmentLoweringTests {
                 #expect(hiddenPC != userPC.id)
                 #expect(hidden.declaration.name == (secondName == "pc_1" ? "pc_2" : "pc_1"))
                 _ = try program.renderModule()
-                var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
+                var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
                 _ = try emitter.machineMembers()
             }
         }
@@ -325,15 +325,15 @@ struct OrderedAssignmentLoweringTests {
             try #require(labeled.parsed.diagnostics.isEmpty)
             try OrderedIntSourceWitness.verify(labeled.closure, parsed: labeled.parsed, enums: labeled.enums,
                 authoredState: labeled.state, header: labeled.header)
-            let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: labeled.parsed.compile()))
+            let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: labeled.parsed.compile()))
             let output = try program.renderModule().renderedModuleSource
             #expect(output.contains("pc = \(literal)"))
             if label == "K" {
                 let failingSource = source.replacingOccurrences(of: " + 2", with: " + \(Int.max)")
                 let failing = try orderedSource(failingSource, actionCases: cases)
                 try #require(failing.parsed.diagnostics.isEmpty)
-                let failingProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: failing.parsed.compile()))
-                var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: failingProgram, surface: GeneratedSurface(typeName: "OrderedInt")))
+                let failingProgram = try IRProgram(inputs: SourceTypeResolver().resolve(in: failing.parsed.compile()))
+                var emitter = SwiftEmitter(model: try MacroCompilation(program: failingProgram, surface: GeneratedSurface(typeName: "OrderedInt")))
                 let initial = try #require(try emitter.machineMembers().first {
                     $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
                 })
@@ -399,13 +399,13 @@ struct OrderedAssignmentLoweringTests {
     }
 
     private func verifyInitializerSource(_ body: String, fields: [String] = ["first", "second"],
-                                         against altered: String? = nil) throws -> CompiledProgram {
+                                         against altered: String? = nil) throws -> IRProgram {
         let input = try orderedSource(body, fields: fields)
         let parsed = try altered.map { try orderedSource($0, fields: fields).parsed } ?? input.parsed
         try #require(parsed.diagnostics.isEmpty)
         try OrderedIntSourceWitness.verify(input.closure, parsed: parsed, enums: input.enums,
                                                authoredState: input.state, header: input.header)
-        return try CompiledProgram(inputs: SourceTypeResolver().resolve(in: parsed.compile()))
+        return try IRProgram(inputs: SourceTypeResolver().resolve(in: parsed.compile()))
     }
 
     @Test("Authored Int domains preserve their choices and failures")
@@ -415,7 +415,7 @@ struct OrderedAssignmentLoweringTests {
         let source = initializerSource(".oneOf(IntRange(0, through: 1))", ".oneOf(\(choice))")
         let program = try verifyInitializerSource(source)
         _ = try program.renderModule()
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
+        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
         _ = try emitter.machineMembers()
         for (old, new) in [
             ("through: 1", "through: 2"), (" == 0", " != 0"), (read + " == 0", "0 == 0"),
@@ -444,7 +444,7 @@ struct OrderedAssignmentLoweringTests {
                       -1_000_000_000_000_000_000, -1_000_000_000_000_000_001] {
             let program = try verifyInitializerSource(initializerSource(".value(1)", ".value(State.initial(\\.first) + \(value))"))
             _ = try program.renderModule()
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
+            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
             _ = try emitter.machineMembers()
         }
         for spelling in ["0x1", "0b1", "0o1", "1_000", "-0x8000000000000000"] {
@@ -473,7 +473,7 @@ struct OrderedAssignmentLoweringTests {
             let source = initializerSource(".value(\(first))", second, third: third)
             let program = try verifyInitializerSource(source, fields: fields)
             _ = try program.renderModule()
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
+            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
             _ = try emitter.machineMembers()
             for mutant in [
                 initializerSource(".value(8)", second, third: third),
@@ -560,12 +560,12 @@ struct OrderedAssignmentLoweringTests {
     }
 
     private func compiledResult(
-        _ action: CompiledActionExpr, program: CompiledProgram
+        _ action: IRAction, program: IRProgram
     ) throws -> [String: Symbol] {
         let names = Dictionary(uniqueKeysWithValues: program.layout.variables.map { ($0.id, $0.declaration.name) })
         let original = initial(program.layout.variables.map(\.declaration.name))
         var writes: [String: Symbol] = [:]
-        func value(_ expression: CompiledExpression, bindings: [BinderID: Symbol]) throws -> Symbol {
+        func value(_ expression: IRExpr, bindings: [BinderID: Symbol]) throws -> Symbol {
             guard expression.children.isEmpty else { throw InvalidShape.lowered }
             switch expression.operation {
             case .stateVariable(let id):
@@ -579,7 +579,7 @@ struct OrderedAssignmentLoweringTests {
             default: throw InvalidShape.lowered
             }
         }
-        func visit(_ action: CompiledActionExpr, bindings: [BinderID: Symbol]) throws {
+        func visit(_ action: IRAction, bindings: [BinderID: Symbol]) throws {
             switch action {
             case .define(let id, let expression, let body):
                 guard bindings[id] == nil else { throw InvalidShape.lowered }
@@ -710,10 +710,10 @@ struct OrderedAssignmentLoweringTests {
             }, actions: [], invariants: [])
             specification.sourceAtomicSteps = [AtomicStep(model: .init(
                 label: .init(name: "advance"), statements: source))]
-            let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+            let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
             let compiled = try #require(program.behavior.actions.first)
             #expect(try compiledResult(compiled.body, program: program) == expected)
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedAssignmentPrefix")))
+            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedAssignmentPrefix")))
             _ = try emitter.machineMembers()
 
             let module = try program.renderModule().renderedModuleSource
@@ -736,7 +736,7 @@ struct OrderedAssignmentLoweringTests {
         }, actions: [], invariants: [])
         specification.sourceAtomicSteps = [AtomicStep(model: .init(
             label: .init(name: "advance"), statements: statements))]
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
         let module = try program.renderModule().renderedModuleSource
         let header = "advance == "
         let declarations = module.split(separator: "\n").filter { $0.hasPrefix(header) }
@@ -759,7 +759,7 @@ struct OrderedAssignmentLoweringTests {
         let captures: Set = [first, second]
         #expect(captures.count == 2 && captures.isDisjoint(with: ["__atomic_0", "__atomic_1"]))
         #expect(read == first)
-        _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
     }
 
     @Test("A control-free #spec loop preserves ordered source writes through both emitters")
@@ -768,7 +768,7 @@ struct OrderedAssignmentLoweringTests {
         let sourceStep = try #require(specification.sourceAlgorithms.first?.model.sequentialSteps.first)
         let roots = ["first", "second"]
         let expected = try sourceResult(sourceStep.statements, roots: roots)
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
         let action = try #require(program.behavior.actions.first)
         #expect(try compiledResult(action.body, program: program) == expected)
 
@@ -777,7 +777,7 @@ struct OrderedAssignmentLoweringTests {
         let declarations = module.split(separator: "\n").filter { $0.hasPrefix(header) }
         let declaration = try #require(declarations.count == 1 ? declarations[0].dropFirst(header.count) : nil)
         #expect(try renderedResult(String(declaration), roots: roots) == expected)
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedAlgorithmCopyProofModel")))
+        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedAlgorithmCopyProofModel")))
         _ = try emitter.machineMembers()
 
         let machine = try OrderedAlgorithmCopyProofModel.Machine.makeMachine()
@@ -794,7 +794,7 @@ struct OrderedAssignmentLoweringTests {
         let lowered = try specification.loweredSourceModel()
         #expect(lowered.orderedIntActionNames == Set(["copy", "finish",
             CompilerControlSymbol.terminatingAction.rawValue]))
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
         let action = try #require(program.behavior.actions.first)
         #expect(program.requiresOrderedIntOutput(action.id))
 
@@ -866,7 +866,7 @@ struct OrderedAssignmentLoweringTests {
             actions: [], invariants: [])
         specification.sourceAtomicSteps = [step]
         let inputs = try SourceTypeResolver().resolve(in: specification.compile())
-        let program = try CompiledProgram(inputs: inputs)
+        let program = try IRProgram(inputs: inputs)
         let untypedAction = try #require(inputs.semantics.behavior.actions.first)
         let compiledAction = try #require(program.behavior.actions.first)
         #expect(untypedAction.id == compiledAction.id)
@@ -879,7 +879,7 @@ struct OrderedAssignmentLoweringTests {
             var varied = specification
             varied.sourceAtomicSteps = [AtomicStep(model: step.model,
                 bindings: [ActionBinding(name: "member", values: members.map(TLAValue.int))])]
-            let variedProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: varied.compile()))
+            let variedProgram = try IRProgram(inputs: SourceTypeResolver().resolve(in: varied.compile()))
             try #require(variedProgram.behavior.actions.first?.bindings.first?.literalMembers?.count == 2)
             do {
                 _ = try variedProgram.renderModule()

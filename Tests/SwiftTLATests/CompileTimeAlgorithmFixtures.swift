@@ -23,7 +23,7 @@ enum NumberedDependencies {
     }
 }
 
-/// The variable-initialization ordering `CompiledLowerer.orderedInitializations` ran before the
+/// The variable-initialization ordering `Lowerer.orderedInitializations` ran before the
 /// `DependencyOrder` machine replaced it, over declaration numbers. It is kept here only as the witness
 /// the generated machine is compared with. It returns the declarations placed before a stall, and the
 /// cycle, which is empty when every declaration was placed.
@@ -60,7 +60,7 @@ func handWrittenInitializationOrder(_ dependencies: [[Int]]) -> (order: [Int], c
     return (ordered, [])
 }
 
-/// The search for recursive local operators `CompiledLowerer` ran before a generated machine
+/// The search for recursive local operators `Lowerer` ran before a generated machine
 /// replaced it, over operator numbers. Kept here only as a witness.
 func handWrittenRecursiveOperators(_ successors: [[Int]]) -> Set<Int> {
     let localIDs = Set(successors.indices.map { $0 + 1 })
@@ -110,7 +110,7 @@ struct DepthFirstWalk: Equatable, CustomStringConvertible {
     }
 }
 
-/// The recursive search `FormalModuleClosure.resolve` and `TLAModuleBundle.validateDeclaredClosure` ran
+/// The recursive search `ModuleLinker.resolve` and `TLAModuleBundle.validateDeclaredClosure` ran
 /// before the `PostOrderClosure` machine replaced them, over node numbers, started from each root in
 /// turn that it has not visited. Kept here only as the witness.
 func handWrittenWalk(_ successors: [[Int]], roots: [Int]) -> DepthFirstWalk {

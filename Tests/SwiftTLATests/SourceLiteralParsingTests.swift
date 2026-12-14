@@ -10,7 +10,7 @@ import SwiftTLAMacros
     @Test("escaped source string preserves its formal value")
     func preservesEscapedStringLiteral() throws {
         #expect(
-            SpecParser.decodeStateExpr(try parseSpecTestExpression(#""alpha\"beta""#))
+            ModelParser.decodeStateExpr(try parseSpecTestExpression(#""alpha\"beta""#))
                 == .value(.string("alpha\"beta"))
         )
     }

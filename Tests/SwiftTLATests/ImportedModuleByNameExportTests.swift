@@ -15,7 +15,7 @@ struct ImportedModuleByNameExportTests {
     private let value = Var<Int>("value", 3)
 
     private func export(_ spec: TLASpec) throws -> RenderedModule {
-        try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile())).renderModule()
+        try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile())).renderModule()
     }
 
     private func arithmetic(_ name: String, kind: FormalModuleParameterKind = .constant) -> TLASpec {

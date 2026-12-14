@@ -95,6 +95,6 @@ struct SourceLayoutIndependentOutputTests {
         let model = try CompiledModel(source: "// Leading text moves every offset.\n" + tiny, declarationNamed: "Tiny")
         let tla = try model.render().tlaBundle.root.tla
         #expect(tla.contains(expected), "\(tla)")
-        #expect(!tla.contains("SpecParser"))
+        #expect(!tla.contains("ModelParser"))
     }
 }

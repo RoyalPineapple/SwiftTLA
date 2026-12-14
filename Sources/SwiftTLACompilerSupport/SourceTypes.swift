@@ -538,7 +538,7 @@ private extension AuthoredSwiftType {
 }
 
 extension SourceTypeResolver {
-    package func resolve(in compilation: CompiledSpecification) throws -> CompiledTypeInputs {
+    package func resolve(in compilation: LoweredModule) throws -> CompiledTypeInputs {
         let namedDomains = self.namedDomains
         let formalNames = Dictionary(uniqueKeysWithValues: namedDomains.keys.map {
             ($0, TokenSyntax.identifier($0).sourceIdentifierName)

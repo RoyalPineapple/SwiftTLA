@@ -11,18 +11,18 @@ import SwiftTLAMacros
 @Suite(.serialized) struct StateExprMemberAccessTests {
     @Test func parseKnownProperties() throws {
         let s: StateExpr = .variable("s")
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("s.cardinality")) == StateExpr.cardinality(s))
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("s.flattened")) == StateExpr.unionAll(s))
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("s.subsets")) == StateExpr.powerSet(s))
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("s.domain")) == StateExpr.domain(s))
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("s.count")) == StateExpr.tupleLength(s))
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("s.head")) == StateExpr.tupleHead(s))
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("s.tail")) == StateExpr.tupleTail(s))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("s.cardinality")) == StateExpr.cardinality(s))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("s.flattened")) == StateExpr.unionAll(s))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("s.subsets")) == StateExpr.powerSet(s))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("s.domain")) == StateExpr.domain(s))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("s.count")) == StateExpr.tupleLength(s))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("s.head")) == StateExpr.tupleHead(s))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("s.tail")) == StateExpr.tupleTail(s))
     }
 
     @Test func parseUnknownPropertyAsRecordAccess() throws {
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("msg.type")) == StateExpr.recordAccess(.variable("msg"), "type"))
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression("ballot.val")) == StateExpr.recordAccess(.variable("ballot"), "val"))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("msg.type")) == StateExpr.recordAccess(.variable("msg"), "type"))
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression("ballot.val")) == StateExpr.recordAccess(.variable("ballot"), "val"))
     }
 
     @Test("Raw expression members retain source shapes and local shadowing",
@@ -119,6 +119,6 @@ import SwiftTLAMacros
                 : .cardinality(.domain(.variable("storedLookup")))
             #expect(body == expected(value))
         }
-        _ = try CompiledProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: parsed.compile()))
+        _ = try IRProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: parsed.compile()))
     }
 }

@@ -131,8 +131,8 @@ private enum CompilerPipelineInitializationModel {
 struct CompilerPipelineCanonicalizationTests {
     @Test("Equal-looking expression occurrences remain distinct while copies keep identity")
     func preservesCompiledExpressionOccurrenceIdentity() throws {
-        let row = CompiledExpression(operation: .value(.integer(7)), resultType: .int, children: [])
-        let separate = CompiledExpression(operation: row.operation, resultType: row.resultType, children: row.children)
+        let row = IRExpr(operation: .value(.integer(7)), resultType: .int, children: [])
+        let separate = IRExpr(operation: row.operation, resultType: row.resultType, children: row.children)
         let copy = row
         #expect(row.hasSameOccurrence(as: copy))
         #expect(!row.hasSameOccurrence(as: separate))
@@ -165,7 +165,7 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("compiler-generated binders are formal identifiers")
     func generatedBindersUseFormalIdentifiers() {
-        let name = generatedBinderName(file: "Module/SpecParser+Algorithm.swift", line: 12, column: 3)
+        let name = generatedBinderName(file: "Module/ModelParser+Algorithm.swift", line: 12, column: 3)
 
         #expect(name == "__binder_SpecParser_Algorithm_12_3")
         #expect(isFormalIdentifier(name))
@@ -217,7 +217,7 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("resolved state types survive lowering and contribute to compilation identity")
     func resolvedStateTypeIdentity() throws {
-        func compilation(_ type: CompiledValueType) throws -> CompiledSpecification {
+        func compilation(_ type: CompiledValueType) throws -> LoweredModule {
             try TLASpec(name: "ResolvedStateType", variables: [
                 NamedVar(name: "items", initialization: .expression(.tupleLiteral([])),
                     resolvedValueType: type, origin: .source)
@@ -441,11 +441,11 @@ struct CompilerPipelineCanonicalizationTests {
             invariants: []
         )
         let loweredSource = TLASpec(name: "LoweredSource", variables: [], actions: [], invariants: [])
-        let closure = try FormalModuleClosure.resolve(root: layoutSource)
-        var lowerer = CompiledLowerer(
+        let closure = try ModuleLinker.resolve(root: layoutSource)
+        var lowerer = Lowerer(
             spec: layoutSource,
             closure: closure,
-            layout: CompiledLayout(source: layoutSource)
+            layout: DeclTable(source: layoutSource)
         )
 
         do {
@@ -564,13 +564,13 @@ struct CompilerPipelineCanonicalizationTests {
 
     @Test("program-counter layout detection uses declaration origin")
     func programCounterLayoutDetectionUsesOrigin() {
-        let sourceNamedPC = CompiledLayout(source: TLASpec(
+        let sourceNamedPC = DeclTable(source: TLASpec(
             name: "SourceNamedPC",
             variables: [.init(name: "pc", initialization: .value(.int(0)), origin: .source)],
             actions: [],
             invariants: []
         ))
-        let compilerControl = CompiledLayout(source: TLASpec(
+        let compilerControl = DeclTable(source: TLASpec(
             name: "CompilerControl",
             variables: [.init(name: "control", initialization: .value(.int(0)), origin: .programCounter)],
             actions: [],
@@ -766,7 +766,7 @@ struct CompilerPipelineCanonicalizationTests {
             Issue.record("Expected a compiled action binder")
             return
         }
-        let value = try CompiledEvaluator(
+        let value = try IREvaluator(
             variableValues: [counter: .integer(1)],
             operators: compilation.semantics.operators,
             bindings: .init().binding(.integer(1), to: binder)
@@ -878,7 +878,7 @@ struct CompilerPipelineCanonicalizationTests {
             Issue.record("Expected a compiled guard")
             return
         }
-        let value = try CompiledEvaluator(
+        let value = try IREvaluator(
             variableValues: [:],
             operators: compilation.semantics.operators
         ).evaluate(compiled)
@@ -1324,9 +1324,9 @@ struct CompilerPipelineCanonicalizationTests {
 
         #expect(initializationOrder == ["firstIndependent", "secondIndependent", "limit", "choice", "derived", "lastIndependent"])
 
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         try program.validateInitializationDependencies()
-        func reorderedProgram(_ program: CompiledProgram, positions: [Int]) throws -> CompiledProgram {
+        func reorderedProgram(_ program: IRProgram, positions: [Int]) throws -> IRProgram {
             try #require(program.behavior.initializations.count == positions.count)
             let source = program.behavior
             let reorderedInitials = positions.map { source.initializations[$0] }
@@ -1343,7 +1343,7 @@ struct CompilerPipelineCanonicalizationTests {
                 temporalProperties: source.temporalProperties, fairness: source.fairness,
                 fairnessProfiles: source.fairnessProfiles, constraint: source.constraint,
                 actionConstraint: source.actionConstraint, assume: source.assume)
-            return CompiledProgram(identity: program.identity, moduleMetadata: program.moduleMetadata,
+            return IRProgram(identity: program.identity, moduleMetadata: program.moduleMetadata,
                 moduleImports: program.moduleImports,
                 formalModuleReplacements: program.formalModuleReplacements,
                 requiredStandardModules: program.requiredStandardModules, layout: program.layout,
@@ -1386,7 +1386,7 @@ struct CompilerPipelineCanonicalizationTests {
             domainSpecification.variables[3] = .init(name: choice.name,
                 initialization: .memberOf(domain), generatedSwiftType: "Int", origin: choice.origin)
             let domainCompilation = try domainSpecification.compile()
-            let domainProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: domainCompilation))
+            let domainProgram = try IRProgram(inputs: SourceTypeResolver().resolve(in: domainCompilation))
             let altered = try reorderedProgram(domainProgram,
                 positions: domain == .integerSet ? [0, 1, 4, 2, 3, 5] : [0, 1, 2, 5, 3, 4])
             do {
@@ -1410,7 +1410,7 @@ struct CompilerPipelineCanonicalizationTests {
             fallible.variables[index] = .init(name: variable.name,
                 initialization: .expression(expression), generatedSwiftType: "Int", origin: variable.origin)
         }
-        let failureProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: fallible.compile()))
+        let failureProgram = try IRProgram(inputs: SourceTypeResolver().resolve(in: fallible.compile()))
         let failureOrder = failureProgram.behavior.initializations.map { entry in
             failureProgram.layout.variables[entry.variable.ordinal].declaration.name
         }
@@ -1440,7 +1440,7 @@ struct CompilerPipelineCanonicalizationTests {
             ], actions: [], invariants: [],
             formalOperatorDefinitions: [.init(name: "ReadSeed", parameters: [], body: .variable("seed"))]
         ).compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let source = program.behavior
         let reordered = CompiledBehavior(checkDeadlock: source.checkDeadlock,
             parameterDomains: source.parameterDomains,
@@ -1454,7 +1454,7 @@ struct CompilerPipelineCanonicalizationTests {
             temporalProperties: source.temporalProperties, fairness: source.fairness,
             fairnessProfiles: source.fairnessProfiles, constraint: source.constraint,
             actionConstraint: source.actionConstraint, assume: source.assume)
-        let altered = CompiledProgram(identity: program.identity, moduleMetadata: program.moduleMetadata,
+        let altered = IRProgram(identity: program.identity, moduleMetadata: program.moduleMetadata,
             moduleImports: program.moduleImports,
             formalModuleReplacements: program.formalModuleReplacements,
             requiredStandardModules: program.requiredStandardModules, layout: program.layout,

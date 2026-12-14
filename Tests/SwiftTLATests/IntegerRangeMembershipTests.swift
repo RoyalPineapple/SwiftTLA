@@ -12,7 +12,7 @@ struct IntegerRangeMembershipTests {
     func matchesIndependentBounds() throws {
         let specification = try syntaxSource(IntegerRangeMembershipModel.self, in: "IntegerRangeMembershipFixtures.swift")
         let compilation = try specification.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let checkedAction = try #require(program.behavior.actions.first)
         guard case .define(_, let checkedQuery, _) = checkedAction.body else {
             Issue.record("The checked membership lost its compiled value binding")
@@ -30,7 +30,7 @@ struct IntegerRangeMembershipTests {
                     #expect(machine.state.result == (lower <= value && value <= upper))
                     let bindings = CompiledBindings().binding(.integer(lower), to: lowerBinder)
                         .binding(.integer(upper), to: upperBinder).binding(.integer(value), to: valueBinder)
-                    let evaluator = CompiledEvaluator(variableValues: [:], operators: compilation.semantics.operators,
+                    let evaluator = IREvaluator(variableValues: [:], operators: compilation.semantics.operators,
                         functions: program.functions, bindings: bindings)
                     #expect(try evaluator.evaluate(checkedQuery) == .boolean(lower <= value && value <= upper))
                 }
@@ -44,7 +44,7 @@ struct IntegerRangeMembershipTests {
         try machine.send(.large)
         #expect(machine.state.result)
         let compilation = try syntaxSpecification(IntegerRangeMembershipModel.self, in: "IntegerRangeMembershipFixtures.swift")
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let action = try #require(program.behavior.actions.first {
             program.layout.actions[$0.id.ordinal].declaration.name == "large"
         })
@@ -56,22 +56,22 @@ struct IntegerRangeMembershipTests {
         for parameter in program.layout.parameters {
             bindings = bindings.binding(.integer(parameter.reference.name == "value" ? 4 : 0), to: parameter.binder)
         }
-        let evaluator = CompiledEvaluator(variableValues: [:], operators: compilation.semantics.operators,
+        let evaluator = IREvaluator(variableValues: [:], operators: compilation.semantics.operators,
             functions: program.functions, bindings: bindings)
         #expect(try evaluator.evaluate(query) == .boolean(true))
         try #require(query.operation == .in && query.children.count == 2)
         let range = query.children[1]
         try #require(range.operation == .integerRange && range.children.count == 2)
-        let singleton = CompiledExpression(operation: .setLiteral, resultType: .set(.int),
+        let singleton = IRExpr(operation: .setLiteral, resultType: .set(.int),
             children: [.init(operation: .value(.integer(4)), resultType: .int, children: [])])
-        let division = CompiledExpression(operation: .divide, resultType: .int, children: [
+        let division = IRExpr(operation: .divide, resultType: .int, children: [
             .init(operation: .value(.integer(1)), resultType: .int, children: []),
             .init(operation: .value(.integer(0)), resultType: .int, children: []),
         ])
-        let failed = CompiledExpression(operation: .setLiteral, resultType: .set(.int), children: [division])
-        let condition = CompiledExpression(operation: .value(.boolean(true)), resultType: .bool, children: [])
+        let failed = IRExpr(operation: .setLiteral, resultType: .set(.int), children: [division])
+        let condition = IRExpr(operation: .value(.boolean(true)), resultType: .bool, children: [])
         for (domain, expected) in [
-            (CompiledExpression(operation: .union, resultType: .set(.int), children: [range, singleton]), true),
+            (IRExpr(operation: .union, resultType: .set(.int), children: [range, singleton]), true),
             (.init(operation: .intersection, resultType: .set(.int), children: [range, singleton]), true),
             (.init(operation: .setDifference, resultType: .set(.int), children: [range, singleton]), false),
             (.init(operation: .ifThenElse, resultType: .set(.int), children: [condition, range, failed]), true),
@@ -80,15 +80,15 @@ struct IntegerRangeMembershipTests {
             (.init(operation: .setDifference, resultType: .set(.int), children: [
                 .init(operation: .integerSet, resultType: .set(.int), children: []), range]), false),
         ] {
-            let composed = CompiledExpression(operation: .in, resultType: .bool,
+            let composed = IRExpr(operation: .in, resultType: .bool,
                 children: [query.children[0], domain])
             #expect(try evaluator.evaluate(composed) == .boolean(expected))
         }
-        let nestedLower = CompiledExpression(operation: .ifThenElse, resultType: .int,
+        let nestedLower = IRExpr(operation: .ifThenElse, resultType: .int,
             children: [query, range.children[0], range.children[0]])
-        let nestedRange = CompiledExpression(operation: .integerRange, resultType: .set(.int),
+        let nestedRange = IRExpr(operation: .integerRange, resultType: .set(.int),
             children: [nestedLower, range.children[1]])
-        let nestedDomain = CompiledExpression(operation: .union, resultType: .set(.int),
+        let nestedDomain = IRExpr(operation: .union, resultType: .set(.int),
             children: [singleton, nestedRange])
         #expect(try evaluator.evaluate(.init(operation: .in, resultType: .bool,
             children: [query.children[0], nestedDomain])) == .boolean(true))
@@ -107,13 +107,13 @@ struct IntegerRangeMembershipTests {
             #expect(machine.snapshot == before)
         }
         let compilation = try syntaxSpecification(IntegerRangeMembershipModel.self, in: "IntegerRangeMembershipFixtures.swift")
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let zero = try #require(program.layout.variables.first { $0.declaration.name == "zero" }).id
         var bindings = CompiledBindings()
         for parameter in program.layout.parameters {
             bindings = bindings.binding(.integer(0), to: parameter.binder)
         }
-        let evaluator = CompiledEvaluator(variableValues: [zero: .integer(0)],
+        let evaluator = IREvaluator(variableValues: [zero: .integer(0)],
             operators: compilation.semantics.operators, functions: program.functions, bindings: bindings)
         let output = try program.renderModule()
         let aggregate = try #require(output.evaluationFailureDeclarations.first {

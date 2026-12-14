@@ -23,7 +23,7 @@ private enum Verdict: Equatable, CustomStringConvertible {
     }
 }
 
-/// The certification `CompiledProgram.validateInitializationDependencies` ran before the generated
+/// The certification `IRProgram.validateInitializationDependencies` ran before the generated
 /// machine replaced it, over variable numbers (the first `declared` are the declared variables). Kept
 /// here only as the witness the machine is compared with.
 private func handWrittenCertificate(declared: Int, _ entries: [PlanEntry]) -> Verdict {

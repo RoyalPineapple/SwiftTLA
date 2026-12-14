@@ -78,7 +78,7 @@ struct ActionDomainTests {
                     generatedSwiftType: "Bool")])])
         let compilation = try spec.compile()
         #expect(throws: CompilationDiagnostic.self) {
-            try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         }
     }
 
@@ -93,7 +93,7 @@ struct ActionDomainTests {
             domain: .integerRange(.int(0), .int(3)))]
         let compilation = try spec.compile()
         let parameter = try #require(compilation.layout.parameters.first)
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let action = try #require(program.behavior.actions.first)
         let domain = try #require(action.bindings.first).domain
         #expect(domain.operation == .integerRange)

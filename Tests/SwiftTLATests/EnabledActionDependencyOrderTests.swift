@@ -3,7 +3,7 @@ import Foundation
 import SwiftTLACompilerSupport
 import Testing
 
-/// The ordering of actions by their ENABLED reads that `CompiledLowerer.orderedEnabledActions` ran
+/// The ordering of actions by their ENABLED reads that `Lowerer.orderedEnabledActions` ran
 /// before the generated machines replaced it, over action numbers. Kept here only as the witness the
 /// machines are compared with. It returns nil when the actions cannot be ordered, and otherwise the
 /// order and the transitive ENABLED reads of each action.

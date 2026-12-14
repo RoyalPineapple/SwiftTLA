@@ -92,7 +92,7 @@ struct SetConfigurationTests {
     func retainsResolvedTypes() throws {
         let spec = try syntaxSource(SetConfiguredMachine.self, in: "SetConfigurationFixtures.swift")
         let compilation = try spec.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let parameter = try #require(program.layout.parameters.first)
         #expect(parameter.reference == spec.parameters[0].reference)
         #expect(program.bindingTypes[parameter.binder] == .set(.int))
@@ -109,6 +109,6 @@ struct SetConfigurationTests {
     func parsesQualifiedConstructor() throws {
         let source = Parser.parse(source: "Swift.Set<Int>([1, 2])")
         let expression = try #require(source.statements.first?.item.as(ExprSyntax.self))
-        #expect(SpecParser.decodeTypedFacadeValue(expression) == .setLiteral([.int(1), .int(2)]))
+        #expect(ModelParser.decodeTypedFacadeValue(expression) == .setLiteral([.int(1), .int(2)]))
     }
 }

@@ -17,15 +17,15 @@ struct TemporalConjunctionCompilationTests {
         let compilation = try spec.compile()
         let tla = try compilation.productExport().tlaBundle.tla
         #expect(tla.contains("Recurring == ([]<>(value = 0) /\\ ([]<>(value = 1)))"))
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let property = try #require(program.behavior.temporalProperties.first)
         #expect(property.expression.predicates.count == 2)
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "Recurring")))
+        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "Recurring")))
         let generated = try emitter.propertyDeclarations(configurationParameters: "").map(\.description).joined(separator: "\n")
         #expect(generated.contains(".all([.alwaysEventually("))
         #expect(generated.contains("_temporal0_0"))
         #expect(generated.contains("_temporal0_1"))
-        #expect(!generated.contains("CompiledEvaluator"))
+        #expect(!generated.contains("IREvaluator"))
     }
 
     @Test("empty temporal conjunction exports true and generates no predicate evaluator")
@@ -34,8 +34,8 @@ struct TemporalConjunctionCompilationTests {
         spec.temporalProperties = [.init(name: "Empty", expr: .all([]))]
         let compilation = try spec.compile()
         #expect(try compilation.productExport().tlaBundle.tla.contains("Empty == TRUE"))
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "Empty")))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "Empty")))
         let generated = try emitter.propertyDeclarations(configurationParameters: "").map(\.description).joined(separator: "\n")
         #expect(generated.contains(".all([])"))
         #expect(!generated.contains("private static func _temporal"))

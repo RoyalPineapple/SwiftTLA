@@ -87,7 +87,7 @@ struct ConditionalTemporalTests {
         ".all([.always(true), .unknown(false)])"
     ])
     func rejectsMalformedCondition(_ expression: String) throws {
-        let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         {
             Temporal("claim", \(expression))
             let check = Validation(label: "Check") {}
@@ -96,7 +96,7 @@ struct ConditionalTemporalTests {
         """))
         #expect(throws: (any Error).self) {
             let compiled = try spec.compile()
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         }
     }
 
@@ -107,7 +107,7 @@ struct ConditionalTemporalTests {
         "Validation(\"Expected\") {}.expect(claim, .satisfied)"
     ])
     func rejectsInvalidRegistration(_ declaration: String) throws {
-        let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("{ \(declaration) }"))
+        let spec = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("{ \(declaration) }"))
         #expect(throws: (any Error).self) { try spec.compile() }
     }
 

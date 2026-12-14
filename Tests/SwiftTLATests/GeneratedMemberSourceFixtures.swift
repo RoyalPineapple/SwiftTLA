@@ -12,7 +12,7 @@ func generatedMemberSources(of model: String, in file: String, relativeTo testFi
         .first(where: { $0.name.text == model }) else {
         throw CocoaError(.fileReadCorruptFile)
     }
-    var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
+    var emitter = SwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
     var members: [String: String] = [:]
     for member in try emitter.machineMembers() {
         let name = member.as(FunctionDeclSyntax.self)?.name.text ?? member.as(StructDeclSyntax.self)?.name.text

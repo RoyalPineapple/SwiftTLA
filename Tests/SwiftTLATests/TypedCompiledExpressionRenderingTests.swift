@@ -6,19 +6,19 @@ struct TypedCompiledExpressionRenderingTests {
     func nestedOperands() throws {
         let compiled = try TLASpec(name: "Operands", variables: [], actions: [], invariants: []).compile()
         let item = BinderID(ordinal: 0)
-        let renderer = CompiledTLARenderer(moduleName: "Operands", reservedNames: [], layout: compiled.layout,
+        let renderer = TLAEmitter(moduleName: "Operands", reservedNames: [], layout: compiled.layout,
             bindings: .init(binders: [item: "item"]), operators: compiled.semantics.operators, actions: [], functions: [])
-        let one = CompiledExpression.value(.integer(1))
-        let two = CompiledExpression.value(.integer(2))
-        let three = CompiledExpression.value(.integer(3))
-        let yes = CompiledExpression.value(.boolean(true))
-        let domain = CompiledExpression(operation: .setLiteral, children: [two, one])
-        let matches = CompiledExpression(operation: .equal, children: [.boundValue(item), two])
-        let filter = CompiledExpression.setFilter(domain, item, matches)
-        let map = CompiledExpression.setMap(.boundValue(item), item, domain)
-        let all = CompiledExpression(operation: .forAll(item), children: [filter, matches])
-        let ordered = CompiledExpression(operation: .caseExpr(hasOtherwise: true), children: [yes, one, yes, two, three])
-        let expression = CompiledExpression(operation: .tupleLiteral, children: [map, all, ordered])
+        let one = IRExpr.value(.integer(1))
+        let two = IRExpr.value(.integer(2))
+        let three = IRExpr.value(.integer(3))
+        let yes = IRExpr.value(.boolean(true))
+        let domain = IRExpr(operation: .setLiteral, children: [two, one])
+        let matches = IRExpr(operation: .equal, children: [.boundValue(item), two])
+        let filter = IRExpr.setFilter(domain, item, matches)
+        let map = IRExpr.setMap(.boundValue(item), item, domain)
+        let all = IRExpr(operation: .forAll(item), children: [filter, matches])
+        let ordered = IRExpr(operation: .caseExpr(hasOtherwise: true), children: [yes, one, yes, two, three])
+        let expression = IRExpr(operation: .tupleLiteral, children: [map, all, ordered])
 
         let syntax = try #require(try renderer.stateSource(expression).expression)
         #expect(syntax.expressionKind == .tuple)
@@ -34,13 +34,13 @@ struct TypedCompiledExpressionRenderingTests {
     @Test("Configured words stay typed through the arithmetic call and ordered set operands")
     func configuredWords() throws {
         let compiled = try TLASpec(name: "Wire", variables: [], actions: [], invariants: []).compile()
-        var renderer = CompiledTLARenderer(moduleName: "Wire", reservedNames: [], layout: compiled.layout,
+        var renderer = TLAEmitter(moduleName: "Wire", reservedNames: [], layout: compiled.layout,
             bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
         renderer.configuredInt64 = .init(prefix: "Wire")
-        let ten = CompiledExpression.value(.integer(10))
-        let two = CompiledExpression.value(.integer(2))
-        let negative = CompiledExpression.value(.integer(-1))
-        let sum = CompiledExpression(operation: .add, children: [ten, negative])
+        let ten = IRExpr.value(.integer(10))
+        let two = IRExpr.value(.integer(2))
+        let negative = IRExpr.value(.integer(-1))
+        let sum = IRExpr(operation: .add, children: [ten, negative])
         let syntax = try #require(try renderer.stateSource(sum).expression)
         let tag = "\"__SwiftTLA_UTF8_V1__INT64\""
         let minusOne = "<<\(tag), -1, 65535, 65535, 65535>>"
@@ -50,7 +50,7 @@ struct TypedCompiledExpressionRenderingTests {
         #expect(syntax.operands.dropFirst().map(\.expressionKind) == [.tuple, .tuple])
         #expect(syntax.description == "WireAdd(\(positiveTen), \(minusOne))")
 
-        let set = CompiledExpression(operation: .setLiteral, children: [two, ten, negative])
+        let set = IRExpr(operation: .setLiteral, children: [two, ten, negative])
         let written = try #require(try renderer.stateSource(set).expression)
         #expect(written.expressionKind == .setEnumeration)
         #expect(written.operands.map(\.expressionKind) == [.tuple, .tuple, .tuple])
@@ -62,14 +62,14 @@ struct TypedCompiledExpressionRenderingTests {
         let compiled = try TLASpec(name: "Frame", variables: [.init(name: "flag", initial: .bool(false))],
             actions: [], invariants: []).compile()
         let id = try #require(compiled.layout.variables.first?.id)
-        let renderer = CompiledTLARenderer(moduleName: "Frame", reservedNames: [], layout: compiled.layout,
+        let renderer = TLAEmitter(moduleName: "Frame", reservedNames: [], layout: compiled.layout,
             bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
         let assignment = try #require(try renderer.actionSource(.assign(id, .value(.boolean(true)))).expression)
         #expect(assignment.expressionKind == .infix(.equal))
         #expect(assignment.operands.first?.expressionKind == .prime)
         #expect(assignment.description == "flag' = TRUE")
 
-        let step = CompiledExpression(operation: .stutteringStep, children: [.stateVariable(id), .value(.boolean(true))])
+        let step = IRExpr(operation: .stutteringStep, children: [.stateVariable(id), .value(.boolean(true))])
         let predicate = CompiledStateQuery(expression: step, enabledActions: [])
         let temporal = try #require(try renderer.temporalSource(.always(predicate)).expression)
         #expect(temporal.expressionKind == .alwaysStuttering)
@@ -84,12 +84,12 @@ struct TypedCompiledExpressionRenderingTests {
         let flag = try #require(compiled.layout.variables.first?.id)
         let choice = BinderID(ordinal: 0)
         let saved = BinderID(ordinal: 1)
-        let renderer = CompiledTLARenderer(moduleName: "Compound", reservedNames: [], layout: compiled.layout,
+        let renderer = TLAEmitter(moduleName: "Compound", reservedNames: [], layout: compiled.layout,
             bindings: .init(binders: [choice: "choice", saved: "saved"]),
             operators: compiled.semantics.operators, actions: [], functions: [])
-        let yes = CompiledExpression.value(.boolean(true))
-        let domain = CompiledExpression.value(.set([.boolean(false), .boolean(true)]))
-        let action: CompiledActionExpr = .existsAction(choice, domain,
+        let yes = IRExpr.value(.boolean(true))
+        let domain = IRExpr.value(.set([.boolean(false), .boolean(true)]))
+        let action: IRAction = .existsAction(choice, domain,
             .define(saved, .boundValue(choice),
                 .ifElse(yes, .and(.assign(flag, .boundValue(saved)), .guard_(yes)), .unchanged(flag))))
         let syntax = try #require(try renderer.actionSource(action).expression)
@@ -109,12 +109,12 @@ struct TypedCompiledExpressionRenderingTests {
         let compiled = try TLASpec(name: "Checked", variables: [.init(name: "count", initial: .int(0))],
             actions: [], invariants: []).compile()
         let count = try #require(compiled.layout.variables.first?.id)
-        let renderer = CompiledTLARenderer(moduleName: "Checked", reservedNames: [], layout: compiled.layout,
+        let renderer = TLAEmitter(moduleName: "Checked", reservedNames: [], layout: compiled.layout,
             bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
-        let zero = CompiledExpression.value(.integer(0))
-        let division = CompiledExpression(operation: .integerDivide, resultType: .int, children: [.value(.integer(1)), zero])
-        let assignment = CompiledActionExpr.assign(count, division)
-        let action = CompiledActionExpr.and(.unchanged(count), assignment)
+        let zero = IRExpr.value(.integer(0))
+        let division = IRExpr(operation: .integerDivide, resultType: .int, children: [.value(.integer(1)), zero])
+        let assignment = IRAction.assign(count, division)
+        let action = IRAction.and(.unchanged(count), assignment)
         let result = try renderer.actionSource(action)
         #expect(result.expression == nil)
         #expect(result.description == "(UNCHANGED count /\\ \(try renderer.action(assignment)))")

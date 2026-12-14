@@ -1,10 +1,10 @@
 /// The transition relation and its properties, shared by compiler stages and backends.
 package struct CompiledBehavior: Sendable {
     package let checkDeadlock: Bool
-    package let parameterDomains: [BinderID: CompiledExpression]
-    package let checkingRegisterInitializations: [CheckingRegisterID: CompiledExpression]
-    package var namedViews: [(name: String, expression: CompiledExpression)] = []
-    package var validationViews: [(index: Int, expression: CompiledExpression)] {
+    package let parameterDomains: [BinderID: IRExpr]
+    package let checkingRegisterInitializations: [CheckingRegisterID: IRExpr]
+    package var namedViews: [(name: String, expression: IRExpr)] = []
+    package var validationViews: [(index: Int, expression: IRExpr)] {
         let inline = validationScenarios.enumerated().compactMap { index, scenario in
             scenario.view.map { (index, $0) }
         }
@@ -42,7 +42,7 @@ package struct CompiledBehavior: Sendable {
     }
 
     package func map(
-        _ transform: (CompiledExpression) throws -> CompiledExpression
+        _ transform: (IRExpr) throws -> IRExpr
     ) rethrows -> CompiledBehavior {
         try .init(
             checkDeadlock: checkDeadlock,
@@ -101,7 +101,7 @@ package struct CompiledValidationScenario: Sendable {
     package let publicActionNames: [String]
     package let name: String
     package let displayLabel: String?
-    package let bindings: [BinderID: CompiledExpression]
+    package let bindings: [BinderID: IRExpr]
     package let expectations: [PropertyID: ValidationExpectation]
     package let deadlockExpectation: ValidationExpectation?
     package let checks: Set<PropertyID>
@@ -110,8 +110,8 @@ package struct CompiledValidationScenario: Sendable {
     package let checkingMode: ValidationCheckingMode
     package let symmetry: SymmetrySet?
     package let fairnessProfileIndex: Int?
-    package let view: CompiledExpression?
-    package let postcondition: CompiledExpression?
+    package let view: IRExpr?
+    package let postcondition: IRExpr?
     package let postconditionName: String?
     package let postconditionExpectation: ValidationExpectation?
 }

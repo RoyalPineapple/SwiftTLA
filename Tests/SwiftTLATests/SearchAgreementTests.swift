@@ -243,7 +243,7 @@ struct SearchAgreementTests {
     @Test("check and checkReport find a violation in a viewed state and none in a merged one")
     func viewedInvariants() throws {
         typealias Machine = SearchAgreementViewedInvariants.Machine
-        func expectViewScope(_ report: NativeCheckReport<Machine>) {
+        func expectViewScope(_ report: CheckReport<Machine>) {
             #expect(report.searchIdentity == .view)
             let scope = report.description.split(separator: "\n").dropFirst().prefix(3).map(String.init)
             #expect(scope == [

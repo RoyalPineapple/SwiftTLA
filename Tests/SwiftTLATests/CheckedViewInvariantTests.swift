@@ -24,13 +24,13 @@ struct CheckedViewInvariantTests {
         let compiled = try syntaxSpecification(CheckedViewInvariantMachine.self, in: "CheckedViewInvariantFixtures.swift")
         let property = try #require(compiled.semantics.behavior.invariants.first { $0.name == "WithinLimit" })
         let predicate = property.predicate.expression
-        let renderer = CompiledTLARenderer(moduleName: "CheckedViewInvariantMachine", reservedNames: [],
+        let renderer = TLAEmitter(moduleName: "CheckedViewInvariantMachine", reservedNames: [],
             layout: compiled.layout, bindings: compiled.bindings, operators: compiled.semantics.operators,
             actions: [], functions: [])
         // On the replaced state the left arm succeeds without checking the record.
-        let skipped = CompiledExpression(operation: .or, resultType: .bool,
+        let skipped = IRExpr(operation: .or, resultType: .bool,
             children: [.value(.boolean(true)), predicate.children[0]])
-        let required = CompiledExpression(operation: .and, resultType: .bool,
+        let required = IRExpr(operation: .and, resultType: .bool,
             children: [skipped, predicate.children[1]])
         #expect(try renderer.invariantPredicate(required) == renderer.stateSource(required))
     }

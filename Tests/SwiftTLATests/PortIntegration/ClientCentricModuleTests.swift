@@ -99,7 +99,7 @@ struct ClientCentricModuleTests {
     }
 
     let compilation = try consumer.compile()
-    #expect(try FormalModuleClosure.resolve(root: consumer).entries.map(\.module.name)
+    #expect(try ModuleLinker.resolve(root: consumer).entries.map(\.module.name)
       == ["Folds", "Functions", "Util", "ClientCentric", "ClientCentricConsumer"])
     #expect(compilation.layout.moduleInstances.map(\.namespace) == ["CC"])
     let operation = try #require(compilation.bindings.sourceOperators["CC!SnapshotIsolation"])
@@ -120,7 +120,7 @@ struct ClientCentricModuleTests {
     let expression = StateExpr.tupleConcatenate(.tupleLiteral([]), selected)
     let value = try compiledValue(
       expression,
-      formalOperators: try FormalModuleClosure.resolve(root: FunctionsModule.module)
+      formalOperators: try ModuleLinker.resolve(root: FunctionsModule.module)
         .linkedOperators.formalOperatorDefinitions
     )
     guard case .tuple(let values) = value else {

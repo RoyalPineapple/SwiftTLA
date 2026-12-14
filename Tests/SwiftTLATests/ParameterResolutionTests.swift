@@ -43,7 +43,7 @@ struct ParameterResolutionTests {
         #expect(binding.reference == reference)
         #expect(binding.swiftType == "Int")
         #expect(compilation.semantics.behavior.invariants[0].predicate.expression.children[0].operation == .boundValue(binding.binder))
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         #expect(program.bindingTypes[binding.binder] == .int)
         #expect(program.behavior.parameterDomains[binding.binder]?.resultType == .set(.int))
         #expect(program.behavior.invariants[0].predicate.expression.children[0].operation == .boundValue(binding.binder))
@@ -65,7 +65,7 @@ struct ParameterResolutionTests {
         spec.parameters = [.init(reference: .init(name: "enabled"), swiftType: "Bool", domain: .setLiteral([.value(.int(1))]))]
         let compilation = try spec.compile()
         #expect(throws: CompilationDiagnostic.self) {
-            try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         }
     }
 
@@ -77,7 +77,7 @@ struct ParameterResolutionTests {
             domain: .integerRange(.int(0), .variable("value")))]
         let compilation = try spec.compile()
         #expect(throws: CompilationDiagnostic.self) {
-            try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         }
     }
 
@@ -101,7 +101,7 @@ struct ParameterResolutionTests {
                 actions: [.init(name: "advance", body: .assign(.named("limit"), .int(1)))], invariants: [])
             spec.parameters = [.init(reference: reference, swiftType: "Int", domain: .integerRange(.int(1), .int(3)))]
             let compilation = try spec.compile()
-            let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
             let parameter = try #require(program.layout.parameters.first)
             #expect(parameter.reference == reference)
             let formalName = try #require(program.binderNames[parameter.binder])
@@ -115,7 +115,7 @@ struct ParameterResolutionTests {
             #expect(module.renderedModuleSource.contains("VARIABLES limit"))
             #expect(module.renderedModuleSource.contains("CONSTANTS \(formalName)\n"))
             if needsAlias { #expect(!module.renderedModuleSource.contains("CONSTANTS \(name)\n")) }
-            var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ParameterNames")))
+            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ParameterNames")))
             let declarations = try emitter.configurationDeclarations()
             let configuration = try #require(declarations.compactMap { $0.as(StructDeclSyntax.self) }
                 .first { $0.name.text == "Configuration" })

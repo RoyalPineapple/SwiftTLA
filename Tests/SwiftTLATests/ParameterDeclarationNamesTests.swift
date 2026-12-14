@@ -104,8 +104,8 @@ import Testing
     @Test("changing a parameter label preserves compiled identity",
         arguments: ["limit", "IF", "LET", "CONSTANTS", "TRUE", "FALSE", "BOOLEAN", "STRING"])
     func labelIsPresentationOnly(name: String) throws {
-        func compile(_ label: String) throws -> CompiledSpecification {
-            try SpecParser.parseSpecClosure(named: "ParameterIdentity", parseSpecTestClosure("""
+        func compile(_ label: String) throws -> LoweredModule {
+            try ModelParser.parseSpecClosure(named: "ParameterIdentity", parseSpecTestClosure("""
             { scope in let \(name) = scope.parameter(as: Int.self, in: 0...2, label: "\(label)") }
             """)).compile()
         }
@@ -121,14 +121,14 @@ import Testing
     @Test("An accepted keyword parameter uses its legal constant in declarations and reads",
           arguments: ["IF", "LET", "CONSTANTS", "TRUE", "BOOLEAN", "STRING"])
     func keywordParametersRetainSourceAndFormalNames(name: String) throws {
-        let spec = SpecParser.parseSpecClosure(named: "KeywordParameter", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "KeywordParameter", try parseSpecTestClosure("""
         { scope in
             let \(name) = scope.parameter(as: Bool.self)
             Assume(\(name))
         }
         """))
         let compilation = try spec.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let parameter = try #require(program.layout.parameters.first)
         #expect(parameter.reference.name == name)
         let physical = try #require(program.binderNames[parameter.binder])
@@ -143,7 +143,7 @@ import Testing
 
     @Test("equal parameter labels preserve distinct declarations")
     func duplicateParameterLabelsRemainDistinct() throws {
-        let spec = SpecParser.parseSpecClosure(named: "ParameterLabels", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "ParameterLabels", try parseSpecTestClosure("""
         { scope in
             let first = scope.parameter(as: Bool.self, label: "Shared label")
             let second = scope.parameter(as: Bool.self, label: "Shared label")
@@ -157,7 +157,7 @@ import Testing
     @Test("parameter labels require one nonempty literal at the declaration")
     func rejectsInvalidParameterLabels() throws {
         for argument in ["1", "\"\"", "\"limit \\(1)\"", "\"one\", label: \"two\""] {
-            let spec = SpecParser.parseSpecClosure(named: "InvalidParameterLabel", try parseSpecTestClosure("""
+            let spec = ModelParser.parseSpecClosure(named: "InvalidParameterLabel", try parseSpecTestClosure("""
             { scope in let limit = scope.parameter(as: Int.self, in: 0...2, label: \(argument)) }
             """))
             let diagnostic = try #require(spec.diagnostics.first)

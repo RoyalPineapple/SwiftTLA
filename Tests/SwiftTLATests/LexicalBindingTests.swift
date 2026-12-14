@@ -7,8 +7,8 @@ import SwiftSyntax
 @testable import SwiftTLANativeCompiler
 
 struct LexicalBindingTests {
-    private func definitions(in action: CompiledActionExpr) -> [(id: BinderID, value: CompiledExpression)] {
-        var result: [(id: BinderID, value: CompiledExpression)] = []
+    private func definitions(in action: IRAction) -> [(id: BinderID, value: IRExpr)] {
+        var result: [(id: BinderID, value: IRExpr)] = []
         var pending = [action]
         while let node = pending.popLast() {
             switch node {

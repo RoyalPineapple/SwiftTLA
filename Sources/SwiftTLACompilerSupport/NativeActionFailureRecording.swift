@@ -8,7 +8,7 @@ package func nativeOrderedIntAssignmentFailureSource(actionOrdinal: Int, precedi
 }
 
 private func nativeAlternativeFailureRecordingSource(
-    regions: [AlternativeFailureRegion], site: BinderID, action: Int, lexical: [String], program: CompiledProgram
+    regions: [AlternativeFailureRegion], site: BinderID, action: Int, lexical: [String], program: IRProgram
 ) -> String? {
     func recording(in region: AlternativeFailureRegion, at position: Int, prefix: String) -> String? {
         guard lexical.count == position else { return nil }
@@ -42,8 +42,8 @@ private func nativeAlternativeFailureRecordingSource(
 }
 
 package func nativeActionFailureRecordingSource(
-    value: CompiledExpression, site: BinderID, action: ActionID, lexical: [String],
-    regions: [AlternativeFailureRegion], program: CompiledProgram, projectedPreceding: [String]? = nil
+    value: IRExpr, site: BinderID, action: ActionID, lexical: [String],
+    regions: [AlternativeFailureRegion], program: IRProgram, projectedPreceding: [String]? = nil
 ) -> String? {
     let addition = value.operation == .add && value.resultType == .int
     if addition || value.isObservedAlternativeIntegerOperation,

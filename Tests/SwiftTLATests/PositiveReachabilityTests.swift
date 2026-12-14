@@ -29,7 +29,7 @@ struct PositiveReachabilityTests {
     @Test("positive predicates and parameter bindings survive typed lowering")
     func retainsPositivePredicate() throws {
         let compilation = try syntaxSpecification(ReachabilityCounter.self, in: "ReachabilityFixtures.swift")
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let goal = try #require(program.behavior.reachabilityProperties.first)
         #expect(goal.name == "Target")
         #expect(goal.predicate.expression.operation == .equal)

@@ -18,7 +18,7 @@ struct LocalOperatorNameExportTests {
         let spec = TLASpec(name: module, variables: [.init(name: "count", initial: .int(0))],
             actions: [.init(name: "advance", body: .assign(.named("count"), value))],
             invariants: invariants, formalOperatorDefinitions: definitions)
-        return try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        return try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
             .renderModule().renderedModuleSource
     }
 
@@ -108,7 +108,7 @@ struct LocalOperatorNameExportTests {
                 Do(TestControlLabel.advance) { Assign(count, to: FormalCall(as: Int.self, "Outer", count)) }
             }
         }
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         let module = try program.renderModule()
         let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
         for text in [module.renderedModuleSource, plusCal] {

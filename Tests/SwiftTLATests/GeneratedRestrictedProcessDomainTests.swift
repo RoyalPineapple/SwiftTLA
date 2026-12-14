@@ -14,7 +14,7 @@ struct GeneratedRestrictedProcessDomainTests {
             cases: GeneratedRestrictedProcessDomain.Member.allCases.map {
                 (name: String(describing: $0), value: $0.tlaValue)
             })])
-        let program = try CompiledProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: compilation))
         let resolved = try #require(program.behavior.actions.first?.bindings.first)
         let type = try #require(program.bindingTypes[resolved.binder])
         #expect(resolved.domain.resultType == .set(type))

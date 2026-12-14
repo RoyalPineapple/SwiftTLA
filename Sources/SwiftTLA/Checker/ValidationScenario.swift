@@ -309,16 +309,16 @@ extension ModelValidationScenario {
             search: search(initial, maximumStates: maximumStates))
     }
 
-    public func checkReport(maximumStates: Int) throws -> NativeCheckReport<Machine> {
+    public func checkReport(maximumStates: Int) throws -> CheckReport<Machine> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let initial = try initialMachines()
         let postcondition = postconditionName.map {
             (name: $0, expected: postconditionExpectation ?? .satisfied, evaluate: postconditionSatisfied(after:))
         }
-        let scenario = NativeCheckReport<Machine>.Context.Scenario(displayName: displayName, configuredCheckingMode: checkingMode,
+        let scenario = CheckReport<Machine>.Context.Scenario(displayName: displayName, configuredCheckingMode: checkingMode,
             formalSymmetry: selectedSymmetry, selectedFairnessProfile: selectedFairnessProfileName,
             startingSelection: startingSelection, selectedViewName: selectedViewName)
-        return try NativeCheckReport(initial: initial, checking: checking, maximumStates: maximumStates,
+        return try CheckReport(initial: initial, checking: checking, maximumStates: maximumStates,
                                      behavior: behavior, fairness: fairnessConditions(on:), scenario: scenario,
                                      requirements: .init(properties: expectations, deadlock: deadlockExpectation,
                                                          postcondition: postcondition, publicActions: checkPublicActions()),
@@ -367,7 +367,7 @@ extension ModelValidationScenario {
             hasStateConstraint: Machine.hasStateConstraintForReport, exclusions: completion.exclusions,
             maximumTraces: limits.traces, maximumDepth: limits.maximumDepth,
             completedTraces: completion.traces,
-            suppliedFairness: fairness.map(NativeCheckReport<Machine>.FairnessScope.init))
+            suppliedFairness: fairness.map(CheckReport<Machine>.FairnessScope.init))
     }
 
     private var startingSelection: NativeStartingSelection {

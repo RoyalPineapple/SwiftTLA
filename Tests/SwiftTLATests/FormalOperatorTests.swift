@@ -395,7 +395,7 @@ struct FormalOperatorTests {
     #expect(
       try compiledValue(
         expression,
-        formalOperators: try FormalModuleClosure.resolve(root: Folds.module)
+        formalOperators: try ModuleLinker.resolve(root: Folds.module)
           .linkedOperators.formalOperatorDefinitions
       ) == .int(6)
     )
@@ -439,7 +439,7 @@ struct FormalOperatorTests {
       ]
     )
 
-    let functions = try FormalModuleClosure.resolve(root: FunctionsModule.module)
+    let functions = try ModuleLinker.resolve(root: FunctionsModule.module)
       .linkedOperators.formalOperatorDefinitions
     #expect(try compiledValue(restrict, formalOperators: functions) == .function([
       .int(1): .int(10), .int(3): .int(30)

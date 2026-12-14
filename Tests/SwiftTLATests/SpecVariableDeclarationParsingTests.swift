@@ -10,7 +10,7 @@ import SwiftTLAMacros
 @Suite(.serialized) struct SpecVariableDeclarationParsingTests {
     @Test("Swift string literals enter compiled specifications with canonical identity")
     func canonicalStringLiteral() throws {
-        let parsed = SpecParser.parseSpecClosure(named: "StringIdentity", try parseSpecTestClosure(
+        let parsed = ModelParser.parseSpecClosure(named: "StringIdentity", try parseSpecTestClosure(
              #"{ let text = Var<FormalString>("text", "e\u{301}") }"#))
         #expect(parsed.diagnostics.isEmpty)
         guard case .value(.string(let value)) = parsed.variables.first?.initialization else {
@@ -22,7 +22,7 @@ import SwiftTLAMacros
 
     @Test("sequence types survive formal initializer merging")
     func retainsDeclaredSequenceType() throws {
-        let parsed = SpecParser.parseSpecClosure(named: "SequenceInitializer", try parseSpecTestClosure("""
+        let parsed = ModelParser.parseSpecClosure(named: "SequenceInitializer", try parseSpecTestClosure("""
         {
             Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 0))
             let values = Var<[Int]>("values")
@@ -32,7 +32,7 @@ import SwiftTLAMacros
         try #require(parsed.diagnostics.isEmpty)
         #expect(parsed.variables.count == 1)
         let compilation = try parsed.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let variable = try #require(program.layout.variables.first)
         #expect(program.variableTypes[variable.id] == .array(.int))
     }
@@ -48,7 +48,7 @@ import SwiftTLAMacros
         "Variable(\"value\", bogus: 1)"
     ])
     func malformedVariablesPreservePriorDeclaration(_ declaration: String) throws {
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure(
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure(
             "{ let value = Var(\"value\", 7); \(declaration) }"))
         #expect(!parsed.diagnostics.isEmpty)
         #expect(parsed.variables.count == 1)
@@ -76,7 +76,7 @@ import SwiftTLAMacros
             "let value = Var(\"value\", \(initializer))",
             "let value = Var<Int>(\"value\"); Variable(value, \(initializer))"
         ] {
-            let parsed = SpecParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure("{ \(declaration) }"))
+            let parsed = ModelParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure("{ \(declaration) }"))
             #expect(!parsed.diagnostics.isEmpty)
             #expect(throws: SourceParseDiagnostic.self) { try parsed.compile() }
         }
@@ -93,7 +93,7 @@ import SwiftTLAMacros
             "let value = Var(\"value\", \(initializer))",
             "let value = Var<Int>(\"value\"); Variable(value, \(initializer))"
         ] {
-            let parsed = SpecParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure("{ \(declaration) }"))
+            let parsed = ModelParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure("{ \(declaration) }"))
             #expect(parsed.diagnostics.isEmpty)
             #expect(parsed.variables.first?.initialization == .value(expected))
         }
@@ -107,7 +107,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
         #expect(parsed.diagnostics.isEmpty)
         #expect(parsed.variables.count == 1)
@@ -127,7 +127,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
         #expect(parsed.diagnostics.isEmpty)
         #expect(parsed.variables.count == 2)
@@ -141,13 +141,13 @@ import SwiftTLAMacros
 
     @Test("an explicit declaration initializer replaces the unresolved Var initializer")
     func explicitVariableInitializerReplacesUnresolvedInitializer() throws {
-        let unresolved = SpecParser.parseSpecClosure(named: "UnresolvedInitializer", try parseSpecTestClosure("""
+        let unresolved = ModelParser.parseSpecClosure(named: "UnresolvedInitializer", try parseSpecTestClosure("""
         {
             let values = Var<SetExpr<Int>>("values")
             Variable(values)
         }
         """))
-        let resolved = SpecParser.parseSpecClosure(named: "ResolvedInitializer", try parseSpecTestClosure("""
+        let resolved = ModelParser.parseSpecClosure(named: "ResolvedInitializer", try parseSpecTestClosure("""
         {
             let values = Var<SetExpr<Int>>("values")
             Variable(values, SetExpr<Int>())
@@ -173,7 +173,7 @@ import SwiftTLAMacros
         """
         let closure = try parseSpecTestClosure(source)
 
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure,
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure,
             sourceTypes: .init(enums: [parserTestEnum("Model.Node")]))
 
         #expect(parsed.diagnostics.isEmpty)
@@ -189,7 +189,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: [cameraModeDefinition]))
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure, sourceTypes: .init(enums: [cameraModeDefinition]))
 
         #expect(parsed.diagnostics.isEmpty)
         #expect(parsed.variables.map(\.generatedSwiftType) == ["CameraMode"])
@@ -209,7 +209,7 @@ import SwiftTLAMacros
         }
         """
 
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure(source))
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", try parseSpecTestClosure(source))
 
         #expect(parsed.diagnostics.isEmpty)
         #expect(parsed.temporalProperties.map(\.name) == ["progress", "eventual", "safe", "recurs", "settles"])
@@ -310,7 +310,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
         #expect(parsed.diagnostics.isEmpty)
         #expect(parsed.formalOperatorDefinitions == [
@@ -333,7 +333,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure,
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure,
             sourceTypes: .init(enums: [parserTestEnum("Key", finiteValues: [.string("k1"), .string("k2")])]))
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
@@ -367,7 +367,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
         #expect(parsed.diagnostics.isEmpty)
         #expect(parsed.formalOperatorDefinitions == [
@@ -403,7 +403,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Formal", closure,
+        let parsed = ModelParser.parseSpecClosure(named: "Formal", closure,
             sourceTypes: .init(enums: [parserTestEnum(
                 "TestControlLabel", cases: ["stop": .string("stop")]
             )]))
@@ -446,7 +446,7 @@ import SwiftTLAMacros
             formal
         }
         """
-        let parsed = SpecParser.parseSpecClosure(named: "Formal", try parseSpecTestClosure(source))
+        let parsed = ModelParser.parseSpecClosure(named: "Formal", try parseSpecTestClosure(source))
         #expect(parsed.diagnostics.isEmpty)
         let definitions = try #require(parsed.sourceAlgorithms.first?.model.formalOperatorDefinitions)
         let members = IntRange(1, through: 2).stateExpr
@@ -467,7 +467,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         guard let definition = parsed.formalOperatorDefinitions.first else {
@@ -503,7 +503,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
         #expect(parsed.diagnostics.isEmpty, "\(parsed.diagnostics)")
         #expect(parsed.formalOperatorDefinitions.first?.body == .equal(
@@ -526,7 +526,7 @@ import SwiftTLAMacros
         )
         """)
 
-        #expect(SpecParser.decodeStateExpr(expression) == .operatorApplication(
+        #expect(ModelParser.decodeStateExpr(expression) == .operatorApplication(
             .reference("apply", arity: 2),
             [
                 .operator(.lambda(FormalLambda(
@@ -540,7 +540,7 @@ import SwiftTLAMacros
 
     @Test func explicitlyTypedBinaryFormalCallPreservesItsArguments() throws {
         let built: Expr<Bool> = FormalCall(as: Bool.self, "SafeAt", 3, 5)
-        let parsed = SpecParser.decodeTypedFacadeValue(
+        let parsed = ModelParser.decodeTypedFacadeValue(
             try parseSpecTestExpression("FormalCall(as: Bool.self, \"SafeAt\", 3, 5)")
         )
 
@@ -552,7 +552,7 @@ import SwiftTLAMacros
 
     @Test("typed facade closure binders preserve lexical shadowing")
     func typedFacadeBindersPreserveLexicalShadowing() throws {
-        let parsed = try #require(SpecParser.decodeTypedFacadeValue(
+        let parsed = try #require(ModelParser.decodeTypedFacadeValue(
             try parseSpecTestExpression("""
             ForAll(in: IntRange(1, through: 2)) { outer in
                 Exists(in: IntRange(1, through: 2)) { inner in
@@ -621,7 +621,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
         guard let diagnostic = parsed.diagnostics.first else {
             Issue.record("Expected a diagnostic for the unbound variable declaration")
@@ -642,7 +642,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
         #expect(parsed.variables.isEmpty)
         #expect(parsed.diagnostics.map(\.message) == ["Variable 'missing' is not bound by a prior Var declaration"])
@@ -656,7 +656,7 @@ import SwiftTLAMacros
         }
         """
         let closure = try parseSpecTestClosure(source)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
         #expect(parsed.diagnostics.map(\.message) == ["Malformed Variable declaration"])
     }

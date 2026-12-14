@@ -18,7 +18,7 @@ struct ExpressionConditionalFailureProofTests {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "ExpressionConditionalFailureModel" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
-        func actionValues(_ action: CompiledActionExpr) -> [CompiledExpression] {
+        func actionValues(_ action: IRAction) -> [IRExpr] {
             switch action {
             case .assign(_, let value): return [value]
             case .guard_(let condition): return [condition]
@@ -31,8 +31,8 @@ struct ExpressionConditionalFailureProofTests {
             case .unchanged: return []
             }
         }
-        func conditionals(in value: CompiledExpression) -> [CompiledExpression] {
-            let selected: [CompiledExpression]
+        func conditionals(in value: IRExpr) -> [IRExpr] {
+            let selected: [IRExpr]
             if case .ifThenElse = value.operation { selected = [value] } else { selected = [] }
             return selected + value.children.flatMap(conditionals)
         }
@@ -47,7 +47,7 @@ struct ExpressionConditionalFailureProofTests {
             Issue.record("The source expression no longer lowers to the proved conditional rule")
             return
         }
-        var emitter = NativeSwiftEmitter(model: compiled)
+        var emitter = SwiftEmitter(model: compiled)
         let members = try emitter.machineMembers()
         _ = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_step0"

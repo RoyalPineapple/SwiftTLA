@@ -18,7 +18,7 @@ private func arrays(over values: ClosedRange<Int>, maximumCount: Int) -> [[Int]]
 }
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
-private func violation<Machine>(in report: NativeCheckReport<Machine>, terminates: Machine.Property) -> String? {
+private func violation<Machine>(in report: CheckReport<Machine>, terminates: Machine.Property) -> String? {
     guard case .exhausted(let graph) = report.outcome else { return report.description }
     return graph.temporalResults[terminates]?.status == .satisfied ? nil : "the run does not always end"
 }

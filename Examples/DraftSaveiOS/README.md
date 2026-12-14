@@ -1,7 +1,7 @@
 # Rehearse the iOS client from a remote SwiftTLA commit
 
 Select a published commit containing the Draft Save example, direct public
-replay and `NativeCheckReport.Coverage.oneLineSummary`. The app uses that
+replay and `CheckReport.Coverage.oneLineSummary`. The app uses that
 commit as its exact remote SwiftTLA dependency. It copies the authored Draft
 Save model, client, walkthrough and license into an independent app project. SwiftTLA `0.1.0` and the
 pre-9S baseline lack APIs used by this rehearsal.

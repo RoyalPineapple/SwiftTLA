@@ -6,12 +6,12 @@ struct TypedSignedArithmeticRenderingTests {
           arguments: [CompiledOperation.divide, .integerDivide])
     func nestedSignedDivision(operation: CompiledOperation) throws {
         let compiled = try TLASpec(name: "Signed", variables: [], actions: [], invariants: []).compile()
-        let renderer = CompiledTLARenderer(moduleName: "Signed", reservedNames: ["__Signed_dividend0"],
+        let renderer = TLAEmitter(moduleName: "Signed", reservedNames: ["__Signed_dividend0"],
             layout: compiled.layout, bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
-        let three = CompiledExpression.value(.integer(3))
-        let dividend = CompiledExpression(operation: .add, resultType: .int, children: [three, .value(.integer(2))])
-        let division = CompiledExpression(operation: operation, resultType: .int, children: [dividend, .value(.integer(-2))])
-        let modulo = CompiledExpression(operation: .modulo, resultType: .int, children: [division, three])
+        let three = IRExpr.value(.integer(3))
+        let dividend = IRExpr(operation: .add, resultType: .int, children: [three, .value(.integer(2))])
+        let division = IRExpr(operation: operation, resultType: .int, children: [dividend, .value(.integer(-2))])
+        let modulo = IRExpr(operation: .modulo, resultType: .int, children: [division, three])
 
         let source = try #require(try renderer.stateSource(modulo).expression)
         let remainder = try #require(source.operands.first)
@@ -33,13 +33,13 @@ struct TypedSignedArithmeticRenderingTests {
         let compiled = try TLASpec(name: "Signed", variables: [.init(name: "result", initial: .int(0))],
             actions: [], invariants: []).compile()
         let target = try #require(compiled.layout.variables.first?.id)
-        let renderer = CompiledTLARenderer(moduleName: "Signed", reservedNames: [],
+        let renderer = TLAEmitter(moduleName: "Signed", reservedNames: [],
             layout: compiled.layout, bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
-        let overflow = CompiledExpression(operation: .add, resultType: .int,
+        let overflow = IRExpr(operation: .add, resultType: .int,
             children: [.value(.integer(.max)), .value(.integer(1))])
-        let divisor = CompiledExpression(operation: .modulo, resultType: .int,
+        let divisor = IRExpr(operation: .modulo, resultType: .int,
             children: [.value(.integer(5)), .value(.integer(-2))])
-        let division = CompiledExpression(operation: .divide, resultType: .int, children: [overflow, divisor])
+        let division = IRExpr(operation: .divide, resultType: .int, children: [overflow, divisor])
 
         let failures = try renderer.evaluationFailures(.assign(target, division))
         try #require(failures.count == 5)
@@ -56,7 +56,7 @@ struct TypedSignedArithmeticRenderingTests {
         let maximum = "((9 * 1000000000 + 223372036) * 1000000000 + 854775807)"
         #expect(failures[4].operands == "<<(\(maximum) + 1), (5 % -2)>>")
 
-        let extreme = CompiledExpression(operation: .integerDivide, resultType: .int,
+        let extreme = IRExpr(operation: .integerDivide, resultType: .int,
             children: [.value(.integer(.min)), .value(.integer(-1))])
         let extremeFailures = try renderer.evaluationFailures(.assign(target, extreme))
         try #require(extremeFailures.count == 2)
@@ -71,9 +71,9 @@ struct TypedSignedArithmeticRenderingTests {
         let compiled = try TLASpec(name: "Signed", variables: [.init(name: "value", initial: .int(0))],
             actions: [], invariants: []).compile()
         let id = try #require(compiled.layout.variables.first?.id)
-        let renderer = CompiledTLARenderer(moduleName: "Signed", reservedNames: [],
+        let renderer = TLAEmitter(moduleName: "Signed", reservedNames: [],
             layout: compiled.layout, bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
-        let expression = CompiledExpression(operation: .integerDivide, resultType: .int,
+        let expression = IRExpr(operation: .integerDivide, resultType: .int,
             children: [.stateVariable(id), .value(.integer(-2))])
         let source = try renderer.stateSource(expression, stateNames: [id: "Numbers!Dividend"])
         #expect(source.expression == nil)

@@ -40,10 +40,10 @@ extension ResolvedFunction {
     }
 
     /// The functions called directly by the roots, without visiting the called functions.
-    static func calledFunctions(in roots: [CompiledExpression]) -> Set<ResolvedFunctionID> {
+    static func calledFunctions(in roots: [IRExpr]) -> Set<ResolvedFunctionID> {
         var callees: Set<ResolvedFunctionID> = []
         var pending = roots
-        var visited: Set<CompiledExpression> = []
+        var visited: Set<IRExpr> = []
         while let expression = pending.popLast() {
             guard visited.insert(expression).inserted else { continue }
             if case .call(let callee) = expression.operation { callees.insert(callee) }

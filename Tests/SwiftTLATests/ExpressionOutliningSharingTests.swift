@@ -6,14 +6,14 @@ import Testing
 struct ExpressionOutliningSharingTests {
     private static let variable = VariableID(ordinal: 0)
 
-    private static func int(_ operation: CompiledOperation, _ children: [CompiledExpression] = []) -> CompiledExpression {
-        CompiledExpression(operation: operation, resultType: .int, children: children)
+    private static func int(_ operation: CompiledOperation, _ children: [IRExpr] = []) -> IRExpr {
+        IRExpr(operation: operation, resultType: .int, children: children)
     }
 
     /// `((x + 1) + (x + 1)) <top> (x + 1)`, built from fresh occurrences each time. Its cost is four, the
     /// least cost that is outlined.
-    private static func tree(top: CompiledOperation) -> CompiledExpression {
-        func step() -> CompiledExpression { int(.add, [int(.stateVariable(variable)), int(.value(.integer(1)))]) }
+    private static func tree(top: CompiledOperation) -> IRExpr {
+        func step() -> IRExpr { int(.add, [int(.stateVariable(variable)), int(.value(.integer(1)))]) }
         return int(top, [int(.add, [step(), step()]), step()])
     }
 

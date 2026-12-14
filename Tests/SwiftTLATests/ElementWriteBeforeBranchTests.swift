@@ -99,7 +99,7 @@ struct ElementWriteBeforeBranchTests {
     @Test("the step body writes the element in its own buffer: no whole-array replacement, and send keeps the buffer")
     func writesInPlace() throws {
         let program = try compiledFixture(ElementWriteBeforeBranch.self, in: "ElementWriteBeforeBranchFixtures.swift").program
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program,
+        var emitter = SwiftEmitter(model: try MacroCompilation(program: program,
             surface: GeneratedSurface(typeName: "ElementWriteBeforeBranch")))
         let action = try #require(program.behavior.actions.first {
             program.layout.actions[$0.id.ordinal].declaration.name == "tally"

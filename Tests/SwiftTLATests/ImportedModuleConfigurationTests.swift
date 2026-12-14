@@ -20,10 +20,10 @@ struct ImportedModuleConfigurationTests {
                 }
                 let compilation = try spec.compile()
                 if empty {
-                    _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+                    _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
                 } else {
                     #expect(throws: CompilationDiagnostic.self) {
-                        try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+                        try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
                     }
                 }
             }
@@ -47,10 +47,10 @@ struct ImportedModuleConfigurationTests {
             }
             let compilation = try spec.compile()
             if field == "shift" {
-                _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+                _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
             } else {
                 #expect(throws: CompilationDiagnostic.self) {
-                    try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+                    try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
                 }
             }
         }
@@ -125,11 +125,11 @@ struct ImportedModuleConfigurationTests {
             }
             let compilation = try specification.compile()
             if expression == .tupleLiteral([]) || expression == .value(.tuple([])) {
-                let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+                let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
                 #expect(try program.renderModule().renderedModuleSource.contains("<<>>"))
             } else {
                 #expect(throws: CompilationDiagnostic.self) {
-                    try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+                    try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
                 }
             }
         }
@@ -184,7 +184,7 @@ struct ImportedModuleConfigurationTests {
                 .init(value, from: value), .init(FormalModuleParameter("Limit"), from: 3)
             ])
         }
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
         #expect(program.layout.moduleInstances.map(\.namespace) == [firstName, secondName])
         let rendered = try program.renderModule()
         let cfgLines = try rendered.configuration.render(usesSymmetryReduction: false).split(separator: "\n").map(String.init)
@@ -239,7 +239,7 @@ struct ImportedModuleConfigurationTests {
             instance
             Refinement(_name: "Refines", instance: instance, mappings: [.init(value, from: value)])
         }
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
         let rendered = try program.renderModule()
         #expect(rendered.imports.filter { $0.name == "Folds" }.count == 1)
         #expect(rendered.dependencies.contains { $0.importingModule == "Root__Refinement0" && $0.importedModule == "Folds" })
@@ -257,7 +257,7 @@ struct ImportedModuleConfigurationTests {
         let parameter = try #require(compilation.layout.parameters.first)
         let replacement = try #require(compilation.semantics.formalModuleReplacements.first)
         #expect(replacement.expression.children[1].operation == .boundValue(parameter.binder))
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let resolved = try #require(program.formalModuleReplacements.first)
         #expect(resolved.expression.resultType == .set(.int))
         #expect(resolved.expression.children[1].resultType == .int)
@@ -276,7 +276,7 @@ struct ImportedModuleConfigurationTests {
             Variable(value)
             Action("stay") { value.stays }
         }
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
         let rendered = try program.renderModule()
         #expect(Set(rendered.imports.map(\.name)) == ["Leaf", "Middle"])
         let bundle = TLAModuleBundle(root: .init(name: "Root", tla: rendered.renderedModuleSource),

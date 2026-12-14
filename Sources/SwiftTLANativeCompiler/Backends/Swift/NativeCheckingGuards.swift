@@ -20,7 +20,7 @@ final class NativeCheckingGuards {
         self.plan = plan
     }
 
-    func record(_ predicate: CompiledExpression, source: String, emitter: NativeSwiftEmitter) throws {
+    func record(_ predicate: IRExpr, source: String, emitter: SwiftEmitter) throws {
         guard let call = plan.calls[predicate] else { return }
         let captures = call.arguments
         let parameters = try captures.map { id in

@@ -59,7 +59,7 @@ struct NestedInstanceExportTests {
         #expect(selected.imports == bundle.imports)
     }
 
-    private func program() throws -> CompiledProgram {
+    private func program() throws -> IRProgram {
         let left = Var<Int>("left")
         let right = Var<Int>("right")
         let leaf = TLASpec("Leaf") {
@@ -89,7 +89,7 @@ struct NestedInstanceExportTests {
             Refinement(_name: "OuterClaim", instance: outer,
                 mappings: [.init(left, from: primary), .init(right, from: secondary)])
         }
-        return try CompiledProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
+        return try IRProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
     }
 
     private func mappingTarget() throws -> RenderedSpecification {

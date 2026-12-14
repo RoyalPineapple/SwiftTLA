@@ -46,7 +46,7 @@ struct RefinementExportTests {
             Refinement(_name: "Refines", instance: instance, mappings: [.init(value, from: value)])
         }
         let compilation = try source.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let module = try program.renderModule()
         let cfgLines = try module.configuration.render(usesSymmetryReduction: false).split(separator: "\n").map(String.init)
         var rootConstantNames = [marker]
@@ -109,7 +109,7 @@ struct RefinementExportTests {
             Refinement(_name: "OuterClaim", instance: outer,
                 mappings: [.init(value, from: value), .init(FormalModuleParameter("Limit"), from: 3)])
         }
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
         let module = try program.renderModule()
         #expect(module.imports.count == 2)
         let expectedInit = #"""
@@ -145,7 +145,7 @@ struct RefinementExportTests {
             Refinement(_name: "SecondClaim", instance: second, mappings: [.init(value, from: count + 1)])
             Refinement(_name: "FirstClaim", instance: first, mappings: [.init(value, from: count)])
         }
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
         let swiftMembers = try SwiftNativeCompiler.members(for: MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ConcreteTargets")))
         let module = try program.renderModule()
         #expect(module.configuration.refinements == ["SecondClaim", "FirstClaim"])
@@ -181,7 +181,7 @@ struct RefinementExportTests {
             middleInstance
             Refinement(_name: "OuterClaim", instance: middleInstance, mappings: [.init(value, from: value)])
         }
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: root.compile()))
         let module = try program.renderModule()
         #expect(module.imports.map(\.name) == ["Root__Refinement0", "Root__Refinement0__Refinement0"])
         #expect(module.importedOwnership.map(\.structuralPath) == [["Outer"], ["Outer", "Inner"]])
@@ -205,7 +205,7 @@ struct RefinementExportTests {
             instance
             Refinement(_name: "Refines", instance: instance, mappings: [.init(available, from: StateExpr.enabled(action))])
         }
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
         let module = try program.renderModule()
         let actionPosition = try #require(module.renderedModuleSource.range(of: "advance =="))
         let instancePosition = try #require(module.renderedModuleSource.range(of: "Availability == INSTANCE"))

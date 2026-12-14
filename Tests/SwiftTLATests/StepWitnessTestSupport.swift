@@ -82,8 +82,8 @@ func checkedSum(_ left: Int, _ right: Int) -> Result<Int, NativeMachineEvaluatio
 /// The one step body of each action whose collection writes change the collection in place, by action name.
 func inPlaceCommits<Model>(_ model: Model.Type, in fixtures: String) throws -> [String: String] {
     let compilation = try syntaxSpecification(model, in: fixtures)
-    let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-    var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
+    let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+    var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
     var functions: [String: String] = [:]
     for member in try emitter.machineMembers() {
         if let function = member.as(FunctionDeclSyntax.self) { functions[function.name.text] = function.description }

@@ -13,7 +13,7 @@ struct ConcurrentNativeCheckTests {
     }
 
     private actor OrdinaryCaller {
-        func check(_ start: ExplorationDriverProbe) async throws -> NativeCheckReport<ExplorationDriverProbe> {
+        func check(_ start: ExplorationDriverProbe) async throws -> CheckReport<ExplorationDriverProbe> {
             try await start.checkReportAsync(properties: [], checkDeadlock: false, maximumStates: 3)
         }
     }

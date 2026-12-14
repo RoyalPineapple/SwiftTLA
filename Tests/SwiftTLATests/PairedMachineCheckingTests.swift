@@ -5,7 +5,7 @@ import Testing
 struct PairedMachineCheckingTests {
     private typealias Desk = LendingDesk.Interleaving
 
-    private func actions<Machine: StateMachine>(_ report: NativeCheckReport<Machine>) -> [Machine.Action]? {
+    private func actions<Machine: StateMachine>(_ report: CheckReport<Machine>) -> [Machine.Action]? {
         guard case .counterexample(let witness) = report.outcome else { return nil }
         return witness.transitions.compactMap(\.action)
     }

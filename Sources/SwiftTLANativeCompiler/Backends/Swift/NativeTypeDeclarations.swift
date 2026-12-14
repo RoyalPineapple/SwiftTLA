@@ -144,7 +144,7 @@ package struct NativeTypeDeclarations: Sendable {
                 case .and(let lhs, let rhs), .or(let lhs, let rhs): actions.append(contentsOf: [lhs, rhs])
                 }
             }
-            var expressions: Set<CompiledExpression> = []
+            var expressions: Set<IRExpr> = []
             var functions: Set<ResolvedFunctionID> = []
             types += variableTypes + bindingTypes
             types += program.checkingRegisterTypes.sorted { $0.key.ordinal < $1.key.ordinal }.map(\.value)

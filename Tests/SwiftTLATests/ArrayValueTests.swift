@@ -173,7 +173,7 @@ struct ArrayValueTests {
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "ArrayReadOutsideDomainMachine" })
-        var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
+        var emitter = SwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         _ = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_step0"
         })
@@ -203,7 +203,7 @@ struct ArrayValueTests {
             .deletingLastPathComponent().appendingPathComponent("ArrayValueFixtures.swift"), encoding: .utf8))
         let declaration = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "SequenceEditBoundsMachine" })
-        var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
+        var emitter = SwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let visitors = try emitter.machineMembers().compactMap { member -> FunctionDeclSyntax? in
             guard let function = member.as(FunctionDeclSyntax.self),
                 function.name.text.hasPrefix("_step") else { return nil }
@@ -289,7 +289,7 @@ struct ArrayValueTests {
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "EmptySequenceReadMachine" })
-        var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
+        var emitter = SwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let visitors = try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self) }
             .filter { $0.name.text.hasPrefix("_step") }
         #expect(visitors.count == 2)

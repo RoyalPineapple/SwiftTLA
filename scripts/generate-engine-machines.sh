@@ -9,8 +9,8 @@
 # and committed into the runtime, which cannot use the macro plugin itself.
 #
 # The compiler runs some of these machines itself (DependencyOrder, ShortestTraceSearch,
-# PostOrderClosure, VisibleSymbols and StronglyConnectedComponents, in CompiledLowerer,
-# FormalModule, ProgramResolver, SpecCompilation (the export) and the macro's helper reader), so
+# PostOrderClosure, VisibleSymbols and StronglyConnectedComponents, in Lowerer,
+# FormalModule, Specializer, SpecCompilation (the export) and the macro's helper reader), so
 # swifttla-generate is built from the committed machines and then regenerates them. The committed
 # machines are right for this tree only when they are a fixed point: a
 # swifttla-generate built with the committed machines generates exactly the committed machines.

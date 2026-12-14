@@ -31,8 +31,8 @@ struct CheckingEffectsTests {
         #expect(successors.map { $0.machine.state.right } == [2])
         #expect(context.registers.visits == 1432)
 
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: syntaxSpecification(BranchCheckingEffects.self, in: "CheckingEffectsFixtures.swift")))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "BranchCheckingEffects")))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: syntaxSpecification(BranchCheckingEffects.self, in: "CheckingEffectsFixtures.swift")))
+        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "BranchCheckingEffects")))
         let output = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         let action = try #require(program.behavior.actions.first)
         let plan = try #require(action.guardOutlining)
@@ -67,7 +67,7 @@ struct CheckingEffectsTests {
 
     @Test("The same checked register identities render as TLC get and set operations")
     func exportsRegisterOperations() throws {
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: syntaxSpecification(OrderedCheckingEffects.self, in: "CheckingEffectsFixtures.swift")))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: syntaxSpecification(OrderedCheckingEffects.self, in: "CheckingEffectsFixtures.swift")))
         let module = try program.renderModule().renderedModuleSource
         #expect(module.contains("TLCGet(0)"))
         #expect(module.contains("TLCSet(0,"))

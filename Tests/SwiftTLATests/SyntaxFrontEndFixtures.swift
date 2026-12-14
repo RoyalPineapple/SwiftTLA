@@ -14,6 +14,6 @@ func syntaxFrontEndSpecification(
         SourceEnum(typeName: typeName,
             cases: stringEnums[typeName, default: []].map { (name: $0, value: TLAValue.string($0)) })
     }
-    return SpecParser.parseSpecClosure(named: name, try parseSpecTestClosure(source),
+    return ModelParser.parseSpecClosure(named: name, try parseSpecTestClosure(source),
         sourceTypes: SourceTypeMetadata(enums: enums))
 }

@@ -31,7 +31,7 @@ struct ShortCircuitFailureProofTests {
         }
 
         let compiled = try syntaxSpecification(ConditionalBooleanAssignmentModel.self, in: "ChoiceEvaluationFailureFixtures.swift")
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         var pending = [action.body]
         var foundMixedCapture = false
@@ -76,7 +76,7 @@ struct ShortCircuitFailureProofTests {
         }
 
         let compiled = try syntaxSpecification(BranchingBooleanFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift")
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         guard case .and(let guarded, _) = action.body,
               case .guard_(let predicate) = guarded,
@@ -114,7 +114,7 @@ struct ShortCircuitFailureProofTests {
         }
 
         let compiled = try syntaxSpecification(ConditionalShortCircuitFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift")
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
         guard case .and(let guarded, _) = action.body,
               case .guard_(let predicate) = guarded,

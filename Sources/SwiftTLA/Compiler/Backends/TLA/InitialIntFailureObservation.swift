@@ -39,7 +39,7 @@ package enum InitialIntFailureObservation {
     }
 
     // shortcut: only direct scalar addition trees are checked here; extend to other expression forms with their output rules.
-    private static func addition(_ expression: CompiledExpression,
+    private static func addition(_ expression: IRExpr,
                                  variables: [VariableID: String],
                                  binders: [BinderID: String], enums: CompiledEnums = .init()) -> AdditionTree? {
         let swiftIntMinimum = checkedIntegerLiteral(.min)
@@ -98,7 +98,7 @@ package enum InitialIntFailureObservation {
     }
 
     static func initialIntPredicate(_ initialization: CompiledVariableInitialization,
-                                    named name: String, layout: CompiledLayout) -> String? {
+                                    named name: String, layout: DeclTable) -> String? {
         let variables = Dictionary(uniqueKeysWithValues: layout.variables.map {
             ($0.id, $0.formalName)
         })
@@ -127,7 +127,7 @@ package enum InitialIntFailureObservation {
         }
     }
 
-    private static func initialIntDomain(_ root: CompiledExpression, layout: CompiledLayout,
+    private static func initialIntDomain(_ root: IRExpr, layout: DeclTable,
                                          variables: [VariableID: String],
                                          binders: [BinderID: String] = [:]) -> AdditionTree? {
         // shortcut: other child operations and domain types still need independent outcome rules.
@@ -192,7 +192,7 @@ package enum InitialIntFailureObservation {
         return values.count == 1 ? values[0] : nil
     }
 
-    static func required(_ behavior: CompiledBehavior, layout: CompiledLayout) -> (selected: Bool, events: Bool) {
+    static func required(_ behavior: CompiledBehavior, layout: DeclTable) -> (selected: Bool, events: Bool) {
         guard layout.parameters.isEmpty, behavior.initialInvariant == nil,
               !behavior.initializations.isEmpty,
               behavior.initializations.count == layout.variables.count else { return (false, false) }

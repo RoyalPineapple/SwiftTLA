@@ -518,8 +518,8 @@ private enum ReachableInvariantFailure {
             Issue.record("The authored step no longer lowers to the checked subtraction rule")
             return
         }
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "CheckedSubtractionOverflow")))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "CheckedSubtractionOverflow")))
         let swiftAction = try #require(try emitter.machineMembers().first {
             $0.description.contains("private static func _step0(")
         }?.description)
@@ -589,8 +589,8 @@ private enum ReachableInvariantFailure {
             return
         }
 
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "CheckedMultiplicationOverflow")))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "CheckedMultiplicationOverflow")))
         let swiftAction = try #require(try emitter.machineMembers().first {
             $0.description.contains("private static func _step0(")
         }?.description)
@@ -816,7 +816,7 @@ extension NativeExecutionBoundaryTests {
         let declaration = try #require(syntax.statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "CheckedRecordConversion" })
-        var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
+        var emitter = SwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         let members = try emitter.machineMembers()
         _ = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_step2"

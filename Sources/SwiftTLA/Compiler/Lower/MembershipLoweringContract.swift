@@ -2,8 +2,8 @@
 package enum MembershipLoweringContract {
     package static func matches(
         source: StateExpr,
-        loweredOperands: [CompiledExpression],
-        result: CompiledExpression
+        loweredOperands: [IRExpr],
+        result: IRExpr
     ) -> Bool {
         guard case .in = source else { return false }
         return loweredOperands.count == 2

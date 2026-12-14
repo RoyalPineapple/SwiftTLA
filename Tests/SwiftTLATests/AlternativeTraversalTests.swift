@@ -48,7 +48,7 @@ struct AlternativeTraversalTests {
     @Test("Compiled actions require branchwise continuations before emission")
     func branchwiseContinuation() throws {
         let variable = VariableID(ordinal: 0)
-        let undistributed = CompiledActionExpr.and(
+        let undistributed = IRAction.and(
             .or(.unchanged(variable), .unchanged(variable)),
             .unchanged(variable)
         )

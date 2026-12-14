@@ -69,7 +69,7 @@ Read <doc:GeneratedMachineSurface> for the generated API. Read
 
 ### Compilation and bundles
 
-- ``CompiledSpecification``
+- ``LoweredModule``
 - ``CompilationIdentity``
 - ``CompilationDiagnostic``
 - ``TLAModuleBundle``

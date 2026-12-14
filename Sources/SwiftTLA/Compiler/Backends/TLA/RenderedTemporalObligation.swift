@@ -30,7 +30,7 @@ public struct _RenderedTemporalObligation: Sendable, Equatable {
     }
 }
 
-extension CompiledTLARenderer {
+extension TLAEmitter {
     func temporalObligations(_ expression: TemporalCondition<CompiledStateQuery>) throws -> [_RenderedTemporalObligation]? {
         func containsConditional(_ condition: TemporalCondition<CompiledStateQuery>) -> Bool {
             switch condition {

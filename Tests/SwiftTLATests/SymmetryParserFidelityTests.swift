@@ -17,7 +17,7 @@ struct SymmetryParserFidelityTests {
         }
         """).statements.first?.item.as(ClosureExprSyntax.self))
 
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed",
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed",
             closure,
             sourceTypes: .init(enums: [
                 .init(
@@ -72,7 +72,7 @@ struct SymmetryParserFidelityTests {
             Symmetry(Set(Transaction.all))
         }
         """).statements.first?.item.as(ClosureExprSyntax.self))
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", inline,
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", inline,
             sourceTypes: .init(enums: [
                 .init(typeName: "Transaction", cases: [],
                     finiteValues: [.string("t1"), .string("t2")])
@@ -87,7 +87,7 @@ struct SymmetryParserFidelityTests {
             TxId
         }
         """).statements.first?.item.as(ClosureExprSyntax.self))
-        let mutableParsed = SpecParser.parseSpecClosure(named: "Parsed", mutable,
+        let mutableParsed = ModelParser.parseSpecClosure(named: "Parsed", mutable,
             sourceTypes: .init(enums: [
                 .init(typeName: "Transaction", cases: [],
                     finiteValues: [.string("t1"), .string("t2")])
@@ -104,7 +104,7 @@ struct SymmetryParserFidelityTests {
             check
         }
         """).statements.first?.item.as(ClosureExprSyntax.self))
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
         #expect(parsed.diagnostics.map(\.message).contains(
             "Symmetry selection requires a registered model-owned symmetry binding."))
     }

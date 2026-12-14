@@ -24,7 +24,7 @@ import SwiftTLAMacros
 /// the target `candidate` before it records the edge that entered it.
 ///
 /// It replaces the recursive searches in `FormalModule.swift`. Each line of the module closure search
-/// in `FormalModuleClosure.resolve` maps to a step (`visit` is the recursive function):
+/// in `ModuleLinker.resolve` maps to a step (`visit` is the recursive function):
 ///
 ///     visit(root, path: [root.name])                         -> `nextRoot`
 ///     sourceByName[module.name] = source                     -> `enter`: `discovered`, `preorder`
@@ -38,7 +38,7 @@ import SwiftTLAMacros
 ///     entries.append(Entry(...))                             -> `leave`: `order`
 ///
 /// `TLAModuleBundle.validateDeclaredClosure` is the same search over module names, and the order of
-/// variable initializations in `CompiledLowerer` is the search from every variable in declaration
+/// variable initializations in `Lowerer` is the search from every variable in declaration
 /// order over their dependencies.
 @TLAModel
 enum PostOrderClosure {

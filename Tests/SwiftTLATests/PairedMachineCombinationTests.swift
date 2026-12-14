@@ -298,7 +298,7 @@ struct PairedMachineCombinationTests {
     func compilesAsAnOrdinaryModel() throws {
         let combined = try Fixture.pair(wires: Fixture.bothWires).combined()
 
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: combined.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: combined.compile()))
         _ = try program.renderModule()
 
         #expect(program.behavior.actions.count == 5)

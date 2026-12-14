@@ -96,7 +96,7 @@ struct ChoiceEvaluationFailureTests {
         let declaration = try #require(source.statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "OrderedEnumCandidateFailuresModel" })
-        var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
+        var emitter = SwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         _ = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
@@ -414,7 +414,7 @@ struct ChoiceEvaluationFailureTests {
             Issue.record("The compiler lost the authored alternative")
             return
         }
-        func binders(_ branch: CompiledActionExpr) -> [BinderID] {
+        func binders(_ branch: IRAction) -> [BinderID] {
             var pending = branch
             var bindings: [BinderID] = []
             while case .define(let binding, _, let next) = pending {
@@ -446,7 +446,7 @@ struct ChoiceEvaluationFailureTests {
         let secondName = try #require(compiled.program.binderNames[second])
         let firstLocal = "_\(firstName)_\(first.ordinal)"
         let secondLocal = "_\(secondName)_\(second.ordinal)"
-        var emitter = NativeSwiftEmitter(model: compiled)
+        var emitter = SwiftEmitter(model: compiled)
         let visitor = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(action.id.ordinal)"
         })
@@ -485,7 +485,7 @@ struct ChoiceEvaluationFailureTests {
             .first { $0.name.text == "BranchwiseConjunctionFailureOrderModel" })
         let spec = try parsedAuthoredStateSpec(variant)
         let compilation = try spec.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let rendered = try program.renderModule()
         let pick = try #require(program.layout.actions.first { $0.declaration.name == "pick" })
         let action = program[pick.id]
@@ -508,7 +508,7 @@ struct ChoiceEvaluationFailureTests {
             && $0.bindings.first?.binder == prefix })
 
         let macro = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: variant.name.text))
-        var emitter = NativeSwiftEmitter(model: macro)
+        var emitter = SwiftEmitter(model: macro)
         let visitor = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(action.id.ordinal)"
         })
@@ -612,7 +612,7 @@ struct ChoiceEvaluationFailureTests {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "CandidateChoiceFailureModel" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
-        var emitter = NativeSwiftEmitter(model: compiled)
+        var emitter = SwiftEmitter(model: compiled)
         let update = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
@@ -666,7 +666,7 @@ struct ChoiceEvaluationFailureTests {
             Issue.record("The source Let no longer lowers to the proved bound-body choice rule")
             return
         }
-        var emitter = NativeSwiftEmitter(model: compiled)
+        var emitter = SwiftEmitter(model: compiled)
         _ = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_step0"
         })

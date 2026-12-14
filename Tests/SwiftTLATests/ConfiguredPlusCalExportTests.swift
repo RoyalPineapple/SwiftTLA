@@ -25,9 +25,9 @@ struct ConfiguredPlusCalExportTests {
     @Test("authored process-local expressions retain complete types through resolution")
     func retainsResolvedTypes() throws {
         let compilation = try syntaxSpecification(RecurringPopulation.self, in: "../../Sources/UpstreamParity/ValidationModels/RecurringPopulation.swift")
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let authored = try #require(program.authoredAlgorithm)
-        var pending: [CompiledExpression] = []
+        var pending: [IRExpr] = []
         _ = authored.map { pending.append($0); return $0 }
         #expect(!pending.isEmpty)
         while let expression = pending.popLast() {

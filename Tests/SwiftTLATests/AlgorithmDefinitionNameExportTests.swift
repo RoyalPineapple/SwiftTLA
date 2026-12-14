@@ -6,7 +6,7 @@ import Testing
 /// The expected text in this suite is written by hand from the model in `program(definition:)`.
 struct AlgorithmDefinitionNameExportTests {
     /// One sequential algorithm with one step that calls the model's only definition.
-    private func program(definition: String) throws -> CompiledProgram {
+    private func program(definition: String) throws -> IRProgram {
         let count = Var<Int>("count")
         let spec = TLASpec("NamedSteps") {
             Variable(count, 0)
@@ -15,10 +15,10 @@ struct AlgorithmDefinitionNameExportTests {
                 Do(TestControlLabel.advance) { Assign(count, to: FormalCall(as: Int.self, definition, count)) }
             }
         }
-        return try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        return try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
     }
 
-    private func exports(_ program: CompiledProgram) throws -> (direct: String, plusCal: String) {
+    private func exports(_ program: IRProgram) throws -> (direct: String, plusCal: String) {
         let module = try program.renderModule()
         return (module.renderedModuleSource, try #require(try program.renderAuthoredPlusCal(declarations: module)).text)
     }

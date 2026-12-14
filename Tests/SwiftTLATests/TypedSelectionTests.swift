@@ -359,7 +359,7 @@ struct TypedSelectionTests {
 
 /// The members of a closed literal domain in the checked program: either one set constant or a
 /// set literal whose elements are all constants. The parser produces both forms.
-private func closedLiteralMembers(_ domain: CompiledExpression) -> Set<CompiledValue>? {
+private func closedLiteralMembers(_ domain: IRExpr) -> Set<CompiledValue>? {
     switch domain.operation {
     case .value(.set(let members)):
         return members

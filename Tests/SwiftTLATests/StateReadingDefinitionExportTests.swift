@@ -15,7 +15,7 @@ struct StateReadingDefinitionExportTests {
     }
 
     /// `Successor == count + 1` reads the state variable `count` and takes no argument.
-    private func program(_ shape: Shape) throws -> CompiledProgram {
+    private func program(_ shape: Shape) throws -> IRProgram {
         let count = Var<Int>("count")
         let limit = Var<Int>("limit")
         let successor: Expr<Int> = FormalCall(as: Int.self, "Successor")
@@ -29,7 +29,7 @@ struct StateReadingDefinitionExportTests {
                 SwiftTLA.Action("advance") { count.becomes(successor) }
             }
         }
-        return try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        return try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
     }
 
     private func expectCheckedActionReadsCount(_ source: String) {
@@ -91,11 +91,11 @@ struct StateReadingDefinitionExportTests {
         let compilation = try TLASpec(name: "Mixed", variables: [
             .init(name: "count", initial: .int(0)), .init(name: "limit", initial: .int(3))
         ], actions: [], invariants: []).compile()
-        let countRead = CompiledExpression(operation: .stateVariable(.init(ordinal: 0)), resultType: .int, children: [])
-        let limitRead = CompiledExpression(operation: .stateVariable(.init(ordinal: 1)), resultType: .int, children: [])
-        let first = CompiledExpression(operation: .call(.init(ordinal: 0)), resultType: .int, children: [])
-        let second = CompiledExpression(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
-        var renderer = CompiledTLARenderer(moduleName: "Mixed", reservedNames: [],
+        let countRead = IRExpr(operation: .stateVariable(.init(ordinal: 0)), resultType: .int, children: [])
+        let limitRead = IRExpr(operation: .stateVariable(.init(ordinal: 1)), resultType: .int, children: [])
+        let first = IRExpr(operation: .call(.init(ordinal: 0)), resultType: .int, children: [])
+        let second = IRExpr(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
+        var renderer = TLAEmitter(moduleName: "Mixed", reservedNames: [],
             layout: compilation.layout, bindings: .init(), operators: .init(), actions: [], functions: [
                 .init(parameters: [], resultType: .int, body: second, domainGuard: nil),
                 .init(parameters: [], resultType: .int,

@@ -15,14 +15,14 @@ struct SharedDefinitionInstanceExportTests {
 
     /// One action that calls `name` once with an integer and once with a Boolean.
     private func program(named module: String, calling name: String,
-        definitions: [FormalOperatorDefinition]) throws -> CompiledProgram {
+        definitions: [FormalOperatorDefinition]) throws -> IRProgram {
         let spec = TLASpec(name: module,
             variables: [.init(name: "count", initial: .int(0)), .init(name: "flag", initial: .bool(false))],
             actions: [.init(name: "advance", body: .and(
                 .assign(.named("count"), call(name, .variable("count"))),
                 .assign(.named("flag"), call(name, .variable("flag")))))],
             invariants: [], formalOperatorDefinitions: definitions)
-        return try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        return try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
     }
 
     @Test("a definition used at two types is exported once under the author's name")
@@ -59,7 +59,7 @@ struct SharedDefinitionInstanceExportTests {
                 .assign(.named("count"), call("Least", .setLiteral([.int(1), .int(2)]))),
                 .assign(.named("word"), call("Least", .setLiteral([.value(.string("a")), .value(.string("b"))])))))],
             invariants: [], formalOperatorDefinitions: [least])
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         let source = try program.renderModule().renderedModuleSource
         #expect(source.contains("\nRECURSIVE Least(_), Least_1(_)\n"))
         #expect(source.contains(": member <= __Ordered_choiceOther1)))\n"))
@@ -92,7 +92,7 @@ struct SharedDefinitionInstanceExportTests {
                 }
             }
         }
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         #expect(program.functions.count == 2)
         let module = try program.renderModule()
         let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
@@ -110,11 +110,11 @@ struct SharedDefinitionInstanceExportTests {
     func omitsDefinitionOfMergedInstance() throws {
         let compilation = try TLASpec(name: "Merged", variables: [.init(name: "count", initial: .int(0))],
             actions: [], invariants: []).compile()
-        let one = CompiledExpression(operation: .value(.integer(1)), resultType: .int, children: [])
-        let first = CompiledExpression(operation: .call(.init(ordinal: 0)), resultType: .int, children: [])
-        let second = CompiledExpression(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
-        let third = CompiledExpression(operation: .call(.init(ordinal: 2)), resultType: .int, children: [])
-        var renderer = CompiledTLARenderer(moduleName: "Merged", reservedNames: [],
+        let one = IRExpr(operation: .value(.integer(1)), resultType: .int, children: [])
+        let first = IRExpr(operation: .call(.init(ordinal: 0)), resultType: .int, children: [])
+        let second = IRExpr(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
+        let third = IRExpr(operation: .call(.init(ordinal: 2)), resultType: .int, children: [])
+        var renderer = TLAEmitter(moduleName: "Merged", reservedNames: [],
             layout: compilation.layout, bindings: .init(), operators: .init(), actions: [], functions: [
                 .init(parameters: [], resultType: .int, body: one, domainGuard: nil),
                 .init(parameters: [], resultType: .int, body: one, domainGuard: nil),

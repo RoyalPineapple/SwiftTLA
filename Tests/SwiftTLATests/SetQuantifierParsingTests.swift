@@ -12,7 +12,7 @@ struct SetQuantifierParsingTests {
         "!Exists(in: Set<Int>([1]), and: Set<Int>([])) { _, _ in true }"
     ])
     func preservesQuantifiedMeaning(_ source: String) throws {
-        let expression = try #require(SpecParser.decodeStateExpr(try parseSpecTestExpression(source)))
+        let expression = try #require(ModelParser.decodeStateExpr(try parseSpecTestExpression(source)))
         #expect(try compiledValue(expression) == .bool(true))
     }
 
@@ -25,7 +25,7 @@ struct SetQuantifierParsingTests {
         "ForAll(in: Set<Int>([1]), and: Set<Int>([2])) { left, right in let sum = left + right; return sum == 3 }"
     ])
     func preservesLexicalPredicates(_ source: String) throws {
-        let expression = try #require(SpecParser.decodeStateExpr(try parseSpecTestExpression(source)))
+        let expression = try #require(ModelParser.decodeStateExpr(try parseSpecTestExpression(source)))
         #expect(try compiledValue(expression) == .bool(true))
     }
 
@@ -37,7 +37,7 @@ struct SetQuantifierParsingTests {
         "ForAll(in: Set<Int>([1])) { member in let value = member }"
     ])
     func rejectsMalformedPredicates(_ source: String) throws {
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression(source)) == nil)
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression(source)) == nil)
     }
 
     @Test("quantifiers reject malformed domain labels and binder counts", arguments: [
@@ -47,6 +47,6 @@ struct SetQuantifierParsingTests {
         "ForAll(in: Set<Int>([1]), other: Set<Int>([2])) { first, second in true }"
     ])
     func rejectsMalformedQuantifiers(_ source: String) throws {
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression(source)) == nil)
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression(source)) == nil)
     }
 }

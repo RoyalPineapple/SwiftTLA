@@ -47,7 +47,7 @@ struct TransitionPropertyTests {
             .greaterThan(.nextState(.variable("value")), .variable("value")))))
         let compilation = try canonicalTestSpec(variables: [("value", .value(.int(0)))],
             temporal: [("increases", condition.map(\.stateExpr))]).compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         guard case .always(let query) = program.behavior.temporalProperties[0].expression else {
             Issue.record("Expected an always predicate")
             return
@@ -80,7 +80,7 @@ struct TransitionPropertyTests {
             temporal: [("increases", .always(.letValue("saved", .variable("value"),
                 .greaterThan(.nextState(.variable("saved")), .variable("saved")))))])
         let compilation = try specification.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         guard case .always(let query) = program.behavior.temporalProperties[0].expression else {
             Issue.record("Expected a resolved always predicate")
             return
@@ -96,7 +96,7 @@ struct TransitionPropertyTests {
         #expect(next.resultType == .int)
         #expect(next.children[0].operation == comparison.children[1].operation)
         #expect(next.children[0].operation == .boundValue(binding))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "Aliases")))
+        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "Aliases")))
         let source = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(source.contains("nextState.state.value"))
         #expect(!source.contains("CompiledRuntime"))
@@ -108,8 +108,8 @@ struct TransitionPropertyTests {
             temporal: [("invalid", .always(.letValue("saved", .nextState(.variable("value")),
                 .equal(.nextState(.variable("saved")), .value(.int(0))))))])
         let compilation = try specification.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "PrimedAliases")))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "PrimedAliases")))
         #expect(throws: CompilationDiagnostic.self) { try emitter.machineMembers() }
     }
 
@@ -119,7 +119,7 @@ struct TransitionPropertyTests {
         ".alwaysStep(value) { before, after in after > before }"
     ])
     func rejectsMalformedSyntax(_ condition: String) throws {
-        let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         { scope in
             let value = Var<Int>("value")
             Variable(value, 0)
@@ -130,7 +130,7 @@ struct TransitionPropertyTests {
         """))
         #expect(throws: (any Error).self) {
             let compilation = try spec.compile()
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         }
     }
 }

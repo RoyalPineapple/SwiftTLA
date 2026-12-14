@@ -373,8 +373,8 @@ internal struct CompiledAuthoredPlusCalAlgorithmPlan: Sendable {
 
 internal struct CompiledAuthoredPlusCalState: Sendable {
     enum Initialization: Sendable {
-        case expression(CompiledExpression)
-        case memberOf(CompiledExpression)
+        case expression(IRExpr)
+        case memberOf(IRExpr)
     }
 
     let variable: VariableID
@@ -393,8 +393,8 @@ internal struct CompiledAuthoredPlusCalProcess: Sendable {
     let name: String
     let binder: BinderID
     let swiftType: String
-    let fixedID: CompiledExpression?
-    let domain: CompiledExpression
+    let fixedID: IRExpr?
+    let domain: IRExpr
     let fairness: AlgorithmFairness
     let fairnessExcludedSteps: Set<ControlLocationID>
     let locals: [CompiledAuthoredPlusCalState]
@@ -404,22 +404,22 @@ internal struct CompiledAuthoredPlusCalProcess: Sendable {
 internal struct CompiledAuthoredPlusCalStep: Sendable {
     let label: ControlLocationID
     let statements: [CompiledAuthoredPlusCalStatement]
-    let loopCondition: CompiledExpression?
+    let loopCondition: IRExpr?
 }
 
 internal struct CompiledAuthoredPlusCalAssignment: Sendable {
     let target: CompiledAuthoredPlusCalLValue
-    let value: CompiledExpression
+    let value: IRExpr
 }
 
 internal indirect enum CompiledAuthoredPlusCalLValue: Sendable {
     case root(VariableID)
-    case function(base: CompiledAuthoredPlusCalLValue, key: CompiledExpression)
+    case function(base: CompiledAuthoredPlusCalLValue, key: IRExpr)
     /// One element of a sequence, at a one-based index.
-    case element(base: CompiledAuthoredPlusCalLValue, index: CompiledExpression)
+    case element(base: CompiledAuthoredPlusCalLValue, index: IRExpr)
     case field(CompiledAuthoredPlusCalLValue, String)
 
-    var expression: CompiledExpression {
+    var expression: IRExpr {
         switch self {
         case .root(let root): .stateVariable(root)
         case .function(let base, let key): .init(operation: .functionApply, children: [base.expression, key])
@@ -428,7 +428,7 @@ internal indirect enum CompiledAuthoredPlusCalLValue: Sendable {
         }
     }
 
-    func resolvingRead(_ expression: CompiledExpression) -> Self {
+    func resolvingRead(_ expression: IRExpr) -> Self {
         switch self {
         case .root: self
         case .function(let base, _): .function(base: base.resolvingRead(expression.children[0]), key: expression.children[1])
@@ -439,16 +439,16 @@ internal indirect enum CompiledAuthoredPlusCalLValue: Sendable {
 }
 
 internal indirect enum CompiledAuthoredPlusCalStatement: Sendable {
-    case when(CompiledExpression)
-    case assert(CompiledExpression)
-    case set(target: CompiledAuthoredPlusCalLValue, value: CompiledExpression)
+    case when(IRExpr)
+    case assert(IRExpr)
+    case set(target: CompiledAuthoredPlusCalLValue, value: IRExpr)
     case parallel([CompiledAuthoredPlusCalAssignment])
-    case letBinding(variable: BinderID, value: CompiledExpression, [CompiledAuthoredPlusCalStatement])
-    case with(variable: BinderID, source: CompiledExpression, [CompiledAuthoredPlusCalStatement])
-    case ifElse(CompiledExpression, [CompiledAuthoredPlusCalStatement], [CompiledAuthoredPlusCalStatement])
+    case letBinding(variable: BinderID, value: IRExpr, [CompiledAuthoredPlusCalStatement])
+    case with(variable: BinderID, source: IRExpr, [CompiledAuthoredPlusCalStatement])
+    case ifElse(IRExpr, [CompiledAuthoredPlusCalStatement], [CompiledAuthoredPlusCalStatement])
     case either([CompiledAuthoredPlusCalStatement], [CompiledAuthoredPlusCalStatement])
     case goto(ControlLocationID)
-    case call(target: ProcedureID, arguments: [CompiledExpression])
+    case call(target: ProcedureID, arguments: [IRExpr])
     case `return`
     case skip
 }

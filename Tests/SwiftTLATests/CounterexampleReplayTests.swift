@@ -235,7 +235,7 @@ struct CounterexampleReplayTests {
         try counterexample(in: machine.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 10))
     }
 
-    private func counterexample<M: StateMachine>(in report: NativeCheckReport<M>) throws -> SafetyCounterexample<M> {
+    private func counterexample<M: StateMachine>(in report: CheckReport<M>) throws -> SafetyCounterexample<M> {
         let witness: SafetyCounterexample<M>? = switch report.outcome {
         case .counterexample(let value): value
         default: nil

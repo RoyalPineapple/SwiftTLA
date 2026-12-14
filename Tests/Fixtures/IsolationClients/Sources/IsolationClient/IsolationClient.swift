@@ -23,7 +23,7 @@ private enum ProbeError: Error { case didNotExhaust }
 
 private nonisolated func runCheck<Machine: StateMachine>(
     _ machine: Machine, property: Machine.Property
-) throws -> NativeCheckReport<Machine> {
+) throws -> CheckReport<Machine> {
     try machine.checkReport(properties: [property], checkDeadlock: false, maximumStates: 4)
 }
 

@@ -2,7 +2,7 @@ import Foundation
 @testable import SwiftTLA
 import Testing
 
-private typealias Scope = FormalModuleClosure.SymbolScope
+private typealias Scope = ModuleLinker.SymbolScope
 
 /// Where the hand-written fold stopped. For a relationship it names every symbol that clashed: it
 /// reported the first in the iteration order of a `Set`, which is not fixed.
@@ -11,7 +11,7 @@ private enum WitnessClash: Equatable {
     case relationship(module: Int, index: Int, names: Set<String>)
 }
 
-/// `FormalModuleClosure.validateImportedSymbols` before the `VisibleSymbols` machine replaced it, over
+/// `ModuleLinker.validateImportedSymbols` before the `VisibleSymbols` machine replaced it, over
 /// modules numbered from one in dependency order. Kept here only as the witness.
 private func handWrittenClash(_ scopes: [Scope]) -> WitnessClash? {
     var exportedSymbols: [Int: Set<String>] = [:]
@@ -34,7 +34,7 @@ private func handWrittenClash(_ scopes: [Scope]) -> WitnessClash? {
     return nil
 }
 
-private func agrees(_ generated: FormalModuleClosure.SymbolClash?, _ witness: WitnessClash?) -> Bool {
+private func agrees(_ generated: ModuleLinker.SymbolClash?, _ witness: WitnessClash?) -> Bool {
     switch (generated, witness) {
     case (nil, nil):
         return true
@@ -50,7 +50,7 @@ private func agrees(_ generated: FormalModuleClosure.SymbolClash?, _ witness: Wi
 /// The configuration the product builds for `scopes`, for a checked run.
 private func violation(_ scopes: [Scope]) throws -> String? {
     let report = try VisibleSymbols.Machine.ValidationScenario.run(
-        "symbols", configuration: FormalModuleClosure.symbolConfiguration(scopes).configuration,
+        "symbols", configuration: ModuleLinker.symbolConfiguration(scopes).configuration,
         checking: Set(VisibleSymbols.Machine.Property.allCases)).checkReport(maximumStates: 100_000)
     guard case .exhausted(let reached) = report.outcome else { return report.description }
     return reached.temporalResults[.terminates]?.status == .satisfied ? nil : "the run does not always end"
@@ -91,30 +91,30 @@ struct VisibleSymbolsModelTests {
     @Test("a run finds the clash the hand-written fold found, on every list of up to three modules", arguments: 1...3)
     func foldsEverySmallModuleList(count: Int) throws {
         for scopes in allScopes(count: count) {
-            #expect(agrees(try FormalModuleClosure.firstSymbolClash(scopes), handWrittenClash(scopes)), "\(scopes)")
+            #expect(agrees(try ModuleLinker.firstSymbolClash(scopes), handWrittenClash(scopes)), "\(scopes)")
         }
     }
 
     @Test("fixed cases: a local symbol with a namespace clashes with an instance symbol, nested namespaces")
     func foldsFixedCases() throws {
         // `a!x` declared locally and `x` seen through instance `a`.
-        #expect(try FormalModuleClosure.firstSymbolClash([
+        #expect(try ModuleLinker.firstSymbolClash([
             Scope(locals: ["x"], relationships: []),
             Scope(locals: ["a!x"], relationships: [(1, "a")])
         ]) == .relationship(module: 2, index: 1, name: "a!x"))
         // Instance `a` of a module that shows `b!x`, against instance `a!b` of a module that shows `x`.
-        #expect(try FormalModuleClosure.firstSymbolClash([
+        #expect(try ModuleLinker.firstSymbolClash([
             Scope(locals: ["x"], relationships: []),
             Scope(locals: [], relationships: [(1, "b")]),
             Scope(locals: [], relationships: [(2, "a"), (1, "a!b")])
         ]) == .relationship(module: 3, index: 2, name: "a!b!x"))
         // The same module imported along two paths.
-        #expect(try FormalModuleClosure.firstSymbolClash([
+        #expect(try ModuleLinker.firstSymbolClash([
             Scope(locals: ["x"], relationships: []),
             Scope(locals: [], relationships: [(1, nil)]),
             Scope(locals: [], relationships: [(2, nil), (1, nil)])
         ]) == .relationship(module: 3, index: 2, name: "x"))
-        #expect(try FormalModuleClosure.firstSymbolClash([Scope(locals: ["", "!", ""], relationships: [])])
+        #expect(try ModuleLinker.firstSymbolClash([Scope(locals: ["", "!", ""], relationships: [])])
                 == .local(module: 1, name: ""))
     }
 
@@ -125,18 +125,18 @@ struct VisibleSymbolsModelTests {
             Scope(locals: ["z", "a"], relationships: []),
             Scope(locals: ["a", "z"], relationships: [(2, nil), (1, nil)])
         ]
-        #expect(try FormalModuleClosure.firstSymbolClash(scopes) == .relationship(module: 3, index: 1, name: "z"))
+        #expect(try ModuleLinker.firstSymbolClash(scopes) == .relationship(module: 3, index: 1, name: "z"))
     }
 
     @Test("qualification retains empty atoms and compares Unicode names by Swift string equality")
     func preservesEmptyAndCanonicallyEquivalentAtoms() throws {
-        #expect(try FormalModuleClosure.firstSymbolClash([]) == nil)
-        #expect(try FormalModuleClosure.firstSymbolClash([
+        #expect(try ModuleLinker.firstSymbolClash([]) == nil)
+        #expect(try ModuleLinker.firstSymbolClash([
             Scope(locals: ["!x!"], relationships: []),
             Scope(locals: ["!!x!"], relationships: [(1, nil), (1, "")])
         ]) == .relationship(module: 2, index: 2, name: "!!x!"))
 
-        #expect(try FormalModuleClosure.firstSymbolClash([
+        #expect(try ModuleLinker.firstSymbolClash([
             Scope(locals: ["cafe\u{301}!x"], relationships: []),
             Scope(locals: ["caf\u{00e9}!x"], relationships: [(1, nil)])
         ]) == .relationship(module: 2, index: 1, name: "caf\u{00e9}!x"))
@@ -155,7 +155,7 @@ struct VisibleSymbolsModelTests {
                           (Int.random(in: 1..<module, using: &generator), namespaces.randomElement(using: &generator)!)
                       })
             }
-            #expect(agrees(try FormalModuleClosure.firstSymbolClash(scopes), handWrittenClash(scopes)), "\(scopes)")
+            #expect(agrees(try ModuleLinker.firstSymbolClash(scopes), handWrittenClash(scopes)), "\(scopes)")
         }
     }
 

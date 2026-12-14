@@ -49,19 +49,19 @@ func compiledValue(
 }
 
 /// Evaluates deterministic initializers in the compiler's dependency order.
-func initialValues(in compilation: CompiledSpecification) throws -> [VariableID: CompiledValue] {
+func initialValues(in compilation: LoweredModule) throws -> [VariableID: CompiledValue] {
   var values: [VariableID: CompiledValue] = [:]
   for (variable, initialization) in compilation.semantics.behavior.initializations {
     guard case .value(let initializer) = initialization else {
       throw CompiledEvaluationError.uninitializedVariable(variable)
     }
-    values[variable] = try CompiledEvaluator(variableValues: values, operators: compilation.semantics.operators)
+    values[variable] = try IREvaluator(variableValues: values, operators: compilation.semantics.operators)
       .evaluate(initializer)
   }
   return values
 }
 
-func renderedInitialValue(named name: String, in compilation: CompiledSpecification) throws -> TLAValue {
+func renderedInitialValue(named name: String, in compilation: LoweredModule) throws -> TLAValue {
   let variable = try #require(compilation.layout.testVariableID(named: name))
   return try #require(try initialValues(in: compilation)[variable]).rendered(using: compilation.layout)
 }

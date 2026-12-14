@@ -15,7 +15,7 @@
 /// The statements of a step run in order, and each reads what the ones before it wrote: `place` sets
 /// the rank before it appends to `order`.
 ///
-/// It replaces the hand-written ordering of variable initializations in `CompiledLowerer`. Each line of
+/// It replaces the hand-written ordering of variable initializations in `Lowerer`. Each line of
 /// that code maps to a step:
 ///
 ///     while remaining.isEmpty == false {                      -> `scan` (`lowest` skips placed ones)

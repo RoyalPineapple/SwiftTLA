@@ -35,7 +35,7 @@ public struct NativeSimulationReport<Machine: StateMachine>: Sendable {
     /// Walks that produced a result. An invariant violation during initial admission occurs before any walk.
     public let completedTraces: Int
     /// Scopes supplied to the sampler, independently of whether it reached temporal analysis.
-    public let suppliedFairness: [NativeCheckReport<Machine>.FairnessScope]
+    public let suppliedFairness: [CheckReport<Machine>.FairnessScope]
 }
 
 /// Samples generated-machine transitions without deduplicating revisited states.

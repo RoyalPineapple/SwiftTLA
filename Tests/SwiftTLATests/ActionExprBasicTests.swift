@@ -12,23 +12,23 @@ import SwiftTLAMacros
         "SwiftTLA.ActionExpr.assign(ActionTarget.named(\"counter\"), 1)"
     ])
     func namedAssignmentConstructors(source: String) throws {
-        #expect(SpecParser.decodeActionExpr(try parseSpecTestExpression(source)) == .assign(.named("counter"), .value(.int(1))))
+        #expect(ModelParser.decodeActionExpr(try parseSpecTestExpression(source)) == .assign(.named("counter"), .value(.int(1))))
     }
 
     @Test func parseBecomes() throws {
-        #expect(SpecParser.decodeActionExpr(try parseSpecTestExpression("x.becomes(5)")) == ActionExpr.assign(.named("x"), .value(.int(5))))
+        #expect(ModelParser.decodeActionExpr(try parseSpecTestExpression("x.becomes(5)")) == ActionExpr.assign(.named("x"), .value(.int(5))))
         #expect(
-            SpecParser.decodeActionExpr(try parseSpecTestExpression("x.becomes(x + 1)"))
+            ModelParser.decodeActionExpr(try parseSpecTestExpression("x.becomes(x + 1)"))
                 == ActionExpr.assign(.named("x"), StateExpr.add(.variable("x"), .value(.int(1))))
         )
     }
 
     @Test func parseStays() throws {
-        #expect(SpecParser.decodeActionExpr(try parseSpecTestExpression("x.stays")) == ActionExpr.unchanged(.named("x")))
+        #expect(ModelParser.decodeActionExpr(try parseSpecTestExpression("x.stays")) == ActionExpr.unchanged(.named("x")))
     }
 
     @Test func parseGuardedBecomes() throws {
-        #expect(SpecParser.decodeActionExpr(try parseSpecTestExpression("x.becomes(1).when(x == 0)")) == ActionExpr.and(
+        #expect(ModelParser.decodeActionExpr(try parseSpecTestExpression("x.becomes(1).when(x == 0)")) == ActionExpr.and(
             ActionExpr.guard_(StateExpr.equal(.variable("x"), .value(.int(0)))),
             ActionExpr.assign(.named("x"), .value(.int(1)))
         ))
@@ -40,11 +40,11 @@ import SwiftTLAMacros
         "x.becomes(1).when()"
     ])
     func rejectsUndecodableGuard(_ source: String) throws {
-        #expect(SpecParser.decodeActionExpr(try parseSpecTestExpression(source)) == nil)
+        #expect(ModelParser.decodeActionExpr(try parseSpecTestExpression(source)) == nil)
     }
 
     @Test func parseDoubleWhen() throws {
-        let decodedAction = SpecParser.decodeActionExpr(try parseSpecTestExpression("x.becomes(1).when(x > 0).when(x < 5)"))
+        let decodedAction = ModelParser.decodeActionExpr(try parseSpecTestExpression("x.becomes(1).when(x > 0).when(x < 5)"))
         #expect(decodedAction == ActionExpr.and(
             ActionExpr.guard_(StateExpr.and(
                 StateExpr.lessThan(.variable("x"), .value(.int(5))),
@@ -55,7 +55,7 @@ import SwiftTLAMacros
     }
 
     @Test func parseChoiceExpressionRetainsItsPredicate() throws {
-        let decodedAction = SpecParser.decodeActionExpr(try parseSpecTestExpression(
+        let decodedAction = ModelParser.decodeActionExpr(try parseSpecTestExpression(
             "x.becomes(Expr<Int>(StateExpr.choose(StateExpr.set([1, 2, 3]), \"member\", member > 1)))"
         ))
         #expect(decodedAction == .assign(.named("x"), .choose(
@@ -64,7 +64,7 @@ import SwiftTLAMacros
     }
 
     @Test func parseChoiceExpressionAssignment() throws {
-        let decodedAction = SpecParser.decodeActionExpr(
+        let decodedAction = ModelParser.decodeActionExpr(
             try parseSpecTestExpression("x.becomes(StateExpr.any(from: StateExpr.set([1, 2, 3])))")
         )
         let expectedSet = StateExpr.setLiteral([.value(.int(1)), .value(.int(2)), .value(.int(3))])

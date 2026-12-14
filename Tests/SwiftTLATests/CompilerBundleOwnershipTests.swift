@@ -12,7 +12,7 @@ struct CompilerBundleOwnershipTests {
     let unrelated = TLASpec(name: "Unrelated", variables: [], actions: [], invariants: [])
     let root = TLASpec(name: "Root", variables: [], actions: [], invariants: [], imports: [support])
 
-    let closure = try FormalModuleClosure.resolve(root: root)
+    let closure = try ModuleLinker.resolve(root: root)
 
     #expect(closure.entries.map(\.module.name) == ["Dependency", "Support", "Root"])
     #expect(closure.entries.map(\.owningRoot) == ["Root", "Root", "Root"])
@@ -29,7 +29,7 @@ struct CompilerBundleOwnershipTests {
       Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2))
       Instance("Library", of: library, with: [ModuleArgument("Base", value: 1)])
     }
-    let closure = try FormalModuleClosure.resolve(root: root)
+    let closure = try ModuleLinker.resolve(root: root)
 
     #expect(closure.edges.contains { if case .importModule(let configuration) = $0.kind { configuration == ZSequences.boundedNaturalNumbers(through: 2) } else { false } })
     #expect(closure.edges.contains { if case .namedInstance("Library", let arguments) = $0.kind { arguments == [ModuleArgument("Base", value: 1)] } else { false } })
@@ -44,7 +44,7 @@ struct CompilerBundleOwnershipTests {
       Action("stay") { ActionExpr.unchanged(.named("count")) }
     }
 
-    let closure = try FormalModuleClosure.resolve(root: root)
+    let closure = try ModuleLinker.resolve(root: root)
     let imported = try #require(closure.entries.first { $0.module.name == ZSequences.module.name })
     let context = try closure.planContext(for: imported)
     let bundle = try root.compile().productExport().tlaBundle
@@ -96,7 +96,7 @@ struct CompilerBundleOwnershipTests {
       ]
     )
 
-    let definitions = try FormalModuleClosure.resolve(root: root)
+    let definitions = try ModuleLinker.resolve(root: root)
       .linkedOperators.formalOperatorDefinitions
     let value = try compiledValue(
       .operatorApplication(.reference("ConfiguredValue", arity: 0), []),

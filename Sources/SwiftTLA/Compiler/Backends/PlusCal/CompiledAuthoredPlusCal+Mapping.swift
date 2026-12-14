@@ -1,5 +1,5 @@
 extension CompiledAuthoredPlusCalAlgorithmPlan {
-    func selecting(_ profile: CompiledFairnessProfile, layout: CompiledLayout) -> Self {
+    func selecting(_ profile: CompiledFairnessProfile, layout: DeclTable) -> Self {
         let excludedNames = Set(profile.excludedActions.map { layout.actions[$0.ordinal].declaration.name })
         let locationNames = Dictionary(uniqueKeysWithValues: layout.controlLocations.map { ($0.id, $0.sourceName) })
         return .init(name: name, sequentialFairness: sequentialFairness, shared: shared,
@@ -16,7 +16,7 @@ extension CompiledAuthoredPlusCalAlgorithmPlan {
             translatorOwnedPropertyNames: translatorOwnedPropertyNames)
     }
 
-    func map(_ transform: (CompiledExpression) throws -> CompiledExpression) rethrows -> Self {
+    func map(_ transform: (IRExpr) throws -> IRExpr) rethrows -> Self {
         func state(_ declaration: CompiledAuthoredPlusCalState) throws -> CompiledAuthoredPlusCalState {
             let initialization: CompiledAuthoredPlusCalState.Initialization
             switch declaration.initialization {

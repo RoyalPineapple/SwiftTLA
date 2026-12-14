@@ -17,16 +17,16 @@ import SwiftTLAMacros
         let unrelatedQualifiedParameter = try parseSpecTestExpression(#"Other.Parameter("value")"#)
         let parameter = StateExpr.variable("value")
 
-        #expect(SpecParser.decodeTypedFacadeValue(unqualified) == .value(.set([])))
-        #expect(SpecParser.decodeTypedFacadeValue(swiftTLAQualified) == .value(.set([])))
-        #expect(SpecParser.decodeTypedFacadeValue(unrelatedQualified) == nil)
-        #expect(SpecParser.decodeTypedFacadeValue(unqualifiedParameter) == parameter)
-        #expect(SpecParser.decodeTypedFacadeValue(swiftTLAQualifiedParameter) == parameter)
-        #expect(SpecParser.decodeTypedFacadeValue(unrelatedQualifiedParameter) == nil)
+        #expect(ModelParser.decodeTypedFacadeValue(unqualified) == .value(.set([])))
+        #expect(ModelParser.decodeTypedFacadeValue(swiftTLAQualified) == .value(.set([])))
+        #expect(ModelParser.decodeTypedFacadeValue(unrelatedQualified) == nil)
+        #expect(ModelParser.decodeTypedFacadeValue(unqualifiedParameter) == parameter)
+        #expect(ModelParser.decodeTypedFacadeValue(swiftTLAQualifiedParameter) == parameter)
+        #expect(ModelParser.decodeTypedFacadeValue(unrelatedQualifiedParameter) == nil)
 
         for (source, expected) in [("Int.min", Int.min), ("Int.max", Int.max),
                                    ("Swift.Int.min", Int.min), ("Swift.Int.max", Int.max)] {
-            #expect(SpecParser.decodeTypedFacadeValue(try parseSpecTestExpression(source)) == .value(.int(expected)))
+            #expect(ModelParser.decodeTypedFacadeValue(try parseSpecTestExpression(source)) == .value(.int(expected)))
         }
         let shadowed = ParserSession(sourceTypes: .init(enums: [
             parserTestEnum("Int", cases: ["min": .int(7), "max": .int(9)]),
@@ -38,20 +38,20 @@ import SwiftTLAMacros
     @Test("qualified empty set uses its structural type")
     func parsesQualifiedEmptySet() throws {
         #expect(
-            SpecParser.decodeStateExpr(try parseSpecTestExpression("SwiftTLA.SetExpr<Int>()"))
+            ModelParser.decodeStateExpr(try parseSpecTestExpression("SwiftTLA.SetExpr<Int>()"))
                 == .value(.set([]))
         )
     }
 
     @Test("formal names must be static")
     func rejectsInterpolatedFormalNames() throws {
-        #expect(SpecParser.decodeTypedFacadeValue(
+        #expect(ModelParser.decodeTypedFacadeValue(
             try parseSpecTestExpression(#"FormalCall(as: Bool.self, "Safe\(suffix)")"#)
         ) == nil)
-        #expect(SpecParser.decodeTypedFacadeValue(
+        #expect(ModelParser.decodeTypedFacadeValue(
             try parseSpecTestExpression(#"ModuleCall("Instance\(suffix)", "Value")"#)
         ) == nil)
-        #expect(SpecParser.decodeStateExpr(
+        #expect(ModelParser.decodeStateExpr(
             try parseSpecTestExpression(#"At("step\(suffix)", worker)"#)
         ) == nil)
     }

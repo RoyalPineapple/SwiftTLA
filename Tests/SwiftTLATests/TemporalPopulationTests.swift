@@ -8,7 +8,7 @@ import UpstreamParity
 struct TemporalPopulationTests {
     @Test("temporal predicates use the pair type from their population")
     func infersPairFromPopulation() throws {
-        let source = SpecParser.parseSpecClosure(named: "PairPopulation", try parseSpecTestClosure("""
+        let source = ModelParser.parseSpecClosure(named: "PairPopulation", try parseSpecTestClosure("""
         { scope in
             let values = scope.parameter(as: Set<Int>.self, in: Subsets(of: Set<Int>([0, 1])))
             let value = Var<Int>("value")
@@ -21,7 +21,7 @@ struct TemporalPopulationTests {
         }
         """), sourceTypes: .init(enums: [parserTestEnum("Step", cases: ["toggle": .string("toggle")])]))
         #expect(source.diagnostics.isEmpty)
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
         let binding = try #require(program.behavior.temporalProperties.first?.bindings.first)
         #expect(program.bindingTypes[binding.binder] == .tuple([.int, .int]))
     }

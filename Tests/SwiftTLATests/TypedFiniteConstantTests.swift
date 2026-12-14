@@ -80,7 +80,7 @@ struct TypedFiniteConstantTests {
         #expect(names.count == 2 && names.contains(formalName) && names.contains(sibling))
         #expect(bundle.tla.contains("ASSUME \(formalName) = {1, 2}"))
         #expect(bundle.cfg.contains("CONSTANT \(sibling) = {3}"))
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let module = try program.renderModule()
         let cfgLines = try module.configuration.render(usesSymmetryReduction: false).split(separator: "\n").map(String.init)
         #expect(cfgLines.contains("CONSTANT \(formalName) = {1, 2}"))
@@ -95,7 +95,7 @@ struct TypedFiniteConstantTests {
             Variable(count, 0)
         }
         """)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
         #expect(parsed.diagnostics.isEmpty)
         #expect(parsed.constants == [ConstantDecl("Value", .set([.int(1), .int(2)]))])
@@ -138,7 +138,7 @@ struct TypedFiniteConstantTests {
         ]
         for declaration in declarations {
             let closure = try parseClosure("{ Constant(\"Kept\", 7); \(declaration) }")
-            let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+            let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
             #expect(parsed.constants == [ConstantDecl("Kept", .int(7))])
             #expect(parsed.diagnostics.count == 1, "\(declaration): \(parsed.diagnostics)")
             #expect(parsed.diagnostics.first?.expected == "Constant(\"Name\", value)")
@@ -153,7 +153,7 @@ struct TypedFiniteConstantTests {
             Constant("Value", values)
         }
         """)
-        let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
 
         guard let diagnostic = parsed.diagnostics.first else {
             Issue.record("Expected a dynamic constant diagnostic")

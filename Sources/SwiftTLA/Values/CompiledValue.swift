@@ -125,7 +125,7 @@ package indirect enum CompiledValue: Hashable, Sendable, Comparable {
         }
     }
 
-    package func rendered(using layout: CompiledLayout) throws -> TLAValue {
+    package func rendered(using layout: DeclTable) throws -> TLAValue {
         switch self {
         case .integer(let value):
             return .int(value)

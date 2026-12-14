@@ -32,7 +32,7 @@ struct ScopedInvariantTests {
     @Test("missing, duplicate, and bare forward definitions are rejected", arguments: 0..<3)
     func rejectsInvalidRegistration(variant: Int) throws {
         let registration = ["", "let safe = Invariant { true }\nsafe\nsafe", "let safe = Invariant()"][variant]
-        let parsed = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
+        let parsed = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         {
             \(registration)
             let check = Validation(label: "Check") {}.checking(only: [safe])
@@ -51,7 +51,7 @@ struct ScopedInvariantTests {
             Validation("Check") {}.checking(only: [handle])
         }
         let compiled = try spec.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         #expect(program.behavior.validationScenarios.count == 1)
     }
 }

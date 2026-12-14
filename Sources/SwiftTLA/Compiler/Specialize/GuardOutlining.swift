@@ -6,24 +6,24 @@ package struct GuardOutlining: Sendable {
     }
 
     package struct Definition: Sendable {
-        package let predicate: CompiledExpression
+        package let predicate: IRExpr
         package let parameters: [BinderID]
     }
 
     package private(set) var definitions: [Definition] = []
-    package private(set) var calls: [CompiledExpression: Call] = [:]
+    package private(set) var calls: [IRExpr: Call] = [:]
 
     private(set) var choiceParameters: [BinderID: [BinderID]] = [:]
 
     init(_ action: CompiledAction, checkingRegisters: Bool) {
         enum Task {
-            case visit(CompiledActionExpr)
+            case visit(IRAction)
             case leaveScope
         }
         var work: [Task] = [.visit(action.body)]
         var scope = action.bindings.map(\.binder)
         var seenChoices: Set<BinderID> = []
-        var uses: [(CompiledExpression, [Node], [BinderID])] = []
+        var uses: [(IRExpr, [Node], [BinderID])] = []
         var counts: [[Node]: Int] = [:]
         while let task = work.popLast() {
             guard case .visit(let node) = task else {
@@ -76,10 +76,10 @@ package struct GuardOutlining: Sendable {
         let arity: Int
     }
 
-    private static func signature(_ predicate: CompiledExpression, scope: [BinderID]) -> ([Node], [BinderID])? {
+    private static func signature(_ predicate: IRExpr, scope: [BinderID]) -> ([Node], [BinderID])? {
         var pending = [predicate]
         var key: [Node] = []
-        var positions: [CompiledExpression: Int] = [:]
+        var positions: [IRExpr: Int] = [:]
         var aliases: [BinderID: Int] = [:]
         var captures: [BinderID] = []
         let incoming = Set(scope)

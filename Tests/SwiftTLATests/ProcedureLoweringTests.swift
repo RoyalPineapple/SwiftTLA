@@ -45,7 +45,7 @@ struct ProcedureLoweringTests {
 
     @Test("Different assigned values have different compiled identities")
     func differentAlgorithmsHaveDifferentCompiledIdentities() throws {
-        func compilation(assigning value: Int) throws -> CompiledSpecification {
+        func compilation(assigning value: Int) throws -> LoweredModule {
             try TLASpec("FidelityDifference") {
                 Algorithm(model: AlgorithmModel(
                     name: "FidelityDifference",

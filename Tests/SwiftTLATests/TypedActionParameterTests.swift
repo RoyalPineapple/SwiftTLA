@@ -10,7 +10,7 @@ import SwiftSyntax
 struct TypedActionParameterTests {
     @Test("Finite bound action calls form the complete generated TLA transition relation")
     func finiteBoundCallsRejectMissingOrChangedInvocation() throws {
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(
             in: syntaxSpecification(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")))
         let module = try program.renderModule().renderedModuleSource
         #expect(module.contains("Next ==\n  \\/ select__0\n  \\/ select__1"))
@@ -25,12 +25,12 @@ struct TypedActionParameterTests {
                 bindings: [ActionBinding(name: sourceBinding.name,
                     domain: .value(.set(Set(members.map(TLAValue.int)))),
                     generatedSwiftType: sourceBinding.generatedSwiftType)])]
-            let variedProgram = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: varied.compile()))
+            let variedProgram = try IRProgram(inputs: SourceTypeResolver().resolve(in: varied.compile()))
             let binding = try #require(variedProgram.behavior.actions.first?.bindings.first)
             try #require(binding.literalMembers == nil)
             do {
                 _ = try variedProgram.renderModule()
-                var emitter = NativeSwiftEmitter(model: try MacroCompilation(program: variedProgram, surface: GeneratedSurface(typeName: "BoundOrderedAssignment")))
+                var emitter = SwiftEmitter(model: try MacroCompilation(program: variedProgram, surface: GeneratedSurface(typeName: "BoundOrderedAssignment")))
                 _ = try emitter.machineMembers()
             } catch {
                 Issue.record("Valid quantified Int members \(members) failed their output check: \(error)")
@@ -41,7 +41,7 @@ struct TypedActionParameterTests {
     @Test("A bound ordered assignment keeps its source value through both emitted action routes")
     func boundOrderedAssignmentOutputRejectsRerouting() throws {
         let specification = try syntaxSource(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
         let action = try #require(program.behavior.actions.first)
 
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -51,7 +51,7 @@ struct TypedActionParameterTests {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "BoundOrderedAssignment" })
         let compiled = try TLASpecVerifier.parseAndVerify(declaration)
-        var emitter = NativeSwiftEmitter(model: compiled)
+        var emitter = SwiftEmitter(model: compiled)
         let members = try emitter.machineMembers()
         #expect(members.contains { $0.as(FunctionDeclSyntax.self)?.name.text == "_step0" })
         let api = try #require(compiled.api.actions.first)

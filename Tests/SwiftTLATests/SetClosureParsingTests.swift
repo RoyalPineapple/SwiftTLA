@@ -13,7 +13,7 @@ struct SetClosureParsingTests {
         "Set<Int>([1, 2]).flatMapping { IntRange($0, through: $0).mapping { $0 * 2 } }.filtering { $0 == 4 }"
     ])
     func preservesClosureMeaning(_ source: String) throws {
-        let expression = try #require(SpecParser.decodeStateExpr(try parseSpecTestExpression(source)))
+        let expression = try #require(ModelParser.decodeStateExpr(try parseSpecTestExpression(source)))
         #expect(try compiledValue(expression) == .set([.int(4)]))
     }
 
@@ -24,6 +24,6 @@ struct SetClosureParsingTests {
         "Set<Int>([1]).flatMapping { member in Set<Int>([member]) } extra: { 0 }"
     ])
     func rejectsMalformedClosures(_ source: String) throws {
-        #expect(SpecParser.decodeStateExpr(try parseSpecTestExpression(source)) == nil)
+        #expect(ModelParser.decodeStateExpr(try parseSpecTestExpression(source)) == nil)
     }
 }

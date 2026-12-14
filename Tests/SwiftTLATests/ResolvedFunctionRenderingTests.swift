@@ -12,11 +12,11 @@ struct ResolvedFunctionRenderingTests {
         ], actions: [], invariants: []).compile()
         let count = VariableID(ordinal: 0)
         let limit = VariableID(ordinal: 1)
-        let countRead = CompiledExpression(operation: .stateVariable(count), resultType: .int, children: [])
-        let limitRead = CompiledExpression(operation: .stateVariable(limit), resultType: .int, children: [])
-        let first = CompiledExpression(operation: .call(.init(ordinal: 0)), resultType: .int, children: [])
-        let second = CompiledExpression(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
-        let renderer = CompiledTLARenderer(moduleName: "Captures", reservedNames: ["__Captures_state0"],
+        let countRead = IRExpr(operation: .stateVariable(count), resultType: .int, children: [])
+        let limitRead = IRExpr(operation: .stateVariable(limit), resultType: .int, children: [])
+        let first = IRExpr(operation: .call(.init(ordinal: 0)), resultType: .int, children: [])
+        let second = IRExpr(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
+        let renderer = TLAEmitter(moduleName: "Captures", reservedNames: ["__Captures_state0"],
             layout: compilation.layout, bindings: .init(), operators: .init(), actions: [], functions: [
                 .init(parameters: [], resultType: .int, body: second, domainGuard: nil),
                 .init(parameters: [], resultType: .int,
@@ -35,7 +35,7 @@ struct ResolvedFunctionRenderingTests {
     func rendersEmptyNext() throws {
         let compilation = try TLASpec(name: "Stuck", variables: [.init(name: "count", initial: .int(0))],
             actions: [], invariants: []).compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let module = try program.renderModule()
         #expect(module.renderedModuleSource.contains("Next == FALSE\n"))
         #expect(module.configuration.checkDeadlock)
@@ -49,7 +49,7 @@ struct ResolvedFunctionRenderingTests {
         let compilation = try TLASpec(name: "UnsupportedClosure",
             variables: [.init(name: "count", initial: .int(0))], formalParameters: [.init("Base")],
             actions: [], invariants: []).compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         do {
             _ = try program.renderModule()
             Issue.record("Export accepted an unresolved module closure")
@@ -57,7 +57,7 @@ struct ResolvedFunctionRenderingTests {
             #expect(diagnostic.code == .unsupportedGeneratedValueShape)
             #expect(diagnostic.path == "export.UnsupportedClosure")
         }
-        var native = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "UnsupportedClosure")))
+        var native = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "UnsupportedClosure")))
         let members = try native.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!members.contains("public static func render("))
         #expect(!members.contains("Resolve the complete module closure before typed export."))
@@ -73,8 +73,8 @@ struct ResolvedFunctionRenderingTests {
                 .operatorApplication(.reference("Increment", arity: 1), [.value(.variable("count"))])))],
             invariants: [], formalOperatorDefinitions: [increment])
         let compilation = try spec.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let renderer = CompiledTLARenderer(moduleName: "ResolvedCalls", reservedNames: [], layout: program.layout,
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let renderer = TLAEmitter(moduleName: "ResolvedCalls", reservedNames: [], layout: program.layout,
             bindings: .init(binders: program.binderNames), operators: .init(),
             actions: program.behavior.actions, functions: program.functions)
         let function = try #require(program.functions.first)
@@ -118,7 +118,7 @@ struct ResolvedFunctionRenderingTests {
         #expect(lines.contains { $0 == "__SwiftTLAOverflowOperands0 == \(call).operands" })
         #expect(lines.contains(#"__SwiftTLAOverflowOperation0 == "addition""#))
 
-        var native = NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ResolvedCalls")))
+        var native = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ResolvedCalls")))
         let members = try native.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!members.contains("public static func render("))
         #expect(!members.contains(".compile("))
@@ -130,11 +130,11 @@ struct ResolvedFunctionRenderingTests {
             .init(name: "__RecursiveCalls_resolvedFunction0", initial: .int(0))
         ], actions: [], invariants: []).compile()
         let binder = BinderID(ordinal: 0)
-        let argument = CompiledExpression(operation: .boundValue(binder), resultType: .int, children: [])
-        let zero = CompiledExpression(operation: .value(.integer(0)), resultType: .int, children: [])
-        let recursive = CompiledExpression(operation: .call(.init(ordinal: 0)), resultType: .int, children: [argument])
-        let domain = CompiledExpression(operation: .greaterOrEqual, resultType: .bool, children: [argument, zero])
-        let renderer = CompiledTLARenderer(moduleName: "RecursiveCalls",
+        let argument = IRExpr(operation: .boundValue(binder), resultType: .int, children: [])
+        let zero = IRExpr(operation: .value(.integer(0)), resultType: .int, children: [])
+        let recursive = IRExpr(operation: .call(.init(ordinal: 0)), resultType: .int, children: [argument])
+        let domain = IRExpr(operation: .greaterOrEqual, resultType: .bool, children: [argument, zero])
+        let renderer = TLAEmitter(moduleName: "RecursiveCalls",
             reservedNames: ["__RecursiveCalls_resolvedFunction0_"], layout: compilation.layout,
             bindings: .init(binders: [binder: "input"]), operators: .init(), actions: [],
             functions: [.init(parameters: [(binder, .int)], resultType: .int, body: recursive, domainGuard: domain)])

@@ -15,7 +15,7 @@ struct SwiftRecordOperationTests {
         let booleans = expression(element: .bool)
         #expect(alphaKey(integers) == alphaKey(expression(element: .int)))
         #expect(alphaKey(integers) != alphaKey(booleans))
-        func compilation(_ value: StateExpr) throws -> CompiledSpecification {
+        func compilation(_ value: StateExpr) throws -> LoweredModule {
             try TLASpec(name: "RecordIdentity",
                 variables: [NamedVar(name: "packet", initial: .record(["items": .tuple([])]))],
                 actions: [NamedAction(name: "replace", body: .assign(.named("packet"), value))],
@@ -55,7 +55,7 @@ struct SwiftRecordOperationTests {
             }
         }
         #expect(savedReadTypes.contains(expected))
-        var emitter = NativeSwiftEmitter(model: model)
+        var emitter = SwiftEmitter(model: model)
         let swift = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         let packetSlot = try #require(nativeVariableSlots(model.program.layout)[variable.id])
         #expect(swift.contains("var \(packetSlot): RecordMachine.Packet? = nil"))
@@ -80,7 +80,7 @@ struct SwiftRecordOperationTests {
                         "Select(from: \(spelling)(Packet(count: 1, ready: false), Packet(count: 2, ready: false))) { \(predicate) }")
                     let variable = try #require(selected.program.layout.variables.first { $0.declaration.name == "packet" })
                     #expect(selected.program.variableTypes[variable.id] == expected)
-                    var selectedEmitter = NativeSwiftEmitter(model: selected)
+                    var selectedEmitter = SwiftEmitter(model: selected)
                     #expect(try !selectedEmitter.machineMembers().isEmpty)
                 } catch {
                     Issue.record("\(spelling), \(predicate): \(error)")
@@ -108,15 +108,15 @@ struct SwiftRecordOperationTests {
     func preservesUpdates() throws {
         let compilation = try TLASpec("RecordOperations") { Var("value", 0) }.compile()
         let inputs = try SourceTypeResolver().resolve(in: compilation)
-        let checker = try CompiledTypeChecker(inputs: inputs)
+        let checker = try TypeChecker(inputs: inputs)
         let record = CompiledValueType.nominalRecord("Packet", [
             .init(name: "count", type: .int), .init(name: "ready", type: .bool)
         ])
-        let constructor = CompiledExpression.recordLiteral([
+        let constructor = IRExpr.recordLiteral([
             .init(name: "count", value: .value(.integer(0))),
             .init(name: "ready", value: .value(.boolean(false)))
         ], type: record)
-        let update = CompiledExpression.except(constructor, .value(.string("count")), .value(.integer(1)))
+        let update = IRExpr.except(constructor, .value(.string("count")), .value(.integer(1)))
         let checked = try checker.resolutionScope(update, expected: nil)
         #expect(checked.resultType == record)
         #expect(checked.children[0].resultType == record)

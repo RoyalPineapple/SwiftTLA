@@ -579,7 +579,7 @@ private enum FoldGeneratedModel {
     func parserPreservesTypedOperators() throws {
         let source = "IntRange(1, through: 4).filtering { value in value.expr % 2 == 0 }.mapping { value in value.expr * value.expr }.union(SetExpr<Int>.literal(25))"
         let syntax = try parseExpression(source)
-        let parsed = SpecParser.decodeStateExpr(syntax)
+        let parsed = ModelParser.decodeStateExpr(syntax)
 
         let values = IntRange(1, through: 4)
         let built = values.filtering { value in value.expr % 2 == 0 }
@@ -623,7 +623,7 @@ private enum FoldGeneratedModel {
         let syntax = try parseExpression(source)
 
         #expect(
-            SpecParser.decodeStateExpr(syntax)
+            ModelParser.decodeStateExpr(syntax)
                 == .ifThenElse(.value(.bool(true)), .value(.int(1)), .value(.int(2)))
         )
     }
@@ -636,7 +636,7 @@ private enum FoldGeneratedModel {
         }
         let source = "Fold(TupleExpr<Int>.literal(1, 2, 3), startingWith: 0) { element, accumulated in element + accumulated }"
         let syntax = try parseExpression(source)
-        let parsed = try #require(SpecParser.decodeStateExpr(syntax))
+        let parsed = try #require(ModelParser.decodeStateExpr(syntax))
 
         #expect(try compiledValue(built.raw) == .int(6))
         #expect(try canonicalTestSpec(
@@ -691,7 +691,7 @@ private enum FoldGeneratedModel {
         }
 
         let source = "TupleExpr<Int>.literal(2, 1, 2).prefix(length: 2)"
-        let parsed = try #require(SpecParser.decodeStateExpr(try parseExpression(source)))
+        let parsed = try #require(ModelParser.decodeStateExpr(try parseExpression(source)))
         let built = values.prefix(length: 2).stateExpr
         #expect(parsed == built)
         let rendered = try canonicalTestSpec(
@@ -777,8 +777,8 @@ private enum FoldGeneratedModel {
 
         let sequences = Sequences(of: SetExpr<Int>.literal(0, 1), lengths: 0...2)
         let sortedSequences = SortedSequences(of: SetExpr<Int>.literal(0, 1, 2), lengths: 0...2)
-        let parsed = try #require(SpecParser.decodeStateExpr(sequenceSyntax))
-        let parsedSorted = try #require(SpecParser.decodeStateExpr(sortedSyntax))
+        let parsed = try #require(ModelParser.decodeStateExpr(sequenceSyntax))
+        let parsedSorted = try #require(ModelParser.decodeStateExpr(sortedSyntax))
 
         #expect(try compiledValue(sequences.raw) == .set([
             .tuple([]), .tuple([.int(0)]), .tuple([.int(1)]),
@@ -793,14 +793,14 @@ private enum FoldGeneratedModel {
             .tuple([.int(0), .int(0)]), .tuple([.int(0), .int(1)]), .tuple([.int(0), .int(2)]),
             .tuple([.int(1), .int(1)]), .tuple([.int(1), .int(2)]), .tuple([.int(2), .int(2)])
         ]))
-        #expect(SpecParser.decodeStateExpr(terminalSyntax) != nil)
+        #expect(ModelParser.decodeStateExpr(terminalSyntax) != nil)
     }
 
     @Test("zero-based sequence domains and indexed updates survive both paths")
     func zeroBasedSequencesSurviveThePipeline() throws {
         let source = "ZeroBasedSequences(of: SetExpr<Int>.literal(0, 1), lengths: 0...2)"
         let syntax = try parseExpression(source)
-        let parsed = try #require(SpecParser.decodeStateExpr(syntax))
+        let parsed = try #require(ModelParser.decodeStateExpr(syntax))
         let sequences = ZeroBasedSequences(of: SetExpr<Int>.literal(0, 1), lengths: 0...2)
 
         #expect(parsed == sequences.raw)

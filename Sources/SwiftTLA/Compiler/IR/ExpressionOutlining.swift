@@ -1,30 +1,30 @@
 /// Shares code for repeated scalar expression trees. Evaluation and failure identity stay at each use.
 package struct ExpressionOutlining: Sendable {
     package struct Definition: Sendable {
-        package let body: CompiledExpression
-        package let inputs: [CompiledExpression]
+        package let body: IRExpr
+        package let inputs: [IRExpr]
         package let bindings: [Binding]
     }
 
     package struct Binding: Sendable {
-        package let value: CompiledExpression
-        package let uses: [CompiledExpression]
+        package let value: IRExpr
+        package let uses: [IRExpr]
     }
 
     package private(set) var definitions: [Definition] = []
-    package private(set) var uses: [CompiledExpression: Int] = [:]
+    package private(set) var uses: [IRExpr: Int] = [:]
 
     init() {}
 
-    init(roots: [CompiledExpression], parameters: Set<BinderID>) throws {
+    init(roots: [IRExpr], parameters: Set<BinderID>) throws {
         // The distinct trees under the roots are numbered from one, and each operation and type that can
         // be shared gets a code. The generated machine numbers their values.
         struct Code: Hashable {
             let operation: CompiledOperation
             let type: CompiledValueType
         }
-        var nodes: [CompiledExpression] = []
-        var numbers: [CompiledExpression: Int] = [:]
+        var nodes: [IRExpr] = []
+        var numbers: [IRExpr: Int] = [:]
         var work = roots
         while let node = work.popLast() {
             guard numbers[node] == nil else { continue }
@@ -51,8 +51,8 @@ package struct ExpressionOutlining: Sendable {
             roots: roots.compactMap { numbers[$0] }))
         let counts = numbering.counts
         let costs = numbering.costs
-        var values: [CompiledExpression: Int] = [:]
-        var groups = Array(repeating: [CompiledExpression](), count: counts.count)
+        var values: [IRExpr: Int] = [:]
+        var groups = Array(repeating: [IRExpr](), count: counts.count)
         for node in numbering.order {
             values[nodes[node - 1]] = numbering.value[node - 1] - 1
             groups[numbering.value[node - 1] - 1].append(nodes[node - 1])
@@ -61,9 +61,9 @@ package struct ExpressionOutlining: Sendable {
         for number in groups.indices where counts[number] >= 2 && costs[number] >= 4 {
             let body = groups[number][0]
             var work = [body]
-            var inputs: [CompiledExpression] = []
+            var inputs: [IRExpr] = []
             var captured: Set<CompiledOperation> = []
-            var sites: [Int: [CompiledExpression]] = [:]
+            var sites: [Int: [IRExpr]] = [:]
             while let child = work.popLast() {
                 if !child.children.isEmpty, let key = values[child] { sites[key, default: []].append(child) }
                 switch child.operation {
@@ -81,8 +81,8 @@ package struct ExpressionOutlining: Sendable {
 
     /// Bind common arithmetic in evaluation order. Stop at a branch or an earlier unshared
     /// arithmetic operation, since evaluating a later operation first could change the failure.
-    private static func commonPrefix(of root: CompiledExpression, numbers: [CompiledExpression: Int],
-                                     sites: [Int: [CompiledExpression]]) -> [Binding] {
+    private static func commonPrefix(of root: IRExpr, numbers: [IRExpr: Int],
+                                     sites: [Int: [IRExpr]]) -> [Binding] {
         var pending = [(root, false)]
         var bindings: [Binding] = []
         var bound: Set<Int> = []

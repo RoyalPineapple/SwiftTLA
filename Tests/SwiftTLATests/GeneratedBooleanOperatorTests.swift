@@ -11,12 +11,12 @@ import SwiftTLAMacros
 struct GeneratedBooleanOperatorTests {
     @Test("conjunction, disjunction, negation and conditional emit Swift operators over one local function per node")
     func emittedOperators() throws {
-        let truth = CompiledExpression(operation: .value(.boolean(true)), resultType: .bool, children: [])
-        let falsity = CompiledExpression(operation: .value(.boolean(false)), resultType: .bool, children: [])
-        let negation = CompiledExpression(operation: .not, resultType: .bool, children: [falsity])
-        let disjunction = CompiledExpression(operation: .or, resultType: .bool, children: [truth, negation])
-        let conditional = CompiledExpression(operation: .ifThenElse, resultType: .bool, children: [truth, falsity, truth])
-        let root = CompiledExpression(operation: .and, resultType: .bool, children: [disjunction, conditional])
+        let truth = IRExpr(operation: .value(.boolean(true)), resultType: .bool, children: [])
+        let falsity = IRExpr(operation: .value(.boolean(false)), resultType: .bool, children: [])
+        let negation = IRExpr(operation: .not, resultType: .bool, children: [falsity])
+        let disjunction = IRExpr(operation: .or, resultType: .bool, children: [truth, negation])
+        let conditional = IRExpr(operation: .ifThenElse, resultType: .bool, children: [truth, falsity, truth])
+        let root = IRExpr(operation: .and, resultType: .bool, children: [disjunction, conditional])
         var emitter = try Self.emitter()
         let source = try emitter.booleanExpression(root, state: "state.", substitutions: [:], activeFunctions: [])
         // Ordinals are given in first-use order: each node's operands before the node itself.
@@ -69,7 +69,7 @@ struct GeneratedBooleanOperatorTests {
         #expect(throws: failure) { try violated(zero, .Negation) }
     }
 
-    private static func emitter() throws -> NativeSwiftEmitter {
+    private static func emitter() throws -> SwiftEmitter {
         let compilation = try TLASpec(name: "BooleanOperators", variables: [], actions: [], invariants: []).compile()
         let behavior = CompiledBehavior(
             checkDeadlock: compilation.semantics.behavior.checkDeadlock, parameterDomains: [:],
@@ -77,13 +77,13 @@ struct GeneratedBooleanOperatorTests {
             actions: [], enabledActionIndices: [], enabledActionDependencies: [:], invariants: [],
             reachabilityProperties: [], temporalProperties: [], fairness: compilation.semantics.behavior.fairness,
             fairnessProfiles: [], constraint: nil, actionConstraint: nil, assume: nil)
-        let program = CompiledProgram(identity: compilation.identity, moduleMetadata: compilation.moduleMetadata,
+        let program = IRProgram(identity: compilation.identity, moduleMetadata: compilation.moduleMetadata,
             moduleImports: compilation.moduleImports, formalModuleReplacements: [],
             requiredStandardModules: compilation.requiredStandardModules, layout: compilation.layout,
             behavior: behavior, refinements: [], generatedRefinements: [], enums: .init(), projections: [],
             variableTypes: [:], checkingRegisterTypes: [:], bindingTypes: [:], binderNames: [:],
             functions: [], authoredAlgorithm: nil)
-        return NativeSwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "BooleanOperators")))
+        return SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "BooleanOperators")))
     }
 
     private static func normalized(_ text: String) -> String {

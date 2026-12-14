@@ -4,7 +4,7 @@ extension StateMachine {
     @_spi(NativeCheckConcurrency)
     @concurrent public func checkReportAsync(
         properties: Set<Property>, checkDeadlock: Bool, maximumStates: Int
-    ) async throws -> NativeCheckReport<Self> {
+    ) async throws -> CheckReport<Self> {
         try Task.checkCancellation()
         let report = try checkReport(properties: properties, checkDeadlock: checkDeadlock, maximumStates: maximumStates)
         try Task.checkCancellation()

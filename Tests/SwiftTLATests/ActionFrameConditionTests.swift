@@ -12,7 +12,7 @@ struct ActionFrameConditionTests {
         let spec = canonicalTestSpec(variables: [("value", .value(.int(0)))],
             actions: [("stay", .and(guardAction, .unchanged(.named("value"))), [])])
         let inputs = try SourceTypeResolver().resolve(in: spec.compile())
-        let program = try CompiledProgram(inputs: inputs)
+        let program = try IRProgram(inputs: inputs)
         let original = try #require(inputs.semantics.behavior.actions.first)
         let resolved = try #require(program.behavior.actions.first { $0.id == original.id })
         guard case .and(.guard_(let loweredGuard), _) = original.body,
@@ -39,7 +39,7 @@ struct ActionFrameConditionTests {
         }
         #expect(left != right)
 
-        let renderer = CompiledTLARenderer(moduleName: spec.name, reservedNames: [],
+        let renderer = TLAEmitter(moduleName: spec.name, reservedNames: [],
             layout: compiled.layout, bindings: compiled.bindings,
             operators: compiled.semantics.operators,
             actions: compiled.semantics.behavior.actions, functions: [])

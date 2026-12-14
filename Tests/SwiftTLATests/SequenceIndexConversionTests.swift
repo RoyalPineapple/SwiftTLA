@@ -135,7 +135,7 @@ struct SequenceIndexConversionTests {
         let consumer = TLASpec("TypedSequenceIndexConversion") {
             Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 3))
         }
-        let functions = try FormalModuleClosure.resolve(root: consumer).linkedOperators.recursiveFunctions
+        let functions = try ModuleLinker.resolve(root: consumer).linkedOperators.recursiveFunctions
         for input in [[], [7], [3, 1, 3]] as [[Int]] {
             let zero: Expr<ZeroBasedSequence<Int>> = ZSequences.zeroBased(from: input.expr)
             let one: Expr<[Int]> = ZSequences.oneBased(from: zero)
@@ -148,7 +148,7 @@ struct SequenceIndexConversionTests {
         let consumer = TLASpec("SequenceIndexConversion") {
             Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 0))
         }
-        let functions = try FormalModuleClosure.resolve(root: consumer).linkedOperators.recursiveFunctions
+        let functions = try ModuleLinker.resolve(root: consumer).linkedOperators.recursiveFunctions
         let inputs: [[TLAValue]] = [
             [], [.int(7)], [.int(3), .int(-1), .int(3)],
             [.bool(false), .bool(true)],

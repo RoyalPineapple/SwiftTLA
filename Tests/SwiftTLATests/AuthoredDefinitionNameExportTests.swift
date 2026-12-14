@@ -6,14 +6,14 @@ import Testing
 
 /// The expected text in this suite is written by hand from the models declared here.
 struct AuthoredDefinitionNameExportTests {
-    private func authoredProgram() throws -> CompiledProgram {
+    private func authoredProgram() throws -> IRProgram {
         let atLeastOne = FormalOperatorDefinition(name: "AtLeastOne", parameters: [.value("input", typeName: "Int")],
             body: .ifThenElse(.lessThan(.variable("input"), .int(1)), .int(1), .variable("input")))
         let spec = TLASpec(name: "NamedCalls", variables: [.init(name: "count", initial: .int(0))],
             actions: [.init(name: "advance", body: .assign(.named("count"),
                 .operatorApplication(.reference("AtLeastOne", arity: 1), [.value(.variable("count"))])))],
             invariants: [], formalOperatorDefinitions: [atLeastOne])
-        return try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        return try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
     }
 
     @Test("a module's own definition with one resolved instance is exported under the author's name")
@@ -49,11 +49,11 @@ struct AuthoredDefinitionNameExportTests {
         let compilation = try TLASpec(name: "Mixed", variables: [
             .init(name: "count", initial: .int(0)), .init(name: "limit", initial: .int(3))
         ], actions: [], invariants: []).compile()
-        let countRead = CompiledExpression(operation: .stateVariable(.init(ordinal: 0)), resultType: .int, children: [])
-        let limitRead = CompiledExpression(operation: .stateVariable(.init(ordinal: 1)), resultType: .int, children: [])
-        let first = CompiledExpression(operation: .call(.init(ordinal: 0)), resultType: .int, children: [])
-        let second = CompiledExpression(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
-        var renderer = CompiledTLARenderer(moduleName: "Mixed", reservedNames: [],
+        let countRead = IRExpr(operation: .stateVariable(.init(ordinal: 0)), resultType: .int, children: [])
+        let limitRead = IRExpr(operation: .stateVariable(.init(ordinal: 1)), resultType: .int, children: [])
+        let first = IRExpr(operation: .call(.init(ordinal: 0)), resultType: .int, children: [])
+        let second = IRExpr(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
+        var renderer = TLAEmitter(moduleName: "Mixed", reservedNames: [],
             layout: compilation.layout, bindings: .init(), operators: .init(), actions: [], functions: [
                 .init(parameters: [], resultType: .int, body: second, domainGuard: nil),
                 .init(parameters: [], resultType: .int,

@@ -277,7 +277,7 @@ extension TLASpec {
     }
   }
 
-  func validateAuthoredProperties(algorithm: CompiledAuthoredPlusCalAlgorithmPlan?, layout: CompiledLayout) throws {
+  func validateAuthoredProperties(algorithm: CompiledAuthoredPlusCalAlgorithmPlan?, layout: DeclTable) throws {
     guard sourceAlgorithms.count == 1, let plusCalAlgorithm = algorithm else { return }
     let sourceProperties = plusCalAlgorithm.properties
     let sourcePropertyIDs = Set(sourceProperties.map(\.id))
@@ -309,7 +309,7 @@ extension TLASpec {
 extension CompiledModuleMetadata {
   func authoredPlusCalModule(
     algorithm plusCalAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan,
-    layout: CompiledLayout, declarations: RenderedModule,
+    layout: DeclTable, declarations: RenderedModule,
     prelude: [String], define: [String], postTranslation: [String],
     parameterNames: [String] = [], requiredModules: Set<StandardModule> = [],
     fairnessProfile: CompiledFairnessProfile? = nil, initialSelection: PlusCalTranslationSection.InitialSelection? = nil
@@ -372,7 +372,7 @@ extension CompiledModuleMetadata {
     return modules
   }
 
-  private func authoredPlusCalSymmetry(layout: CompiledLayout, parameterNames: [String]) throws -> [String] {
+  private func authoredPlusCalSymmetry(layout: DeclTable, parameterNames: [String]) throws -> [String] {
     let names = Dictionary(uniqueKeysWithValues: zip(layout.parameters.map(\.reference), parameterNames))
     return try symmetrySets.map { symmetry in
       guard let permutations = symmetry.domain.renderedPermutations(parameterNames: names) else {

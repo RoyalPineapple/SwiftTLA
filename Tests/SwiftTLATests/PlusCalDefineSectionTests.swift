@@ -1,7 +1,7 @@
 import Testing
 @testable import SwiftTLA
 
-/// The choice and order of the PlusCal `define` section that `CompiledProgram.plusCalDefineSection` ran
+/// The choice and order of the PlusCal `define` section that `IRProgram.plusCalDefineSection` ran
 /// before the generated machines replaced it, over function numbers. Kept here only as the witness. A
 /// defined function stays in the section when it does not reach itself and no function outside the
 /// section calls it; the section is written callees first, from each member in number order.

@@ -89,7 +89,7 @@ struct CompileTimeAlgorithmTLCTests {
     }
 
     /// Symbol folds: an instance clash through nested namespaces, and a fold with no clash.
-    static let folds: [[FormalModuleClosure.SymbolScope]] = [
+    static let folds: [[ModuleLinker.SymbolScope]] = [
         [.init(locals: ["x"], relationships: []), .init(locals: [], relationships: [(1, "b")]),
          .init(locals: [], relationships: [(2, "a"), (1, "a!b")])],
         [.init(locals: ["x", "y"], relationships: []), .init(locals: ["x"], relationships: [(1, "a")])]
@@ -99,7 +99,7 @@ struct CompileTimeAlgorithmTLCTests {
           .enabled(if: pinnedTLCIsInstalled), arguments: folds.indices)
     func tlcFindsTheSymbolFoldStates(index: Int) throws {
         let scenario = VisibleSymbols.Machine.ValidationScenario.run(
-            "Fold\(index)", configuration: FormalModuleClosure.symbolConfiguration(Self.folds[index]).configuration,
+            "Fold\(index)", configuration: ModuleLinker.symbolConfiguration(Self.folds[index]).configuration,
             checking: Set(VisibleSymbols.Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)

@@ -328,7 +328,7 @@ private enum MissingFunctionKey {
     @Test("Recursive callbacks retain the previous call's parameter value")
     func recursiveCallbackKeepsLexicalCapture() throws {
         let compilation = try syntaxSpecification(RecursiveCallbackCapture.self, in: "NativeOperatorEvaluationTests.swift")
-        _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         var machine = try RecursiveCallbackCapture.Machine.makeMachine()
         try machine.send(.walk)
         #expect(machine.state.result == 1)
@@ -365,7 +365,7 @@ private enum MissingFunctionKey {
         let declaration = try #require(source.statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "MissingFunctionKey" })
-        var emitter = NativeSwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
+        var emitter = SwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
         _ = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_step0"
         })

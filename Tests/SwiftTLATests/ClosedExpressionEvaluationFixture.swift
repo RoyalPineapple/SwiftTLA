@@ -12,7 +12,7 @@ func evaluateClosed(_ expression: StateExpr) throws -> TLAValue {
     guard let invariant = compilation.semantics.behavior.invariants.first else {
         throw CompiledEvaluationError.unresolvedOperator
     }
-    let value = try CompiledEvaluator(variableValues: [:], operators: compilation.semantics.operators)
+    let value = try IREvaluator(variableValues: [:], operators: compilation.semantics.operators)
         .evaluate(invariant.predicate.expression)
     return try value.rendered(using: compilation.layout)
 }

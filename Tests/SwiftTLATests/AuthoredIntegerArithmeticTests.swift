@@ -121,7 +121,7 @@ import Testing
     func formalFirstOperandFailure() throws {
         let program = try compiledFixture(SwiftOperandFailureOrderModel.self, in: "SwiftIntegerArithmeticFixtures.swift").program
         let action = try #require(program.behavior.actions.first)
-        let renderer = CompiledTLARenderer(moduleName: "SwiftOperandFailureOrderModel", reservedNames: [],
+        let renderer = TLAEmitter(moduleName: "SwiftOperandFailureOrderModel", reservedNames: [],
             layout: program.layout, bindings: .init(binders: program.binderNames), operators: .init(),
             actions: program.behavior.actions, functions: program.functions)
         let failures = try renderer.evaluationFailures(action.body)

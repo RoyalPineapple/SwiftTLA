@@ -12,7 +12,7 @@ struct IndependentAtomicStepTests {
 
     @Test("independent integer overflow retains an earlier write even when a later assignment replaces it")
     func retainsPrecedingWritesOnOverflow() throws {
-        let spec = SpecParser.parseSpecClosure(named: "IndependentOverflow", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "IndependentOverflow", try parseSpecTestClosure("""
         {
             let unread = Var<Int>("unread")
             Variable(unread, 0)
@@ -26,7 +26,7 @@ struct IndependentAtomicStepTests {
         }
         """), sourceTypes: sourceTypes)
         try #require(spec.diagnostics.isEmpty)
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         let output = try program.renderModule()
         let failures = output.evaluationFailureDeclarations
         try #require(failures.contains { $0.hasPrefix("__SwiftTLAOverflowOperands0 == ") })
@@ -43,7 +43,7 @@ struct IndependentAtomicStepTests {
 
     @Test("per-instance fairness on a typed independent step retains each action binding")
     func perInstanceFairness() throws {
-        let spec = SpecParser.parseSpecClosure(named: "FairIndependentStep", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "FairIndependentStep", try parseSpecTestClosure("""
         {
             let value = Var<Int>("value")
             Variable(value, 0)
@@ -57,7 +57,7 @@ struct IndependentAtomicStepTests {
         """), sourceTypes: sourceTypes)
         #expect(spec.diagnostics.isEmpty)
         #expect(spec.fairness == [.weakFairnessEachAction("next"), .strongFairnessEachAction("next")])
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         let module = try program.renderModule().renderedModuleSource
         #expect(module.contains("(\\A member \\in"))
         #expect(module.contains(": WF_"))
@@ -66,7 +66,7 @@ struct IndependentAtomicStepTests {
 
     @Test("anyOf fairness is one obligation over independent actions with different bindings")
     func actionDisjunctionFairness() throws {
-        let spec = SpecParser.parseSpecClosure(named: "FairActionDisjunction", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "FairActionDisjunction", try parseSpecTestClosure("""
         {
             let value = Var<Int>("value")
             Variable(value, 0)
@@ -81,7 +81,7 @@ struct IndependentAtomicStepTests {
         """), sourceTypes: sourceTypes)
         #expect(spec.diagnostics.isEmpty)
         #expect(spec.fairness == [.weakFairnessActionGroup(["next", "other"])])
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         let module = try program.renderModule().renderedModuleSource
         let obligations = module.split(separator: "\n").filter { $0.contains("WF_") }
         #expect(obligations.count == 1)
@@ -92,7 +92,7 @@ struct IndependentAtomicStepTests {
 
     @Test("eachOf fairness gives every member one obligation over the step disjunction")
     func perMemberActionDisjunctionFairness() throws {
-        let spec = SpecParser.parseSpecClosure(named: "FairPerMemberDisjunction", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "FairPerMemberDisjunction", try parseSpecTestClosure("""
         {
             let value = Var<Int>("value")
             Variable(value, 0)
@@ -113,7 +113,7 @@ struct IndependentAtomicStepTests {
             .weakFairnessEachActionGroup(["next", "other"]),
             .strongFairnessEachActionGroup(["next", "other"])
         ])
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         let obligations = try program.renderModule().renderedModuleSource
             .split(separator: "\n").filter { $0.contains("WF_") || $0.contains("SF_") }
         #expect(obligations.count == 2)
@@ -127,7 +127,7 @@ struct IndependentAtomicStepTests {
 
     @Test("strong anyOf fairness exports one strong disjunction obligation")
     func strongActionDisjunctionFairness() throws {
-        let spec = SpecParser.parseSpecClosure(named: "StrongActionDisjunction", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "StrongActionDisjunction", try parseSpecTestClosure("""
         {
             let value = Var<Int>("value")
             Variable(value, 0)
@@ -140,7 +140,7 @@ struct IndependentAtomicStepTests {
         """), sourceTypes: sourceTypes)
         #expect(spec.diagnostics.isEmpty)
         #expect(spec.fairness == [.strongFairnessActionGroup(["next", "other"])])
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         let obligations = try program.renderModule().renderedModuleSource
             .split(separator: "\n").filter { $0.contains("SF_") }
         #expect(obligations.count == 1)
@@ -150,7 +150,7 @@ struct IndependentAtomicStepTests {
     @Test("fairness groups reject empty, repeated, and unbound independent steps",
         arguments: ["anyOf", "eachOf"], ["[]", "[next, next]", "[next, missing]"])
     func rejectsInvalidActionDisjunction(_ group: String, _ members: String) throws {
-        let spec = SpecParser.parseSpecClosure(named: "InvalidFairActionDisjunction", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "InvalidFairActionDisjunction", try parseSpecTestClosure("""
         {
             let value = Var<Int>("value")
             Variable(value, 0)
@@ -168,7 +168,7 @@ struct IndependentAtomicStepTests {
 
     @Test("per-instance fairness rejects a bound legacy action that is not an independent step")
     func rejectsNonStepFairness() throws {
-        let spec = SpecParser.parseSpecClosure(named: "NotAnIndependentStep", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "NotAnIndependentStep", try parseSpecTestClosure("""
         {
             let count = Var<Int>("count", initial: 0)
             Variable(count)
@@ -185,7 +185,7 @@ struct IndependentAtomicStepTests {
 
     @Test("specification statement macros expand in ordinary and parameterized independent steps")
     func expandsSpecificationMacros() throws {
-        let spec = SpecParser.parseSpecClosure(named: "SharedMacro", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "SharedMacro", try parseSpecTestClosure("""
         {
             let value = Var<Int>("value")
             Variable(value, 0)
@@ -207,7 +207,7 @@ struct IndependentAtomicStepTests {
     @Test("passing an array to a statement macro preserves the checked subscript")
     func macroPreservesArrayAccess() throws {
         func rendered(_ step: String) throws -> String {
-            let spec = SpecParser.parseSpecClosure(named: "ReadItem", try parseSpecTestClosure("""
+            let spec = ModelParser.parseSpecClosure(named: "ReadItem", try parseSpecTestClosure("""
             {
                 let items = Var<[Int]>("items")
                 Variable(items, [7])
@@ -233,7 +233,7 @@ struct IndependentAtomicStepTests {
         "let advance = Macro { Stop() }\nDo(Step.next) { advance() }"
     ])
     func rejectsInvalidSpecificationMacros(_ declarations: String) throws {
-        let spec = SpecParser.parseSpecClosure(named: "InvalidMacro", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "InvalidMacro", try parseSpecTestClosure("""
         {
             let value = Var<Int>("value")
             Variable(value, 0)
@@ -247,7 +247,7 @@ struct IndependentAtomicStepTests {
     @Test("algorithms inherit specification macros and can shadow them locally", arguments: [false, true])
     func inheritsAndShadowsSpecificationMacros(shadow: Bool) throws {
         let local = shadow ? "let advance = Macro { Assign(value, to: value + 2) }" : ""
-        let spec = SpecParser.parseSpecClosure(named: "MacroScope", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "MacroScope", try parseSpecTestClosure("""
         {
             let value = Var<Int>("value")
             Variable(value, 0)
@@ -271,7 +271,7 @@ struct IndependentAtomicStepTests {
         "let next = Do(Step.next) { Skip() }\nnext\nnext"
     ])
     func rejectsInvalidBoundSteps(_ declarations: String) throws {
-        let spec = SpecParser.parseSpecClosure(named: "InvalidBoundSteps", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "InvalidBoundSteps", try parseSpecTestClosure("""
         {
             let value = Var<Int>("value")
             Variable(value, 0)
@@ -318,7 +318,7 @@ struct IndependentAtomicStepTests {
         #expect(rendered.tlaBundle.tla.contains("__step_assert_advance_0"))
         #expect(!rendered.tlaBundle.tla.contains("Terminating =="))
         let compilation = try syntaxSpecification(IndependentAtomicSteps.self, in: "../../Sources/UpstreamParity/ValidationModels/IndependentAtomicSteps.swift")
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let expectedModule = try program.renderModule().renderedModuleSource
         #expect(expectedModule == rendered.tlaBundle.tla)
     }
@@ -328,7 +328,7 @@ struct IndependentAtomicStepTests {
         "If(true) { Stop() }", "With(IntRange(0, through: 1)) { item in Stop() }"
     ])
     func rejectsControlTransfer(_ body: String) throws {
-        let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         {
             let value = Var<Int>("value")
             Variable(value, 0)
@@ -346,7 +346,7 @@ struct IndependentAtomicStepTests {
         "Do(Step.next) { Skip() }\nDo(Step.next) { Skip() }"
     ])
     func rejectsInvalidSteps(_ steps: String) throws {
-        let spec = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
+        let spec = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         {
             let value = Var<Int>("value")
             Variable(value, 0)
@@ -355,7 +355,7 @@ struct IndependentAtomicStepTests {
         """), sourceTypes: sourceTypes)
         #expect(throws: (any Error).self) {
             let compilation = try spec.compile()
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         }
     }
 }

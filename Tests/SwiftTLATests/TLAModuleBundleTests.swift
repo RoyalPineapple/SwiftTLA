@@ -139,7 +139,7 @@ struct TLAModuleBundleTests {
       if name == "Sequences" { #expect(!modules.contains(expected)) }
       try bundle.validateDeclaredClosure()
     }
-    let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+    let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
     #expect(program.moduleName == name)
     let module = try program.renderModule()
     #expect(module.renderedModuleSource.hasPrefix("---- MODULE \(expected) ----\n"))
@@ -151,7 +151,7 @@ struct TLAModuleBundleTests {
   func parserRetainsImportedModule() throws {
     let source = "{ Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2)) }"
     let closure = try parseClosure(source)
-    let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+    let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
     #expect(parsed.diagnostics.isEmpty)
     let built = TLASpec("Imported") {
       Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 2))
@@ -167,7 +167,7 @@ struct TLAModuleBundleTests {
 
     #expect(try parserTree.compile().identity == builtTree.compile().identity)
 
-    let unlinked = SpecParser.parseSpecClosure(named: "Parsed", closure, linked: [])
+    let unlinked = ModelParser.parseSpecClosure(named: "Parsed", closure, linked: [])
     #expect(unlinked.imports.isEmpty)
     #expect(unlinked.importConfigurations.isEmpty)
     #expect(unlinked.diagnostics.map(\.message) == ["Import requires a named formal module."])
@@ -177,7 +177,7 @@ struct TLAModuleBundleTests {
   func parserRetainsFormalModuleParameters() throws {
     let source = "{ Parameter(\"Base\") }"
     let closure = try parseClosure(source)
-    let parsed = SpecParser.parseSpecClosure(named: "Parsed", closure)
+    let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
     let built = TLASpec("Parameterized") {
       Parameter("Base")
     }
@@ -203,7 +203,7 @@ struct TLAModuleBundleTests {
     for (name, expected) in [("Folding", "Folding"), ("TRUE", "TRUE_1"), ("FALSE", "FALSE_1"),
                              ("BOOLEAN", "BOOLEAN_1"), ("STRING", "STRING_1"),
                              ("WF_Folding", "_WF_Folding"), ("_1", "v_1")] {
-      let parsed = SpecParser.parseSpecClosure(named: "NamedInstance",
+      let parsed = ModelParser.parseSpecClosure(named: "NamedInstance",
         try parseClosure("{ Instance(\"\(name)\", of: Folds.module) }"))
       #expect(parsed.diagnostics.isEmpty)
       #expect(parsed.moduleInstances.map(\.name) == [name])
@@ -220,7 +220,7 @@ struct TLAModuleBundleTests {
   func parserRetainsQualifiedModuleCalls() throws {
     let source = "ZSequences.rotation(of: corpus, leftBy: 1)"
     let expression = try parseExpression(source)
-    let parsed = SpecParser.decodeStateExpr(expression)
+    let parsed = ModelParser.decodeStateExpr(expression)
 
     #expect(parsed == .recursiveCall("Rotation", [.variable("corpus"), .int(1)]))
   }
@@ -230,7 +230,7 @@ struct TLAModuleBundleTests {
     let consumer = TLASpec("TypedLexicographicPredicates") {
       Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: 3))
     }
-    let functions = try FormalModuleClosure.resolve(root: consumer).linkedOperators.recursiveFunctions
+    let functions = try ModuleLinker.resolve(root: consumer).linkedOperators.recursiveFunctions
     let cases: [([Int], [Int], Bool)] = [
       ([], [], true), ([], [0], true), ([0], [], false),
       ([0], [0, 1], true), ([0, 1], [0], false),
@@ -296,7 +296,7 @@ struct TLAModuleBundleTests {
     let domain: Expr<Set<ZeroBasedSequence<Int>>> = ZSequences.sequences(over: Set<Int>([0, 1]))
     let sequences = try compiledValue(
       domain.stateExpr,
-      recursiveFunctions: try FormalModuleClosure.resolve(root: consumer)
+      recursiveFunctions: try ModuleLinker.resolve(root: consumer)
         .linkedOperators.recursiveFunctions
     )
     guard case .set(let values) = sequences else {
@@ -309,7 +309,7 @@ struct TLAModuleBundleTests {
     let sequence = ZeroBasedSequence<Int>.literal(0, 1)
     let indices: Expr<Set<Int>> = ZSequences.indices(of: sequence)
     let rotations: Expr<Set<ZSequences.Rotation<Int>>> = ZSequences.rotations(of: sequence)
-    let functions = try FormalModuleClosure.resolve(root: consumer).linkedOperators.recursiveFunctions
+    let functions = try ModuleLinker.resolve(root: consumer).linkedOperators.recursiveFunctions
     let indexValues = try compiledValue(indices.stateExpr, recursiveFunctions: functions)
     #expect(Set<Int>(formalValue: indexValues) == [0, 1])
     let rotationValues = try compiledValue(rotations.stateExpr, recursiveFunctions: functions)
@@ -440,7 +440,7 @@ struct TLAModuleBundleTests {
       }
     }
 
-    let resolved = try FormalModuleClosure.resolve(root: consumer)
+    let resolved = try ModuleLinker.resolve(root: consumer)
       .linkedOperators.recursiveFunctions
     #expect(resolved.map(\.name) == ["\(namespace)!\(name)"])
     let compilation = try consumer.compile()

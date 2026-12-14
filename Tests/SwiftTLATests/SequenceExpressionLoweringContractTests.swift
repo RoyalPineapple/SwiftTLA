@@ -8,7 +8,7 @@ struct SequenceExpressionLoweringContractTests {
         let compiled = try syntaxSpecification(SequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift")
         let action = try #require(compiled.semantics.behavior.actions.first)
         var pending = [action.body]
-        var concatenation: CompiledExpression?
+        var concatenation: IRExpr?
         while let node = pending.popLast() {
             switch node {
             case .assign(_, let value), .define(_, let value, _):
@@ -43,8 +43,8 @@ struct SequenceExpressionLoweringContractTests {
         #expect(SequenceExpressionLoweringContract.matches(source: source,
             loweredOperands: operands, result: result))
         for mutation in [
-            CompiledExpression(operation: .tupleAppend, children: operands),
-            CompiledExpression(operation: .tupleConcatenate, children: Array(operands.reversed()))
+            IRExpr(operation: .tupleAppend, children: operands),
+            IRExpr(operation: .tupleConcatenate, children: Array(operands.reversed()))
         ] {
             #expect(!SequenceExpressionLoweringContract.matches(source: source,
                 loweredOperands: operands, result: mutation))
@@ -55,8 +55,8 @@ struct SequenceExpressionLoweringContractTests {
     func acceptedConstructors() {
         let sequence = StateExpr.variable("sequence")
         let argument = StateExpr.variable("argument")
-        let left = CompiledExpression(operation: .checkingLevel, children: [])
-        let right = CompiledExpression(operation: .checkingDiameter, children: [])
+        let left = IRExpr(operation: .checkingLevel, children: [])
+        let right = IRExpr(operation: .checkingDiameter, children: [])
         let operands = [left, right]
         let cases: [(StateExpr, CompiledOperation)] = [
             (.tupleAppend(sequence, argument), .tupleAppend),

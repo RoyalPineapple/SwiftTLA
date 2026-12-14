@@ -23,7 +23,7 @@ struct InitialBranchFailureTests {
             Variable(firstField, in: IntRange(0, through: 2))
             Variable(Var<Int>("second"), firstField + Int.max)
         }
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))
         let module = try program.renderModule().renderedModuleSource
         #expect(module.split(separator: "\n").contains { $0.hasPrefix("__SwiftTLAInitialFailureEvents == ") })
         #expect(!module.contains("__SwiftTLASelectedInitialFailureRecord"))
@@ -104,7 +104,7 @@ struct InitialBranchFailureTests {
             .components(separatedBy: " \\/ ").map { String($0.dropFirst().dropLast()) }
         guard predicates.count == 2 else { throw InvalidInitialFailureShape.unexpected }
         #expect(!rendered.contains("ASSUME ~\(aggregateName)"))
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(
             in: sourceCompilation))
         let requiresRecord = InitialIntFailureObservation.required(
             program.behavior, layout: program.layout).selected

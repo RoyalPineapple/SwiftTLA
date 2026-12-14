@@ -33,7 +33,7 @@ struct GeneratedSkipFrameTests {
         }
         #expect(framedVariable == variable.id)
 
-        var emitter = NativeSwiftEmitter(model: model)
+        var emitter = SwiftEmitter(model: model)
         let members = try emitter.machineMembers()
         // The step body stages no write: the successor keeps every variable.
         let step = try #require(members.first {

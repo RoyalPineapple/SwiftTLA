@@ -18,7 +18,7 @@ struct FullInvariantRun<Machine: StateMachine> {
     let invariants: Set<Machine.Property>
     let maximumStates: Int
 
-    func mismatch(in report: NativeCheckReport<Machine>) -> Mismatch? {
+    func mismatch(in report: CheckReport<Machine>) -> Mismatch? {
         let scope = report.coverage
         guard !invariants.isEmpty, invariants.isSubset(of: Set(Machine.invariantProperties)),
               report.checking.properties == invariants, Set(scope.propertyResults.keys) == invariants,
@@ -48,7 +48,7 @@ struct FullInvariantRun<Machine: StateMachine> {
     }
 }
 
-func requireDraftSaveInvariants(_ report: NativeCheckReport<DraftSave.Machine>,
+func requireDraftSaveInvariants(_ report: CheckReport<DraftSave.Machine>,
                                 scope: FullInvariantRun<DraftSave.Machine>,
                                 sourceLocation: SourceLocation = #_sourceLocation) {
     guard let mismatch = scope.mismatch(in: report) else { return }

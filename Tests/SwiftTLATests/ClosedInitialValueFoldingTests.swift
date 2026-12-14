@@ -6,7 +6,7 @@ import Testing
 
 private func parsedSpecification(_ source: String) throws -> TLASpec {
     let closure = try #require(Parser.parse(source: source).statements.first?.item.as(ClosureExprSyntax.self))
-    return SpecParser.parseSpecClosure(named: "ClosedInitialValue", closure)
+    return ModelParser.parseSpecClosure(named: "ClosedInitialValue", closure)
 }
 
 private let defaultStartModel = """

@@ -10,7 +10,7 @@ struct ParameterizedAtomicStepTests {
         ("Set<Int>([])", 0), ("Set<Int>([1])", 1), ("Set<Int>([1, 1])", 1)
     ])
     func preservesLiteralSetSemantics(_ domain: String, _ count: Int) throws {
-        let source = SpecParser.parseSpecClosure(named: "LiteralDomain", try parseSpecTestClosure("""
+        let source = ModelParser.parseSpecClosure(named: "LiteralDomain", try parseSpecTestClosure("""
         { scope in
             let value = Var<Int>("value")
             Variable(value, 0)
@@ -19,7 +19,7 @@ struct ParameterizedAtomicStepTests {
         """), sourceTypes: .init(enums: [parserTestEnum("Step", cases: ["select": .string("select")])]))
         #expect(source.diagnostics.isEmpty)
         let compilation = try source.compile()
-        let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let action = try #require(program.behavior.actions.first)
         let binding = try #require(action.bindings.first)
         #expect(program.bindingTypes[binding.binder] == .int)
@@ -73,7 +73,7 @@ struct ParameterizedAtomicStepTests {
             #expect(rendered.tlaBundle.tla.contains("select(member)"))
             #expect(rendered.tlaBundle.tla.contains("transfer(source, destination)"))
             let compilation = try syntaxSpecification(ParameterizedAtomicSteps.self, in: "../../Sources/UpstreamParity/ValidationModels/ParameterizedAtomicSteps.swift")
-            let program = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
             let builderSource = try program.renderModule().renderedModuleSource
             let generatedSource = rendered.tlaBundle.tla
             let differences = zip(builderSource.split(separator: "\n"), generatedSource.split(separator: "\n"))
@@ -161,7 +161,7 @@ struct ParameterizedAtomicStepTests {
          "Do requires a typed finite set with a resolved element type for each domain.")
     ])
     func explainsInvalidDomains(_ body: String, _ diagnostic: String) throws {
-        let source = SpecParser.parseSpecClosure(named: "InvalidDomains", try parseSpecTestClosure("""
+        let source = ModelParser.parseSpecClosure(named: "InvalidDomains", try parseSpecTestClosure("""
         { scope in
             \(body)
         }
@@ -182,7 +182,7 @@ struct ParameterizedAtomicStepTests {
         "Algorithm(\"Scheduled\") { Do(Step.select, over: Set<Int>([0])) { member in Skip() } }"
     ])
     func rejectsInvalidBindings(_ body: String) throws {
-        let source = SpecParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
+        let source = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
         { scope in
             let selected = Var<Set<Int>>("selected")
             Variable(selected, Set<Int>([0]))
@@ -191,7 +191,7 @@ struct ParameterizedAtomicStepTests {
         """), sourceTypes: .init(enums: [parserTestEnum("Step", cases: ["select": .string("select")])]))
         #expect(throws: (any Error).self) {
             let compilation = try source.compile()
-            _ = try CompiledProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         }
     }
 }
