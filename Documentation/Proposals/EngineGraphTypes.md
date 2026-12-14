@@ -38,8 +38,8 @@ type names them once:
 |---|---|
 | `isGraph(g)` | the well-formedness rule, with targets among the graph's own nodes |
 | `isAdjacency(a, targetCount)` | the same layout with targets in a separate set of `targetCount` items, for the three models that are not one graph |
-| `firstEdge(g, n)`, `lastEdge(g, n)` | the positions of node `n`'s edges |
-| `target(g, e)` | the node edge `e` leads to |
+| `firstEdge(of: n, in: g)`, `lastEdge(of: n, in: g)` | the positions of node `n`'s edges |
+| `target(of: e, in: g)` | the node edge `e` leads to |
 
 A model takes `let graph: NumberedGraph` in its `Configuration` and writes
 `Assume(EngineGraphs.isGraph(config.graph))`.
@@ -58,8 +58,14 @@ What callers see should read as Swift:
 - an enum result rather than flags and codes, for example `.ordered(order)` or `.cycle(path)`
   from DependencyOrder, and a named reason from InitializationCertificate rather than 1 to 4.
 
+- real result types for callers, such as a `Partition` with `component(of:)`, as `CallCycles`
+  already wraps its result. Plain arrays stay in the model state, so the machines keep their shape.
+
 Inside the models, the same applies as far as the language allows: an enum for an outcome code,
-an optional for a `0` that means "none". The trial tries both on StronglyConnectedComponents.
+an optional for a `0` that means "none", and argument labels on the library operators
+(`EngineGraphs.lastEdge(of: node, in: graph)`). The trial tries these on StronglyConnectedComponents.
+Member syntax inside a model (`graph.edges(of: node)` returning a range) reads best but is a separate
+language feature; it does not hold up this work.
 
 ## 4. The output vocabulary
 
