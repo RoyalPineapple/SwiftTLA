@@ -5,23 +5,18 @@
 /// is recursive when it reaches itself through one or more calls: its component has more than one node, or it calls
 /// itself. The nodes on a cycle with a node are the nodes of its component.
 package struct CallCycles: Sendable {
-    /// For each node, its component, numbered from one in the order the search finished them.
-    private let component: [Int]
-    /// The nodes of each component in number order, by component number less one.
-    private let members: [[Int]]
+    private let components: Partition
     /// The nodes that reach themselves through one or more calls.
     package let recursive: Set<Int>
 
     /// Nodes numbered from zero: `successors[n]` lists the nodes that node `n` calls. A call may repeat and may be
     /// to the node itself.
     package init(successors: [[Int]]) throws {
-        let state = try StronglyConnectedComponents.run(.init(successors: successors.map { $0.map { $0 + 1 } }))
-        var members = [[Int]](repeating: [], count: state.components)
-        for (node, number) in state.component.enumerated() { members[number - 1].append(node) }
-        component = state.component
-        self.members = members
+        let components = try NumberedGraph(successors: successors.map { $0.map(NodeID.init) })
+            .stronglyConnectedComponents()
+        self.components = components
         recursive = Set(successors.indices.filter { node in
-            members[state.component[node] - 1].count > 1 || successors[node].contains(node)
+            components.members(of: components.component(of: NodeID(node))).count > 1 || successors[node].contains(node)
         })
     }
 
@@ -29,7 +24,8 @@ package struct CallCycles: Sendable {
     /// order. Empty when `node` is not recursive.
     package func cycle(through node: Int) -> [Int] {
         guard recursive.contains(node) else { return [] }
-        return [node] + members[component[node] - 1].filter { $0 != node }
+        let component = components.component(of: NodeID(node))
+        return [node] + components.members(of: component).map(\.index).filter { $0 != node }
     }
 }
 

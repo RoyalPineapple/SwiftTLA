@@ -9,7 +9,7 @@ import Testing
 /// Runs only where the pinned tools are installed: set FINITE_GRAPH_TOOL_ROOT.
 struct ShortestTraceSearchTLCTests {
     /// A graph and the goal of the search, in plain Swift's numbering from zero.
-    static let searches: [(graph: NumberedGraph, goal: Int?)] = [
+    static let searches: [(graph: SearchGraph, goal: Int?)] = [
         // A long way and a short way to state 4, with and without a goal.
         (.init(successors: [[1, 4], [2], [3], [4], []], initial: [0]), nil),
         (.init(successors: [[1, 4], [2], [3], [4], []], initial: [0]), 4),

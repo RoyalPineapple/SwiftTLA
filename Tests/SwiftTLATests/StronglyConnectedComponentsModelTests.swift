@@ -2,17 +2,15 @@ import Foundation
 @testable import SwiftTLA
 import Testing
 
-/// Runs the committed machine the liveness checker runs to its end. Returns the components in the order
-/// they finished.
+/// The components the liveness checker gets, in the order they finished. States are numbered from one, as in the
+/// model's fixtures.
 private func generatedComponents(_ successors: [[Int]]) throws -> [Set<Int>] {
-    var machine = try StronglyConnectedComponents.Machine.makeMachine(configuration: .init(successors: successors))
-    let bound = machine.configuration.stepBound
-    let steps = try machine.runToCompletion(maximumSteps: bound)
-    #expect(steps < bound, "\(successors)")
-    #expect(try machine.enabledActions() == [.Terminating])
-    var components = [Set<Int>](repeating: [], count: machine.state.components)
-    for (position, number) in machine.state.component.enumerated() { components[number - 1].insert(position + 1) }
-    return components
+    let components = try NumberedGraph(successors: successors.map { $0.map { NodeID($0 - 1) } })
+        .stronglyConnectedComponents()
+    for number in 0..<components.count {
+        #expect(components.members(of: number).allSatisfy { components.component(of: $0) == number }, "\(successors)")
+    }
+    return (0..<components.count).map { number in Set(components.members(of: number).map { $0.index + 1 }) }
 }
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
@@ -78,6 +76,16 @@ struct StronglyConnectedComponentsModelTests {
         #expect(try generatedComponents(cycle) == [Set(1...2_000)])
         let chain = (1...2_000).map { $0 == 2_000 ? [] : [$0 + 1] }
         #expect(try generatedComponents(chain) == (1...2_000).reversed().map { [$0] })
+    }
+
+    @Test("a run ends before its step limit, with nothing left to do, on every graph of up to three states", arguments: 0...3)
+    func endsWithinTheStepLimit(count: Int) throws {
+        for graph in NumberedDependencies.all(count: count) {
+            var machine = try StronglyConnectedComponents.Machine.makeMachine(configuration: .init(successors: graph))
+            let bound = machine.configuration.stepBound
+            #expect(try machine.runToCompletion(maximumSteps: bound) < bound, "\(graph)")
+            #expect(try machine.enabledActions() == [.Terminating], "\(graph)")
+        }
     }
 
     @Test("a check of every graph of up to three states finds no violation and every run ends", arguments: 0...3)

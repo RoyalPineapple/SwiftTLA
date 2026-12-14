@@ -45,7 +45,7 @@ private func expectSameTraces<Machine: StateMachine>(_ graph: ReachabilityGraph<
     }
 }
 
-private func edgeListMachines(_ numbered: NumberedGraph) throws -> [EdgeListWalk.Machine] {
+private func edgeListMachines(_ numbered: SearchGraph) throws -> [EdgeListWalk.Machine] {
     let search = numbered.configuration(goal: nil)
     let configuration = EdgeListWalk.Configuration(
         stateCount: search.stateCount, offsets: search.offsets, targets: search.targets)
@@ -56,7 +56,7 @@ private func edgeListMachines(_ numbered: NumberedGraph) throws -> [EdgeListWalk
 
 private func expectReplay(
     _ trace: [(action: EdgeListWalk.Action?, state: EdgeListWalk.Machine.Snapshot)],
-    from initial: EdgeListWalk.Machine, to target: EdgeListWalk.Machine.Snapshot, in numbered: NumberedGraph,
+    from initial: EdgeListWalk.Machine, to target: EdgeListWalk.Machine.Snapshot, in numbered: SearchGraph,
     _ comment: Comment
 ) throws {
     let first = try #require(trace.first, comment)
@@ -80,7 +80,7 @@ private func expectReplay(
 }
 
 private func expectTiedTrace(
-    _ numbered: NumberedGraph, states: [Int], labels: [EdgeListWalk.Action]
+    _ numbered: SearchGraph, states: [Int], labels: [EdgeListWalk.Action]
 ) throws {
     let initial = try edgeListMachines(numbered)
     let first = try #require(states.first)
@@ -110,7 +110,7 @@ struct ShortestTraceSearchReachabilityTraceTests {
     @Test("trace(to:) chooses the plain search's trace on edge-list graphs with repeated edges and repeated initial states")
     func edgeListGraphs() throws {
         var generator = SeededGenerator(state: 0x7_2ACE)
-        var graphs: [NumberedGraph] = [
+        var graphs: [SearchGraph] = [
             // Two ways of the same length to state 3: the edge listed first wins.
             .init(successors: [[1, 2], [3], [3], []], initial: [0]),
             // A long way and a short way to state 4, listed long way first.
@@ -139,7 +139,7 @@ struct ShortestTraceSearchReachabilityTraceTests {
     @Test("public traces match minimum distances and replay their labels on every directed graph through three states",
           arguments: 1...3)
     func replaysEverySmallSingleSourceGraph(count: Int) throws {
-        let graphs = NumberedGraph.all(count: count).filter { $0.initial.count == 1 }
+        let graphs = SearchGraph.all(count: count).filter { $0.initial.count == 1 }
         #expect(graphs.count == count * (1 << (count * count)))
         for numbered in graphs {
             let distances = numbered.fewestEdges()
@@ -170,19 +170,19 @@ struct ShortestTraceSearchReachabilityTraceTests {
     @Test("the first parallel edge supplies the action label after reordering the row", arguments: [false, true])
     func parallelEdgeOrder(selfLoopFirst: Bool) throws {
         let row = selfLoopFirst ? [0, 1, 1] : [1, 1, 0]
-        let graph = NumberedGraph(successors: [row, []], initial: [0])
+        let graph = SearchGraph(successors: [row, []], initial: [0])
         try expectTiedTrace(graph, states: [0, 1], labels: [selfLoopFirst ? .followEdge2 : .followEdge1])
     }
 
     @Test("the first source supplies the path when two sources are equally close", arguments: [false, true])
     func equalDistanceSources(reversed: Bool) throws {
-        let graph = NumberedGraph(successors: [[2], [1, 2], []], initial: reversed ? [1, 0] : [0, 1])
+        let graph = SearchGraph(successors: [[2], [1, 2], []], initial: reversed ? [1, 0] : [0, 1])
         try expectTiedTrace(graph, states: [reversed ? 1 : 0, 2], labels: [reversed ? .followEdge2 : .followEdge1])
     }
 
     @Test func reversedAdjacencySelectsTheOtherShortestRoute() throws {
         // The fixed-graph test lists 1 before 2. Listing 2 first must send this path through 2 instead.
-        let graph = NumberedGraph(successors: [[2, 1], [3], [3], []], initial: [0])
+        let graph = SearchGraph(successors: [[2, 1], [3], [3], []], initial: [0])
         try expectTiedTrace(graph, states: [0, 2, 3], labels: [.followEdge1, .followEdge1])
         print("Semantic probe · shortest-tie · states=0,2,3")
     }

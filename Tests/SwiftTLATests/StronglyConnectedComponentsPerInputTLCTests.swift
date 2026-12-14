@@ -10,9 +10,9 @@ struct StronglyConnectedComponentsPerInputTLCTests {
         typealias Machine = StronglyConnectedComponents.Machine
         // Vertices 1 and 2 reach each other. Vertex 3 is reachable from both and cannot return.
         let configuration = StronglyConnectedComponents.Configuration(successors: [[2], [1, 3], []])
-        let final = try StronglyConnectedComponents.run(configuration)
-        #expect(final.components == 2)
-        #expect(final.component == [2, 2, 1])
+        let components = try NumberedGraph(successors: [[NodeID(1)], [NodeID(0), NodeID(2)], []])
+            .stronglyConnectedComponents()
+        #expect((0..<components.count).map { components.members(of: $0).map(\.index) } == [[2], [0, 1]])
 
         let id = "scc-per-input-one-way-exit"
         let scenario = Machine.ValidationScenario.run(id, configuration: configuration,

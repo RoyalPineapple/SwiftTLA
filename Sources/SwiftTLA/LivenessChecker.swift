@@ -617,31 +617,25 @@ extension LivenessChecker {
     /// Tarjan's algorithm finishes them: roots in state order, edges in edge order.
     ///
     /// The search is the machine generated from the `StronglyConnectedComponents` model, which TLC checks.
-    /// This function numbers the allowed states from one in state order, lists the targets of each one's
-    /// allowed edges in edge order (the stutter edge to the state itself changes nothing and is left out),
-    /// and maps the component numbers back.
+    /// This function numbers the allowed states in state order, lists the targets of each one's allowed edges in edge
+    /// order (the stutter edge to the state itself changes nothing and is left out), and maps the nodes back.
     private func stronglyConnectedComponents(
         in allowed: Set<State>, allowsEdge: (GraphEdge<State, Action>) -> Bool = { _ in true }
     ) throws -> [Set<State>] {
         let ordered = allowed.sorted(by: stateOrder)
-        var numbers: [State: Int] = [:]
-        numbers.reserveCapacity(ordered.count)
-        for (position, state) in ordered.enumerated() { numbers[state] = position + 1 }
-        var offsets = [0]
-        offsets.reserveCapacity(ordered.count + 1)
-        var targets: [Int] = []
+        var nodes: [State: NodeID] = [:]
+        nodes.reserveCapacity(ordered.count)
+        for (position, state) in ordered.enumerated() { nodes[state] = NodeID(position) }
+        var builder = NumberedGraph.Builder(nodeCapacity: ordered.count)
         for state in ordered {
-            for edge in traversal.orderedEdges(from: state) where allowsEdge(edge) {
-                if let number = numbers[edge.target] { targets.append(number) }
-            }
-            offsets.append(targets.count)
+            builder.addNode(successors: traversal.orderedEdges(from: state).compactMap { edge in
+                allowsEdge(edge) ? nodes[edge.target] : nil
+            })
         }
-        let configuration = StronglyConnectedComponents.Configuration(count: ordered.count, offsets: offsets, targets: targets)
-        var machine = try StronglyConnectedComponents.Machine.makeMachine(configuration: configuration)
-        _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
-        var components = [Set<State>](repeating: [], count: machine.state.components)
-        for (position, state) in ordered.enumerated() { components[machine.state.component[position] - 1].insert(state) }
-        return components
+        let components = try builder.graph().stronglyConnectedComponents()
+        return (0..<components.count).map { number in
+            Set(components.members(of: number).map { ordered[$0.index] })
+        }
     }
 
     private func explicitEdges(from state: State) -> [GraphEdge<State, Action>] {
