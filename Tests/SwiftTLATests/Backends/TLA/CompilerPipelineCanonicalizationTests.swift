@@ -167,7 +167,7 @@ struct CompilerPipelineCanonicalizationTests {
     func generatedBindersUseFormalIdentifiers() {
         let name = generatedBinderName(file: "Module/ModelParser+Algorithm.swift", line: 12, column: 3)
 
-        #expect(name == "__binder_SpecParser_Algorithm_12_3")
+        #expect(name == "__binder_ModelParser_Algorithm_12_3")
         #expect(isFormalIdentifier(name))
     }
 
