@@ -51,8 +51,9 @@ package struct ScenarioCheckCoverage: Codable, Equatable, Sendable {
               report.postconditionSelected == (coverage.postconditionName != nil),
               reported == Set(report.referenceProperties.keys),
               reported.isSubset(of: Set(coverage.selectedProperties)),
-              // PlusCal assertions are checked by TLC's transition execution, not named CFG properties.
-              !report.graphCompared || unreported.allSatisfy({ $0.hasPrefix("__pcal_assert_") }) else {
+              // A published model checks authored assertions as PlusCal `Assert` in its transitions, not as
+              // named CFG properties, so a complete compared graph covers them on the reference side.
+              !report.graphCompared || unreported.allSatisfy(CompilerAssertionName.contains) else {
             throw EvidenceFormatError.invalidField(record: caseID, field: "upstream check coverage")
         }
         if let expected = scenario.postconditionExpectation,
