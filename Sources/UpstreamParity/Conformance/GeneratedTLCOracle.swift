@@ -1,5 +1,4 @@
 import Foundation
-import PlusCalParser
 import SwiftTLA
 import SwiftTLACompiler
 import TLAPlusParser
@@ -54,6 +53,36 @@ package struct GeneratedTLCOracleReport: Codable, Sendable {
     package let postcondition: ValidationVerdict?
 }
 
+/// The bytes of the `\\* BEGIN TRANSLATION` line through the `\\* END TRANSLATION` line after the
+/// algorithm, as pcal finds them, when the translation between them is not empty.
+func translationRegion(in source: String) -> Range<Int>? {
+    guard let algorithm = TLAPlusParser.Parser.algorithmOffset(in: source) else { return nil }
+    func hasMarker(_ marker: String, in line: Substring) -> Bool {
+        guard line.hasPrefix("\\*") else { return false }
+        let rest = line.dropFirst(2).drop(while: { $0 == "*" })
+        guard let first = rest.first, first == " " || first == "\t" else { return false }
+        let words = rest.drop(while: { $0 == " " || $0 == "\t" })
+        guard words.hasPrefix(marker) else { return false }
+        return words.dropFirst(marker.count).first.map { $0 == " " || $0 == "\t" } ?? true
+    }
+    var offset = 0
+    var opening: Range<Int>?
+    for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
+        let next = offset + line.utf8.count + 1
+        defer { offset = next }
+        guard offset >= algorithm else { continue }
+        let text = line.drop(while: { $0 == " " || $0 == "\t" })
+        if hasMarker("BEGIN TRANSLATION", in: text) {
+            guard opening == nil else { return nil }
+            opening = offset..<next
+        } else if hasMarker("END TRANSLATION", in: text), let begin = opening {
+            guard begin.upperBound < offset else { return nil }
+            return begin.lowerBound..<min(next, source.utf8.count)
+        }
+    }
+    return nil
+}
+
 /// TLC receives only generated TLA+ and never reads native checker results.
 package enum GeneratedTLCOracle {
     package enum Error: Swift.Error, Equatable {
@@ -69,11 +98,10 @@ package enum GeneratedTLCOracle {
     ) throws -> TLAModuleBundle {
         func surroundings(_ text: String) throws -> (ArraySlice<UInt8>, ArraySlice<UInt8>) {
             let bytes = Array(text.utf8)
-            let document = PlusCalParser.Parser.parse(source: bytes)
-            guard let region = document.translationRegion, !region.bodyRange.isEmpty else {
+            guard let region = translationRegion(in: text) else {
                 throw Error.invalidOutcome("Expected a complete PlusCal translation section")
             }
-            return (bytes[..<region.range.lowerBound], bytes[region.range.upperBound...])
+            return (bytes[..<region.lowerBound], bytes[region.upperBound...])
         }
         let (before, after) = try surroundings(original.tla)
         let (prefix, suffix) = try surroundings(translated)
@@ -90,22 +118,23 @@ package enum GeneratedTLCOracle {
 
     /// The official translation may use `Next` for the one action with no separate definition.
     package static func translatorInlinesNext(action name: String, generated: String, translated: String) -> Bool {
-        guard let original = try? TLAPlusParser.Parser.parse(source: generated).requireSingleCompleteModule(),
-              let reference = try? TLAPlusParser.Parser.parse(source: translated).requireSingleCompleteModule(),
-              original.declarations.contains(where: { declaration in
-                  guard case .definition(let next) = declaration else { return false }
-                  return next.nameToken.text == "Next" && next.parameterSignatures.isEmpty
-                      && DeclReferenceExprSyntax(next.body)?.baseName.text == name
+        let original = TLAPlusParser.Parser.parse(source: generated)
+        let reference = TLAPlusParser.Parser.parse(source: translated)
+        func isParameterless(_ definition: OperatorDeclSyntax) -> Bool {
+            if case .identifier(let signature) = definition.signature { signature.parameterClause == nil } else { false }
+        }
+        guard !original.hasError, !reference.hasError,
+              original.module.units.contains(where: { declaration in
+                  guard let next = declaration.as(OperatorDeclSyntax.self) else { return false }
+                  return next.definedName == "Next" && isParameterless(next) && next.body.referenceName == name
               }) else { return false }
         func declaresAction(_ declaration: DeclSyntax) -> Bool {
-            switch declaration {
-            case .definition(let action): action.nameToken.text == name && action.parameterSignatures.isEmpty
-            case .instance(let instance): instance.nameToken.text == name
-            case .local(let local): declaresAction(local.declaration)
-            default: false
+            if let action = declaration.as(OperatorDeclSyntax.self) {
+                return action.definedName == name && isParameterless(action)
             }
+            return declaration.as(ModuleDefinitionDeclSyntax.self)?.signature.name.text == name
         }
-        return !reference.declarations.contains(where: declaresAction)
+        return !reference.module.units.contains(where: declaresAction)
     }
 
     /// Identifies every TLC input used by a scenario, independent of the Swift source SHA.

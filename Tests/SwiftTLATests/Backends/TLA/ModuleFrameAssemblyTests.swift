@@ -1,6 +1,8 @@
 import Foundation
 @testable import SwiftTLACompiler
 import Testing
+import TLAPlusParser
+import TLAPlusSyntax
 import UpstreamParity
 @testable import SwiftTLA
 
@@ -51,11 +53,12 @@ struct ModuleFrameAssemblyTests {
                 assumptions: [.init("Limit", .int(2))], symmetry: [], variables: ["z", "a"])
             let instance = try TLAModuleSource.Section.instance("Copy", of: "Model",
                 bindings: [("Source", .reference(operand)), ("Maximum", .reference("Limit"))])
-            guard case .syntax(let nodes) = instance, case .instance(let copy)? = nodes.first else {
+            guard case .syntax(let nodes) = instance, let copy = nodes.first.flatMap({ $0.as(ModuleDefinitionDeclSyntax.self) }),
+                  let substitutions = copy.instantiation.withClause?.substitutions else {
                 Issue.record("Expected a typed INSTANCE")
                 throw CancellationError()
             }
-            #expect(copy.substitutions.map(\.name.text) == ["Source", "Maximum"])
+            #expect(substitutions.map(\.target.trimmedDescription) == ["Source", "Maximum"])
             return TLAModuleSource(name: "Host", headerComments: [], extends: ["Naturals"], declarations: frame,
                 body: [instance, try instance.forwarding("Spec", as: "Preserved", through: "Copy")])
         }
@@ -83,11 +86,11 @@ struct ModuleFrameAssemblyTests {
         let encoded = "\"\(FormalStringEncoding.prefix)41\""
         let source = TLAModuleSource(name: "Framed", headerComments: [ConfiguredInt64.declaration, "\\* model header"],
             extends: ["Integers", "TLC"], body: ["", "X == \(encoded)"]).appending(["Y == X", ""])
-        let frame = try #require(source.frameSyntax)
-        #expect(frame.nameToken.text == "Framed")
-        #expect(frame.extendsDeclaration?.nameTokens.map(\.text) == ["Integers", "TLC"])
-        #expect(frame.terminator.text == "====")
-        #expect(frame.endOfFileToken?.leadingTrivia == [10])
+        let frame = Parser.parse(source: source.text)
+        #expect(!frame.hasError)
+        #expect(frame.module.header.name.text == "Framed")
+        #expect(frame.module.extendsClause?.modules.map(\.name.text) == ["Integers", "TLC"])
+        #expect(frame.module.moduleEnd.text == "====")
         #expect(source.text == """
             ---- MODULE Framed ----
             \(ConfiguredInt64.declaration)
@@ -113,14 +116,12 @@ struct ModuleFrameAssemblyTests {
         let instance = try TLAModuleSource.Section.instance("Copy", of: "Target", bindings: [])
         let mixed = TLAModuleSource(name: "Mixed", headerComments: [header], extends: ["TLC", "WF_Legacy"],
             sections: [.rendered(comment), instance, .rendered("")]).appending(["After == TRUE"])
-        let frame = try #require(mixed.frameSyntax)
-        #expect(frame.extendsDeclaration == nil)
         let expected = "---- MODULE Mixed ----\n\(header)\nEXTENDS TLC, WF_Legacy\n\(comment)\n"
             + "Copy == INSTANCE Target\n\nAfter == TRUE\n====\n"
         #expect(mixed.text.utf8.elementsEqual(expected.utf8))
 
         let rawName = TLAModuleSource(name: "WF_Host", extends: ["TLC"], body: [])
-        #expect(rawName.frameSyntax == nil)
+        #expect(TLAModuleSource.syntaxModuleName("WF_Host") == nil)
         #expect(rawName.text == "---- MODULE WF_Host ----\nEXTENDS TLC\n====\n")
     }
 

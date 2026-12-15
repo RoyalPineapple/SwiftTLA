@@ -158,7 +158,7 @@ private func compileAgainstTestProducts(
         let modules = fm.fileExists(atPath: classicModules.path) ? classicModules : products
         let linksSwiftTLA = benchmark?.linksSwiftTLA != false
         var names = linksSwiftTLA ? ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLA",
-                     "PlusCalSyntax", "TLCParser", "TLCSyntax", "TLAPlusSyntaxBuilder",
+                     "TLAPlusSyntaxBuilder", "TLAPlusParserDiagnostics", "TLAPlusBasicFormat", "TLAPlusDiagnostics",
                      "TLAPlusParser", "TLAPlusSyntax", "Crypto"] : []
         #if os(Linux)
         if linksSwiftTLA { names.append("CryptoBoringWrapper") }
@@ -215,16 +215,19 @@ private func compileAgainstTestProducts(
         var linkInputs = swiftLinkInputs
         var linkerFlags: [String] = []
         #endif
-        if usingCompiler {
+        // The syntax libraries' C shims ship as checkout headers plus one object each.
+        let shims = (linksSwiftTLA ? [("TLAPlusSyntax", "_TLAPlusSyntaxCShims")] : [])
+            + (usingCompiler ? [("swift-syntax", "_SwiftSyntaxCShims")] : [])
+        for (package, target) in shims {
             var directory = products
-            let headers = "checkouts/swift-syntax/Sources/_SwiftSyntaxCShims/include"
+            let headers = "checkouts/\(package)/Sources/\(target)/include"
             while !fm.fileExists(atPath: directory.appendingPathComponent(headers + "/module.modulemap").path) {
                 let parent = directory.deletingLastPathComponent()
                 guard parent.path != directory.path else { throw CocoaError(.fileNoSuchFile) }
                 directory = parent
             }
             driver += ["-I", directory.appendingPathComponent(headers).path]
-            linkInputs += try externalConsumerObjects("_SwiftSyntaxCShims", products: products, usesSwift: false)
+            linkInputs += try externalConsumerObjects(target, products: products, usesSwift: false)
         }
         // SwiftPM derives the package-access identifier from the checkout identity.
         if packageInternal {

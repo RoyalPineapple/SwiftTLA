@@ -1,5 +1,6 @@
 import Foundation
 import TLAPlusSyntax
+import TLAPlusSyntaxBuilder
 
 @usableFromInline
 package enum FormalStringIdentity {
@@ -190,11 +191,7 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         case .tuple(let values): return .tuple(values.map { $0._tlaForm(depth) })
         case .record(let record): return Self._recordForm(record, depth: depth)
         case .function(let mapping): return Self._functionForm(mapping, depth: depth)
-        case .constant(let name):
-            if isTLADeclarationName(name), let identifier = try? IdentifierSyntax(validating: name) {
-                return .syntax(.reference(identifier))
-            }
-            return .text(name)
+        case .constant(let name): return .reference(name)
         }
     }
 
@@ -203,7 +200,7 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         let fields = record.fields.map { (name: $0.name, form: $0.value._tlaForm(depth)) }
         if Set(names).count == names.count {
             let values = fields.compactMap { $0.form.expression }
-            if let literal = TLAExpressionSource.record(.literal, names: names, values: values) {
+            if values.count == fields.count, let literal = TLAExpressionSource.record(.literal, names: names, values: values) {
                 return .syntax(literal)
             }
             if values.count == fields.count || !TLAExpressionSource.supportsRecord(.literal, names: names) {
@@ -223,67 +220,39 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         var name = "__tla_fn_\(depth)"
         while entries.contains(where: { $0.key.containsBinderSpelling(name) || $0.value.containsBinderSpelling(name) }) { name += "_" }
         let constantValue = Set(mapping.values).count == 1
-        if let syntax = _functionSyntax(entries, binder: name, constantValue: constantValue) {
-            return .syntax(syntax)
-        }
-        let rendered = entries.map { (key: $0.key.description, value: $0.value.description) }
-        let domain = "{\(rendered.map(\.key).joined(separator: ", "))}"
-        if rendered.isEmpty { return .text("[\(name) \\in \(domain) |-> TRUE]") }
-        if constantValue { return .text("[\(name) \\in \(domain) |-> \(rendered[0].value)]") }
-        let body = rendered.map { "(\(name) = \($0.key)) -> \($0.value)" }.joined(separator: " [] ")
-        return .text("[\(name) \\in \(domain) |-> CASE \(body)]")
-    }
-
-    private static func _functionSyntax(
-        _ entries: [(key: TLAExpressionSource, value: TLAExpressionSource)], binder name: String, constantValue: Bool
-    ) -> ExprSyntax? {
-        guard let binder = try? IdentifierSyntax(validating: name) else { return nil }
-        let keys = entries.compactMap(\.key.expression)
-        guard keys.count == entries.count else { return nil }
-        let body: ExprSyntax
+        var template: TLASourceTemplate = "[\(raw: name) \\in "
+        template.append(.list(entries.map(\.key), open: "{", separator: ", ", close: "}"))
+        template.append(" |-> ")
         if entries.isEmpty {
-            body = .boolean(true)
+            template.append("TRUE")
         } else if constantValue {
-            guard let value = entries[0].value.expression else { return nil }
-            body = value
+            template.append(entries[0].value)
         } else {
-            let variable = ExprSyntax.reference(binder)
-            var arms: [CaseArmSyntax] = []
-            for (key, entry) in zip(keys, entries) {
-                guard let value = entry.value.expression else { return nil }
-                arms.append(.init(condition: .parentheses(.binary(variable, .equal, key, grouping: .byPrecedence)), value: value))
+            template.append("CASE ")
+            for (index, entry) in entries.enumerated() {
+                template.append(index == 0 ? "(\(name) = " : " [] (\(name) = ")
+                template.append(entry.key)
+                template.append(") -> ")
+                template.append(entry.value)
             }
-            guard let cases = try? CaseExprSyntax(arms: arms) else { return nil }
-            body = cases.expression
         }
-        let domain = SetEnumerationExprSyntax(elements: keys).expression
-        return (try? FunctionConstructorExprSyntax(name: binder, domain: domain, body: body))?.expression
+        template.append("]")
+        return .assembled(template)
     }
 
     package static func integerSyntax(_ value: Int) -> ExprSyntax {
         // TLC parses only 32-bit natural literals; split larger values into small operands.
         let radix = 1_000_000_000
-        if (-radix...radix).contains(value) {
-            let literal = ExprSyntax.integer(value.magnitude)
-            return value < 0 ? PrefixOperatorExprSyntax(operator: .negative, operand: literal).expression : literal
-        }
+        if (-radix...radix).contains(value) { return .integer(value) }
         let quotient = integerSyntax(value / radix)
         let remainder = value % radix
-        let base = ExprSyntax.integer(UInt(radix))
-        let product: ExprSyntax
-        if quotient.expressionKind == .prefix(.negative), let negative = PrefixOperatorExprSyntax(quotient) {
-            // Multiplication binds before unary minus in the retained spelling "-q * radix".
-            product = PrefixOperatorExprSyntax(operator: .negative,
-                operand: .binary(negative.operand, .multiply, base), grouping: .byPrecedence).expression
-        } else {
-            product = .binary(quotient, .multiply, base)
-        }
-        return .parentheses(.binary(product, remainder < 0 ? .subtract : .add,
-            .integer(remainder.magnitude), grouping: .byPrecedence))
+        // Multiplication binds before unary minus in the spelling "-q * radix".
+        let sign = remainder < 0 ? "-" : "+"
+        return ExprSyntax.parsed("(\(quotient) * \(radix) \(sign) \(remainder.magnitude))")!
     }
 
     package static func stringSyntax(_ value: String) -> ExprSyntax {
-        StringLiteralExprSyntax(content: FormalStringEncoding.encode(value)).expression
+        ExprSyntax(StringLiteralExprSyntax(content: FormalStringEncoding.encode(value)))
     }
 }
 

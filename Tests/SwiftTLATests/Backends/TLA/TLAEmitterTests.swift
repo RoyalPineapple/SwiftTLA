@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TLAPlusSyntax
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -30,8 +31,8 @@ struct TLAEmitterTests {
         let domain = IRExpr(operation: .functionSet, children: [interval,
             .init(operation: .powerSet, children: [interval])])
         let syntax = try #require(try renderer.stateSource(domain).expression)
-        #expect(syntax.expressionKind == .functionSet)
-        #expect(syntax.operands.map(\.expressionKind) == [.infix(.range), .prefix(.subset)])
+        #expect(syntax.is(FunctionSetExprSyntax.self))
+        #expect(syntax.operands.map(\.operatorText) == ["..", "SUBSET"])
         #expect(try renderer.state(domain) == "[1..2 -> SUBSET (1..2)]")
     }
 
@@ -51,14 +52,15 @@ struct TLAEmitterTests {
         let value = try renderer.stateSource(choice)
         let syntax = try #require(value.expression)
         let conditional = try #require(syntax.operands.first)
-        #expect(conditional.expressionKind == .conditional)
-        #expect(conditional.operands.map(\.expressionKind) == [.parentheses, .except, .tuple])
+        #expect(conditional.is(IfExprSyntax.self))
+        #expect(conditional.operands[0].is(ParenExprSyntax.self) && conditional.operands[1].is(ExceptExprSyntax.self)
+            && conditional.operands[2].is(TupleExprSyntax.self))
         let instance = try TLAModuleSource.Section.instance("Copy", of: "Target", bindings: [("Items", value)])
-        guard case .syntax(let items) = instance, case .instance(let copy)? = items.first else {
+        guard case .syntax(let items) = instance, let copy = items.first?.as(ModuleDefinitionDeclSyntax.self) else {
             Issue.record("Lost the structured substitution at the instance boundary")
             return
         }
-        #expect(copy.substitutions.first?.value.expressionKind == .parentheses)
+        #expect(copy.instantiation.withClause?.substitutions.first?.replacement.is(ParenExprSyntax.self) == true)
         #expect(instance.text == "Copy == INSTANCE Target WITH Items <- (IF (IF (1 < (1 + 2)) THEN TRUE ELSE FALSE) THEN [<<1, 2>> EXCEPT ![1] = (1 + 2)] ELSE <<1, 2>>)")
     }
 

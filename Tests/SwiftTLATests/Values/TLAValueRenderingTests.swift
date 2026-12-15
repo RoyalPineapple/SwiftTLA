@@ -1,4 +1,5 @@
 import Testing
+import TLAPlusSyntax
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -11,8 +12,10 @@ struct TLAValueRenderingTests {
             .record(.init([.init("z", .int(3)), .init("a", .constant("Symbol"))])),
         ])
         let syntax = try #require(value.expressionSyntax)
-        #expect(syntax.expressionKind == .tuple)
-        #expect(syntax.operands.map(\.expressionKind) == [.prefix(.negative), .setEnumeration, .recordLiteral])
+        #expect(syntax.is(TupleExprSyntax.self))
+        #expect(syntax.operands[0].operatorText == "-")
+        #expect(syntax.operands[1].is(SetEnumerationExprSyntax.self))
+        #expect(syntax.operands[2].is(RecordConstructorExprSyntax.self))
         #expect(syntax.operands[1].operands.map(\.trimmedDescription) == ["10", "2", "TRUE"])
         let expected = "<<-1, {10, 2, TRUE}, [a |-> Symbol, z |-> 3]>>"
         #expect(syntax.description == expected)
@@ -38,8 +41,8 @@ struct TLAValueRenderingTests {
             .constant("B"): .function([:]),
         ])
         let syntax = try #require(value.expressionSyntax)
-        #expect(syntax.expressionKind == .functionConstructor)
-        #expect(syntax.operands.last?.expressionKind == .caseExpression)
+        #expect(syntax.is(FunctionConstructorExprSyntax.self))
+        #expect(syntax.operands.last?.is(CaseExprSyntax.self) == true)
         let expected = #"[__tla_fn_0_ \in {B, __tla_fn_0} |-> CASE (__tla_fn_0_ = B) -> [__tla_fn_1 \in {} |-> TRUE] [] (__tla_fn_0_ = __tla_fn_0) -> 2]"#
         #expect(syntax.description == expected)
         #expect(value.description == expected)
@@ -57,7 +60,7 @@ struct TLAValueRenderingTests {
         #expect(field.description == fieldText)
 
         let string = TLAValue.function([.int(1): .string("before__tla_fn_0_after")])
-        #expect(string.expressionSyntax?.expressionKind == .functionConstructor)
+        #expect(string.expressionSyntax?.is(FunctionConstructorExprSyntax.self) == true)
         #expect(string.expressionSyntax?.description == string.description)
         #expect(string.description == #"[__tla_fn_0__ \in {1} |-> "before__tla_fn_0_after"]"#)
     }
@@ -65,25 +68,25 @@ struct TLAValueRenderingTests {
     @Test("TLC-safe natural arithmetic and unary negatives keep their spelling")
     func integerOperands() throws {
         let small = try #require(TLAValue.int(-1_000_000_000).expressionSyntax)
-        #expect(small.expressionKind == .prefix(.negative))
+        #expect(small.operatorText == "-")
         #expect(small.description == "-1000000000")
         let maximum = try #require(TLAValue.int(Int.max).expressionSyntax)
-        #expect(maximum.expressionKind == .parentheses)
+        #expect(maximum.is(ParenExprSyntax.self))
         #expect(maximum.description == "((9 * 1000000000 + 223372036) * 1000000000 + 854775807)")
         let minimum = try #require(TLAValue.int(Int.min).expressionSyntax)
-        #expect(minimum.expressionKind == .parentheses)
+        #expect(minimum.is(ParenExprSyntax.self))
         #expect(minimum.description == "((-9 * 1000000000 - 223372036) * 1000000000 - 854775808)")
         let outer = try #require(minimum.operands.first)
         let inner = try #require(outer.operands[0].operands[0].operands.first)
-        #expect(inner.expressionKind == .infix(.subtract))
-        #expect(inner.operands.first?.expressionKind == .prefix(.negative))
-        #expect(inner.operands.first?.operands.first?.expressionKind == .infix(.multiply))
+        #expect(inner.operatorText == "-" && inner.is(InfixOperatorExprSyntax.self))
+        #expect(inner.operands.first?.is(PrefixOperatorExprSyntax.self) == true)
+        #expect(inner.operands.first?.operands.first?.operatorText == "*")
     }
 
     @Test("Typed strings and fallback values retain exact field, string and operator spelling")
     func preservesUnsupportedValues() {
         let quoted = TLAValue.tuple([.string("e\u{301}"), .string("tab\tquote\"")])
-        #expect(quoted.expressionSyntax?.expressionKind == .tuple)
+        #expect(quoted.expressionSyntax?.is(TupleExprSyntax.self) == true)
         #expect(quoted.expressionSyntax?.description == quoted.description)
         #expect(quoted.description == #"<<"__SwiftTLA_UTF8_V1__65CC81", "tab\tquote\"">>"#)
 
@@ -91,16 +94,16 @@ struct TLAValueRenderingTests {
         #expect(symbols.description.utf8.elementsEqual("{z, e\u{301}}".utf8))
 
         let keywordField = TLAValue.record(["CASE": .bool(false)])
-        #expect(keywordField.expressionSyntax?.expressionKind == .recordLiteral)
+        #expect(keywordField.expressionSyntax?.is(RecordConstructorExprSyntax.self) == true)
         #expect(keywordField.description == "[CASE |-> FALSE]")
 
         let contextual = TLAValue.record(["DOMAIN": .int(1), "WF_": .int(2), "_": .int(3)])
         let keyed = TLAValue.function([.string("DOMAIN"): .int(1), .string("WF_"): .int(2), .string("_"): .int(3)])
-        #expect(contextual.expressionSyntax?.expressionKind == .functionConstructor)
+        #expect(contextual.expressionSyntax?.is(FunctionConstructorExprSyntax.self) == true)
         #expect(contextual.description == keyed.description)
 
         let negativeKey = TLAValue.function([.int(-1): .int(2), .int(0): .int(3)])
-        #expect(negativeKey.expressionSyntax?.expressionKind == .functionConstructor)
+        #expect(negativeKey.expressionSyntax?.is(FunctionConstructorExprSyntax.self) == true)
         #expect(negativeKey.description == #"[__tla_fn_0 \in {-1, 0} |-> CASE (__tla_fn_0 = -1) -> 2 [] (__tla_fn_0 = 0) -> 3]"#)
     }
 }

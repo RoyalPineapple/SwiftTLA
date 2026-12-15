@@ -567,7 +567,7 @@ public struct RenderedSpecification: Sendable {
             let selected = TLAExpressionSource.reference(behavior).infix(.and, obligation.conditionSource.parenthesized())
             let source = try root.source.appending(sections: [
                 .definition(behaviorName, body: selected),
-                .definition(propertyName, body: obligation.propertySource), .trivia([])])
+                .definition(propertyName, body: obligation.propertySource), .blank])
             return FramedModuleBundle(source: source,
                 cfg: cfg, imports: tlaBundle.imports, provenance: tlaBundle.provenance).bundle
         }

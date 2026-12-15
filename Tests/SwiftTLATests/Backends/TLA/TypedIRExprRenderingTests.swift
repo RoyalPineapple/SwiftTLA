@@ -1,4 +1,5 @@
 import Testing
+import TLAPlusSyntax
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -22,12 +23,13 @@ struct TypedIRExprRenderingTests {
         let expression = IRExpr(operation: .tupleLiteral, children: [map, all, ordered])
 
         let syntax = try #require(try renderer.stateSource(expression).expression)
-        #expect(syntax.expressionKind == .tuple)
-        #expect(syntax.operands.map(\.expressionKind) == [.setMap, .parentheses, .parentheses])
-        #expect(syntax.operands[1].operands.first?.expressionKind == .quantified)
+        #expect(syntax.is(TupleExprSyntax.self))
+        #expect(syntax.operands[0].is(SetOfAllExprSyntax.self))
+        #expect(syntax.operands[1].is(ParenExprSyntax.self) && syntax.operands[2].is(ParenExprSyntax.self))
+        #expect(syntax.operands[1].operands.first?.is(BoundQuantifierExprSyntax.self) == true)
         let conditional = try #require(syntax.operands[2].operands.first)
-        #expect(conditional.expressionKind == .conditional)
-        #expect(conditional.operands.last?.expressionKind == .caseExpression)
+        #expect(conditional.is(IfExprSyntax.self))
+        #expect(conditional.operands.last?.is(CaseExprSyntax.self) == true)
         #expect(syntax.description ==
             #"<<{item : item \in {1, 2}}, (\A item \in {item \in {1, 2} : (item = 2)} : (item = 2)), (IF TRUE THEN 1 ELSE CASE TRUE -> 2 [] OTHER -> 3)>>"#)
     }
@@ -47,14 +49,14 @@ struct TypedIRExprRenderingTests {
         let minusOne = "<<\(tag), -1, 65535, 65535, 65535>>"
         let positiveTen = "<<\(tag), 0, 0, 0, 10>>"
         let positiveTwo = "<<\(tag), 0, 0, 0, 2>>"
-        #expect(syntax.expressionKind == .operatorApplication)
-        #expect(syntax.operands.dropFirst().map(\.expressionKind) == [.tuple, .tuple])
+        #expect(syntax.is(OperatorApplicationExprSyntax.self))
+        #expect(syntax.operands.dropFirst().allSatisfy { $0.is(TupleExprSyntax.self) })
         #expect(syntax.description == "WireAdd(\(positiveTen), \(minusOne))")
 
         let set = IRExpr(operation: .setLiteral, children: [two, ten, negative])
         let written = try #require(try renderer.stateSource(set).expression)
-        #expect(written.expressionKind == .setEnumeration)
-        #expect(written.operands.map(\.expressionKind) == [.tuple, .tuple, .tuple])
+        #expect(written.is(SetEnumerationExprSyntax.self))
+        #expect(written.operands.count == 3 && written.operands.allSatisfy { $0.is(TupleExprSyntax.self) })
         #expect(written.description == "{\(minusOne), \(positiveTen), \(positiveTwo)}")
     }
 
@@ -66,15 +68,15 @@ struct TypedIRExprRenderingTests {
         let renderer = TLAEmitter(moduleName: "Frame", reservedNames: [], layout: compiled.layout,
             bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
         let assignment = try #require(try renderer.actionSource(.assign(id, .value(.boolean(true)))).expression)
-        #expect(assignment.expressionKind == .infix(.equal))
-        #expect(assignment.operands.first?.expressionKind == .prime)
+        #expect(assignment.operatorText == "=")
+        #expect(assignment.operands.first?.operatorText == "'")
         #expect(assignment.description == "flag' = TRUE")
 
         let step = IRExpr(operation: .stutteringStep, children: [.stateVariable(id), .value(.boolean(true))])
         let predicate = CompiledStateQuery(expression: step, enabledActions: [])
         let temporal = try #require(try renderer.temporalSource(.always(predicate)).expression)
-        #expect(temporal.expressionKind == .alwaysStuttering)
-        #expect(temporal.operands.map(\.expressionKind) == [.parentheses, .parentheses])
+        #expect(temporal.operatorText == "[]" && temporal.operands.first?.is(ActionExprSyntax.self) == true)
+        #expect(temporal.operands.first?.operands.allSatisfy { $0.is(ParenExprSyntax.self) } == true)
         #expect(temporal.description == "[][(IF (flag = (flag)') THEN TRUE ELSE TRUE)]_(flag)")
     }
 
@@ -97,10 +99,10 @@ struct TypedIRExprRenderingTests {
         let existential = try #require(syntax.operands.first)
         let definition = try #require(existential.operands.last?.operands.first)
         let conditional = try #require(definition.operands.last?.operands.first)
-        #expect(existential.expressionKind == .quantified)
-        #expect(definition.expressionKind == .letIn)
-        #expect(conditional.expressionKind == .conditional)
-        #expect(conditional.operands[1].operands.first?.operands.first?.expressionKind == .infix(.and))
+        #expect(existential.is(BoundQuantifierExprSyntax.self))
+        #expect(definition.is(LetExprSyntax.self))
+        #expect(conditional.is(IfExprSyntax.self))
+        #expect(conditional.operands[1].operands.first?.operands.first?.operatorText == "/\\")
         #expect(syntax.description ==
             #"(\E choice \in {FALSE, TRUE}: (LET saved == choice IN (IF TRUE THEN ((flag' = saved /\ TRUE)) ELSE (UNCHANGED flag))))"#)
     }
