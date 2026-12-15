@@ -392,7 +392,8 @@ public indirect enum StateExpr: Hashable, Sendable {
     case swiftLetValue(String, StateExpr, StateExpr)
     case letIn([LocalOperator], StateExpr)
     /// A `switch` over a value of an enum whose cases carry payloads: one arm for each case, in declaration order.
-    /// TLA+ reads it as a `CASE` on the record's tag with a `LET` for each bound payload value.
+    /// TLA+ reads it as a `CASE` on the record's tag with a `LET` for each bound payload value. A value read from a
+    /// payload where a case pattern has matched (`if case`) has the matching arm alone, and is not read elsewhere.
     case variantSwitch(StateExpr, [StateVariantArm])
 
     package var isSwiftLetValue: Bool {

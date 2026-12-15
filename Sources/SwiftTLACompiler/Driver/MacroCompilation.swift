@@ -199,32 +199,50 @@ package final class MacroCompilation: Sendable {
 
     /// Swift `==` and `hash(into:)` of the Swift type the model stores for `type` agree with formal equality.
     private static func swiftEqualityIsFormal(_ type: CompiledValueType, program: IRProgram, surface: GeneratedSurface) -> Bool {
+        var visiting: Set<String> = []
+        return swiftEqualityIsFormal(type, program: program, surface: surface, visiting: &visiting)
+    }
+
+    private static func swiftEqualityIsFormal(_ type: CompiledValueType, program: IRProgram, surface: GeneratedSurface,
+                                              visiting: inout Set<String>) -> Bool {
         switch type {
         // A type parameter is bound to a value type whose Swift equality is its formal equality.
         case .int, .bool, .string, .modelValue, .parameter, .controlLocation, .finite: return true
         // Types the emitter declares itself compare structurally, as the machine always has.
         case .record(let fields):
-            return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface) }
+            return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface, visiting: &visiting) }
         case .union(let alternatives):
-            return alternatives.allSatisfy { swiftEqualityIsFormal($0, program: program, surface: surface) }
+            return alternatives.allSatisfy { swiftEqualityIsFormal($0, program: program, surface: surface, visiting: &visiting) }
         case .named(let name):
+            guard !surface.customEqualityTypes.contains(type) else { return false }
+            // An enum with payloads is a record tagged with its case: distinct tags, and payloads that compare
+            // formally, make Swift's equality its formal equality. A variant that holds itself is assumed to,
+            // while its own payloads are checked.
+            if let variant = program.enums.variants[name] {
+                guard Set(variant.cases.map(\.tag)).count == variant.cases.count else { return false }
+                guard visiting.insert(name).inserted else { return true }
+                defer { visiting.remove(name) }
+                return variant.cases.flatMap(\.payload).allSatisfy {
+                    swiftEqualityIsFormal($0, program: program, surface: surface, visiting: &visiting)
+                }
+            }
             // Two cases with one formal value are distinct Swift values.
-            guard !surface.customEqualityTypes.contains(type), let cases = program.enums.cases[name] else { return false }
+            guard let cases = program.enums.cases[name] else { return false }
             return Set(cases.map(\.value)).count == cases.count
         case .nominalRecord(_, let fields):
             guard !surface.customEqualityTypes.contains(type), surface.authoredRecordFields[type] != nil else { return false }
-            return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface) }
+            return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface, visiting: &visiting) }
         case .array(let element), .set(let element):
-            return swiftEqualityIsFormal(element, program: program, surface: surface)
+            return swiftEqualityIsFormal(element, program: program, surface: surface, visiting: &visiting)
         case .dictionary(let key, let value):
-            return swiftEqualityIsFormal(key, program: program, surface: surface)
-                && swiftEqualityIsFormal(value, program: program, surface: surface)
+            return swiftEqualityIsFormal(key, program: program, surface: surface, visiting: &visiting)
+                && swiftEqualityIsFormal(value, program: program, surface: surface, visiting: &visiting)
         case .tuple(let elements):
-            return elements.allSatisfy { swiftEqualityIsFormal($0, program: program, surface: surface) }
+            return elements.allSatisfy { swiftEqualityIsFormal($0, program: program, surface: surface, visiting: &visiting) }
         case .oneOf(let first, let second):
             // Two alternatives never equal in Swift must never hold one formal value.
-            return swiftEqualityIsFormal(first, program: program, surface: surface)
-                && swiftEqualityIsFormal(second, program: program, surface: surface)
+            return swiftEqualityIsFormal(first, program: program, surface: surface, visiting: &visiting)
+                && swiftEqualityIsFormal(second, program: program, surface: surface, visiting: &visiting)
                 && (try? CompiledValueType.preservingUnion(first, second, namedDomains: program.enums.domains)) != nil
         default: return false
         }
