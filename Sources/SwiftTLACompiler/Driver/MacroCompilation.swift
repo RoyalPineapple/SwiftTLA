@@ -266,35 +266,16 @@ package final class MacroCompilation: Sendable {
         return false
     }
 
-    package var authoredStateIdentityFields: [String] {
-        api.variables.compactMap { variable in
-            guard let type = program.variableTypes[variable.id], containsSourceNominal(type) else { return nil }
-            return variable.argumentLabel
-        }
-    }
-
-    package var authoredConfigurationIdentityFields: [String] {
-        program.layout.parameters.compactMap { parameter in
-            guard let type = program.bindingTypes[parameter.binder], containsSourceNominal(type) else { return nil }
-            return parameter.reference.name
-        }
-    }
+    // Swift equality of every model type is its formal equality (`rejectCustomEquality`, `rejectFormalCollisions`
+    // and the macros' memberwise witnesses), so State, Configuration and Action compare with Swift `==`.
+    package var authoredStateIdentityFields: [String] { [] }
+    package var authoredConfigurationIdentityFields: [String] { [] }
 
     package var terminalActionName: String? {
         api.actions.first { program.layout.actions[$0.compiledAction.ordinal].isTermination }?.swiftIdentifier
     }
 
-    package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] {
-        api.actions.compactMap { action in
-            let bindings = zip(program[action.compiledAction].bindings, action.bindings).filter { $0.1.isPublic }
-            let positions = bindings.enumerated().compactMap { position, binding -> Int? in
-                guard let type = program.bindingTypes[binding.0.binder], containsSourceNominal(type) else { return nil }
-                return position
-            }
-            guard !positions.isEmpty else { return nil }
-            return (action.swiftIdentifier.filter { $0 != "`" }, positions)
-        }
-    }
+    package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] { [] }
 
     package var authoredDeliveryPayloadActions: [String] {
         api.actions.compactMap { action in

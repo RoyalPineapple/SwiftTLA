@@ -323,20 +323,8 @@ extension SwiftEmitter {
         }
     }
 
-    private func authoredDictionaryIdentity(_ id: VariableID) -> Bool {
-        guard model.authoredHeader?.state != nil,
-              program.layout.variables[id.ordinal].authoredSwiftType?.isSwiftDictionaryOfFormalValues == true,
-              let type = program.variableTypes[id] else { return false }
-        return containsSourceNominal(type) || needsStateProjection(id)
-    }
-
-    private func snapshotPublicFields() -> [(name: String, formal: Bool)] {
-        guard model.api.variables.contains(where: { authoredDictionaryIdentity($0.id) }) else { return [] }
-        let nominalFields = Set(model.authoredStateIdentityFields)
-        return model.api.variables.map {
-            ($0.swiftIdentifier, authoredDictionaryIdentity($0.id) || nominalFields.contains($0.argumentLabel))
-        }
-    }
+    /// The snapshot compares its public state with the State's own Swift `==`.
+    private func snapshotPublicFields() -> [(name: String, formal: Bool)] { [] }
 
     private func structuralIdentityMembers(
         fields: [(name: String, type: CompiledValueType)],
@@ -356,8 +344,9 @@ extension SwiftEmitter {
     }
 
     private func needsIdentityHelper(_ type: CompiledValueType) -> Bool {
-        // These native collections already compare and hash through the generated identity policy.
-        containsSourceNominal(type) && nativeSetIdentity(for: type) == nil && nativeDictionaryIdentities(for: type) == nil
+        // Swift `==` and `hash(into:)` of every model type is its formal identity (MacroCompilation), so only a
+        // collection the author spelled formal needs the generated identity policy, and it carries its own.
+        false
     }
 
     private func structuralIdentityBodies(
