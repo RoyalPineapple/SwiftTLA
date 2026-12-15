@@ -90,3 +90,49 @@ struct StructBallots {
         laterBallots.contains(ballot) || ballot == 0
     }
 }
+
+/// An `init` that sets a start from the configuration, a fair action and two temporal properties.
+///
+/// Hand count: `count` starts anywhere in 0...start and `tick` lowers it by one, so with start 3 the states are
+/// 0, 1, 2, 3: 4 states. Weak fairness on `tick` makes every behaviour reach 0 (`Done`); every step lowers the count
+/// (`Down`). `StructUnfairCountdown` is the same model without fairness, so a behaviour may stutter at 3 forever
+/// and `Done` fails.
+@TLAModel
+struct StructCountdown {
+    let start: Int
+    var count: Int
+
+    init(start: Int) {
+        self.start = start
+        count = oneOf(0...start)
+    }
+
+    @Action("Tick", fairness: .weak) mutating func tick() {
+        require(count > 0)
+        count = count - 1
+    }
+
+    @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
+
+    @Temporal("Down") var down: TemporalProperty {
+        .alwaysStep(on: count) { old, new in new < old }
+    }
+}
+
+@TLAModel
+struct StructUnfairCountdown {
+    let start: Int
+    var count: Int
+
+    init(start: Int) {
+        self.start = start
+        count = oneOf(0...start)
+    }
+
+    @Action("Tick") mutating func tick() {
+        require(count > 0)
+        count = count - 1
+    }
+
+    @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
+}

@@ -47,9 +47,14 @@ extension ParserSession {
         let fields = try AuthoredStateField.read(members: model.stateFields, ownerName: model.typeName,
             source: Syntax(model.model))
         binding.fields = try fields.map { field in
-            guard let initial = field.initial else {
-                throw SourceParseDiagnostic(message: "Give the state property its initial value: `= value` or `= oneOf(values)`.",
+            let set = model.initialValues[field.name]
+            if set != nil, field.initial != nil {
+                throw SourceParseDiagnostic(message: "'\(field.name)' starts at its declared value; `init` does not set it again.",
                     source: field.identifier)
+            }
+            guard let initial = field.initial ?? set else {
+                throw SourceParseDiagnostic(message: "Give the state property its initial value: `= value` or `= oneOf(values)`, "
+                    + "where it is declared or in `init`.", source: field.identifier)
             }
             var input = initial
             var isDomain = false
@@ -94,9 +99,26 @@ extension ParserSession {
                 shape: typedFacadeValueType(expression, scope: sourceScope))
         }
         for action in model.actions {
-            if let step = parseActionMethod(action, model: model.typeName, into: &components) {
-                components.sourceAtomicSteps.append(step)
+            guard let step = parseActionMethod(action, model: model.typeName, into: &components) else { continue }
+            components.sourceAtomicSteps.append(step)
+            let name = step.model.label.name
+            switch action.fairness {
+            case "weak"?: components.fairness.append(.weakFairness(name))
+            case "strong"?: components.fairness.append(.strongFairness(name))
+            case "weakForEach"?: components.fairness.append(.weakFairnessEachAction(name))
+            case "strongForEach"?: components.fairness.append(.strongFairnessEachAction(name))
+            default: break
             }
+        }
+        for temporal in model.temporals {
+            guard let expression = Self.singleExpression(in: temporal.body),
+                  let condition = decodeTemporalCondition(expression, scope: sourceScope) else {
+                components.diagnostics.append(.init(message: algorithmParseFailure ?? "A @Temporal property is one temporal "
+                    + "formula over the model's properties, such as `.leadsTo(a, b)` or `.alwaysStep(on: v) { old, new in ... }`.",
+                    source: temporal.body))
+                continue
+            }
+            components.temporalProperties.append(.init(name: temporal.name, expr: condition))
         }
         for invariant in model.invariants {
             do {

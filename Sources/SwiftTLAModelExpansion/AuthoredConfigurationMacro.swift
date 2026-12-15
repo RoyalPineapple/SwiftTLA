@@ -65,9 +65,15 @@ public protocol ConfigurationDomainExpansion: PeerMacro {}
 extension ConfigurationDomainExpansion {
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                 in context: some MacroExpansionContext) throws -> [DeclSyntax] {
-        guard declaration.is(VariableDeclSyntax.self),
-              let owner = context.lexicalContext.first?.as(StructDeclSyntax.self), owner.name.text == "Configuration",
-              context.lexicalContext.dropFirst().contains(where: { $0.is(EnumDeclSyntax.self) || $0.is(StructDeclSyntax.self) }) else {
+        let owner = context.lexicalContext.first?.as(StructDeclSyntax.self)
+        // A struct model's `let` input, and the Configuration that `@TLAModel` generates from it (whose lexical
+        // context stops at the generated struct, so it is known by its `@_TLAConfiguration` attribute).
+        let structModelInput = isTLAModelStruct(owner.map(Syntax.init))
+            || owner?.attributes.contains(where: {
+                $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "_TLAConfiguration"
+            }) == true
+        guard declaration.is(VariableDeclSyntax.self), let owner, structModelInput || (owner.name.text == "Configuration"
+              && context.lexicalContext.dropFirst().contains(where: { $0.is(EnumDeclSyntax.self) || $0.is(StructDeclSyntax.self) })) else {
             throw SourceParseDiagnostic(message: "Use @TLADomain on a model Configuration field.", source: node.trimmedDescription)
         }
         return []

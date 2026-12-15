@@ -81,6 +81,7 @@ package enum MacroExpansionHost {
         "TLATag": MacroSpec(type: FormalNameMacro.self),
         "Action": MacroSpec(type: FormalNameMacro.self),
         "Invariant": MacroSpec(type: FormalNameMacro.self),
+        "Temporal": MacroSpec(type: FormalNameMacro.self),
         "TLADomain": MacroSpec(type: ConfigurationDomainMacro.self),
         "TLAEffects": MacroSpec(type: EffectsMacro.self),
         "spec": MacroSpec(type: SpecExpressionMacro.self),

@@ -256,9 +256,12 @@ extension ParserSession {
         for (index, entry) in authoredStateFields.enumerated() {
             initializingStateField = index
             let field = entry.field
+            // A struct model's `oneOf(values)` takes any Swift collection, as `oneOf` in a step does.
             let initialization = entry.isDomain
-                ? finiteStateVariableDomain(entry.input, declaredElementType: field.type, scope: sourceScope)
-                    .map { VariableInitialization.memberOf($0.expression) }
+                ? (authoredState.namesFieldsBare
+                    ? choiceDomain(entry.input, scope: sourceScope)?.domain
+                    : finiteStateVariableDomain(entry.input, declaredElementType: field.type, scope: sourceScope)?.expression)
+                    .map { VariableInitialization.memberOf($0) }
                 : decodeTypedFacadeValue(entry.input, scope: sourceScope, expectedEnumType: field.type)
                     .map(VariableInitialization.expression)
             guard let initialization else {

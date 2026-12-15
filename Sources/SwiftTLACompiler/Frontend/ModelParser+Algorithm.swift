@@ -1547,7 +1547,19 @@ extension ParserSession {
             default: return fail(block)
             }
             if let choice = expression.as(IfExprSyntax.self) {
-                guard let parsed = planIfStatement(choice, scope: block.scope) else { return fail(block) }
+                // `if oneOf(s) { ... }`: choose first, as `let c = oneOf(s); if c { ... }` does.
+                var chosen: [SyntaxIdentifier: StateExpr] = [:]
+                for element in choice.conditions {
+                    guard case .expression(let syntax) = element.condition, let call = syntax.as(FunctionCallExprSyntax.self),
+                          call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "oneOf" else { continue }
+                    guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
+                          let domain = choiceDomain(argument.expression, scope: block.scope) else { return fail(block) }
+                    let saved = structuralBinderName(.expression, of: call)
+                    block.bindings.append((block.parsed, saved, domain.domain, true))
+                    block.parsed = []
+                    chosen[syntax.id] = .variable(saved)
+                }
+                guard let parsed = planIfStatement(choice, scope: block.scope, chosen: chosen) else { return fail(block) }
                 next = parsed
                 continue
             }
@@ -1980,14 +1992,16 @@ extension ParserSession {
     }
 
     /// `if c { ... } else if d { ... } else { ... }`: the same conditional as `If(c) { ... }.ElseIf(d) { ... } else: { ... }`.
-    private func planIfStatement(_ statement: IfExprSyntax, scope: TypedFacadeScope) -> AlgorithmStatementParse? {
+    private func planIfStatement(
+        _ statement: IfExprSyntax, scope: TypedFacadeScope, chosen: [SyntaxIdentifier: StateExpr] = [:]
+    ) -> AlgorithmStatementParse? {
         var arms: [(StateExpr, [AlgorithmStatementModel])] = []
 
         func nextArm(_ arm: IfExprSyntax) -> AlgorithmStatementParse? {
             var condition: StateExpr?
             for element in arm.conditions {
                 guard case .expression(let syntax) = element.condition,
-                      let decoded = decodeAlgorithmStateExpression(syntax, scope: scope) else {
+                      let decoded = chosen[syntax.id] ?? decodeAlgorithmStateExpression(syntax, scope: scope) else {
                     rejectActionStatement(element, "An `if` in a step tests Boolean conditions; it binds no value.")
                     return nil
                 }
@@ -2271,6 +2285,11 @@ extension ParserSession {
     ) -> AlgorithmLValueModel? {
         guard let expression else { return nil }
         if let field = authoredField(expression, scope: scope) { return .root(field.0) }
+        // Plain Swift `dict[key]!.field = v` and `dict[k]![k2]! = v` write through the unwrapped entry.
+        if decodesHelperBody, let unwrap = expression.as(ForceUnwrapExprSyntax.self),
+           unwrap.expression.is(SubscriptCallExprSyntax.self) {
+            return algorithmTarget(unwrap.expression, scope: scope)
+        }
         if let subscriptCall = expression.as(SubscriptCallExprSyntax.self),
            case .dictionary = typedFacadeValueType(subscriptCall.calledExpression, scope: scope),
            let base = algorithmTarget(subscriptCall.calledExpression, scope: scope),

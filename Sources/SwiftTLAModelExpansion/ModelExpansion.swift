@@ -170,6 +170,11 @@ extension ModelExpansion {
                 let suffix = arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))"
                 return [AttributeSyntax(stringLiteral: "@_TLAState" + suffix)]
             }
+            // A struct model's records are values of its state, messages or parameters.
+            if ModelSourceCompiler.isStructModel(declaration),
+               !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType") {
+                return ["@_TLARecordValue"]
+            }
             guard !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType"),
                   let source = declaration.memberBlock.members.compactMap({ $0.decl.as(StructDeclSyntax.self) })
                     .first(where: { $0.name.sourceIdentifierName == record.name.sourceIdentifierName }),

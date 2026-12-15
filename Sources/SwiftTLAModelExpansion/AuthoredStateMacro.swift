@@ -124,6 +124,12 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @Invariant on a Bool property of a @TLAModel struct.", source: node.trimmedDescription)
             }
             return []
+        case "Temporal":
+            guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Temporal on a TemporalProperty property of a @TLAModel struct.",
+                    source: node.trimmedDescription)
+            }
+            return []
         default: break
         }
         // `@TLATag` names the tag field of an enum whose cases carry payloads; the compiler reads it from syntax.
@@ -156,6 +162,15 @@ extension FormalNameExpansion {
         }
         // A struct model's own properties are its State and Configuration fields.
         if declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) { return [] }
+        // The State and Configuration `@TLAModel` generates for a struct model: their lexical context stops at the
+        // generated struct, which carries its role's attribute.
+        if declaration.is(VariableDeclSyntax.self), let generated = context.lexicalContext.first?.as(StructDeclSyntax.self),
+           generated.attributes.contains(where: {
+               ["_TLAState", "_TLAConfiguration"].contains(
+                   $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.split(separator: "(").first.map(String.init) ?? "")
+           }) {
+            return []
+        }
         guard declaration.is(VariableDeclSyntax.self),
               let containingType = context.lexicalContext.first?.as(StructDeclSyntax.self),
               context.lexicalContext.dropFirst().contains(where: { $0.is(StructDeclSyntax.self) || $0.is(EnumDeclSyntax.self) }) else {
@@ -169,12 +184,7 @@ extension FormalNameExpansion {
         return []
     }
 
-    private static func isModelStruct(_ syntax: Syntax?) -> Bool {
-        syntax?.as(StructDeclSyntax.self)?.attributes.contains {
-            guard let type = $0.as(AttributeSyntax.self)?.attributeName else { return false }
-            return type.as(IdentifierTypeSyntax.self)?.name.text == "TLAModel" || type.as(MemberTypeSyntax.self)?.name.text == "TLAModel"
-        } == true
-    }
+    static func isModelStruct(_ syntax: Syntax?) -> Bool { isTLAModelStruct(syntax) }
 
     private static func hasAuthoredModelOwner(_ context: some MacroExpansionContext) -> Bool {
         // Lexical contexts omit the model's members. The full model parser checks `actions:`.
@@ -188,4 +198,12 @@ extension FormalNameExpansion {
                 || type.as(MemberTypeSyntax.self)?.name.text == "TLAModel"
         }
     }
+}
+
+/// A struct marked `@TLAModel`: a model written as one struct.
+func isTLAModelStruct(_ syntax: Syntax?) -> Bool {
+    syntax?.as(StructDeclSyntax.self)?.attributes.contains {
+        guard let type = $0.as(AttributeSyntax.self)?.attributeName else { return false }
+        return type.as(IdentifierTypeSyntax.self)?.name.text == "TLAModel" || type.as(MemberTypeSyntax.self)?.name.text == "TLAModel"
+    } == true
 }

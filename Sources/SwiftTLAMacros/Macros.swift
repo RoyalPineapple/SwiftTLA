@@ -46,10 +46,19 @@ public macro TLATag(_ field: StaticString) = #externalMacro(module: "SwiftTLAMod
 /// `@Action("Phase2a") mutating func propose(@In(1...1) ballot: Int, manager: Manager)`.
 @attached(peer)
 public macro Action(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// An action the behaviours must be fair to: `@Action("Receive", fairness: .weak)`.
+@attached(peer)
+public macro Action(_ name: StaticString, fairness: ActionFairness) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Marks a Boolean property of a `@TLAModel` struct as the invariant with this TLA+ name.
 @attached(peer)
 public macro Invariant(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// A temporal property of a struct model, named by its TLA+ operator:
+/// `@Temporal("Liveness") var liveness: TemporalProperty { .leadsTo(terminated, terminationDetected) }`.
+@attached(peer)
+public macro Temporal(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Gives an authored State or Configuration field a report label.
 @attached(peer)

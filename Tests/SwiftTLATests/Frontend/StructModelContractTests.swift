@@ -34,4 +34,25 @@ struct StructModelContractTests {
         #expect(graph.safetyViolations.isEmpty, "\(graph.safetyViolations)")
         #expect(graph.transitions.count == 4)
     }
+
+    @Test("an init start, a fair action and temporal properties: weak fairness is what makes the countdown finish")
+    func countdown() throws {
+        let fair = try StructCountdown.Machine.ValidationScenario.run("fair", configuration: .init(start: 3),
+            checking: [.Done, .Down], deadlock: nil).checkReport(maximumStates: 100)
+        guard case .exhausted(let graph) = fair.outcome else {
+            Issue.record("\(fair)")
+            return
+        }
+        #expect(graph.transitions.count == 4)
+        #expect(graph.temporalResults[.Done]?.status == .satisfied)
+        #expect(graph.temporalResults[.Down]?.status == .satisfied)
+
+        let unfair = try StructUnfairCountdown.Machine.ValidationScenario.run("unfair", configuration: .init(start: 3),
+            checking: [], expectingViolations: [.Done], deadlock: nil).checkReport(maximumStates: 100)
+        guard case .exhausted(let unfairGraph) = unfair.outcome else {
+            Issue.record("\(unfair)")
+            return
+        }
+        #expect(unfairGraph.temporalResults[.Done]?.status == .violated)
+    }
 }

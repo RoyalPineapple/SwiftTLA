@@ -6,59 +6,49 @@ import SwiftTLAMacros
 
 // Upstream: specifications/ewd840/SyncTerminationDetection.tla, SyncTerminationDetection.cfg.
 @TLAModel
-package enum SyncTerminationDetectionModel {
-    package struct Configuration: Sendable {
-        @TLAName("N") package let nodeCount: Int
+package struct SyncTerminationDetectionModel {
+    @TLAName("N") package let nodeCount: Int
+    var nodes: Range<Int> { 0..<nodeCount }
+
+    package var active: [Int: Bool]
+    package var terminationDetected: Bool
+
+    init(nodeCount: Int) {
+        self.nodeCount = nodeCount
+        active = oneOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
+        terminationDetected = oneOf([false, active.values.allSatisfy { !$0 }])
     }
 
-    package struct State {
-        package var active: [Int: Bool]
-        package var terminationDetected: Bool
+    var terminated: Bool { nodes.allSatisfy { !active[$0]! } }
+
+    @Action("Terminate") mutating func terminate(@In(\Self.nodes) node: Int) {
+        require(active[node]!)
+        active[node] = false
+        let detected = oneOf([terminationDetected, terminated])
+        terminationDetected = detected
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Terminate") case terminate(node: Int)
-        @TLAName("Wakeup") case wakeUp(node: Int, destination: Int)
-        @TLAName("DetectTermination") case detectTermination
+    @Action("Wakeup") mutating func wakeUp(@In(\Self.nodes) node: Int, @In(\Self.nodes) destination: Int) {
+        require(active[node]!)
+        active[destination] = true
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SyncTerminationDetection") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.naturals)
-            Assume(config.nodeCount > 0)
-            let Node = 0..<config.nodeCount
-            let state = State.initially(in: scope,
-                active: .oneOf(Functions(from: Node, to: Bool.all)),
-                terminationDetected: .oneOf(SetExpr<Bool>.literal(false, Node.allSatisfy { node in !State.initial(\.active)[node] })))
-            let terminated = Node.allSatisfy { node in !state.active[node] }
-
-
-            Do(Action.Label.terminate, over: Node) { node in
-                Guard(state.active[node])
-                state.active[node].set(false)
-                With(SetExpr<Bool>.literal(state.terminationDetected, terminated)) { detected in
-                    state.terminationDetected.set(detected)
-                }
-            }
-            Do(Action.Label.wakeUp, over: Node, Node) { node, destination in
-                Guard(state.active[node])
-                state.active[destination].set(true)
-            }
-            let detectTermination = Do(Action.Label.detectTermination, when: terminated) {
-                state.terminationDetected.set(true)
-            }
-            WeakFairness(detectTermination)
-
-            Invariant("TypeOK") {
-                Functions(from: Node, to: Bool.all).contains(state.active)
-                    && Bool.all.contains(state.terminationDetected)
-            }
-            Invariant("TDCorrect") { !state.terminationDetected || terminated }
-            Temporal("Quiescence", .alwaysStep(on: terminated) { before, after in !before || after })
-            LeadsTo("Liveness", terminated, state.terminationDetected)
-
-        }
+    @Action("DetectTermination", fairness: .weak) mutating func detectTermination() {
+        require(terminated)
+        terminationDetected = true
     }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        Dictionary.all(from: nodes, to: [true, false]).contains(active)
+    }
+
+    @Invariant("TDCorrect") var detectionIsCorrect: Bool { !terminationDetected || terminated }
+
+    @Temporal("Quiescence") var quiescence: TemporalProperty {
+        .alwaysStep(on: terminated) { before, after in !before || after }
+    }
+
+    @Temporal("Liveness") var liveness: TemporalProperty { .leadsTo(terminated, terminationDetected) }
 }
 
 package enum SyncTerminationDetectionChecks {

@@ -21,6 +21,8 @@ package struct StructModelSyntax {
         let formalName: String
         let swiftName: String
         let parameters: [Parameter]
+        /// `fairness:` on the attribute: `weak`, `strong`, `weakForEach` or `strongForEach`.
+        let fairness: String?
         var body: CodeBlockItemListSyntax { function.body?.statements ?? [] }
     }
 
@@ -38,14 +40,19 @@ package struct StructModelSyntax {
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     let actions: [ActionMethod]
     let invariants: [InvariantProperty]
+    /// `@Temporal("Name") var name: TemporalProperty { ... }`: read like an invariant, decoded as a temporal formula.
+    let temporals: [InvariantProperty]
+    /// The start of each state property that `init` sets, by name.
+    let initialValues: [String: ExprSyntax]
 
     package var typeName: String { model.name.text }
 
     /// Every part of the model the parser reads, for finding the helper functions it calls.
     var definitionNodes: [Syntax] {
         stateFields.map { Syntax($0) } + constants.map { Syntax($0) } + derived.map { Syntax($0.body) }
+            + initialValues.values.map { Syntax($0) }
             + actions.map { Syntax($0.function) }
-            + invariants.map { Syntax($0.declaration) }
+            + invariants.map { Syntax($0.declaration) } + temporals.map { Syntax($0.declaration) }
     }
     package static let stateTypeName = "State"
     package static let configurationTypeName = "Configuration"
@@ -67,6 +74,7 @@ package struct StructModelSyntax {
         var derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)] = []
         var actions: [ActionMethod] = []
         var invariants: [InvariantProperty] = []
+        var temporals: [InvariantProperty] = []
         for member in members {
             if let function = member.decl.as(FunctionDeclSyntax.self) {
                 guard let attribute = actionAttribute(function) else { continue }
@@ -84,6 +92,10 @@ package struct StructModelSyntax {
             }
             if let attribute = attribute(named: "Invariant", in: variable.attributes) {
                 invariants.append(try invariantProperty(variable, attribute: attribute))
+                continue
+            }
+            if let attribute = attribute(named: "Temporal", in: variable.attributes) {
+                temporals.append(try invariantProperty(variable, attribute: attribute, type: "TemporalProperty"))
                 continue
             }
             guard variable.bindings.count == 1, let binding = variable.bindings.first else {
@@ -109,11 +121,71 @@ package struct StructModelSyntax {
                     + "input, given when the model is checked.", source: variable)
             }
         }
-        for initializer in members.compactMap({ $0.decl.as(InitializerDeclSyntax.self) }) {
-            throw SourceParseDiagnostic(message: "Give each state property its initial value where it is declared.", source: initializer)
+        let initializers = members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
+        if initializers.count > 1 {
+            throw SourceParseDiagnostic(message: "A model has one `init`: it takes the configuration and sets the initial state.",
+                source: initializers[1])
         }
+        let initialValues = try initializers.first.map { try Self.initialValues($0, configuration: configuration) } ?? [:]
         return Self(model: model, stateFields: state, configurationFields: configuration, constants: constants,
-            derived: derived, actions: actions, invariants: invariants)
+            derived: derived, actions: actions, invariants: invariants, temporals: temporals,
+            initialValues: initialValues)
+    }
+
+    /// An `init` takes each configuration input by name and sets each state property it does not declare a value for:
+    /// `self.limit = limit` stores an input; `tokens = Dictionary(...)` or `ballot = oneOf(values)` is a start.
+    private static func initialValues(
+        _ initializer: InitializerDeclSyntax, configuration: [MemberBlockItemSyntax]
+    ) throws -> [String: ExprSyntax] {
+        let inputs = Set(configuration.compactMap {
+            $0.decl.as(VariableDeclSyntax.self)?.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
+        })
+        let parameters = initializer.signature.parameterClause.parameters.map { ($0.firstName.text, ($0.secondName ?? $0.firstName).text) }
+        guard parameters.allSatisfy({ $0.0 == $0.1 && inputs.contains($0.0) }), Set(parameters.map(\.0)) == inputs else {
+            throw SourceParseDiagnostic(message: "A model's `init` takes each configuration input once, labelled with its name, "
+                + "as in `init(limit: Int)`.", source: initializer.signature)
+        }
+        var values: [String: ExprSyntax] = [:]
+        for item in initializer.body?.statements ?? [] {
+            guard let assignment = Self.assignment(item),
+                  let name = Self.assignedName(assignment.target) else {
+                throw SourceParseDiagnostic(message: "A model's `init` only stores its inputs and sets initial state values, "
+                    + "one `name = value` per line.", source: item)
+            }
+            if inputs.contains(name) {
+                guard assignment.value.as(DeclReferenceExprSyntax.self)?.baseName.text == name else {
+                    throw SourceParseDiagnostic(message: "Store a configuration input as it is given: `self.\(name) = \(name)`.",
+                        source: item)
+                }
+                continue
+            }
+            guard values.updateValue(assignment.value, forKey: name) == nil else {
+                throw SourceParseDiagnostic(message: "Set '\(name)' once in `init`.", source: item)
+            }
+        }
+        return values
+    }
+
+    private static func assignment(_ item: CodeBlockItemSyntax) -> (target: ExprSyntax, value: ExprSyntax)? {
+        let expression: ExprSyntax? = switch item.item {
+        case .expr(let expression): expression
+        case .stmt(let statement): statement.as(ExpressionStmtSyntax.self)?.expression
+        default: nil
+        }
+        if let infix = expression?.as(InfixOperatorExprSyntax.self), infix.operator.is(AssignmentExprSyntax.self) {
+            return (infix.leftOperand, infix.rightOperand)
+        }
+        guard let sequence = expression?.as(SequenceExprSyntax.self), sequence.elements.count == 3 else { return nil }
+        let elements = Array(sequence.elements)
+        guard elements[1].is(AssignmentExprSyntax.self) else { return nil }
+        return (elements[0], elements[2])
+    }
+
+    private static func assignedName(_ target: ExprSyntax) -> String? {
+        if let reference = target.as(DeclReferenceExprSyntax.self) { return reference.baseName.text }
+        guard let member = target.as(MemberAccessExprSyntax.self),
+              member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) else { return nil }
+        return member.declName.baseName.text
     }
 
     /// The nested `State`, `Configuration` and `Action` declarations the generated machine runs on: the model's own
@@ -162,9 +234,17 @@ package struct StructModelSyntax {
               let formalName = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !formalName.isEmpty else {
             throw SourceParseDiagnostic(message: "Name the action's TLA+ operator first: @Action(\"Name\").", source: attribute)
         }
-        if let extra = arguments.dropFirst().first {
-            throw SourceParseDiagnostic(message: "Write a parameter's domain on the parameter: `@In(0...2) ballot: Int`.",
-                source: extra)
+        var fairness: String?
+        for extra in arguments.dropFirst() {
+            let kinds = ["weak", "strong", "weakForEach", "strongForEach"]
+            guard extra.label?.text == "fairness", fairness == nil,
+                  let kind = extra.expression.as(MemberAccessExprSyntax.self), kind.base == nil,
+                  kinds.contains(kind.declName.baseName.text) else {
+                throw SourceParseDiagnostic(message: "After its name an @Action takes only `fairness: .weak` (or `.strong`, "
+                    + "`.weakForEach`, `.strongForEach`); write a parameter's domain on the parameter: `@In(0...2) ballot: Int`.",
+                    source: extra)
+            }
+            fairness = kind.declName.baseName.text
         }
         var parameters: [Parameter] = []
         for parameter in function.signature.parameterClause.parameters {
@@ -185,16 +265,20 @@ package struct StructModelSyntax {
             }
             parameters.append(Parameter(label: label, name: name, type: parameter.type, domain: domain, syntax: parameter))
         }
-        return ActionMethod(function: function, formalName: formalName, swiftName: function.name.text, parameters: parameters)
+        return ActionMethod(function: function, formalName: formalName, swiftName: function.name.text, parameters: parameters,
+            fairness: fairness)
     }
 
-    private static func invariantProperty(_ variable: VariableDeclSyntax, attribute: AttributeSyntax) throws -> InvariantProperty {
+    private static func invariantProperty(
+        _ variable: VariableDeclSyntax, attribute: AttributeSyntax, type: String = "Bool"
+    ) throws -> InvariantProperty {
+        let kind = type == "Bool" ? "@Invariant" : "@Temporal"
         guard let arguments = attribute.arguments?.as(LabeledExprListSyntax.self), arguments.count == 1,
               let name = arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
               !name.isEmpty, variable.bindingSpecifier.text == "var", variable.bindings.count == 1,
-              let binding = variable.bindings.first, binding.typeAnnotation?.type.trimmedDescription == "Bool",
+              let binding = variable.bindings.first, binding.typeAnnotation?.type.trimmedDescription == type,
               let accessors = binding.accessorBlock else {
-            throw SourceParseDiagnostic(message: "An @Invariant(\"Name\") is a computed `var name: Bool { ... }`.", source: variable)
+            throw SourceParseDiagnostic(message: "An \(kind)(\"Name\") is a computed `var name: \(type) { ... }`.", source: variable)
         }
         let body: CodeBlockItemListSyntax
         switch accessors.accessors {
@@ -202,7 +286,7 @@ package struct StructModelSyntax {
         case .accessors(let list):
             guard list.count == 1, let getter = list.first, getter.accessorSpecifier.text == "get",
                   let statements = getter.body?.statements else {
-                throw SourceParseDiagnostic(message: "An @Invariant has only a getter.", source: accessors)
+                throw SourceParseDiagnostic(message: "An \(kind) has only a getter.", source: accessors)
             }
             body = statements
         }
