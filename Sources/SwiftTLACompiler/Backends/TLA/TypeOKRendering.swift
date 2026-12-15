@@ -174,11 +174,11 @@ struct TypeOKPredicate {
         let predicateName = variantPredicateName(name)
         let value = prefix + "Value"
         let argument = Operand.reference(value)
-        let tag = Operand.literal(.string(CompiledVariantCase.tagField))
+        let tag = Operand.literal(.string(variant.tagField))
         let disjuncts = try variant.cases.map { item -> String in
-            let caseName = TLAValue.string(item.name)
+            let caseName = TLAValue.string(item.tag)
             guard !item.payload.isEmpty else {
-                let record = TLAValue.record(.init([.init(CompiledVariantCase.tagField, caseName)]))
+                let record = TLAValue.record(.init([.init(item.tagField, caseName)]))
                 return argument.equal(to: .literal(record)).description
             }
             let fields = item.recordFieldNames.map { Operand.literal(.string($0)) }

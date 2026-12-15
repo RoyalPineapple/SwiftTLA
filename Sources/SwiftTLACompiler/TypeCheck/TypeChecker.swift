@@ -792,7 +792,7 @@ package struct TypeChecker: Sendable {
 
     /// The fields of a variant case's record and their types: the tag, then the payload tuple or labelled values.
     private static func variantFields(_ declared: CompiledVariantCase) -> [CompiledFieldType] {
-        var fields = [CompiledFieldType(name: CompiledVariantCase.tagField, type: .string)]
+        var fields = [CompiledFieldType(name: declared.tagField, type: .string)]
         if let labels = declared.labels {
             fields += zip(labels, declared.payload).map { CompiledFieldType(name: $0, type: $1) }
         } else if !declared.payload.isEmpty {
@@ -1469,8 +1469,8 @@ package struct TypeChecker: Sendable {
                         let record = zip(declarations, expression.children).map { CompiledRecordEntry(name: $0, value: $1) }
                         if case .named(let name) = expression.resultType, let variant = enums.variants[name] {
                             // A case of an enum with payloads: the tag names the case, the other fields its payload.
-                            guard case .value(.string(let caseName)) = expression.children.first?.operation,
-                                  let declared = variant.variantCase(named: caseName),
+                            guard case .value(.string(let tag)) = expression.children.first?.operation,
+                                  let declared = variant.variantCase(tagged: tag),
                                   declarations == declared.recordFieldNames else {
                                 throw CompiledValueType.diagnostic("variant.\(name)", "a case of \(name) is a tagged record of its declared case")
                             }
@@ -2778,8 +2778,8 @@ package struct TypeChecker: Sendable {
                         return .init(name: name, type: child.resultType)
                     }
                     if case .named(let name) = expected, let variant = enums.variants[name],
-                       case .value(.string(let caseName))? = ancestors.last?.children.first?.operation,
-                       let declared = variant.variantCase(named: caseName) {
+                       case .value(.string(let tag))? = ancestors.last?.children.first?.operation,
+                       let declared = variant.variantCase(tagged: tag) {
                         let declaredFields = Self.variantFields(declared)
                         for (field, declaration) in zip(fields, declaredFields) {
                             _ = try CompiledValueType.merge(declaration.type, field.type)

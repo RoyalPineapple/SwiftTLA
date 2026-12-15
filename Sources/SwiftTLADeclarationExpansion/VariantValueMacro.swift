@@ -12,9 +12,64 @@ import SwiftTLA
 /// through a generic function, because the extension is written outside the model and cannot name the model's other
 /// nested types. Equality and hashing stay Swift's synthesized ones (the type declares `Hashable`), which are
 /// structural: two values are equal exactly when their tagged records are.
-public protocol VariantValueExpansion: ExtensionMacro {}
+public protocol VariantValueExpansion: ExtensionMacro, MemberMacro {}
 
 extension VariantValueExpansion {
+    /// One constructor per case with a payload that takes model expressions, so a `#spec` body can build a case
+    /// from its state: `Message.prepare(ins: manager, bal: ballot)`. The macro compiles the call from its syntax;
+    /// the constructor exists so that Swift accepts it, and builds the same tagged record.
+    public static func expansion(
+        of node: AttributeSyntax,
+        providingMembersOf declaration: some DeclGroupSyntax,
+        conformingTo _: [TypeSyntax],
+        in context: some MacroExpansionContext
+    ) throws -> [DeclSyntax] {
+        guard let variant = declaration.as(EnumDeclSyntax.self) else { return [] }
+        let access = variantAccessPrefix(variant, in: context)
+        let tagField = String(reflecting: tagFieldName(variant))
+        return taggedElements(variant).compactMap { element, tag -> DeclSyntax? in
+            let parameters = Array(element.parameterClause?.parameters ?? [])
+            guard !parameters.isEmpty else { return nil }
+            let labels = labels(parameters)
+            let spelled = parameters.enumerated().map { index, parameter in
+                let label = labels.isEmpty ? "_" : "`\(labels[index])`"
+                return "\(label) _payload\(index): some SwiftTLA.TypedExpression<\(parameter.type.trimmedDescription)>"
+            }
+            var fields = [".init(name: \(tagField), value: .value(.string(\(String(reflecting: tag)))))"]
+            if labels.isEmpty {
+                let values = parameters.indices.map { "_payload\($0).stateExpr" }.joined(separator: ", ")
+                fields.append(".init(name: \(String(reflecting: CompiledVariantCase.valuesField)), value: .tupleLiteral([\(values)]))")
+            } else {
+                fields += labels.enumerated().map { index, label in
+                    ".init(name: \(String(reflecting: label)), value: _payload\(index).stateExpr)"
+                }
+            }
+            return """
+            @_disfavoredOverload
+            \(raw: access)static func `\(raw: element.name.text)`(\(raw: spelled.joined(separator: ", "))) -> SwiftTLA.Expr<Self> {
+                SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [\(raw: fields.joined(separator: ", "))])))
+            }
+            """
+        }
+    }
+
+    /// The field that holds each case's tag: the enum's `@TLATag` literal, or `tag`.
+    static func tagFieldName(_ variant: EnumDeclSyntax) -> String {
+        for attribute in variant.attributes.compactMap({ $0.as(AttributeSyntax.self) })
+        where SourceDeclarationTypes.attributeName(attribute) == "TLATag" {
+            if let field = attribute.arguments?.as(LabeledExprListSyntax.self)?.first?.expression
+                .as(StringLiteralExprSyntax.self)?.representedLiteralValue { return field }
+        }
+        return CompiledVariantCase.defaultTagField
+    }
+
+    /// Each case with its tag: its `@TLAName` literal, or the case name.
+    static func taggedElements(_ variant: EnumDeclSyntax) -> [(EnumCaseElementSyntax, String)] {
+        variant.memberBlock.members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }.flatMap { declaration in
+            declaration.elements.map { ($0, SourceDeclarationTypes.modelValueName(of: $0, in: declaration)) }
+        }
+    }
+
     public static func expansion(
         of node: AttributeSyntax,
         attachedTo declaration: some DeclGroupSyntax,
@@ -24,15 +79,17 @@ extension VariantValueExpansion {
     ) throws -> [ExtensionDeclSyntax] {
         guard let variant = declaration.as(EnumDeclSyntax.self) else { return [] }
         let access = variantAccessPrefix(variant, in: context)
-        let elements = variant.memberBlock.members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }.flatMap(\.elements)
+        let tagged = taggedElements(variant)
+        let elements = tagged.map(\.0)
         guard !elements.isEmpty else { throw ModelMacroError.emptyValueEnum }
         let ownName = variant.name.text
+        let tagField = tagFieldName(variant)
         var encodings: [String] = []
         var decodings: [String] = []
-        for element in elements {
+        for (element, tag) in tagged {
             let parameters = Array(element.parameterClause?.parameters ?? [])
-            encodings.append(encoding(element, parameters))
-            decodings.append(decoding(element, parameters))
+            encodings.append(encoding(element, parameters, tag: tag, tagField: tagField))
+            decodings.append(decoding(element, parameters, tag: tag))
         }
         // The default is the first case whose payload does not hold the enum itself, so it is a finite value.
         let base = elements.first { element in
@@ -40,7 +97,7 @@ extension VariantValueExpansion {
                 parameter.type.tokens(viewMode: .sourceAccurate).contains { $0.text == ownName }
             }
         } ?? elements[0]
-        let tag = String(reflecting: CompiledVariantCase.tagField)
+        let tag = String(reflecting: tagField)
         return [try ExtensionDeclSyntax("""
         extension \(type.trimmed): SwiftTLA.TLAValueType {
             \(raw: access)static var defaultValue: Self {
@@ -63,7 +120,7 @@ extension VariantValueExpansion {
         """)]
     }
 
-    private static func labels(_ parameters: [EnumCaseParameterSyntax]) -> [String] {
+    static func labels(_ parameters: [EnumCaseParameterSyntax]) -> [String] {
         parameters.compactMap { $0.firstName?.sourceIdentifierName }
     }
 
@@ -73,11 +130,11 @@ extension VariantValueExpansion {
         return "Self." + element.name.text + (labels.isEmpty ? "" : "(" + labels.map { "\($0):" }.joined() + ")")
     }
 
-    private static func encoding(_ element: EnumCaseElementSyntax, _ parameters: [EnumCaseParameterSyntax]) -> String {
+    private static func encoding(_ element: EnumCaseElementSyntax, _ parameters: [EnumCaseParameterSyntax],
+                                 tag: String, tagField: String) -> String {
         let labels = labels(parameters)
         let bound = parameters.indices.map { "_payload\($0)" }
-        var fields = [".init(\(String(reflecting: CompiledVariantCase.tagField)), "
-            + ".string(\(String(reflecting: element.name.sourceIdentifierName))))"]
+        var fields = [".init(\(String(reflecting: tagField)), .string(\(String(reflecting: tag))))"]
         if !labels.isEmpty {
             fields += zip(labels, bound).map { ".init(\(String(reflecting: $0)), \($1).tlaValue)" }
         } else if !bound.isEmpty {
@@ -88,8 +145,9 @@ extension VariantValueExpansion {
         return "case .\(element.name.text)\(pattern): return .record(SwiftTLA.TLARecord([\(fields.joined(separator: ", "))]))"
     }
 
-    private static func decoding(_ element: EnumCaseElementSyntax, _ parameters: [EnumCaseParameterSyntax]) -> String {
-        let caseName = String(reflecting: element.name.sourceIdentifierName)
+    private static func decoding(_ element: EnumCaseElementSyntax, _ parameters: [EnumCaseParameterSyntax],
+                                 tag: String) -> String {
+        let caseName = String(reflecting: tag)
         guard !parameters.isEmpty else {
             return "case \(caseName):\nguard record.fields.count == 1 else { return nil }\nself = .\(element.name.text)"
         }
@@ -133,7 +191,7 @@ extension VariantValueExpansion {
         """
     }
 
-    private static func variantAccessPrefix(_ variant: EnumDeclSyntax, in context: some MacroExpansionContext) -> String {
+    static func variantAccessPrefix(_ variant: EnumDeclSyntax, in context: some MacroExpansionContext) -> String {
         func level(_ modifiers: DeclModifierListSyntax) -> Int {
             for modifier in modifiers {
                 switch modifier.name.text {

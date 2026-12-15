@@ -1,15 +1,17 @@
 import Dispatch
 
 /// Hashes select candidate identities; only complete identity equality identifies a state.
+/// The states seen so far, by 64-bit fingerprint: the identity's Swift hash. Like TLC's fingerprint set, it keeps
+/// no states and compares no states: two identities with the same fingerprint are taken to be the same state.
+/// Swift's synthesized `==` and `hash(into:)` agree (the compiler rejects hand-written ones), so equal states
+/// always share a fingerprint; two of n different states share one with probability about n²/2⁶⁵.
 private struct SeenIdentities<Identity: Hashable> {
-    private static var pageSize: Int { 16_384 }
-
     private struct Entry {
         let hash: Int
         let id: Int
     }
 
-    /// One probe of the table: the identity's hash and either its state ID or the free slot
+    /// One probe of the table: the identity's fingerprint and either its state ID or the free slot
     /// where the probe stopped. Inserting an absent identity places it in that slot without
     /// probing again, unless the table has grown or the slot was taken since.
     struct Lookup {
@@ -20,39 +22,33 @@ private struct SeenIdentities<Identity: Hashable> {
     }
 
     private var entries = Array(repeating: Entry(hash: 0, id: -1), count: 16_384)
-    private var pages: [[Identity]] = []
     private(set) var count = 0
 
-    func lookup(_ identity: Identity, hash: Int) -> Lookup {
+    func lookup(hash: Int) -> Lookup {
         let mask = entries.count - 1
         var slot = hash & mask
         while true {
             let entry = entries[slot]
             if entry.id < 0 { return Lookup(hash: hash, id: nil, slot: slot, tableSize: entries.count) }
-            if entry.hash == hash && pages[entry.id / Self.pageSize][entry.id % Self.pageSize] == identity {
+            if entry.hash == hash {
                 return Lookup(hash: hash, id: entry.id, slot: slot, tableSize: entries.count)
             }
             slot = (slot + 1) & mask
         }
     }
 
-    /// `lookup` must be the absent result of probing for `identity`.
-    mutating func insert(_ identity: Identity, at lookup: Lookup) -> Int {
+    /// `lookup` must be the absent result of probing for the identity.
+    mutating func insert(at lookup: Lookup) -> Int {
         let id = count
-        if pages.isEmpty || pages[pages.count - 1].count == Self.pageSize {
-            var page: [Identity] = []
-            page.reserveCapacity(Self.pageSize)
-            pages.append(page)
-        }
-        pages[pages.count - 1].append(identity)
         count += 1
+        let entry = Entry(hash: lookup.hash, id: id)
         if count > entries.count - entries.count / 4 {
             grow()
-            place(hash: lookup.hash, id: id)
+            place(entry)
         } else if lookup.tableSize == entries.count && entries[lookup.slot].id < 0 {
-            entries[lookup.slot] = Entry(hash: lookup.hash, id: id)
+            entries[lookup.slot] = entry
         } else {
-            place(hash: lookup.hash, id: id)
+            place(entry)
         }
         return id
     }
@@ -60,14 +56,14 @@ private struct SeenIdentities<Identity: Hashable> {
     private mutating func grow() {
         let previous = entries
         entries = Array(repeating: Entry(hash: 0, id: -1), count: previous.count * 2)
-        for entry in previous where entry.id >= 0 { place(hash: entry.hash, id: entry.id) }
+        for entry in previous where entry.id >= 0 { place(entry) }
     }
 
-    private mutating func place(hash: Int, id: Int) {
+    private mutating func place(_ entry: Entry) {
         let mask = entries.count - 1
-        var slot = hash & mask
+        var slot = entry.hash & mask
         while entries[slot].id >= 0 { slot = (slot + 1) & mask }
-        entries[slot] = Entry(hash: hash, id: id)
+        entries[slot] = entry
     }
 }
 
@@ -91,12 +87,12 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
 
     mutating func send(_ action: ExplorationControl.Action) throws { try control.send(action) }
 
-    func lookup(_ value: Identity, hash: Int) -> SeenIdentities<Identity>.Lookup {
-        seen.lookup(value, hash: hash)
+    func lookup(hash: Int) -> SeenIdentities<Identity>.Lookup {
+        seen.lookup(hash: hash)
     }
 
-    mutating func recordIdentity(_ value: Identity, at lookup: SeenIdentities<Identity>.Lookup) -> Int {
-        seen.insert(value, at: lookup)
+    mutating func recordIdentity(at lookup: SeenIdentities<Identity>.Lookup) -> Int {
+        seen.insert(at: lookup)
     }
 
     mutating func admit(_ machine: Machine, initial: Bool) throws {
@@ -165,7 +161,7 @@ package struct ExplorationPrefix<Machine: StateMachine> {
         guard machine.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
         guard try machine.satisfiesStateConstraint() else { return }
         let snapshot = machine.snapshot
-        let lookup = frontier.lookup(snapshot, hash: snapshot.hashValue)
+        let lookup = frontier.lookup(hash: snapshot.hashValue)
         guard lookup.id == nil else { return }
         do {
             try frontier.admit(machine, initial: isInitial)
@@ -173,7 +169,7 @@ package struct ExplorationPrefix<Machine: StateMachine> {
             // Bulk evaluation already returned. There are no buffered visitor failures to drain.
             try frontier.stopAtSuccessorBudget()
         }
-        _ = frontier.recordIdentity(snapshot, at: lookup)
+        _ = frontier.recordIdentity(at: lookup)
     }
 
     package mutating func successors(of snapshot: Machine.Snapshot) throws -> [(action: Machine.Action, machine: Machine)] {
@@ -656,7 +652,7 @@ public enum MachineValidator {
             let started = DispatchTime.now().uptimeNanoseconds
             let hash = value.hashValue
             let hashed = DispatchTime.now().uptimeNanoseconds
-            let result = frontier.lookup(value, hash: hash)
+            let result = frontier.lookup(hash: hash)
             let finished = DispatchTime.now().uptimeNanoseconds
             seenHashNanoseconds += hashed - started
             seenProbeNanoseconds += finished - hashed
@@ -736,7 +732,7 @@ public enum MachineValidator {
                 throw errorWithScope(error)
             }
             let insertStarted = DispatchTime.now().uptimeNanoseconds
-            let id = frontier.recordIdentity(value, at: lookup)
+            let id = frontier.recordIdentity(at: lookup)
             seenInsertNanoseconds += DispatchTime.now().uptimeNanoseconds - insertStarted
             viewRepresentatives?.append(snapshot)
             for scope in fairness.indices { fairnessEnabledness[scope].append(false) }

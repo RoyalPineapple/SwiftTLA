@@ -2,28 +2,36 @@
 ///
 /// Its TLA+ value is a record tagged with the case name: `[tag |-> "node", values |-> <<l, k, r>>]` when the payload
 /// is unlabelled, `[tag |-> "node", left |-> l, key |-> k, right |-> r]` when every value has a label, and
-/// `[tag |-> "leaf"]` when the case has no payload.
+/// `[tag |-> "leaf"]` when the case has no payload. `@TLAName("Leaf")` on the case changes its tag, and
+/// `@TLATag("type")` on the enum changes the field that holds it, as in `[type |-> "phase1a", bal |-> 1]`.
 package struct CompiledVariantCase: Hashable, Sendable {
     package let name: String
     /// The label of each payload value, when the case labels every value; nil when it labels none.
     package let labels: [String]?
     package let payload: [CompiledValueType]
+    /// The string the tag field holds for this case: the case name, or its `@TLAName`.
+    package let tag: String
+    /// The field of the case's record that holds `tag`: `tag`, or the enum's `@TLATag`.
+    package let tagField: String
 
-    package init(name: String, labels: [String]?, payload: [CompiledValueType]) {
+    package init(name: String, labels: [String]?, payload: [CompiledValueType],
+                 tag: String? = nil, tagField: String = CompiledVariantCase.defaultTagField) {
         self.name = name
         self.labels = labels
         self.payload = payload
+        self.tag = tag ?? name
+        self.tagField = tagField
     }
 
-    /// The field of every case's record that holds the case name.
-    package static let tagField = "tag"
+    /// The field that holds the case's tag when the enum names none.
+    package static let defaultTagField = "tag"
     /// The field of an unlabelled case's record that holds the payload, a tuple.
     package static let valuesField = "values"
 
     /// The fields of the case's record, in order: the tag, then the labels or the one tuple of values.
     package var recordFieldNames: [String] {
-        if payload.isEmpty { return [Self.tagField] }
-        return [Self.tagField] + (labels ?? [Self.valuesField])
+        if payload.isEmpty { return [tagField] }
+        return [tagField] + (labels ?? [Self.valuesField])
     }
 }
 
@@ -44,4 +52,12 @@ package struct CompiledVariantType: Hashable, Sendable {
     package func variantCase(named caseName: String) -> CompiledVariantCase? {
         cases.first { $0.name == caseName }
     }
+
+    /// The case whose record holds `tag` in its tag field.
+    package func variantCase(tagged tag: String) -> CompiledVariantCase? {
+        cases.first { $0.tag == tag }
+    }
+
+    /// The field of every case's record that holds the case's tag.
+    package var tagField: String { cases.first?.tagField ?? CompiledVariantCase.defaultTagField }
 }

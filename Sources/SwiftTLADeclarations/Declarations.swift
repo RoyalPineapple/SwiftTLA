@@ -15,7 +15,9 @@ public macro _TLAValueEnum() = #externalMacro(module: "SwiftTLADeclarationPlugin
           named(_formallyEqual), named(_formalHash), named(equal), named(hash), named(_formalKind), named(==))
 public macro _TLARecordValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "RecordValueMacro")
 
-/// The formal value of an enum whose cases carry payloads: a record tagged with the case name.
+/// The formal value of an enum whose cases carry payloads: a record tagged with the case name. Each case with a
+/// payload also gets a constructor from model expressions, for `#spec` bodies.
+@attached(member, names: arbitrary)
 @attached(extension, conformances: TLAValueType, names: named(defaultValue), named(tlaValue), named(init))
 public macro _TLAVariantValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "VariantValueMacro")
 

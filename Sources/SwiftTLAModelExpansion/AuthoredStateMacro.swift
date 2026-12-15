@@ -112,6 +112,16 @@ public protocol FormalNameExpansion: PeerMacro {}
 extension FormalNameExpansion {
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        // `@TLATag` names the tag field of an enum whose cases carry payloads; the compiler reads it from syntax.
+        if SourceDeclarationTypes.attributeName(node) == "TLATag" {
+            guard let variant = declaration.as(EnumDeclSyntax.self),
+                  variant.memberBlock.members.contains(where: {
+                      $0.decl.as(EnumCaseDeclSyntax.self)?.elements.contains { $0.parameterClause != nil } == true
+                  }) else {
+                throw SourceParseDiagnostic(message: "Put @TLATag on an enum whose cases carry payloads.", source: node.trimmedDescription)
+            }
+            return []
+        }
         if declaration.is(EnumCaseDeclSyntax.self),
            let action = context.lexicalContext.first?.as(EnumDeclSyntax.self),
            action.name.text == "Action" || hasAuthoredModelOwner(context) || action.attributes.contains(where: {

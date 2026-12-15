@@ -1856,7 +1856,7 @@ struct Lowerer {
                         let nested = try bind(names, at: "\(armPath).bindings", scope: scope)
                         compiledArms.append(.init(caseName: arm.caseName, labels: arm.labels, binders: try arm.bindings.map { name in
                             try name.map { try bound($0, in: nested, at: armPath) }
-                        }))
+                        }, tag: arm.tag, tagField: arm.tagField))
                         children.append((arm.body, "\(armPath).body"))
                         childScopes.append(nested)
                     }

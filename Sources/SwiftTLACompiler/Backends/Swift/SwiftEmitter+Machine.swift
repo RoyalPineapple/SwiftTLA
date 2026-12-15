@@ -1179,13 +1179,12 @@ extension SwiftEmitter {
                     body = "guard \(source.reference) else { \(rejection) }\ntry emit(\(passed))"
                 }
             case .existsAction(let binding, let domainExpression, let child):
-                let element = program.bindingTypes[binding]!
                 let domain = try operand(domainExpression).reference
                 let visit = childCall(child, binding: binding, emit: "{ _branchUpdates.append($0) }")
                 body = """
                 var _firstFailure: NativeMachineEvaluationError?
                 var _branchUpdates: [_Updates] = []
-                for \(binder(binding)) in \(domain).sorted(by: \(try ordering(element))) {
+                for \(binder(binding)) in \(domain) {
                     _branchUpdates.removeAll(keepingCapacity: true)
                     \(alternative(visit))
                 }

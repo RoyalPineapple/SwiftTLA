@@ -408,9 +408,15 @@ public struct StateVariantArm: Hashable, Sendable {
     public let labels: [String]?
     public let bindings: [String?]
     public let body: StateExpr
+    /// The string the subject's tag field holds in this case, and that field's name (`CompiledVariantCase`).
+    package let tag: String
+    package let tagField: String
 
-    package init(caseName: String, labels: [String]?, bindings: [String?], body: StateExpr) {
+    package init(caseName: String, labels: [String]?, bindings: [String?], body: StateExpr,
+                 tag: String, tagField: String) {
         self.caseName = caseName
+        self.tag = tag
+        self.tagField = tagField
         self.labels = labels
         self.bindings = bindings
         self.body = body

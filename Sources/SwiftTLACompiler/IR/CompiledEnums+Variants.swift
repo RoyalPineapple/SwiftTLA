@@ -23,9 +23,14 @@ package struct CompiledVariantArm: Hashable, Sendable {
     package let caseName: String
     package let labels: [String]?
     package let binders: [BinderID?]
+    /// The string the subject's tag field holds in this case, and that field's name.
+    package let tag: String
+    package let tagField: String
 
-    package init(caseName: String, labels: [String]?, binders: [BinderID?]) {
+    package init(caseName: String, labels: [String]?, binders: [BinderID?], tag: String, tagField: String) {
         self.caseName = caseName
+        self.tag = tag
+        self.tagField = tagField
         self.labels = labels
         self.binders = binders
     }
@@ -46,8 +51,8 @@ extension IRExpr {
         let subject = children[0]
         var branches: [IRExpr] = []
         for (arm, body) in zip(arms, children.dropFirst()) {
-            let tag = IRExpr(operation: .recordAccess(CompiledVariantCase.tagField), children: [subject])
-            branches.append(.init(operation: .equal, children: [tag, .value(.string(arm.caseName))]))
+            let tag = IRExpr(operation: .recordAccess(arm.tagField), children: [subject])
+            branches.append(.init(operation: .equal, children: [tag, .value(.string(arm.tag))]))
             var value = body
             for (index, binder) in arm.binders.enumerated().reversed() {
                 guard let binder else { continue }

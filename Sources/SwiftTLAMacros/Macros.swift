@@ -36,6 +36,11 @@ public macro spec(_ name: StaticString, @SpecBuilder scoped body: (Specification
 @attached(peer)
 public macro TLAName(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
+/// Names the record field that holds the case of an enum whose cases carry payloads: `@TLATag("type")` makes
+/// its values `[type |-> "phase1a", ...]`. Without it the field is `tag`. `@TLAName` on a case sets its tag.
+@attached(peer)
+public macro TLATag(_ field: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
 /// Gives an authored State or Configuration field a report label.
 @attached(peer)
 public macro TLAName(label: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")

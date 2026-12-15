@@ -106,7 +106,7 @@ extension ParserSession {
                 expectedType: declared.payload[index]) else { return nil }
             values.append(value)
         }
-        var fields: [StateRecordExpression.Field] = [.init(name: CompiledVariantCase.tagField, value: .value(.string(caseName)))]
+        var fields: [StateRecordExpression.Field] = [.init(name: declared.tagField, value: .value(.string(declared.tag)))]
         if let labels = declared.labels {
             fields += zip(labels, values).map { .init(name: $0, value: $1) }
         } else if !values.isEmpty {
@@ -164,7 +164,8 @@ extension ParserSession {
             guard let body = decodeTypedFacadeValue(bodySyntax, scope: bodyScope) else { return nil }
             let bindings = pattern.bindings.count == declared.payload.count
                 ? pattern.bindings : Array(repeating: nil, count: declared.payload.count)
-            arms.append(.init(caseName: pattern.caseName, labels: declared.labels, bindings: bindings, body: body))
+            arms.append(.init(caseName: pattern.caseName, labels: declared.labels, bindings: bindings, body: body,
+                tag: declared.tag, tagField: declared.tagField))
         }
         // `default` stands for each case the switch does not name, in declaration order.
         for declared in variant.cases where !arms.contains(where: { $0.caseName == declared.name }) {
@@ -172,7 +173,8 @@ extension ParserSession {
                 return failure("A `switch` over \(typeName) handles every case; `.\(declared.name)` is missing.")
             }
             arms.append(.init(caseName: declared.name, labels: declared.labels,
-                bindings: Array(repeating: nil, count: declared.payload.count), body: otherwise))
+                bindings: Array(repeating: nil, count: declared.payload.count), body: otherwise,
+                tag: declared.tag, tagField: declared.tagField))
         }
         let order = variant.cases.map(\.name)
         arms.sort { order.firstIndex(of: $0.caseName)! < order.firstIndex(of: $1.caseName)! }

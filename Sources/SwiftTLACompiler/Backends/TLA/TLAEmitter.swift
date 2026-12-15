@@ -3241,7 +3241,7 @@ struct TLAEmitter {
                     for (index, (arm, body)) in zip(arms, expression.children.dropFirst()).enumerated() {
                         if index > 0 { rendered.append(.text(" [] ")) }
                         rendered += [.text("("), .expression(subject),
-                                     .text(")\(field(CompiledVariantCase.tagField)) = \(TLAValue.string(arm.caseName)) -> ")]
+                                     .text(")\(field(arm.tagField)) = \(TLAValue.string(arm.tag)) -> ")]
                         let bound = arm.binders.enumerated().compactMap { offset, binder in binder.map { (offset, $0) } }
                         guard !bound.isEmpty else { rendered.append(.expression(body)); continue }
                         rendered.append(.text("(LET "))
