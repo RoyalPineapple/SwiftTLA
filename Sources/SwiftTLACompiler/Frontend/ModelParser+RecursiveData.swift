@@ -16,6 +16,9 @@ extension ParserSession {
         if let choice = expression.as(SwitchExprSyntax.self) {
             return .some(decodeVariantSwitch(choice, scope: scope))
         }
+        if let choice = expression.as(IfExprSyntax.self), let conditional = Self.variantConditional(choice) {
+            return .some(decodeVariantConditional(conditional, scope: scope))
+        }
         if let call = expression.as(FunctionCallExprSyntax.self),
            let member = call.calledExpression.as(MemberAccessExprSyntax.self),
            let variant = variantOwning(member, expectedType: expectedType, scope: scope) {
@@ -140,32 +143,35 @@ extension ParserSession {
                 otherwise = body
                 continue
             }
-            guard let label = branch.label.as(SwitchCaseLabelSyntax.self), label.caseItems.count == 1,
-                  let caseItem = label.caseItems.first, caseItem.whereClause == nil,
-                  let pattern = variantPattern(caseItem.pattern) else {
-                return failure("Each case of a `switch` over \(typeName) names one case, as in `case .node(let left, _, let right):`, "
-                    + "with no `where`.")
+            guard let label = branch.label.as(SwitchCaseLabelSyntax.self),
+                  label.caseItems.allSatisfy({ $0.whereClause == nil }) else {
+                return failure("Each case of a `switch` over \(typeName) names its cases, as in `case .node(let left, _, let right):` "
+                    + "or `case .leaf, .empty:`, with no `where`.")
             }
-            guard let declared = variant.variantCase(named: pattern.caseName) else {
-                return failure("\(typeName) has no case `\(pattern.caseName)`.")
+            // `case .commit, .abort:` is one arm for each case it names, each with the same value.
+            for caseItem in label.caseItems {
+                guard let pattern = variantPattern(caseItem.pattern),
+                      let declared = matchedVariantCase(pattern, of: variant) else {
+                    return failure(algorithmParseFailure ?? "Each case of a `switch` over \(typeName) names one of its cases, "
+                        + "as in `case .node(let left, _, let right):`.")
+                }
+                guard !pattern.payload.contains(where: { if case .compared = $0 { true } else { false } }) else {
+                    return failure("A case of a `switch` over \(typeName) binds or ignores each payload value, as in "
+                        + "`case .node(let left, _, _):`; compare a bound value in the case's expression.")
+                }
+                guard !arms.contains(where: { $0.caseName == pattern.caseName }) else {
+                    return failure("A `switch` over \(typeName) names the case `\(pattern.caseName)` twice.")
+                }
+                let bindings = pattern.bindings(declared)
+                var bodyScope = scope
+                for (name, type) in zip(bindings, declared.payload) {
+                    guard let name else { continue }
+                    bodyScope = bodyScope.extending(binding: name, to: .variable(name), shape: type)
+                }
+                guard let body = decodeTypedFacadeValue(bodySyntax, scope: bodyScope) else { return nil }
+                arms.append(.init(caseName: pattern.caseName, labels: declared.labels, bindings: bindings, body: body,
+                    tag: declared.tag, tagField: declared.tagField))
             }
-            guard pattern.bindings.count == declared.payload.count || (pattern.bindings.isEmpty && pattern.bare) else {
-                return failure("The pattern `.\(pattern.caseName)` binds \(pattern.bindings.count) values; the case carries "
-                    + "\(declared.payload.count).")
-            }
-            guard !arms.contains(where: { $0.caseName == pattern.caseName }) else {
-                return failure("A `switch` over \(typeName) names the case `\(pattern.caseName)` twice.")
-            }
-            var bodyScope = scope
-            for (name, type) in zip(pattern.bindings, declared.payload) {
-                guard let name else { continue }
-                bodyScope = bodyScope.extending(binding: name, to: .variable(name), shape: type)
-            }
-            guard let body = decodeTypedFacadeValue(bodySyntax, scope: bodyScope) else { return nil }
-            let bindings = pattern.bindings.count == declared.payload.count
-                ? pattern.bindings : Array(repeating: nil, count: declared.payload.count)
-            arms.append(.init(caseName: pattern.caseName, labels: declared.labels, bindings: bindings, body: body,
-                tag: declared.tag, tagField: declared.tagField))
         }
         // `default` stands for each case the switch does not name, in declaration order.
         for declared in variant.cases where !arms.contains(where: { $0.caseName == declared.name }) {
@@ -181,8 +187,8 @@ extension ParserSession {
         return .variantSwitch(subject, arms)
     }
 
-    /// One case pattern: `.leaf`, `.node(let left, _, let right)` or `let .node(left, _, right)`.
-    func variantPattern(_ pattern: PatternSyntax) -> (caseName: String, bindings: [String?], bare: Bool)? {
+    /// One case pattern: `.leaf`, `.node(let left, _, let right)`, `let .node(left, _, right)` or `.vote(_, i, .prepared)`.
+    func variantPattern(_ pattern: PatternSyntax) -> VariantCasePattern? {
         var pattern = pattern
         var bindsAll = false
         if let binding = pattern.as(ValueBindingPatternSyntax.self), binding.bindingSpecifier.text == "let" {
@@ -191,31 +197,48 @@ extension ParserSession {
         }
         guard let expression = pattern.as(ExpressionPatternSyntax.self)?.expression else { return nil }
         if let member = expression.as(MemberAccessExprSyntax.self) {
-            return (member.declName.baseName.sourceIdentifierName, [], true)
+            return .init(caseName: member.declName.baseName.sourceIdentifierName, payload: [], bare: true)
         }
         guard let call = expression.as(FunctionCallExprSyntax.self),
               let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-              call.trailingClosure == nil else { return nil }
-        var bindings: [String?] = []
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
+        var payload: [VariantSubpattern] = []
         for argument in call.arguments {
             guard argument.label == nil else { return nil }
             let value = argument.expression
-            if value.is(DiscardAssignmentExprSyntax.self) {
-                bindings.append(nil)
-            } else if bindsAll, let reference = value.as(DeclReferenceExprSyntax.self) {
-                bindings.append(reference.baseName.sourceIdentifierName)
-            } else if !bindsAll, let inner = value.as(PatternExprSyntax.self)?.pattern.as(ValueBindingPatternSyntax.self),
-                      inner.bindingSpecifier.text == "let",
-                      let name = inner.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName {
-                bindings.append(name)
-            } else if !bindsAll, let inner = value.as(PatternExprSyntax.self)?.pattern,
-                      inner.is(WildcardPatternSyntax.self) {
-                bindings.append(nil)
+            let inner = value.as(PatternExprSyntax.self)?.pattern
+            if value.is(DiscardAssignmentExprSyntax.self) || inner?.is(WildcardPatternSyntax.self) == true {
+                payload.append(.ignored)
+            } else if bindsAll, let name = inner?.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName {
+                // Under `case let`, each name is a binding.
+                payload.append(.bound(name))
+            } else if let binding = inner?.as(ValueBindingPatternSyntax.self) {
+                guard !bindsAll, binding.bindingSpecifier.text == "let",
+                      let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
+                else { return nil }
+                payload.append(.bound(name))
+            } else if inner == nil {
+                // Swift's expression pattern: the payload value equals this value (`~=`).
+                payload.append(.compared(value))
             } else {
                 return nil
             }
         }
-        return (member.declName.baseName.sourceIdentifierName, bindings, false)
+        return .init(caseName: member.declName.baseName.sourceIdentifierName, payload: payload, bare: false)
+    }
+
+    /// The case of `variant` that `pattern` names, when the pattern matches its payload's size.
+    func matchedVariantCase(_ pattern: VariantCasePattern, of variant: CompiledVariantType) -> CompiledVariantCase? {
+        guard let declared = variant.variantCase(named: pattern.caseName) else {
+            algorithmParseFailure = algorithmParseFailure ?? "\(variant.name) has no case `\(pattern.caseName)`."
+            return nil
+        }
+        guard pattern.payload.count == declared.payload.count || pattern.bare else {
+            algorithmParseFailure = algorithmParseFailure ?? "The pattern `.\(pattern.caseName)` names "
+                + "\(pattern.payload.count) payload values; the case carries \(declared.payload.count)."
+            return nil
+        }
+        return declared
     }
 
     /// The one expression of a `case` body or a helper body: `a`, `return a`.
@@ -228,5 +251,27 @@ extension ParserSession {
             return statement.as(ExpressionStmtSyntax.self)?.expression
         default: return nil
         }
+    }
+}
+
+/// One payload value of a case pattern: ignored (`_`), bound to a new name (`let x`), or compared with a value of
+/// the enclosing scope (`i`, `.prepared`), which is Swift's expression pattern.
+enum VariantSubpattern {
+    case ignored
+    case bound(String)
+    case compared(ExprSyntax)
+}
+
+/// A case pattern over an enum with payloads: the case and what it does with each payload value. A bare pattern
+/// (`.node`) names the case and none of its payload.
+struct VariantCasePattern {
+    let caseName: String
+    let payload: [VariantSubpattern]
+    let bare: Bool
+
+    /// The name each payload value of `declared` is bound to, nil for one the pattern does not bind.
+    func bindings(_ declared: CompiledVariantCase) -> [String?] {
+        guard !bare else { return Array(repeating: nil, count: declared.payload.count) }
+        return payload.map { if case .bound(let name) = $0 { name } else { nil } }
     }
 }

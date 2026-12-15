@@ -606,6 +606,7 @@ Section numbers refer to *A PlusCal User's Manual, C-Syntax, Version 1.8*.
 | `FormalDefinition`, definition before the algorithm | operator before the algorithm comment | reads no algorithm variable (3.6). |
 | Definition that reads algorithm variables; helper function (lane `takeover/fold-export`) | operator in the `define` block | pure: no call, no label. It reads global variables at the start of the step, even after an assignment in that step (3.6). |
 | `switch` with payload bindings over an enum whose cases carry payloads, in a helper function | `CASE v.tag = "c1" -> e1 [] v.tag = "c2" -> LET x == v.values[1] IN e2` in the operator's body | an expression: each case is one expression, every case is handled (Swift proves it, so the `CASE` needs no `OTHER`), `default` stands for each case not named. No label, no statement, no call inside (3.6). |
+| `if case` / `guard case` pattern test over an enum with payloads in a helper's `compactMap`, `contains` or `filter` closure, or the `if case` expression | `v.tag = "c" /\ LET x == v.x IN cond`; a value read from the payload is `CASE v.tag = "c" -> LET x == v.x IN e` under that test, in a set map, `\E` or `IF` | an expression; the one-arm `CASE` is evaluated only where its tag test holds, so it needs no `OTHER`. No label, no statement, no call inside (3.6). |
 | `Invariant`, `Reachable`, temporal properties, constraints | definitions after `\* END TRANSLATION` | they may name `pc` and `stack`. |
 
 A compound statement (`If`, `Either`, `With`, `Choose`, `Let`) that contains a `Goto`, `Call`, `Return` or `Stop` is the last statement of its sequence.
@@ -2014,8 +2015,24 @@ every case. TLC does the search. `SearchTreeProbe` in
 - **`switch` (decision 5).** `CASE` on the tag, with a `LET` for each bound
   payload value: `CASE (t).tag = "leaf" -> 0 [] (t).tag = "node" -> (LET l ==
   (t).values[1] r == (t).values[3] IN ...)`. The arms are disjoint and Swift
-  proves them exhaustive, so the `CASE` has no `OTHER`. See the PlusCal
+  proves them exhaustive, so the `CASE` has no `OTHER`. A case may name
+  several cases (`case .commit, .abort:`), one arm for each. See the PlusCal
   mapping.
+- **Case patterns.** `if case P = v, c { return a }; return b`, `guard case P
+  = v, c else { return b }; return a` and the expression `if case P = v, c { a
+  } else { b }` read one case pattern, then Boolean conditions. A pattern
+  binds (`let x`), ignores (`_`) or compares (`i`, `.prepared`: Swift's
+  expression pattern, an equality test) each payload value. The test is a
+  `switch` whose matching arm checks the comparisons and conditions and whose
+  other arms are false; TLA+ writes it as the tag test, `(m).type = "phase2b"
+  /\ (LET ins == (m).ins IN ins = i)`. A value read from the matched payload
+  is a `switch` with the matching arm alone, evaluated only where the test
+  holds. `Set(values.compactMap { m in if case ... { return a }; return nil })`
+  is `{a : m \in {m \in values : test}}`; `values.contains { ... }` is `\E m
+  \in values : test`. A `switch` case compares no payload value and has no
+  `where`. `VariantPatternProbe` in
+  `Tests/SwiftTLATests/Semantics/VariantPatternFixtures.swift` is the named
+  case; `VariantPatternContractTests` checks it.
 - **TypeOK (decision 2).** The set of all trees is infinite, so `TypeOK`
   checks a value of the enum with a predicate, never membership in a set:
   `RECURSIVE __SwiftTLATypeOKIsTree(_)`, one disjunct for each case, which
@@ -2034,8 +2051,9 @@ every case. TLC does the search. `SearchTreeProbe` in
 - **Not yet supported:** a `switch` as a step's statement (write it in a
   helper), a case built from state values in a step (`.named(label:
   label(state.event))`: build it in a helper; a literal case is fine), a struct that contains itself through a collection
-  (`struct Node { var children: [Node] }`), sets and dictionary keys of an
-  enum with payloads, and a model parameter of such a type.
+  (`struct Node { var children: [Node] }`) and a model parameter of an enum
+  with payloads. A set of such an enum, or a dictionary keyed by one, holds the
+  author's Swift values when its cases have distinct tags.
 
 ### Helper functions
 

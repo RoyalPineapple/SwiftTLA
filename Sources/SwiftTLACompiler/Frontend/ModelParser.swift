@@ -1064,8 +1064,17 @@ package final class ParserSession {
                 shape: typedFacadeValueType(domainSyntax, scope: scope)?.selectedElement)
             bindings.append((domain, binder))
         }
-        guard let (bodySyntax, predicateScope) = scopedClosureResult(closure, scope: bodyScope),
-              var predicate = decodeTypedFacadeValue(bodySyntax, scope: predicateScope) else {
+        var tested: StateExpr?
+        if let conditional = Self.variantConditional(closure) {
+            guard let value = decodeVariantConditional(conditional, scope: bodyScope) else {
+                algorithmParseFailure = algorithmParseFailure ?? "\(name) could not decode its pattern test."
+                return nil
+            }
+            tested = value
+        }
+        guard var predicate = tested ?? scopedClosureResult(closure, scope: bodyScope).flatMap({ bodySyntax, predicateScope in
+            decodeTypedFacadeValue(bodySyntax, scope: predicateScope)
+        }) else {
             algorithmParseFailure = algorithmParseFailure ?? "\(name) could not decode its predicate."
             return nil
         }
@@ -1773,6 +1782,10 @@ package final class ParserSession {
                   let value = decodeTypedFacadeValue(valueSyntax, scope: scope, expectedEnumType: selection.type?.enumerationType)
             else { return nil }
             return .partialFunctionOverriding(base, key: selection.selector, value: value)
+        case "compactMap":
+            algorithmParseFailure = algorithmParseFailure ?? "compactMap reads a set into a set: write "
+                + "`Set(values.compactMap { m in ... })`."
+            return nil
         case "filter", "filtering", "map", "mapping", "flatMapping":
             guard let closure = collectionClosure(in: call, scope: scope) else {
                 algorithmParseFailure = algorithmParseFailure
@@ -2761,8 +2774,7 @@ package final class ParserSession {
                   argument.label?.text == argumentLabel, let explicit = argument.expression.as(ClosureExprSyntax.self) {
             closure = explicit
         } else { return nil }
-        guard closure.statements.count == 1,
-              case .expr(let body) = closure.statements.first?.item else { return nil }
+        guard let body = Self.singleExpression(in: closure.statements) else { return nil }
         let parameters = closureParameterNames(in: closure)
         guard parameters.count == 1 || closure.signature?.parameterClause == nil else { return nil }
         let sourceName = parameters.first ?? "$0"
@@ -2808,6 +2820,23 @@ package final class ParserSession {
 
     /// Collection constructors over a set whose elements can be used as unique keys.
     private func decodeHelperCollectionMapping(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
+        if Self.sourceTypePath(call.calledExpression) == ["Swift", "Set"] || Self.sourceTypePath(call.calledExpression) == ["Set"],
+           call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
+           call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+           let map = argument.expression.as(FunctionCallExprSyntax.self),
+           let access = map.calledExpression.as(MemberAccessExprSyntax.self),
+           access.declName.baseName.text == "compactMap", let values = access.base {
+            guard case .set(let elementType) = typedFacadeValueType(values, scope: scope),
+                  map.additionalTrailingClosures.isEmpty,
+                  let closure = map.trailingClosure ?? map.arguments.first?.expression.as(ClosureExprSyntax.self),
+                  map.arguments.count == (map.trailingClosure == nil ? 1 : 0), map.arguments.first?.label == nil else {
+                algorithmParseFailure = algorithmParseFailure
+                    ?? "compactMap reads a set with one closure, as in `Set(values.compactMap { m in ... })`."
+                return nil
+            }
+            guard let domain = decodeTypedFacadeValue(values, scope: scope) else { return nil }
+            return decodeVariantCompactMap(closure, domain: domain, elementType: elementType, scope: scope)
+        }
         guard call.arguments.count == 1, let argument = call.arguments.first,
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
               let map = argument.expression.as(FunctionCallExprSyntax.self),

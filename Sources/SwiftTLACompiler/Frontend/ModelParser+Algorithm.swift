@@ -2028,7 +2028,8 @@ extension ParserSession {
                 guard label.caseItems.count == 1, let caseItem = label.caseItems.first,
                       let pattern = variantPattern(caseItem.pattern),
                       let declared = variant.variantCase(named: pattern.caseName),
-                      pattern.bindings.count == declared.payload.count || pattern.bare else {
+                      pattern.payload.count == declared.payload.count || pattern.bare,
+                      !pattern.payload.contains(where: { if case .compared = $0 { true } else { false } }) else {
                     return failure(label, "Each case of a `switch` over \(variant.name) names one of its cases, "
                         + "as in `case .node(let left, _, let right):`, binding each payload value or `_`.")
                 }
@@ -2045,7 +2046,7 @@ extension ParserSession {
                 let condition = armSwitch { (unbound($0), .bool($0.name == declared.name)) }
                 var armScope = scope
                 var bindings: [(name: String, value: StateExpr)] = []
-                for (index, name) in pattern.bindings.enumerated() {
+                for (index, name) in pattern.bindings(declared).enumerated() {
                     guard let name else { continue }
                     let binder = structuralBinderName(.statement, of: caseItem, ordinal: 2 * index)
                     let payload = structuralBinderName(.statement, of: caseItem, ordinal: 2 * index + 1)

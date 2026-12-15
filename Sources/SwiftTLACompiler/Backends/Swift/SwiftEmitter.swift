@@ -2775,6 +2775,8 @@ struct SwiftEmitter {
                 let pattern = "`\(arm.caseName)`" + (patterns.isEmpty ? "" : "(\(patterns.joined(separator: ", ")))")
                 cases.append("case .\(pattern): return \(value)")
             }
+            // A switch read only where a test has matched its cases names those cases alone.
+            if arms.count < variant.cases.count { cases.append("default: throw NativeMachineEvaluationError.noMatchingCase") }
             return "(try { () throws -> \(try swiftType(node.resultType)) in\nswitch \(try emit(0)) {\n\(cases.joined(separator: "\n"))\n}\n}())"
         case .call(let call):
             return try resolvedCall(call, argumentRoots: node.children, state: state, substitutions: substitutions, activeFunctions: activeFunctions)

@@ -3234,23 +3234,38 @@ struct TLAEmitter {
                     tasks.append(.checkedView(shape, sourceType: value.resultType, start: parts.count))
                     tasks.append(.expression(value))
                 case .variantSwitch(let arms):
-                    // CASE on the tag; the arms are disjoint and cover every case, so the CASE needs no OTHER.
+                    // CASE on the tag; the arms are disjoint and cover every case, so the CASE needs no OTHER. A
+                    // switch read only where a test has matched its cases names those cases alone, and is not
+                    // evaluated elsewhere. A test, whose other cases are FALSE, is the disjunction of its true cases.
                     let subject = expression.children[0]
                     func field(_ name: String) -> String { isTLARecordFieldName(name) ? ".\(name)" : "[\(TLAValue.string(name))]" }
-                    var rendered: [StateRenderingTask] = [.text("(CASE ")]
+                    let isFalse = expression.children.dropFirst().map { $0.operation == .value(.boolean(false)) }
+                    let isTest = isFalse.contains(true) && isFalse.contains(false)
+                    var rendered: [StateRenderingTask] = [.text(isTest ? "(" : "(CASE ")]
+                    var shown = 0
                     for (index, (arm, body)) in zip(arms, expression.children.dropFirst()).enumerated() {
-                        if index > 0 { rendered.append(.text(" [] ")) }
-                        rendered += [.text("("), .expression(subject),
-                                     .text(")\(field(arm.tagField)) = \(TLAValue.string(arm.tag)) -> ")]
+                        if isTest && isFalse[index] { continue }
+                        if shown > 0 { rendered.append(.text(isTest ? " \\/ " : " [] ")) }
+                        shown += 1
+                        // In a test each case is `(tag /\ (value))`, since TLA+ does not order `/\` and `\/`.
+                        let tag = ")\(field(arm.tagField)) = \(TLAValue.string(arm.tag))"
                         let bound = arm.binders.enumerated().compactMap { offset, binder in binder.map { (offset, $0) } }
-                        guard !bound.isEmpty else { rendered.append(.expression(body)); continue }
+                        if isTest, bound.isEmpty, body.operation == .value(.boolean(true)) {
+                            rendered += [.text("("), .expression(subject), .text(tag)]
+                            continue
+                        }
+                        rendered += [.text(isTest ? "((" : "("), .expression(subject), .text(tag + (isTest ? " /\\ " : " -> "))]
+                        if bound.isEmpty {
+                            rendered += isTest ? [.text("("), .expression(body), .text("))")] : [.expression(body)]
+                            continue
+                        }
                         rendered.append(.text("(LET "))
                         for (position, (offset, binder)) in bound.enumerated() {
                             let payload = arm.payloadField(offset)
                             rendered += [.text("\(position > 0 ? " " : "")\(try binderName(binder)) == ("), .expression(subject),
                                          .text(")\(field(payload.field))\(payload.position.map { "[\($0)]" } ?? "")")]
                         }
-                        rendered += [.text(" IN "), .expression(body), .text(")")]
+                        rendered += [.text(" IN "), .expression(body), .text(isTest ? "))" : ")")]
                     }
                     rendered.append(.text(")"))
                     schedule(rendered)
