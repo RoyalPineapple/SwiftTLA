@@ -541,6 +541,33 @@ struct ValidationEvidenceComparisonTests {
         #expect(try compare(single) == "complete labeled edge set")
     }
 
+    @Test("a reference with one unnamed Next compares transitions without labels")
+    func unnamedReferenceComparesTransitions() throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let generated = root.appendingPathComponent("generated.bin")
+        let reference = root.appendingPathComponent("reference.bin")
+        let location = "<Next line 2, col 1 to line 2, col 10 of module Example>"
+        try tlcGraph(edgeCount: 1).write(to: generated)
+        try tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: location).write(to: reference)
+        func compare(unnamed: Set<String>) throws -> String? {
+            try PortCatalog.$current.withValue(PortCatalog(unnamedReferenceActions: unnamed)) {
+                try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
+                    generated: generated, reference: reference, actions: actions, in: root, maximumGeneratedStates: 2)
+            }
+        }
+        #expect(try compare(unnamed: ["fixture"]) == nil)
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("undeclared TLC action Next()")) {
+            try compare(unnamed: ["other"])
+        }
+        try tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: location, reverseEdge: true).write(to: reference)
+        #expect(try compare(unnamed: ["fixture"]) == "complete labeled edge set")
+        try tlcGraph(edgeCount: 1).write(to: reference)
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("named action advance in a reference listed as unnamed")) {
+            try compare(unnamed: ["fixture"])
+        }
+    }
+
     @Test("substituted TLC actions retain the selected outer label")
     func substitutedActionUsesOuterLabel() throws {
         let root = try fixture()

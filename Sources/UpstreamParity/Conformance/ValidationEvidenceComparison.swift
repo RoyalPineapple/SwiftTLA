@@ -579,6 +579,12 @@ package enum ValidationEvidenceComparison {
                 let location = try reader.string()
                 let label: String
                 if producer == 1 {
+                    if unnamedActions, includeSourceNames {
+                        guard name == unnamedActionLabel, location.isEmpty || location.hasPrefix("<Next line ") else {
+                            throw ValidationEvidenceComparisonError.invalidEvidence(
+                                "named action \(name) in a reference listed as unnamed")
+                        }
+                    }
                     label = unnamedActions ? unnamedActionLabel
                         : try resolvedAction(name: name, location: location, declared: declaredTLC)
                 } else {
