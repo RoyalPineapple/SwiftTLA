@@ -20,7 +20,9 @@ package func publishedPorts() -> PortCatalog {
         referenceRecords: ["dining-philosophers": hunger, "ap-dining-philosophers": hunger],
         referenceTuples: ["ap-readers-writers": request, "readers-writers": request,
                           "bosco-bosco": votes, "bosco-apbosco": votes,
-                          "ewd840-anim-0": ["history": .init(fields: ["lastSender", "lastRecipient", "action"])]])
+                          "ewd840-anim-0": ["history": .init(fields: ["lastSender", "lastRecipient", "action"])]],
+        unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
+                                  "specification-refinement-abstract"])
 }
 
 private let models: [PortModel] = [

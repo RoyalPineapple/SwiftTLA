@@ -30,6 +30,14 @@ package enum ValidationEvidenceComparisonError: Error, Equatable {
 package enum ValidationEvidenceComparison {
     private static let stateBucketCount = 64
     private static let edgeBucketCount = 64
+    /// A spool kind with this suffix records every action under one label.
+    private static let unnamedKindSuffix = "-unnamed"
+    private static let unnamedActionLabel = "Next"
+
+    /// Whether the port catalog compares this case against its reference spec without action names.
+    private static func referenceActionsUnnamed(_ caseID: String) -> Bool {
+        PortCatalog.current.unnamedReferenceActions.contains(caseID)
+    }
 
     private static func measured<Result>(_ phase: String, _ body: () throws -> Result) rethrows -> Result {
         let started = DispatchTime.now().uptimeNanoseconds
@@ -51,9 +59,11 @@ package enum ValidationEvidenceComparison {
         defer { try? fm.removeItem(at: swiftRoot) }
         try fm.createDirectory(at: tlcRoot, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: tlcRoot) }
+        let unnamed = referenceActionsUnnamed(caseID)
         let swift = try readNative(native.appendingPathComponent("machine.bin.gz"), caseID: caseID,
-            expectedComplete: true, actions: actions, in: swiftRoot)
-        let tlc = try readTLC(reference, caseID: caseID, actions: actions, includeSourceNames: true, in: tlcRoot)
+            expectedComplete: true, actions: actions, unnamedActions: unnamed, in: swiftRoot)
+        let tlc = try readTLC(reference, caseID: caseID, actions: actions, includeSourceNames: true,
+            unnamedActions: unnamed, in: tlcRoot)
         guard swift.stateCount > 0, swift.stateCount == tlc.stateCount else { return "complete state set" }
         return try compareGraph(swiftGraph: swift, tlcGraph: tlc, swiftRoot: swiftRoot, tlcRoot: tlcRoot)
     }
@@ -134,14 +144,18 @@ package enum ValidationEvidenceComparison {
             try? FileManager.default.removeItem(at: generatedRoot)
             try? FileManager.default.removeItem(at: referenceRoot)
         }
+        // A reference spec that names every step only by its next-state relation is compared without action names.
+        let unnamed = referenceKind == "reference" && referenceActionsUnnamed(caseID)
+        let generatedKind = unnamed ? "upstream" + unnamedKindSuffix : "upstream"
+        let referenceSpoolKind = unnamed ? referenceKind + unnamedKindSuffix : referenceKind
         let generatedGraph = try measured("generated TLC spool") {
             try spoolTLC(generated, caseID: caseID, actions: actions,
-                in: generatedRoot, executable: spoolExecutable, kind: "upstream", prepared: prepared)
+                in: generatedRoot, executable: spoolExecutable, kind: generatedKind, prepared: prepared)
         }
         try requireGeneratedStateBudget(generatedGraph, maximumStates: maximumGeneratedStates)
         let referenceGraph = try measured("reference TLC spool") {
             try spoolTLC(reference, caseID: caseID, actions: actions,
-                in: referenceRoot, executable: spoolExecutable, kind: referenceKind)
+                in: referenceRoot, executable: spoolExecutable, kind: referenceSpoolKind)
         }
         var generatedRanks = [UInt32](repeating: .max, count: generatedGraph.stateCount)
         var referenceRanks = [UInt32](repeating: .max, count: referenceGraph.stateCount)
@@ -430,8 +444,10 @@ package enum ValidationEvidenceComparison {
     package static func writeTLCSpool(
         _ input: URL, caseID: String, actions: [RenderedAction], kind: String = "upstream", in directory: URL
     ) throws {
+        let unnamed = kind.hasSuffix(unnamedKindSuffix)
+        let baseKind = unnamed ? String(kind.dropLast(unnamedKindSuffix.count)) : kind
         let declarations: [RenderedAction]
-        if kind == "pluscal-next" {
+        if baseKind == "pluscal-next" {
             guard actions.count == 1, let action = actions.first, action.arguments.isEmpty else {
                 throw ValidationEvidenceComparisonError.invalidEvidence("expected a single unparameterized PlusCal action")
             }
@@ -441,7 +457,7 @@ package enum ValidationEvidenceComparison {
             declarations = actions
         }
         let spool = try readTLC(input, caseID: caseID, actions: declarations,
-            includeSourceNames: kind == "reference", in: directory)
+            includeSourceNames: baseKind == "reference", unnamedActions: unnamed, in: directory)
         try writeManifest(spool, in: directory)
     }
 
@@ -484,8 +500,10 @@ package enum ValidationEvidenceComparison {
             witness: manifest.witness)
     }
 
-    private static func readBinary(_ url: URL, caseID: String, actions: [RenderedAction],
-        producer: UInt8, expectedComplete: Bool, includeSourceNames: Bool = false, in directory: URL) throws -> Spool {
+    private static func readBinary(
+        _ url: URL, caseID: String, actions: [RenderedAction], producer: UInt8, expectedComplete: Bool,
+        includeSourceNames: Bool = false, unnamedActions: Bool = false, in directory: URL
+    ) throws -> Spool {
         let states = stateBucketURLs(in: directory)
         let initial = directory.appendingPathComponent("initial.raw")
         let edges = directory.appendingPathComponent("edges.raw")
@@ -523,7 +541,7 @@ package enum ValidationEvidenceComparison {
                 declaredTLC[key, default: []].insert(action.renderedName)
             }
         }
-        let labels = Array(Set(actions.map(\.renderedName))).sorted()
+        let labels = unnamedActions ? [unnamedActionLabel] : Array(Set(actions.map(\.renderedName))).sorted()
         let labelIDs = Dictionary(uniqueKeysWithValues: labels.enumerated().map {
             ($0.element, UInt32($0.offset))
         })
@@ -561,12 +579,13 @@ package enum ValidationEvidenceComparison {
                 let location = try reader.string()
                 let label: String
                 if producer == 1 {
-                    label = try resolvedAction(name: name, location: location, declared: declaredTLC)
+                    label = unnamedActions ? unnamedActionLabel
+                        : try resolvedAction(name: name, location: location, declared: declaredTLC)
                 } else {
                     guard location.isEmpty, let resolved = declaredNative[name] else {
                         throw ValidationEvidenceComparisonError.invalidEvidence("native action")
                     }
-                    label = resolved
+                    label = unnamedActions ? unnamedActionLabel : resolved
                 }
                 guard let labelID = labelIDs[label] else {
                     throw ValidationEvidenceComparisonError.invalidEvidence("binary action label")
@@ -773,7 +792,7 @@ package enum ValidationEvidenceComparison {
 
     private static func spoolTLC(_ input: URL, caseID: String, actions: [RenderedAction],
         in directory: URL, executable: URL?, kind: String, prepared: GeneratedSpool? = nil) throws -> Spool {
-        if let prepared, kind != "reference", prepared.input == input,
+        if let prepared, kind != "reference", !kind.hasSuffix(unnamedKindSuffix), prepared.input == input,
            prepared.caseID == caseID, prepared.actions == actions {
             try prepared.materialize(in: directory, consuming: kind == "upstream")
             return try readManifest(in: directory)
@@ -826,22 +845,27 @@ package enum ValidationEvidenceComparison {
         }
     }
 
-    private static func readNative(_ url: URL, caseID: String, expectedComplete: Bool,
-        actions: [RenderedAction], in directory: URL) throws -> Spool {
+    private static func readNative(
+        _ url: URL, caseID: String, expectedComplete: Bool,
+        actions: [RenderedAction], unnamedActions: Bool = false, in directory: URL
+    ) throws -> Spool {
         guard url.pathExtension == "bin" || url.lastPathComponent.hasSuffix(".bin.gz") else {
             throw ValidationEvidenceComparisonError.invalidEvidence("native binary evidence required")
         }
         return try readBinary(url, caseID: caseID, actions: actions,
-            producer: 2, expectedComplete: expectedComplete, in: directory)
+            producer: 2, expectedComplete: expectedComplete, unnamedActions: unnamedActions, in: directory)
     }
 
-    private static func readTLC(_ url: URL, caseID: String, actions: [RenderedAction],
-        includeSourceNames: Bool, in directory: URL) throws -> Spool {
+    private static func readTLC(
+        _ url: URL, caseID: String, actions: [RenderedAction],
+        includeSourceNames: Bool, unnamedActions: Bool = false, in directory: URL
+    ) throws -> Spool {
         guard url.pathExtension == "bin" || url.lastPathComponent.hasSuffix(".bin.gz") else {
             throw ValidationEvidenceComparisonError.invalidEvidence("TLC binary evidence required")
         }
         return try readBinary(url, caseID: caseID, actions: actions,
-            producer: 1, expectedComplete: true, includeSourceNames: includeSourceNames, in: directory)
+            producer: 1, expectedComplete: true, includeSourceNames: includeSourceNames,
+            unnamedActions: unnamedActions, in: directory)
     }
     private static func resolvedAction(name: String, location: String,
         declared: [String: Set<String>]) throws -> String {

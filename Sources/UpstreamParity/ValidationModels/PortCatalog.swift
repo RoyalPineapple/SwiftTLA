@@ -59,12 +59,16 @@ public struct PortCatalog: Sendable {
 
     package let referenceTuples: [String: [String: TupleRecord]]
     package let referenceRecords: [String: IndexedRecord]
+    /// Cases whose reference spec names every step only by its next-state relation, as TLC reports it,
+    /// so the comparison with that spec matches states and edges without action names.
+    package let unnamedReferenceActions: Set<String>
     /// The declarations the ports' model plugin links, so the corpus compiles each port as its plugin does.
     package let linked: [any TLALinked.Type]
 
     public init(modelDirectory: String = "", models: [PortModel] = [], assumptions: [PortAssumptions] = [],
                 refinements: [String: String] = [:], linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
-                referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:]) {
+                referenceRecords: [String: IndexedRecord] = [:], referenceTuples: [String: [String: TupleRecord]] = [:],
+                unnamedReferenceActions: Set<String> = []) {
         self.modelDirectory = modelDirectory
         self.models = models
         self.assumptions = assumptions
@@ -72,5 +76,6 @@ public struct PortCatalog: Sendable {
         self.linked = linked
         self.referenceRecords = referenceRecords
         self.referenceTuples = referenceTuples
+        self.unnamedReferenceActions = unnamedReferenceActions
     }
 }
