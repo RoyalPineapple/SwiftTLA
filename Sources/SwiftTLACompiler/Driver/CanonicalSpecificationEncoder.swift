@@ -29,6 +29,8 @@ struct CanonicalSpecificationEncoder {
         let layout = DeclTable(source: spec)
         field("declarationLayout", layout.canonicalEncoding)
         list("variables", spec.variables, canonicalVariable)
+        let controlFields = spec.variables.filter(\.isControl).map(\.name)
+        if !controlFields.isEmpty { list("controlFields", controlFields) { $0 } }
         let constants = spec.constants.sorted { $0.name < $1.name }.map {
             node("constant", [$0.name, canonicalValue($0.value)])
         }

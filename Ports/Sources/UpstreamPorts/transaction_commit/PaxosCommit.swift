@@ -37,6 +37,14 @@ package struct PaxosCommitModel {
         Set<Set<Acceptor>>([[Acceptor.a1, Acceptor.a2], [Acceptor.a1, Acceptor.a3], [Acceptor.a2, Acceptor.a3]])
     ])) package let quorums: Set<Set<Acceptor>>
 
+    @Assumption var quorumsUseAcceptors: Bool {
+        quorums.allSatisfy { quorum in quorum.isSubset(of: Set(Acceptor.allCases)) }
+    }
+
+    @Assumption var quorumsIntersect: Bool {
+        quorums.allSatisfy { quorum in quorums.allSatisfy { other in !quorum.intersection(other).isEmpty } }
+    }
+
     static let ballots = 0...1
     static let laterBallots = 1...1
 

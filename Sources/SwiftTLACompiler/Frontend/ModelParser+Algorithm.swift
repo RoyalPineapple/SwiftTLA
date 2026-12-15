@@ -1569,7 +1569,7 @@ extension ParserSession {
                 continue
             }
             guard let call = expression.as(FunctionCallExprSyntax.self) else {
-                guard let update = parseAddAssignment(expression, scope: block.scope)
+                guard let update = parseArithmeticAssignment(expression, scope: block.scope)
                     ?? parsePlainAssignment(expression, scope: block.scope, observeCopy: copyObserver)
                 else { return fail(block) }
                 block.parsed.append(update)
@@ -1585,7 +1585,9 @@ extension ParserSession {
                 block.parsed += expanded
                 continue
             }
-            guard let construct = AlgorithmSourceConstruct(call.calledExpression) else {
+            let nativeAssertion = authoredState.namesFieldsBare
+                && call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "assert"
+            guard let construct = nativeAssertion ? AlgorithmSourceConstruct.assert : AlgorithmSourceConstruct(call.calledExpression) else {
                 if let callee = Self.actionCallee(call.calledExpression) {
                     rejectActionStatement(call, "A step cannot call '\(callee)': each action is its own step. "
                         + "Write the shared statements in this step, or move a shared value into a helper function.")
@@ -1609,24 +1611,30 @@ extension ParserSession {
         }
     }
 
-    private func parseAddAssignment(_ expression: ExprSyntax, scope: TypedFacadeScope) -> AlgorithmStatementModel? {
+    private func parseArithmeticAssignment(_ expression: ExprSyntax, scope: TypedFacadeScope) -> AlgorithmStatementModel? {
         let lhs: ExprSyntax
         let rhs: [ExprSyntax]
+        let operation: String
         if let infix = expression.as(InfixOperatorExprSyntax.self),
-           infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text == "+=" {
+           let op = infix.operator.as(BinaryOperatorExprSyntax.self)?.operator.text {
             lhs = infix.leftOperand
             rhs = [infix.rightOperand]
+            operation = op
         } else if let sequence = expression.as(SequenceExprSyntax.self),
-                  sequence.elements.count >= 3,
-                  let first = sequence.elements.first,
-                  sequence.elements.dropFirst().first?.as(BinaryOperatorExprSyntax.self)?.operator.text == "+=" {
+                  sequence.elements.count >= 3, let first = sequence.elements.first,
+                  let op = sequence.elements.dropFirst().first?.as(BinaryOperatorExprSyntax.self)?.operator.text {
             lhs = first
             rhs = Array(sequence.elements.dropFirst(2))
+            operation = op
         } else {
             return nil
         }
-        guard let target = algorithmTarget(lhs, scope: scope),
+        guard operation == "+=" || operation == "-=", let target = algorithmTarget(lhs, scope: scope),
               let amount = decodeTypedInfix(rhs, scope: scope) else { return nil }
+        if operation == "-=" { return .set(target: target, value: .subtract(target.expression, amount)) }
+        if case .array = typedFacadeValueType(lhs, scope: scope) {
+            return .set(target: target, value: .tupleConcatenate(target.expression, amount))
+        }
         return .set(target: target, value: .add(target.expression, amount))
     }
 
@@ -1634,20 +1642,7 @@ extension ParserSession {
     private func parsePlainAssignment(
         _ expression: ExprSyntax, scope: TypedFacadeScope, observeCopy: DirectCopyParserSyntax.CopyObserver?
     ) -> AlgorithmStatementModel? {
-        let lhs: ExprSyntax
-        let rhs: ExprSyntax
-        if let infix = expression.as(InfixOperatorExprSyntax.self), infix.operator.is(AssignmentExprSyntax.self) {
-            lhs = infix.leftOperand
-            rhs = infix.rightOperand
-        } else if let sequence = expression.as(SequenceExprSyntax.self), sequence.elements.count >= 3,
-                  let first = sequence.elements.first,
-                  sequence.elements.dropFirst().first?.is(AssignmentExprSyntax.self) == true {
-            let rest = Array(sequence.elements.dropFirst(2))
-            lhs = first
-            rhs = rest.count == 1 ? rest[0] : ExprSyntax(SequenceExprSyntax(elements: ExprListSyntax(rest)))
-        } else {
-            return nil
-        }
+        guard let (lhs, rhs) = StructModelSyntax.splitAssignment(expression) else { return nil }
         return parseCopyAssignment(lhs, rhs, scope: scope, observeCopy: observeCopy)
             ?? parseValueAssignment(lhs, rhs, scope: scope)
     }
@@ -1768,7 +1763,9 @@ extension ParserSession {
             else { return nil }
             return .when(condition)
         case .assert:
-            guard let expression = call.arguments.first?.expression,
+            guard call.arguments.count == 1, call.arguments.first?.label == nil,
+                  call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+                  let expression = call.arguments.first?.expression,
                   let condition = decodeAlgorithmStateExpression(expression, scope: scope)
             else { return nil }
             return .assert(condition)
@@ -1798,6 +1795,22 @@ extension ParserSession {
             if let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
                 guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
                 let update = AlgorithmSourceConstruct.collectionUpdateExpressions[member.declName.baseName.sourceIdentifierName]
+                if decodesHelperBody, call.arguments.count == 1, let argument = call.arguments.first, argument.label != nil,
+                   let receiver = member.base, case .array(let element) = typedFacadeValueType(receiver, scope: scope),
+                   let target = algorithmTarget(receiver, scope: scope) {
+                    switch (update, argument.label?.text) {
+                    case ("removing", "at"):
+                        guard let selection = typedSelection(of: target.expression, type: .array(element),
+                            at: argument.expression, scope: scope) else { return nil }
+                        return .set(target: target, value: .tupleRemoving(target.expression, selection.selector))
+                    case ("appending", "contentsOf"):
+                        guard case .array = typedFacadeValueType(argument.expression, scope: scope),
+                              let batch = decodeTypedFacadeValue(argument.expression, scope: scope, expectedType: .array(element))
+                        else { return nil }
+                        return .set(target: target, value: .tupleConcatenate(target.expression, batch))
+                    default: break
+                    }
+                }
                 if let update, ["updatingValue", "removingValue"].contains(update) {
                     guard let receiver = member.base, let target = algorithmTarget(receiver, scope: scope),
                           let value = decodeDictionaryKeyChange(update, base: target.expression, arguments: call.arguments,

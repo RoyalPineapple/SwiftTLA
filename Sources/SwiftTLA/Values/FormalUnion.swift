@@ -12,6 +12,18 @@ public enum OneOf<First: TLAValueType, Second: TLAValueType>: TLAValueType, Send
 
     public static var defaultValue: Self { .first(First.defaultValue) }
 
+    /// The payload of the first alternative, when that alternative is present.
+    public var firstValue: First? {
+        if case .first(let value) = self { return value }
+        return nil
+    }
+
+    /// The payload of the second alternative, when that alternative is present.
+    public var secondValue: Second? {
+        if case .second(let value) = self { return value }
+        return nil
+    }
+
     public init?(formalValue: TLAValue) {
         if let first = First(formalValue: formalValue) {
             self = .first(first)

@@ -78,9 +78,15 @@ package enum MacroExpansionHost {
         "_TLAState": MacroSpec(type: AuthoredStateMacro.self, conformances: ["_AuthoredModelState"]),
         "_TLAConfiguration": MacroSpec(type: AuthoredConfigurationMacro.self, conformances: ["_AuthoredConfiguration"]),
         "TLAName": MacroSpec(type: FormalNameMacro.self),
+        "Control": MacroSpec(type: FormalNameMacro.self),
         "TLATag": MacroSpec(type: FormalNameMacro.self),
         "Action": MacroSpec(type: FormalNameMacro.self),
         "Invariant": MacroSpec(type: FormalNameMacro.self),
+        "Refinement": MacroSpec(type: FormalNameMacro.self),
+        "Assumption": MacroSpec(type: FormalNameMacro.self),
+        "Symmetry": MacroSpec(type: FormalNameMacro.self),
+        "Reachable": MacroSpec(type: FormalNameMacro.self),
+        "Constraint": MacroSpec(type: FormalNameMacro.self),
         "Temporal": MacroSpec(type: FormalNameMacro.self),
         "Fairness": MacroSpec(type: FormalNameMacro.self),
         "TLADomain": MacroSpec(type: ConfigurationDomainMacro.self),
@@ -100,7 +106,7 @@ extension MacroExpansionHost {
 
     /// Generates one engine source file: a model, or the shared types and libraries the models link.
     package static func expandEngineSource(_ file: SourceFileSyntax, in context: BasicMacroExpansionContext) throws -> String {
-        try isLinkedDeclarations(file) ? expandLinkedDeclarations(file, in: context) : expandEngineModel(file, in: context)
+        try isLinkedDeclarations(file) ? expandDeclarations(file, in: context).description : expandEngineModel(file, in: context)
     }
 
     /// Whether the file holds imports, then only `@TLAShared` types and `@TLALibrary` enums.
@@ -114,22 +120,37 @@ extension MacroExpansionHost {
         }
     }
 
-    private static func expandLinkedDeclarations(
+    private static func expandDeclarations(
         _ file: SourceFileSyntax, in context: BasicMacroExpansionContext
-    ) throws -> String {
+    ) throws -> SourceFileSyntax {
         try AuthoredSwiftSource.requireComplete(file)
         let expanded = file.expand(macroSpecs: macros, contextGenerator: { node in
             BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
         }, indentationWidth: .spaces(4))
         guard !expanded.hasMaximumNestingLevelOverflow else { throw NestingLimitExceeded(code: "code") }
-        return expanded.description
+        guard let source = expanded.as(SourceFileSyntax.self) else { throw EngineExpansionError.unsupportedLayout }
+        return source
     }
 
-    /// Generates the engine model layout: imports, one top-level `@TLAModel` enum, and optional extensions.
+    /// Generates the engine model layout: imports, one top-level `@TLAModel` declaration, and optional extensions.
     package static func expandEngineModel(_ file: SourceFileSyntax, in context: BasicMacroExpansionContext) throws -> String {
         try AuthoredSwiftSource.requireComplete(file)
         let imports = file.statements.prefix { $0.item.as(ImportDeclSyntax.self)?.attributes.isEmpty == true }
         let declarations = file.statements.dropFirst(imports.count)
+        // The struct form generates State, Configuration and Action with attached
+        // macros of their own. Expand those roles before accepting the source.
+        if let model = declarations.first?.item.as(StructDeclSyntax.self) {
+            let uses = MacroUses(names: ["TLAModel"])
+            uses.walk(file)
+            guard model.attributes.count == 1, case .attribute(let attribute)? = model.attributes.first,
+                  uses.occurrences == [attribute.id],
+                  declarations.dropFirst().allSatisfy({ $0.item.as(ExtensionDeclSyntax.self)?.attributes.isEmpty == true }) else {
+                throw EngineExpansionError.unsupportedLayout
+            }
+            let expanded = try expandDeclarations(file, in: context)
+            return try qualifySynthesizedExtensions(in: expanded, model: model,
+                importCount: imports.count, authoredStatementCount: file.statements.count).description
+        }
         guard let original = declarations.first?.item.as(EnumDeclSyntax.self),
               original.attributes.count == 1,
               case .attribute(let attribute)? = original.attributes.first,
@@ -172,6 +193,32 @@ extension MacroExpansionHost {
         let suffix = brace.leadingTrivia.contains(where: \.isNewline) ? "" : "\n"
         return String(decoding: source[..<insertion], as: UTF8.self) + "\n\n"
             + indentMemberText(members, by: indentation.description) + suffix + String(decoding: source[insertion...], as: UTF8.self)
+    }
+
+    private static func qualifySynthesizedExtensions(
+        in source: SourceFileSyntax, model: StructDeclSyntax, importCount: Int, authoredStatementCount: Int
+    ) throws -> SourceFileSyntax {
+        guard let expandedModel = source.statements.dropFirst(importCount).first?.item.as(StructDeclSyntax.self) else {
+            throw EngineExpansionError.unsupportedLayout
+        }
+        func nestedTypes(in declaration: StructDeclSyntax) -> Set<String> {
+            Set(declaration.memberBlock.members.compactMap {
+                $0.decl.as(StructDeclSyntax.self)?.name.text ?? $0.decl.as(EnumDeclSyntax.self)?.name.text
+            })
+        }
+        let synthesized = nestedTypes(in: expandedModel).subtracting(nestedTypes(in: model))
+        // SwiftSyntax appends extension expansions after the authored statements. It can drop the
+        // enclosing type from extensions of members synthesized by a member macro.
+        let statements = source.statements.enumerated().map { index, statement in
+            guard index >= authoredStatementCount, let declaration = statement.item.as(ExtensionDeclSyntax.self),
+                  let target = declaration.extendedType.as(IdentifierTypeSyntax.self), target.genericArgumentClause == nil,
+                  synthesized.contains(target.name.text) else { return statement }
+            let qualified = MemberTypeSyntax(baseType: IdentifierTypeSyntax(name: model.name.trimmed), name: target.name.trimmed)
+                .with(\.leadingTrivia, target.leadingTrivia)
+                .with(\.trailingTrivia, target.trailingTrivia)
+            return statement.with(\.item, .decl(DeclSyntax(declaration.with(\.extendedType, TypeSyntax(qualified)))))
+        }
+        return source.with(\.statements, CodeBlockItemListSyntax(statements))
     }
 
     private struct EngineOtherModelRoles: MemberAttributeMacro, ExtensionMacro {
@@ -251,7 +298,7 @@ private enum EngineExpansionError: Error, CustomStringConvertible {
 
     var description: String {
         switch self {
-        case .unsupportedLayout: "Expected imports, one top-level enum with a bare @TLAModel, and optional extensions."
+        case .unsupportedLayout: "Expected imports, one top-level @TLAModel, and optional extensions."
         case .unsupportedMembers: "The generated model members contain invalid syntax or require another macro expansion."
         case .memberExpansionFailed: "The attached model member expansion failed."
         }

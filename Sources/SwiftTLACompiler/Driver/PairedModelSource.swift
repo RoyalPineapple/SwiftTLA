@@ -340,7 +340,7 @@ package enum PairedModelSource {
                     source: declaration.name)
             }
             return NamedVar(name: variable.name, initialization: variable.initialization, tlaName: variable.tlaName,
-                displayLabel: variable.displayLabel, resolvedValueType: qualified, origin: variable.origin)
+                displayLabel: variable.displayLabel, resolvedValueType: qualified, origin: variable.origin, isControl: variable.isControl)
         }
         for step in specification.sourceAtomicSteps {
             for binding in step.bindings where !PairedMachines.isDeliveryPayloadType(binding.generatedSwiftType) {

@@ -2,8 +2,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 
-/// The helper functions a model calls: the `static func` members of the `@TLAModel` declaration whose names
-/// `#spec` calls, directly or through another helper.
+/// The helper functions a model calls directly or through another helper.
 ///
 /// A helper is one formal definition. Its body takes an optional leading local function, then `let` declarations
 /// and a returned expression. A closure parameter is an operator parameter. A helper may call itself, directly or
@@ -21,12 +20,17 @@ package struct ModelHelperFunctions {
 
     package static let empty = Self(helpers: [])
 
-    /// The plain names a syntax tree refers to, in source order, without repeats. A member name (`.count` in
-    /// `items.count`) is not a plain name.
+    /// The unqualified and `Self`-qualified names a syntax tree refers to, in source order, without repeats.
     static func referencedNames(in node: some SyntaxProtocol) -> [String] {
-        let collector = PlainNameCollector(viewMode: .sourceAccurate)
+        let collector = HelperNameCollector(viewMode: .sourceAccurate)
         collector.walk(node)
         return collector.names
+    }
+
+    static func selfMember(in expression: ExprSyntax) -> DeclReferenceExprSyntax? {
+        guard let member = expression.as(MemberAccessExprSyntax.self),
+              member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.Self) else { return nil }
+        return member.declName
     }
 
     /// The helpers `closure` calls, directly or through another helper, in the order they are first met. Nothing
@@ -164,9 +168,16 @@ private final class CycleReferenceCollector: SyntaxVisitor {
 
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
         let name = node.baseName.sourceIdentifierName
-        guard rejection == nil, members.contains(name), !scopes.contains(where: { $0.contains(name) }),
-              node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id else { return .visitChildren }
-        let isCallee = node.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id == node.id
+        guard rejection == nil, members.contains(name) else { return .visitChildren }
+        let reference: ExprSyntax
+        if let member = node.parent?.as(MemberAccessExprSyntax.self), member.declName.id == node.id {
+            guard ModelHelperFunctions.selfMember(in: ExprSyntax(member)) != nil else { return .visitChildren }
+            reference = ExprSyntax(member)
+        } else {
+            guard !scopes.contains(where: { $0.contains(name) }) else { return .visitChildren }
+            reference = ExprSyntax(node)
+        }
+        let isCallee = reference.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id == reference.id
         if !isCallee {
             rejection = (node, "it passes '\(name)' as a callback")
         } else if Self.isInsideClosure(node) {
@@ -187,7 +198,7 @@ private final class CycleReferenceCollector: SyntaxVisitor {
     }
 }
 
-private final class PlainNameCollector: SyntaxVisitor {
+private final class HelperNameCollector: SyntaxVisitor {
     var names: [String] = []
     private var scopes: [Set<String>] = []
 
@@ -200,10 +211,12 @@ private final class PlainNameCollector: SyntaxVisitor {
 
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
         let name = node.baseName.sourceIdentifierName
-        if node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id,
-           !scopes.contains(where: { $0.contains(name) }), !names.contains(name) {
-            names.append(name)
+        if let member = node.parent?.as(MemberAccessExprSyntax.self), member.declName.id == node.id {
+            guard ModelHelperFunctions.selfMember(in: ExprSyntax(member)) != nil else { return .visitChildren }
+        } else {
+            guard !scopes.contains(where: { $0.contains(name) }) else { return .visitChildren }
         }
+        if !names.contains(name) { names.append(name) }
         return .visitChildren
     }
 }

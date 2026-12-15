@@ -111,7 +111,9 @@ private func runNativeCheck(arguments: [String]) -> Never {
                     maximumStates: maximumStates)
                 print("native check \(id): \(nativeCheckVerdicts(measured.report)); "
                     + "states=\(measured.report.states) edges=\(measured.report.edges) "
-                    + "fingerprint-collision<=\(fingerprintCollisionBound(states: measured.report.states)); "
+                    + (scenario.usesView ? "identity=exact-view; " :
+                        "fingerprint-collision-estimate=\(fingerprintCollisionEstimate(states: measured.report.states)) "
+                            + "(uniform independent 64-bit hashes); ")
                     + "search=\(seconds(measured.searchNanoseconds)) s "
                     + "prepare=\(seconds(renderNanoseconds + measured.preparationNanoseconds)) s")
             } catch {
@@ -180,9 +182,9 @@ private func nativeCheckVerdicts(_ report: NativeValidationReport) -> String {
     return parts.isEmpty ? "no checks selected" : parts.joined(separator: " ")
 }
 
-/// The chance that two of `states` distinct states share a 64-bit fingerprint, by the birthday bound n²/2⁶⁵.
-/// The seen-state set compares fingerprints only, so this is the chance the search skipped a state.
-func fingerprintCollisionBound(states: Int) -> String {
+/// Birthday approximation for a sample this size under uniform independent hashing.
+/// Retained state counts cannot establish a bound on missed states.
+func fingerprintCollisionEstimate(states: Int) -> String {
     let n = Double(states)
-    return String(format: "%.1e", n * n / 0x1p65)
+    return String(format: "%.1e", -expm1(-n * (n - 1) / 0x1p65))
 }

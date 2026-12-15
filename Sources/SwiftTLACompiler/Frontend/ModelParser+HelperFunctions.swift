@@ -26,6 +26,7 @@ extension ParserSession {
         let name: String
         let generics: Set<String>
         let parameters: [Parameter]
+        let result: TypeSyntax
     }
 
     static func helperBodyRule(_ name: String) -> String {
@@ -62,7 +63,7 @@ extension ParserSession {
 
     private func helperSignature(_ declaration: FunctionDeclSyntax) throws(SourceParseDiagnostic) -> HelperSignature {
         let name = declaration.name.sourceIdentifierName
-        guard declaration.signature.returnClause != nil else {
+        guard let result = declaration.signature.returnClause?.type else {
             throw SourceParseDiagnostic(message: Self.helperResultRule(name), source: declaration.signature)
         }
         guard declaration.signature.effectSpecifiers == nil, declaration.body != nil else {
@@ -93,7 +94,7 @@ extension ParserSession {
                 shape: helperShape(parameter.type, generics: generics, bindings: [:]),
                 typeName: generic ? nil : parameter.type.trimmedDescription))
         }
-        return HelperSignature(name: name, generics: generics, parameters: parameters)
+        return HelperSignature(name: name, generics: generics, parameters: parameters, result: result)
     }
 
     /// The shape of a helper's parameter type, with the helper's generic parameters bound where a call shows them.
@@ -269,7 +270,7 @@ extension ParserSession {
 
     // MARK: - Calls
 
-    /// `name(arguments)`, where `name` is a helper the model calls, or a closure parameter of the helper being read.
+    /// `name(arguments)` or `Self.name(arguments)` calls a helper. An unqualified name can also call a closure parameter.
     func decodeHelperFunctionCall(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
         guard !recordLinkedLibraryIssue(call, scope: scope) else { return nil }
         if let (library, function) = linkedLibraryFunction(call, scope: scope) {
@@ -287,8 +288,8 @@ extension ParserSession {
                 return nil
             }
         }
-        guard let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) else { return nil }
-        if let parameter = scope.operatorParameter(for: reference) {
+        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
+           let parameter = scope.operatorParameter(for: reference) {
             guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
                   call.arguments.count == parameter.arity, call.arguments.allSatisfy({ $0.label == nil }) else { return nil }
             var values: [FormalCallArgument] = []
@@ -298,9 +299,28 @@ extension ParserSession {
             }
             return .operatorApplication(.reference(parameter.name, arity: parameter.arity), values)
         }
-        let name = reference.baseName.sourceIdentifierName
-        guard !scope.containsBinding(named: name), let helper = helperSignatures[name] else { return nil }
-        return decodeHelperApplication(call, signature: helper, referenceName: name, scope: scope)
+        guard let helper = modelHelper(namedBy: call.calledExpression, scope: scope) else { return nil }
+        return decodeHelperApplication(call, signature: helper, referenceName: helper.name, scope: scope)
+    }
+
+    private func modelHelper(namedBy expression: ExprSyntax, scope: TypedFacadeScope) -> HelperSignature? {
+        if let reference = ModelHelperFunctions.selfMember(in: expression) {
+            return helperSignatures[reference.baseName.sourceIdentifierName]
+        }
+        guard let name = expression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName,
+              !scope.containsBinding(named: name) else { return nil }
+        return helperSignatures[name]
+    }
+
+    func helperCallValueType(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> CompiledValueType? {
+        guard let helper = modelHelper(namedBy: call.calledExpression, scope: scope) else { return nil }
+        if helper.generics.isEmpty { return try? sourceTypeResolver.resolve(helper.result) }
+        var bindings: [String: CompiledValueType] = [:]
+        for (parameter, argument) in zip(helper.parameters, call.arguments) where parameter.arity == nil {
+            guard let type = parameter.types.first else { continue }
+            bindGenerics(type, to: typedFacadeValueType(argument.expression, scope: scope), generics: helper.generics, into: &bindings)
+        }
+        return helperShape(helper.result, generics: helper.generics, bindings: bindings)
     }
 
     private func decodeHelperApplication(
@@ -346,14 +366,13 @@ extension ParserSession {
     /// closure parameter of the enclosing helper.
     private func helperCallback(_ expression: ExprSyntax, arity: Int, inputs: [CompiledValueType?],
                                 scope: TypedFacadeScope) -> FormalOperator? {
-        if let reference = expression.as(DeclReferenceExprSyntax.self) {
-            if let parameter = scope.operatorParameter(for: reference) {
-                return parameter.arity == arity ? .reference(parameter.name, arity: arity) : nil
-            }
-            let name = reference.baseName.sourceIdentifierName
-            guard !scope.containsBinding(named: name), let helper = helperSignatures[name],
-                  helper.parameters.count == arity, helper.parameters.allSatisfy({ $0.arity == nil }) else { return nil }
-            return .reference(name, arity: arity)
+        if let reference = expression.as(DeclReferenceExprSyntax.self),
+           let parameter = scope.operatorParameter(for: reference) {
+            return parameter.arity == arity ? .reference(parameter.name, arity: arity) : nil
+        }
+        if let helper = modelHelper(namedBy: expression, scope: scope) {
+            guard helper.parameters.count == arity, helper.parameters.allSatisfy({ $0.arity == nil }) else { return nil }
+            return .reference(helper.name, arity: arity)
         }
         guard let closure = expression.as(ClosureExprSyntax.self) else { return nil }
         let names = closureParameterNames(in: closure)

@@ -154,7 +154,15 @@ public enum GeneratedModelStateMappingBuilder<State: GeneratedModelFields> {
         -> [GeneratedModelStateMapping<State>] { mappings }
 }
 
+/// The target constructor is a property of each projection. A model may refine both
+/// a public state and a machine whose complete state also contains execution control.
+package enum RefinementDestination: Sendable {
+    case state
+    case refinementState
+}
+
 package protocol GeneratedModelRefinementSource: SpecComponent, ModelProperty {
+    var destination: RefinementDestination { get }
     var name: String { get }
     var instanceName: String { get }
     var behavior: ModelBehavior { get }
@@ -167,9 +175,13 @@ package struct ParsedGeneratedModelRefinement: GeneratedModelRefinementSource {
     package let instanceName: String
     package let behavior: ModelBehavior
     package let fieldMappings: [GeneratedModelFieldBinding]
+    package let destination: RefinementDestination
 
-    package init(name: String, reference: PropertyReference, instanceName: String, behavior: ModelBehavior,
-        fieldMappings: [GeneratedModelFieldBinding]) {
+    package init(
+        name: String, reference: PropertyReference, instanceName: String, behavior: ModelBehavior,
+        fieldMappings: [GeneratedModelFieldBinding], destination: RefinementDestination = .refinementState
+    ) {
+        self.destination = destination
         self.name = name
         self.reference = reference
         self.instanceName = instanceName
@@ -179,6 +191,7 @@ package struct ParsedGeneratedModelRefinement: GeneratedModelRefinementSource {
 }
 
 public struct GeneratedModelRefinement<Model: ConfiguredGeneratedModel>: GeneratedModelRefinementSource {
+    package var destination: RefinementDestination { .refinementState }
     public let name: String
     public let reference: PropertyReference
     public let behavior: ModelBehavior
@@ -213,4 +226,10 @@ public func Refinement<Model: ConfiguredGeneratedModel>(
     @GeneratedModelStateMappingBuilder<Model.RefinementState> _ mappings: () -> [GeneratedModelStateMapping<Model.RefinementState>]
 ) -> GeneratedModelRefinement<Model> {
     .init(name: _name, label: label, instance: instance, behavior: behavior, mappings: mappings())
+}
+
+/// Rebuild a refinement field in the receiving model's nominal types. The compiler
+/// checks the conversion against the destination while emitting the mapping.
+public func formalProjection<Source, Target>(_ value: Source) -> Target { // swiftlint:disable:this unavailable_function
+    preconditionFailure("formalProjection(_:) is only meaningful in a model refinement.")
 }

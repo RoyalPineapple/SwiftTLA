@@ -8,13 +8,10 @@ import SwiftTLACompilerSupport
 
 package enum ModelSourceCompiler {
     static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {
-        if let model = declaration.as(EnumDeclSyntax.self) {
-            return model.attributes.contains {
-                guard let attribute = $0.as(AttributeSyntax.self), attribute.attributeName.trimmedDescription == "TLAModel",
-                      let arguments = attribute.arguments?.as(LabeledExprListSyntax.self), let flag = arguments.first,
-                      flag.label?.text == "refinementTarget" else { return false }
-                return flag.expression.as(BooleanLiteralExprSyntax.self)?.literal.text == "true"
-            }
+        if declaration.is(EnumDeclSyntax.self) || isStructModel(declaration),
+           let attribute = StructModelSyntax.attribute(named: "TLAModel", in: declaration.attributes),
+           let flag = attribute.arguments?.as(LabeledExprListSyntax.self)?.first(where: { $0.label?.text == "refinementTarget" }) {
+            return flag.expression.as(BooleanLiteralExprSyntax.self)?.literal.text == "true"
         }
         let parents = declaration.as(StructDeclSyntax.self)?.inheritanceClause?.inheritedTypes
         return parents?.contains { $0.type.trimmedDescription.split(separator: ".").last == "ParameterlessGeneratedModel" } == true
@@ -22,9 +19,9 @@ package enum ModelSourceCompiler {
 
     package static let storedInstanceMessage = "@TLAModel models cannot declare instance stored properties; model state belongs in the static specification"
 
-    /// A struct with `@Action` methods: its Machine, State, Configuration and Action are generated beside it.
+    /// Identify the authoring form before checking its members so malformed clauses get their own diagnostic.
     package static func isStructModel(_ declaration: some DeclGroupSyntax) -> Bool {
-        (try? StructModelSyntax.read(declaration)) != nil
+        declaration.as(StructDeclSyntax.self).map(StructModelSyntax.recognizes) == true
     }
 
     /// The State, Action and Configuration the model registers: by `#spec`'s header, or generated for a struct model.
@@ -109,10 +106,17 @@ package enum ModelSourceCompiler {
         } else { throw ModelMacroError.invalidHost }
         let memberList = declaration.memberBlock.members
 
-        if try Self.findSpec(in: memberList, defaultName: typeName) == nil, let model = try StructModelSyntax.read(declaration) {
-            return try parsedStructModel(model, linked: linked, invariantLocation: invariantLocation)
+        let source = try Self.findSpec(in: memberList, defaultName: typeName)
+        let modelAttribute = StructModelSyntax.attribute(named: "TLAModel", in: declaration.attributes)
+        let named = modelAttribute?.arguments?.as(LabeledExprListSyntax.self)?.filter { $0.label?.text == "named" } ?? []
+        if source == nil, let model = try StructModelSyntax.read(declaration) {
+            let moduleName = try structModuleName(named, defaultName: typeName)
+            return try parsedStructModel(model, moduleName: moduleName, linked: linked, invariantLocation: invariantLocation)
         }
-        guard let source = try Self.findSpec(in: memberList, defaultName: typeName) else {
+        if let argument = named.first, !argument.expression.is(NilLiteralExprSyntax.self) {
+            throw SourceParseDiagnostic(message: "Use the module name on #spec for this model.", source: argument)
+        }
+        guard let source else {
             throw ModelMacroError.missingSpecification(typeName: typeName)
         }
         try validateActionNamePlacement(in: memberList, registeredAction: source.header?.actions)
@@ -161,10 +165,24 @@ package enum ModelSourceCompiler {
             parsed: try ModelParser.parse(input))
     }
 
+    private static func structModuleName(_ arguments: [LabeledExprSyntax], defaultName: String) throws -> String {
+        guard let argument = arguments.first else { return defaultName }
+        guard arguments.count == 1 else {
+            throw SourceParseDiagnostic(message: "Supply the @TLAModel module name once.", source: arguments[1])
+        }
+        if argument.expression.is(NilLiteralExprSyntax.self) { return defaultName }
+        guard let name = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+              TLAModuleSource.syntaxModuleName(name) != nil else {
+            throw SourceParseDiagnostic(message: "Use a string literal containing a valid TLA+ module name in @TLAModel(named:).",
+                source: argument.expression)
+        }
+        return name
+    }
+
     /// A struct model: the parser reads its members in place; the generated State, Configuration and Action
     /// declarations stand in for the nested types the authored-State form names.
     private static func parsedStructModel(
-        _ model: StructModelSyntax, linked: LinkedDeclarations,
+        _ model: StructModelSyntax, moduleName: String, linked: LinkedDeclarations,
         invariantLocation: ((FunctionCallExprSyntax) -> String?)?
     ) throws -> ParsedModel {
         let declaration = model.model
@@ -179,7 +197,7 @@ package enum ModelSourceCompiler {
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: withGenerated, actionNamespace: header.actions,
             typeParameters: typeParameters, linked: shared)
         let closure = ClosureExprSyntax(statements: [])
-        var input = ModelParser.ParseInput(name: model.typeName, closure: closure)
+        var input = ModelParser.ParseInput(name: moduleName, closure: closure)
         input.modelTypeName = model.typeName
         input.sourceTypes = sourceMetadata
         input.importedModules = linked.modules
@@ -188,7 +206,7 @@ package enum ModelSourceCompiler {
         input.structModel = model
         input.helperFunctions = try ModelHelperFunctions.read(in: memberList,
             startingAt: model.definitionNodes.flatMap { ModelHelperFunctions.referencedNames(in: $0) })
-        let source: ModelSpecificationSyntax.Specification = (name: model.typeName, closure: closure, effects: nil, header: header)
+        let source: ModelSpecificationSyntax.Specification = (name: moduleName, closure: closure, effects: nil, header: header)
         return ParsedModel(typeName: model.typeName, members: withGenerated, source: source,
             sourceMetadata: sourceMetadata,
             sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
@@ -325,6 +343,7 @@ package enum ModelSourceCompiler {
             }
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
+        surface.refinementLabelFields = Set(facts.authoredStateFields.map(\.field).filter(\.usesRefinementLabels).map(\.name))
         surface.branchLocations = facts.branchLocations
         surface.invariantLocations = facts.invariantLocations
         surface.effectsType = source.effects

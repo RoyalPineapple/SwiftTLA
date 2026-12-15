@@ -99,7 +99,7 @@ extension PairedModelSource.Reading {
         }
         return .init(role: member.handle, typeName: member.typeName, stateType: state, hasEffects: model.source.effects != nil,
             actionCaseCount: payloadLabels.count,
-            fields: member.specification.variables.map {
+            fields: member.specification.variables.filter { !$0.isControl }.map {
                 .init(name: $0.name, variable: PairedMachines.variableName(role: member.handle, field: $0.name),
                     isString: $0.resolvedValueType == .string)
             }, steps: steps)

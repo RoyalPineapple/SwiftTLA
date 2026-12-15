@@ -5,10 +5,14 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-@Fairness(.weak, of: "CreateToken", "PassToken")
 package struct TokenRingModel {
     @TLAName("N") package let nodeCount: Int
     @TLAName("M") package let counterModulus: Int
+
+    @Assumption var positiveNodeCount: Bool { nodeCount > 0 }
+    @Assumption var positiveModulus: Bool { counterModulus > 0 }
+    @Assumption var sufficientValues: Bool { nodeCount <= counterModulus + 1 }
+
     var nodes: Range<Int> { 0..<nodeCount }
     var passers: Range<Int> { 1..<nodeCount }
 
@@ -29,6 +33,8 @@ package struct TokenRingModel {
         require(counters[i]! != counters[i - 1]!)
         counters[i] = counters[i - 1]!
     }
+
+    @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.createToken, .passToken]) }
 
     @Invariant("TypeOK") var typeOK: Bool {
         Dictionary.all(from: nodes, to: 0..<counterModulus).contains(counters)

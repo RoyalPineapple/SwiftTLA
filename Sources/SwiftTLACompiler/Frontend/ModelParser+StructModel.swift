@@ -14,7 +14,7 @@ extension ModelParser {
         func session(_ authoredState: ParserSession.AuthoredStateBinding = .init()) -> ParserSession {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
                 linkedLibraries: libraries, modelTypeName: input.modelTypeName,
-                configurationFields: configurationFields, authoredState: authoredState,
+                configurationFields: configurationFields, authoredState: authoredState, structActions: model.actions,
                 invariantLocation: input.invariantLocation)
         }
         let authoredState: ParserSession.AuthoredStateBinding
@@ -26,7 +26,7 @@ extension ModelParser {
         let parser = session(authoredState)
         let helpers = try parser.helperDefinitions(input.helperFunctions)
         var specification = parser.parseStructModel(named: input.name, model)
-        if let diagnostic = parser.linkedLibraryDiagnostic ?? specification.diagnostics.first { throw diagnostic }
+        if let diagnostic = parser.enablednessDiagnostic ?? parser.linkedLibraryDiagnostic ?? specification.diagnostics.first { throw diagnostic }
         try specification.addHelperDefinitions(helpers, declarations: input.helperFunctions)
         specification.moduleInstances += try parser.linkedLibraryInstances()
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
@@ -45,7 +45,7 @@ extension ParserSession {
         binding.namesFieldsBare = true
         binding.typeName = StructModelSyntax.stateTypeName
         let fields = try AuthoredStateField.read(members: model.stateFields, ownerName: model.typeName,
-            source: Syntax(model.model))
+            source: Syntax(model.model), allowsControl: true)
         binding.fields = try fields.map { field in
             let set = model.initialValues[field.name]
             if set != nil, field.initial != nil {
@@ -122,46 +122,110 @@ extension ParserSession {
             }
             components.fairness.append(condition)
         }
-        let actionNames = Set(model.actions.map(\.formalName))
-        for fairness in model.fairness {
-            if let unknown = fairness.actions.first(where: { !actionNames.contains($0) }) {
-                components.diagnostics.append(.init(message: "'\(unknown)' is not an @Action of this model.",
-                    source: fairness.attribute))
-                continue
-            }
-            switch (fairness.kind, fairness.actions.count == 0) {
-            case ("weak", true): components.fairness.append(.weakFairnessNext)
-            case ("strong", true): components.fairness.append(.strongFairnessNext)
-            case ("weak", false): components.fairness.append(.weakFairnessActionGroup(fairness.actions))
-            case ("strong", false): components.fairness.append(.strongFairnessActionGroup(fairness.actions))
-            case ("weakForEach", _): components.fairness.append(.weakFairnessEachActionGroup(fairness.actions))
-            default: components.fairness.append(.strongFairnessEachActionGroup(fairness.actions))
-            }
-        }
-        for temporal in model.temporals {
-            guard let expression = Self.singleExpression(in: temporal.body),
-                  let condition = decodeTemporalCondition(expression, scope: sourceScope) else {
-                components.diagnostics.append(.init(message: algorithmParseFailure ?? "A @Temporal property is one temporal "
-                    + "formula over the model's properties, such as `.leadsTo(a, b)` or `.alwaysStep(on: v) { old, new in ... }`.",
-                    source: temporal.body))
-                continue
-            }
-            components.temporalProperties.append(.init(name: temporal.name, expr: condition))
-        }
-        for invariant in model.invariants {
+        for property in model.properties {
             do {
-                let body = try parseInvariantBody(invariant.body, named: invariant.name, source: Syntax(invariant.declaration))
-                components.invariants.append(.init(name: invariant.name, body: body,
-                    reference: PropertyReference(name: invariant.name)))
-                declarationLocations.properties["invariants.\(invariant.name)", default: []].append(
-                    invariant.declaration.positionAfterSkippingLeadingTrivia.utf8Offset)
+                try registerCheckingProperty(property, model: model, into: &components)
             } catch {
                 components.diagnostics.append(error)
             }
         }
+        parseStructRefinements(model, into: &components)
+        if requiresFunctionsModule { components.imports.append(FunctionsModule.module) }
         components.extendsModules = canonicalStandardModules(components.extendsModules)
         components.algorithmPhase = components.sourceAlgorithms.isEmpty ? .lowered : .source
         return components
+    }
+
+    private func registerCheckingProperty(
+        _ property: StructModelSyntax.CheckingProperty, model: StructModelSyntax, into components: inout TLASpec
+    ) throws(SourceParseDiagnostic) {
+        let offset = property.declaration.positionAfterSkippingLeadingTrivia.utf8Offset
+        let name = property.name
+        switch property.role {
+        case .symmetry:
+            func setParameter(_ value: ExprSyntax) -> ParameterReference? {
+                guard let field = value.as(DeclReferenceExprSyntax.self),
+                      let input = configurationParameters[field.baseName.sourceIdentifierName],
+                      case .set = input.type else { return nil }
+                return input.reference
+            }
+            let expression = Self.singleExpression(in: property.body)
+            let domain: SymmetryDomain
+            if let expression, let input = setParameter(expression) {
+                domain = .parameter(input)
+            } else if let pair = expression?.as(TupleExprSyntax.self)?.elements, pair.count == 2,
+                      let first = pair.first.flatMap({ setParameter($0.expression) }),
+                      let second = pair.last.flatMap({ setParameter($0.expression) }) {
+                domain = .independentParameters(first, second)
+            } else if let expression, let values = parseSymmetryValues(expression) {
+                domain = .finite(Set(values))
+            } else {
+                throw SourceParseDiagnostic(
+                    message: "Return one or two configuration sets, or Set(Member.allCases) for symmetry.",
+                    source: property.body)
+            }
+            components.symmetrySets.append(SymmetrySetDecl(name, domain: domain).resolved())
+            declarationLocations.symmetries.append(offset)
+        case .fairness:
+            if let profile = try fairnessProfile(property, model: model) {
+                components.fairnessProfiles.append(profile)
+                declarationLocations.properties["fairnessProfiles.\(name)", default: []].append(offset)
+            } else {
+                components.fairness += try fairnessConditions(property, model: model)
+            }
+        case .temporal:
+            var scope = sourceScope
+            var bindings: [ActionBinding] = []
+            if let parameter = property.parameters.first {
+                let (domain, element) = try parameterDomain(parameter, model: model.typeName)
+                let binder = structuralBinderName(.statement, of: parameter.syntax)
+                scope = sourceScope.extending(binding: parameter.name, to: .variable(binder), shape: element)
+                bindings = [.init(name: binder, domain: domain, generatedSwiftType: element.swiftType)]
+            }
+            guard let expression = Self.singleExpression(in: property.body),
+                  let condition = decodeTemporalCondition(expression, scope: scope) else {
+                throw SourceParseDiagnostic(message: algorithmParseFailure ?? "Write one temporal formula such as "
+                    + "`.leadsTo(a, b)` or `.alwaysStep(on: v) { old, new in ... }`.", source: property.body)
+            }
+            components.temporalProperties.append(.init(name: name, expr: condition, bindings: bindings))
+            declarationLocations.properties["temporalProperties.\(name)", default: []].append(offset)
+        case .invariant, .reachable, .assumption, .constraint:
+            let body = try parsePredicateBody(property.body, named: name, kind: property.role.rawValue,
+                source: Syntax(property.declaration))
+            if property.role == .assumption {
+                components.assumptions.append(.init(body, sourceOffset: offset))
+            } else if property.role == .constraint {
+                components.constraints.append(.init(body, sourceOffset: offset))
+            } else if property.role == .reachable {
+                components.reachabilityProperties.append(.init(name: name, body: body, reference: PropertyReference(name: name)))
+                declarationLocations.properties["reachabilityProperties.\(name)", default: []].append(offset)
+            } else {
+                components.invariants.append(.init(name: name, body: body, reference: PropertyReference(name: name)))
+                declarationLocations.properties["invariants.\(name)", default: []].append(offset)
+            }
+        }
+    }
+
+    /// Action, fairness and temporal method parameters all use the same domain rules.
+    func parameterDomain(_ parameter: StructModelSyntax.Parameter, model: String)
+        throws(SourceParseDiagnostic) -> (domain: StateExpr, element: CompiledValueType) {
+        let type = try? sourceTypeResolver.resolve(parameter.type)
+        if let written = parameter.domain {
+            let syntax = Self.modelPropertyName(in: written, model: model).map {
+                ExprSyntax(DeclReferenceExprSyntax(baseName: $0))
+            } ?? written
+            guard let choice = choiceDomain(syntax, scope: sourceScope), choice.element == type else {
+                throw SourceParseDiagnostic(
+                    message: "The domain of '\(parameter.name)' is a finite collection of the parameter's type.", source: written)
+            }
+            return choice
+        }
+        if type == .bool { return (Bool.all.stateExpr, .bool) }
+        if let type, case .named(let name) = type, let definition = enumDefinition(named: name), definition.isFiniteDomain {
+            return (.value(.set(Set(definition.finiteValues))), type)
+        }
+        throw SourceParseDiagnostic(message: "'\(parameter.name)' has infinitely many values: write its domain "
+            + "on the parameter, as in `@In(0...2) \(parameter.name): Int`.", source: parameter.syntax)
     }
 
     /// One `@Action` method as one atomic step: a parameter ranges over the domain written on it as `@In(values)`;
@@ -172,33 +236,14 @@ extension ParserSession {
         var bindings: [ActionBinding] = []
         var bodyScope = sourceScope
         for parameter in action.parameters {
-            let domain: StateExpr?
-            let element: CompiledValueType?
-            let type = try? sourceTypeResolver.resolve(parameter.type)
-            if let written = parameter.domain {
-                // `\Self.ballots`: the model property of that name.
-                let syntax = Self.modelPropertyName(in: written, model: model).map {
-                    ExprSyntax(DeclReferenceExprSyntax(baseName: $0))
-                } ?? written
-                let choice = choiceDomain(syntax, scope: sourceScope)
-                (domain, element) = (choice?.domain, choice?.element)
-                guard domain != nil, element == type else {
-                    components.diagnostics.append(.init(
-                        message: "The domain of '\(parameter.name)' is a finite collection of the parameter's type.", source: written))
-                    return nil
-                }
-            } else if type == .bool {
-                (element, domain) = (.bool, Bool.all.stateExpr)
-            } else if let type, case .named(let name) = type,
-               let definition = enumDefinition(named: name), definition.isFiniteDomain {
-                element = type
-                domain = .value(.set(Set(definition.finiteValues)))
-            } else {
-                components.diagnostics.append(.init(message: "'\(parameter.name)' has infinitely many values: write the ones the "
-                    + "action ranges over on the parameter, as in `@In(0...2) \(parameter.name): Int`.", source: parameter.syntax))
+            let domain: StateExpr
+            let element: CompiledValueType
+            do {
+                (domain, element) = try parameterDomain(parameter, model: model)
+            } catch {
+                components.diagnostics.append(error)
                 return nil
             }
-            guard let domain, let element else { return nil }
             bindings.append(.init(name: parameter.name, domain: domain, generatedSwiftType: element.swiftType))
             bodyScope = bodyScope.extending(binding: parameter.name, to: .variable(parameter.name), shape: element)
         }

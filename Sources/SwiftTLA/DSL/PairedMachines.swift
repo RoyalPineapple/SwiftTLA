@@ -351,7 +351,7 @@ extension PairedMachines {
                     tlaName: variable.tlaName.map { member.role + "_" + $0 },
                     displayLabel: member.role + "." + (variable.displayLabel ?? variable.name),
                     generatedSwiftType: variable.generatedSwiftType, resolvedValueType: variable.resolvedValueType,
-                    authoredSwiftType: variable.authoredSwiftType, origin: variable.origin)
+                    authoredSwiftType: variable.authoredSwiftType, origin: variable.origin, isControl: variable.isControl)
             }
             steps = model.sourceAtomicSteps.map { step in
                 AtomicStep(model: .init(label: step.model.label, statements: step.model.statements.map {

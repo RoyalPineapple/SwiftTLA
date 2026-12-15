@@ -271,7 +271,7 @@ extension ParserSession {
             let storage = sourceTypeResolver.normalizedStateType(field.type, resolved: entry.type)
             components.variables.append(.init(name: field.name, initialization: initialization, tlaName: field.tlaName,
                 displayLabel: field.displayLabel, generatedSwiftType: entry.authored?.isCollection == true ? field.type : storage.spelling,
-                resolvedValueType: storage.resolved, authoredSwiftType: entry.authored, origin: .source))
+                resolvedValueType: storage.resolved, authoredSwiftType: entry.authored, origin: .source, isControl: field.isControl))
             declarationLocations.state[field.name, default: []].append(field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset)
             sourceScope = sourceScope.declaringField(authoredState.namesFieldsBare ? field.name : nil,
                 root: field.name, shape: entry.type)
@@ -683,7 +683,7 @@ extension ParserSession {
                     tlaName: variable.tlaName, displayLabel: variable.displayLabel,
                     generatedSwiftType: stateType.spelling,
                     resolvedValueType: stateType.resolved,
-                    origin: variable.origin)
+                    origin: variable.origin, isControl: variable.isControl)
                 // Authored fields are addressed through their receiver. A bare name can still refer to a local.
                 let localName = initializingStateField == nil ? patternName : nil
                 sourceScope = sourceScope.declaringField(localName, root: variable.name, shape: valueType)
@@ -1472,13 +1472,16 @@ extension ParserSession {
         return nil
     }
 
-    private func parseSymmetryValues(_ expression: ExprSyntax) -> [TLAValue]? {
+    func parseSymmetryValues(_ expression: ExprSyntax) -> [TLAValue]? {
         guard let call = expression.as(FunctionCallExprSyntax.self),
               call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Set",
-              let domainSyntax = call.arguments.first?.expression,
-              let domain = finiteAlgorithmDomain(domainSyntax)
-        else { return nil }
-        return domain.values
+              call.arguments.count == 1, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+              let argument = call.arguments.first, argument.label == nil else { return nil }
+        if let domain = finiteAlgorithmDomain(argument.expression) { return domain.values }
+        guard let member = argument.expression.as(MemberAccessExprSyntax.self),
+              member.declName.baseName.text == "allCases",
+              let type = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName else { return nil }
+        return enumDefinition(named: type)?.finiteValues
     }
 
     private func parseFormalDefinition(
@@ -1764,7 +1767,7 @@ extension ParserSession {
             generatedSwiftType: replacement.generatedSwiftType ?? existing.generatedSwiftType,
             resolvedValueType: replacement.resolvedValueType ?? existing.resolvedValueType,
             authoredSwiftType: replacement.authoredSwiftType ?? existing.authoredSwiftType,
-            origin: replacement.origin
+            origin: replacement.origin, isControl: replacement.isControl
         )
     }
 
@@ -2038,15 +2041,15 @@ extension ParserSession {
         _ closure: ClosureExprSyntax,
         named name: String
     ) throws(SourceParseDiagnostic) -> StateExpr {
-        try parseInvariantBody(closure.statements, named: name, source: Syntax(closure))
+        try parsePredicateBody(closure.statements, named: name, kind: "Invariant", source: Syntax(closure))
     }
 
-    /// The conjunction of an invariant's expressions, after its local `let`s. A `return` gives the last one.
-    func parseInvariantBody(
-        _ statements: CodeBlockItemListSyntax, named name: String, source: Syntax
+    /// The conjunction of a predicate's expressions, after its local `let`s. A `return` gives the last one.
+    func parsePredicateBody(
+        _ statements: CodeBlockItemListSyntax, named name: String, kind: String, source: Syntax
     ) throws(SourceParseDiagnostic) -> StateExpr {
         func unsupported(_ source: some SyntaxProtocol) -> SourceParseDiagnostic {
-            .init(message: "Invariant '\(name)' contains an unsupported invariant expression.", source: source)
+            .init(message: "\(kind) '\(name)' contains an unsupported \(kind.lowercased()) expression.", source: source)
         }
         var expressions: [StateExpr] = []
         var scope = sourceScope

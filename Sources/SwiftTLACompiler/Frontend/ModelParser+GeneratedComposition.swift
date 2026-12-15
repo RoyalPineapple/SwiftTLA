@@ -109,7 +109,7 @@ extension ParserSession {
 
     /// The enum type of a value passed unconverted to the abstract model. Only an enum needs it: its literal's formal
     /// encoding (a string or a model value) does not say which Swift enum it belongs to.
-    private func enumValueType(_ expression: ExprSyntax) -> CompiledValueType? {
+    func enumValueType(_ expression: ExprSyntax) -> CompiledValueType? {
         guard case .named(let name)? = typedFacadeValueType(expression, scope: sourceScope), !name.hasSuffix("?")
         else { return nil }
         return .named(name)

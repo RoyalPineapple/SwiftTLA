@@ -30,6 +30,7 @@ public struct NamedVar: Sendable, CustomStringConvertible, Equatable {
   package let resolvedValueType: CompiledValueType?
   package let authoredSwiftType: AuthoredSwiftType?
   package let origin: VariableOrigin
+  package let isControl: Bool
 
   public init(
     name: String, initial: TLAValue
@@ -48,7 +49,7 @@ public struct NamedVar: Sendable, CustomStringConvertible, Equatable {
     generatedSwiftType: String? = nil,
     resolvedValueType: CompiledValueType? = nil,
     authoredSwiftType: AuthoredSwiftType? = nil,
-    origin: VariableOrigin
+    origin: VariableOrigin, isControl: Bool = false
   ) {
     self.name = name
     self.tlaName = tlaName
@@ -58,6 +59,7 @@ public struct NamedVar: Sendable, CustomStringConvertible, Equatable {
     self.resolvedValueType = resolvedValueType
     self.authoredSwiftType = authoredSwiftType
     self.origin = origin
+    self.isControl = isControl
   }
   public var description: String {
     switch initialization {

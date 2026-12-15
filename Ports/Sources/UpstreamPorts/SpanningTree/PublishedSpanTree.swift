@@ -5,7 +5,6 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-@Fairness(.weak)
 package struct PublishedSpanTreeModel {
     package enum Node: CaseIterable {
         case n1, n2, n3, n4, n5
@@ -37,16 +36,6 @@ package struct PublishedSpanTreeModel {
         parent[n] = m
     }
 
-    /// Upstream `ENABLED Next`, written out: some edge {n, m} has dist[m] + 1 .. dist[n] - 1 not empty.
-    var nextEnabled: Bool {
-        nodes.contains { n in
-            nodes.contains { m in
-                edges.contains(Set([n, m])) && distanceFromRoot[m]! < 1 + distanceFromRoot[n]!
-                    && distanceFromRoot[m]! + 1 <= distanceFromRoot[n]! - 1
-            }
-        }
-    }
-
     @Invariant("TypeOK") var typeOK: Bool {
         Dictionary.all(from: nodes, to: nodes).contains(parent)
             && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { n in distanceFromRoot[n]! >= 0 }
@@ -64,8 +53,10 @@ package struct PublishedSpanTreeModel {
         }
     }
 
-    @Temporal("Safety") var safety: TemporalProperty { .always(nextEnabled || postCondition) }
-    @Temporal("Liveness") var liveness: TemporalProperty { .eventually(!nextEnabled) }
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+
+    @Temporal("Safety") var safety: TemporalProperty { .always(isEnabled(.next) || postCondition) }
+    @Temporal("Liveness") var liveness: TemporalProperty { .eventually(!isEnabled(.next)) }
 }
 
 package enum PublishedSpanTreeChecks {
@@ -81,7 +72,7 @@ package enum PublishedSpanTreeChecks {
         checking: [.TypeOK, .Safety, .Liveness],
         deadlock: nil)
 
-    // Must-fail check for Liveness (<>(~ENABLED Next)), where ENABLED Next is written out as nextEnabled.
+    // Must-fail check for Liveness (<>(~ENABLED Next)).
     // INIT/NEXT drops WF_vars(Next), so a behavior may stutter at Init. There Next is enabled:
     // for n = n2 and m = n1, dist[n1] = 0 < 1 + dist[n2] = 4, and (0 + 1)..(3 - 1) is not empty.
     package static let unfairThreeNodes = Run.run("UnfairThreeNodes",

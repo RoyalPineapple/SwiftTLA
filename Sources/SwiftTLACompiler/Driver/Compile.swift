@@ -351,7 +351,8 @@ extension TLASpec {
         }
         let resolvedGenerated = compiledGenerated.map {
             CompiledGeneratedModelRefinement(id: $0.id, name: propertyNames[$0.id]!, instanceName: $0.instanceName,
-                targetModelType: $0.targetModelType, behavior: $0.behavior, parameters: $0.parameters, state: $0.state)
+                targetModelType: $0.targetModelType, destination: $0.destination,
+                behavior: $0.behavior, parameters: $0.parameters, state: $0.state)
         }
         occupied.formUnion(propertyNames.values)
         var variableReservations = occupied
@@ -684,7 +685,7 @@ extension TLASpec {
             }
             return .init(id: property.id, name: refinement.name,
                 instanceName: instance.name, targetModelType: instance.targetModelType,
-                behavior: refinement.behavior,
+                destination: refinement.destination, behavior: refinement.behavior,
                 parameters: parameters, state: state)
         }
     }
@@ -808,7 +809,7 @@ extension TLASpec {
             return NamedVar(name: variable.name, initialization: .value(value), tlaName: variable.tlaName,
                 displayLabel: variable.displayLabel, generatedSwiftType: variable.generatedSwiftType,
                 resolvedValueType: variable.resolvedValueType,
-                authoredSwiftType: variable.authoredSwiftType, origin: variable.origin)
+                authoredSwiftType: variable.authoredSwiftType, origin: variable.origin, isControl: variable.isControl)
         }
         return folded
     }

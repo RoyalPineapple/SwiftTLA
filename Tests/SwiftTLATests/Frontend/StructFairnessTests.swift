@@ -1,0 +1,132 @@
+import Testing
+@testable import SwiftTLA
+@testable import SwiftTLACompiler
+
+@Suite("Typed action families in struct fairness declarations")
+struct StructFairnessTests {
+    private let fixture = "StructFairnessFixtures.swift"
+
+    @Test("The SwiftTLAMacros qualifier preserves weak fairness of Next")
+    func qualifiedFairness() throws {
+        let plain = try StructNextFairCountdown.Machine.makeMachine(configuration: .init(start: 0))
+        let qualified = try QualifiedNextFairCountdown.Machine.makeMachine(configuration: .init(start: 0))
+        let expected = try plain.fairnessConditions()
+        let actual = try qualified.fairnessConditions()
+        #expect(expected.count == 1)
+        #expect(actual.map(\.name) == expected.map(\.name))
+        #expect(actual.map(\.isStrong) == [false])
+        #expect(actual.first?.matches(.tick) == true)
+
+        let plainRun = StructNextFairCountdown.Machine.ValidationScenario.run("Countdown",
+            configuration: .init(start: 3), checking: [.Done], deadlock: nil)
+        let qualifiedRun = QualifiedNextFairCountdown.Machine.ValidationScenario.run("Countdown",
+            configuration: .init(start: 3), checking: [.Done], deadlock: nil)
+        let plainGraph = try plainRun.explore(maximumStates: 10)
+        let qualifiedGraph = try qualifiedRun.explore(maximumStates: 10)
+        #expect(plainGraph.temporalResults[.Done]?.status == .satisfied)
+        #expect(qualifiedGraph.temporalResults[.Done]?.status == .satisfied)
+        let plainModel = try compiledFixture(StructNextFairCountdown.self, in: "StructModelFixtures.swift")
+        let qualifiedModel = try compiledFixture(QualifiedNextFairCountdown.self, in: "StructModelFixtures.swift")
+        let plainWF = try plainModel.render(validation: plainRun).tlaBundle.tla.split(separator: "\n").filter { $0.contains("WF_") }
+        let qualifiedWF = try qualifiedModel.render(validation: qualifiedRun).tlaBundle.tla.split(separator: "\n").filter { $0.contains("WF_") }
+        #expect(!plainWF.isEmpty)
+        #expect(qualifiedWF == plainWF)
+    }
+
+    @Test("A foreign qualifier cannot silently drop a fairness declaration")
+    func rejectForeignFairness() {
+        let source = """
+        @TLAModel struct Foreign {
+            var n = 0
+            @Action("Inc") mutating func inc() { n += 1 }
+            @Other.Fairness var progress: FairnessRule<Action> { .weak(.next) }
+        }
+        """
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: "Foreign")
+            Issue.record("Expected an unsupported fairness qualifier")
+        } catch {
+            #expect(String(describing: error).contains("@SwiftTLAMacros.Fairness"))
+        }
+    }
+
+    @Test("The first argument selects a process and the remaining payload is existential")
+    func processGroup() throws {
+        let spec = try syntaxSource(FairGroup.self, in: fixture)
+        #expect(spec.fairness == [
+            .strongFairnessEachActionGroup(["Take", "Drop"]),
+            .weakFairnessActionGroup(["Take", "Drop"])
+        ])
+        let configuration = try FairGroup.Configuration(seats: [1, 2])
+        let machine = try FairGroup.Machine.makeMachine(configuration: configuration)
+        let conditions = try machine.fairnessConditions()
+        #expect(conditions.count == 3)
+        let first = try #require(conditions.first { $0.isStrong && $0.matches(.drop(seat: 1)) })
+        #expect(first.matches(.take(seat: 1, active: true)))
+        #expect(first.matches(.take(seat: 1, active: false)))
+        #expect(!first.matches(.take(seat: 2, active: true)))
+        let combined = try #require(conditions.first { !$0.isStrong })
+        #expect(combined.matches(.take(seat: 1, active: true)))
+        #expect(combined.matches(.drop(seat: 2)))
+        let tla = try compiledFixture(FairGroup.self, in: fixture).render(configuration: configuration).tlaBundle.tla
+        #expect(tla.contains("SF_"))
+        #expect(tla.contains("WF_"))
+    }
+
+    @Test("Selecting an exclusion changes the per-seat group and keeps the global obligation")
+    func selectedProfile() throws {
+        let config = try FairGroup.Configuration(seats: [1, 2])
+        let machine = try FairGroup.Machine.makeMachine(configuration: config)
+        let run = FairGroup.Machine.ValidationScenario.run("Reduced", configuration: config,
+            checking: [], fairness: .onlyTake)
+        let selected = try run.fairnessConditions(on: machine)
+        #expect(selected.count == 3)
+        #expect(selected.filter { $0.isStrong }.allSatisfy { !$0.matches(.drop(seat: 1)) })
+        #expect(selected.contains { !$0.isStrong && $0.matches(.drop(seat: 1)) })
+        #expect(try machine.fairnessConditions().contains { $0.isStrong && $0.matches(.drop(seat: 1)) })
+    }
+
+    @Test("A return progresses one client, a crash changes the projection without preserving the guard")
+    func projectedProgress() throws {
+        let machine = try FairProjection.Machine.makeMachine()
+        let conditions = try machine.fairnessConditions()
+        #expect(conditions.count == 3)
+        let returns = conditions.filter { !$0.matches(.crash) }
+        #expect(returns.count == 2)
+        var returned = machine
+        try returned.send(.giveBack(client: .left))
+        var changed = 0
+        for condition in returns {
+            #expect(condition.matches(.giveBack(client: .right)))
+            let changes = try #require(condition.changes)
+            if try changes(machine.snapshot, returned.snapshot) { changed += 1 }
+        }
+        #expect(changed == 1)
+        let normal = try #require(conditions.first { $0.matches(.crash) })
+        let progresses = try #require(normal.changes)
+        #expect(try progresses(machine.snapshot, returned.snapshot))
+        var crashed = machine
+        try crashed.send(.crash)
+        #expect(try !progresses(machine.snapshot, crashed.snapshot))
+    }
+
+    @Test("A group cannot change a seat, repeat an action or mix populations", arguments: [
+        ".strong(anyOf: [.take(seat: seat + 1)])",
+        ".weak(anyOf: [.take(seat: seat), .take(seat: seat)])",
+        ".strong(anyOf: [.drop(seat: seat)])",
+        ".weak(anyOf: [.take])"
+    ])
+    func rejectsWrongProcess(rule: String) {
+        let source = """
+        @TLAModel struct Bad {
+            var value = 0
+            @Action("Take") mutating func take(@In(1...2) seat: Int) { value = seat }
+            @Action("Drop") mutating func drop(@In(1...3) seat: Int) { value = seat }
+            @Fairness func progress(@In(1...2) seat: Int) -> FairnessRule<Action> { \(rule) }
+        }
+        """
+        #expect(throws: SourceParseDiagnostic.self) {
+            _ = try CompiledModel(source: source, declarationNamed: "Bad")
+        }
+    }
+}

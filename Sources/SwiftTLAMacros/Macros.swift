@@ -6,10 +6,12 @@ import SwiftTLA
 ///
 /// The generated surface includes `State`, `Action`, direct
 /// execution, and a typed actor that owns the generated machine.
+/// Supply `named:` to use a different formal module name while keeping the Swift type name.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
-public macro TLAModel(refinementTarget: Bool = false) = #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
+public macro TLAModel(refinementTarget: Bool = false, named: StaticString? = nil) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 
 /// Declares a source model for `@TLAModel`.
 ///
@@ -36,6 +38,11 @@ public macro spec(_ name: StaticString, @SpecBuilder scoped body: (Specification
 @attached(peer)
 public macro TLAName(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
+/// Keeps a stored variable of a struct model in its execution snapshot and formal model only.
+/// A refinement target may accept checked formal string labels for an enum-valued dictionary.
+@attached(peer)
+public macro Control(refinementLabels: Bool = false) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
 /// Names the record field that holds the case of an enum whose cases carry payloads: `@TLATag("type")` makes
 /// its values `[type |-> "phase1a", ...]`. Without it the field is `tag`. `@TLAName` on a case sets its tag.
 @attached(peer)
@@ -55,20 +62,35 @@ public macro Action(_ name: StaticString, fairness: ActionFairness) =
 public macro Action(_ name: StaticString, fairness: ActionFairness, on value: AnyKeyPath) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Fairness of a struct model as a whole, written on the struct: `@Fairness(.weak)` is TLA+ `WF_vars(Next)`;
-/// `@Fairness(.weak, of: "Send", "Receive")` is fair to the group `Send \/ Receive`; `.weakForEach` is fair to
-/// the group for each choice of the actions' parameters, as PlusCal's `fair process` is for each process.
+/// A fairness obligation on a struct model, optionally quantified over one method parameter.
+/// `@Fairness var progress: FairnessRule<Action> { .weak(.next) }`
 @attached(peer)
-public macro Fairness(_ kind: ActionFairness) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
-@attached(peer)
-public macro Fairness(_ kind: ActionFairness, of actions: StaticString...) =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro Fairness() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Marks a Boolean property of a `@TLAModel` struct as the invariant with this TLA+ name.
 @attached(peer)
 public macro Invariant(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// A temporal property of a struct model, named by its TLA+ operator:
+/// A state predicate the checker should try to reach.
+@attached(peer)
+public macro Reachable(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// A requirement on configuration inputs and constants. A model with only assumptions
+/// evaluates them without generating a state machine.
+@attached(peer)
+public macro Assumption() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// Limits which states the checker explores. The action remains available to public dispatch.
+@attached(peer)
+public macro Constraint() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// Permutes a finite set or independently permutes the two configuration sets in a pair.
+@attached(peer)
+public macro Symmetry(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// A temporal property of a struct model, named by its TLA+ operator.
+/// A method checks the whole formula separately for each argument in its domain.
+/// `@Temporal("Served") func served(@In(\Self.seats) seat: Int) -> TemporalProperty { .alwaysEventually(eating[seat]!) }`
 /// `@Temporal("Liveness") var liveness: TemporalProperty { .leadsTo(terminated, terminationDetected) }`.
 @attached(peer)
 public macro Temporal(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
@@ -198,3 +220,9 @@ public macro TLAEffects() = #externalMacro(module: "SwiftTLAModelPlugin", type: 
 public macro spec<Effects: TransitionEffects>(effects: Effects.Type,
     @SpecBuilder _ body: (SpecificationScope, Effects) -> [SpecComponent]) -> TLASpec =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
+
+/// A computed projection into another model's State. Include its Configuration as
+/// the first element of a (configuration: ..., state: ...) tuple for a configured model.
+@attached(peer)
+public macro Refinement(_ name: StaticString? = nil, behavior: ModelBehavior = .specification) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")

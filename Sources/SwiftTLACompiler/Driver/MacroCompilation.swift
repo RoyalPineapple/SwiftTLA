@@ -27,6 +27,8 @@ package struct GeneratedSurface: Sendable {
     /// The resolved types of local declarations with a possible authored `==` or `hash(into:)` witness.
     package var customEqualityTypes: Set<CompiledValueType> = []
     package var isParameterlessRefinementTarget = false
+    /// Hidden dictionary fields whose refinement input uses their enum's formal labels.
+    package var refinementLabelFields: Set<String> = []
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]
     /// The authored location of each invariant, keyed by the source property name.
@@ -61,6 +63,10 @@ package final class MacroCompilation: Sendable {
     package init(program: IRProgram, surface: GeneratedSurface) throws {
         self.program = program
         self.surface = surface
+        if !surface.refinementLabelFields.isEmpty,
+           !surface.isParameterlessRefinementTarget || !program.layout.parameters.isEmpty {
+            throw CompiledValueType.diagnostic(surface.typeName, "refinementLabels requires a parameterless refinement target")
+        }
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)

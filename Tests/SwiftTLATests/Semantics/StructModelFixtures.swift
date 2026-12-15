@@ -137,10 +137,11 @@ struct StructUnfairCountdown {
     @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
 }
 
-/// The countdown with fairness on the whole model, `@Fairness(.weak)` (TLA+ `WF_vars(Next)`): `Done` holds again.
+/// The countdown with weak fairness on the whole model (TLA+ `WF_vars(Next)`): `Done` holds again.
 @TLAModel
-@Fairness(.weak)
 struct StructNextFairCountdown {
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+
     let start: Int
     var count: Int
 
@@ -155,6 +156,38 @@ struct StructNextFairCountdown {
     }
 
     @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
+}
+
+@TLAModel
+struct QualifiedNextFairCountdown {
+    @SwiftTLAMacros.Fairness var progress: FairnessRule<Action> { .weak(.next) }
+
+    let start: Int
+    var count: Int
+
+    init(start: Int) {
+        self.start = start
+        count = oneOf(0...start)
+    }
+
+    @Action("Tick") mutating func tick() {
+        require(count > 0)
+        count = count - 1
+    }
+
+    @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
+}
+
+@TLAModel
+struct HashCollisionCounter {
+    var value = 0
+
+    @Action("Advance") mutating func advance() {
+        require(value < 2)
+        value += 1
+    }
+
+    @Invariant("BelowTwo") var belowTwo: Bool { value < 2 }
 }
 
 /// `first(where:)!` is TLA+ `CHOOSE`: it must give the member TLC gives, whatever order the Swift set stores its

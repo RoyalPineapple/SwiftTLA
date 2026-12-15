@@ -36,10 +36,12 @@ package struct CompiledVariableLayout: Hashable, Sendable {
     package let resolvedValueType: CompiledValueType?
     package let authoredSwiftType: AuthoredSwiftType?
     package let formalName: String
+    package let isControl: Bool
+    package var exposesPublicState: Bool { declaration.origin == .source && !isControl }
 
     init(id: VariableID, declaration: CompiledDeclaration, displayLabel: String?,
          generatedSwiftType: String?, resolvedValueType: CompiledValueType?,
-         authoredSwiftType: AuthoredSwiftType? = nil, formalName: String? = nil) {
+         authoredSwiftType: AuthoredSwiftType? = nil, formalName: String? = nil, isControl: Bool = false) {
         self.id = id
         self.declaration = declaration
         self.displayLabel = displayLabel
@@ -47,6 +49,7 @@ package struct CompiledVariableLayout: Hashable, Sendable {
         self.resolvedValueType = resolvedValueType
         self.authoredSwiftType = authoredSwiftType
         self.formalName = formalName ?? declaration.name
+        self.isControl = isControl
     }
 }
 
@@ -138,7 +141,7 @@ package struct DeclTable: Hashable, Sendable {
                 displayLabel: variable.displayLabel,
                 generatedSwiftType: variable.generatedSwiftType,
                 resolvedValueType: variable.resolvedValueType,
-                authoredSwiftType: variable.authoredSwiftType, formalName: variable.tlaName
+                authoredSwiftType: variable.authoredSwiftType, formalName: variable.tlaName, isControl: variable.isControl
             )
         }
         let controlLocations = Self.controlLocations(
@@ -253,7 +256,7 @@ package struct DeclTable: Hashable, Sendable {
             }
             return .init(id: variable.id, declaration: variable.declaration, displayLabel: variable.displayLabel,
                 generatedSwiftType: variable.generatedSwiftType, resolvedValueType: variable.resolvedValueType,
-                authoredSwiftType: variable.authoredSwiftType, formalName: name)
+                authoredSwiftType: variable.authoredSwiftType, formalName: name, isControl: variable.isControl)
         }
     }
 

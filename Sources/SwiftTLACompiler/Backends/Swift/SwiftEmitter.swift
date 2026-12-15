@@ -324,7 +324,7 @@ struct SwiftEmitter {
     }
 
     private func stateProjection(_ id: VariableID) -> AuthoredStateProjection? {
-        guard model.authoredHeader?.state != nil, let type = program.variableTypes[id],
+        guard model.authoredHeader?.state != nil, stateMemberNames[id] != nil, let type = program.variableTypes[id],
               let authored = program.layout.variables[id.ordinal].authoredSwiftType else { return nil }
         if case .builder = authored { return nil }
         let computed = computedSwiftType(type)

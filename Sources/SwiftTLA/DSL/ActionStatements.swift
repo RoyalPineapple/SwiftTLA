@@ -12,6 +12,13 @@ public func oneOf<Elements: Sequence>(_ elements: Elements) -> Elements.Element 
     preconditionFailure("oneOf(_:) is only meaningful inside a model action.")
 }
 
+/// An initial sequence selected from `Seq(S)`. A supplied initial state can check membership in this domain.
+public func oneOf<Element: Hashable & Sendable>( // swiftlint:disable:this unavailable_function
+    _ domain: Array<Element>.UnboundedDomain
+) -> [Element] {
+    preconditionFailure("Choose an unbounded sequence through the generated model's initial-state interface.")
+}
+
 /// The values an action parameter ranges over, written on the parameter: `@In(0...2) ballot: Int`, or a model
 /// property by key path, `@In(\Self.ballots) ballot: Int`, which may be computed from the configuration. A Bool or
 /// finite-enum parameter needs none; an Int or String has infinitely many values, so it needs one. Inside the action
@@ -63,4 +70,98 @@ extension Dictionary where Value: Hashable {
             }
         }.reduce(into: Set<Self>()) { $0.insert($1) }
     }
+}
+
+extension Set {
+    /// Every subset of the supplied members, including the empty set and the whole set (TLA+ `SUBSET`).
+    public static func all<Members: Sequence>(subsetsOf members: Members) -> Set<Self> where Members.Element == Element {
+        Set(members).reduce(into: Set<Self>([Self()])) { subsets, member in
+            let additions = subsets.map { $0.union([member]) }
+            subsets.formUnion(additions)
+        }
+    }
+}
+
+extension Array where Element: Hashable {
+    /// All arrays of the requested lengths, allowing repeated elements. A count of zero contributes the empty array.
+    public static func all<Members: Sequence, Counts: Sequence>(of members: Members, counts: Counts) -> Set<Self>
+    where Members.Element == Element, Counts.Element == Int {
+        let alphabet = Set(members)
+        return Set(counts).reduce(into: Set<Self>()) { result, count in
+            precondition(count >= 0, "Array lengths must be nonnegative.")
+            let indices = 0..<count
+            for values in Dictionary.all(from: indices, to: alphabet) {
+                result.insert(indices.map { values[$0]! })
+            }
+        }
+    }
+}
+
+extension Array where Element == Int {
+    /// Every nondecreasing array of the requested lengths, allowing repeated elements.
+    public static func allSorted<Members: Sequence, Counts: Sequence>(of members: Members, counts: Counts) -> Set<Self>
+    where Members.Element == Element, Counts.Element == Int {
+        let lengths = Set(counts)
+        precondition(lengths.allSatisfy { $0 >= 0 }, "Array lengths must be nonnegative.")
+        guard let maximum = lengths.max() else { return [] }
+        let alphabet = Set(members).sorted()
+        var current: [Self] = [[]]
+        var result: Set<Self> = lengths.contains(0) ? [[]] : []
+        for offset in 0..<maximum {
+            current = current.flatMap { prefix in
+                alphabet.filter { member in prefix.last.map { $0 <= member } ?? true }
+                    .map { member in prefix + [member] }
+            }
+            if lengths.contains(offset + 1) { result.formUnion(current) }
+        }
+        return result
+    }
+}
+
+extension Array {
+    /// Combines each element with the result for the suffix to its right.
+    public func foldRight<Result>(
+        _ initial: Result, _ combine: (Element, Result) throws -> Result
+    ) rethrows -> Result {
+        try reversed().reduce(initial) { result, element in try combine(element, result) }
+    }
+
+    /// TLA+ subsequence from the first element through `length`. An upper bound beyond the array is invalid.
+    public func prefix(length: Int) -> [Element] {
+        precondition(length <= count, "The formal prefix length exceeds the sequence length.")
+        return Array(prefix(Swift.max(0, length)))
+    }
+}
+
+extension Array where Element: Hashable & Sendable {
+    /// The finite arrays over an alphabet (TLA+ `Seq`). Membership needs no length bound.
+    /// Use `all(of:counts:)` when the initial state space must be enumerable.
+    public static func all<Members: Sequence>(of members: Members) -> UnboundedDomain where Members.Element == Element {
+        UnboundedDomain(alphabet: Set(members))
+    }
+
+    /// The domain has no finite enumeration for a nonempty alphabet.
+    public struct UnboundedDomain: Sendable {
+        fileprivate let alphabet: Set<Element>
+
+        public func contains(_ candidate: [Element]) -> Bool {
+            candidate.allSatisfy(alphabet.contains)
+        }
+    }
+}
+
+/// Evaluate the TLC diagnostic operation in a model's checking context.
+public func printValue<Value: TLAValueType>(_ value: Value) -> Bool { // swiftlint:disable:this unavailable_function
+    preconditionFailure("Evaluate PrintT through the checker.")
+}
+
+public func printValue<Value: TLAValueType, Result: TLAValueType>( // swiftlint:disable:this unavailable_function
+    _ value: Value, returning result: Result
+) -> Result {
+    preconditionFailure("Evaluate Print through the checker.")
+}
+
+/// Sample one element using the checking context's random stream.
+public func randomElement<Member>(from domain: Set<Member>) -> Member { // swiftlint:disable:this unavailable_function
+    preconditionFailure("Evaluate RandomElement through the checker.")
 }

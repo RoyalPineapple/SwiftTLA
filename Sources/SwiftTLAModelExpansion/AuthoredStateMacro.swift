@@ -114,24 +114,42 @@ extension FormalNameExpansion {
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         // `@Action` and `@Invariant` mark a struct model's methods and properties; the compiler reads them from syntax.
         switch SourceDeclarationTypes.attributeName(node) {
+        case "Control":
+            guard let variable = declaration.as(VariableDeclSyntax.self),
+                  variable.bindingSpecifier.text == "var", variable.bindings.count == 1,
+                  variable.bindings.first?.accessorBlock == nil,
+                  !variable.modifiers.contains(where: { $0.name.text == "static" }),
+                  isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Control on a stored var of a @TLAModel struct.", source: node)
+            }
+            return []
+        case "Refinement":
+            guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Refinement on a computed state projection of a @TLAModel struct.",
+                    source: node.trimmedDescription)
+            }
+            return []
         case "Action":
             guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 throw SourceParseDiagnostic(message: "Put @Action on a mutating method of a @TLAModel struct.", source: node.trimmedDescription)
             }
             return []
-        case "Invariant":
+        case "Symmetry":
             guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
-                throw SourceParseDiagnostic(message: "Put @Invariant on a Bool property of a @TLAModel struct.", source: node.trimmedDescription)
+                throw SourceParseDiagnostic(message: "Put @Symmetry on a set property of a @TLAModel struct.", source: node.trimmedDescription)
             }
             return []
-        case "Fairness":
-            guard isTLAModelStruct(Syntax(declaration)) else {
-                throw SourceParseDiagnostic(message: "Put @Fairness on a @TLAModel struct.", source: node.trimmedDescription)
+        case "Invariant", "Reachable", "Assumption", "Constraint":
+            guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
+                let name = node.attributeName.trimmedDescription
+                throw SourceParseDiagnostic(message: "Put @\(name) on a Bool property of a @TLAModel struct.", source: node.trimmedDescription)
             }
             return []
-        case "Temporal":
-            guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
-                throw SourceParseDiagnostic(message: "Put @Temporal on a TemporalProperty property of a @TLAModel struct.",
+        case "Temporal", "Fairness":
+            guard declaration.is(VariableDeclSyntax.self) || declaration.is(FunctionDeclSyntax.self),
+                  isModelStruct(context.lexicalContext.first) else {
+                let name = node.attributeName.trimmedDescription
+                throw SourceParseDiagnostic(message: "Put @\(name) on a property or single-parameter method of a @TLAModel struct.",
                     source: node.trimmedDescription)
             }
             return []

@@ -1153,3 +1153,17 @@ public enum _NativeMachineOperations: Sendable {
 }
 
 extension _NativeMachineOperations.CandidateSet: Sendable where Candidate: Sendable {}
+
+/// Sums a function over a finite domain. Opposite signs cancel before the final
+/// addition so a representable sum does not depend on the set's iteration order.
+public func sum<Key: Hashable>(_ function: [Key: Int], over domain: Set<Key>) -> Int {
+    let values = domain.map { key -> Int in
+        guard let value = function[key] else { preconditionFailure("Missing summation key") }
+        return value
+    }
+    do {
+        return try _NativeMachineOperations.sum(values)
+    } catch {
+        preconditionFailure("Integer sum outside the representable range")
+    }
+}
