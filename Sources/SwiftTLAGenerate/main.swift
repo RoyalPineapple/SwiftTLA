@@ -5,7 +5,8 @@ import SwiftTLAModelExpansion
 
 // swifttla-generate MODEL.swift [OUTPUT.swift]
 //
-// Expands SwiftTLA macros in one engine model source file and writes plain Swift.
+// Expands SwiftTLA macros in one engine source file, a model or the shared declarations models link,
+// and writes plain Swift.
 // The output needs no macro plugin, so it can be committed into a target the
 // plugin itself depends on.
 
@@ -29,7 +30,7 @@ do {
 }
 let context = BasicMacroExpansionContext(
     sourceFiles: [file: .init(moduleName: "SwiftTLA", fullFilePath: inputURL.lastPathComponent)])
-let expansion = Result { try MacroExpansionHost.expandEngineModel(file, in: context) }
+let expansion = Result { try MacroExpansionHost.expandEngineSource(file, in: context) }
 let errors = context.diagnostics.filter { $0.diagMessage.severity == .error }
 guard errors.isEmpty else {
     fail(errors.map { "\(inputURL.lastPathComponent): \($0.message)" }.joined(separator: "\n"))

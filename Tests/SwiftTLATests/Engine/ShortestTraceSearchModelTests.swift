@@ -15,7 +15,7 @@ private struct SearchResult: Equatable {
 }
 
 /// Breadth-first search in plain Swift, with states numbered from zero. It stops when it discovers the goal.
-private func plainSearch(_ graph: NumberedGraph, goal: Int?) -> SearchResult {
+private func plainSearch(_ graph: SearchGraph, goal: Int?) -> SearchResult {
     let count = graph.successors.count
     var firstEdge = [0]
     for targets in graph.successors { firstEdge.append(firstEdge[firstEdge.count - 1] + targets.count) }
@@ -56,7 +56,7 @@ private func plainSearch(_ graph: NumberedGraph, goal: Int?) -> SearchResult {
 }
 
 /// Runs the generated machine to its end.
-private func generatedSearch(_ graph: NumberedGraph, goal: Int?) throws -> SearchResult {
+private func generatedSearch(_ graph: SearchGraph, goal: Int?) throws -> SearchResult {
     var machine = try SwiftTLAEngineModels.ShortestTraceSearch.Machine.makeMachine(configuration: graph.configuration(goal: goal))
     let bound = machine.configuration.stepBound
     let steps = try machine.runToCompletion(maximumSteps: bound)
@@ -69,15 +69,15 @@ private func generatedSearch(_ graph: NumberedGraph, goal: Int?) throws -> Searc
 }
 
 /// Every goal to search for in a graph: none, then each state.
-private func goals(_ graph: NumberedGraph) -> [Int?] { [nil] + graph.successors.indices.map { $0 } }
+private func goals(_ graph: SearchGraph) -> [Int?] { [nil] + graph.successors.indices.map { $0 } }
 
-private func scenario(_ graph: NumberedGraph, goal: Int?) -> SwiftTLAEngineModels.ShortestTraceSearch.Machine.ValidationScenario {
+private func scenario(_ graph: SearchGraph, goal: Int?) -> SwiftTLAEngineModels.ShortestTraceSearch.Machine.ValidationScenario {
     .run("search", configuration: graph.configuration(goal: goal),
          checking: Set(SwiftTLAEngineModels.ShortestTraceSearch.Machine.Property.allCases))
 }
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
-private func violation(_ graph: NumberedGraph, goal: Int?) throws -> String? {
+private func violation(_ graph: SearchGraph, goal: Int?) throws -> String? {
     let report = try scenario(graph, goal: goal).checkReport(maximumStates: 512)
     guard case .exhausted(let reached) = report.outcome else { return report.description }
     return reached.temporalResults[.terminates]?.status == .satisfied ? nil : "the run does not always end"
@@ -86,7 +86,7 @@ private func violation(_ graph: NumberedGraph, goal: Int?) throws -> String? {
 /// Graphs of four states checked by `checksSampledFourStateGraphs`, out of 2^20 with their sets of initial states.
 private let sampledFourStateGraphs = 1_000
 
-private let fixedGraphs: [NumberedGraph] = [
+private let fixedGraphs: [SearchGraph] = [
     .init(successors: [], initial: []),
     .init(successors: [[]], initial: []),
     .init(successors: [[0]], initial: [0, 0]),
@@ -127,7 +127,7 @@ struct ShortestTraceSearchModelTests {
     @Test("a run to completion leaves what plain Swift computes, on seeded random graphs")
     func searchesSeededRandomGraphs() throws {
         var generator = SeededGenerator(state: 0x5EED_B0F5)
-        func graph(states: Int, edges: Int, initial: Int) -> NumberedGraph {
+        func graph(states: Int, edges: Int, initial: Int) -> SearchGraph {
             var successors = [[Int]](repeating: [], count: states)
             guard states > 0 else { return .init(successors: successors, initial: []) }
             for _ in 0..<edges {
@@ -154,7 +154,7 @@ struct ShortestTraceSearchModelTests {
     @Test("on every graph of up to three states the levels are the fewest edges from an initial state",
           arguments: 0...3)
     func levelsAreFewestEdges(count: Int) throws {
-        for graph in NumberedGraph.all(count: count) {
+        for graph in SearchGraph.all(count: count) {
             let distance = graph.fewestEdges()
             let whole = try generatedSearch(graph, goal: nil)
             #expect(whole.level == distance.map { $0.map { $0 + 1 } ?? 0 }, "\(graph)")
@@ -171,7 +171,7 @@ struct ShortestTraceSearchModelTests {
     @Test("a check of every graph of up to three states, every set of initial states and every goal finds no violation and every run ends",
           arguments: 0...3)
     func checksEverySmallGraph(count: Int) throws {
-        let graphs = NumberedGraph.all(count: count)
+        let graphs = SearchGraph.all(count: count)
         // Each pair of states has an edge or not, and each state is initial or not.
         #expect(graphs.count == 1 << (count * count + count))
         for graph in graphs {
@@ -186,7 +186,7 @@ struct ShortestTraceSearchModelTests {
     func checksSampledFourStateGraphs() throws {
         var generator = SeededGenerator(state: 0xF0_0125)
         for _ in 0..<sampledFourStateGraphs {
-            let graph = NumberedGraph(count: 4, edges: Int.random(in: 0..<(1 << 16), using: &generator),
+            let graph = SearchGraph(count: 4, edges: Int.random(in: 0..<(1 << 16), using: &generator),
                                       initial: Int.random(in: 1..<(1 << 4), using: &generator))
             for goal in goals(graph) {
                 let defect = try violation(graph, goal: goal)
@@ -253,7 +253,7 @@ struct ShortestTraceSearchModelTests {
     func catchesALevelThatIsNotIncremented() throws {
         typealias Machine = LevelKeepingTraceSearch.Machine
         // State 2 is found from state 1 and wrongly stays at level one.
-        let graph = NumberedGraph(successors: [[1], []], initial: [0])
+        let graph = SearchGraph(successors: [[1], []], initial: [0])
         let search = graph.configuration(goal: 1)
         let defective = Machine.ValidationScenario.run("levelKept",
             configuration: .init(stateCount: search.stateCount, offsets: search.offsets, targets: search.targets,

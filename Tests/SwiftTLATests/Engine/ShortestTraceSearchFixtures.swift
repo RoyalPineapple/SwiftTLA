@@ -4,7 +4,7 @@ import SwiftTLAMacros
 
 /// A directed graph as plain Swift keeps it: states are numbered from zero, and `successors[state]`
 /// lists the targets of its edges in order. An edge may repeat and may lead to its own source.
-struct NumberedGraph: Sendable, CustomStringConvertible {
+struct SearchGraph: Sendable, CustomStringConvertible {
     var successors: [[Int]]
     var initial: [Int]
 
@@ -34,9 +34,9 @@ struct NumberedGraph: Sendable, CustomStringConvertible {
     }
 
     /// Every graph on `count` states with no repeated edge, with every set of initial states.
-    static func all(count: Int) -> [NumberedGraph] {
+    static func all(count: Int) -> [SearchGraph] {
         (0..<(1 << (count * count))).flatMap { edges in
-            (0..<(1 << count)).map { initial in NumberedGraph(count: count, edges: edges, initial: initial) }
+            (0..<(1 << count)).map { initial in SearchGraph(count: count, edges: edges, initial: initial) }
         }
     }
 

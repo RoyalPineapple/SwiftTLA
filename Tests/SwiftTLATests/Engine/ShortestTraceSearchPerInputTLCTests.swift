@@ -10,7 +10,7 @@ struct ShortestTraceSearchPerInputTLCTests {
 
     private struct Input {
         let name: String
-        let graph: NumberedGraph
+        let graph: SearchGraph
         let goal: Int?
         // The returned arrays use the machine's one-based numbering and zero for the initial edge.
         let trace: [Int]

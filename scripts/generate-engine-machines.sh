@@ -6,7 +6,9 @@
 #   scripts/generate-engine-machines.sh --check   fail unless the committed machines are a fixed point
 #
 # Each model in Sources/SwiftTLAEngineModels is expanded to plain Swift by swifttla-generate
-# and committed into the runtime, which cannot use the macro plugin itself.
+# and committed into the runtime, which cannot use the macro plugin itself. The shared types and
+# libraries the models link (EngineGraphs.swift) sit beside them and take the same route: the runtime
+# cannot declare them itself, because the macros they use come from a module that depends on it.
 #
 # The compiler runs some of these machines itself (DependencyOrder, ShortestTraceSearch,
 # PostOrderClosure, VisibleSymbols and StronglyConnectedComponents, in Lowerer,
@@ -53,7 +55,7 @@ generate() {
         name="$(basename "$model")"
         "$tool" "$model" "$scratch/expanded.swift"
         # The runtime is the SwiftTLA module, so the generated file imports neither it nor the macros.
-        grep -v -E '^import SwiftTLA(Macros)?$' "$scratch/expanded.swift" > "$1/$name"
+        grep -v -E '^import SwiftTLA(Macros|Declarations)?$' "$scratch/expanded.swift" > "$1/$name"
     done
 }
 
