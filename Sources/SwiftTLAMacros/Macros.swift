@@ -50,6 +50,19 @@ public macro Action(_ name: StaticString) = #externalMacro(module: "SwiftTLAMode
 @attached(peer)
 public macro Action(_ name: StaticString, fairness: ActionFairness) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// Fair only to steps that change `value`: `@Action("Get", fairness: .weak, on: \Self.op)`, TLA+ `WF_op(Get)`.
+@attached(peer)
+public macro Action(_ name: StaticString, fairness: ActionFairness, on value: AnyKeyPath) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// Fairness of a struct model as a whole, written on the struct: `@Fairness(.weak)` is TLA+ `WF_vars(Next)`;
+/// `@Fairness(.weak, of: "Send", "Receive")` is fair to the group `Send \/ Receive`; `.weakForEach` is fair to
+/// the group for each choice of the actions' parameters, as PlusCal's `fair process` is for each process.
+@attached(peer)
+public macro Fairness(_ kind: ActionFairness) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+@attached(peer)
+public macro Fairness(_ kind: ActionFairness, of actions: StaticString...) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Marks a Boolean property of a `@TLAModel` struct as the invariant with this TLA+ name.
 @attached(peer)

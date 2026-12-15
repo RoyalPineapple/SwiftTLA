@@ -136,3 +136,51 @@ struct StructUnfairCountdown {
 
     @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
 }
+
+/// The countdown with fairness on the whole model, `@Fairness(.weak)` (TLA+ `WF_vars(Next)`): `Done` holds again.
+@TLAModel
+@Fairness(.weak)
+struct StructNextFairCountdown {
+    let start: Int
+    var count: Int
+
+    init(start: Int) {
+        self.start = start
+        count = oneOf(0...start)
+    }
+
+    @Action("Tick") mutating func tick() {
+        require(count > 0)
+        count = count - 1
+    }
+
+    @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
+}
+
+/// `first(where:)!` is TLA+ `CHOOSE`: it must give the member TLC gives, whatever order the Swift set stores its
+/// members in. TLC chooses the first satisfying member in its own value order, so over {2, 3, 5, 9} with `> 2` that
+/// is 3.
+@TLAModel
+struct StructCanonicalChoice {
+    let members: Set<Int>
+    var chosen = 0
+
+    @Action("Choose") mutating func choose() {
+        require(chosen == 0)
+        chosen = members.first(where: { $0 > 2 })!
+    }
+}
+
+/// `oneOf` in a step has one successor per member. A simulation picks among them by position, so the positions
+/// must be the same for every instance of the same set, or one seed replays as different traces.
+@TLAModel
+struct StructCanonicalPick {
+    let members: Set<Int>
+    var picked = 0
+
+    @Action("Pick") mutating func pick() {
+        require(picked == 0)
+        let member = oneOf(members)
+        picked = member
+    }
+}

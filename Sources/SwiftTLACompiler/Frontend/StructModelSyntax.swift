@@ -23,6 +23,8 @@ package struct StructModelSyntax {
         let parameters: [Parameter]
         /// `fairness:` on the attribute: `weak`, `strong`, `weakForEach` or `strongForEach`.
         let fairness: String?
+        /// `on: \Self.value`: fair only to steps that change the value.
+        let fairnessProjection: ExprSyntax?
         var body: CodeBlockItemListSyntax { function.body?.statements ?? [] }
     }
 
@@ -42,6 +44,13 @@ package struct StructModelSyntax {
     let invariants: [InvariantProperty]
     /// `@Temporal("Name") var name: TemporalProperty { ... }`: read like an invariant, decoded as a temporal formula.
     let temporals: [InvariantProperty]
+    /// `@Fairness(.weak)` (all of Next) or `@Fairness(.weak, of: "A", "B")` (a group) on the struct.
+    package struct ModelFairness {
+        let kind: String
+        let actions: [String]
+        let attribute: AttributeSyntax
+    }
+    let fairness: [ModelFairness]
     /// The start of each state property that `init` sets, by name.
     let initialValues: [String: ExprSyntax]
 
@@ -129,7 +138,7 @@ package struct StructModelSyntax {
         let initialValues = try initializers.first.map { try Self.initialValues($0, configuration: configuration) } ?? [:]
         return Self(model: model, stateFields: state, configurationFields: configuration, constants: constants,
             derived: derived, actions: actions, invariants: invariants, temporals: temporals,
-            initialValues: initialValues)
+            fairness: try modelFairness(model), initialValues: initialValues)
     }
 
     /// An `init` takes each configuration input by name and sets each state property it does not declare a value for:
@@ -164,6 +173,42 @@ package struct StructModelSyntax {
             }
         }
         return values
+    }
+
+    /// The kind a fairness argument names: `.weak`, `.strong`, `.weakForEach` or `.strongForEach`.
+    private static func fairnessKind(_ expression: ExprSyntax) throws -> String {
+        guard let kind = expression.as(MemberAccessExprSyntax.self), kind.base == nil,
+              ["weak", "strong", "weakForEach", "strongForEach"].contains(kind.declName.baseName.text) else {
+            throw SourceParseDiagnostic(message: "Fairness is `.weak`, `.strong`, `.weakForEach` or `.strongForEach`.",
+                source: expression)
+        }
+        return kind.declName.baseName.text
+    }
+
+    private static func modelFairness(_ model: StructDeclSyntax) throws -> [ModelFairness] {
+        try model.attributes.compactMap { $0.as(AttributeSyntax.self) }
+            .filter { $0.attributeName.trimmedDescription == "Fairness" }
+            .map { attribute in
+                let arguments = Array(attribute.arguments?.as(LabeledExprListSyntax.self) ?? [])
+                guard let first = arguments.first, first.label == nil,
+                      arguments.dropFirst().enumerated().allSatisfy({ $0.offset == 0 ? $0.element.label?.text == "of" : $0.element.label == nil })
+                else {
+                    throw SourceParseDiagnostic(message: "Write model fairness as `@Fairness(.weak)` or "
+                        + "`@Fairness(.weak, of: \"Send\", \"Receive\")`.", source: attribute)
+                }
+                let kind = try fairnessKind(first.expression)
+                let actions = try arguments.dropFirst().map { argument -> String in
+                    guard let name = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
+                        throw SourceParseDiagnostic(message: "Name each action of a fairness group by its TLA+ name.",
+                            source: argument)
+                    }
+                    return name
+                }
+                if actions.isEmpty, kind.hasSuffix("ForEach") {
+                    throw SourceParseDiagnostic(message: "`\(kind)` is for a group: name its actions with `of:`.", source: attribute)
+                }
+                return ModelFairness(kind: kind, actions: actions, attribute: attribute)
+            }
     }
 
     private static func assignment(_ item: CodeBlockItemSyntax) -> (target: ExprSyntax, value: ExprSyntax)? {
@@ -234,18 +279,15 @@ package struct StructModelSyntax {
               let formalName = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !formalName.isEmpty else {
             throw SourceParseDiagnostic(message: "Name the action's TLA+ operator first: @Action(\"Name\").", source: attribute)
         }
-        var fairness: String?
-        for extra in arguments.dropFirst() {
-            let kinds = ["weak", "strong", "weakForEach", "strongForEach"]
-            guard extra.label?.text == "fairness", fairness == nil,
-                  let kind = extra.expression.as(MemberAccessExprSyntax.self), kind.base == nil,
-                  kinds.contains(kind.declName.baseName.text) else {
-                throw SourceParseDiagnostic(message: "After its name an @Action takes only `fairness: .weak` (or `.strong`, "
-                    + "`.weakForEach`, `.strongForEach`); write a parameter's domain on the parameter: `@In(0...2) ballot: Int`.",
-                    source: extra)
-            }
-            fairness = kind.declName.baseName.text
+        let extras = Array(arguments.dropFirst())
+        guard extras.map({ $0.label?.text }) == [] || extras.map({ $0.label?.text }) == ["fairness"]
+                || extras.map({ $0.label?.text }) == ["fairness", "on"] else {
+            throw SourceParseDiagnostic(message: "After its name an @Action takes only `fairness: .weak` and, to be fair only "
+                + "to steps that change a value, `on: \\Self.value`; write a parameter's domain on the parameter: "
+                + "`@In(0...2) ballot: Int`.", source: extras[0])
         }
+        let fairness = try extras.first.map { try fairnessKind($0.expression) }
+        let fairnessProjection = extras.dropFirst().first?.expression
         var parameters: [Parameter] = []
         for parameter in function.signature.parameterClause.parameters {
             let name = (parameter.secondName ?? parameter.firstName).text
@@ -266,7 +308,7 @@ package struct StructModelSyntax {
             parameters.append(Parameter(label: label, name: name, type: parameter.type, domain: domain, syntax: parameter))
         }
         return ActionMethod(function: function, formalName: formalName, swiftName: function.name.text, parameters: parameters,
-            fairness: fairness)
+            fairness: fairness, fairnessProjection: fairnessProjection)
     }
 
     private static func invariantProperty(

@@ -124,6 +124,11 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @Invariant on a Bool property of a @TLAModel struct.", source: node.trimmedDescription)
             }
             return []
+        case "Fairness":
+            guard isTLAModelStruct(Syntax(declaration)) else {
+                throw SourceParseDiagnostic(message: "Put @Fairness on a @TLAModel struct.", source: node.trimmedDescription)
+            }
+            return []
         case "Temporal":
             guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 throw SourceParseDiagnostic(message: "Put @Temporal on a TemporalProperty property of a @TLAModel struct.",

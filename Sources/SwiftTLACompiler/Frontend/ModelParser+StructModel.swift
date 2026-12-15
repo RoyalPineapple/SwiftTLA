@@ -102,12 +102,40 @@ extension ParserSession {
             guard let step = parseActionMethod(action, model: model.typeName, into: &components) else { continue }
             components.sourceAtomicSteps.append(step)
             let name = step.model.label.name
-            switch action.fairness {
-            case "weak"?: components.fairness.append(.weakFairness(name))
-            case "strong"?: components.fairness.append(.strongFairness(name))
-            case "weakForEach"?: components.fairness.append(.weakFairnessEachAction(name))
-            case "strongForEach"?: components.fairness.append(.strongFairnessEachAction(name))
-            default: break
+            let condition: FairnessCondition? = switch action.fairness {
+            case "weak"?: .weakFairness(name)
+            case "strong"?: .strongFairness(name)
+            case "weakForEach"?: .weakFairnessEachAction(name)
+            case "strongForEach"?: .strongFairnessEachAction(name)
+            default: nil
+            }
+            guard var condition else { continue }
+            if let written = action.fairnessProjection {
+                guard let property = Self.modelPropertyName(in: written, model: model.typeName),
+                      let value = decodeTypedFacadeValue(ExprSyntax(DeclReferenceExprSyntax(baseName: property)),
+                          scope: sourceScope) else {
+                    components.diagnostics.append(.init(message: "Name the value fairness looks at with a key path to a "
+                        + "model property, as in `on: \\Self.op`.", source: written))
+                    continue
+                }
+                condition = .projected(condition, value)
+            }
+            components.fairness.append(condition)
+        }
+        let actionNames = Set(model.actions.map(\.formalName))
+        for fairness in model.fairness {
+            if let unknown = fairness.actions.first(where: { !actionNames.contains($0) }) {
+                components.diagnostics.append(.init(message: "'\(unknown)' is not an @Action of this model.",
+                    source: fairness.attribute))
+                continue
+            }
+            switch (fairness.kind, fairness.actions.count == 0) {
+            case ("weak", true): components.fairness.append(.weakFairnessNext)
+            case ("strong", true): components.fairness.append(.strongFairnessNext)
+            case ("weak", false): components.fairness.append(.weakFairnessActionGroup(fairness.actions))
+            case ("strong", false): components.fairness.append(.strongFairnessActionGroup(fairness.actions))
+            case ("weakForEach", _): components.fairness.append(.weakFairnessEachActionGroup(fairness.actions))
+            default: components.fairness.append(.strongFairnessEachActionGroup(fairness.actions))
             }
         }
         for temporal in model.temporals {

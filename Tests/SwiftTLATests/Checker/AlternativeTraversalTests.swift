@@ -146,9 +146,7 @@ struct AlternativeTraversalTests {
         #expect(body.contains("_branchUpdates.removeAll(keepingCapacity: true)"))
         #expect(body.contains("{ _branchUpdates.append($0) }"))
         #expect(body.contains("if let _firstFailure { throw _firstFailure }"))
-        // The existential iterates its domain as stored, unsorted, with its binder as the loop variable: the order of
-        // successors does not change the graph.
-        #expect(!body.contains(".sorted(by:"))
+        // The existential iterates its domain with its binder as the loop variable.
         #expect(body.split(separator: "\n").contains { $0.hasPrefix("for ") && $0.contains(" in ") && !$0.contains("_update") })
     }
 

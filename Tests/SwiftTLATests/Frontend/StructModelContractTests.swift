@@ -54,5 +54,13 @@ struct StructModelContractTests {
             return
         }
         #expect(unfairGraph.temporalResults[.Done]?.status == .violated)
+
+        let nextFair = try StructNextFairCountdown.Machine.ValidationScenario.run("next", configuration: .init(start: 3),
+            checking: [.Done], deadlock: nil).checkReport(maximumStates: 100)
+        guard case .exhausted(let nextFairGraph) = nextFair.outcome else {
+            Issue.record("\(nextFair)")
+            return
+        }
+        #expect(nextFairGraph.temporalResults[.Done]?.status == .satisfied)
     }
 }
