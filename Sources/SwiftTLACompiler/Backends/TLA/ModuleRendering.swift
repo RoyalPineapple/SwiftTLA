@@ -821,7 +821,7 @@ extension CompiledModuleMetadata {
             func group(_ elements: [String]) {
                 guard !elements.isEmpty else { return }
                 completed += elements.map(Section.rendered)
-                completed.append(.trivia([]))
+                completed.append(.blank)
             }
             // Outlined definitions can contain a fold, so FoldRight comes first.
             if let foldRight = renderer.foldRightDefinition() { group([foldRight]) }
@@ -829,14 +829,14 @@ extension CompiledModuleMetadata {
             group(renderer.outlineDefinitions + (renderer.shapeOperators?.definitions ?? [])
                 + renderer.checkedCallDeclarations())
             for replacement in renderedFormalModuleReplacements { group([replacement]) }
-            for definition in definitionsBeforeInstances { completed += [definition, .trivia([])] }
+            for definition in definitionsBeforeInstances { completed += [definition, .blank] }
             group(recursiveFunctions)
             if !instancesAfterBehavior {
-                for instance in instances { completed += [instance, .trivia([])] }
+                for instance in instances { completed += [instance, .blank] }
             }
             completed += lines
             if instancesAfterBehavior && !isLibraryModule {
-                for instance in instances { completed += [instance, .trivia([])] }
+                for instance in instances { completed += [instance, .blank] }
             }
             return TLAModuleSource(name: name,
                 headerComments: renderer.configuredInt64 == nil ? [] : [ConfiguredInt64.declaration],
@@ -844,7 +844,7 @@ extension CompiledModuleMetadata {
         }
 
         lines += try renderer.assumptions(behavior).map(Section.rendered)
-        if behavior.assume != nil { lines.append(.trivia([])) }
+        if behavior.assume != nil { lines.append(.blank) }
 
         var occupied = renderer.reservedNames.union(renderer.bindings.binders.values)
             .union(renderer.bindings.operatorNames.values)
@@ -854,7 +854,7 @@ extension CompiledModuleMetadata {
             .union(renderedActions.flatMap(\.calls).map(\.renderedName))
         if !isLibraryModule, varNames.count > 1, !occupied.contains("vars") {
             lines.append(try .definition("vars", body: .tuple(varNames.map(TLAExpressionSource.reference))))
-            lines.append(.trivia([]))
+            lines.append(.blank)
             occupied.insert("vars")
         }
         var evaluationFailureDeclarations: [String] = []
@@ -1047,17 +1047,17 @@ extension CompiledModuleMetadata {
             evaluationFailureDeclarations.append(declaration)
             evaluationInvariant = name
         }
-        lines.append(.trivia([]))
+        lines.append(.blank)
 
         lines.append(contentsOf: renderedInvariants)
-        if !renderedInvariants.isEmpty { lines.append(.trivia([])) }
+        if !renderedInvariants.isEmpty { lines.append(.blank) }
         if let renderedConstraint {
             lines.append(renderedConstraint)
-            lines.append(.trivia([]))
+            lines.append(.blank)
         }
         if let renderedActionConstraint {
             lines.append(renderedActionConstraint)
-            lines.append(.trivia([]))
+            lines.append(.blank)
         }
         guard !isLibraryModule else {
             return DirectModuleOutput(source: completedSource(), evaluationFailureDeclarations: evaluationFailureDeclarations,
@@ -1156,7 +1156,7 @@ extension CompiledModuleMetadata {
             }
         }
         lines.append(try RenderedSpecificationDefinition.initialization(predicates: initialPredicates))
-        lines.append(.trivia([]))
+        lines.append(.blank)
 
         // shortcut: prefixes without a definedness rule still need outcome lowering.
         func isTotalInitialExpression(_ expression: IRExpr) -> Bool {
@@ -1433,13 +1433,13 @@ extension CompiledModuleMetadata {
             occupied.insert(name)
             lines.append(.rendered("\(name) == UNION {\(initialFailureEventExpressions.joined(separator: ", "))}"))
         }
-        if lines.last != .trivia([]) { lines.append(.trivia([])) }
+        if lines.last != .blank { lines.append(.blank) }
 
         let invocations = renderedActions
             .filter { $0.sourceName.isEmpty == false }
             .flatMap { $0.symbolicInvocation.map { [$0] } ?? $0.calls.map { .reference($0.renderedName) } }
         if let next = try Section.next(invocations: invocations) { lines.append(next) }
-        lines.append(.trivia([]))
+        lines.append(.blank)
 
         let specifications = [(layout.specificationName, behavior.fairness)]
             + behavior.fairnessProfiles.map { ($0.operatorName, $0.fairness) }
@@ -1451,7 +1451,7 @@ extension CompiledModuleMetadata {
         }
         for definition in specificationDefinitions {
             lines.append(try definition.source())
-            lines.append(.trivia([]))
+            lines.append(.blank)
         }
         for view in behavior.validationViews {
             lines.append(try .definition("__SwiftTLAView\(view.index)", body: renderer.stateSource(view.expression)))
@@ -1462,10 +1462,10 @@ extension CompiledModuleMetadata {
             }
         }
         if !behavior.validationViews.isEmpty || behavior.validationScenarios.contains(where: { $0.postcondition != nil }) {
-            lines.append(.trivia([]))
+            lines.append(.blank)
         }
         lines.append(contentsOf: renderedTemporalProperties)
-        if !renderedTemporalProperties.isEmpty { lines.append(.trivia([])) }
+        if !renderedTemporalProperties.isEmpty { lines.append(.blank) }
         return DirectModuleOutput(source: completedSource(), evaluationFailureDeclarations: evaluationFailureDeclarations,
             evaluationInvariant: evaluationInvariant, initialFailureAggregate: initialFailureAggregate,
             initialFailureRecord: initialFailureRecord, actionFailures: actionFailures, orderedActionFailures: orderedActionFailures,

@@ -6,18 +6,18 @@ import TLAPlusSyntax
 struct TypedBehaviorDefinitionTests {
     @Test("Behavior combines a selected initial predicate, stuttering frame and fairness as ordered syntax")
     func keepsBehaviorOperandsTyped() throws {
-        let next = ExprSyntax.reference(try IdentifierSyntax(validating: "Next"))
-        let counter = ExprSyntax.reference(try IdentifierSyntax(validating: "counter"))
-        let weak = try FairnessExprSyntax(.weak, frame: counter, action: next).expression
+        let weak = try #require(ExprSyntax.parsed("WF_counter(Next)"))
         let definition = RenderedSpecificationDefinition(name: "Spec", frame: ["counter", "saved"], fairness: [.syntax(weak)])
         let selected = try definition.source(named: "Profile", startingWith: "SelectedInit")
         guard case .syntax(let declarations) = selected,
-              case .definition(let operation)? = declarations.first else {
+              let operation = declarations.first?.as(OperatorDeclSyntax.self) else {
             Issue.record("Expected an operator declaration")
             return
         }
-        let conjunction = try #require(JunctionListExprSyntax(operation.body))
-        #expect(conjunction.elements.map(\.expressionKind) == [.reference, .alwaysStuttering, .fairness])
+        let conjunction = try #require(operation.body.as(ConjunctionExprSyntax.self))
+        let items = conjunction.items.map(\.expression)
+        #expect(items[0].is(GeneralIdentifierExprSyntax.self))
+        #expect(items[1].operatorText == "[]" && items[2].is(FairnessExprSyntax.self))
         #expect(selected.text == """
             Profile ==
               /\\ SelectedInit
@@ -35,7 +35,7 @@ struct TypedBehaviorDefinitionTests {
         let single = try RenderedSpecificationDefinition.initialization(predicates: [.reference("Ready")])
         let list = try RenderedSpecificationDefinition.initialization(predicates: [.reference("Ready"), .reference("Bound")])
         for section in [empty, single, list] {
-            guard case .syntax(let declarations) = section, case .definition(_)? = declarations.first else {
+            guard case .syntax(let declarations) = section, declarations.first?.is(OperatorDeclSyntax.self) == true else {
                 Issue.record("Expected typed initialization")
                 return
             }

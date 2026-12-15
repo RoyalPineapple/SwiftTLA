@@ -51,8 +51,8 @@ package struct ConfiguredInt64 {
     static func literalSyntax(_ value: Int) -> ExprSyntax {
         let word = limbs(value)
         // The wire tag itself must bypass the user-string escape for this prefix.
-        return .tuple([StringLiteralExprSyntax(content: tag).expression]
-            + [word.high, word.first, word.second, word.low].map(TLAValue.integerSyntax))
+        let limbs = [word.high, word.first, word.second, word.low].map { TLAValue.integerSyntax($0).description }
+        return ExprSyntax.parsed("<<\(StringLiteralExprSyntax(content: tag)), \(limbs.joined(separator: ", "))>>")!
     }
 
     package func lessOrEqual(_ lhs: String, _ rhs: String) -> String {
@@ -60,6 +60,6 @@ package struct ConfiguredInt64 {
     }
 
     package var definitions: String {
-        get throws { try definitionSyntax().description }
+        get throws { try definitionSyntax().map(\.description).joined(separator: "\n") }
     }
 }

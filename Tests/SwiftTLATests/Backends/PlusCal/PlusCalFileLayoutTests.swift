@@ -1,5 +1,4 @@
 import Testing
-import TLAPlusSyntax
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import SwiftTLAMacros
@@ -68,8 +67,7 @@ struct PlusCalFileLayoutTests {
             "CONSTANT N", "ASSUME N > 0", "", "VARIABLES x", "", "Limit == N", "", "Inv == x \\in 0..N", "",
             "Init ==\n  /\\ x = 0\n  /\\ Inv", "", "Next ==\n  \\/ x' = Limit\n  \\/ x' = 0", "", "Other == x = 0"
         ].map(TLAModuleSource.Section.rendered)
-        let x = try IdentifierSyntax(validating: "x")
-        body[3] = try .syntax(DeclListSyntax([.variables(VariablesDeclSyntax([x]))]))
+        body[3] = .declaration("VARIABLES x")
         let sections = try PlusCalTranslationSection.split(body: body,
             before: ["CONSTANT N", "ASSUME N > 0", "Limit == 1 + (N - 1)"],
             after: ["Inv == x \\in 0..N", "Other == x = 0"])
@@ -148,11 +146,10 @@ struct PlusCalFileLayoutTests {
 
     @Test("translation marks preserve standalone comments and normalize the split's blank separators")
     func translationTriviaBoundaries() throws {
-        let x = try IdentifierSyntax(validating: "x")
         let body: [TLAModuleSource.Section] = [
-            .trivia([]), .trivia(.lineComment(#"\* payload.SwiftTLA_PlusCalField_DOMAIN"#)), .rendered(""),
-            .syntax(DeclListSyntax([.variables(try VariablesDeclSyntax([x]))])), .trivia([]),
-            .trivia(.blockComment("(* payload.SwiftTLA_PlusCalField_WF_ *)")), .rendered("")
+            .blank, .trivia(#"\* payload.SwiftTLA_PlusCalField_DOMAIN"#), .rendered(""),
+            .declaration("VARIABLES x"), .blank,
+            .trivia("(* payload.SwiftTLA_PlusCalField_WF_ *)"), .rendered("")
         ]
         let sections = try PlusCalTranslationSection.split(body: body, before: [], after: [])
         let module = TLAModuleSource(name: "Boundary", extends: [], sections: PlusCalTranslationSection.markedSections(sections.translation))
@@ -169,7 +166,7 @@ struct PlusCalFileLayoutTests {
 
             """#)
 
-        let empty = try PlusCalTranslationSection.split(body: [.trivia([]), .rendered("")], before: [], after: [])
+        let empty = try PlusCalTranslationSection.split(body: [.blank, .rendered("")], before: [], after: [])
         let emptyModule = TLAModuleSource(name: "Boundary", extends: [], sections: PlusCalTranslationSection.markedSections(empty.translation))
         #expect(emptyModule.text == #"""
             ---- MODULE Boundary ----

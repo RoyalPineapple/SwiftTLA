@@ -1,22 +1,19 @@
 import Testing
-import TLAPlusSyntax
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
 struct PlusCalDependencyPlacementTests {
     @Test("Only actual references pull late declarations into the translation", arguments: [false, true])
     func keepsCommentsAndStringsOutOfDependencyNames(usesTrivia: Bool) throws {
-        let literal = StringLiteralExprSyntax(content: "TypedLabel").expression
-        let quoted = try OperatorDeclSyntax("Quoted", body: literal)
         let selection = "Used == Helper"
         let implementation = "Helper == TRUE"
         let unreferenced = ["TypedLabel == TRUE", "LegacyLabel == TRUE", "CommentLabel == TRUE"]
         let use = usesTrivia ? "\\* CommentLabel\n  Next == Used" : "Next == Used"
         let outsideSelection = usesTrivia ? "(* authored layout *)\n  Used  == Helper" : selection
         let body: [TLAModuleSource.Section] = [
-            .syntax(DeclListSyntax([.definition(quoted)])),
+            .declaration("Quoted == \"TypedLabel\""),
             .rendered("Legacy == \"LegacyLabel\""),
-            .trivia([.lineComment("\\* CommentLabel")]),
+            .trivia("\\* CommentLabel"),
             .rendered(implementation),
             .rendered(selection),
             .rendered(use)
@@ -32,13 +29,10 @@ struct PlusCalDependencyPlacementTests {
 
     @Test("A qualified reference depends on the instance declaration")
     func keepsTheQualifierRatherThanAnUnrelatedLocalDefinition() throws {
-        let expression = try QualifiedReferenceExprSyntax(qualifier: IdentifierSyntax(validating: "Copy"),
-            member: IdentifierSyntax(validating: "Property")).expression
-        let next = try OperatorDeclSyntax("Next", body: expression)
         let instance = try TLAModuleSource.Section.instance("Copy", of: "Target", bindings: [])
         let unrelated = "Property == FALSE"
         let result = try PlusCalTranslationSection.split(
-            body: [instance, .syntax(DeclListSyntax([.definition(next)])), .rendered(unrelated)],
+            body: [instance, .declaration("Next == Copy!Property"), .rendered(unrelated)],
             before: [], after: [instance.text, unrelated])
         #expect(result.after == [unrelated])
         #expect(result.translation.filter { !$0.text.isEmpty }.map(\.text) == [instance.text, "Next == Copy!Property"])

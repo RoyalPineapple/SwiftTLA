@@ -1,5 +1,6 @@
 import TLAPlusParser
 import TLAPlusSyntax
+import TLAPlusSyntaxBuilder
 import SwiftTLA
 
 extension TLAEmitter {
@@ -22,33 +23,33 @@ extension TLAEmitter {
 }
 
 extension TLAModuleSource.Section {
+    /// One declaration: a tree when the source parses without diagnostics, otherwise the source.
+    static func declaration(_ source: String) -> Self {
+        let declaration = DeclSyntax(stringLiteral: source)
+        guard !declaration.hasError, declaration.description == source else { return .rendered(source) }
+        return .syntax([declaration])
+    }
+
+    /// The alias of a typed `INSTANCE` declaration.
+    var instanceAlias: String? {
+        guard case .syntax(let nodes) = self, let instance = nodes.first?.as(ModuleDefinitionDeclSyntax.self) else { return nil }
+        return instance.signature.name.text
+    }
+
     func forwarding(_ member: String, as definition: String, through alias: String) throws -> Self {
-        guard let name = TLAModuleSource.syntaxIdentifier(member),
-              let qualifier = TLAModuleSource.syntaxIdentifier(alias),
-              let declarationName = TLAModuleSource.syntaxIdentifier(definition) else {
+        guard TLAModuleSource.syntaxIdentifier(member) != nil, TLAModuleSource.syntaxIdentifier(alias) != nil,
+              TLAModuleSource.syntaxIdentifier(definition) != nil else {
             throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,
                 path: "instance.\(alias).forwarding.\(definition)", expected: "a valid formal alias, member and definition name",
                 actual: "\(definition) == \(alias)!\(member)", nextSafeAction: "Use valid formal names for the forwarded definition.")
         }
-        let body: ExprSyntax = if case .syntax(let nodes) = self, case .instance(let instance)? = nodes.first {
-            instance.reference(to: name)
-        } else {
-            QualifiedReferenceExprSyntax(qualifier: qualifier, member: name).expression
-        }
-        let declaration = try OperatorDeclSyntax(declarationName.text, body: body)
-        return .syntax(DeclListSyntax([.definition(declaration)]))
+        return .declaration("\(definition) == \(instanceAlias ?? alias)!\(member)")
     }
 
     static func instance(_ alias: String, of module: String,
                          bindings: [(String, TLAExpressionSource)]) throws -> Self {
-        func legacyInstance() -> Self {
-            let replacements = bindings.map { "\($0.0) <- \($0.1)" }
-            return .rendered("\(alias) == INSTANCE \(module)"
-                + (replacements.isEmpty ? "" : " WITH " + replacements.joined(separator: ", ")))
-        }
         let names = bindings.compactMap { TLAModuleSource.syntaxIdentifier($0.0) }
-        guard let aliasName = TLAModuleSource.syntaxIdentifier(alias),
-              let moduleName = TLAModuleSource.syntaxModuleName(module),
+        guard TLAModuleSource.syntaxIdentifier(alias) != nil, TLAModuleSource.syntaxModuleName(module) != nil,
               names.count == bindings.count else {
             throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,
                 path: "instance.\(alias)",
@@ -56,32 +57,20 @@ extension TLAModuleSource.Section {
                 actual: "alias '\(alias)', module '\(module)', parameters \(bindings.map(\.0))",
                 nextSafeAction: "Use valid formal names and resolve the module instance again.")
         }
-        var substitutions: [SubstitutionSyntax] = []
-        for (name, binding) in zip(names, bindings) {
-            guard let expression = try Self.substitutionExpression(binding.1) else { return legacyInstance() }
-            substitutions.append(SubstitutionSyntax(name, value: expression))
-        }
-        let instance = try InstanceDeclSyntax(aliasName.text, module: moduleName, substitutions: substitutions)
-        return .syntax(DeclListSyntax([.instance(instance)]))
+        let replacements = bindings.map { "\($0.0) <- \($0.1)" }
+        let source = "\(alias) == INSTANCE \(module)"
+            + (replacements.isEmpty ? "" : " WITH " + replacements.joined(separator: ", "))
+        // Keep the whole instance at the source boundary when an operand is not one expression.
+        guard try bindings.allSatisfy({ try substitutionExpression($0.1) != nil }) else { return .rendered(source) }
+        return .declaration(source)
     }
 
     static func substitutionExpression(_ operand: TLAExpressionSource) throws -> ExprSyntax? {
         switch operand {
-        case .syntax(let expression):
-            return expression
-        case .text(let legacy):
-            // Some expression families still arrive as legacy spelling. Keep
-            // the whole instance at that boundary when the parser cannot
-            // represent the operand or its trailing trivia as an expression.
-            let parsed = TLAPlusParser.Parser.parseExpression(source: legacy)
-            guard parsed.endOfFileToken.leadingTrivia.isEmpty else { return nil }
-            do {
-                return try parsed.requireCompleteSyntax()
-            } catch is ParseDiagnostic {
-                return nil
-            } catch FragmentParseError.incompleteSyntax {
-                return nil
-            }
+        case .syntax(let expression): expression
+        // Some expression families still arrive as spelling. Keep the whole
+        // instance at that boundary when the parser cannot represent the operand.
+        case .text(let source): ExprSyntax.parsed(source)
         }
     }
 }

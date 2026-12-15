@@ -1,7 +1,8 @@
 import Foundation
 import SwiftTLA
 import SwiftTLACompiler
-import TLCParser
+import TLAPlusParser
+import TLAPlusSyntax
 
 /// Parsed once by the pinned TLC parser; check selection never reparses the model.
 package struct TLCReferenceConfiguration: Decodable, Sendable {
@@ -12,15 +13,13 @@ package struct TLCReferenceConfiguration: Decodable, Sendable {
   package let checksDeadlock: Bool
 
   func selectsBehavior() throws -> Bool {
-    let configuration = TLCParser.Parser.parse(source: declarations)
-    guard let directives = configuration.completeDirectives else {
+    let configuration = Parser.parseConfigFile(source: declarations)
+    guard !configuration.hasError else {
       throw EvidenceFormatError.invalidField(record: "TLC reference configuration", field: "declarations")
     }
-    return directives.contains { directive in
-      switch directive.directiveKind {
-      case .initial, .next, .specification: true
-      default: false
-      }
+    return configuration.directives.contains { directive in
+      guard let keyword = directive.firstToken(viewMode: .sourceAccurate)?.text else { return false }
+      return ["INIT", "NEXT", "SPECIFICATION"].contains(keyword)
     }
   }
 

@@ -1,4 +1,3 @@
-import TLAPlusSyntax
 import SwiftTLA
 
 /// A condition over initial states and the temporal formula selected there.
@@ -22,10 +21,7 @@ public struct _RenderedTemporalObligation: Sendable, Equatable {
     func binding(_ name: String, to value: TLAValue) throws -> Self {
         let argument = TLAExpressionSource.literal(value)
         func bind(_ body: TLAExpressionSource) throws -> TLAExpressionSource {
-            try .assembling([argument, body], spelling: { "LET \(name) == \(argument) IN \(body)" }) {
-                let definition = try OperatorDeclSyntax(name, body: $0[0])
-                return try LetInExprSyntax(definitions: [definition], body: $0[1]).expression
-            }
+            .assembled("LET \(name) == \(argument) IN \(body)")
         }
         return try Self(conditionSource: bind(conditionSource), propertySource: bind(propertySource))
     }

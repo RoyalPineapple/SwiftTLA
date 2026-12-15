@@ -10,15 +10,12 @@ extension TLAModuleSource.Section {
             // Ordered failure scopes still arrive as one formatted action.
             return .rendered("\(name)(\(parameters.joined(separator: ", "))) == \(body)")
         }
-        let parameters = try parameters.map(IdentifierSyntax.init(validating:))
-        let declaration = try OperatorDeclSyntax(name, parameters: parameters, body: expression)
-        return .syntax(DeclListSyntax([.definition(declaration)]))
+        return .declaration("\(name)(\(parameters.joined(separator: ", "))) == \(expression)")
     }
 
     /// An authored sole Next already supplies its definition.
     static func next(invocations: [TLAExpressionSource]) throws -> Self? {
-        if invocations.count == 1, let node = invocations[0].expression,
-           node.expressionKind == .reference, node.tokens().first?.text == "Next" {
+        if invocations.count == 1, invocations[0].expression?.referenceName == "Next" {
             return nil
         }
         return try RenderedSpecificationDefinition.definition(named: "Next", predicates: invocations, junction: .or)

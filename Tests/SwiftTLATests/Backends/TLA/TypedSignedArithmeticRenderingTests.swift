@@ -1,4 +1,5 @@
 import Testing
+import TLAPlusSyntax
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -19,12 +20,12 @@ struct TypedSignedArithmeticRenderingTests {
         let dividendBinding = try #require(remainder.operands.first?.operands.first)
         let divisorBinding = try #require(dividendBinding.operands.last?.operands.first)
         let normalized = try #require(divisorBinding.operands.last?.operands.first)
-        #expect(remainder.expressionKind == .infix(.percent))
-        #expect(dividendBinding.expressionKind == .letIn)
-        #expect(divisorBinding.expressionKind == .letIn)
-        #expect(normalized.expressionKind == .conditional)
-        #expect(normalized.operands.map(\.expressionKind) == [.infix(.lessThan), .infix(.div), .infix(.div)])
-        #expect(normalized.operands[1].operands.map(\.expressionKind) == [.parentheses, .parentheses])
+        #expect(remainder.operatorText == "%")
+        #expect(dividendBinding.is(LetExprSyntax.self))
+        #expect(divisorBinding.is(LetExprSyntax.self))
+        #expect(normalized.is(IfExprSyntax.self))
+        #expect(normalized.operands.map(\.operatorText) == ["<", "\\div", "\\div"])
+        #expect(normalized.operands[1].operands.allSatisfy { $0.is(ParenExprSyntax.self) })
         #expect(source.description ==
             #"((LET __Signed_dividend0_ == (3 + 2) IN (LET __Signed_divisor1 == -2 IN (IF __Signed_divisor1 < 0 THEN (-__Signed_dividend0_) \div (-__Signed_divisor1) ELSE __Signed_dividend0_ \div __Signed_divisor1))) % 3)"#)
     }

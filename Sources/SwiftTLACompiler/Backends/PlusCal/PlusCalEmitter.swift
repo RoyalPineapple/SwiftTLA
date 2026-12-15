@@ -1,5 +1,3 @@
-import PlusCalSyntax
-import TLAPlusParser
 import TLAPlusSyntax
 import SwiftTLA
 
@@ -27,8 +25,7 @@ internal struct PlusCalEmitter {
     let formalRenderer: TLAEmitter
 
     func render() throws -> TLAModuleSource {
-        let algorithm = try algorithmSyntax()
-        let comment = try commentTrivia(algorithm)
+        let comment = try algorithmComment()
         // A definedness guard rendered only in the authored algorithm can request its own helper.
         var support = module.supportDeclarations
         let declared = Set(support)
@@ -43,275 +40,177 @@ internal struct PlusCalEmitter {
         return TLAModuleSource(name: module.name, extends: module.extendsModules, sections: sections)
     }
 
-    private func algorithmSyntax() throws -> AlgorithmSyntax {
+    /// The C-syntax algorithm comment, checked by parsing it as the translator does.
+    private func algorithmComment() throws -> String {
         let plan = module.algorithm
-        let name = try IdentifierSyntax(validating: plan.name)
-        let variables = try declarations(plan.shared)
-        let definitions: DefinitionBlockSyntax?
-        if module.defineDeclarations.isEmpty {
-            definitions = nil
-        } else {
-            let items = try module.defineDeclarations.map { source in
-                let declarations = try Parser.parseDeclarationList(source: source).requireCompleteSyntax()
-                guard declarations.count == 1, let declaration = declarations.positionedElements.first,
-                      let definition = PlusCalSyntax.DefinitionSyntax(declaration), definition.description == source else {
-                    throw incompatibleSyntax("define declaration")
-                }
-                return definition
-            }
-            definitions = try DefinitionBlockSyntax(definitions: DefinitionListSyntax(items))
-                .withBodyTrivia(bodyTrivia(at: 0))
+        var text = "(*--\(plan.sequentialFairness == .weak ? "fair " : "")algorithm \(try name(plan.name)) {"
+        text += try declarations(module.algorithm.shared)
+        if !module.defineDeclarations.isEmpty {
+            text += "\ndefine {" + module.defineDeclarations.map { "\n  " + $0 }.joined() + "\n}"
         }
-        let procedures = try plan.procedures.map(procedure)
-        let fair = plan.sequentialFairness == .weak
+        for procedure in plan.procedures { text += try self.procedure(procedure) }
         if plan.processes.isEmpty {
-            return try AlgorithmSyntax(name: name, variable: variables, definitionBlock: definitions,
-                procedures: procedures, isFair: fair, statements: steps(plan.sequentialSteps))
-                .withBodyTrivia(bodyTrivia(at: 0, beforeOpeningBrace: .newline))
-        }
-        return try AlgorithmSyntax(name: name, variable: variables, definitionBlock: definitions,
-            procedures: procedures, isFair: fair, processes: plan.processes.map(process))
-    }
-
-    private func procedure(_ procedure: CompiledAuthoredPlusCalProcedure) throws -> ProcedureDeclSyntax {
-        let name = try IdentifierSyntax(validating: formalRenderer.procedureName(procedure.id))
-        let parameters = try procedure.parameters.map {
-            try VariableBindingSyntax(name: IdentifierSyntax(validating: formalRenderer.binderName($0)))
-        }
-        return try ProcedureDeclSyntax(name: name, parameters: parameters, localVariables: declarations(procedure.locals),
-            statements: steps(procedure.steps)).withBodyTrivia(bodyTrivia(at: 0, beforeOpeningBrace: .newline))
-    }
-
-    private func process(_ process: CompiledAuthoredPlusCalProcess) throws -> ProcessDeclSyntax {
-        let fairness: ProcessDeclSyntax.Fairness? = switch process.fairness {
-        case .none: nil
-        case .weak: .weak
-        case .strong: .strong
-        }
-        let name = try IdentifierSyntax(validating: process.name)
-        let locals = try declarations(process.locals)
-        let body = try steps(process.steps, fairnessExcluded: process.fairnessExcludedSteps)
-        let op: ProcessDeclSyntax.BindingOperator
-        let domain: ExprSyntax
-        if let id = process.fixedID {
-            op = .equals
-            domain = try expression(id)
+            text += try body(plan.sequentialSteps)
         } else {
-            op = .membership
-            if let members = process.domain.literalSetMembers {
-                domain = try expression(.set(members.map { .literal(try $0.rendered(using: formalRenderer.layout)) }))
-            } else {
-                domain = try expression(process.domain)
-            }
+            for process in plan.processes { text += try self.process(process) }
         }
-        return try ProcessDeclSyntax(name: name, bindingOperator: op, domain: domain, fairness: fairness,
-            localVariables: locals, statements: body).withBodyTrivia(bodyTrivia(at: 0, beforeOpeningBrace: .newline))
+        return text + "\n} *)"
     }
 
-    private func declarations(_ declarations: [CompiledAuthoredPlusCalState]) throws -> VariableDeclSyntax? {
-        guard !declarations.isEmpty else { return nil }
-        return try VariableDeclSyntax(bindings: declarations.map { declaration in
-            let name = try IdentifierSyntax(validating: formalRenderer.variableName(declaration.variable))
+    private func procedure(_ procedure: CompiledAuthoredPlusCalProcedure) throws -> String {
+        let procedureName = try name(formalRenderer.procedureName(procedure.id))
+        let parameters = try procedure.parameters.map { try name(formalRenderer.binderName($0)) }
+        return "\n\nprocedure \(procedureName)(\(parameters.joined(separator: ", ")))" + (try declarations(procedure.locals))
+            + (try body(procedure.steps))
+    }
+
+    private func process(_ process: CompiledAuthoredPlusCalProcess) throws -> String {
+        let fairness = switch process.fairness {
+        case .none: ""
+        case .weak: "fair "
+        case .strong: "fair+ "
+        }
+        let binding: String
+        if let id = process.fixedID {
+            binding = "= " + (try expression(id))
+        } else if let members = process.domain.literalSetMembers {
+            binding = "\\in " + (try TLAExpressionSource.set(members.map { .literal(try $0.rendered(using: formalRenderer.layout)) }).description)
+        } else {
+            binding = "\\in " + (try expression(process.domain))
+        }
+        return "\n\n\(fairness)process (\(try name(process.name)) \(binding))" + (try declarations(process.locals))
+            + (try body(process.steps, fairnessExcluded: process.fairnessExcludedSteps))
+    }
+
+    private func declarations(_ declarations: [CompiledAuthoredPlusCalState]) throws -> String {
+        guard !declarations.isEmpty else { return "" }
+        let bindings = try declarations.map { declaration in
+            let variable = try name(formalRenderer.variableName(declaration.variable))
             switch declaration.initialization {
-            case .expression(let value): return try .init(name: name, initialValue: expression(value))
-            case .memberOf(let set): return try .init(name: name, initialValue: expression(set), initializer: .membership)
+            case .expression(let value): return "\n  \(variable) = \(try expression(value))"
+            case .memberOf(let set): return "\n  \(variable) \\in \(try expression(set))"
             }
-        })
+        }
+        return "\nvariables" + bindings.joined(separator: ",") + ";"
     }
 
-    private func steps(_ steps: [CompiledAuthoredPlusCalStep], fairnessExcluded: Set<ControlLocationID> = []) throws -> [StatementSyntax] {
-        try steps.flatMap { step -> [StatementSyntax] in
-            let label = try IdentifierSyntax(validating: formalRenderer.controlLocationFormalName(step.label))
-            let modifier: LabeledStmtSyntax.Modifier? = fairnessExcluded.contains(step.label) ? .minus : nil
+    /// A process, procedure or sequential body: labels at two spaces, their statements at four.
+    private func body(_ steps: [CompiledAuthoredPlusCalStep], fairnessExcluded: Set<ControlLocationID> = []) throws -> String {
+        var text = "\n{"
+        for step in steps {
+            let label = try name(formalRenderer.controlLocationFormalName(step.label))
+                + (fairnessExcluded.contains(step.label) ? ":-" : ":")
             if let condition = step.loopCondition {
-                let predicate = try expression(condition)
-                let body = try statements(step.statements, indent: 4)
-                let loop = try WhileStmtSyntax(condition: predicate, statements: body).withBodyTrivia(bodyTrivia(at: 2))
-                return [.labeled(.init(label: label, modifier: modifier, statement: .whileLoop(loop)))]
+                text += "\n  \(label) while (\(try expression(condition))) {"
+                    + (try statements(step.statements, indent: 4)) + "\n  };"
+            } else {
+                guard !step.statements.isEmpty else { throw incompatibleSyntax("empty labeled step") }
+                text += "\n  \(label)" + (try statements(step.statements, indent: 4))
             }
-            let body = try statements(step.statements, indent: 4)
-            guard let first = body.first else { throw incompatibleSyntax("empty labeled step") }
-            let labeled = try LabeledStmtSyntax(label: label, modifier: modifier, statement: first)
-                .withStatementTrivia(.newline + .spaces(4))
-            return [.labeled(labeled)] + body.dropFirst()
         }
+        return text + "\n}"
     }
 
-    private func statements(_ statements: [CompiledAuthoredPlusCalStatement], indent: Int) throws -> [StatementSyntax] {
-        enum Work {
-            case visit(CompiledAuthoredPlusCalStatement, Int)
-            case assemble(Int, (ArraySlice<[StatementSyntax]>) throws -> [StatementSyntax])
-        }
-        var pending: [Work] = statements.reversed().map { .visit($0, indent) }
-        var results: [[StatementSyntax]] = []
-        while let work = pending.popLast() {
-            switch work {
-            case .assemble(let count, let combine):
-                let combined = try combine(results.suffix(count))
-                results.removeLast(count)
-                results.append(combined)
-            case .visit(let statement, let indent):
-                switch statement {
-                case .letBinding(let binder, let value, let body):
-                    let name = try IdentifierSyntax(validating: formalRenderer.binderName(binder))
-                    let guards = try definedness(of: value)
-                    let value = try expression(value)
-                    pending.append(.assemble(body.count) { children in
-                        let with = try WithStmtSyntax(name: name, bindingOperator: .equals, domain: value,
-                            statements: children.flatMap { $0 }, trailingSemicolon: true).withBodyTrivia(bodyTrivia(at: indent))
-                        return guards + [.with(with)]
-                    })
-                    pending += body.reversed().map { .visit($0, indent + 2) }
-                case .with(let binder, let domain, let body):
-                    let name = try IdentifierSyntax(validating: formalRenderer.binderName(binder))
-                    let domain = try expression(domain)
-                    pending.append(.assemble(body.count) { children in
-                        let with = try WithStmtSyntax(name: name, bindingOperator: .membership, domain: domain,
-                            statements: children.flatMap { $0 }, trailingSemicolon: true).withBodyTrivia(bodyTrivia(at: indent))
-                        return [.with(with)]
-                    })
-                    pending += body.reversed().map { .visit($0, indent + 2) }
-                case .ifElse(let condition, let then, let otherwise):
-                    let condition = try expression(condition)
-                    pending.append(.assemble(then.count + otherwise.count) { children in
-                        let yes = children.prefix(then.count).flatMap { $0 }
-                        let no = otherwise.isEmpty ? nil : children.dropFirst(then.count).flatMap { $0 }
-                        let trivia = try bodyTrivia(at: indent)
-                        let branch = try IfStmtSyntax(condition: condition, thenStatements: yes, elseStatements: no,
-                            trailingSemicolon: true).withBranchTrivia(thenBody: trivia, elseBody: no == nil ? nil : trivia)
-                        return [.ifStatement(branch)]
-                    })
-                    pending += (then + otherwise).reversed().map { .visit($0, indent + 2) }
-                case .either(let first, let second):
-                    pending.append(.assemble(first.count + second.count) { children in
-                        let clauses = try [EitherClauseSyntax(braced: children.prefix(first.count).flatMap { $0 }),
-                            EitherClauseSyntax(braced: children.dropFirst(first.count).flatMap { $0 })]
-                        let trivia = try bodyTrivia(at: indent)
-                        let choice = try EitherStmtSyntax(clauses: clauses, trailingSemicolon: true)
-                            .withClauseTrivia(at: 0, body: trivia)
-                            .withClauseTrivia(at: 1, body: trivia)
-                        return [.either(choice)]
-                    })
-                    pending += (first + second).reversed().map { .visit($0, indent + 2) }
-                default:
-                    results.append(try leaf(statement))
+    /// Each statement on its own line at `indent`, terminated by a semicolon.
+    private func statements(_ statements: [CompiledAuthoredPlusCalStatement], indent: Int) throws -> String {
+        let line = "\n" + String(repeating: " ", count: indent)
+        var text = ""
+        for statement in statements {
+            switch statement {
+            case .letBinding(let binder, let value, let body):
+                text += try definedness(of: value).map { line + $0 }.joined()
+                text += line + "with (\(try name(formalRenderer.binderName(binder))) = \(try expression(value))) {"
+                    + (try self.statements(body, indent: indent + 2)) + line + "};"
+            case .with(let binder, let domain, let body):
+                text += line + "with (\(try name(formalRenderer.binderName(binder))) \\in \(try expression(domain))) {"
+                    + (try self.statements(body, indent: indent + 2)) + line + "};"
+            case .ifElse(let condition, let then, let otherwise):
+                text += line + "if (\(try expression(condition))) {" + (try self.statements(then, indent: indent + 2))
+                if !otherwise.isEmpty {
+                    text += line + "} else {" + (try self.statements(otherwise, indent: indent + 2))
                 }
+                text += line + "};"
+            case .either(let first, let second):
+                text += line + "either {" + (try self.statements(first, indent: indent + 2))
+                    + line + "} or {" + (try self.statements(second, indent: indent + 2)) + line + "};"
+            default:
+                text += try leaf(statement).map { line + $0 }.joined()
             }
         }
-        return results.flatMap { $0 }
+        return text
     }
 
-    private func leaf(_ statement: CompiledAuthoredPlusCalStatement) throws -> [StatementSyntax] {
+    private func leaf(_ statement: CompiledAuthoredPlusCalStatement) throws -> [String] {
         switch statement {
         case .when(let condition):
-            return try definedness(of: condition) + [.guardStatement(.init(.when, condition: expression(condition)))]
-        case .assert(let condition): return try [.assertStatement(.init(condition: expression(condition)))]
-        case .set(let target, let value): return try [.assignment(assignment(target, value: value))]
+            return try definedness(of: condition) + ["when \(try expression(condition));"]
+        case .assert(let condition): return ["assert \(try expression(condition));"]
+        case .set(let target, let value): return [try assignment(target, value: value) + ";"]
         case .parallel(let assignments):
-            let typed = try assignments.map { try assignment($0.target, value: $0.value) }
-            guard let first = typed.first else { throw incompatibleSyntax("empty parallel assignment") }
-            if typed.count == 1 { return [.assignment(first)] }
-            return [.multipleAssignment(.init(first, typed[1], additionalAssignments: Array(typed.dropFirst(2))))]
-        case .goto(let label):
-            let target = try IdentifierSyntax(validating: formalRenderer.controlLocationFormalName(label))
-            return [.gotoStatement(.init(target: target))]
+            guard !assignments.isEmpty else { throw incompatibleSyntax("empty parallel assignment") }
+            return [try assignments.map { try assignment($0.target, value: $0.value) }.joined(separator: " || ") + ";"]
+        case .goto(let label): return ["goto \(try name(formalRenderer.controlLocationFormalName(label)));"]
         case .call(let target, let arguments):
-            let name = try IdentifierSyntax(validating: formalRenderer.procedureName(target))
-            return try [.call(.init(name: name, arguments: arguments.map(expression)))]
-        case .return: return [.returnStatement(.init())]
-        case .skip: return [.skip(.init())]
+            let procedureName = try name(formalRenderer.procedureName(target))
+            return ["call \(procedureName)(\(try arguments.map { try expression($0) }.joined(separator: ", ")));"]
+        case .return: return ["return;"]
+        case .skip: return ["skip;"]
         case .letBinding, .with, .ifElse, .either: throw incompatibleSyntax("compound statement at leaf")
         }
     }
 
-    private func assignment(_ target: CompiledAuthoredPlusCalLValue, value: IRExpr) throws -> AssignmentStmtSyntax {
+    private func assignment(_ target: CompiledAuthoredPlusCalLValue, value: IRExpr) throws -> String {
         var cursor = target
-        var path: [AssignmentPathSyntax.Component] = []
+        var path: [String] = []
         while true {
             switch cursor {
             case .root(let variable):
-                let name = try IdentifierSyntax(validating: formalRenderer.variableName(variable))
-                let value = try expression(value)
-                guard let first = path.popLast() else { return .init(target: name, value: value) }
-                return .init(target: .init(name: name, first: first, additionalComponents: Array(path.reversed())), value: value)
+                let value = grouped(try expression(value), protecting: "||")
+                return try name(formalRenderer.variableName(variable)) + path.reversed().joined() + " := " + value
             case .function(let base, let key), .element(let base, let key):
-                path.append(try .index(.init(expression(key))))
+                path.append("[" + grouped(grouped(try expression(key), protecting: ","), protecting: ":=") + "]")
                 cursor = base
             case .field(let base, let name):
-                path.append(try .field(AssignmentFieldSyntax(name: RecordFieldNameSyntax(validating: name))))
+                path.append("." + name)
                 cursor = base
             }
         }
     }
 
-    private func definedness(of value: IRExpr) throws -> [StatementSyntax] {
-        guard let source = try formalRenderer.evaluationDefined(value) else { return [] }
-        return try [.guardStatement(.init(.when, condition: expression(.text(source))))]
-    }
-
-    private func expression(_ value: IRExpr) throws -> ExprSyntax {
-        try expression(formalRenderer.stateSource(value))
-    }
-
-    private func expression(_ source: TLAExpressionSource) throws -> ExprSyntax {
-        if let expression = source.expression { return expression }
-        let spelling = source.description
-        let expression = try Parser.parseExpression(source: spelling).requireCompleteSyntax()
-        guard expression.description == spelling else { throw incompatibleSyntax("expression trivia") }
+    /// Parenthesize an operand whose top level holds a PlusCal statement delimiter.
+    private func grouped(_ expression: String, protecting delimiter: String) -> String {
+        var depth = 0
+        for token in ExprSyntax(stringLiteral: expression).tokens(viewMode: .sourceAccurate) {
+            switch token.text {
+            case "(", "[", "{", "<<": depth += 1
+            case ")", "]", "}", ">>", "]_", ">>_": depth -= 1
+            case delimiter where depth == 0: return "(\(expression))"
+            default: break
+            }
+        }
         return expression
     }
 
-    private func bodyTrivia(at indent: Int, beforeOpeningBrace: Trivia = .space) throws -> BracedBodyTrivia {
-        try BracedBodyTrivia(beforeOpeningBrace: beforeOpeningBrace, beforeEachItem: .newline + .spaces(indent + 2),
-            beforeClosingBrace: .newline + .spaces(indent))
+    private func definedness(of value: IRExpr) throws -> [String] {
+        guard let source = try formalRenderer.evaluationDefined(value) else { return [] }
+        return ["when \(source);"]
+    }
+
+    private func expression(_ value: IRExpr) throws -> String {
+        // Operands keep the formal module's spelling, which the PlusCal translator copies.
+        try formalRenderer.stateSource(value).description
+    }
+
+    /// A declared name, label or procedure, which must be a TLA+ identifier.
+    private func name(_ spelling: String) throws -> String {
+        guard TLAModuleSource.syntaxIdentifier(spelling) != nil else { throw incompatibleSyntax("identifier \(spelling)") }
+        return spelling
     }
 
     private func incompatibleSyntax(_ part: String) -> CompilationDiagnostic {
         .init(code: .invalidAuthoredPlusCalPlan, stage: .rendering, path: "plusCal.syntax",
             expected: "source-preserving PlusCal construction", actual: part,
             nextSafeAction: "Inspect the authored PlusCal construct and its syntax tree.")
-    }
-
-    // Public constructors lay out declarations and direct body items uniformly. Preserve the compiler's
-    // existing unindented headers and the deeper indentation of statements following a label.
-    private func commentTrivia(_ algorithm: AlgorithmSyntax) throws -> Trivia {
-        _ = try algorithm.commentTrivia()
-        var leading: [SyntaxIdentifier: Trivia] = [:]
-        func variables(_ declaration: VariableDeclSyntax?) {
-            guard let declaration else { return }
-            leading[declaration.keyword.id] = .newline
-            for binding in declaration.bindings { leading[binding.nameToken.id] = .newline + .spaces(2) }
-        }
-        func statements(_ body: StatementListSyntax) {
-            for statement in body {
-                if case .labeled(let labeled) = statement {
-                    leading[labeled.labelToken.id] = .newline + .spaces(2)
-                } else if let token = statement.tokens().first {
-                    leading[token.id] = .newline + .spaces(4)
-                }
-            }
-        }
-        variables(algorithm.variable)
-        if let definitions = algorithm.definitionBlock { leading[definitions.keyword.id] = .newline }
-        if let procedures = algorithm.procedures {
-            for procedure in procedures {
-                leading[procedure.keyword.id] = .newlines(2)
-                variables(procedure.localVariables)
-                statements(procedure.statements)
-            }
-        }
-        if let processes = algorithm.processes {
-            for process in processes {
-                leading[(process.fairKeyword ?? process.keyword).id] = .newlines(2)
-                variables(process.localVariables)
-                statements(process.statements)
-            }
-        }
-        if let body = algorithm.statements { statements(body) }
-        let comment = algorithm.tokens().map { token in
-            leading[token.id].map { token.withLeadingTrivia($0).description } ?? token.description
-        }.joined()
-        return .blockComment(comment)
     }
 }
 

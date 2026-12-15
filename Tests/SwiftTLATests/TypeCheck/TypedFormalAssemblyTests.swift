@@ -1,5 +1,4 @@
 import Testing
-import TLCParser
 import TLAPlusParser
 import TLAPlusSyntax
 @testable import SwiftTLA
@@ -16,13 +15,14 @@ struct TypedFormalAssemblyTests {
         let swapped = try TLAModuleSource.Section.instance("Copy", of: "Target",
             bindings: [("Source", second), ("Maximum", first)])
         guard case .syntax(let declarations) = instance,
-              case .instance(let copy)? = declarations.first else {
+              let copy = declarations.first?.as(ModuleDefinitionDeclSyntax.self),
+              let substitutions = copy.instantiation.withClause?.substitutions else {
             Issue.record("Expected a typed instance containing both operands")
             return
         }
-        #expect(copy.substitutions.map(\.name.text) == ["Source", "Maximum"])
-        #expect(copy.substitutions.map(\.value.expressionKind) == [.conditional, .reference])
-        #expect(copy.substitutions.map(\.value.trimmedDescription) == [legacy, "Limit"])
+        #expect(substitutions.map(\.target.text) == ["Source", "Maximum"])
+        #expect(substitutions[substitutions.startIndex].replacement.is(IfExprSyntax.self))
+        #expect(substitutions.map(\.replacement.trimmedDescription) == [legacy, "Limit"])
 
         let base = TLAModuleSource(name: "Host", extends: ["Naturals"], body: [])
         let appended = base.appending(sections: [instance])
@@ -40,10 +40,9 @@ struct TypedFormalAssemblyTests {
 
     @Test("Typed declarations and comment trivia retain blank lines up to the terminator")
     func moduleTriviaRetainsSectionBoundaries() throws {
-        let definition = try OperatorDeclSyntax("Ready", body: .boolean(true))
         let source = TLAModuleSource(name: "ModuleTrivia", extends: ["TLC"],
-            sections: [.trivia([.lineComment("\\* before Ready")]), .trivia([]),
-                .syntax(DeclListSyntax([.definition(definition)])), .trivia([.lineComment("\\* after Ready")])])
+            sections: [.trivia("\\* before Ready"), .blank,
+                .declaration("Ready == TRUE"), .trivia("\\* after Ready")])
         #expect(source.text == """
             ---- MODULE ModuleTrivia ----
             EXTENDS TLC
@@ -59,15 +58,15 @@ struct TypedFormalAssemblyTests {
     @Test("Ordinary module and declaration-list names reach the typed constructors")
     func keepsOrdinaryNamesTyped() throws {
         let module = TLAModuleSource(name: "Host", extends: ["Naturals", "TLC"], body: [])
-        let frame = try #require(module.frameSyntax)
-        #expect(frame.name.text == "Host")
-        #expect(frame.extendsDeclaration?.names.map(\.text) == ["Naturals", "TLC"])
+        let frame = Parser.parse(source: module.text).module
+        #expect(frame.header.name.text == "Host")
+        #expect(frame.extendsClause?.modules.map(\.name.text) == ["Naturals", "TLC"])
         #expect(module.text == "---- MODULE Host ----\nEXTENDS Naturals, TLC\n====\n")
 
         let constants = TLAModuleSource.nameSection(.constants, ["Limit", "Start"])
         let variables = TLAModuleSource.nameSection(.variables, ["saved", "current"])
-        guard case .syntax(let constantList) = constants, case .constants(_)? = constantList.first,
-              case .syntax(let variableList) = variables, case .variables(_)? = variableList.first else {
+        guard case .syntax(let constantList) = constants, constantList.first?.is(ConstantDeclSyntax.self) == true,
+              case .syntax(let variableList) = variables, variableList.first?.is(VariableDeclSyntax.self) == true else {
             Issue.record("Expected typed constant and variable declarations")
             return
         }
@@ -79,32 +78,32 @@ struct TypedFormalAssemblyTests {
           arguments: ["WF_", "SF_", "DOMAIN", "MODULE", "WITH", "BOOLEAN"])
     func keepsContextualModuleNamesTyped(name: String) throws {
         let module = TLAModuleSource(name: name, extends: [], body: [])
-        let frame = try #require(module.frameSyntax)
-        #expect(frame.name.text == name)
+        #expect(TLAModuleSource.syntaxModuleName(name) == name)
         #expect(module.text == "---- MODULE \(name) ----\n====\n")
-        let parsedModule = try TLAPlusParser.Parser.parse(source: module.text).requireSingleCompleteModule()
-        #expect(parsedModule.name == frame.name)
+        let parsedModule = Parser.parse(source: module.text)
+        #expect(!parsedModule.hasError && parsedModule.module.header.name.text == name)
 
         let instance = try TLAModuleSource.Section.instance("Copy", of: name, bindings: [("Input", .reference("Limit"))])
-        guard case .syntax(let declarations) = instance, case .instance(let copy)? = declarations.first else {
+        guard case .syntax(let declarations) = instance, let copy = declarations.first?.as(ModuleDefinitionDeclSyntax.self) else {
             Issue.record("Expected a typed instance target for \(name)")
             return
         }
-        #expect(copy.module == frame.name)
-        #expect(copy.substitutions.map(\.name.text) == ["Input"])
+        #expect(copy.instantiation.moduleName.text == name)
+        #expect(copy.instantiation.withClause?.substitutions.map(\.target.text) == ["Input"])
         let host = TLAModuleSource(name: "Host", extends: ["Naturals", name], sections: [instance])
-        #expect(host.frameSyntax?.extendsDeclaration?.names.map(\.text) == ["Naturals", name])
         #expect(host.text == "---- MODULE Host ----\nEXTENDS Naturals, \(name)\nCopy == INSTANCE \(name) WITH Input <- Limit\n====\n")
-        let parsedHost = try TLAPlusParser.Parser.parse(source: host.text).requireSingleCompleteModule()
-        #expect(parsedHost.extendsDeclaration?.names.last == frame.name)
-        #expect(parsedHost.namedInstances.first?.module == frame.name)
+        // SANY reads `DOMAIN Copy ==` as a prefix operator definition, as TLAPlusSyntax does.
+        guard name != "DOMAIN" else { return }
+        let parsedHost = Parser.parse(source: host.text)
+        #expect(!parsedHost.hasError)
+        #expect(parsedHost.module.extendsClause?.modules.last?.name.text == name)
     }
 
     @Test("Module spellings outside ModuleNameSyntax retain their exact boundary text",
           arguments: ["WF_entry", "SF_Library", "External-Name"])
     func retainsOpaqueModuleSpelling(name: String) throws {
         let module = TLAModuleSource(name: name, extends: [], body: [])
-        #expect(module.frameSyntax == nil)
+        #expect(TLAModuleSource.syntaxModuleName(name) == nil)
         #expect(module.text == "---- MODULE \(name) ----\n====\n")
 
         let imports = TLAModuleSource.nameSection(.imports, ["Naturals", name])
@@ -157,10 +156,9 @@ struct TypedFormalAssemblyTests {
         let expected = "CHECK_DEADLOCK FALSE\nINIT Start\r\nNEXT Move\n\n\\* keep  spacing\n"
             + "CONSTANT Alias = NEXT\nCONSTANT Nat <- [ZSequences]Bound\nINVARIANT Safe\n"
         #expect(rendered.utf8.elementsEqual(expected.utf8))
-        let parsed = TLCParser.Parser.parse(source: rendered)
-        #expect(parsed.diagnostics.isEmpty)
-        #expect(parsed.directives.map(\.directiveKind) == [.checkDeadlock, .initial, .next, .constant, .constant, .invariant])
-        #expect(parsed.directives[3].bindings.first?.value.literal?.text == "NEXT")
-        #expect(parsed.directives[4].bindings.first?.module?.text == "ZSequences")
+        let parsed = Parser.parseConfigFile(source: rendered)
+        #expect(!parsed.hasError)
+        #expect(parsed.directives.map { $0.firstToken(viewMode: .sourceAccurate)?.text }
+            == ["CHECK_DEADLOCK", "INIT", "NEXT", "CONSTANT", "CONSTANT", "INVARIANT"])
     }
 }

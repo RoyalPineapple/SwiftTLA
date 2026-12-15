@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TLAPlusSyntax
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -38,27 +39,27 @@ struct ConfiguredInt64DefinitionsTests {
         let wire = ConfiguredInt64(prefix: "__Wire")
         let declarations = try wire.definitionSyntax()
         try #require(declarations.count == 9)
-        #expect(declarations.syntaxTextBytes.elementsEqual(Self.baseline.utf8))
         #expect(try wire.definitions.utf8.elementsEqual(Self.baseline.utf8))
-        guard case .local(let mathLocal) = declarations[0], case .instance(let math) = mathLocal.declaration,
-              case .local(let seqLocal) = declarations[1], case .instance(let sequences) = seqLocal.declaration,
-              case .local(let addLocal) = declarations[2], case .definition(let add) = addLocal.declaration,
-              case .local(let rangeLocal) = declarations[8], case .definition(let range) = rangeLocal.declaration else {
+        guard let math = declarations[0].as(ModuleDefinitionDeclSyntax.self),
+              let sequences = declarations[1].as(ModuleDefinitionDeclSyntax.self),
+              let add = declarations[2].as(OperatorDeclSyntax.self),
+              let range = declarations[8].as(OperatorDeclSyntax.self),
+              declarations.allSatisfy(\.isLocal) else {
             Issue.record("Expected named LOCAL instances and LOCAL operator declarations")
             return
         }
-        #expect(math.name.text == "__WireMath" && math.module.text == "Integers")
-        #expect(sequences.name.text == "__WireSeq" && sequences.module.text == "Sequences")
-        #expect(add.body.expressionKind == .letIn)
-        let bindings = add.body.children(viewMode: .all).filter { $0.kind == .operatorDeclaration }
-        #expect(bindings.compactMap { $0.tokens().first?.text } == ["__WireLow", "__WireSecond", "__WireFirst", "__WireHigh"])
-        let tuple = try #require(add.body.operands.last)
-        #expect(tuple.expressionKind == .tuple)
-        #expect(tuple.operands.dropFirst(2).map { $0.operands.first?.trimmedDescription } ==
+        #expect(math.signature.name.text == "__WireMath" && math.instantiation.moduleName.text == "Integers")
+        #expect(sequences.signature.name.text == "__WireSeq" && sequences.instantiation.moduleName.text == "Sequences")
+        let body = try #require(add.body.as(LetExprSyntax.self))
+        #expect(body.definitions.compactMap { $0.as(OperatorDeclSyntax.self)?.definedName }
+            == ["__WireLow", "__WireSecond", "__WireFirst", "__WireHigh"])
+        let tuple = try #require(body.body.as(TupleExprSyntax.self))
+        #expect(tuple.elements.dropFirst(2).map { $0.expression.as(OperatorApplicationExprSyntax.self)?.callee.trimmedDescription } ==
             ["__WireMath!%", "__WireMath!%", "__WireMath!%"])
-        let check = try #require(range.body.operands.last)
-        #expect(check.expressionKind == .junctionList(.and))
-        #expect(check.operands.map(\.expressionKind) == [.infix(.equal), .infix(.and), .quantified])
+        let check = try #require(range.body.as(IfExprSyntax.self)?.elseBody.as(ConjunctionExprSyntax.self))
+        let items = check.items.map(\.expression)
+        #expect(items.count == 3 && items[0].operatorText == "=" && items[1].operatorText == "/\\")
+        #expect(items[2].is(BoundQuantifierExprSyntax.self))
     }
 
     @Test("The checking reader accepts the original helper block and rejects a changed carry radix")

@@ -52,9 +52,9 @@ struct TypeOKPredicate {
             needs.insert(.integers)
             return value.membership(in: .reference("Int"))
         case .bool:
-            return value.membership(in: .syntax(BuiltinSetExprSyntax(.boolean).expression))
+            return value.membership(in: .reference("BOOLEAN"))
         case .string, .controlLocation:
-            return value.membership(in: .syntax(BuiltinSetExprSyntax(.string).expression))
+            return value.membership(in: .reference("STRING"))
         case .parameter(let name):
             // The key type's configured set.
             return value.membership(in: .reference(name))
@@ -89,7 +89,7 @@ struct TypeOKPredicate {
             }
             return .joined([shape] + parts.map { $0.parenthesized() }, by: .and)
         case .tuple(let elements):
-            let indices = elements.indices.map { Operand.syntax(.integer(UInt($0 + 1))) }
+            let indices = elements.indices.map { Operand.syntax(.integer($0 + 1)) }
             let shape = value.domain.equal(to: .set(indices))
             let parts = try zip(indices, elements).compactMap { index, element in
                 try predicate(value[index], element, depth: depth, needs: &needs)
@@ -128,12 +128,7 @@ struct TypeOKPredicate {
         // A payload predicate may be used before its body appears.
         let declarations = try names.isEmpty ? [] : [recursiveDeclaration(names.map(variantPredicateName))]
         let variantDefinitions = try names.compactMap { try variantDefinition($0, needs: &needs) }
-        let body = try Operand.assembling(conjuncts, spelling: {
-            conjuncts.map { "\n    /\\ \($0)" }.joined()
-        }) { nodes in
-            try JunctionListExprSyntax(junction: .and, elements: nodes, indentation: 4).expression
-        }
-        let typeOK = "\(name) ==\(body)"
+        let typeOK = "\(name) ==" + conjuncts.map { "\n    /\\ \($0)" }.joined()
         return ((declarations + variantDefinitions + [typeOK]).joined(separator: "\n"), needs.modules)
     }
 
@@ -142,14 +137,7 @@ struct TypeOKPredicate {
     }
 
     private func recursiveDeclaration(_ names: [String]) throws -> String {
-        do {
-            let identifiers = try names.map(IdentifierSyntax.init(validating:))
-            let declaration = try RecursiveDeclSyntax(identifiers.map { .init(name: $0, arity: 1) })
-            return DeclListSyntax([.recursive(declaration)]).description
-        } catch SyntaxError.invalidIdentifier {
-            // A nominal Swift name can contain scalars outside the ASCII builder's name domain.
-            return "RECURSIVE " + names.map { "\($0)(_)" }.joined(separator: ", ")
-        }
+        "RECURSIVE " + names.map { "\($0)(_)" }.joined(separator: ", ")
     }
 
     /// The variants `types` hold, directly or through a payload, in the order they are first met.
@@ -188,7 +176,7 @@ struct TypeOKPredicate {
                 reads = try labels.map { try argument[.literal(.string($0))] }
             } else {
                 let values = try argument[.literal(.string(CompiledVariantCase.valuesField))]
-                let indices = item.payload.indices.map { Operand.syntax(.integer(UInt($0 + 1))) }
+                let indices = item.payload.indices.map { Operand.syntax(.integer($0 + 1)) }
                 conjuncts.append(values.domain.equal(to: .set(indices)))
                 reads = try indices.map { try values[$0] }
             }

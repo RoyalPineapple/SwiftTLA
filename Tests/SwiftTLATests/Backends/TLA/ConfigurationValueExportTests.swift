@@ -1,6 +1,6 @@
 import Testing
-import TLCParser
-import TLCSyntax
+import TLAPlusParser
+import TLAPlusSyntax
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -26,39 +26,44 @@ struct ConfigurationValueExportTests {
         INVARIANT Safe
 
         """)
-        let parsed = TLCParser.Parser.parse(source: output)
-        #expect(parsed.diagnostics.isEmpty)
-        let bindings = parsed.directives.flatMap(\.bindings)
-        #expect(bindings.map { $0.module?.text } == ["ZSequences", "NEXT", "ZSequences", nil])
-        #expect(bindings.map { $0.value.literal?.text } == ["INVARIANT", "Bound", "_Bound", "Bound"])
-        #expect(parsed.directives.last?.directiveKind == .invariant)
-        #expect(parsed.directives.last?.values.first?.literal?.text == "Safe")
+        let parsed = Parser.parseConfigFile(source: output)
+        #expect(!parsed.hasError)
+        let bindings = parsed.directives.compactMap { $0.as(ConfigConstantsDirectiveSyntax.self) }.flatMap(\.bindings)
+        #expect(bindings.map { $0.moduleScope?.module.text } == ["ZSequences", "NEXT", "ZSequences", nil])
+        #expect(bindings.map(\.value.trimmedDescription) == ["INVARIANT", "Bound", "_Bound", "Bound"])
+        #expect(parsed.directives.last?.trimmedDescription == "INVARIANT Safe")
     }
 
     @Test("Configuration names use CFG word rules and preserve directive boundaries")
     func configurationNames() throws {
         let config = TLCConfiguration(declarations: [
             .constant("BOOLEAN", .constant("NEXT")),
-            .replacement("MODULE", module: "NEXT", target: "INVARIANT"),
+            .replacement("Limit", module: "NEXT", target: "INVARIANT"),
         ], checkDeadlock: false, invariants: ["Safe"], properties: [], symmetry: [])
         let output = try config.render(usesSymmetryReduction: false)
         #expect(output == """
         SPECIFICATION Spec
         CHECK_DEADLOCK FALSE
         CONSTANT BOOLEAN = NEXT
-        CONSTANT MODULE <- [NEXT]INVARIANT
+        CONSTANT Limit <- [NEXT]INVARIANT
         INVARIANT Safe
 
         """)
-        let parsed = TLCParser.Parser.parse(source: output)
-        #expect(parsed.diagnostics.isEmpty)
-        #expect(parsed.directives.flatMap(\.bindings).map(\.name.text) == ["BOOLEAN", "MODULE"])
-        #expect(parsed.directives.map(\.directiveKind) == [.specification, .checkDeadlock, .constant, .constant, .invariant])
+        let parsed = Parser.parseConfigFile(source: output)
+        #expect(!parsed.hasError)
+        #expect(parsed.directives.compactMap { $0.as(ConfigConstantsDirectiveSyntax.self) }.flatMap(\.bindings)
+            .map(\.nameComponents.trimmedDescription) == ["BOOLEAN", "Limit"])
+        #expect(parsed.directives.map { $0.firstToken(viewMode: .sourceAccurate)?.text }
+            == ["SPECIFICATION", "CHECK_DEADLOCK", "CONSTANT", "CONSTANT", "INVARIANT"])
 
-        let invalid = TLCConfiguration(declarations: [.constant("NEXT", .int(1))],
-            checkDeadlock: false, invariants: [], properties: [], symmetry: [])
-        #expect(throws: ConfigurationSyntaxError.invalidIdentifier("NEXT")) {
-            try invalid.render(usesSymmetryReduction: false)
+        // A TLA+ reserved word names no constant, so the parser rejects it as a replaced name.
+        for declaration in [TLCDeclaration.constant("NEXT", .int(1)),
+                            .replacement("MODULE", module: "NEXT", target: "INVARIANT")] {
+            let invalid = TLCConfiguration(declarations: [declaration],
+                checkDeadlock: false, invariants: [], properties: [], symmetry: [])
+            #expect(throws: CompilationDiagnostic.self) {
+                try invalid.render(usesSymmetryReduction: false)
+            }
         }
     }
 

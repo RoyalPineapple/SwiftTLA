@@ -161,8 +161,11 @@ struct NestedInstanceExportTests {
     }
 
     private func qualifiedSubstitutions(_ source: String) throws -> [SubstitutionSyntax] {
-        let module = try TLAPlusParser.Parser.parse(source: source).requireSingleCompleteModule()
-        return try #require(module.namedInstances.first { $0.module.text == "QualifiedMappingTarget" }).substitutions
+        let module = TLAPlusParser.Parser.parse(source: source)
+        try #require(!module.hasError)
+        let instance = try #require(module.module.units.lazy.compactMap { $0.as(ModuleDefinitionDeclSyntax.self) }
+            .first { $0.instantiation.moduleName.text == "QualifiedMappingTarget" })
+        return Array(instance.instantiation.withClause?.substitutions ?? [])
     }
 
     @Test("The linked refinement renders qualified references inside ordered conditional operands")
@@ -175,15 +178,15 @@ struct NestedInstanceExportTests {
         #expect(bundle.cfg.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("PROPERTY ") } == ["PROPERTY QualifiedClaim"])
         #expect(bundle.tla.contains("\nQualifiedClaim == QualifiedCopy!Spec\n"))
         let substitutions = try qualifiedSubstitutions(bundle.tla)
-        #expect(substitutions.map(\.name.text) == ["left", "right"])
+        #expect(substitutions.map(\.target.text) == ["left", "right"])
         try #require(substitutions.count == 2)
         for (binding, expected) in zip(substitutions, [Self.qualifiedLeft, Self.qualifiedRight]) {
-            #expect(binding.value.expressionKind == .parentheses)
-            let body = try #require(binding.value.operands.first)
-            #expect(body.expressionKind == .conditional)
+            #expect(binding.replacement.is(ParenExprSyntax.self))
+            let body = try #require(binding.replacement.operands.first)
+            #expect(body.is(IfExprSyntax.self))
             #expect(body.trimmedDescription == expected)
             let condition = try #require(body.operands.first)
-            #expect(condition.expressionKind == .qualifiedReference)
+            #expect(condition.as(GeneralIdentifierExprSyntax.self)?.prefixElements.isEmpty == false)
             #expect(condition.trimmedDescription == "Outer!Init")
         }
     }
@@ -201,8 +204,8 @@ struct NestedInstanceExportTests {
         lines[index] = prefix + "left <- \(right), right <- \(left)"
         let mutatedSource = lines.joined(separator: "\n")
         let substitutions = try qualifiedSubstitutions(mutatedSource)
-        #expect(substitutions.map(\.name.text) == ["left", "right"])
-        #expect(substitutions.map(\.value.trimmedDescription) == [right, left])
+        #expect(substitutions.map(\.target.text) == ["left", "right"])
+        #expect(substitutions.map(\.replacement.trimmedDescription) == [right, left])
         let mutated = TLAModuleBundle(root: .init(name: bundle.root.name, tla: mutatedSource, cfg: bundle.cfg),
             imports: bundle.imports, provenance: bundle.provenance)
         let rejected = try pinnedTLCRun(bundle: mutated, id: "qualified-conditional-swapped")
