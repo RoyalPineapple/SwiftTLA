@@ -2,13 +2,13 @@ import Foundation
 import Testing
 import SwiftTLA
 
-/// The machine stores the author's public types and checks projection from formal collection computations.
+/// The machine stores and computes with the author's own Swift types.
 @Suite("Authored storage")
 struct AuthoredStorageTests {
     private typealias Model = AuthoredStorageModel
 
-    @Test("Generated code keeps authored records and checks commits to the enum-keyed dictionary")
-    func generatedCodeChecksTheEnumKeyedDictionaryProjection() throws {
+    @Test("Generated code computes with the authored records and enum-keyed dictionary, without projection")
+    func generatedCodeComputesWithTheAuthoredTypes() throws {
         let members = try generatedMemberSources(of: "AuthoredStorageModel", in: "AuthoredStorageFixtures.swift")
         #expect(!members.isEmpty)
         for (name, source) in members {
@@ -18,8 +18,9 @@ struct AuthoredStorageTests {
         let application = try #require(updates.split(separator: "\n").first { $0.contains("Snapshot(state: State(") })
         let fields = application.components(separatedBy: "links:")
         try #require(fields.count == 2, "\(application)")
-        #expect(!fields[0].contains("checkedProjection("))
-        #expect(fields[1].contains("checkedProjection("))
+        #expect(!application.contains("checkedProjection("))
+        let generated = members.values.joined(separator: "\n")
+        #expect(!generated.contains("checkedProjection("))
     }
 
     @Test("Machine strings are NFC: canonically equivalent spellings are one value")

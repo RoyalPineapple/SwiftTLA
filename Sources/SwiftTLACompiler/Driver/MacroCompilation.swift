@@ -65,6 +65,29 @@ package final class MacroCompilation: Sendable {
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)
+        try Self.rejectFormalCollisions(program: program, surface: surface)
+    }
+
+    /// The machine computes with Swift `Set` and `Dictionary`, so every member of a set and every key and value
+    /// of a function in the model must have Swift equality that is its TLA+ equality.
+    private static func rejectFormalCollisions(program: IRProgram, surface: GeneratedSurface) throws {
+        var pending = Array(program.variableTypes.values) + Array(program.bindingTypes.values)
+        var visited: Set<CompiledValueType> = []
+        while let type = pending.popLast() {
+            guard visited.insert(type).inserted else { continue }
+            pending.append(contentsOf: type.components)
+            let members: [CompiledValueType] = switch type {
+            case .set(let element): [element]
+            case .dictionary(let key, let value): [key, value]
+            default: []
+            }
+            if let member = members.first(where: { !swiftEqualityIsFormal($0, program: program, surface: surface) }) {
+                throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+                    path: "types.\(type.swiftType)", expected: "members whose Swift == is their TLA+ equality",
+                    actual: "\(member.swiftType) has distinct Swift values with one TLA+ value",
+                    nextSafeAction: "Make every distinct Swift value of \(member.swiftType) a distinct TLA+ value.")
+            }
+        }
     }
 
     /// A value in model state compares by its formal identity, so a type whose Swift equality is the author's own
@@ -168,17 +191,8 @@ package final class MacroCompilation: Sendable {
                 formal.insert(type)
                 continue
             }
-            let members: [CompiledValueType]
-            switch type {
-            case .set(let element): members = [element]
-            case .dictionary(let key, let value):
-                // Swift witnesses on an authored type can be supplied by an extension outside this macro's input.
-                // The generated formal dictionary uses the resolved key identity and projects back to State.
-                guard !NativeTypeDeclarations.containsNominal(key) else { continue }
-                members = [key, value]
-            default: continue
-            }
-            if members.allSatisfy({ swiftEqualityIsFormal($0, program: program, surface: surface) }) { swift.insert(type) }
+            // `rejectFormalCollisions` has checked that the members' Swift equality is their formal equality.
+            swift.insert(type)
         }
         return (swift, formal, zeroBased)
     }
@@ -186,7 +200,13 @@ package final class MacroCompilation: Sendable {
     /// Swift `==` and `hash(into:)` of the Swift type the model stores for `type` agree with formal equality.
     private static func swiftEqualityIsFormal(_ type: CompiledValueType, program: IRProgram, surface: GeneratedSurface) -> Bool {
         switch type {
-        case .int, .bool, .string: return true
+        // A type parameter is bound to a value type whose Swift equality is its formal equality.
+        case .int, .bool, .string, .modelValue, .parameter, .controlLocation, .finite: return true
+        // Types the emitter declares itself compare structurally, as the machine always has.
+        case .record(let fields):
+            return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface) }
+        case .union(let alternatives):
+            return alternatives.allSatisfy { swiftEqualityIsFormal($0, program: program, surface: surface) }
         case .named(let name):
             // Two cases with one formal value are distinct Swift values.
             guard !surface.customEqualityTypes.contains(type), let cases = program.enums.cases[name] else { return false }

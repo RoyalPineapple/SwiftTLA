@@ -14,7 +14,7 @@ struct DictionaryKeyExtensionTests {
     }
 
     @Test(arguments: DictionaryKeyWitnessLocation.allCases)
-    func extensionWitnessCannotSilentlyMergeGeneratedDictionaryKeys(_ location: DictionaryKeyWitnessLocation) throws {
+    func extensionWitnessDoesNotCompile(_ location: DictionaryKeyWitnessLocation) throws {
         let swift = try runExternalGeneratedConsumer(files: Fixture.files(
             declaration: Fixture.plainSwift, client: Fixture.swiftClient, at: location))
         Attachment.record(Array(swift.output.utf8), named: "\(location.rawValue)-swift-witness.log")
@@ -24,25 +24,26 @@ struct DictionaryKeyExtensionTests {
         let client = try runExternalGeneratedConsumer(files: Fixture.files(
             declaration: Fixture.model, client: Fixture.macroClient, at: location))
         Attachment.record(Array(client.output.utf8), named: "\(location.rawValue)-macro-witness.log")
-        if client.status != 0 {
-            #expect(client.output.contains("[customEqualityInModelState] at validation types.ExtensionDictionaryKeys.Key."),
-                    "\(client.output)")
-            return
-        }
-        #expect(client.output.contains("Model initial exact=true"), "\(client.output)")
-        #expect(client.output.contains("Model after count=2 exact=true")
-            || client.output.contains("Dictionary projection refused unchanged=true"), "\(client.output)")
+        // The machine keys a Swift Dictionary by the author's type, so a hand-written witness must not compile.
+        try #require(client.status != 0, "\(client.output)")
+        #expect(client.output.contains("invalid redeclaration of '=='")
+            || client.output.contains("[customEqualityInModelState] at validation types.ExtensionDictionaryKeys.Key."),
+                "\(client.output)")
     }
 
     @Test(arguments: [false, true])
-    func nestedOrdinaryDictionaryChecksInsertionBeforeReplacingRecord(customWitness: Bool) throws {
+    func nestedDictionaryKeepsTwoKeysOrRejectsAWitness(customWitness: Bool) throws {
         let client = try runExternalGeneratedConsumer(files: Fixture.files(
             declaration: Fixture.nestedModel, client: Fixture.nestedMacroClient, at: customWitness ? .separateFile : nil))
         Attachment.record(Array(client.output.utf8), named: "nested-dictionary-\(customWitness ? "extension" : "control").log")
+        if customWitness {
+            try #require(client.status != 0, "\(client.output)")
+            #expect(client.output.contains("invalid redeclaration of '=='"), "\(client.output)")
+            return
+        }
         try #require(client.status == 0, "\(client.output)")
         #expect(client.output.contains("Model initial exact=true"), "\(client.output)")
-        let expected = customWitness ? "Dictionary projection refused unchanged=true" : "Model after count=2 exact=true"
-        #expect(client.output.contains(expected), "\(client.output)")
+        #expect(client.output.contains("Model after count=2 exact=true"), "\(client.output)")
     }
 
     @Test(arguments: DictionaryKeyWitnessLocation.allCases)

@@ -25,14 +25,10 @@ package struct NativeTypeDeclarations: Sendable {
 
     private static func usesFormalIdentity(_ type: CompiledValueType, swift: Set<CompiledValueType>,
                                            formal: Set<CompiledValueType>, zeroBased: Set<CompiledValueType> = []) -> Bool {
-        if formal.contains(type) { return true }
-        if zeroBased.contains(type) { return false }
-        if swift.contains(type) { return false }
-        switch type {
-        case .set(let element): return containsNominal(element)
-        case .dictionary(let key, _): return containsNominal(key)
-        default: return false
-        }
+        // The machine computes with Swift collections; only a collection the author spelled as a formal
+        // collection keeps formal identity. Every model type's Swift equality is its formal equality
+        // (MacroCompilation rejects any that is not), so a Swift Set or Dictionary of it is sound.
+        formal.contains(type)
     }
 
     static func usesPublicTuple(_ type: CompiledValueType, authoredRecords: Set<CompiledValueType> = []) -> Bool {

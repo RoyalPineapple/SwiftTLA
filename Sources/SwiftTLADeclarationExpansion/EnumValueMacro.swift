@@ -47,6 +47,14 @@ extension FiniteEnumExpansion {
         var members: [DeclSyntax] = []
         if declaresIdentity || precomputes {
             members.append("private var _formalSetIndex: Swift.Int { switch self { \(raw: branches) } }")
+            // The machine stores these cases in Swift `Set` and `Dictionary`: declaring the witnesses Swift would
+            // synthesize makes a hand-written `==` or `hash(into:)` anywhere in the module an invalid redeclaration.
+            if !functionNames.contains("==") && !functionNames.contains("hash") {
+                members += [
+                    "public static func == (lhs: Self, rhs: Self) -> Swift.Bool { lhs._formalSetIndex == rhs._formalSetIndex }",
+                    "public func hash(into hasher: inout Swift.Hasher) { hasher.combine(_formalSetIndex) }"
+                ]
+            }
         }
         if declaresIdentity {
             members += [
