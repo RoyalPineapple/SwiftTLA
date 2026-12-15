@@ -5469,7 +5469,6 @@
       "id": "checkpoint-coordination-failure",
       "sourceModel": "checkpoint-coordination",
       "scenario": "IncorrectLease",
-      "comparisonMode": "decisive-counterexample",
       "module": "checkpoint-coordination/MCCheckpointCoordination.tla",
       "configuration": "checkpoint-coordination/MCCheckpointCoordinationFailure.cfg",
       "imports": [

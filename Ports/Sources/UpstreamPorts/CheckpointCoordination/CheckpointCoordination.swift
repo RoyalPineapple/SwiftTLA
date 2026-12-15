@@ -270,9 +270,8 @@ package enum CheckpointCoordinationChecks {
         get throws {
             try .run("IncorrectLease",
                      configuration: .init(node: [.n1, .n2, .n3], majority: 2, maxLog: 3, maxNat: 5, incorrectlyReplaceLeaderLease: true),
-                     checking: [],
+                     checking: [.TypeInvariant],
                      expectingViolations: [.SafetyInvariant],
-                     checkingMode: .decisiveCounterexample,
                      symmetry: .NodeSymmetry)
         }
     }
