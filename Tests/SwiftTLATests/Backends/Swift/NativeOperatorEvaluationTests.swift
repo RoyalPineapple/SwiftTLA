@@ -365,7 +365,7 @@ private enum MissingFunctionKey {
         let declaration = try #require(source.statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "MissingFunctionKey" })
-        var emitter = SwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
+        var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseAndVerify(declaration))
         _ = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_step0"
         })

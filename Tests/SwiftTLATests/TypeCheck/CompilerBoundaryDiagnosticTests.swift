@@ -162,7 +162,7 @@ struct CompilerBoundaryDiagnosticTests {
         let duplicate = try #require(source.range(of: "count: 2"))
         let offset = source[..<duplicate.lowerBound].utf8.count
         do {
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("A repeated State.initial argument compiled")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.message == "Name each initial State field once.")
@@ -182,7 +182,7 @@ struct CompilerBoundaryDiagnosticTests {
         let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         let rawType = try #require(source.tokens(viewMode: .sourceAccurate).first { $0.text == "TLAValue" })
         do {
-            _ = try TLASpecVerifier.parseAndVerify(model)
+            _ = try ModelSourceCompiler.parseAndVerify(model)
             Issue.record("A raw formal value must not become generated Swift state")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.sourceOffset == rawType.positionAfterSkippingLeadingTrivia.utf8Offset)
@@ -202,7 +202,7 @@ struct CompilerBoundaryDiagnosticTests {
         """)
         let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         if declaresHashable {
-            let program = try TLASpecVerifier.parseAndVerify(model).program
+            let program = try ModelSourceCompiler.parseAndVerify(model).program
             let field = try #require(program.layout.variables.first { $0.declaration.name == "message" })
             #expect(program.variableTypes[field.id] == .named("Message"))
             return
@@ -211,7 +211,7 @@ struct CompilerBoundaryDiagnosticTests {
             .filter { $0.text == "Message" }.dropFirst().first)
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(model)
+            _ = try ModelSourceCompiler.parseAndVerify(model)
             Issue.record("An enum with payloads and no Hashable must not become generated state")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.sourceOffset == fieldType.positionAfterSkippingLeadingTrivia.utf8Offset)
@@ -233,7 +233,7 @@ struct CompilerBoundaryDiagnosticTests {
         let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(model)
+            _ = try ModelSourceCompiler.parseAndVerify(model)
             Issue.record("A recursive struct must not become generated state")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.actual.contains("recursive Swift record"))
@@ -254,7 +254,7 @@ struct CompilerBoundaryDiagnosticTests {
             .first { $0.text == "items" })
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(model)
+            _ = try ModelSourceCompiler.parseAndVerify(model)
             Issue.record("An empty collection without element type must not become generated state")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.sourceSpan.location == .utf8Offset(
@@ -303,7 +303,7 @@ struct CompilerBoundaryDiagnosticTests {
                 .filter { $0.text == tokenName }.dropFirst(occurrence).first)
 
             do {
-                _ = try TLASpecVerifier.parseAndVerify(model)
+                _ = try ModelSourceCompiler.parseAndVerify(model)
                 Issue.record("Unsupported enum declaration must fail")
             } catch let error as ModelMacroError {
                 let diagnostic = modelMacroDiagnostic(error, in: model)
@@ -394,7 +394,7 @@ struct CompilerBoundaryDiagnosticTests {
             let count = try #require(source.tokens(viewMode: .sourceAccurate).first { $0.text == "count" })
 
             do {
-                _ = try TLASpecVerifier.parseAndVerify(declaration)
+                _ = try ModelSourceCompiler.parseAndVerify(declaration)
                 Issue.record("A Boolean initializer must not satisfy an integer state declaration")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path.contains("variables.count"))
@@ -431,7 +431,7 @@ struct CompilerBoundaryDiagnosticTests {
             .filter { $0.text == "members" }.last)
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(model)
+            _ = try ModelSourceCompiler.parseAndVerify(model)
             Issue.record("A process population cannot depend on mutable state")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.contains("processes[1].domain"))
@@ -472,7 +472,7 @@ struct CompilerBoundaryDiagnosticTests {
             let step = try #require(source.tokens(viewMode: .sourceAccurate).first { $0.text == "Do" })
 
             do {
-                _ = try TLASpecVerifier.parseAndVerify(declaration)
+                _ = try ModelSourceCompiler.parseAndVerify(declaration)
                 Issue.record("A Boolean action value must not update an integer state")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path.contains(action))
@@ -506,7 +506,7 @@ struct CompilerBoundaryDiagnosticTests {
             .filter { $0.text == "Procedure" }.last)
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(model)
+            _ = try ModelSourceCompiler.parseAndVerify(model)
             Issue.record("A duplicate procedure must fail at its second declaration")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.message.contains("Procedure 'scan' is declared more than once"))
@@ -547,7 +547,7 @@ struct CompilerBoundaryDiagnosticTests {
             let registration = try #require(source.tokens(viewMode: .sourceAccurate).first { $0.text == handle })
 
             do {
-                _ = try TLASpecVerifier.parseAndVerify(declaration)
+                _ = try ModelSourceCompiler.parseAndVerify(declaration)
                 Issue.record("An integer predicate must not satisfy a Boolean property")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path.contains(path))
@@ -588,7 +588,7 @@ struct CompilerBoundaryDiagnosticTests {
             let location = try #require(source.tokens(viewMode: .sourceAccurate).first { $0.text == token })
 
             do {
-                _ = try TLASpecVerifier.parseAndVerify(declaration)
+                _ = try ModelSourceCompiler.parseAndVerify(declaration)
                 Issue.record("An incompatible or missing refinement mapping must fail compilation")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path.contains(path))
@@ -625,7 +625,7 @@ struct CompilerBoundaryDiagnosticTests {
             .filter { $0.text == "tpos" }.dropLast().last)
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("A generated abstract parameter cannot read concrete state")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .stateDependentRefinementParameter)
@@ -658,7 +658,7 @@ struct CompilerBoundaryDiagnosticTests {
             .filter { $0.text == "TD" }.dropFirst(2).first)
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("A generated instance must not reuse an action identity")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .duplicateRefinement)
@@ -694,7 +694,7 @@ struct CompilerBoundaryDiagnosticTests {
             .first { $0.text == "Unsupported" })
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("An unsupported Instance argument must fail compilation")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.sourceSpan.location == .utf8Offset(
@@ -722,7 +722,7 @@ struct CompilerBoundaryDiagnosticTests {
         let missingOffset = source.description[..<missing.lowerBound].utf8.count
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(model)
+            _ = try ModelSourceCompiler.parseAndVerify(model)
             Issue.record("An undeclared formal dependency must fail compilation")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unresolvedDirectModuleDependency)
@@ -758,7 +758,7 @@ struct CompilerBoundaryDiagnosticTests {
             let inputName = try #require(source.tokens(viewMode: .sourceAccurate).first { $0.text == name })
 
             do {
-                _ = try TLASpecVerifier.parseAndVerify(declaration)
+                _ = try ModelSourceCompiler.parseAndVerify(declaration)
                 Issue.record("An incompatible input value must fail at its declaration")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path.contains(path))
@@ -799,7 +799,7 @@ struct CompilerBoundaryDiagnosticTests {
             let predicate = try #require(Array(source.tokens(viewMode: .sourceAccurate)).last { $0.text == token })
 
             do {
-                _ = try TLASpecVerifier.parseAndVerify(model)
+                _ = try ModelSourceCompiler.parseAndVerify(model)
                 Issue.record("An integer predicate must not satisfy a Boolean model condition")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.path.hasPrefix("nativeMachine.\(path)[\(clause)] → "))
@@ -832,7 +832,7 @@ struct CompilerBoundaryDiagnosticTests {
         let suppliedValue = try #require(source.tokens(viewMode: .sourceAccurate).first { $0.text == "true" })
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("A Boolean value must not satisfy an integer scenario parameter")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path.contains("validation.Invalid"))
@@ -861,7 +861,7 @@ struct CompilerBoundaryDiagnosticTests {
             .first { $0.text == "incomplete" })
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("A required parameter binding must not be omitted")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "validation.incomplete")
@@ -890,7 +890,7 @@ struct CompilerBoundaryDiagnosticTests {
             .last { $0.text == "members" })
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("Temporal checking with selected symmetry must fail")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unsupportedSymmetryReduction)
@@ -921,7 +921,7 @@ struct CompilerBoundaryDiagnosticTests {
             .last { $0.text == "second" })
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("Overlapping symmetry domains must fail")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .invalidSymmetryDeclaration)
@@ -953,7 +953,7 @@ struct CompilerBoundaryDiagnosticTests {
             .last { $0.text == "profile" })
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("A fairness profile requires specification behavior")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "validation.check.fairness")
@@ -985,7 +985,7 @@ struct CompilerBoundaryDiagnosticTests {
             .first { $0.text == "profile" })
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("An exclusion outside the process fairness group must fail")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unsupportedFairnessProfile)
@@ -1029,7 +1029,7 @@ struct CompilerBoundaryDiagnosticTests {
             .last { $0.text == "members" })
 
         do {
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("Refinement checking with selected symmetry must fail")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unsupportedSymmetryReduction)

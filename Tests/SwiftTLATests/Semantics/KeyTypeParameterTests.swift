@@ -7,7 +7,7 @@ import Testing
 /// The diagnostic the compiler gives for `source`, or nil when it compiles.
 private func diagnostic(_ source: String) throws -> CompilationDiagnostic? {
     do {
-        _ = try TLASpecVerifier.parseAndVerify(try modelDeclaration(source))
+        _ = try ModelSourceCompiler.parseAndVerify(try modelDeclaration(source))
         return nil
     } catch let diagnostic as CompilationDiagnostic {
         return diagnostic
@@ -17,7 +17,7 @@ private func diagnostic(_ source: String) throws -> CompilationDiagnostic? {
 /// The message the compiler gives for `source`, from either kind of source diagnostic.
 private func rejection(_ source: String) throws -> String? {
     do {
-        _ = try TLASpecVerifier.parseAndVerify(try modelDeclaration(source))
+        _ = try ModelSourceCompiler.parseAndVerify(try modelDeclaration(source))
         return nil
     } catch let diagnostic as CompilationDiagnostic {
         return diagnostic.description
@@ -59,7 +59,7 @@ private func checkChainExecution<Key: TLAKey>(_ configuration: KeyedChains<Key>.
 struct KeyTypeParameterTests {
     @Test("a model generic over its keys type-checks, and its state holds the key type")
     func genericModelTypeChecks() throws {
-        let compiled = try TLASpecVerifier.parseAndVerify(try modelDeclaration(keyedVisitSource))
+        let compiled = try ModelSourceCompiler.parseAndVerify(try modelDeclaration(keyedVisitSource))
         let types = Dictionary(uniqueKeysWithValues: compiled.program.layout.variables.map {
             ($0.declaration.name, compiled.program.variableTypes[$0.id])
         })

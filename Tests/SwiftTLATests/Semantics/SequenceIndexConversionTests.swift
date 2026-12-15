@@ -119,8 +119,8 @@ struct SequenceIndexConversionTests {
         let path = testSourceFile("SequenceIndexConversionFixtures.swift")
         let fixture = Parser.parse(source: try String(contentsOf: path, encoding: .utf8))
         let declaration = try #require(fixture.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first)
-        let compilation = try TLASpecVerifier.parseAndVerify(declaration)
-        _ = try SwiftNativeCompiler.members(for: compilation)
+        let compilation = try ModelSourceCompiler.parseAndVerify(declaration)
+        _ = try SwiftBackend.members(for: compilation)
         let layout = compilation.program.layout
         let storage = try compilation.api.variables.map { field in
             (field: field.swiftIdentifier, form: layout.variables[field.id.ordinal].authoredSwiftType,

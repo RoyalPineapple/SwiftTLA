@@ -24,7 +24,7 @@ struct SpecificationSourceAuthorityTests {
             #spec(State.self, named: "DictionaryKeyIdentity") { _ in }
         }
         """)
-        let verified = try TLASpecVerifier.parseAndVerify(model)
+        let verified = try ModelSourceCompiler.parseAndVerify(model)
         let variable = try #require(verified.program.layout.variables.first { $0.declaration.name == "values" })
         #expect(verified.program.variableTypes[variable.id] == .dictionary(.named("Key"), .int))
         let links = try #require(verified.program.layout.variables.first { $0.declaration.name == "links" })
@@ -73,7 +73,7 @@ struct SpecificationSourceAuthorityTests {
             }
         }
         """)
-        let verified = try TLASpecVerifier.parseAndVerify(model)
+        let verified = try ModelSourceCompiler.parseAndVerify(model)
         let variable = try #require(verified.program.layout.variables.first { $0.declaration.name == "value" })
         #expect(verified.program.variableTypes[variable.id] == .oneOf(.int, .bool))
     }
@@ -196,7 +196,7 @@ struct SpecificationSourceAuthorityTests {
             }
         }
         """)
-        let program = try TLASpecVerifier.parseAndVerify(model).program
+        let program = try ModelSourceCompiler.parseAndVerify(model).program
         let variable = try #require(program.layout.variables.first { $0.declaration.name == "selected" })
         #expect(variable.formalName == "stored")
         #expect(program.variableTypes[variable.id] == .int)
@@ -222,7 +222,7 @@ struct SpecificationSourceAuthorityTests {
             }
         }
         """#)
-        let program = try TLASpecVerifier.parseAndVerify(model).program
+        let program = try ModelSourceCompiler.parseAndVerify(model).program
         let invariant = try #require(program.behavior.invariants.first)
         #expect(invariant.predicate.expression.children.first?.operation == .tupleLength)
     }
@@ -345,7 +345,7 @@ struct SpecificationSourceAuthorityTests {
         ]
         for getter in getters {
             let declaration = try declaration("static var spec: TLASpec { \(getter) }")
-            let source = try #require(try TLASpecVerifier.findSpec(
+            let source = try #require(try ModelSourceCompiler.findSpec(
                 in: declaration.memberBlock.members, defaultName: declaration.name.text))
             #expect(source.name == "Authority")
         }
@@ -408,7 +408,7 @@ struct SpecificationSourceAuthorityTests {
             let domain = try #require(enums.first?.finiteValues)
             #expect(domain.count == count)
             #expect(enums.first?.cases.map(\.name) == ["first", "second"])
-            if count > 0 { _ = try TLASpecVerifier.parseAndVerify(declaration) }
+            if count > 0 { _ = try ModelSourceCompiler.parseAndVerify(declaration) }
         }
     }
 
@@ -567,7 +567,7 @@ struct SpecificationSourceAuthorityTests {
     private func expectRejection(_ members: String) throws {
         let declaration = try declaration(members)
         #expect(throws: ModelMacroError.nonLiteralSpecification) {
-            _ = try TLASpecVerifier.findSpec(
+            _ = try ModelSourceCompiler.findSpec(
                 in: declaration.memberBlock.members, defaultName: declaration.name.text)
         }
     }

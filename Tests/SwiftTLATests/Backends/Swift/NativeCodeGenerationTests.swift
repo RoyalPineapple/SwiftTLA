@@ -18,8 +18,8 @@ struct NativeCodeGenerationTests {
         let file = Parser.parse(source: try String(contentsOf: source, encoding: .utf8))
         let declaration = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "CameraWorkflow" })
-        let model = try TLASpecVerifier.parseAndVerify(declaration)
-        let runtime = try #require(try SwiftNativeCompiler.members(for: model).compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
+        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let runtime = try #require(try SwiftBackend.members(for: model).compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
         let methods = runtime.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         for name in ["record", "cancelRecording"] {
             let action = try #require(model.api.actions.first { $0.swiftIdentifier == name })
@@ -71,8 +71,8 @@ struct NativeCodeGenerationTests {
         let file = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "ConfiguredWideIntegerSuccessModel" })
-        let model = try TLASpecVerifier.parseAndVerify(declaration)
-        let swiftMembers = try SwiftNativeCompiler.members(for: model)
+        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let swiftMembers = try SwiftBackend.members(for: model)
         let module = try model.program.renderModule()
         let machineDeclaration = try #require(swiftMembers.compactMap { $0.as(StructDeclSyntax.self) }
             .first { $0.name.text == "Machine" })
@@ -642,7 +642,7 @@ struct NativeCodeGenerationTests {
         }
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let model = try TLASpecVerifier.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseAndVerify(declaration)
         var emitter = SwiftEmitter(model: model)
         let members = try emitter.machineMembers()
         let generated = members.map(\.description).joined(separator: "\n")
@@ -720,7 +720,7 @@ struct NativeCodeGenerationTests {
         }
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let model = try TLASpecVerifier.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseAndVerify(declaration)
         var emitter = SwiftEmitter(model: model)
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(generated.contains("OneOf<Left, Right>.second"))
@@ -792,7 +792,7 @@ extension NativeCodeGenerationTests {
     @Test("Nested source updates preserve scoped variables through parentheses")
     func nestedSourceUpdates() throws {
         let declaration = try Self.nestedSourceDeclaration()
-        let model = try TLASpecVerifier.parseAndVerify(declaration)
+        let model = try ModelSourceCompiler.parseAndVerify(declaration)
         let compilation = try parsedAuthoredStateSpec(declaration).compile()
         #expect(model.program.identity == compilation.identity)
     }
@@ -806,7 +806,7 @@ extension NativeCodeGenerationTests {
         let declaration = try Self.nestedSourceDeclaration()
         let identity = try await withCheckedThrowingContinuation { continuation in
             let thread = Thread {
-                continuation.resume(with: Result { try TLASpecVerifier.parseAndVerify(declaration).program.identity })
+                continuation.resume(with: Result { try ModelSourceCompiler.parseAndVerify(declaration).program.identity })
             }
             thread.stackSize = 448 * 1024
             thread.start()

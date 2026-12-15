@@ -146,7 +146,7 @@ struct RefinementExportTests {
             Refinement(_name: "FirstClaim", instance: first, mappings: [.init(value, from: count)])
         }
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: source.compile()))
-        let swiftMembers = try SwiftNativeCompiler.members(for: MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ConcreteTargets")))
+        let swiftMembers = try SwiftBackend.members(for: MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ConcreteTargets")))
         let module = try program.renderModule()
         #expect(module.configuration.refinements == ["SecondClaim", "FirstClaim"])
         #expect(module.imports.map(\.name) == ["ConcreteTargets__Refinement1", "ConcreteTargets__Refinement0"])

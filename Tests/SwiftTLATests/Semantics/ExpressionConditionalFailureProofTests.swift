@@ -15,7 +15,7 @@ struct ExpressionConditionalFailureProofTests {
         let declaration = try #require(syntax.statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "ExpressionConditionalFailureModel" })
-        let compiled = try TLASpecVerifier.parseAndVerify(declaration)
+        let compiled = try ModelSourceCompiler.parseAndVerify(declaration)
         func actionValues(_ action: IRAction) -> [IRExpr] {
             switch action {
             case .assign(_, let value): return [value]

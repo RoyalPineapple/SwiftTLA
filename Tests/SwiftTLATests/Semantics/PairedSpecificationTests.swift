@@ -263,7 +263,7 @@ struct PairedSpecificationTests {
 
         let diagnostic: SourceParseDiagnostic
         do {
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("Expected the old constructor reference to require migration")
             return
         } catch let failure as SourceParseDiagnostic {
@@ -292,7 +292,7 @@ struct PairedSpecificationTests {
             let pair = try #require(Parser.parse(source: repaired).statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
                 .first { $0.name.text == "QueuePriorityPair" })
             do {
-                _ = try TLASpecVerifier.parseAndVerify(pair)
+                _ = try ModelSourceCompiler.parseAndVerify(pair)
                 Issue.record("Expected to diagnose the independently malformed sibling wire")
             } catch let failure as SourceParseDiagnostic {
                 #expect(failure.source == sibling)

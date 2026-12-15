@@ -140,6 +140,32 @@ struct UpstreamCorpusInventoryTests {
         return (module, cfg)
     }
 
+    @Test("coverage points at repository files that exist, except in records pinned to an earlier revision")
+    func coveragePathsExist() throws {
+        let root = directory.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let coverage = try JSONSerialization.jsonObject(with: Data(contentsOf: directory.appendingPathComponent("coverage.json")))
+        var missing: [String] = []
+        func visit(_ value: Any) {
+            switch value {
+            case let object as [String: Any]:
+                // A record with a base revision describes files as they were at that revision.
+                guard object["baseSHA"] == nil else { return }
+                object.values.forEach(visit)
+            case let array as [Any]:
+                array.forEach(visit)
+            case let path as String where (path.hasPrefix("Sources/") || path.hasPrefix("Tests/")) && path.hasSuffix(".swift"):
+                let exists = [root, root.appendingPathComponent("Ports")].contains {
+                    FileManager.default.fileExists(atPath: $0.appendingPathComponent(path).path)
+                }
+                if !exists { missing.append(path) }
+            default:
+                break
+            }
+        }
+        visit(coverage)
+        #expect(missing.isEmpty, "coverage.json names files that no longer exist: \(Set(missing).sorted())")
+    }
+
     @Test("required families come from the pinned upstream TLC table, not the implementation registry")
     func preservesIndependentMembership() throws {
         let inventory = try JSONDecoder().decode(Inventory.self,

@@ -88,7 +88,7 @@ struct GuardedStepExecutionTests {
             let parsed = Parser.parse(source: String(decoding: authored, as: UTF8.self))
             let declaration = try #require(parsed.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
                 .first { $0.name.text == String(describing: GuardedProcesses.self) })
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             try checkBooleanProcedureGuard(in: declaration)
             let workers = rendered.actions.filter { $0.sourceName == "procedure.choose.prepare" }
             try #require(workers.count == 2)
@@ -109,7 +109,7 @@ struct GuardedStepExecutionTests {
             .replacingOccurrences(of: "1 / divisor", with: "1")
         let parsed = Parser.parse(source: booleanSource)
         let variant = try #require(parsed.statements.first?.item.as(EnumDeclSyntax.self))
-        let (compiled, source, _) = try TLASpecVerifier.parseAndVerifyRetainingSpecification(variant, linked: LinkedDeclarations(TLAStandardLibrary.linked))
+        let (compiled, source, _) = try ModelSourceCompiler.parseAndVerifyRetainingSpecification(variant, linked: LinkedDeclarations(TLAStandardLibrary.linked))
         let procedure = try #require(source.sourceAlgorithms.first?.model.procedures.first)
         let localRoots = Set(procedure.parameters.map(\.root) + procedure.locals.map(\.root))
         #expect(compiled.program.layout.variables.contains { $0.declaration.name == "bodyReady" })

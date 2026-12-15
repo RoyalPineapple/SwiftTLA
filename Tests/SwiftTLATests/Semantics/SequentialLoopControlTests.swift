@@ -62,7 +62,7 @@ struct SequentialLoopControlTests {
 
             let value = try #require(compilation.layout.testVariableID(named: "value"))
 
-            let macroCompilation = try TLASpecVerifier.parseAndVerify(declaration)
+            let macroCompilation = try ModelSourceCompiler.parseAndVerify(declaration)
             let program = macroCompilation.program
             let module = try program.renderModule()
             let configuration = module.configuration

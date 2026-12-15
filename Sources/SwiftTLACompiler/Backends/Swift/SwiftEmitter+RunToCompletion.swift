@@ -62,7 +62,7 @@ package struct MachineExecutionReport: Hashable, Sendable {
     package let runToCompletion: RunToCompletion
 }
 
-extension SwiftNativeCompiler {
+extension SwiftBackend {
     /// Reports how the machine generated for `compilation` executes. Compiling the same model gives the same report.
     package static func executionReport(for compilation: MacroCompilation) -> MachineExecutionReport {
         SwiftEmitter(model: compilation).executionReport()

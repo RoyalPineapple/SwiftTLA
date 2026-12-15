@@ -90,7 +90,7 @@ struct StatementMacroBindingTests {
         """
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
         do {
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("Expected a diagnostic for \(invocation).")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.message.lowercased().contains(expected.lowercased()))

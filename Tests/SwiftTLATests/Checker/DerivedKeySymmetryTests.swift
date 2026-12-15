@@ -235,7 +235,7 @@ struct DerivedKeySymmetryTests {
             }
             """
         do {
-            _ = try TLASpecVerifier.parseAndVerify(try modelDeclaration(source))
+            _ = try ModelSourceCompiler.parseAndVerify(try modelDeclaration(source))
             Issue.record("a procedure with a Key parameter compiled; add a derived-symmetry test for it")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unsupportedTypeParameterOperation, "\(diagnostic)")

@@ -192,7 +192,7 @@ struct SequentialRunToCompletionTests {
         ]
         for model in sequential {
             #expect(model.executionReport().runToCompletion == .available) // UNCONFIRMED
-            #expect(SwiftNativeCompiler.executionReport(for: model.model) == model.executionReport())
+            #expect(SwiftBackend.executionReport(for: model.model) == model.executionReport())
         }
         // Two processes each have a control location, so there is no single next step.
         var processes = try emitter(GeneratedAlgorithmCounter.self, in: "GeneratedStateMachineFixtures.swift")

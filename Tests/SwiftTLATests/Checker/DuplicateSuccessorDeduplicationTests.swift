@@ -40,8 +40,8 @@ struct DuplicateSuccessorDeduplicationTests {
         let file = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "DuplicateUnionSuccessorModel" })
-        let model = try TLASpecVerifier.parseAndVerify(declaration)
-        let source = try SwiftNativeCompiler.members(for: model).map(\.description).joined(separator: "\n")
+        let model = try ModelSourceCompiler.parseAndVerify(declaration)
+        let source = try SwiftBackend.members(for: model).map(\.description).joined(separator: "\n")
         let visitor = try #require(source.components(separatedBy: "private static func _visitSuccessors").dropFirst().first {
             $0.contains("updates.applying(to: state)")
         })

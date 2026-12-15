@@ -85,7 +85,7 @@ struct HelperFunctionContractTests {
         """
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
         do {
-            _ = try TLASpecVerifier.parseAndVerify(declaration)
+            _ = try ModelSourceCompiler.parseAndVerify(declaration)
             return nil
         } catch let diagnostic as SourceParseDiagnostic {
             return diagnostic

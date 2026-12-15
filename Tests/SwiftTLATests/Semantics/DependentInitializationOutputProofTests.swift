@@ -111,7 +111,7 @@ struct DependentInitializationOutputProofTests {
         let declaration = try #require(source.statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "DependentInitializationOutputProofModel" })
-        _ = try TLASpecVerifier.parseAndVerify(declaration)
+        _ = try ModelSourceCompiler.parseAndVerify(declaration)
 
         let authoredSource = try String(contentsOf: fixture, encoding: .utf8)
         let namedSource = authoredSource
@@ -122,7 +122,7 @@ struct DependentInitializationOutputProofTests {
         let namedDeclaration = try #require(Parser.parse(source: namedSource).statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "DependentInitializationOutputProofModel" })
-        let named = try TLASpecVerifier.parseAndVerify(namedDeclaration)
+        let named = try ModelSourceCompiler.parseAndVerify(namedDeclaration)
         let namedSeed = try #require(named.program.layout.variables.first {
             $0.declaration.name == "seed"
         })
@@ -136,7 +136,7 @@ struct DependentInitializationOutputProofTests {
         let mathematicalDeclaration = try #require(Parser.parse(source: mathematicalSource)
             .statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             .first { $0.name.text == "DependentInitializationOutputProofModel" })
-        let mathematical = try TLASpecVerifier.parseAndVerify(mathematicalDeclaration)
+        let mathematical = try ModelSourceCompiler.parseAndVerify(mathematicalDeclaration)
         let mathematicalSeed = try #require(mathematical.program.layout.variables.first {
             $0.declaration.name == "seed"
         })
@@ -162,7 +162,7 @@ struct DependentInitializationOutputProofTests {
         """
         let assumptionOnlyDeclaration = try #require(Parser.parse(source: assumptionOnlySource)
             .statements.first?.item.as(EnumDeclSyntax.self))
-        let assumptionOnly = try TLASpecVerifier.parseAndVerify(assumptionOnlyDeclaration)
+        let assumptionOnly = try ModelSourceCompiler.parseAndVerify(assumptionOnlyDeclaration)
         #expect(assumptionOnly.program.layout.variables.isEmpty)
         #expect(assumptionOnly.program.behavior.initializations.isEmpty)
         var assumptionOnlyEmitter = SwiftEmitter(model: assumptionOnly)
