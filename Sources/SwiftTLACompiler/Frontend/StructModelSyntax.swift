@@ -3,8 +3,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 
-/// A model written as one Swift struct: `let` properties without a value are the configuration, `let`s with a value
-/// are constants, stored `var`s are the state, `@Action` mutating methods are the actions and `@Invariant` Boolean
+/// A model written as one Swift struct: `let` properties are the configuration, `static let`s are constants, stored `var`s are the state, `@Action` mutating methods are the actions and `@Invariant` Boolean
 /// properties are the invariants. Everything is read in place, so diagnostics point at the author's source.
 package struct StructModelSyntax {
     package struct Parameter {
@@ -12,6 +11,8 @@ package struct StructModelSyntax {
         let label: String
         let name: String
         let type: TypeSyntax
+        /// The domain written on the parameter as `@In(domain)`, when there is one.
+        let domain: ExprSyntax?
         let syntax: FunctionParameterSyntax
     }
 
@@ -20,9 +21,6 @@ package struct StructModelSyntax {
         let formalName: String
         let swiftName: String
         let parameters: [Parameter]
-        /// The domains written after the name: one for each parameter whose type is not a finite enum, in order.
-        let domains: [ExprSyntax]
-        let attribute: AttributeSyntax
         var body: CodeBlockItemListSyntax { function.body?.statements ?? [] }
     }
 
@@ -36,6 +34,8 @@ package struct StructModelSyntax {
     let stateFields: [MemberBlockItemSyntax]
     let configurationFields: [MemberBlockItemSyntax]
     let constants: [VariableDeclSyntax]
+    /// Computed instance properties: values derived from the configuration, constants or state, read by name.
+    let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     let actions: [ActionMethod]
     let invariants: [InvariantProperty]
 
@@ -43,7 +43,8 @@ package struct StructModelSyntax {
 
     /// Every part of the model the parser reads, for finding the helper functions it calls.
     var definitionNodes: [Syntax] {
-        stateFields.map { Syntax($0) } + constants.map { Syntax($0) } + actions.map { Syntax($0.function) }
+        stateFields.map { Syntax($0) } + constants.map { Syntax($0) } + derived.map { Syntax($0.body) }
+            + actions.map { Syntax($0.function) }
             + invariants.map { Syntax($0.declaration) }
     }
     package static let stateTypeName = "State"
@@ -63,6 +64,7 @@ package struct StructModelSyntax {
         var state: [MemberBlockItemSyntax] = []
         var configuration: [MemberBlockItemSyntax] = []
         var constants: [VariableDeclSyntax] = []
+        var derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)] = []
         var actions: [ActionMethod] = []
         var invariants: [InvariantProperty] = []
         for member in members {
@@ -71,8 +73,15 @@ package struct StructModelSyntax {
                 actions.append(try actionMethod(function, attribute: attribute))
                 continue
             }
-            guard let variable = member.decl.as(VariableDeclSyntax.self),
-                  !variable.modifiers.contains(where: { $0.name.text == "static" }) else { continue }
+            guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
+            // A `static let` with a value is a constant; it can also name a parameter's domain, `@In(ballots)`.
+            if variable.modifiers.contains(where: { $0.name.text == "static" }) {
+                if variable.bindingSpecifier.text == "let", variable.bindings.count == 1,
+                   variable.bindings.first?.initializer != nil {
+                    constants.append(variable)
+                }
+                continue
+            }
             if let attribute = attribute(named: "Invariant", in: variable.attributes) {
                 invariants.append(try invariantProperty(variable, attribute: attribute))
                 continue
@@ -80,8 +89,14 @@ package struct StructModelSyntax {
             guard variable.bindings.count == 1, let binding = variable.bindings.first else {
                 throw SourceParseDiagnostic(message: "Declare one model property per line.", source: variable)
             }
-            // Computed properties are helpers.
-            if let accessors = binding.accessorBlock, !accessors.isObserverOnly { continue }
+            if let accessors = binding.accessorBlock, !accessors.isObserverOnly {
+                guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
+                      let body = accessors.getterBody else {
+                    throw SourceParseDiagnostic(message: "A derived model property has only a getter.", source: binding)
+                }
+                derived.append((name, body))
+                continue
+            }
             if binding.accessorBlock != nil {
                 throw SourceParseDiagnostic(message: "A model property has no observers.", source: binding)
             }
@@ -90,14 +105,15 @@ package struct StructModelSyntax {
             } else if binding.initializer == nil {
                 configuration.append(member)
             } else {
-                constants.append(variable)
+                throw SourceParseDiagnostic(message: "A model constant is a `static let`; an instance `let` is a configuration "
+                    + "input, given when the model is checked.", source: variable)
             }
         }
         for initializer in members.compactMap({ $0.decl.as(InitializerDeclSyntax.self) }) {
             throw SourceParseDiagnostic(message: "Give each state property its initial value where it is declared.", source: initializer)
         }
         return Self(model: model, stateFields: state, configurationFields: configuration, constants: constants,
-            actions: actions, invariants: invariants)
+            derived: derived, actions: actions, invariants: invariants)
     }
 
     /// The nested `State`, `Configuration` and `Action` declarations the generated machine runs on: the model's own
@@ -146,9 +162,9 @@ package struct StructModelSyntax {
               let formalName = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !formalName.isEmpty else {
             throw SourceParseDiagnostic(message: "Name the action's TLA+ operator first: @Action(\"Name\").", source: attribute)
         }
-        let domains = Array(arguments.dropFirst())
-        if let labelled = domains.first(where: { $0.label != nil }) {
-            throw SourceParseDiagnostic(message: "Give parameter domains in parameter order, without labels.", source: labelled)
+        if let extra = arguments.dropFirst().first {
+            throw SourceParseDiagnostic(message: "Write a parameter's domain on the parameter: `@In(0...2) ballot: Int`.",
+                source: extra)
         }
         var parameters: [Parameter] = []
         for parameter in function.signature.parameterClause.parameters {
@@ -157,10 +173,19 @@ package struct StructModelSyntax {
             guard parameter.defaultValue == nil, parameter.ellipsis == nil, name != "_" else {
                 throw SourceParseDiagnostic(message: "Name each action parameter, with no default value.", source: parameter)
             }
-            parameters.append(Parameter(label: label, name: name, type: parameter.type, syntax: parameter))
+            var domain: ExprSyntax?
+            for entry in parameter.attributes {
+                guard let wrapper = entry.as(AttributeSyntax.self), wrapper.attributeName.trimmedDescription == "In",
+                      let values = wrapper.arguments?.as(LabeledExprListSyntax.self), values.count == 1,
+                      let value = values.first, value.label == nil, domain == nil else {
+                    throw SourceParseDiagnostic(message: "An action parameter takes one attribute: its domain, `@In(values)`.",
+                        source: entry)
+                }
+                domain = value.expression
+            }
+            parameters.append(Parameter(label: label, name: name, type: parameter.type, domain: domain, syntax: parameter))
         }
-        return ActionMethod(function: function, formalName: formalName, swiftName: function.name.text, parameters: parameters,
-            domains: domains.map(\.expression), attribute: attribute)
+        return ActionMethod(function: function, formalName: formalName, swiftName: function.name.text, parameters: parameters)
     }
 
     private static func invariantProperty(_ variable: VariableDeclSyntax, attribute: AttributeSyntax) throws -> InvariantProperty {
@@ -186,6 +211,15 @@ package struct StructModelSyntax {
 }
 
 private extension AccessorBlockSyntax {
+    var getterBody: CodeBlockItemListSyntax? {
+        switch accessors {
+        case .getter(let statements): return statements
+        case .accessors(let list):
+            guard list.count == 1, let getter = list.first, getter.accessorSpecifier.text == "get" else { return nil }
+            return getter.body?.statements
+        }
+    }
+
     var isObserverOnly: Bool {
         guard case .accessors(let list) = accessors else { return false }
         return list.allSatisfy { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }

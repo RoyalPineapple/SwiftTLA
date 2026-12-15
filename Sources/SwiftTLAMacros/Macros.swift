@@ -41,11 +41,11 @@ public macro TLAName(_ name: StaticString) = #externalMacro(module: "SwiftTLAMod
 @attached(peer)
 public macro TLATag(_ field: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Marks a mutating method of a `@TLAModel` struct as the action with this TLA+ name. A parameter of a finite enum
-/// ranges over its cases; give every other parameter's domain after the name, in parameter order:
-/// `@Action("Phase2a", 1...1) mutating func propose(ballot: Int, manager: Manager)`.
+/// Marks a mutating method of a `@TLAModel` struct as the action with this TLA+ name. Each parameter ranges over a
+/// domain: a Bool over both values, a finite enum over its cases, and any other over the values written on it:
+/// `@Action("Phase2a") mutating func propose(@In(1...1) ballot: Int, manager: Manager)`.
 @attached(peer)
-public macro Action(_ name: StaticString, _ domains: Any...) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro Action(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Marks a Boolean property of a `@TLAModel` struct as the invariant with this TLA+ name.
 @attached(peer)

@@ -37,7 +37,7 @@ struct StructTokens {
     enum Holder: CaseIterable, Sendable { case left, right }
 
     let limit: Int
-    let amounts = 1...2
+    static let amounts = 1...2
 
     var tokens: [Holder: Int] = [.left: 0, .right: 0]
 
@@ -50,7 +50,7 @@ struct StructTokens {
         tokens[taker] = tokens[taker]! + 1
     }
 
-    @Action("Mint", 1...2) mutating func mint(to holder: Holder, amount: Int) {
+    @Action("Mint") mutating func mint(to holder: Holder, @In(amounts) amount: Int) {
         require(tokens[holder]! + amount <= limit)
         tokens[holder] = tokens[holder]! + amount
     }
@@ -62,5 +62,31 @@ struct StructTokens {
 
     @Invariant("Bounded") var bounded: Bool {
         tokens.keys.allSatisfy { tokens[$0]! >= 0 && tokens[$0]! <= limit }
+    }
+}
+
+/// A parameter whose domain depends on the configuration: `@In(\Self.laterBallots)` names a computed property.
+///
+/// Hand count: `ballot` starts at 0 and `raise` moves it to any larger ballot in 1...maxBallot; `restart` takes the
+/// last ballot back to 0, so it does not deadlock. With maxBallot 3 every ballot in 0...3 is reachable: 4 states.
+@TLAModel
+struct StructBallots {
+    let maxBallot: Int
+    var laterBallots: ClosedRange<Int> { 1...maxBallot }
+
+    var ballot = 0
+
+    @Action("Raise") mutating func raise(@In(\Self.laterBallots) to next: Int) {
+        require(next > ballot)
+        ballot = next
+    }
+
+    @Action("Restart") mutating func restart() {
+        require(ballot == maxBallot)
+        ballot = 0
+    }
+
+    @Invariant("Bounded") var bounded: Bool {
+        laterBallots.contains(ballot) || ballot == 0
     }
 }

@@ -11,3 +11,22 @@ public func require(_ condition: Bool) { // swiftlint:disable:this unavailable_f
 public func oneOf<Elements: Sequence>(_ elements: Elements) -> Elements.Element { // swiftlint:disable:this unavailable_function
     preconditionFailure("oneOf(_:) is only meaningful inside a model action.")
 }
+
+/// The values an action parameter ranges over, written on the parameter: `@In(0...2) ballot: Int`, or a model
+/// property by key path, `@In(\Self.ballots) ballot: Int`, which may be computed from the configuration. A Bool or
+/// finite-enum parameter needs none; an Int or String has infinitely many values, so it needs one. Inside the action
+/// the parameter is its plain value.
+@propertyWrapper
+public struct In<Value> {
+    public var wrappedValue: Value
+
+    public init<Domain: Sequence>(wrappedValue: Value, _ domain: Domain) where Domain.Element == Value {
+        self.wrappedValue = wrappedValue
+    }
+
+    public init<Model, Domain: Sequence>(wrappedValue: Value, _ domain: KeyPath<Model, Domain>) where Domain.Element == Value {
+        self.wrappedValue = wrappedValue
+    }
+}
+
+extension In: Sendable where Value: Sendable {}

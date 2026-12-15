@@ -1905,6 +1905,7 @@ package final class ParserSession {
         if let input = configurationParameter(expression, in: scope) { return .parameter(input.reference) }
         if let field = authoredField(expression, scope: scope) { return .variable(field.0) }
         if let cases = allCases(expression) { return cases }
+        if let constant = staticConstant(expression) { return decodeTypedFacadeValue(constant, scope: scope) }
         let expectedType = expectedType ?? expectedEnumType.flatMap { try? sourceTypeResolver.resolve($0) }
         let expectedEnumType = expectedType?.enumerationType ?? expectedEnumType
         if let observation = effectObservation(expression, scope: scope) { return observation }
@@ -1923,6 +1924,15 @@ package final class ParserSession {
 
     /// Section 1 of `decodeTypedFacadeValue`: nil tries the next section; a value, possibly `.some(nil)`, decides.
     /// Each section's locals live in its own frame, so the frames the decoder's recursion stacks stay small.
+    /// `Self.ballots` (or `Model.ballots`) in a struct model: the model's `static let` constant, bound by its bare name.
+    func staticConstant(_ expression: ExprSyntax) -> ExprSyntax? {
+        guard authoredState.namesFieldsBare, let member = expression.as(MemberAccessExprSyntax.self),
+              let base = member.base?.as(DeclReferenceExprSyntax.self),
+              base.baseName.tokenKind == .keyword(.Self) || base.baseName.text == sourceModelTypeName,
+              member.declName.argumentNames == nil else { return nil }
+        return ExprSyntax(DeclReferenceExprSyntax(baseName: member.declName.baseName.trimmed))
+    }
+
     /// `T.allCases` of a finite enum in plain Swift: its cases in declaration order, as Swift's array is.
     private func allCases(_ expression: ExprSyntax) -> StateExpr? {
         guard decodesHelperBody, let member = expression.as(MemberAccessExprSyntax.self),
@@ -2532,6 +2542,12 @@ package final class ParserSession {
         }
         if let member = expression.as(MemberAccessExprSyntax.self) {
             return typedMemberValueType(member, scope: scope)
+        }
+        if let constant = staticConstant(expression) { return typedFacadeValueType(constant, scope: scope) }
+        // `dictionary[key]!` in plain Swift: the dictionary's value.
+        if decodesHelperBody, let unwrap = expression.as(ForceUnwrapExprSyntax.self),
+           unwrap.expression.is(SubscriptCallExprSyntax.self) {
+            return typedFacadeValueType(unwrap.expression, scope: scope)
         }
         if let subscriptCall = expression.as(SubscriptCallExprSyntax.self) {
             switch typedFacadeValueType(subscriptCall.calledExpression, scope: scope) {
@@ -3491,7 +3507,10 @@ package final class ParserSession {
         case "||": return .or(lhs, rhs)
         case "..<": return formalHalfOpenRange(lhs, rhs)
         case "...":
-            guard case .value(.int) = lhs, case .value(.int) = rhs else { return nil }
+            // Plain Swift: `lower...upper` over any Int expressions, such as a configuration input.
+            if !decodesHelperBody {
+                guard case .value(.int) = lhs, case .value(.int) = rhs else { return nil }
+            }
             return .integerRange(lhs, rhs)
         default: return nil
         }

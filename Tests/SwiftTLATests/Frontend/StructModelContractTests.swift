@@ -25,4 +25,13 @@ struct StructModelContractTests {
         #expect(graph.safetyViolations.isEmpty, "\(graph.safetyViolations)")
         #expect(graph.transitions.count == 9)
     }
+
+    @Test("a domain read from the configuration through a computed property reaches the hand-counted 4 states")
+    func ballots() throws {
+        let graph = try StructBallots.Machine.ValidationScenario.run("ballots",
+            configuration: .init(maxBallot: 3), checking: Set(StructBallots.Machine.Property.allCases))
+            .explore(maximumStates: 100)
+        #expect(graph.safetyViolations.isEmpty, "\(graph.safetyViolations)")
+        #expect(graph.transitions.count == 4)
+    }
 }

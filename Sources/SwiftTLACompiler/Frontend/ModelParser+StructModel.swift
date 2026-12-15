@@ -82,8 +82,19 @@ extension ParserSession {
             parseLocalDeclaration(constant, into: &components)
         }
         registerAuthoredFields(into: &components)
+        for (name, body) in model.derived {
+            guard body.count == 1, let item = body.first?.item,
+                  let expression = item.as(ExprSyntax.self) ?? item.as(ReturnStmtSyntax.self)?.expression,
+                  let value = decodeTypedFacadeValue(expression, scope: sourceScope) else {
+                components.diagnostics.append(.init(
+                    message: "A derived property is one expression over the model's properties.", source: body))
+                continue
+            }
+            sourceScope = sourceScope.extending(binding: name.sourceIdentifierName, to: value,
+                shape: typedFacadeValueType(expression, scope: sourceScope))
+        }
         for action in model.actions {
-            if let step = parseActionMethod(action, into: &components) {
+            if let step = parseActionMethod(action, model: model.typeName, into: &components) {
                 components.sourceAtomicSteps.append(step)
             }
         }
@@ -103,41 +114,43 @@ extension ParserSession {
         return components
     }
 
-    /// One `@Action` method as one atomic step: a parameter of a finite enum ranges over its cases, any other over
-    /// the domain written on the attribute.
-    private func parseActionMethod(_ action: StructModelSyntax.ActionMethod, into components: inout TLASpec) -> AtomicStep? {
+    /// One `@Action` method as one atomic step: a parameter ranges over the domain written on it as `@In(values)`;
+    /// without one, a Bool over both values and a finite enum over its cases. An Int or String needs one.
+    private func parseActionMethod(_ action: StructModelSyntax.ActionMethod, model: String, into components: inout TLASpec) -> AtomicStep? {
         algorithmParseFailure = nil
         algorithmSourceDiagnostic = nil
         var bindings: [ActionBinding] = []
         var bodyScope = sourceScope
-        var written = action.domains[...]
         for parameter in action.parameters {
             let domain: StateExpr?
             let element: CompiledValueType?
-            if let type = try? sourceTypeResolver.resolve(parameter.type), case .named(let name) = type,
+            let type = try? sourceTypeResolver.resolve(parameter.type)
+            if let written = parameter.domain {
+                // `\Self.ballots`: the model property of that name.
+                let syntax = Self.modelPropertyName(in: written, model: model).map {
+                    ExprSyntax(DeclReferenceExprSyntax(baseName: $0))
+                } ?? written
+                let choice = choiceDomain(syntax, scope: sourceScope)
+                (domain, element) = (choice?.domain, choice?.element)
+                guard domain != nil, element == type else {
+                    components.diagnostics.append(.init(
+                        message: "The domain of '\(parameter.name)' is a finite collection of the parameter's type.", source: written))
+                    return nil
+                }
+            } else if type == .bool {
+                (element, domain) = (.bool, Bool.all.stateExpr)
+            } else if let type, case .named(let name) = type,
                let definition = enumDefinition(named: name), definition.isFiniteDomain {
                 element = type
                 domain = .value(.set(Set(definition.finiteValues)))
-            } else if let syntax = written.popFirst() {
-                let choice = choiceDomain(syntax, scope: sourceScope)
-                (domain, element) = (choice?.domain, choice?.element)
-                guard domain != nil else {
-                    components.diagnostics.append(.init(
-                        message: "The domain of '\(parameter.name)' is a finite set of the parameter's type.", source: syntax))
-                    return nil
-                }
             } else {
-                components.diagnostics.append(.init(message: "Give '\(parameter.name)' a domain after the action's name, as in "
-                    + "@Action(\"\(action.formalName)\", 0...2), or make its type a finite enum.", source: parameter.syntax))
+                components.diagnostics.append(.init(message: "'\(parameter.name)' has infinitely many values: write the ones the "
+                    + "action ranges over on the parameter, as in `@In(0...2) \(parameter.name): Int`.", source: parameter.syntax))
                 return nil
             }
             guard let domain, let element else { return nil }
             bindings.append(.init(name: parameter.name, domain: domain, generatedSwiftType: element.swiftType))
             bodyScope = bodyScope.extending(binding: parameter.name, to: .variable(parameter.name), shape: element)
-        }
-        if let extra = written.first {
-            components.diagnostics.append(.init(message: "This domain has no parameter left to range over.", source: extra))
-            return nil
         }
         guard let statements = parseAlgorithmStatements(action.body, macros: specBindings.statementMacros, scope: bodyScope) else {
             components.diagnostics.append(algorithmSourceDiagnostic ?? .init(
@@ -155,5 +168,13 @@ extension ParserSession {
         declarationLocations.actions[action.formalName, default: []].append(
             action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
         return step
+    }
+
+    /// The property a key path `\Self.name` or `\Model.name` names.
+    static func modelPropertyName(in expression: ExprSyntax, model: String) -> TokenSyntax? {
+        guard let path = expression.as(KeyPathExprSyntax.self), path.components.count == 1,
+              let root = path.root?.as(IdentifierTypeSyntax.self), ["Self", model].contains(root.name.text),
+              let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self) else { return nil }
+        return property.declName.baseName.trimmed
     }
 }
