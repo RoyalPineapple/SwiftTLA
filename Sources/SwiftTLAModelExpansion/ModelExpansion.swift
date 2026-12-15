@@ -112,8 +112,7 @@ extension ModelExpansion {
         }
         if let action = member.as(EnumDeclSyntax.self),
            let host = declaration.asProtocol(NamedDeclSyntax.self),
-           let specification = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text),
-           specification.header?.actions == action.name.text, let facts = declarationFacts(declaration) {
+           ModelSourceCompiler.modelHeader(in: declaration)?.actions == action.name.text, let facts = declarationFacts(declaration) {
             let selected = action.memberBlock.members.compactMap { member -> String? in
                 if let record = member.decl.as(StructDeclSyntax.self),
                    facts.records.contains(SourceTypeResolver.qualifiedName(of: host) + "." + action.name.text + "." + record.name.text) { return record.name.text }
@@ -145,16 +144,17 @@ extension ModelExpansion {
         }
         if let record = member.as(StructDeclSyntax.self) {
             if let host = declaration.asProtocol(NamedDeclSyntax.self),
-               let header = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text)?.header,
+               let header = ModelSourceCompiler.modelHeader(in: declaration),
                record.name.text == header.configuration {
-                let owner = host.name.text + (header.state != nil && declaration.is(EnumDeclSyntax.self) ? ".Machine" : "")
+                let namespace = declaration.is(EnumDeclSyntax.self) || ModelSourceCompiler.isStructModel(declaration)
+                let owner = host.name.text + (header.state != nil && namespace ? ".Machine" : "")
                 let fields = declarationFacts(declaration)?.configurationIdentityFields ?? []
                 let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
                 let identity = fields.isEmpty ? "" : ", formalIdentityFields: [\(names)]"
                 return [AttributeSyntax(stringLiteral: "@_TLAConfiguration(\(owner).self\(identity))")]
             }
-            if let host = declaration.asProtocol(NamedDeclSyntax.self),
-               let header = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: host.name.text)?.header,
+            if declaration.asProtocol(NamedDeclSyntax.self) != nil,
+               let header = ModelSourceCompiler.modelHeader(in: declaration),
                record.name.text == header.state {
                 var arguments = header.effects.map { ["\($0)Requests.self"] } ?? []
                 if declaration.memberBlock.members.contains(where: {
@@ -267,7 +267,7 @@ extension ModelExpansion {
                     return location(from: arm.calledExpression, through: end)
                 },
                 invariantLocation: { call in location(from: call.calledExpression, through: call) })
-            return try helpers + SwiftBackend.members(for: model)
+            return try helpers + structModelDeclarations(of: node, declaration, in: context) + SwiftBackend.members(for: model)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
             return helpers
@@ -279,6 +279,22 @@ extension ModelExpansion {
             return helpers
         } catch {
             throw error
+        }
+    }
+}
+
+extension ModelExpansion {
+    /// A struct model's generated State, Configuration and Action, each with the attributes the member-attribute
+    /// role gives a written one: Swift does not run that role on members a macro adds.
+    fileprivate static func structModelDeclarations(
+        of node: AttributeSyntax, _ declaration: some DeclGroupSyntax, in context: some MacroExpansionContext
+    ) throws -> [DeclSyntax] {
+        guard let model = try StructModelSyntax.read(declaration) else { return [] }
+        return try model.generatedDeclarations().map { generated in
+            let attributes = try expansion(of: node, attachedTo: declaration, providingAttributesFor: generated, in: context)
+            guard !attributes.isEmpty else { return generated }
+            let prefix = attributes.map(\.trimmedDescription).joined(separator: " ")
+            return DeclSyntax(stringLiteral: prefix + " " + generated.trimmedDescription)
         }
     }
 }
@@ -457,7 +473,7 @@ extension ModelExpansion {
     ) throws -> [ExtensionDeclSyntax] {
         guard !protocols.isEmpty, let declaration = try? AuthoredSwiftSource.complete(original),
               let facts = declarationFacts(declaration) else { return [] }
-        if declaration.is(EnumDeclSyntax.self), facts.hasMachine {
+        if declaration.is(EnumDeclSyntax.self) || ModelSourceCompiler.isStructModel(declaration), facts.hasMachine {
             return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition {}")]
         }
         guard declaration.is(StructDeclSyntax.self), facts.hasState else { return [] }

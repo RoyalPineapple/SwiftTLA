@@ -175,8 +175,9 @@ struct PlainActionStatementTests {
             """
         let model = try CompiledModel(source: source, declarationNamed: "EventProbe")
         let tla = try model.render().tlaBundle.tla
-        let isNone = #"(CASE (event).tag = "none" -> TRUE [] (event).tag = "named" -> FALSE)"#
-        let isNamed = #"(CASE (event).tag = "none" -> FALSE [] (event).tag = "named" -> TRUE)"#
+        // A switch whose other arms are false is the tag test.
+        let isNone = #"((event).tag = "none")"#
+        let isNamed = #"((event).tag = "named")"#
         let start = try #require(tla.split(separator: "\n").first { $0.hasPrefix("start ==") })
         #expect(start.hasPrefix("start == (IF \(isNone) THEN ((LET __atomic_0 == [tag |-> \"named\", label |-> \"go\", count |-> 1]"))
         #expect(start.contains("ELSE ((IF \(isNamed) THEN (FALSE)"))

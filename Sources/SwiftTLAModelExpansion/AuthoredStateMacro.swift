@@ -112,6 +112,20 @@ public protocol FormalNameExpansion: PeerMacro {}
 extension FormalNameExpansion {
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
+        // `@Action` and `@Invariant` mark a struct model's methods and properties; the compiler reads them from syntax.
+        switch SourceDeclarationTypes.attributeName(node) {
+        case "Action":
+            guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Action on a mutating method of a @TLAModel struct.", source: node.trimmedDescription)
+            }
+            return []
+        case "Invariant":
+            guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Invariant on a Bool property of a @TLAModel struct.", source: node.trimmedDescription)
+            }
+            return []
+        default: break
+        }
         // `@TLATag` names the tag field of an enum whose cases carry payloads; the compiler reads it from syntax.
         if SourceDeclarationTypes.attributeName(node) == "TLATag" {
             guard let variant = declaration.as(EnumDeclSyntax.self),
@@ -140,6 +154,8 @@ extension FormalNameExpansion {
             }
             return []
         }
+        // A struct model's own properties are its State and Configuration fields.
+        if declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) { return [] }
         guard declaration.is(VariableDeclSyntax.self),
               let containingType = context.lexicalContext.first?.as(StructDeclSyntax.self),
               context.lexicalContext.dropFirst().contains(where: { $0.is(StructDeclSyntax.self) || $0.is(EnumDeclSyntax.self) }) else {
@@ -151,6 +167,13 @@ extension FormalNameExpansion {
             throw SourceParseDiagnostic(message: "Use @TLAName on an authored State field.", source: node.trimmedDescription)
         }
         return []
+    }
+
+    private static func isModelStruct(_ syntax: Syntax?) -> Bool {
+        syntax?.as(StructDeclSyntax.self)?.attributes.contains {
+            guard let type = $0.as(AttributeSyntax.self)?.attributeName else { return false }
+            return type.as(IdentifierTypeSyntax.self)?.name.text == "TLAModel" || type.as(MemberTypeSyntax.self)?.name.text == "TLAModel"
+        } == true
     }
 
     private static func hasAuthoredModelOwner(_ context: some MacroExpansionContext) -> Bool {

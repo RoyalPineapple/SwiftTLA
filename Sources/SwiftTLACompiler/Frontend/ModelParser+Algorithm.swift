@@ -1465,7 +1465,7 @@ extension ParserSession {
         }
     }
 
-    private func parseAlgorithmStatements(
+    func parseAlgorithmStatements(
         _ statements: CodeBlockItemListSyntax,
         macros: [String: AlgorithmMacroDefinition],
         scope: TypedFacadeScope,
@@ -1672,10 +1672,30 @@ extension ParserSession {
               let call = binding.initializer?.value.as(FunctionCallExprSyntax.self),
               call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "oneOf",
               call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
-              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-              let source = algorithmWithSource(argument.expression, scope: scope)
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty
         else { return nil }
+        if decodesHelperBody {
+            guard let choice = choiceDomain(argument.expression, scope: scope) else { return nil }
+            return (name, choice.domain, choice.element)
+        }
+        guard let source = algorithmWithSource(argument.expression, scope: scope) else { return nil }
         return (name, source, typedFacadeValueType(argument.expression, scope: scope)?.selectedElement)
+    }
+
+    /// The members `oneOf(s)` chooses among, for any Swift collection `s`: a set as it is, a range of integers as
+    /// the formal range, an array as the set of its elements.
+    func choiceDomain(_ syntax: ExprSyntax, scope: TypedFacadeScope) -> (domain: StateExpr, element: CompiledValueType)? {
+        guard let value = decodeTypedFacadeValue(syntax, scope: scope) else { return nil }
+        if case .integerRange = value { return (value, .int) }
+        switch typedFacadeValueType(syntax, scope: scope) {
+        case .set(let element)? where element.resolved:
+            return (value, element)
+        case .array(let element)? where element.resolved:
+            let index = structuralBinderName(.expression, of: syntax)
+            return (.setMap(.tupleDynamicAccess(value, .variable(index)), index, .domain(value)), element)
+        default:
+            return nil
+        }
     }
 
     /// The action or function a call statement names: `name(...)` or `self.name(...)`.

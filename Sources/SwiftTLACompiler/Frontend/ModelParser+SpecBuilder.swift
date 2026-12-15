@@ -113,67 +113,8 @@ extension ParserSession {
             sourceScope = sourceScope.extendingCheckingScope(configurationReceiver)
         }
         if let declarationScope { sourceScope = sourceScope.extendingCheckingScope(declarationScope) }
-        for field in configurationFields {
-            let reference = ParameterReference(name: field.name, tlaName: field.tlaName, displayLabel: field.displayLabel,
-                sourceOffset: field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset, sourceLength: field.identifier.trimmedLength.utf8Length)
-            var domainScope = sourceScope
-            if case .expression(let index, let binder) = field.domainDependency {
-                guard let earlier = configurationParameters[configurationFields[index].name] else {
-                    components.diagnostics.append(.init(message: "The domain input must be an earlier Configuration field.", source: field.identifier))
-                    continue
-                }
-                domainScope = domainScope.extending(binding: binder, to: .parameter(earlier.reference), shape: earlier.type)
-            }
-            let domainExpression: StateExpr?
-            if let syntax = field.configurationDomain {
-                domainExpression = decodeTypedFacadeValue(syntax, scope: domainScope)
-            } else {
-                domainExpression = field.implicitDomain?.expression(using: sourceTypeResolver) { name in
-                    guard let info = enumDefinition(named: name), info.isFiniteDomain else { return nil }
-                    return info.finiteValues
-                }
-            }
-            guard var domain = domainExpression,
-                  let shape = try? field.resolvedType(using: sourceTypeResolver) else {
-                components.diagnostics.append(.init(message: "Invalid Configuration input domain.", source: field.identifier))
-                continue
-            }
-            if case .named(let name) = shape, enumDefinition(named: name)?.isFiniteDomain != true {
-                components.diagnostics.append(.init(message: "A named Configuration input requires a finite enum domain.", source: field.identifier))
-                continue
-            }
-            if case .keys(let index) = field.domainDependency {
-                guard let (input, _) = configurationParameters[configurationFields[index].name] else {
-                    components.diagnostics.append(.init(message: "The dictionary keys must be an earlier Configuration input.", source: field.identifier))
-                    continue
-                }
-                domain = .functionSet(.parameter(input), domain)
-            }
-            components.parameters.append(.init(reference: reference, swiftType: field.type, domain: domain))
-            configurationParameters[field.name] = (reference, shape)
-        }
-        func registerFields() {
-            defer { initializingStateField = nil }
-            for (index, entry) in authoredStateFields.enumerated() {
-                initializingStateField = index
-                let field = entry.field
-                let initialization = entry.isDomain
-                    ? finiteStateVariableDomain(entry.input, declaredElementType: field.type, scope: sourceScope)
-                        .map { VariableInitialization.memberOf($0.expression) }
-                    : decodeTypedFacadeValue(entry.input, scope: sourceScope, expectedEnumType: field.type)
-                        .map(VariableInitialization.expression)
-                guard let initialization else {
-                    components.diagnostics.append(.init(message: "Unsupported initializer for State.\(field.name).", source: entry.input))
-                    continue
-                }
-                let storage = sourceTypeResolver.normalizedStateType(field.type, resolved: entry.type)
-                components.variables.append(.init(name: field.name, initialization: initialization, tlaName: field.tlaName, displayLabel: field.displayLabel,
-                    generatedSwiftType: entry.authored?.isCollection == true ? field.type : storage.spelling,
-                    resolvedValueType: storage.resolved, authoredSwiftType: entry.authored, origin: .source))
-                declarationLocations.state[field.name, default: []].append(field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset)
-                sourceScope = sourceScope.declaringField(nil, root: field.name, shape: entry.type)
-            }
-        }
+        registerConfigurationParameters(into: &components)
+        func registerFields() { registerAuthoredFields(into: &components) }
         if !authoredFieldsAreScoped { registerFields() }
         var declarationFailed = false
         for (statement, binding) in specBuilderItems(in: closure) {
@@ -263,6 +204,77 @@ extension ParserSession {
         return components
     }
 
+    /// Registers each Configuration input as a parameter, in declaration order.
+    func registerConfigurationParameters(into components: inout TLASpec) {
+        for field in configurationFields {
+            let reference = ParameterReference(name: field.name, tlaName: field.tlaName, displayLabel: field.displayLabel,
+                sourceOffset: field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset, sourceLength: field.identifier.trimmedLength.utf8Length)
+            var domainScope = sourceScope
+            if case .expression(let index, let binder) = field.domainDependency {
+                guard let earlier = configurationParameters[configurationFields[index].name] else {
+                    components.diagnostics.append(.init(message: "The domain input must be an earlier Configuration field.", source: field.identifier))
+                    continue
+                }
+                domainScope = domainScope.extending(binding: binder, to: .parameter(earlier.reference), shape: earlier.type)
+            }
+            let domainExpression: StateExpr?
+            if let syntax = field.configurationDomain {
+                domainExpression = decodeTypedFacadeValue(syntax, scope: domainScope)
+            } else {
+                domainExpression = field.implicitDomain?.expression(using: sourceTypeResolver) { name in
+                    guard let info = enumDefinition(named: name), info.isFiniteDomain else { return nil }
+                    return info.finiteValues
+                }
+            }
+            guard var domain = domainExpression,
+                  let shape = try? field.resolvedType(using: sourceTypeResolver) else {
+                components.diagnostics.append(.init(message: "Invalid Configuration input domain.", source: field.identifier))
+                continue
+            }
+            if case .named(let name) = shape, enumDefinition(named: name)?.isFiniteDomain != true {
+                components.diagnostics.append(.init(message: "A named Configuration input requires a finite enum domain.", source: field.identifier))
+                continue
+            }
+            if case .keys(let index) = field.domainDependency {
+                guard let (input, _) = configurationParameters[configurationFields[index].name] else {
+                    components.diagnostics.append(.init(message: "The dictionary keys must be an earlier Configuration input.", source: field.identifier))
+                    continue
+                }
+                domain = .functionSet(.parameter(input), domain)
+            }
+            components.parameters.append(.init(reference: reference, swiftType: field.type, domain: domain))
+            configurationParameters[field.name] = (reference, shape)
+            if authoredState.namesFieldsBare {
+                sourceScope = sourceScope.extending(binding: field.name, to: .parameter(reference), shape: shape)
+            }
+        }
+    }
+
+    /// Registers each authored State field as a variable and declares it in the source scope.
+    func registerAuthoredFields(into components: inout TLASpec) {
+        defer { initializingStateField = nil }
+        for (index, entry) in authoredStateFields.enumerated() {
+            initializingStateField = index
+            let field = entry.field
+            let initialization = entry.isDomain
+                ? finiteStateVariableDomain(entry.input, declaredElementType: field.type, scope: sourceScope)
+                    .map { VariableInitialization.memberOf($0.expression) }
+                : decodeTypedFacadeValue(entry.input, scope: sourceScope, expectedEnumType: field.type)
+                    .map(VariableInitialization.expression)
+            guard let initialization else {
+                components.diagnostics.append(.init(message: "Unsupported initializer for State.\(field.name).", source: entry.input))
+                continue
+            }
+            let storage = sourceTypeResolver.normalizedStateType(field.type, resolved: entry.type)
+            components.variables.append(.init(name: field.name, initialization: initialization, tlaName: field.tlaName,
+                displayLabel: field.displayLabel, generatedSwiftType: entry.authored?.isCollection == true ? field.type : storage.spelling,
+                resolvedValueType: storage.resolved, authoredSwiftType: entry.authored, origin: .source))
+            declarationLocations.state[field.name, default: []].append(field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset)
+            sourceScope = sourceScope.declaringField(authoredState.namesFieldsBare ? field.name : nil,
+                root: field.name, shape: entry.type)
+        }
+    }
+
     func parseScopedValidationBinding(_ item: CodeBlockItemSyntax, into components: inout TLASpec) -> Bool {
         if let reference = item.item.as(DeclReferenceExprSyntax.self),
            let validation = specBindings.validations[reference.baseName.sourceIdentifierName] {
@@ -277,7 +289,7 @@ extension ParserSession {
         return true
     }
 
-    private func parseLocalDeclaration(
+    func parseLocalDeclaration(
         _ declaration: VariableDeclSyntax,
         into components: inout TLASpec,
         declarationScope: String? = nil
@@ -2023,12 +2035,24 @@ extension ParserSession {
         _ closure: ClosureExprSyntax,
         named name: String
     ) throws(SourceParseDiagnostic) -> StateExpr {
+        try parseInvariantBody(closure.statements, named: name, source: Syntax(closure))
+    }
+
+    /// The conjunction of an invariant's expressions, after its local `let`s. A `return` gives the last one.
+    func parseInvariantBody(
+        _ statements: CodeBlockItemListSyntax, named name: String, source: Syntax
+    ) throws(SourceParseDiagnostic) -> StateExpr {
         func unsupported(_ source: some SyntaxProtocol) -> SourceParseDiagnostic {
             .init(message: "Invariant '\(name)' contains an unsupported invariant expression.", source: source)
         }
         var expressions: [StateExpr] = []
         var scope = sourceScope
-        for statement in closure.statements {
+        for statement in statements {
+            if let returned = statement.item.as(ReturnStmtSyntax.self)?.expression {
+                guard let parsed = decodeTypedFacadeValue(returned, scope: scope) else { throw unsupported(returned) }
+                expressions.append(parsed)
+                continue
+            }
             switch statement.item {
             case .decl(let declaration):
                 guard let binding = typedLocalBinding(declaration, scope: scope) else {
@@ -2044,7 +2068,7 @@ extension ParserSession {
                 throw unsupported(statement.item)
             }
         }
-        guard let first = expressions.first else { throw unsupported(closure) }
+        guard let first = expressions.first else { throw unsupported(source) }
         return expressions.dropFirst().reduce(first, StateExpr.and)
     }
 

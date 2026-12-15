@@ -158,10 +158,19 @@ package struct AuthoredStateField {
     /// `typeParameters` are the model's key type parameters; a configuration input of a key type takes
     /// every key as its implicit domain.
     package static func read(_ state: StructDeclSyntax, configuration: Bool = false, typeParameters: [String] = []) throws -> [Self] {
+        try read(members: Array(state.memberBlock.members), ownerName: state.name.text, source: Syntax(state),
+            configuration: configuration, typeParameters: typeParameters)
+    }
+
+    /// Reads stored fields from members of `ownerName`, in place, so each identifier keeps its source position.
+    package static func read(
+        members: [MemberBlockItemSyntax], ownerName: String, source: Syntax, configuration: Bool = false,
+        typeParameters: [String] = []
+    ) throws -> [Self] {
         var earlierFields: [String: Int] = [:]
         var preferred: [String: ExprSyntax]?
         var stored: [MemberBlockItemSyntax] = []
-        for member in state.memberBlock.members {
+        for member in members {
             guard !configuration, let variable = member.decl.as(VariableDeclSyntax.self),
                   variable.modifiers.contains(where: { $0.name.text == "static" }) else {
                 stored.append(member)
@@ -217,7 +226,7 @@ package struct AuthoredStateField {
                         domain = argument.expression
                     } else if arguments.count == 2,
                               let path = argument.expression.as(KeyPathExprSyntax.self),
-                              path.root?.trimmedDescription == state.name.text, path.components.count == 1,
+                              path.root?.trimmedDescription == ownerName, path.components.count == 1,
                               let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self),
                               let index = earlierFields[property.declName.baseName.sourceIdentifierName],
                               let last = arguments.last {
@@ -274,7 +283,7 @@ package struct AuthoredStateField {
                         configurationDomain: domain, domainDependency: dependency, implicitDomain: implicitDomain, identifier: identifier)
         }
         if let preferred, !Set(preferred.keys).isSubset(of: Set(fields.map(\.name))) || fields.contains(where: { $0.preferredInitial == nil }) {
-            throw SourceParseDiagnostic(message: "Initialize every required State field and use only its stored field names.", source: state)
+            throw SourceParseDiagnostic(message: "Initialize every required State field and use only its stored field names.", source: source)
         }
         return fields
     }

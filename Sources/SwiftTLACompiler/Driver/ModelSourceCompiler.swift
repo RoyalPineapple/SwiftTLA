@@ -22,7 +22,23 @@ package enum ModelSourceCompiler {
 
     package static let storedInstanceMessage = "@TLAModel models cannot declare instance stored properties; model state belongs in the static specification"
 
+    /// A struct with `@Action` methods: its Machine, State, Configuration and Action are generated beside it.
+    package static func isStructModel(_ declaration: some DeclGroupSyntax) -> Bool {
+        (try? StructModelSyntax.read(declaration)) != nil
+    }
+
+    /// The State, Action and Configuration the model registers: by `#spec`'s header, or generated for a struct model.
+    package static func modelHeader(in declaration: some DeclGroupSyntax) -> SpecTypeHeader? {
+        let name = declaration.asProtocol(NamedDeclSyntax.self)?.name.text
+        if let specification = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: name) {
+            return specification.header
+        }
+        return (try? StructModelSyntax.read(declaration))??.header
+    }
+
     package static func storedInstanceBinding(in declaration: some DeclGroupSyntax) -> PatternBindingSyntax? {
+        // A struct model's stored properties are its configuration and state.
+        if isStructModel(declaration) { return nil }
         for member in declaration.memberBlock.members {
             guard let variable = member.decl.as(VariableDeclSyntax.self),
                   !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
@@ -93,6 +109,9 @@ package enum ModelSourceCompiler {
         } else { throw ModelMacroError.invalidHost }
         let memberList = declaration.memberBlock.members
 
+        if try Self.findSpec(in: memberList, defaultName: typeName) == nil, let model = try StructModelSyntax.read(declaration) {
+            return try parsedStructModel(model, linked: linked, invariantLocation: invariantLocation)
+        }
         guard let source = try Self.findSpec(in: memberList, defaultName: typeName) else {
             throw ModelMacroError.missingSpecification(typeName: typeName)
         }
@@ -137,6 +156,41 @@ package enum ModelSourceCompiler {
         input.effectBinding = source.effects == nil ? nil : ModelSpecificationSyntax.parameterNames(in: source.closure).last
         input.observesTransitionEffects = source.effects != nil
         return ParsedModel(typeName: typeName, members: memberList, source: source, sourceMetadata: sourceMetadata,
+            sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
+                .subtracting(memberList.compactMap { $0.decl.asProtocol(NamedDeclSyntax.self)?.name.text }),
+            parsed: try ModelParser.parse(input))
+    }
+
+    /// A struct model: the parser reads its members in place; the generated State, Configuration and Action
+    /// declarations stand in for the nested types the authored-State form names.
+    private static func parsedStructModel(
+        _ model: StructModelSyntax, linked: LinkedDeclarations,
+        invariantLocation: ((FunctionCallExprSyntax) -> String?)?
+    ) throws -> ParsedModel {
+        let declaration = model.model
+        let memberList = declaration.memberBlock.members
+        let header = model.header
+        try validateActionNamePlacement(in: memberList, registeredAction: header.actions)
+        let withGenerated = MemberBlockItemListSyntax(Array(memberList)
+            + model.generatedDeclarations().map { MemberBlockItemSyntax(decl: $0) })
+        let typeParameters = try ModelTypeParameters.read(declaration)
+        let shared = try linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
+            actionNamespace: header.actions)
+        let sourceMetadata = try SourceDeclarationTypes.metadata(in: withGenerated, actionNamespace: header.actions,
+            typeParameters: typeParameters, linked: shared)
+        let closure = ClosureExprSyntax(statements: [])
+        var input = ModelParser.ParseInput(name: model.typeName, closure: closure)
+        input.modelTypeName = model.typeName
+        input.sourceTypes = sourceMetadata
+        input.importedModules = linked.modules
+        input.linkedLibrarySources = linked.librarySources
+        input.invariantLocation = invariantLocation
+        input.structModel = model
+        input.helperFunctions = try ModelHelperFunctions.read(in: memberList,
+            startingAt: model.definitionNodes.flatMap { ModelHelperFunctions.referencedNames(in: $0) })
+        let source: ModelSpecificationSyntax.Specification = (name: model.typeName, closure: closure, effects: nil, header: header)
+        return ParsedModel(typeName: model.typeName, members: withGenerated, source: source,
+            sourceMetadata: sourceMetadata,
             sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
                 .subtracting(memberList.compactMap { $0.decl.asProtocol(NamedDeclSyntax.self)?.name.text }),
             parsed: try ModelParser.parse(input))
@@ -221,7 +275,7 @@ package enum ModelSourceCompiler {
     ) -> GeneratedSurface {
         let facts = read.parsed, source = read.source, metadata = read.sourceMetadata, parsed = read.specification
         var surface = GeneratedSurface(typeName: read.typeName)
-        surface.namespace = declaration.is(EnumDeclSyntax.self)
+        surface.namespace = declaration.is(EnumDeclSyntax.self) || isStructModel(declaration)
         surface.hasPublicActionDeclarations = !parsed.publicActionDeclarations.isEmpty
         surface.authoredActionNames = facts.authoredActionNames
         if let action = source.header?.actions,

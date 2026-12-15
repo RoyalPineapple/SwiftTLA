@@ -411,6 +411,8 @@ package final class ParserSession {
         }
         package init() {}
         var fieldsAreScoped = false
+        /// A struct model names its own properties without a receiver: `msgs`, not `state.msgs`.
+        var namesFieldsBare = false
         var typeName: String?
         var stateReceiver: String?
         var scopeReceiver: String?
@@ -495,7 +497,9 @@ package final class ParserSession {
     var helperLibraryDependencies: Set<String>?
 
     /// In a helper body `values[0]` is a Swift array's first element, the formal sequence's element 1.
-    var decodesHelperBody: Bool { helperLibraryDependencies != nil }
+    /// Whether the source is plain Swift on real values (a helper body or a struct model), not the `#spec` builder:
+    /// arrays count from 0, dictionary reads unwrap with `!`, and Swift's collection calls keep their meaning.
+    var decodesHelperBody: Bool { helperLibraryDependencies != nil || authoredState.namesFieldsBare }
 
     /// Every input of the walk. A whole model is parsed through `ModelParser.parse(_:)`; parser tests decode one
     /// expression in a session with a constant environment, unbound-name rule and outer scope of their choosing.
@@ -1900,6 +1904,7 @@ package final class ParserSession {
         }
         if let input = configurationParameter(expression, in: scope) { return .parameter(input.reference) }
         if let field = authoredField(expression, scope: scope) { return .variable(field.0) }
+        if let cases = allCases(expression) { return cases }
         let expectedType = expectedType ?? expectedEnumType.flatMap { try? sourceTypeResolver.resolve($0) }
         let expectedEnumType = expectedType?.enumerationType ?? expectedEnumType
         if let observation = effectObservation(expression, scope: scope) { return observation }
@@ -1918,6 +1923,15 @@ package final class ParserSession {
 
     /// Section 1 of `decodeTypedFacadeValue`: nil tries the next section; a value, possibly `.some(nil)`, decides.
     /// Each section's locals live in its own frame, so the frames the decoder's recursion stacks stay small.
+    /// `T.allCases` of a finite enum in plain Swift: its cases in declaration order, as Swift's array is.
+    private func allCases(_ expression: ExprSyntax) -> StateExpr? {
+        guard decodesHelperBody, let member = expression.as(MemberAccessExprSyntax.self),
+              member.declName.baseName.sourceIdentifierName == "allCases",
+              let type = terminalTypeName(in: member.base),
+              let definition = enumDefinition(named: type), definition.isFiniteDomain else { return nil }
+        return .tupleLiteral(definition.finiteValues.map(StateExpr.value))
+    }
+
     private func decodeTypedFacadeValueSection1(
         _ expression: ExprSyntax, scope: TypedFacadeScope, expectedEnumType: String?,
         expectedType: CompiledValueType?, requiresFormalResult: Bool
@@ -2039,7 +2053,7 @@ package final class ParserSession {
                 return .some(nil)
             }
             guard let array = argument.expression.as(ArrayExprSyntax.self) else {
-                guard decodesHelperBody, Self.sourceTypePath(call.calledExpression) == ["Swift", "Set"],
+                guard decodesHelperBody, [["Set"], ["Swift", "Set"]].contains(Self.sourceTypePath(call.calledExpression)),
                       case .array = typedFacadeValueType(argument.expression, scope: scope),
                       let sequence = decodeTypedFacadeValue(argument.expression, scope: scope) else { return .some(nil) }
                 let index = structuralBinderName(.expression, of: call)
@@ -2550,9 +2564,11 @@ package final class ParserSession {
         }
         if let type = terminalTypeName(in: member.base),
            enumDefinition(named: type) != nil {
-            return member.declName.baseName.sourceIdentifierName == "all"
-                ? .set(.named(type))
-                : .named(type)
+            switch member.declName.baseName.sourceIdentifierName {
+            case "all": return .set(.named(type))
+            case "allCases" where decodesHelperBody: return .array(.named(type))
+            default: return .named(type)
+            }
         }
         return nil
     }
@@ -2688,6 +2704,12 @@ package final class ParserSession {
         if isCollectionConstructor(call, named: "Array"),
            call.calledExpression.is(ArrayExprSyntax.self) {
             return try? sourceTypeResolver.resolve(call.calledExpression.trimmedDescription)
+        }
+        // `Set(array)` in plain Swift: the set of the array's elements.
+        if decodesHelperBody, isCollectionConstructor(call, named: "Set"), call.arguments.count == 1,
+           let argument = call.arguments.first, argument.label == nil, !argument.expression.is(ArrayExprSyntax.self),
+           case .array(let element)? = typedFacadeValueType(argument.expression, scope: scope) {
+            return .set(element)
         }
         if (isCollectionConstructor(call, named: "Set") || isCollectionConstructor(call, named: "Array")),
            call.calledExpression.is(GenericSpecializationExprSyntax.self) {
@@ -3500,6 +3522,8 @@ package enum ModelParser {
         package var invariantLocation: ((FunctionCallExprSyntax) -> String?)?
         /// The helper functions the closure calls, each after the helpers it calls.
         package var helperFunctions = ModelHelperFunctions.empty
+        /// A model written as one struct, read in place of the closure.
+        package var structModel: StructModelSyntax?
 
         package init(name: String, closure: ClosureExprSyntax) {
             self.name = name
@@ -3533,6 +3557,9 @@ package enum ModelParser {
                 configurationReceiver: input.configurationReceiver, configurationFields: configurationFields,
                 authoredState: authoredState, armLocation: input.armLocation,
                 invariantLocation: input.invariantLocation)
+        }
+        if let model = input.structModel {
+            return try parseStructModel(model, input: input, libraries: libraries)
         }
         let authoredState = try input.authoredState.map {
             let parser = session()
