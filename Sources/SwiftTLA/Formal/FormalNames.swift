@@ -62,3 +62,15 @@ package func tlaDeclarationStem(_ name: String) -> String {
 package func isPlusCalDeclarationName(_ name: String) -> Bool {
     isTLADeclarationName(name) && plusCalReservedWords.contains(name) == false
 }
+
+/// Names of the invariants the compiler generates for authored assertions. An algorithm assertion
+/// (`Assert` in a PlusCal step) and an atomic step assertion (`Do { ... }`) are both checked by TLC
+/// as invariants of the generated module, where a published PlusCal model checks them as `Assert`
+/// inside its transitions.
+package enum CompilerAssertionName {
+    package static func algorithm(ordinal: Int) -> String { "__pcal_assert_\(ordinal)" }
+    package static func step(label: String, ordinal: Int) -> String { "__step_assert_\(label)_\(ordinal)" }
+    package static func contains(_ name: String) -> Bool {
+        name.hasPrefix("__pcal_assert_") || name.hasPrefix("__step_assert_")
+    }
+}
