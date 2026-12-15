@@ -6,7 +6,7 @@ import SwiftTLACompilerSupport
 
 // MARK: - Shared parsing and verification
 
-package enum TLASpecVerifier {
+package enum ModelSourceCompiler {
     static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {
         if let model = declaration.as(EnumDeclSyntax.self) {
             return model.attributes.contains {
@@ -329,15 +329,15 @@ public struct CompiledModel: Sendable {
     package var program: IRProgram { compilation.program }
 
     /// How the generated machine runs each action, with the argument checks that build a whole domain.
-    package var executionReport: MachineExecutionReport { SwiftNativeCompiler.executionReport(for: compilation) }
+    package var executionReport: MachineExecutionReport { SwiftBackend.executionReport(for: compilation) }
 
     public init<D: DeclGroupSyntax & NamedDeclSyntax>(
         declaration original: D, fileName: String = "<source>",
         fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
     ) throws {
         let declaration = try AuthoredSwiftSource.complete(original)
-        if TLASpecVerifier.storedInstanceBinding(in: declaration) != nil {
-            throw CompiledValueType.diagnostic(declaration.name.text, TLASpecVerifier.storedInstanceMessage)
+        if ModelSourceCompiler.storedInstanceBinding(in: declaration) != nil {
+            throw CompiledValueType.diagnostic(declaration.name.text, ModelSourceCompiler.storedInstanceMessage)
         }
         let converter = SourceLocationConverter(fileName: fileName, tree: original.root)
         let base = original.position.utf8Offset
@@ -349,7 +349,7 @@ public struct CompiledModel: Sendable {
                 endLine: finish.line, endColumn: finish.column, fileID: portable)
         }
         // Attached macros receive the declaration as a detached syntax root. Synthetic binders use offsets in that root.
-        let verified = try TLASpecVerifier.parseAndVerifyRetainingSpecification(declaration.detached,
+        let verified = try ModelSourceCompiler.parseAndVerifyRetainingSpecification(declaration.detached,
             linked: LinkedDeclarations(linked),
             armLocation: { arm in
                 guard let end = arm.rightParen else { return nil }
@@ -396,7 +396,7 @@ public struct CompiledModel: Sendable {
 
     /// The same member declarations the attached macro emits from this resolved program.
     public func nativeMembers() throws -> [DeclSyntax] {
-        try SwiftNativeCompiler.members(for: compilation)
+        try SwiftBackend.members(for: compilation)
     }
 
     // An intact nested declaration supplies its enclosing path. A detached slice supplies

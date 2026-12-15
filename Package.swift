@@ -139,7 +139,7 @@ let package = Package(
             ],
             swiftSettings: settings
         ),
-        .target(name: "SwiftTLAPortChecker", dependencies: ["SwiftTLA", "SwiftTLACompiler", "UpstreamParity"], path: "Sources/TLCValidate")
+        .target(name: "SwiftTLAPortChecker", dependencies: ["SwiftTLA", "SwiftTLACompiler", "UpstreamParity"], path: "Sources/SwiftTLAPortChecker")
     ]
 )
 

@@ -85,7 +85,7 @@ extension ModelExpansion {
     /// each compiles the declaration again: the facts are a function of the declaration and the plugin's linked list.
     fileprivate static func declarationFacts(_ declaration: some DeclGroupSyntax) -> DeclarationFacts? {
         guard declaration.asProtocol(NamedDeclSyntax.self) != nil,
-              let model = try? TLASpecVerifier.parseAndVerify(declaration, linked: linked) else { return nil }
+              let model = try? ModelSourceCompiler.parseAndVerify(declaration, linked: linked) else { return nil }
         return DeclarationFacts(model, types: NativeTypeDeclarations(model: model))
     }
 
@@ -176,7 +176,7 @@ extension ModelExpansion {
                   let facts = declarationFacts(declaration) else { return [] }
             let usedAsState = facts.records.contains(SourceTypeResolver.qualifiedName(of: source))
             if !usedAsState {
-                guard let specification = try? TLASpecVerifier.findSpec(in: declaration.memberBlock.members,
+                guard let specification = try? ModelSourceCompiler.findSpec(in: declaration.memberBlock.members,
                     defaultName: declaration.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName) else { return [] }
                 let use = AssumedRecordTypeUse(name: source.name.sourceIdentifierName)
                 use.walk(Syntax(specification.closure))
@@ -240,12 +240,12 @@ extension ModelExpansion {
             }
             return members
         }
-        if let binding = TLASpecVerifier.storedInstanceBinding(in: declaration) {
+        if let binding = ModelSourceCompiler.storedInstanceBinding(in: declaration) {
             context.diagnose(Diagnostic(node: Syntax(binding.pattern),
-                message: ModelDiagnostic("model-instance-stored-state", message: TLASpecVerifier.storedInstanceMessage)))
+                message: ModelDiagnostic("model-instance-stored-state", message: ModelSourceCompiler.storedInstanceMessage)))
             return []
         }
-        let helpers = TLASpecVerifier.helperOverloads(in: declaration)
+        let helpers = ModelSourceCompiler.helperOverloads(in: declaration)
         do {
             func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol) -> String? {
                 guard let start = context.location(of: first, at: .afterLeadingTrivia, filePathMode: .filePath),
@@ -261,13 +261,13 @@ extension ModelExpansion {
                 return AuthoredBranchLocationSpelling.literal(file: path, line: line, column: column,
                     endLine: endLine, endColumn: endColumn, fileID: fileID)
             }
-            let model = try TLASpecVerifier.parseAndVerify(declaration, linked: linked,
+            let model = try ModelSourceCompiler.parseAndVerify(declaration, linked: linked,
                 armLocation: { arm in
                     guard let end = arm.rightParen else { return nil }
                     return location(from: arm.calledExpression, through: end)
                 },
                 invariantLocation: { call in location(from: call.calledExpression, through: call) })
-            return try helpers + SwiftNativeCompiler.members(for: model)
+            return try helpers + SwiftBackend.members(for: model)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
             return helpers

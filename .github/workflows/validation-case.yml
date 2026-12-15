@@ -382,7 +382,7 @@ jobs:
             # A prefix hit is reusable only when the retained TLC and comparator code is unchanged.
             if [ -n "$origin" ] &&
                 { git cat-file -e "$origin^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$origin"; } &&
-                git diff --quiet "$origin" HEAD -- Sources/UpstreamParity/Conformance Sources/TLCValidate Ports/Tools/TLCGraphBridge; then
+                git diff --quiet "$origin" HEAD -- Sources/UpstreamParity/Conformance Sources/SwiftTLAPortChecker Ports/Tools/TLCGraphBridge; then
               reuse=true
             fi
           fi

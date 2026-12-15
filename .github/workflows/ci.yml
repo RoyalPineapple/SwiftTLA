@@ -264,12 +264,15 @@ jobs:
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
 
-      - name: Validate semantic probe registration and provenance
+      - name: Test the repository's Python validation scripts
         if: matrix.suite == 'ordinary'
         run: |
           set -euo pipefail
           python3 scripts/test-check-semantic-probes.py
           python3 scripts/test-validation-provenance.py
+          python3 scripts/test-check-construct-ledger.py
+          python3 scripts/test-graph7-budget-preflight.py
+          python3 scripts/test-native-validation-profile.py
 
       # The dependencies (swift-syntax is a large part of the build) change only with Package.resolved, so
       # their build products are kept between runs.

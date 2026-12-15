@@ -49,7 +49,7 @@ struct TypedActionParameterTests {
         let declaration = try #require(syntax.statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "BoundOrderedAssignment" })
-        let compiled = try TLASpecVerifier.parseAndVerify(declaration)
+        let compiled = try ModelSourceCompiler.parseAndVerify(declaration)
         var emitter = SwiftEmitter(model: compiled)
         let members = try emitter.machineMembers()
         #expect(members.contains { $0.as(FunctionDeclSyntax.self)?.name.text == "_step0" })

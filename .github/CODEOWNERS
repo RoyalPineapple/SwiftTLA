@@ -1,6 +1,5 @@
 # Changes that can weaken the checks gating a pull request need the owner's review.
 # Branch protection on main must require code-owner review for this file to bind.
-# .github/workflows/gate-guard.yml checks the same paths from the base branch.
 
 /.github/                                              @RoyalPineapple
 /.swiftlint.yml                                        @RoyalPineapple
@@ -15,4 +14,4 @@
 /Ports/Verification/FiniteGraph/*.json                 @RoyalPineapple
 /Ports/Tools/TLCGraphBridge/                           @RoyalPineapple
 /Sources/UpstreamParity/Conformance/                   @RoyalPineapple
-/Sources/TLCValidate/                                  @RoyalPineapple
+/Sources/SwiftTLAPortChecker/                          @RoyalPineapple

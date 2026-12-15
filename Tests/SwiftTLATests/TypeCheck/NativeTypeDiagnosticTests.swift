@@ -490,7 +490,7 @@ import Testing
         #expect(try resolver.resolve("Count") == .int)
         #expect(try resolver.resolve("`Count`") == .int)
         #expect(try resolver.resolve("`repeat`") == .array(.int))
-        let verified = try TLASpecVerifier.parseAndVerify(model)
+        let verified = try ModelSourceCompiler.parseAndVerify(model)
         _ = try verified.program.renderModule().renderedModuleSource
         enum Step: String, CaseIterable { case stay }
         typealias Count = Int

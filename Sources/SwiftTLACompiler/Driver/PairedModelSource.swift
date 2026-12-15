@@ -302,7 +302,7 @@ package enum PairedModelSource {
     struct Member {
         let typeName: String
         let handle: String
-        let model: TLASpecVerifier.ParsedModel
+        let model: ModelSourceCompiler.ParsedModel
         /// The member's enums, each named through the member: `Asker.Phase`.
         let enums: [SourceEnum]
         /// The member's parsed model with each state field's type named through the member.
@@ -312,7 +312,7 @@ package enum PairedModelSource {
         /// registered machine state and the source has left that name available to the emitter.
         func hasGeneratedActionAlias(registering actionType: String) -> Bool {
             guard model.source.header?.state != nil,
-                  SwiftNativeCompiler.hostTypeAlias("Action", registered: actionType) == actionType else { return false }
+                  SwiftBackend.hostTypeAlias("Action", registered: actionType) == actionType else { return false }
             return !SourceDeclarationTypes.declaresMember(named: "Action", in: model.members)
         }
     }
@@ -321,7 +321,7 @@ package enum PairedModelSource {
                                closure: ClosureExprSyntax, linked: LinkedDeclarations,
                                invariantLocation: ((FunctionCallExprSyntax) -> String?)?) throws -> Member {
         let declaration = try PairedSpecificationSyntax.nestedModel(named: name, in: members, pair: pair, at: closure)
-        let model = try TLASpecVerifier.parsedModel(declaration, linked: linked, invariantLocation: invariantLocation)
+        let model = try ModelSourceCompiler.parsedModel(declaration, linked: linked, invariantLocation: invariantLocation)
         let enums = try SourceDeclarationTypes.collectEnumVariables(from: model.members, prefix: name + ".")
         var specification = model.specification
         // Both models may declare a type with the same name, so the combined model names each type through its model.

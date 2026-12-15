@@ -816,7 +816,7 @@ extension NativeExecutionBoundaryTests {
         let declaration = try #require(syntax.statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "CheckedRecordConversion" })
-        var emitter = SwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
+        var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseAndVerify(declaration))
         let members = try emitter.machineMembers()
         _ = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_step2"

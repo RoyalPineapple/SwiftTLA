@@ -94,7 +94,7 @@ struct ChoiceEvaluationFailureTests {
         let declaration = try #require(source.statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "OrderedEnumCandidateFailuresModel" })
-        var emitter = SwiftEmitter(model: try TLASpecVerifier.parseAndVerify(declaration))
+        var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseAndVerify(declaration))
         _ = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
         })
@@ -406,7 +406,7 @@ struct ChoiceEvaluationFailureTests {
         let overwritten = authored.replacingOccurrences(of: survivingWrite,
             with: "\(displacedWrite)\n                    \(survivingWrite)")
         let variant = try #require(Parser.parse(source: overwritten).statements.first?.item.as(EnumDeclSyntax.self))
-        let compiled = try TLASpecVerifier.parseAndVerify(variant)
+        let compiled = try ModelSourceCompiler.parseAndVerify(variant)
         let action = try #require(compiled.program.behavior.actions.first)
         guard case .or(let left, let right) = action.body else {
             Issue.record("The compiler lost the authored alternative")
@@ -434,7 +434,7 @@ struct ChoiceEvaluationFailureTests {
         try #require(overwritten.components(separatedBy: displacedWrite).count == 2)
         let otherTarget = overwritten.replacingOccurrences(of: displacedWrite, with: "Assign(state.result, to: 4)")
         let otherVariant = try #require(Parser.parse(source: otherTarget).statements.first?.item.as(EnumDeclSyntax.self))
-        let otherCompiled = try TLASpecVerifier.parseAndVerify(otherVariant)
+        let otherCompiled = try ModelSourceCompiler.parseAndVerify(otherVariant)
         #expect(otherCompiled.program.identity != compiled.program.identity)
 
         let first = earlier[0]
@@ -607,7 +607,7 @@ struct ChoiceEvaluationFailureTests {
         let declaration = try #require(source.statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "CandidateChoiceFailureModel" })
-        let compiled = try TLASpecVerifier.parseAndVerify(declaration)
+        let compiled = try ModelSourceCompiler.parseAndVerify(declaration)
         var emitter = SwiftEmitter(model: compiled)
         let update = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
@@ -644,7 +644,7 @@ struct ChoiceEvaluationFailureTests {
         let declaration = try #require(syntax.statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "BoundBodyChoiceFailureModel" })
-        let compiled = try TLASpecVerifier.parseAndVerify(declaration)
+        let compiled = try ModelSourceCompiler.parseAndVerify(declaration)
         let action = try #require(compiled.program.behavior.actions.first)
         guard compiled.program.behavior.actions.count == 1,
               case .define(let bound, let boundValue, let body) = action.body,
@@ -695,7 +695,7 @@ struct ChoiceEvaluationFailureTests {
         let declaration = try #require(syntax.statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == "ConditionalChoiceThenModuloFailureModel" })
-        let compiled = try TLASpecVerifier.parseAndVerify(declaration)
+        let compiled = try ModelSourceCompiler.parseAndVerify(declaration)
         let action = try #require(compiled.program.behavior.actions.first)
         guard compiled.program.behavior.actions.count == 1,
               case .ifElse(let condition, _, _) = action.body,

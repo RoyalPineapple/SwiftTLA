@@ -5,7 +5,7 @@ import SwiftTLACompilerSupport
 /// What the generated Swift takes from the model's Swift source beyond its compiled program: Swift spellings and
 /// storage choices, the registered header, the preferred start and the diagnostic locations.
 ///
-/// It is computed from the parse in one place (`TLASpecVerifier.surface`); nothing is read from syntax after that.
+/// It is computed from the parse in one place (`ModelSourceCompiler.surface`); nothing is read from syntax after that.
 package struct GeneratedSurface: Sendable {
     package var typeName: String
     /// The model is an enum namespace whose generated machine is the nested `Machine`.
@@ -287,8 +287,8 @@ package final class MacroCompilation: Sendable {
     }
 }
 
-/// Emits Swift through the same resolved-program visitor used by the source macro.
-package enum SwiftNativeCompiler {
+/// The Swift backend's entry point: emits a model's generated Swift members through `SwiftEmitter`.
+package enum SwiftBackend {
     static func hostTypeAlias(_ name: String, registered: String?) -> String? {
         guard name != registered else { return nil }
         return registered ?? "Machine." + name

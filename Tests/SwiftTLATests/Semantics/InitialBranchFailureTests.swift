@@ -73,7 +73,7 @@ struct InitialBranchFailureTests {
             .standardizedFileURL
         let syntax = Parser.parse(source: try String(contentsOf: sourceFile, encoding: .utf8))
         let declaration = try #require(syntax.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first { $0.name.text == "CheckedAdditionPrefixInitialModel" })
-        let parsedModel = try TLASpecVerifier.parseAndVerify(declaration)
+        let parsedModel = try ModelSourceCompiler.parseAndVerify(declaration)
         for layout in [sourceCompilation.layout, parsedModel.program.layout] {
             let intNames = Set(layout.variables.filter {
                 $0.resolvedValueType.map { $0 == .int } ?? ($0.generatedSwiftType == "Int")

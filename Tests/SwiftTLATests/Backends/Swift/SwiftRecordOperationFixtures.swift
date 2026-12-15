@@ -26,5 +26,5 @@ func swiftRecordModel(target: String = "packet", replacement: String = "Packet(c
         }
         """)
     let model = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-    return try TLASpecVerifier.parseAndVerify(model)
+    return try ModelSourceCompiler.parseAndVerify(model)
 }

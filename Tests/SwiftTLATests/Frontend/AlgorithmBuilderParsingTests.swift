@@ -1004,7 +1004,7 @@ import SwiftTLAMacros
                     return .int
                 }
                 let program = try IRProgram(inputs: inputs)
-                let swiftMembers = try SwiftNativeCompiler.members(
+                let swiftMembers = try SwiftBackend.members(
                     for: MacroCompilation(program: program, surface: GeneratedSurface(typeName: "FilteredBuilder")))
                 let module = try program.renderModule()
                 #expect(program.identity == builtCompilation.identity)
@@ -1048,7 +1048,7 @@ import SwiftTLAMacros
             }
             """)
             let declaration = try #require(syntax.statements.first?.item.as(StructDeclSyntax.self))
-            let verified = try TLASpecVerifier.parseAndVerify(declaration)
+            let verified = try ModelSourceCompiler.parseAndVerify(declaration)
             #expect(verified.program.layout.actions.map { $0.declaration.name } == expected)
             #expect(verified.api.actions.map(\.swiftIdentifier) == expected)
         }

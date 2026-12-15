@@ -53,7 +53,7 @@ struct GeneratedAtomicUpdateProofTests {
         let declaration = try #require(Parser.parse(source: variant).statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == modelName })
-        let compilation = try TLASpecVerifier.parseAndVerify(declaration)
+        let compilation = try ModelSourceCompiler.parseAndVerify(declaration)
         let program = compilation.program
         let module = try compilation.program.renderModule()
         let action = try #require(program.behavior.actions.first)
@@ -171,7 +171,7 @@ struct GeneratedAtomicUpdateProofTests {
         let declaration = try #require(Parser.parse(source: authored).statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first)
-        let compilation = try TLASpecVerifier.parseAndVerify(declaration)
+        let compilation = try ModelSourceCompiler.parseAndVerify(declaration)
         let program = compilation.program
         let rendered = try program.renderModule()
         let action = try #require(program.behavior.actions.first)
@@ -315,7 +315,7 @@ struct GeneratedAtomicUpdateProofTests {
         let declaration = try #require(Parser.parse(source: authored).statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == modelName })
-        let compilation = try TLASpecVerifier.parseAndVerify(declaration)
+        let compilation = try ModelSourceCompiler.parseAndVerify(declaration)
         let tla = try compilation.program.renderModule().renderedModuleSource
         let history = tla.split(separator: "\n").filter { $0.hasPrefix("__SwiftTLAActionFailureHistory0 == ") }
         #expect(history.count == 1)
@@ -396,7 +396,7 @@ struct GeneratedAtomicUpdateProofTests {
     @Test("The proof input contains the generated Swift state and copy paths")
     func emittedSwiftTransitionMatchesProofInput() throws {
         let model = try compiledProofModel()
-        let machine = try #require(try SwiftNativeCompiler.members(for: model).compactMap {
+        let machine = try #require(try SwiftBackend.members(for: model).compactMap {
             $0.as(StructDeclSyntax.self)
         }.first { $0.name.text == "Machine" })
         let members = machine.memberBlock.members.map(\.decl)
@@ -670,7 +670,7 @@ struct GeneratedAtomicUpdateProofTests {
         let declaration = try #require(source.statements.compactMap {
             $0.item.as(EnumDeclSyntax.self)
         }.first { $0.name.text == name })
-        return try TLASpecVerifier.parseAndVerify(declaration)
+        return try ModelSourceCompiler.parseAndVerify(declaration)
     }
 
     private func member(named name: String, parameterCount: Int? = nil, in declarations: [DeclSyntax]) -> DeclSyntax? {

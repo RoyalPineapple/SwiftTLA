@@ -4412,13 +4412,13 @@
         "requiredChange": "Retain ordered typed OneOf alternatives through resolved types, projections, constructors, hashing, ordering, and formal emission. Use typed native conversions, not a TLAValue round trip. Then replace the operation-log schema with an ordinary Swift record and array, preserving upstream op/key/value fields, enum/model-value identities, and all transitions. Validate generated read/write operation records and strict boundary conversion before claiming schema removal.",
         "evidence": [
           "Sources/UpstreamPorts/KeyValueStore/KVsnap.swift",
-          "Sources/SwiftTLACompilerSupport/SourceTypes.swift",
-          "Sources/SwiftTLA/CompiledValueType.swift",
-          "Sources/SwiftTLANativeCompiler/NativeTypeDeclarations.swift",
-          "Sources/SwiftTLANativeCompiler/NativeSwiftEmitter.swift",
+          "Sources/SwiftTLACompiler/Frontend/SourceTypeResolver.swift",
+          "Sources/SwiftTLA/Values/CompiledValueType.swift",
+          "Sources/SwiftTLACompiler/Backends/Swift/NativeTypeDeclarations.swift",
+          "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter.swift",
           "Tests/SwiftTLAParityTests/KVsnapCorpusExecutionTests.swift",
-          "Tests/SwiftTLATests/SwiftRecordTypeTests.swift",
-          "Tests/SwiftTLATests/NativeCodeGenerationTests.swift"
+          "Tests/SwiftTLATests/Backends/Swift/SwiftRecordTypeTests.swift",
+          "Tests/SwiftTLATests/Backends/Swift/NativeCodeGenerationTests.swift"
         ],
         "scope": "Focused wrapper session 3696 passes 114 tests, including complete formal-state comparisons for the first transaction's READ/UPDATE/COMMIT stages and strict operation-record conversion. The edec23de partial-case evidence below now verifies the entire native/reference/generated graph and all selected checks for the ordinary-record migration. It does not prove upstream symmetry equivalence, all DSL criteria, family completion, or the later generated-rendering-path migration."
       },
@@ -4829,7 +4829,7 @@
           },
           "reason": "This stateless helper has no standalone upstream configuration; it is included in both configured roots' pinned dependency closures, not excluded. The operator audit maps every upstream definition. SequenceIndexConversionTests covers generated conversions, transition/checking agreement, nominal element types, order, repetitions, and empty inputs. ImportedModuleConfigurationTests covers generated bounded initialization and rotation invariants. TLAModuleBundleTests covers separate module export, finite Nat replacement, typed set domains, indices, rotations, and lexicographic cases. FormalValueProjectionTests covers empty representations, nested records and collections, and malformed or lossy projections. Sessions 59023 and 10635 passed these focused checks. Complete independent Small and Medium comparisons at 3ed06dbe87cea6c4d4fe9f9ded8a2dd406e21217 now close the configured dependency evidence gate. All five reference module/configuration files match the inventory's pinned Git blobs. This disposition covers the declared corpus dependency, not universal operator proofs or additional configurations.",
           "implementations": [
-            "Sources/SwiftTLA/ZSequences.swift",
+            "Sources/SwiftTLA/StdLib/ZSequences.swift",
             "Sources/SwiftTLAMacros/ZSequences+Rotations.swift"
           ],
           "dispositionComplete": true
