@@ -588,12 +588,13 @@ Section numbers refer to *A PlusCal User's Manual, C-Syntax, Version 1.8*.
 | `Do(label, when: c) { … }` | `label: await c; …` | |
 | `While(label, c) { … }` | `label: while (c) { … };` | the following step is labeled; a false test moves control to it (3.2.4). |
 | `Loop(label) { … }` | `label: while (TRUE) { … };` | |
-| `Guard(c)` | `await c` (`when c`) | may appear anywhere in a step (3.2.5). |
+| `Guard(c)`, `require(c)` | `await c` (`when c`) | may appear anywhere in a step (3.2.5). |
 | `Assert(c)` | `assert c` | needs `EXTENDS TLC`. |
-| `Assign`, `x.set(e)`, `x += e`, `x[i].set(e)`, `append`, `insert`, `remove`, `formUnion`, `updateValue`, `removeValue`, `swapAt` | `x := e`, `x[i] := e` | at most one assignment to each variable on a control path in a step (3.7). `swapAt` is one assignment. |
-| `If(c) { … }.ElseIf(d) { … } else: { … }` | `if (c) { … } else if (d) { … } else { … }` | |
+| `Assign`, `x.set(e)`, `x = e`, `x += e`, `x[i].set(e)`, `x[i] = e`, `x.f = e`, `append`, `insert`, `remove`, `formUnion`, `updateValue`, `removeValue`, `swapAt` | `x := e`, `x[i] := e` | at most one assignment to each variable on a control path in a step (3.7). `swapAt` is one assignment. |
+| `If(c) { … }.ElseIf(d) { … } else: { … }`, `if c { … } else if d { … } else { … }` | `if (c) { … } else if (d) { … } else { … }` | |
+| `switch v { case .a, .b: … default: … }` in a step | `if (v = a \/ v = b) { … } else { … }` | `break` alone is an empty case. Over an enum whose cases carry payloads, each test and each named payload value is a `CASE` on the tag; a payload value is bound by `with (x \in {payload})`. |
 | `Either { When(c) { … } … }` | `either { await c; … } or { … }` | |
-| `With(set) { x in … }`, `Choose` | `with (x \in set) { … }` | the body contains no label (3.2.6). |
+| `With(set) { x in … }`, `let x = oneOf(set)` in a step, `Choose` | `with (x \in set) { … }` | the body contains no label (3.2.6). `let x = oneOf(set)` binds the rest of its block. |
 | `Let(value) { x in … }`, `let x = e` in a step | `with (x = e) { … }` | |
 | `Skip()` | `skip` | |
 | `Goto(label)` | `goto label` | last statement of its sequence; the target is a label of the same process, procedure or body (3.2.11). |

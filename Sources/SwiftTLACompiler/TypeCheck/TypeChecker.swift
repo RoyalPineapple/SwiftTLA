@@ -1161,7 +1161,7 @@ package struct TypeChecker: Sendable {
              .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .negate, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
              .integerRange, .equal, .notEqual, .subset, .union, .intersection, .setDifference, .setLiteral, .cardinality, .powerSet,
              .sequenceSet, .unionAll, .sequenceFromSet, .functionSet, .tupleAppend, .tupleConcatenate, .operatorApplication, .functionApply,
-             .domain, .sequenceFromFunction:
+             .domain, .sequenceFromFunction, .variantSwitch:
             return try checkWorklist(startingWith: .check(expression, expected: expected))
         case .operatorReference:
             return try checkWorklist(startingWith: .check(expression, expected: expected))

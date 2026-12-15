@@ -182,7 +182,7 @@ extension ParserSession {
     }
 
     /// One case pattern: `.leaf`, `.node(let left, _, let right)` or `let .node(left, _, right)`.
-    private func variantPattern(_ pattern: PatternSyntax) -> (caseName: String, bindings: [String?], bare: Bool)? {
+    func variantPattern(_ pattern: PatternSyntax) -> (caseName: String, bindings: [String?], bare: Bool)? {
         var pattern = pattern
         var bindsAll = false
         if let binding = pattern.as(ValueBindingPatternSyntax.self), binding.bindingSpecifier.text == "let" {

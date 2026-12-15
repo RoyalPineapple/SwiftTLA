@@ -116,7 +116,7 @@ private enum AlgorithmSourceConstruct: Equatable {
         case "StateConstraint": self = .stateConstraint
         case "ActionConstraint": self = .actionConstraint
         case "When": self = .choiceArm
-        case "Guard": self = .whenCondition
+        case "Guard", "require": self = .whenCondition
         case "Assert": self = .assert
         case "Assign": self = .assign
         case "Goto": self = .goto
@@ -1442,7 +1442,8 @@ extension ParserSession {
         var iterator: CodeBlockItemListSyntax.Iterator
         var scope: TypedFacadeScope
         var parsed: [AlgorithmStatementModel] = []
-        var bindings: [(prefix: [AlgorithmStatementModel], name: String, value: StateExpr)] = []
+        /// A `let` binds the rest of its block: to one value, or to each element of a `oneOf` source.
+        var bindings: [(prefix: [AlgorithmStatementModel], name: String, value: StateExpr, chooses: Bool)] = []
         var position = 0
         var statement: CodeBlockItemSyntax?
         let finish: (([AlgorithmStatementModel]) -> AlgorithmStatementParse?)?
@@ -1456,7 +1457,9 @@ extension ParserSession {
 
         mutating func completeBindings() {
             while var binding = bindings.popLast() {
-                binding.prefix.append(.letBinding(variable: binding.name, value: binding.value, parsed))
+                binding.prefix.append(binding.chooses
+                    ? .with(variable: binding.name, source: binding.value, parsed)
+                    : .letBinding(variable: binding.name, value: binding.value, parsed))
                 parsed = binding.prefix
             }
         }
@@ -1507,18 +1510,56 @@ extension ParserSession {
             }
             block.position += 1
             block.statement = statement
+            let copyObserver = parents.isEmpty && block.bindings.isEmpty ? observeCopy : nil
             if case .decl(let declaration) = statement.item,
                let variable = declaration.as(VariableDeclSyntax.self) {
-                guard let binding = parseFormalLet(variable, scope: block.scope) else { return fail(block) }
+                guard variable.bindingSpecifier.text == "let" else {
+                    rejectActionStatement(variable, "A step has no mutable local: declare it with `let`, "
+                        + "or keep the value in a State field.")
+                    return fail(block)
+                }
                 let saved = structuralBinderName(.statement, of: variable)
-                block.bindings.append((block.parsed, saved, binding.value))
+                if let choice = parseChoiceLet(variable, scope: block.scope) {
+                    block.bindings.append((block.parsed, saved, choice.source, true))
+                    block.parsed = []
+                    block.scope = block.scope.extending(binding: choice.name, to: .variable(saved), shape: choice.shape)
+                    continue
+                }
+                guard let binding = parseFormalLet(variable, scope: block.scope) else { return fail(block) }
+                block.bindings.append((block.parsed, saved, binding.value, false))
                 block.parsed = []
                 block.scope = block.scope.extending(binding: binding.name, to: .variable(saved), shape: binding.shape)
                 continue
             }
-            guard case .expr(let expression) = statement.item else { return fail(block) }
+            let expression: ExprSyntax
+            switch statement.item {
+            case .expr(let item): expression = item
+            case .stmt(let item):
+                if let wrapped = item.as(ExpressionStmtSyntax.self) {
+                    expression = wrapped.expression
+                } else {
+                    if item.is(ForStmtSyntax.self) || item.is(WhileStmtSyntax.self) || item.is(RepeatStmtSyntax.self) {
+                        rejectActionStatement(item, "A step is one atomic transition and has no loop: "
+                            + "write the state it reaches with a collection expression, or split the loop into steps.")
+                    }
+                    return fail(block)
+                }
+            default: return fail(block)
+            }
+            if let choice = expression.as(IfExprSyntax.self) {
+                guard let parsed = planIfStatement(choice, scope: block.scope) else { return fail(block) }
+                next = parsed
+                continue
+            }
+            if let choice = expression.as(SwitchExprSyntax.self) {
+                guard let parsed = planSwitchStatement(choice, scope: block.scope) else { return fail(block) }
+                next = parsed
+                continue
+            }
             guard let call = expression.as(FunctionCallExprSyntax.self) else {
-                guard let update = parseAddAssignment(expression, scope: block.scope) else { return fail(block) }
+                guard let update = parseAddAssignment(expression, scope: block.scope)
+                    ?? parsePlainAssignment(expression, scope: block.scope, observeCopy: copyObserver)
+                else { return fail(block) }
                 block.parsed.append(update)
                 continue
             }
@@ -1533,6 +1574,11 @@ extension ParserSession {
                 continue
             }
             guard let construct = AlgorithmSourceConstruct(call.calledExpression) else {
+                if let callee = Self.actionCallee(call.calledExpression) {
+                    rejectActionStatement(call, "A step cannot call '\(callee)': each action is its own step. "
+                        + "Write the shared statements in this step, or move a shared value into a helper function.")
+                    return failNestedStatement()
+                }
                 guard let sourceName = AlgorithmSourceConstruct.referenceName(in: call.calledExpression) else { return failNestedStatement() }
                 recordAlgorithmSourceDiagnostic(named: sourceName, source: call)
                 return failNestedStatement()
@@ -1545,7 +1591,6 @@ extension ParserSession {
                 )
                 return failNestedStatement()
             }
-            let copyObserver = parents.isEmpty && block.bindings.isEmpty ? observeCopy : nil
             guard let parsed = planAlgorithmStatement(call, construct: construct, scope: block.scope, observeCopy: copyObserver)
             else { return fail(block) }
             next = parsed
@@ -1571,6 +1616,85 @@ extension ParserSession {
         guard let target = algorithmTarget(lhs, scope: scope),
               let amount = decodeTypedInfix(rhs, scope: scope) else { return nil }
         return .set(target: target, value: .add(target.expression, amount))
+    }
+
+    /// `x = e`, `x[k] = e`, `x.f = e`: the same assignment as `Assign(x, to: e)`.
+    private func parsePlainAssignment(
+        _ expression: ExprSyntax, scope: TypedFacadeScope, observeCopy: DirectCopyParserSyntax.CopyObserver?
+    ) -> AlgorithmStatementModel? {
+        let lhs: ExprSyntax
+        let rhs: ExprSyntax
+        if let infix = expression.as(InfixOperatorExprSyntax.self), infix.operator.is(AssignmentExprSyntax.self) {
+            lhs = infix.leftOperand
+            rhs = infix.rightOperand
+        } else if let sequence = expression.as(SequenceExprSyntax.self), sequence.elements.count >= 3,
+                  let first = sequence.elements.first,
+                  sequence.elements.dropFirst().first?.is(AssignmentExprSyntax.self) == true {
+            let rest = Array(sequence.elements.dropFirst(2))
+            lhs = first
+            rhs = rest.count == 1 ? rest[0] : ExprSyntax(SequenceExprSyntax(elements: ExprListSyntax(rest)))
+        } else {
+            return nil
+        }
+        return parseCopyAssignment(lhs, rhs, scope: scope, observeCopy: observeCopy)
+            ?? parseValueAssignment(lhs, rhs, scope: scope)
+    }
+
+    /// A state field assigned another state field, which the direct-copy observer records.
+    private func parseCopyAssignment(
+        _ targetSyntax: ExprSyntax, _ readSyntax: ExprSyntax,
+        scope: TypedFacadeScope, observeCopy: DirectCopyParserSyntax.CopyObserver?
+    ) -> AlgorithmStatementModel? {
+        guard let targetReference = copyReference(targetSyntax, in: scope),
+              let readReference = copyReference(readSyntax, in: scope),
+              case .variable(let target)? = decodeTypedFacadeValue(targetSyntax, scope: scope),
+              case .variable(let read)? = decodeTypedFacadeValue(readSyntax, scope: scope) else { return nil }
+        observeCopy?((target: targetReference, read: readReference))
+        return .set(target: .root(target), value: .variable(read))
+    }
+
+    private func parseValueAssignment(
+        _ targetSyntax: ExprSyntax, _ valueSyntax: ExprSyntax, scope: TypedFacadeScope
+    ) -> AlgorithmStatementModel? {
+        guard let target = algorithmTarget(targetSyntax, scope: scope),
+              let value = decodeTypedFacadeValue(valueSyntax, scope: scope,
+                expectedType: typedFacadeValueType(targetSyntax, scope: scope))
+        else { return nil }
+        return .set(target: target, value: value)
+    }
+
+    /// `let x = oneOf(s)`: the rest of the block runs once for each element of `s`, as `With(s) { x in ... }`.
+    private func parseChoiceLet(
+        _ declaration: VariableDeclSyntax, scope: TypedFacadeScope
+    ) -> (name: String, source: StateExpr, shape: CompiledValueType?)? {
+        guard declaration.bindings.count == 1, let binding = declaration.bindings.first,
+              let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
+              let call = binding.initializer?.value.as(FunctionCallExprSyntax.self),
+              call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "oneOf",
+              call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+              let source = algorithmWithSource(argument.expression, scope: scope)
+        else { return nil }
+        return (name, source, typedFacadeValueType(argument.expression, scope: scope)?.selectedElement)
+    }
+
+    /// The action or function a call statement names: `name(...)` or `self.name(...)`.
+    private static func actionCallee(_ callee: ExprSyntax) -> String? {
+        let name: String
+        if let reference = callee.as(DeclReferenceExprSyntax.self) {
+            name = reference.baseName.sourceIdentifierName
+        } else if let member = callee.as(MemberAccessExprSyntax.self),
+                  member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+            name = member.declName.baseName.sourceIdentifierName
+        } else {
+            return nil
+        }
+        return name.first?.isLowercase == true ? name : nil
+    }
+
+    private func rejectActionStatement(_ source: some SyntaxProtocol, _ message: String) {
+        guard algorithmSourceDiagnostic == nil else { return }
+        algorithmSourceDiagnostic = .init(message: message, source: source)
     }
 
     /// Decodes a lexical value. Algorithm declarations use it as an alias;
@@ -1621,12 +1745,9 @@ extension ParserSession {
                let targetArgument = call.arguments.first, targetArgument.label == nil,
                let readArgument = call.arguments.last, readArgument.label?.text == "to",
                call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-               let targetReference = copyReference(targetArgument.expression, in: scope),
-               let readReference = copyReference(readArgument.expression, in: scope),
-               case .variable(let target)? = decodeTypedFacadeValue(targetArgument.expression, scope: scope),
-               case .variable(let read)? = decodeTypedFacadeValue(readArgument.expression, scope: scope) {
-                observeCopy?((target: targetReference, read: readReference))
-                return .set(target: .root(target), value: .variable(read))
+               let copy = parseCopyAssignment(targetArgument.expression, readArgument.expression,
+                 scope: scope, observeCopy: observeCopy) {
+                return copy
             }
             let targetSyntax: ExprSyntax?
             let valueSyntax: ExprSyntax?
@@ -1666,11 +1787,8 @@ extension ParserSession {
                 targetSyntax = call.arguments.first?.expression
                 valueSyntax = call.arguments.first(where: { $0.label?.text == "to" })?.expression
             }
-            guard let targetSyntax, let target = algorithmTarget(targetSyntax, scope: scope), let valueSyntax,
-                  let value = decodeTypedFacadeValue(valueSyntax, scope: scope,
-                    expectedType: typedFacadeValueType(targetSyntax, scope: scope))
-            else { return nil }
-            return .set(target: target, value: value)
+            guard let targetSyntax, let valueSyntax else { return nil }
+            return parseValueAssignment(targetSyntax, valueSyntax, scope: scope)
         case .goto:
             guard let label = algorithmLabel(call.arguments.first?.expression) else { return nil }
             return .goto(.init(name: label))
@@ -1836,6 +1954,141 @@ extension ParserSession {
                 }
                 if arms.count < ordered.count { return nextArm(index + 1) }
                 return .complete(.conditional(arms, otherwise: []))
+            }
+        }
+        return nextArm(0)
+    }
+
+    /// `if c { ... } else if d { ... } else { ... }`: the same conditional as `If(c) { ... }.ElseIf(d) { ... } else: { ... }`.
+    private func planIfStatement(_ statement: IfExprSyntax, scope: TypedFacadeScope) -> AlgorithmStatementParse? {
+        var arms: [(StateExpr, [AlgorithmStatementModel])] = []
+
+        func nextArm(_ arm: IfExprSyntax) -> AlgorithmStatementParse? {
+            var condition: StateExpr?
+            for element in arm.conditions {
+                guard case .expression(let syntax) = element.condition,
+                      let decoded = decodeAlgorithmStateExpression(syntax, scope: scope) else {
+                    rejectActionStatement(element, "An `if` in a step tests Boolean conditions; it binds no value.")
+                    return nil
+                }
+                condition = condition.map { .and($0, decoded) } ?? decoded
+            }
+            guard let condition else { return nil }
+            return .body(arm.body.statements, scope) { statements in
+                arms.append((condition, statements))
+                switch arm.elseBody {
+                case .ifExpr(let next)?: return nextArm(next)
+                case .codeBlock(let fallback)?:
+                    return .body(fallback.statements, scope) { .complete(.conditional(arms, otherwise: $0)) }
+                case nil: return .complete(.conditional(arms, otherwise: []))
+                }
+            }
+        }
+        return nextArm(statement)
+    }
+
+    /// `switch v { case .a, .b: ... default: ... }`: a conditional with one arm for each case. Over an enum whose
+    /// cases carry payloads, an arm tests the tag and binds each payload value its pattern names.
+    private func planSwitchStatement(_ choice: SwitchExprSyntax, scope: TypedFacadeScope) -> AlgorithmStatementParse? {
+        struct Arm {
+            let condition: StateExpr
+            let scope: TypedFacadeScope
+            let bindings: [(name: String, value: StateExpr)]
+            let statements: CodeBlockItemListSyntax
+        }
+        func failure(_ source: some SyntaxProtocol, _ reason: String) -> AlgorithmStatementParse? {
+            rejectActionStatement(source, reason)
+            return nil
+        }
+        // A case whose only statement is `break` does nothing.
+        func body(_ statements: CodeBlockItemListSyntax) -> CodeBlockItemListSyntax {
+            guard statements.count == 1, case .stmt(let only)? = statements.first?.item,
+                  only.is(BreakStmtSyntax.self) else { return statements }
+            return []
+        }
+        guard let subject = decodeAlgorithmStateExpression(choice.subject, scope: scope) else { return nil }
+        let subjectType = typedFacadeValueType(choice.subject, scope: scope)
+        var variant: CompiledVariantType?
+        if case .named(let name)? = subjectType { variant = sourceTypeResolver.enums.variants[name] }
+        var arms: [Arm] = []
+        var fallback: CodeBlockItemListSyntax?
+        for item in choice.cases {
+            guard let branch = item.as(SwitchCaseSyntax.self) else {
+                return failure(item, "A `switch` in a step has no `#if` among its cases.")
+            }
+            if branch.label.is(SwitchDefaultLabelSyntax.self) {
+                fallback = body(branch.statements)
+                continue
+            }
+            guard let label = branch.label.as(SwitchCaseLabelSyntax.self),
+                  label.caseItems.allSatisfy({ $0.whereClause == nil }) else {
+                return failure(branch.label, "A case of a `switch` in a step names values, with no `where`.")
+            }
+            if let variant {
+                guard label.caseItems.count == 1, let caseItem = label.caseItems.first,
+                      let pattern = variantPattern(caseItem.pattern),
+                      let declared = variant.variantCase(named: pattern.caseName),
+                      pattern.bindings.count == declared.payload.count || pattern.bare else {
+                    return failure(label, "Each case of a `switch` over \(variant.name) names one of its cases, "
+                        + "as in `case .node(let left, _, let right):`, binding each payload value or `_`.")
+                }
+                // The generated machine reads a payload only through Swift's own `switch`, so the test is a switch
+                // to a Boolean, and each payload value is the one element of a switch to a set.
+                func armSwitch(_ body: (CompiledVariantCase) -> (bindings: [String?], value: StateExpr)) -> StateExpr {
+                    .variantSwitch(subject, variant.cases.map { other in
+                        let arm = body(other)
+                        return .init(caseName: other.name, labels: other.labels, bindings: arm.bindings, body: arm.value,
+                            tag: other.tag, tagField: other.tagField)
+                    })
+                }
+                let unbound = { (other: CompiledVariantCase) in [String?](repeating: nil, count: other.payload.count) }
+                let condition = armSwitch { (unbound($0), .bool($0.name == declared.name)) }
+                var armScope = scope
+                var bindings: [(name: String, value: StateExpr)] = []
+                for (index, name) in pattern.bindings.enumerated() {
+                    guard let name else { continue }
+                    let binder = structuralBinderName(.statement, of: caseItem, ordinal: 2 * index)
+                    let payload = structuralBinderName(.statement, of: caseItem, ordinal: 2 * index + 1)
+                    bindings.append((binder, armSwitch { other in
+                        guard other.name == declared.name else { return (unbound(other), .setLiteral([])) }
+                        var named = unbound(other)
+                        named[index] = payload
+                        return (named, .setLiteral([.variable(payload)]))
+                    }))
+                    armScope = armScope.extending(binding: name, to: .variable(binder), shape: declared.payload[index])
+                }
+                arms.append(.init(condition: condition, scope: armScope, bindings: bindings,
+                    statements: body(branch.statements)))
+                continue
+            }
+            var condition: StateExpr?
+            for caseItem in label.caseItems {
+                guard let syntax = caseItem.pattern.as(ExpressionPatternSyntax.self)?.expression,
+                      let value = decodeTypedFacadeValue(syntax, scope: scope, expectedType: subjectType) else {
+                    return failure(caseItem, "A case of a `switch` in a step names values of the subject's type.")
+                }
+                let test = StateExpr.equal(subject, value)
+                condition = condition.map { .or($0, test) } ?? test
+            }
+            guard let condition else { return nil }
+            arms.append(.init(condition: condition, scope: scope, bindings: [], statements: body(branch.statements)))
+        }
+        guard !arms.isEmpty else { return failure(choice, "A `switch` in a step names at least one case.") }
+        var parsed: [(StateExpr, [AlgorithmStatementModel])] = []
+
+        func nextArm(_ index: Int) -> AlgorithmStatementParse? {
+            guard index < arms.count else {
+                guard let fallback else { return .complete(.conditional(parsed, otherwise: [])) }
+                return .body(fallback, scope) { .complete(.conditional(parsed, otherwise: $0)) }
+            }
+            let arm = arms[index]
+            return .body(arm.statements, arm.scope) { statements in
+                var bound = statements
+                for binding in arm.bindings.reversed() {
+                    bound = [.with(variable: binding.name, source: binding.value, bound)]
+                }
+                parsed.append((arm.condition, bound))
+                return nextArm(index + 1)
             }
         }
         return nextArm(0)
